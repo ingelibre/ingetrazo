@@ -200,6 +200,9 @@ class Scene:
     # opened), by tree — view state saved with the document
     # (core.tree_folds, #1694).
     tree_folds: dict = field(default_factory=dict)
+    # Named, ordered selections of the sheets to print or export on their
+    # own (core.sheet_sets.SheetSet, #1519).
+    sheet_sets: list = field(default_factory=list)
     # Scales (1:N) typed by the user in the composer beyond the common
     # presets — kept with the document so every frame of the file offers
     # them again (Marco, 2026-09-02).
@@ -1060,6 +1063,7 @@ class Scene:
                 or self.guides or self.geo_points or self.text_labels
                 or self.saved_views or self.compositions
                 or self.scene_folders or self.sheet_folders
+                or self.sheet_sets
                 or self.image_planes or self.plugin_data or self.variables
                 or self.point_clouds
                 or self.kept_components or self.section_planes
@@ -1088,6 +1092,7 @@ class Scene:
             self.scene_folder_parents = {}
             self.compositions.clear()
             self.sheet_folders.clear()
+            self.sheet_sets.clear()
             self.custom_scales.clear()
             self.kept_components.clear()
             self.materials.clear()

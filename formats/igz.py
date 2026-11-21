@@ -1142,6 +1142,9 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     tree_folds = _folds(scene)
     if tree_folds:
         payload["tree_folds"] = tree_folds
+    sheet_sets = getattr(scene, "sheet_sets", None)
+    if sheet_sets:
+        payload["sheet_sets"] = [s.to_dict() for s in sheet_sets]
     dims = getattr(scene, "dimensions", None)
     # Angular dimensions go under a key of their own: a reader from before
     # them skips it, where the linear list would have turned each one into
@@ -2220,6 +2223,13 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     repair(scene)
     from core.tree_folds import from_payload as _folds
     _folds(scene, payload.get("tree_folds"))
+    # The sheet sets (#1519): none in a file from before them. Their
+    # repair drops references to sheets the file does not have.
+    from core import sheet_sets as _sets
+    scene.sheet_sets = [_sets.SheetSet.from_dict(r)
+                        for r in payload.get("sheet_sets", []) or []
+                        if isinstance(r, dict)]
+    _sets.repair(scene)
     proto_meshes: list = []
     import time as _time
     raw_protos = payload.get("protos", [])
