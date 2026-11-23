@@ -9209,7 +9209,8 @@ class BimPanel(QWidget):
         vol = "—" if obj["volume"] is None else f"{obj['volume']:.2f}"
         # The model's decimal separator (#1207: Turkish documents use «,»).
         settings = model_units_of(self._scene())
-        met = localized(_fmt_metrado(*object_metrado(obj)), settings)
+        measure = object_metrado(obj)
+        met = localized(_fmt_metrado(*measure), settings)
         vol = localized(vol, settings)
         outline = obj.get("outline", "")
         item = QTreeWidgetItem([
@@ -9219,6 +9220,10 @@ class BimPanel(QWidget):
         if obj["volume"] is None:
             item.setToolTip(BIM_COL_VOL, tr(
                 "Not watertight on its own — no volume"))
+        if measure[0] is None:
+            # Never a made-up number: the CSV and the IFC leave it out too.
+            item.setToolTip(BIM_COL_TAKEOFF, tr(
+                "Its shape gives no reliable measure — no takeoff"))
         if outline:
             item.setToolTip(BIM_COL_OUTLINE, outline)
         return item

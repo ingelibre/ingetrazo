@@ -490,7 +490,12 @@ def class_quantities(ifc_class: str, faces):
     ``(kind, name, value)`` with kind in {"area", "volume", "length",
     "weight"} and
     ``metrado`` is ``(value, unit)`` in the class's budget unit (value may
-    be ``None`` when not computable, e.g. volume of an open set)."""
+    be ``None`` when not computable, e.g. volume of an open set).
+
+    A wall whose side, or a linear piece whose length, its shape does not
+    say (:mod:`core.bim_shape`) has neither that quantity nor a metrado:
+    none is better than a wrong one."""
+    from core.bim_shape import axis_length, wall_side
     faces = list(faces)
     unit = METRADO_UNIT.get(ifc_class, "m2")
     if not faces:
@@ -508,12 +513,13 @@ def class_quantities(ifc_class: str, faces):
 
     metrado = None
     if ifc_class == "IfcWall":
-        side_gross = big.area()
-        side_net = face_net_area(big)
+        # One side of the wall, whatever lines divide it and however it
+        # turns; ``None`` for a shape that has no side to speak of.
+        side_gross, side_net = wall_side(faces, volume) or (None, None)
         add("length", "Height", dz)
-        if dz > 1e-9:
+        if dz > 1e-9 and side_gross:
             add("length", "Length", side_gross / dz)
-        if side_net > 1e-9 and closed:
+        if side_net and side_net > 1e-9 and closed:
             add("length", "Width", volume / side_net)
         add("area", "GrossSideArea", side_gross)
         add("area", "NetSideArea", side_net)
@@ -545,9 +551,9 @@ def class_quantities(ifc_class: str, faces):
         add("volume", "GrossVolume", volume)
         metrado = volume
     elif ifc_class == "IfcBeam":
-        length = max(dx, dy, dz)
+        length = axis_length(faces)
         add("length", "Length", length)
-        if length > 1e-9 and closed:
+        if length and length > 1e-9 and closed:
             add("area", "CrossSectionArea", volume / length)
         add("volume", "GrossVolume", volume)
         metrado = volume
@@ -557,23 +563,26 @@ def class_quantities(ifc_class: str, faces):
         add("volume", "GrossVolume", volume)
         metrado = volume
     elif ifc_class == "IfcPile":
-        add("length", "Length", dz)
+        length = axis_length(faces, "upright")
+        add("length", "Length", length)
         add("volume", "GrossVolume", volume)
-        metrado = dz
+        metrado = length
     elif ifc_class in ("IfcMember", "IfcRailing"):
-        length = max(dx, dy) if ifc_class == "IfcRailing" else max(dx, dy, dz)
+        length = axis_length(
+            faces, "level" if ifc_class == "IfcRailing" else "any")
         add("length", "Length", length)
         add("volume", "GrossVolume", volume)
         metrado = length
     elif ifc_class == "IfcReinforcingBar":
-        # A straight bar (#495): its length is the longest extent, its
+        # A straight bar (#495): its length is its axis', its
         # diameter the round section that holds its volume, its weight the
         # steel in it -- reinforcement is billed by the kilo.
-        length = max(dx, dy, dz)
+        length = axis_length(faces)
         add("length", "Length", length)
-        if closed and length > 1e-9:
+        if closed and length and length > 1e-9:
             add("length", "NominalDiameter",
                 2.0 * (volume / (math.pi * length)) ** 0.5)
+        if closed:
             add("weight", "Weight", volume * STEEL_DENSITY)
             metrado = volume * STEEL_DENSITY
     elif ifc_class == "IfcCovering":
