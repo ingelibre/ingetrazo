@@ -9,6 +9,9 @@ into a budget without a word.
 ``side × thickness = volume``: its one face, or, where the wall turns and its
 two sides differ (an L, a ring, a curve), the mean of both — its axis.
 
+**Slabs** are billed by one face, whole, whichever lines divide it: the plane
+that has the rest of the slab under it.
+
 **Linear pieces** are measured along their own axis, wherever it points.
 """
 from __future__ import annotations
@@ -106,18 +109,10 @@ def _outline_area(faces) -> float:
     k = int(np.argmax(np.abs(nrm)))
     ax = [i for i in range(3) if i != k]
     flat = [lp[:, ax] for lp in loops]
-
-    def holds(poly, pt):
-        a, b = poly, np.roll(poly, -1, axis=0)
-        cross = (a[:, 1] > pt[1]) != (b[:, 1] > pt[1])
-        dy = np.where(cross, b[:, 1] - a[:, 1], 1.0)
-        x = a[:, 0] + (pt[1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / dy
-        return bool(np.count_nonzero(cross & (x > pt[0])) % 2)
-
     total = 0.0
     for i, lp in enumerate(loops):
         mid = (flat[i][0] + flat[i][1]) / 2.0
-        if any(j != i and holds(flat[j], mid) for j in range(len(flat))):
+        if any(j != i and _holds(flat[j], mid) for j in range(len(flat))):
             continue                                  # an opening
         c = lp - lp[0]
         total += 0.5 * float(np.linalg.norm(
@@ -276,6 +271,258 @@ def _turning_wall(faces, n, p, net, volume):
         _outline_area([faces[sides[k]] for k in g])
         for g in _planes(n[sides], p[sides], oriented=True)) / 2.0
     return max(side_gross, side_net), side_net
+
+
+# ---- Slabs -------------------------------------------------------------------
+#: A slab deeper than this is two, when nothing closes it.
+_DEEP = 1.0
+#: Pairs of triangles a slab is checked with, at most.
+_MAX_PAIRS = 200000
+
+
+def slab_side(faces, volume):
+    """``(gross, net, perimeter)`` of one face of a slab — ``gross`` and
+    ``perimeter`` ``None`` when its outline does not say — or ``None``."""
+    n, p, gross, net = _arrays(faces)
+    groups = _planes(n, p, oriented=False)
+    sizes = [float(gross[g].sum()) for g in groups]
+    best = int(np.argmax(sizes))
+    if not sizes[best] > 0.0:
+        return None
+    # Single precision leaves one side of a plain slab a hair larger: the
+    # other is looked at only when that one is not whole (a sunken bathroom).
+    tries = sorted((i for i, g in enumerate(groups)
+                    if sizes[i] >= 0.9 * sizes[best]
+                    and abs(n[g[0]] @ n[groups[best][0]]) >= _SAME_DIR),
+                   key=lambda i: (-sizes[i], i))
+    shape = None
+    for i in tries:
+        main = groups[i]
+        if len(main) < len(faces):
+            if shape is None:
+                shape = _SlabShape(faces, n, p, volume is not None)
+            if not shape.covers_all(main):
+                continue
+        elif len(main) > 1 and _SlabShape(faces, n, p, False).doubled(main):
+            continue
+        if len(main) == 1:
+            loop = faces[main[0]].loop
+            return (float(gross[main[0]]), float(net[main[0]]), sum(
+                (loop[k].position - loop[(k + 1) % len(loop)].position).length()
+                for k in range(len(loop))))
+        area, length = (_noded_outline([faces[k] for k in main], _tol(p))
+                        or (None, None))
+        return area, float(net[main].sum()), length
+    return None
+
+
+class _SlabShape:
+    """The triangles of a slab, to say whether one plane of it has all the
+    rest behind — looking square to it, or straight down (a sloping slab cut
+    plumb). How its faces are wound does not matter."""
+
+    def __init__(self, faces, n, p, closed) -> None:
+        self.n, self.p, self.closed = n, p, closed
+        tris, owner = [], []
+        for i, f in enumerate(faces):
+            for tri in f.triangulate():
+                tris.append([q.toTuple() for q in tri])
+                owner.append(i)
+        self.tris, self.owner = np.array(tris, float), np.array(owner)
+        self.ref = self.tris[0, 0].copy()
+        self.tris = self.tris - self.ref
+        # Pieces of the model: faces joined by their corners.
+        root = list(range(len(faces)))
+
+        def find(x):
+            while root[x] != x:
+                root[x] = root[root[x]]
+                x = root[x]
+            return x
+
+        first: dict = {}
+        for i, f in enumerate(faces):
+            for lp in (f.loop, *f.hole_loops):
+                for v in lp:
+                    root[find(i)] = find(first.setdefault(id(v), i))
+        self.piece = np.array([find(i) for i in range(len(faces))])
+
+    def covers_all(self, main) -> bool:
+        nm = self.n[main[0]]
+        if not self._one_slab(main, nm):
+            return False
+        ways = [nm]
+        if 0.2 < abs(nm[2]) < 1.0 - 1e-6:
+            ways.append(np.array([0.0, 0.0, 1.0]))
+        flat = len(ways) == 1
+        # Eave and ridge of a sloping slab may be cut one way each.
+        return (not self.doubled(main) and any(
+            self._uncovered(main, w) <= (0.02 if flat else _TOL) for w in ways))
+
+    def _one_slab(self, main, nm) -> bool:
+        """Nothing of the object lies off the plane further than its own
+        piece is deep: that is another slab of the object."""
+        depth = (self.tris - (self.p[main[0]] - self.ref)) @ nm
+        own = np.isin(self.piece[self.owner], self.piece[main])
+        tol = 2 * _tol(self.p)
+        lo, hi = float(depth[own].min()) - tol, float(depth[own].max()) + tol
+        if not self.closed:
+            lo, hi = min(lo, -_DEEP), max(hi, _DEEP)
+            if (depth > tol).any() and (depth < -tol).any():
+                return False
+        return not ((depth < lo) | (depth > hi)).any()
+
+    def _flat(self, w):
+        ref = np.eye(3)[int(np.argmin(np.abs(w)))]
+        u = np.cross(ref, w)
+        u /= np.linalg.norm(u)
+        return self.tris @ np.array([u, np.cross(w, u)]).T
+
+    def _uncovered(self, main, w) -> float:
+        """The part of the other faces ``main`` does not have under it,
+        looking along ``w``, over the area of ``main``."""
+        flat = self._flat(w)
+        area = _areas(flat)
+        mine = np.isin(self.owner, main)
+        total = float(area[mine].sum())
+        lean = np.abs(self.n[self.owner] @ w) > 0.02
+        rest = np.flatnonzero(~mine & lean & (area > 1e-9 * total))
+        got = _common(flat, area, rest, np.flatnonzero(mine))
+        if got is None or total <= 0.0:
+            return np.inf
+        return float(np.maximum(area[rest] - got, 0.0).sum()) / total
+
+    def doubled(self, main) -> bool:
+        """Whether faces of the plane lie on one another."""
+        if len(main) < 2:
+            return False
+        flat = self._flat(self.n[main[0]])
+        area = _areas(flat)
+        mine = np.flatnonzero(np.isin(self.owner, main))
+        got = _common(flat, area, mine, mine)
+        return got is None or float(
+            (got - area[mine]).sum()) > 1e-3 * float(area[mine].sum())
+
+
+def _areas(tris):
+    a, b = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    return 0.5 * np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+
+
+def _common(tris, area, some, others):
+    """For each 2D triangle of ``some``, the area it shares with those of
+    ``others``; ``None`` when there are too many to tell."""
+    lo, hi = tris.min(axis=1), tris.max(axis=1)
+    out, pairs = np.zeros(len(some)), 0
+    for k, i in enumerate(some):
+        near = others[((lo[others] < hi[i]) & (hi[others] > lo[i])).all(axis=1)]
+        pairs += len(near)
+        if pairs > _MAX_PAIRS:
+            return None
+        for j in near:
+            if area[j] > 0.0:
+                out[k] += _clipped(tris[i].tolist(), tris[j].tolist())
+    return out
+
+
+def _clipped(poly, clip) -> float:
+    (ax, ay), (bx, by), (cx, cy) = clip
+    if (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0:
+        clip = clip[::-1]
+    for i in range(3):
+        (ax, ay), (bx, by) = clip[i], clip[(i + 1) % 3]
+        dx, dy = bx - ax, by - ay
+        side = [dx * (y - ay) - dy * (x - ax) for x, y in poly]
+        new = []
+        for k in range(len(poly)):
+            (x0, y0), (x1, y1) = poly[k - 1], poly[k]
+            s0, s1 = side[k - 1], side[k]
+            if (s0 >= 0) != (s1 >= 0):
+                t = s0 / (s0 - s1)
+                new.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+            if s1 >= 0:
+                new.append((x1, y1))
+        poly = new
+        if len(poly) < 3:
+            return 0.0
+    x0, y0 = poly[0]
+    return 0.5 * abs(sum(
+        (poly[k][0] - x0) * (poly[k + 1][1] - y0)
+        - (poly[k][1] - y0) * (poly[k + 1][0] - x0)
+        for k in range(1, len(poly) - 1)))
+
+
+def _noded_outline(faces, tol):
+    """``(area, length)`` of the outer outlines of what the coplanar ``faces``
+    cover, openings filled — ``None`` when it cannot be told. A corner of one
+    face on the middle of another's side is a corner of both."""
+    count: dict = {}
+    for f in faces:
+        for lp in (f.loop, *f.hole_loops):
+            for i in range(len(lp)):
+                key = frozenset((lp[i - 1], lp[i]))
+                count[key] = count.get(key, 0) + 1
+    sides = [tuple(k) for k, c in count.items() if c == 1 and len(k) == 2]
+    ends = list({v for s in sides for v in s})
+    if not ends:
+        return None
+    at = {v: np.array(_xyz(v), float) for v in ends}
+    pts = np.array([at[v] for v in ends])
+    noded: dict = {}
+    for a, b in sides:
+        d = at[b] - at[a]
+        ll = float(d @ d)
+        if ll <= 0.0:
+            continue
+        t = (pts - at[a]) @ d / ll
+        off = np.linalg.norm(pts - at[a] - t[:, None] * d, axis=1)
+        eps = tol / ll ** 0.5
+        mid = np.flatnonzero((off <= tol) & (t > eps) & (t < 1.0 - eps))
+        chain = [a, *(ends[k] for k in mid[np.argsort(t[mid])]), b]
+        for x, y in zip(chain, chain[1:]):
+            key = frozenset((x, y))
+            noded[key] = noded.get(key, 0) + 1
+    nexts: dict = {}
+    for key, c in noded.items():
+        if c == 1:
+            a, b = key
+            nexts.setdefault(a, []).append(b)
+            nexts.setdefault(b, []).append(a)
+        elif c > 2:
+            return None
+    if any(len(w) != 2 for w in nexts.values()):
+        return None
+    k = int(np.argmax(np.abs(np.array(faces[0].normal().toTuple(), float))))
+    ax = [i for i in range(3) if i != k]
+    loops, seen = [], set()
+    for start in nexts:
+        loop, prev, cur = [], None, start
+        while cur not in seen:
+            seen.add(cur)
+            loop.append(at[cur])
+            a, b = nexts[cur]
+            prev, cur = cur, (b if a is prev else a)
+        if loop:
+            loops.append(np.array(loop))
+    area = length = 0.0
+    for i, lp in enumerate(loops):
+        pt = ((lp[0] + lp[1]) / 2.0)[ax]
+        if any(j != i and _holds(other[:, ax], pt)
+               for j, other in enumerate(loops)):
+            continue                                  # an opening
+        c = lp - lp[0]
+        area += 0.5 * float(np.linalg.norm(
+            np.cross(c, np.roll(c, -1, axis=0)).sum(axis=0)))
+        length += float(np.linalg.norm(c - np.roll(c, -1, axis=0), axis=1).sum())
+    return area, length
+
+
+def _holds(poly, pt) -> bool:
+    a, b = poly, np.roll(poly, -1, axis=0)
+    cross = (a[:, 1] > pt[1]) != (b[:, 1] > pt[1])
+    dy = np.where(cross, b[:, 1] - a[:, 1], 1.0)
+    x = a[:, 0] + (pt[1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / dy
+    return bool(np.count_nonzero(cross & (x > pt[0])) % 2)
 
 
 # ---- Linear pieces -----------------------------------------------------------

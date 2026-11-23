@@ -492,10 +492,10 @@ def class_quantities(ifc_class: str, faces):
     ``metrado`` is ``(value, unit)`` in the class's budget unit (value may
     be ``None`` when not computable, e.g. volume of an open set).
 
-    A wall whose side, or a linear piece whose length, its shape does not
-    say (:mod:`core.bim_shape`) has neither that quantity nor a metrado:
-    none is better than a wrong one."""
-    from core.bim_shape import axis_length, wall_side
+    A wall or a slab whose side, or a linear piece whose length, its shape
+    does not say (:mod:`core.bim_shape`) has neither that quantity nor a
+    metrado: none is better than a wrong one."""
+    from core.bim_shape import axis_length, slab_side, wall_side
     faces = list(faces)
     unit = METRADO_UNIT.get(ifc_class, "m2")
     if not faces:
@@ -526,13 +526,10 @@ def class_quantities(ifc_class: str, faces):
         add("volume", "GrossVolume", volume)
         metrado = side_net
     elif ifc_class == "IfcSlab":
-        gross = big.area()
-        net = face_net_area(big)
-        perim = sum((big.loop[i].position
-                     - big.loop[(i + 1) % len(big.loop)].position).length()
-                    for i in range(len(big.loop)))
+        # One face of the slab, whole, whatever lines divide it.
+        gross, net, perim = slab_side(faces, volume) or (None, None, None)
         add("length", "Perimeter", perim)
-        if net > 1e-9 and closed:
+        if net and net > 1e-9 and closed:
             add("length", "Width", volume / net)
         add("area", "GrossArea", gross)
         add("area", "NetArea", net)
