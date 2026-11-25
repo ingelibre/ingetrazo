@@ -338,3 +338,51 @@ def test_choose_and_remove_from_the_panel(styles_panel, tmp_path, monkeypatch):
     panel._clear_panorama()
     assert style.panorama == "" and style.panorama_rotation == 0.0
     assert panel._panorama_btn.text() == "Choose…"
+
+
+# --- Sizes ------------------------------------------------------------------
+
+@pytest.mark.parametrize("size", [(60000, 1), (1, 60000), (9000, 3)])
+def test_a_very_thin_picture_is_read_or_refused(tmp_path, size):
+    from PySide6.QtGui import QImage
+    path = tmp_path / "thin.png"
+    image = QImage(*size, QImage.Format_RGB888)
+    image.fill(0)
+    assert image.save(str(path))
+    h, w = pb.load_pixels(str(path)).shape[:2]
+    assert 1 <= w <= pb.MAX_WIDTH and 1 <= h <= pb.MAX_WIDTH
+
+
+@pytest.mark.parametrize("w, h", [(64, 32), (70, 33), (200, 1), (1, 200),
+                                  (130, 520)])
+def test_an_hdr_is_reduced_by_bands_to_the_plain_average(w, h, monkeypatch):
+    monkeypatch.setattr(pb, "_BAND_ROWS", 8)
+    rgb = np.random.default_rng(2).random((h, w, 3)).astype(np.float32)
+    data = pb.write_hdr(rgb)
+    whole = pb.read_hdr(data)
+    small = pb.read_hdr(data, 16)
+    assert max(small.shape[:2]) <= 16
+    fx, fy = pb._reduction(w, h, 16)
+    want = whole[:h // fy * fy, :w // fx * fx].reshape(
+        h // fy, fy, w // fx, fx, 3).mean(axis=(1, 3))
+    assert np.allclose(small, want, rtol=1e-5)
+
+
+def test_an_8k_hdr_never_stands_whole_as_floats():
+    import tracemalloc
+    w, h = 8192, 4096
+    data = (b"#?RADIANCE\n\n" + f"-Y {h} +X {w}\n".encode()
+            + b"".join([(bytes((2, 2, w >> 8, w & 255))
+                         + (bytes((128 + 64, 130)) * 128) * 4)] * h))
+    tracemalloc.start()
+    out = pb.tone_map(pb.read_hdr(data, pb.MAX_WIDTH))
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert out.shape == (2048, 4096, 3)
+    assert peak < 300e6
+
+
+def test_light_beyond_any_exposure_is_white():
+    rgb = np.full((2, 2, 3), 1e37, dtype=np.float32)
+    for stops in (-10.0, 0.0, 10.0):
+        assert (pb.tone_map(rgb, stops) == 255).all()

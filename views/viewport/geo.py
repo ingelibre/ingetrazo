@@ -689,7 +689,10 @@ class GeoMixin:
                                 QOpenGLTexture.Repeat)
             texture.setWrapMode(QOpenGLTexture.DirectionT,
                                 QOpenGLTexture.ClampToEdge)
-        except (OSError, ValueError, MemoryError):
+        except Exception as exc:  # noqa: BLE001 — a frame must never raise
+            import logging
+            logging.getLogger(__name__).warning(
+                "Panorama %s cannot be shown: %s", path, exc)
             texture = None
         self._panorama_cache = (key, texture)
         return texture
