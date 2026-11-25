@@ -4381,5 +4381,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Semua yang ada di sekitar kamera, dilihat dari tempatnya berdiri. Buka gambar di penampil 360° untuk melihat sekeliling.",
  "Export 360° Image failed": "Gagal mengekspor gambar 360°",
- "JPEG image (*.jpg);;PNG image (*.png)": "Gambar JPEG (*.jpg);;Gambar PNG (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "Gambar JPEG (*.jpg);;Gambar PNG (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "Gambar 360° (ekuirektangular, 2:1) — JPG, PNG, atau HDR — ditampilkan sebagai ganti langit. Terlihat saat langit aktif, dalam perspektif.",
+ "Remove the panorama": "Hapus panorama",
+ "Rotation:": "Rotasi:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "Memutar panorama di sekitar sumbu vertikal, untuk menyelaraskan matahari atau jalan dengan model",
+ "Exposure:": "Eksposur:",
+ "Brighter or darker, in stops — for HDR pictures": "Lebih terang atau gelap, dalam stop — untuk gambar HDR",
+ "Choose a 360° panorama": "Pilih panorama 360°",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "Panorama (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "Gambar HDR (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "Gambar (*.jpg *.jpeg *.png)",
+ "Panorama": "Panorama",
+ "This picture cannot be used as a panorama:\n{error}": "Gambar ini tidak dapat dipakai sebagai panorama:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "Gambar tidak 2:1: panorama 360° akan tampak melar.",
+ "Sky and ground": "Langit dan tanah",
+ "Image:": "Gambar:"
 }

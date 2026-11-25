@@ -4378,5 +4378,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "カメラの位置から見た周囲すべて。360° ビューアーで画像を開くと見回せます。",
  "Export 360° Image failed": "360° 画像をエクスポートできませんでした",
- "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 画像 (*.jpg);;PNG 画像 (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 画像 (*.jpg);;PNG 画像 (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "空の代わりに表示する 360° 画像（正距円筒図法、2:1）— JPG、PNG、HDR。空がオンで透視投影のときに表示されます。",
+ "Remove the panorama": "パノラマを削除",
+ "Rotation:": "回転:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "太陽や通りをモデルに合わせるため、パノラマを鉛直軸まわりに回転します",
+ "Exposure:": "露出:",
+ "Brighter or darker, in stops — for HDR pictures": "明るく・暗く（段数）— HDR 画像用",
+ "Choose a 360° panorama": "360° パノラマを選択",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "パノラマ (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "HDR 画像 (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "画像 (*.jpg *.jpeg *.png)",
+ "Panorama": "パノラマ",
+ "This picture cannot be used as a panorama:\n{error}": "この画像はパノラマとして使用できません:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "画像が 2:1 ではありません。360° パノラマが引き伸ばされて見えます。",
+ "Sky and ground": "空と地面",
+ "Image:": "画像:"
 }

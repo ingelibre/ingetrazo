@@ -4381,5 +4381,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} 像素",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "從相機所在位置看到的周圍一切。在 360° 檢視器中開啟影像即可環顧四周。",
  "Export 360° Image failed": "匯出 360° 影像失敗",
- "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 影像 (*.jpg);;PNG 影像 (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 影像 (*.jpg);;PNG 影像 (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "取代天空顯示的 360° 影像（等距長方投影，2:1）— JPG、PNG 或 HDR。在開啟天空且為透視投影時可見。",
+ "Remove the panorama": "移除全景圖",
+ "Rotation:": "旋轉：",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "繞垂直軸旋轉全景圖，使太陽或街道與模型對齊",
+ "Exposure:": "曝光：",
+ "Brighter or darker, in stops — for HDR pictures": "更亮或更暗，以級為單位 — 用於 HDR 影像",
+ "Choose a 360° panorama": "選擇 360° 全景圖",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "全景圖 (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "HDR 影像 (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "圖片 (*.jpg *.jpeg *.png)",
+ "Panorama": "全景圖",
+ "This picture cannot be used as a panorama:\n{error}": "此圖片無法用作全景圖：\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "圖片不是 2:1：360° 全景圖會被拉伸。",
+ "Sky and ground": "天空與地面",
+ "Image:": "圖片："
 }

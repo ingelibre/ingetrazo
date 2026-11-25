@@ -4377,5 +4377,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Kameranın çevresindeki her şey, durduğu yerden görüldüğü gibi. Etrafa bakmak için görüntüyü bir 360° görüntüleyicide açın.",
  "Export 360° Image failed": "360° görüntü dışa aktarılamadı",
- "JPEG image (*.jpg);;PNG image (*.png)": "JPEG görüntüsü (*.jpg);;PNG görüntüsü (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG görüntüsü (*.jpg);;PNG görüntüsü (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "Gökyüzü yerine gösterilen 360° bir resim (eşdikdörtgen, 2:1) — JPG, PNG veya HDR. Gökyüzü açıkken, perspektifte görünür.",
+ "Remove the panorama": "Panoramayı kaldır",
+ "Rotation:": "Döndürme:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "Güneşi veya bir sokağı modelle hizalamak için panoramayı düşey eksen etrafında döndürür",
+ "Exposure:": "Pozlama:",
+ "Brighter or darker, in stops — for HDR pictures": "Daha açık veya koyu, durak olarak — HDR resimler için",
+ "Choose a 360° panorama": "360° panorama seç",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "Panoramalar (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "HDR resmi (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "Resimler (*.jpg *.jpeg *.png)",
+ "Panorama": "Panorama",
+ "This picture cannot be used as a panorama:\n{error}": "Bu resim panorama olarak kullanılamaz:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "Resim 2:1 değil: 360° panorama gerilmiş görünecek.",
+ "Sky and ground": "Gökyüzü ve zemin",
+ "Image:": "Resim:"
 }

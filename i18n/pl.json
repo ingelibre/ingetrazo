@@ -4386,5 +4386,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Wszystko wokół kamery, widziane z miejsca, w którym stoi. Otwórz obraz w przeglądarce 360°, aby się rozejrzeć.",
  "Export 360° Image failed": "Nie udało się wyeksportować obrazu 360°",
- "JPEG image (*.jpg);;PNG image (*.png)": "Obraz JPEG (*.jpg);;Obraz PNG (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "Obraz JPEG (*.jpg);;Obraz PNG (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "Obraz 360° (równoprostokątny, 2:1) — JPG, PNG lub HDR — wyświetlany zamiast nieba. Widoczny przy włączonym niebie, w perspektywie.",
+ "Remove the panorama": "Usuń panoramę",
+ "Rotation:": "Obrót:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "Obraca panoramę wokół pionu, aby wyrównać słońce lub ulicę z modelem",
+ "Exposure:": "Ekspozycja:",
+ "Brighter or darker, in stops — for HDR pictures": "Jaśniej lub ciemniej, w EV — dla obrazów HDR",
+ "Choose a 360° panorama": "Wybierz panoramę 360°",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "Panoramy (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "Obraz HDR (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "Obrazy (*.jpg *.jpeg *.png)",
+ "Panorama": "Panorama",
+ "This picture cannot be used as a panorama:\n{error}": "Tego obrazu nie można użyć jako panoramy:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "Obraz nie ma proporcji 2:1: panorama 360° będzie rozciągnięta.",
+ "Sky and ground": "Niebo i podłoże",
+ "Image:": "Obraz:"
 }

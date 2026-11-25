@@ -4405,5 +4405,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Mọi thứ xung quanh máy ảnh, nhìn từ vị trí của nó. Mở ảnh trong trình xem 360° để nhìn quanh.",
  "Export 360° Image failed": "Không thể xuất ảnh 360°",
- "JPEG image (*.jpg);;PNG image (*.png)": "Ảnh JPEG (*.jpg);;Ảnh PNG (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "Ảnh JPEG (*.jpg);;Ảnh PNG (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "Ảnh 360° (equirectangular, 2:1) — JPG, PNG hoặc HDR — hiển thị thay cho bầu trời. Hiện khi bật bầu trời, ở chế độ phối cảnh.",
+ "Remove the panorama": "Bỏ ảnh toàn cảnh",
+ "Rotation:": "Xoay:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "Xoay ảnh toàn cảnh quanh trục đứng, để căn mặt trời hoặc con đường với mô hình",
+ "Exposure:": "Phơi sáng:",
+ "Brighter or darker, in stops — for HDR pictures": "Sáng hơn hoặc tối hơn, theo stop — cho ảnh HDR",
+ "Choose a 360° panorama": "Chọn ảnh toàn cảnh 360°",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "Ảnh toàn cảnh (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "Ảnh HDR (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "Ảnh (*.jpg *.jpeg *.png)",
+ "Panorama": "Ảnh toàn cảnh",
+ "This picture cannot be used as a panorama:\n{error}": "Không thể dùng ảnh này làm ảnh toàn cảnh:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "Ảnh không phải tỉ lệ 2:1: ảnh toàn cảnh 360° sẽ bị kéo giãn.",
+ "Sky and ground": "Bầu trời và mặt đất",
+ "Image:": "Ảnh:"
 }

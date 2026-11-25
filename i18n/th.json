@@ -4381,5 +4381,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} พิกเซล",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "ทุกสิ่งรอบกล้อง ตามที่เห็นจากตำแหน่งของกล้อง เปิดภาพในโปรแกรมดู 360° เพื่อมองไปรอบ ๆ",
  "Export 360° Image failed": "ส่งออกภาพ 360° ไม่สำเร็จ",
- "JPEG image (*.jpg);;PNG image (*.png)": "ภาพ JPEG (*.jpg);;ภาพ PNG (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "ภาพ JPEG (*.jpg);;ภาพ PNG (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "ภาพ 360° (equirectangular, 2:1) — JPG, PNG หรือ HDR — แสดงแทนท้องฟ้า มองเห็นเมื่อเปิดท้องฟ้า ในมุมมองเปอร์สเปกทีฟ",
+ "Remove the panorama": "ลบภาพพาโนรามา",
+ "Rotation:": "การหมุน:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "หมุนภาพพาโนรามารอบแนวดิ่ง เพื่อจัดดวงอาทิตย์หรือถนนให้ตรงกับโมเดล",
+ "Exposure:": "การรับแสง:",
+ "Brighter or darker, in stops — for HDR pictures": "สว่างขึ้นหรือมืดลง เป็นสต็อป — สำหรับภาพ HDR",
+ "Choose a 360° panorama": "เลือกภาพพาโนรามา 360°",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "ภาพพาโนรามา (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "ภาพ HDR (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "รูปภาพ (*.jpg *.jpeg *.png)",
+ "Panorama": "ภาพพาโนรามา",
+ "This picture cannot be used as a panorama:\n{error}": "ใช้ภาพนี้เป็นภาพพาโนรามาไม่ได้:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "ภาพไม่ใช่ 2:1: ภาพพาโนรามา 360° จะดูยืด",
+ "Sky and ground": "ท้องฟ้าและพื้นดิน",
+ "Image:": "รูปภาพ:"
 }

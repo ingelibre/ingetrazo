@@ -4378,5 +4378,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} px",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "카메라가 있는 자리에서 본 주변 전체입니다. 360° 뷰어에서 이미지를 열어 둘러보세요.",
  "Export 360° Image failed": "360° 이미지를 내보내지 못했습니다",
- "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 이미지 (*.jpg);;PNG 이미지 (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 이미지 (*.jpg);;PNG 이미지 (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "하늘 대신 표시되는 360° 이미지(등장방형, 2:1) — JPG, PNG 또는 HDR. 하늘이 켜져 있고 원근 투영일 때 보입니다.",
+ "Remove the panorama": "파노라마 제거",
+ "Rotation:": "회전:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "태양이나 거리를 모델에 맞추도록 파노라마를 수직축 기준으로 회전합니다",
+ "Exposure:": "노출:",
+ "Brighter or darker, in stops — for HDR pictures": "더 밝게 또는 어둡게, 스톱 단위 — HDR 이미지용",
+ "Choose a 360° panorama": "360° 파노라마 선택",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "파노라마 (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "HDR 이미지 (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "이미지 (*.jpg *.jpeg *.png)",
+ "Panorama": "파노라마",
+ "This picture cannot be used as a panorama:\n{error}": "이 이미지는 파노라마로 사용할 수 없습니다:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "이미지가 2:1이 아닙니다. 360° 파노라마가 늘어나 보입니다.",
+ "Sky and ground": "하늘과 지면",
+ "Image:": "이미지:"
 }

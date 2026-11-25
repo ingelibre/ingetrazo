@@ -4414,5 +4414,20 @@
  "{name} — {w} × {h} px": "{name} — {w} × {h} بكسل",
  "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "كل ما يحيط بالكاميرا كما يُرى من موضعها. افتح الصورة في عارض 360° للنظر حولك.",
  "Export 360° Image failed": "تعذّر تصدير صورة 360°",
- "JPEG image (*.jpg);;PNG image (*.png)": "صورة JPEG (*.jpg);;صورة PNG (*.png)"
+ "JPEG image (*.jpg);;PNG image (*.png)": "صورة JPEG (*.jpg);;صورة PNG (*.png)",
+ "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — shown instead of the sky. Visible with the sky on, in perspective.": "صورة 360° (متساوية المستطيلات، 2:1) — JPG أو PNG أو HDR — تُعرض بدل السماء. تظهر عند تفعيل السماء، في المنظور.",
+ "Remove the panorama": "إزالة البانوراما",
+ "Rotation:": "الدوران:",
+ "Turns the panorama around the vertical, to line up the sun or a street with the model": "يدير البانوراما حول المحور الرأسي لمحاذاة الشمس أو شارع مع النموذج",
+ "Exposure:": "التعريض:",
+ "Brighter or darker, in stops — for HDR pictures": "أفتح أو أغمق، بالدرجات — لصور HDR",
+ "Choose a 360° panorama": "اختيار بانوراما 360°",
+ "Panoramas (*.hdr *.jpg *.jpeg *.png)": "بانورامات (*.hdr *.jpg *.jpeg *.png)",
+ "HDR image (*.hdr)": "صورة HDR (*.hdr)",
+ "Pictures (*.jpg *.jpeg *.png)": "صور (*.jpg *.jpeg *.png)",
+ "Panorama": "بانوراما",
+ "This picture cannot be used as a panorama:\n{error}": "لا يمكن استخدام هذه الصورة كبانوراما:\n{error}",
+ "The picture is not 2:1: a 360° panorama will look stretched.": "الصورة ليست 2:1: ستبدو بانوراما 360° ممطوطة.",
+ "Sky and ground": "السماء والأرض",
+ "Image:": "الصورة:"
 }
