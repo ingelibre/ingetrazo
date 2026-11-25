@@ -318,10 +318,27 @@ def can_edit(group) -> bool:
             and bool(copies_of(group)))
 
 
+def _cuts_opening(group) -> bool:
+    """Whether ``group``, or anything nested in it, cuts an opening. The
+    openings follow the containers of the context alone, so one moved into
+    an array would close its hole."""
+    from core.openings import made, wants_opening
+    stack = [group]
+    while stack:
+        g = stack.pop()
+        if wants_opening(g) or made(g) is not None:
+            return True
+        stack.extend(getattr(g, "children", None) or ())
+    return False
+
+
 def make_array(viewport, sources, recipe: dict) -> Optional[Command]:
     """The command a tool runs for ``3x`` / ``/3`` on groups, or ``None``
-    when it is not a live array (fewer than two copies)."""
+    when it is not a live array (fewer than two copies, or something that
+    cuts an opening: its copies stay loose, each with its own hole)."""
     if not sources or int(recipe.get("count", 0)) < 2:
+        return None
+    if any(_cuts_opening(s) for s in sources):
         return None
     from core.i18n import tr
     return MakeArrayCommand(sources, recipe, name=tr("Array"))

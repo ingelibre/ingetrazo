@@ -424,3 +424,53 @@ def test_some_copies_deleted_are_counted_out_and_come_back_on_a_relayout():
     assert len(copies_of(arr)) == 2 and removed_copies(arr) == 2
     vp.history.execute(EditArrayCommand(arr, {"count": 4}))
     assert removed_copies(arr) == 0 and len(arr.children) == 5
+
+
+# ---- Openings ------------------------------------------------------------------
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_copies_of_a_cutting_window_stay_loose_and_keep_their_holes(nested):
+    from core import openings
+    from core.history import InsertGroupCommand
+    from test_cut_opening_1272 import _wall, _window
+    scene = Scene()
+    _wall(scene.mesh, length=12.0)
+    vp = _Vp(scene)
+    win = _window()
+    if nested:
+        # The mark on the window's part: no hole of its own, but still
+        # nothing to bury in an array.
+        openings.set_ext_entry(win, None)
+        part = Group(_pillar_mesh(), name="part")
+        openings.set_ext_entry(part, {"on": True})
+        win.adopt([part])
+    vp.history.execute(InsertGroupCommand(win))
+    holes = lambda: sum(len(f.hole_loops) for f in scene.mesh.faces)  # noqa: E731
+    one = holes()
+    assert one == (0 if nested else 2)
+    scene.selection.clear()
+    scene.selection.add(win)
+    tool = MoveTool()
+    tool.on_click(_ctx(vp, 0, 0))
+    tool.on_key(vp, Qt.Key_Control, Qt.NoModifier)
+    tool.on_click(_ctx(vp, 2, 0))
+    assert tool.on_array_value(vp, 3, "x")
+    assert len(scene.groups) == 4
+    assert all(g.array is None for g in scene.groups)
+    assert holes() == 4 * one
+    assert tool.on_array_value(vp, 2, "x")          # typed again
+    assert len(scene.groups) == 3 and holes() == 3 * one
+    vp.history.undo()
+    assert scene.groups == [win] and holes() == one
+
+
+def test_a_polar_array_of_a_cutting_window_stays_loose():
+    from core import openings
+    from core.array import make_array, rotate_recipe
+    scene = Scene()
+    vp = _Vp(scene)
+    g = _pillar(scene)
+    recipe = rotate_recipe(V(5, 0), V(0, 0, 1), 30.0, 3, "x")
+    assert make_array(vp, [g], recipe) is not None
+    openings.set_ext_entry(g, {"on": True})
+    assert make_array(vp, [g], recipe) is None
