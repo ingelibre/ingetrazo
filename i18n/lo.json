@@ -4413,5 +4413,19 @@
  "Lasso Select": "ເລືອກດ້ວຍບ່ວງ",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "ເລືອກດ້ວຍເສັ້ນອ້ອມ: ລາກອ້ອມສິ່ງທີ່ຕ້ອງການ ຫຼື ຄລິກທີ່ມຸມແລ້ວປິດດ້ວຍການຄລິກສອງເທື່ອ ຫຼື Enter. ແຕ້ມຕາມເຂັມໂມງຈະເອົາສິ່ງທີ່ຢູ່ຂ້າງໃນ; ທວນເຂັມໂມງຈະເອົາສິ່ງທີ່ມັນແຕະ.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "ລາກອ້ອມສິ່ງທີ່ຈະເລືອກ ຫຼື ຄລິກທີ່ມຸມ. ຕາມເຂັມໂມງ = ຂ້າງໃນ, ທວນເຂັມໂມງ = ທີ່ແຕະ.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "ຄລິກມຸມຕໍ່ໄປ; ຄລິກສອງເທື່ອ, Enter ຫຼື ມຸມທຳອິດເພື່ອປິດ. Backspace = ຖອຍຫຼັງ, Esc = ຍົກເລີກ."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "ຄລິກມຸມຕໍ່ໄປ; ຄລິກສອງເທື່ອ, Enter ຫຼື ມຸມທຳອິດເພື່ອປິດ. Backspace = ຖອຍຫຼັງ, Esc = ຍົກເລີກ.",
+ "Flip Edge": "ປີ້ນຂອບ",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "ຄລິກຂອບລະຫວ່າງສາມຫຼ່ຽມສອງອັນຂອງພື້ນດິນ ເພື່ອປ່ຽນເປັນເສັ້ນທະແຍງອີກເສັ້ນ.",
+ "Add Detail": "ເພີ່ມລາຍລະອຽດ",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "ແບ່ງສາມຫຼ່ຽມຂອງພື້ນດິນອ້ອມຈຸດຄລິກເປັນສີ່ ເພື່ອການປ່ຽນຮູບທີ່ລະອຽດຂຶ້ນ. ພິມລັດສະໝີກ່ອນ (0: ສາມຫຼ່ຽມດຽວ).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "ຂອບນີ້ຢູ່ທີ່ຂອບນອກຂອງພື້ນດິນ: ບໍ່ມີທິດໃຫ້ປີ້ນ.",
+ "Only an edge between two triangles can be flipped.": "ປີ້ນໄດ້ສະເພາະຂອບລະຫວ່າງສາມຫຼ່ຽມສອງອັນເທົ່ານັ້ນ.",
+ "That edge is a line on the ground: soften it first to flip it.": "ຂອບນີ້ເປັນເສັ້ນເທິງພື້ນດິນ: ເຮັດໃຫ້ນຸ່ມກ່ອນຈຶ່ງປີ້ນໄດ້.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "ເມື່ອເບິ່ງຈາກເທິງ ສາມຫຼ່ຽມທັງສອງບໍ່ເປັນຮູບນູນ: ການປີ້ນຈະພັບພວກມັນ.",
+ "Click an edge of the ground.": "ຄລິກຂອບຂອງພື້ນດິນ.",
+ "Click the ground to add detail to.": "ຄລິກພື້ນດິນທີ່ຕ້ອງການເພີ່ມລາຍລະອຽດ.",
+ "No ground triangles within the radius.": "ບໍ່ມີສາມຫຼ່ຽມຂອງພື້ນດິນໃນລັດສະໝີ.",
+ "Only the clicked triangle": "ສະເພາະສາມຫຼ່ຽມທີ່ຄລິກ",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "ຄລິກພື້ນດິນເພື່ອແບ່ງສາມຫຼ່ຽມ. ພິມລັດສະໝີກ່ອນ (0: ໜຶ່ງ).",
+ "Click near an edge between two triangles to flip it.": "ຄລິກໃກ້ຂອບລະຫວ່າງສາມຫຼ່ຽມສອງອັນເພື່ອປີ້ນ."
 }

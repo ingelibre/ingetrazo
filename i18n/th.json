@@ -4413,5 +4413,19 @@
  "Lasso Select": "เลือกด้วยบ่วง",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "เลือกด้วยเส้นรอบ: ลากรอบสิ่งที่ต้องการ หรือคลิกที่มุมแล้วปิดด้วยการดับเบิลคลิกหรือ Enter วาดตามเข็มนาฬิกาจะเลือกสิ่งที่อยู่ข้างใน ทวนเข็มนาฬิกาจะเลือกสิ่งที่เส้นแตะ",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "ลากรอบสิ่งที่จะเลือก หรือคลิกที่มุม ตามเข็มนาฬิกา = ข้างใน, ทวนเข็มนาฬิกา = ที่แตะ",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "คลิกมุมถัดไป ดับเบิลคลิก, Enter หรือมุมแรกเพื่อปิด Backspace = ย้อนกลับ, Esc = ยกเลิก"
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "คลิกมุมถัดไป ดับเบิลคลิก, Enter หรือมุมแรกเพื่อปิด Backspace = ย้อนกลับ, Esc = ยกเลิก",
+ "Flip Edge": "พลิกขอบ",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "คลิกขอบระหว่างสามเหลี่ยมสองรูปของภูมิประเทศเพื่อเปลี่ยนเป็นเส้นทแยงอีกเส้น",
+ "Add Detail": "เพิ่มรายละเอียด",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "แบ่งสามเหลี่ยมของภูมิประเทศรอบจุดคลิกเป็นสี่ส่วน เพื่อการเปลี่ยนรูปที่ละเอียดขึ้น พิมพ์รัศมีก่อน (0: สามเหลี่ยมเดียว)",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "ขอบนี้อยู่ที่ขอบนอกของภูมิประเทศ: ไม่มีทิศให้พลิก",
+ "Only an edge between two triangles can be flipped.": "พลิกได้เฉพาะขอบระหว่างสามเหลี่ยมสองรูปเท่านั้น",
+ "That edge is a line on the ground: soften it first to flip it.": "ขอบนี้เป็นเส้นบนภูมิประเทศ: ทำให้นุ่มนวลก่อนจึงจะพลิกได้",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "เมื่อมองจากด้านบน สามเหลี่ยมทั้งสองไม่เป็นรูปนูน: การพลิกจะทำให้พับซ้อนกัน",
+ "Click an edge of the ground.": "คลิกขอบของภูมิประเทศ",
+ "Click the ground to add detail to.": "คลิกภูมิประเทศที่ต้องการเพิ่มรายละเอียด",
+ "No ground triangles within the radius.": "ไม่มีสามเหลี่ยมของภูมิประเทศในรัศมี",
+ "Only the clicked triangle": "เฉพาะสามเหลี่ยมที่คลิก",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "คลิกภูมิประเทศเพื่อแบ่งสามเหลี่ยม พิมพ์รัศมีก่อน (0: หนึ่ง)",
+ "Click near an edge between two triangles to flip it.": "คลิกใกล้ขอบระหว่างสามเหลี่ยมสองรูปเพื่อพลิก"
 }

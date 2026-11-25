@@ -4413,5 +4413,19 @@
  "Lasso Select": "套索選取",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "以輪廓選取：在要選的物件周圍拖曳，或依序點擊其角點，再按兩下或 Enter 封閉。順時針繪製會選取完全在內的物件；逆時針繪製會選取輪廓碰到的物件。",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "在要選取的物件周圍拖曳，或點擊其角點。順時針 = 在內，逆時針 = 接觸。",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "點擊下一個角點；按兩下、Enter 或第一個角點封閉。Backspace = 退回，Esc = 放棄。"
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "點擊下一個角點；按兩下、Enter 或第一個角點封閉。Backspace = 退回，Esc = 放棄。",
+ "Flip Edge": "翻轉邊",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "按一下地形中兩個三角形之間的邊，將其換成另一條對角線。",
+ "Add Detail": "新增細節",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "將按一下處周圍的地形三角形一分為四，以便更精細地變形。先輸入半徑（0：一個三角形）。",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "這條邊位於地形邊緣：沒有可翻轉的方向。",
+ "Only an edge between two triangles can be flipped.": "只有兩個三角形之間的邊才能翻轉。",
+ "That edge is a line on the ground: soften it first to flip it.": "這條邊是地形上的線：請先柔化再翻轉。",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "從上方看，這兩個三角形不構成凸形：翻轉會使它們摺疊。",
+ "Click an edge of the ground.": "按一下地形的一條邊。",
+ "Click the ground to add detail to.": "按一下要新增細節的地形。",
+ "No ground triangles within the radius.": "半徑內沒有地形三角形。",
+ "Only the clicked triangle": "僅按一下的三角形",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "按一下地形以細分其三角形。先輸入半徑（0：一個）。",
+ "Click near an edge between two triangles to flip it.": "在兩個三角形之間的邊附近按一下以翻轉它。"
 }

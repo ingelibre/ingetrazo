@@ -4446,5 +4446,19 @@
  "Lasso Select": "تحديد بالحبل",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "حدّد بمحيط: اسحب حول ما تريد أخذه، أو انقر على زواياه وأغلقه بنقرة مزدوجة أو Enter. باتجاه عقارب الساعة يأخذ ما بداخله؛ وعكسها يأخذ ما يلمسه.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "اسحب حوله أو انقر على الزوايا. مع عقارب الساعة = ما بالداخل، عكسها = ما يلمسه.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "انقر على الزاوية التالية؛ يُغلقه النقر المزدوج أو Enter أو الزاوية الأولى. Esc = إلغاء."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "انقر على الزاوية التالية؛ يُغلقه النقر المزدوج أو Enter أو الزاوية الأولى. Esc = إلغاء.",
+ "Flip Edge": "قلب الحافة",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "انقر حافة بين مثلثين من التضاريس لاستبدالها بالقطر الآخر.",
+ "Add Detail": "إضافة تفاصيل",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "يقسم مثلثات التضاريس حول النقرة إلى أربعة، لتشويه أدق. اكتب نصف القطر أولًا (0: مثلث واحد).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "هذه الحافة على حدود التضاريس: لا يوجد اتجاه لقلبها نحوه.",
+ "Only an edge between two triangles can be flipped.": "لا يمكن قلب إلا حافة بين مثلثين.",
+ "That edge is a line on the ground: soften it first to flip it.": "هذه الحافة خط على التضاريس: نعّمها أولًا لقلبها.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "من الأعلى، لا يشكّل المثلثان شكلًا محدبًا: القلب سيطويهما.",
+ "Click an edge of the ground.": "انقر حافة من التضاريس.",
+ "Click the ground to add detail to.": "انقر التضاريس التي تريد إضافة تفاصيل إليها.",
+ "No ground triangles within the radius.": "لا توجد مثلثات تضاريس ضمن نصف القطر.",
+ "Only the clicked triangle": "المثلث المنقور فقط",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "انقر التضاريس لتقسيم مثلثاتها. اكتب نصف القطر أولًا (0: واحد).",
+ "Click near an edge between two triangles to flip it.": "انقر قرب حافة بين مثلثين لقلبها."
 }

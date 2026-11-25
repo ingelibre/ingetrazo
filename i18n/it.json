@@ -4410,5 +4410,19 @@
  "Lasso Select": "Selezione a lazo",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Seleziona con un contorno: trascina attorno a ciò che vuoi prendere, oppure fai clic sui suoi angoli e chiudilo con un doppio clic o Invio. In senso orario prende ciò che sta dentro; in senso antiorario, ciò che tocca.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Trascina attorno o fai clic sugli angoli. Orario = dentro, antiorario = ciò che tocca.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic sull'angolo seguente; chiude doppio clic, Invio o il primo. Backspace = indietro, Esc = esci."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic sull'angolo seguente; chiude doppio clic, Invio o il primo. Backspace = indietro, Esc = esci.",
+ "Flip Edge": "Ruota spigolo",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Fai clic su uno spigolo tra due triangoli del terreno per sostituirlo con l'altra diagonale.",
+ "Add Detail": "Aggiungi dettaglio",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Divide in quattro i triangoli del terreno intorno al clic, per deformare con più precisione. Digita prima il raggio (0: un triangolo).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Questo spigolo è sul bordo del terreno: non c'è verso cui ruotarlo.",
+ "Only an edge between two triangles can be flipped.": "Si può ruotare solo uno spigolo tra due triangoli.",
+ "That edge is a line on the ground: soften it first to flip it.": "Questo spigolo è una linea sul terreno: ammorbidiscilo prima per ruotarlo.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Visti dall'alto, i due triangoli non formano una figura convessa: ruotarlo li piegherebbe.",
+ "Click an edge of the ground.": "Fai clic su uno spigolo del terreno.",
+ "Click the ground to add detail to.": "Fai clic sul terreno a cui aggiungere dettaglio.",
+ "No ground triangles within the radius.": "Nessun triangolo del terreno entro il raggio.",
+ "Only the clicked triangle": "Solo il triangolo cliccato",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Fai clic sul terreno per dividerne i triangoli. Digita prima il raggio (0: uno).",
+ "Click near an edge between two triangles to flip it.": "Fai clic vicino a uno spigolo tra due triangoli per ruotarlo."
 }

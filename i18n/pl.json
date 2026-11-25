@@ -4418,5 +4418,19 @@
  "Lasso Select": "Zaznaczanie lassem",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Zaznacz konturem: przeciągnij wokół tego, co chcesz zaznaczyć, albo klikaj jego narożniki i zamknij dwuklikiem lub Enterem. Rysowany zgodnie z ruchem wskazówek zegara bierze to, co w środku; przeciwnie — to, czego dotyka.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Przeciągnij dookoła lub klikaj narożniki. Zgodnie z zegarem = w środku, przeciwnie = dotyka.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Kliknij kolejny narożnik; zamyka dwuklik, Enter lub pierwszy. Backspace = cofnij, Esc = porzuć."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Kliknij kolejny narożnik; zamyka dwuklik, Enter lub pierwszy. Backspace = cofnij, Esc = porzuć.",
+ "Flip Edge": "Obróć krawędź",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Kliknij krawędź między dwoma trójkątami terenu, aby zamienić ją na drugą przekątną.",
+ "Add Detail": "Dodaj szczegóły",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Dzieli na cztery trójkąty terenu wokół kliknięcia, do dokładniejszego odkształcania. Najpierw wpisz promień (0: jeden trójkąt).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Ta krawędź leży na brzegu terenu: nie ma jej w co obrócić.",
+ "Only an edge between two triangles can be flipped.": "Obrócić można tylko krawędź między dwoma trójkątami.",
+ "That edge is a line on the ground: soften it first to flip it.": "Ta krawędź jest linią na terenie: najpierw ją wygładź, aby ją obrócić.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Widziane z góry, oba trójkąty nie tworzą figury wypukłej: obrót by je złożył.",
+ "Click an edge of the ground.": "Kliknij krawędź terenu.",
+ "Click the ground to add detail to.": "Kliknij teren, do którego chcesz dodać szczegóły.",
+ "No ground triangles within the radius.": "Brak trójkątów terenu w promieniu.",
+ "Only the clicked triangle": "Tylko kliknięty trójkąt",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Kliknij teren, aby podzielić jego trójkąty. Najpierw wpisz promień (0: jeden).",
+ "Click near an edge between two triangles to flip it.": "Kliknij blisko krawędzi między dwoma trójkątami, aby ją obrócić."
 }

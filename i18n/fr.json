@@ -4410,5 +4410,19 @@
  "Lasso Select": "Sélection au lasso",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Sélectionner avec un contour : faites glisser autour de ce que vous voulez prendre, ou cliquez ses coins et fermez par un double-clic ou Entrée. Dans le sens horaire il prend ce qui est dedans ; dans le sens antihoraire, ce qu'il touche.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Glissez autour ou cliquez les coins. Horaire = dedans, antihoraire = ce qui touche.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Cliquez le coin suivant ; double-clic, Entrée ou le premier coin ferme. Échap = quitter."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Cliquez le coin suivant ; double-clic, Entrée ou le premier coin ferme. Échap = quitter.",
+ "Flip Edge": "Basculer l'arête",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Cliquez sur une arête entre deux triangles du terrain pour la remplacer par l'autre diagonale.",
+ "Add Detail": "Ajouter du détail",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Divise en quatre les triangles du terrain autour du clic, pour une déformation plus fine. Tapez d'abord le rayon (0 : un triangle).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Cette arête est sur le bord du terrain : il n'y a rien vers quoi la basculer.",
+ "Only an edge between two triangles can be flipped.": "Seule une arête entre deux triangles peut être basculée.",
+ "That edge is a line on the ground: soften it first to flip it.": "Cette arête est une ligne sur le terrain : adoucissez-la d'abord pour la basculer.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Vus de dessus, les deux triangles ne forment pas une figure convexe : les basculer les replierait.",
+ "Click an edge of the ground.": "Cliquez sur une arête du terrain.",
+ "Click the ground to add detail to.": "Cliquez sur le terrain auquel ajouter du détail.",
+ "No ground triangles within the radius.": "Aucun triangle du terrain dans le rayon.",
+ "Only the clicked triangle": "Seulement le triangle cliqué",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Cliquez sur le terrain pour diviser ses triangles. Tapez d'abord le rayon (0 : un).",
+ "Click near an edge between two triangles to flip it.": "Cliquez près d'une arête entre deux triangles pour la basculer."
 }

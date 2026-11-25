@@ -4410,5 +4410,19 @@
  "Lasso Select": "投げ縄選択",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "輪郭で選択：取りたいものの周りをドラッグするか、角を順にクリックしてダブルクリックか Enter で閉じます。時計回りに描くと内側にあるものを、反時計回りでは触れたものを選択します。",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "選択したいものの周りをドラッグするか、角をクリックします。時計回り＝内側、反時計回り＝接触。",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "次の角をクリック。ダブルクリック、Enter、または最初の角で閉じます。Backspace＝戻る、Esc＝破棄。"
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "次の角をクリック。ダブルクリック、Enter、または最初の角で閉じます。Backspace＝戻る、Esc＝破棄。",
+ "Flip Edge": "エッジを反転",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "地形の2つの三角形の間のエッジをクリックすると、もう一方の対角線に置き換えます。",
+ "Add Detail": "詳細を追加",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "クリック位置の周りの地形の三角形を4つに分割し、より細かく変形できるようにします。先に半径を入力します (0: 三角形1つ)。",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "このエッジは地形の外周にあります: 反転する先がありません。",
+ "Only an edge between two triangles can be flipped.": "反転できるのは2つの三角形の間のエッジだけです。",
+ "That edge is a line on the ground: soften it first to flip it.": "このエッジは地形上の線です: 反転するには先にソフトにしてください。",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "上から見ると2つの三角形は凸形になりません: 反転すると折り重なります。",
+ "Click an edge of the ground.": "地形のエッジをクリックしてください。",
+ "Click the ground to add detail to.": "詳細を追加する地形をクリックしてください。",
+ "No ground triangles within the radius.": "半径内に地形の三角形がありません。",
+ "Only the clicked triangle": "クリックした三角形のみ",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "地形をクリックして三角形を分割します。先に半径を入力 (0: 1つ)。",
+ "Click near an edge between two triangles to flip it.": "2つの三角形の間のエッジの近くをクリックして反転します。"
 }

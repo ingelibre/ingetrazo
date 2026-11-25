@@ -4409,5 +4409,19 @@
  "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Sonraki köşeye tıklayın; çift tıklama, Enter veya ilk köşe kapatır. Esc = bırak.",
  "Components placed in this drawing — click one to select its copies, or drag it into the view to place another": "Bu çizime yerleştirilen bileşenler — kopyalarını seçmek için birine tıklayın, başka bir tane yerleştirmek için görünüme sürükleyin",
  "Your own components, one .igz file each, sorted in folders — double-click one to place it, or drag it into the view": "Klasörlere ayrılmış, her biri bir .igz dosyası olan kendi bileşenleriniz — yerleştirmek için birine çift tıklayın ya da görünüme sürükleyin",
- "Double-click a component to insert it, or drag it into the view · right-click to manage categories · drag a component onto a category to move it (hold Alt or Ctrl to list it there as well)": "Eklemek için bileşene çift tıklayın ya da görünüme sürükleyin · kategorileri yönetmek için sağ tıklayın · taşımak için bileşeni bir kategorinin üzerine sürükleyin (orada da listelenmesi için Alt veya Ctrl’yi basılı tutun)"
+ "Double-click a component to insert it, or drag it into the view · right-click to manage categories · drag a component onto a category to move it (hold Alt or Ctrl to list it there as well)": "Eklemek için bileşene çift tıklayın ya da görünüme sürükleyin · kategorileri yönetmek için sağ tıklayın · taşımak için bileşeni bir kategorinin üzerine sürükleyin (orada da listelenmesi için Alt veya Ctrl’yi basılı tutun)",
+ "Flip Edge": "Kenarı Çevir",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Arazinin iki üçgeni arasındaki bir kenara tıklayarak onu diğer köşegenle değiştirin.",
+ "Add Detail": "Ayrıntı Ekle",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Tıklamanın çevresindeki arazi üçgenlerini daha ince biçimlendirme için dörde böler. Önce yarıçapı yazın (0: tek üçgen).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Bu kenar arazinin sınırında: çevrilecek bir yön yok.",
+ "Only an edge between two triangles can be flipped.": "Yalnızca iki üçgen arasındaki bir kenar çevrilebilir.",
+ "That edge is a line on the ground: soften it first to flip it.": "Bu kenar arazi üzerindeki bir çizgi: çevirmek için önce yumuşatın.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Yukarıdan bakıldığında iki üçgen dışbükey bir şekil oluşturmuyor: çevirmek onları katlar.",
+ "Click an edge of the ground.": "Arazinin bir kenarına tıklayın.",
+ "Click the ground to add detail to.": "Ayrıntı eklemek istediğiniz araziye tıklayın.",
+ "No ground triangles within the radius.": "Yarıçap içinde arazi üçgeni yok.",
+ "Only the clicked triangle": "Yalnızca tıklanan üçgen",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Üçgenlerini bölmek için araziye tıklayın. Önce yarıçapı yazın (0: bir).",
+ "Click near an edge between two triangles to flip it.": "Çevirmek için iki üçgen arasındaki bir kenarın yakınına tıklayın."
 }

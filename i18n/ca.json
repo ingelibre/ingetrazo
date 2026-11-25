@@ -4412,5 +4412,19 @@
  "Lasso Select": "Selecciona amb llaç",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Selecciona amb un contorn: arrossega al voltant del que vols agafar, o fes clic a les seves cantonades i tanca'l amb doble clic o Retorn. En sentit horari agafa el que queda dins; en antihorari, el que toca.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Arrossega al voltant o fes clic a les cantonades. Horari = dins, antihorari = el que toca.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic a una altra cantonada; tanca amb doble clic, Retorn o la primera. Retrocés = enrere, Esc = surt."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic a una altra cantonada; tanca amb doble clic, Retorn o la primera. Retrocés = enrere, Esc = surt.",
+ "Flip Edge": "Gira l'aresta",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Fes clic en una aresta entre dos triangles del terreny per canviar-la per l'altra diagonal.",
+ "Add Detail": "Afegeix detall",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Divideix en quatre els triangles del terreny al voltant del clic, per deformar amb més precisió. Escriu abans el radi (0: un triangle).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Aquesta aresta és a la vora del terreny: no hi ha cap on girar-la.",
+ "Only an edge between two triangles can be flipped.": "Només es pot girar una aresta entre dos triangles.",
+ "That edge is a line on the ground: soften it first to flip it.": "Aquesta aresta és una línia sobre el terreny: suavitza-la abans per girar-la.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Vistos des de dalt, els dos triangles no formen una figura convexa: en girar-la es doblegarien.",
+ "Click an edge of the ground.": "Fes clic en una aresta del terreny.",
+ "Click the ground to add detail to.": "Fes clic al terreny on vols afegir detall.",
+ "No ground triangles within the radius.": "No hi ha triangles del terreny dins del radi.",
+ "Only the clicked triangle": "Només el triangle del clic",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Fes clic al terreny per dividir-ne els triangles. Escriu abans el radi (0: un).",
+ "Click near an edge between two triangles to flip it.": "Fes clic a prop d'una aresta entre dos triangles per girar-la."
 }

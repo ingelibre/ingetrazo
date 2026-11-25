@@ -4409,5 +4409,19 @@
  "Lasso Select": "Seleccionar a lazo",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Selecciona con un contorno: arrastra alrededor de lo que quieres coger, o haz clic en sus esquinas y ciérralo con doble clic o Intro. En sentido horario coge lo que queda dentro; en antihorario, lo que toca.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Arrastra alrededor o haz clic en las esquinas. Horario = dentro, antihorario = lo que toca.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic en otra esquina; cierra con doble clic, Intro o la primera. Retroceso = atrás, Esc = salir."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic en otra esquina; cierra con doble clic, Intro o la primera. Retroceso = atrás, Esc = salir.",
+ "Flip Edge": "Voltear arista",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Haz clic en una arista entre dos triángulos del terreno para cambiarla por la otra diagonal.",
+ "Add Detail": "Añadir detalle",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Divide en cuatro los triángulos del terreno alrededor del clic, para deformar con más precisión. Teclea antes el radio (0: un triángulo).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Esa arista está en el borde del terreno: no hay hacia dónde voltearla.",
+ "Only an edge between two triangles can be flipped.": "Solo se puede voltear una arista entre dos triángulos.",
+ "That edge is a line on the ground: soften it first to flip it.": "Esa arista es una línea sobre el terreno: suavízala antes para voltearla.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Vistos desde arriba, los dos triángulos no forman una figura convexa: al voltear se doblarían.",
+ "Click an edge of the ground.": "Haz clic en una arista del terreno.",
+ "Click the ground to add detail to.": "Haz clic en el terreno al que quieres añadir detalle.",
+ "No ground triangles within the radius.": "No hay triángulos del terreno dentro del radio.",
+ "Only the clicked triangle": "Solo el triángulo del clic",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Haz clic en el terreno para dividir sus triángulos. Teclea antes el radio (0: uno).",
+ "Click near an edge between two triangles to flip it.": "Haz clic cerca de una arista entre dos triángulos para voltearla."
 }

@@ -4410,5 +4410,19 @@
  "Lasso Select": "Выбор лассо",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Выбор контуром: обведите нужное перетаскиванием или щёлкайте по углам и замкните двойным щелчком или Enter. По часовой стрелке выбирается то, что внутри; против часовой — то, чего касается контур.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Обведите перетаскиванием или щёлкайте углы. По часовой = внутри, против = касание.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Щёлкните следующий угол; замыкают двойной щелчок, Enter или первый угол. Esc = отменить."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Щёлкните следующий угол; замыкают двойной щелчок, Enter или первый угол. Esc = отменить.",
+ "Flip Edge": "Перевернуть ребро",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Щёлкните ребро между двумя треугольниками рельефа, чтобы заменить его другой диагональю.",
+ "Add Detail": "Добавить детали",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Делит треугольники рельефа вокруг щелчка на четыре для более точной деформации. Сначала введите радиус (0: один треугольник).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Это ребро на краю рельефа: его некуда переворачивать.",
+ "Only an edge between two triangles can be flipped.": "Перевернуть можно только ребро между двумя треугольниками.",
+ "That edge is a line on the ground: soften it first to flip it.": "Это ребро — линия на рельефе: сначала сгладьте его, чтобы перевернуть.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Сверху два треугольника не образуют выпуклую фигуру: переворот сложил бы их.",
+ "Click an edge of the ground.": "Щёлкните ребро рельефа.",
+ "Click the ground to add detail to.": "Щёлкните рельеф, к которому нужно добавить детали.",
+ "No ground triangles within the radius.": "В пределах радиуса нет треугольников рельефа.",
+ "Only the clicked triangle": "Только треугольник под щелчком",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Щёлкните рельеф, чтобы разделить его треугольники. Сначала введите радиус (0: один).",
+ "Click near an edge between two triangles to flip it.": "Щёлкните рядом с ребром между двумя треугольниками, чтобы перевернуть его."
 }

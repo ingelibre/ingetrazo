@@ -4413,5 +4413,19 @@
  "Lasso Select": "Избор с ласо",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Избиране с контур: плъзнете около това, което искате да вземете, или щракайте по ъглите му и го затворете с двойно щракване или Enter. По часовниковата стрелка взема това, което е вътре; обратно — това, което докосва.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Плъзнете около или щракайте ъглите. По часовника = вътре, обратно = докосване.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Щракнете следващия ъгъл; затваря двойно щракване, Enter или първият. Esc = отказ."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Щракнете следващия ъгъл; затваря двойно щракване, Enter или първият. Esc = отказ.",
+ "Flip Edge": "Обърни ръб",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Щракнете върху ръб между два триъгълника на терена, за да го смените с другия диагонал.",
+ "Add Detail": "Добави детайл",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Разделя на четири триъгълниците на терена около щракването, за по-точна деформация. Първо въведете радиуса (0: един триъгълник).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Този ръб е на края на терена: няма накъде да се обърне.",
+ "Only an edge between two triangles can be flipped.": "Може да се обърне само ръб между два триъгълника.",
+ "That edge is a line on the ground: soften it first to flip it.": "Този ръб е линия върху терена: първо го загладете, за да го обърнете.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Погледнати отгоре, двата триъгълника не образуват изпъкнала фигура: обръщането би ги прегънало.",
+ "Click an edge of the ground.": "Щракнете върху ръб на терена.",
+ "Click the ground to add detail to.": "Щракнете върху терена, към който да добавите детайл.",
+ "No ground triangles within the radius.": "Няма триъгълници на терена в радиуса.",
+ "Only the clicked triangle": "Само щракнатият триъгълник",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Щракнете върху терена, за да разделите триъгълниците му. Първо въведете радиуса (0: един).",
+ "Click near an edge between two triangles to flip it.": "Щракнете близо до ръб между два триъгълника, за да го обърнете."
 }

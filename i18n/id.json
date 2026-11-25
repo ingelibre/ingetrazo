@@ -4413,5 +4413,19 @@
  "Lasso Select": "Pilih dengan laso",
  "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Pilih dengan garis keliling: seret di sekitar yang ingin diambil, atau klik sudut-sudutnya lalu tutup dengan klik ganda atau Enter. Searah jarum jam mengambil yang ada di dalam; berlawanan arah, yang disentuhnya.",
  "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Seret di sekitarnya atau klik sudutnya. Searah jarum jam = di dalam, berlawanan = disentuh.",
- "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Klik sudut berikutnya; tutup dengan klik ganda, Enter atau sudut pertama. Esc = batal."
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Klik sudut berikutnya; tutup dengan klik ganda, Enter atau sudut pertama. Esc = batal.",
+ "Flip Edge": "Balik Tepi",
+ "Click an edge between two triangles of the ground to turn it to the other diagonal.": "Klik tepi di antara dua segitiga medan untuk menggantinya dengan diagonal yang lain.",
+ "Add Detail": "Tambah Detail",
+ "Split the ground triangles round the click in four, for finer deforming. Type the radius first (0: one triangle).": "Membagi empat segitiga medan di sekitar klik, untuk deformasi yang lebih halus. Ketik radius dulu (0: satu segitiga).",
+ "That edge is on the terrain's rim: there is nothing to flip it toward.": "Tepi ini ada di batas medan: tidak ada arah untuk membaliknya.",
+ "Only an edge between two triangles can be flipped.": "Hanya tepi di antara dua segitiga yang bisa dibalik.",
+ "That edge is a line on the ground: soften it first to flip it.": "Tepi ini adalah garis di medan: haluskan dulu untuk membaliknya.",
+ "Seen from above, the two triangles make no convex shape: flipping would fold them.": "Dilihat dari atas, kedua segitiga tidak membentuk bangun cembung: membaliknya akan melipatnya.",
+ "Click an edge of the ground.": "Klik tepi medan.",
+ "Click the ground to add detail to.": "Klik medan yang ingin ditambah detail.",
+ "No ground triangles within the radius.": "Tidak ada segitiga medan dalam radius.",
+ "Only the clicked triangle": "Hanya segitiga yang diklik",
+ "Click the ground to split its triangles. Type the radius first (0: one).": "Klik medan untuk membagi segitiganya. Ketik radius dulu (0: satu).",
+ "Click near an edge between two triangles to flip it.": "Klik di dekat tepi di antara dua segitiga untuk membaliknya."
 }
