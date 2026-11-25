@@ -23,10 +23,11 @@ from core.i18n import tr
 COL_NAME, COL_VALUE, COL_RESULT = range(3)
 
 
-def result_text(name: str, variables: dict) -> tuple[str, bool]:
+def result_text(name: str, variables: dict,
+                memo: dict | None = None) -> tuple[str, bool]:
     """What the variable ``name`` comes to, as the third column shows it,
     and whether it is an error."""
-    kind, value = units.read_variable(name, variables)
+    kind, value = units.read_variable(name, variables, memo)
     if kind is None:
         return value.message(), True
     if kind == "length":
@@ -122,18 +123,27 @@ class VariablesPanel(QWidget):
 
     # ---- Showing -------------------------------------------------------------
     def on_scene_changed(self) -> None:
-        if self.table.state() != QAbstractItemView.EditingState:
+        if not self.isVisible():
+            self._stale = True          # worked out when the tab is opened
+        elif self.table.state() != QAbstractItemView.EditingState:
+            self.refresh()
+
+    def showEvent(self, event) -> None:  # noqa: N802 — Qt override
+        super().showEvent(event)
+        if self._stale:
             self.refresh()
 
     def refresh(self) -> None:
         variables = self.variables()
+        memo: dict = {}
+        self._stale = False
         self._updating = True
         try:
             self.table.setRowCount(len(variables))
             for row, (name, text) in enumerate(variables.items()):
                 self.table.setItem(row, COL_NAME, QTableWidgetItem(name))
                 self.table.setItem(row, COL_VALUE, QTableWidgetItem(text))
-                shown, bad = result_text(name, variables)
+                shown, bad = result_text(name, variables, memo)
                 cell = QTableWidgetItem(shown)
                 cell.setFlags(cell.flags() & ~Qt.ItemIsEditable)
                 cell.setToolTip(shown)

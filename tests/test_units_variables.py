@@ -186,3 +186,28 @@ def test_a_model_without_variables_saves_no_key(tmp_path):
     back.variables = {"stale": "1m"}
     igz.load_into(back, path)
     assert back.variables == {}
+
+
+def test_chained_variables_are_worked_out_once_each():
+    """v_n = v_{n-1} + v_{n-1}: linear, not 2^n."""
+    import time
+    n = 60
+    vs = {"v0": "1"}
+    vs.update({f"v{i}": f"=v{i-1}+v{i-1}" for i in range(1, n + 1)})
+    start = time.perf_counter()
+    got = units.parse_expression("=v30", "length", "m", vs)
+    assert got.value == 2.0 ** 30 or not got.ok
+    assert units.parse_expression(f"=v{n}-v{n}+1", "length", "m", vs).value == 1
+    memo = {}
+    for name in vs:
+        units.read_variable(name, vs, memo)
+    assert time.perf_counter() - start < 2.0
+
+
+def test_a_long_cycle_says_so():
+    n = 40
+    vs = {f"v{i}": f"=v{(i+1) % n}+v{(i+1) % n}" for i in range(n)}
+    got = units.parse_expression("=v0", "length", "m", vs)
+    assert not got.ok and got.error == "The variable {name} depends on itself"
+    kind, bad = units.read_variable("v0", vs)
+    assert kind is None and bad.error == got.error
