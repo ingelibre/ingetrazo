@@ -874,10 +874,8 @@ class PushPullTool(Tool):
         # once, then stretched — walls merging and old edges going live, as
         # the commit will leave them. A free face (nothing to merge with) and
         # a Ctrl-copy show the sweep as an overlay — see _build_light_faces.
-        # Several faces at once always show the overlay: a prism or staged
-        # preview edits the model under the OTHER faces' feet.
         if self._extra_faces:
-            self._show_light_preview(viewport)
+            self._show_many_preview(viewport)
         elif self._prism_cap and not self._keep_base:
             self._show_prism_preview(viewport)
         elif self._attached and not self._keep_base:
@@ -1608,6 +1606,30 @@ class PushPullTool(Tool):
         viewport.set_suppressed_faces(set())
         viewport.update()
 
+    def _show_many_preview(self, viewport) -> None:
+        """Preview a push of several faces. Inward, the overlay adds a pocket
+        but cannot take away the piece of wall a face on the rim leaves
+        behind (#1571), so the real result is staged — the whole stage each
+        frame: the caps move along different normals and cut one another's
+        walls, so no slide is exact. A slow or big mesh, a refusal, a Ctrl
+        copy and an outward push show the overlay."""
+        mesh = self._target_mesh(viewport.scene)
+        d = self.extrusion
+        if (self._keep_base or d > -_MIN_EXTRUDE or self._stage_slow
+                or len(mesh.faces) >= self._BIG_STAGE_FACES
+                or not (self._attached
+                        or any(self._extras_attached(viewport)))):
+            self._show_light_preview(viewport)
+            return
+        if self._stage_d is None or abs(d - self._stage_d) > 1e-9:
+            if not self._stage(viewport):
+                self._show_light_preview(viewport)
+                return
+        self._light_faces = []
+        self._light_rings = []
+        viewport.set_suppressed_faces(set())
+        viewport.update()
+
     def _enter_stage(self, viewport, sign: float) -> bool:
         """The cursor is outside the current stage's interval (or nothing is
         staged): park the current stage, then restore the one parked on this
@@ -1676,14 +1698,23 @@ class PushPullTool(Tool):
                 self._preview_selection = set(scene.selection)
             elif self._stage_d is not None:
                 self._restore_clean(viewport)
-            self._mutate(scene)
-            ok = not self._refused and self._resolve_stage(mesh)
+            if self._extra_faces:
+                self._mutate_many(scene)
+                ok = not self._refused
+                if ok:
+                    self._resolve_many_stage(mesh)
+            else:
+                self._mutate(scene)
+                ok = not self._refused and self._resolve_stage(mesh)
         except Exception:
             # The commit is guarded by History.execute's rollback; the stage
             # is not, and a pipeline error must not escape a mouse move.
             ok = False
         # The whole pause the user sat through, snapshot work included.
-        if time.perf_counter() - t0 > self._SLOW_STAGE_S:
+        took = time.perf_counter() - t0
+        if self._extra_faces:          # one stage per frame: a tighter limit
+            self._stage_slow = took > self._SLOW_STAGE_S / 3.0
+        elif took > self._SLOW_STAGE_S:
             self._stage_slow = True
             try:
                 PushPullTool._slow_meshes[mesh] = len(mesh.faces)
@@ -1763,6 +1794,13 @@ class PushPullTool(Tool):
         self._stage_new = ((set(mesh.faces) - set(snap["faces"]))
                            | (set(mesh.edges) - set(snap["edges"])))
         return True
+
+    def _resolve_many_stage(self, mesh) -> None:
+        """A stage of several faces stands at its own distance only."""
+        snap = self._preview_snapshot
+        self._stage_lo = self._stage_hi = self.extrusion
+        self._stage_new = ((set(mesh.faces) - set(snap["faces"]))
+                           | (set(mesh.edges) - set(snap["edges"])))
 
     @staticmethod
     def _slide_rate(faces, n: QVector3D):
@@ -1860,7 +1898,7 @@ class PushPullTool(Tool):
         snapshots and a restore instead of a pipeline run, and the commit is
         exactly the last frame. None when the pipeline must run: nothing
         staged, Ctrl, outside the interval, a stale snapshot."""
-        if (self._stage_d is None or self._keep_base
+        if (self._stage_d is None or self._keep_base or self._extra_faces
                 or self._drop_stale_stage(viewport)
                 or abs(self.extrusion) < _MIN_EXTRUDE
                 or not self._stage_holds(self.extrusion)):
