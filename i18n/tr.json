@@ -4467,5 +4467,8 @@
  "A continuous line, with no gaps": "Sürekli bir çizgi, boşluksuz",
  "A continuous line, with no gaps (empties the pieces)": "Sürekli bir çizgi, boşluksuz (parçaları boşaltır)",
  "Duplicate…": "Çoğalt…",
- "Right-click to edit, colour, duplicate or delete it": "Düzenlemek, renklendirmek, çoğaltmak veya silmek için sağ tıklayın"
+ "Right-click to edit, colour, duplicate or delete it": "Düzenlemek, renklendirmek, çoğaltmak veya silmek için sağ tıklayın",
+ "Weld Edges": "Kenarları kaynakla",
+ "No connected edges to weld.": "Kaynaklanacak bağlı kenar yok.",
+ "{n} curves welded": "{n} eğri kaynaklandı"
 }
