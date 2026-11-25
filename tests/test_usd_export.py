@@ -379,3 +379,31 @@ def test_reference_reader_opens_both_files(tmp_path):
                 bound, _ = UsdShade.MaterialBindingAPI(
                     sub.GetPrim()).ComputeBoundMaterial()
                 assert bound, sub.GetPath()
+
+
+def test_an_at_sign_in_the_file_name_does_not_break_the_layer(tmp_path):
+    path = tmp_path / "casa@obra.usda"
+    usd.save_usda(_textured_scene(tmp_path), path)
+    assets = [ln for ln in path.read_text(encoding="utf-8").splitlines()
+              if "asset inputs:file" in ln]
+    assert assets
+    for line in assets:
+        _, name, rest = line.split("@")
+        assert not rest and (tmp_path / name).is_file()
+
+
+def test_odd_names_still_write(tmp_path):
+    scene = _chairs()
+    scene.groups[0].name = 'cut \ud83d "q" \\ \n@ </Model>'
+    for path in (tmp_path / "a.usda", tmp_path / "a.usdz"):
+        (usd.save_usda if path.suffix == ".usda" else usd.save_usdz)(
+            scene, path)
+        assert path.stat().st_size
+
+
+def test_an_empty_model_is_a_valid_package(tmp_path):
+    path = tmp_path / "empty.usdz"
+    usd.save_usdz(Scene(), path)
+    with zipfile.ZipFile(path) as zf:
+        assert zf.testzip() is None
+        assert 'def Xform "Model"' in zf.read(zf.namelist()[0]).decode()
