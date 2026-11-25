@@ -174,6 +174,19 @@ class ComponentOptionsPanel(QWidget):
             self._initial_uid, self._initial, self._current = None, {}, {}
             self.title.setText(tr("Select a dynamic component to see its options."))
             return
+        try:
+            self._fill(group)
+        except Exception as exc:  # noqa: BLE001 - a document's odd data must
+            # not stop the rest of the tray from refreshing.
+            _log.exception("component options failed")
+            self._clear()
+            self.apply_btn.setEnabled(False)
+            self.revert_btn.setEnabled(False)
+            self._initial_uid, self._initial, self._current = None, {}, {}
+            self.title.setText("<b>%s</b>" % _html(str(group.name)))
+            self.status.setText(_error_text(exc))
+
+    def _fill(self, group) -> None:
         root, _frame = A.part_in_context(self._scene(), group)
         ev = _LiveEvaluator(root)
         opts = [o for o in O.options_of(root.attrs) if o.name not in HEADER_ONLY]

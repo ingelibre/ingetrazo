@@ -72,6 +72,8 @@ class SwapGroupCommand(Command):
         self.owner = None
 
     def _swap(self, scene, out, into) -> None:
+        # Found again: the container's list may be another one by now.
+        self.owner = group_owner_list(scene, out) or self.owner
         i = next(k for k, g in enumerate(self.owner) if g is out)
         self.owner[i] = into
         # Inside an open group its parts carry the edit context.

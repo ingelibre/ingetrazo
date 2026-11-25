@@ -75,7 +75,7 @@ PREDEFINED_ORDER = (
 
 def _natural(text: str) -> list:
     """«b2» before «b10»: digits compare as numbers, case is ignored."""
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", text.lower())]
+    return [int(t) if t.isdecimal() else t for t in re.split(r"(\d+)", text.lower())]
 
 
 def option_sort_key(name: str) -> tuple:

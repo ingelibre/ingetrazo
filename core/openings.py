@@ -1511,6 +1511,8 @@ def _record(group, host, prism) -> dict:
     shape = _shape(group)
     if shape is not None:
         rec["fp"] = shape
+        if _rule() != __name__:
+            rec["fp_rule"] = _rule()
     if prism is not None:
         rec["host"] = host.uid
         rec["hxf"] = host.frame_list()
@@ -1546,11 +1548,17 @@ def _contents_key(group) -> tuple:
     return tuple(out)
 
 
+def _rule() -> str:
+    """Whose :func:`footprint` is in use: an extension may put its own in
+    place of it, and outlines by two rules are not to be compared."""
+    return getattr(footprint, "__module__", None) or ""
+
+
 def _shape(group) -> Optional[list]:
     """``group``'s footprint in its OWN frame, rounded — what the record
     keeps, so that a component whose contents change size or shape without
     moving (a dynamic window made wider) gets its hole made again."""
-    key = _contents_key(group)
+    key = (_rule(), _contents_key(group))
     hit = _SHAPES.get(group.uid)
     if hit is not None and hit[0] == key:
         return hit[1]
@@ -1559,8 +1567,10 @@ def _shape(group) -> Optional[list]:
     if fp is not None:
         inv, ok = _frame(group).inverted()
         if ok:
-            shape = [[round(c, 4) for c in inv.map(p).toTuple()[:2]]
+            shape = [[round(c, 4) for c in inv.map(p).toTuple()]
                      for p in fp]
+            if not any(p[2] for p in shape):
+                shape = [p[:2] for p in shape]      # on the base plane
     if len(_SHAPES) > 4096:
         _SHAPES.clear()
     _SHAPES[group.uid] = (key, shape)
@@ -1573,7 +1583,10 @@ def _stale(scene, g, rec, by_uid) -> bool:
     if rec.get("xf") != _frame_list(g):
         return True
     # A record from before footprints were kept has none: nothing to compare.
-    if "fp" in rec and rec["fp"] != _shape(g):
+    # Nor with one by another rule: adding or removing an extension must not
+    # close the holes already there.
+    if ("fp" in rec and rec.get("fp_rule", __name__) == _rule()
+            and rec["fp"] != _shape(g)):
         return True
     uid = rec.get("host")
     if rec.get("a") and uid is not None:

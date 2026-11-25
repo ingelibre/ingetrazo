@@ -2066,8 +2066,6 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             group.billboard = raw["billboard"]   # True | "mesh"
         if isinstance(raw.get("text3d"), dict):
             group.text3d = dict(raw["text3d"])
-        if isinstance(raw.get("array"), dict):
-            group.array = dict(raw["array"])
         if isinstance(raw.get("ext"), dict):
             group.ext = raw["ext"]
         if raw.get("uid"):
@@ -2097,6 +2095,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         if depth < 32:              # a corrupt document must not spin
             group.adopt(_group_from(c, depth + 1)
                         for c in raw.get("children", []) or [])
+        if raw.get("array") is not None:
+            from core.array import valid_recipe
+            if valid_recipe(raw["array"], group.children):
+                group.array = dict(raw["array"])
         if "component" in raw:
             group.component = bool(raw["component"])
         elif any(isinstance(c, dict) and "xform" not in c

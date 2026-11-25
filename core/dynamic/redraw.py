@@ -35,6 +35,9 @@ from .evaluate import Evaluator, _num
 from .model import Part
 
 MIN_SCALE = 0.001
+#: Placements the ``Copies`` of one redraw may make, over the whole tree: a
+#: formula gone wrong must not freeze the app or fill the memory.
+MAX_COPIES = 10000
 LEN = ("lenx", "leny", "lenz")
 POS = ("x", "y", "z")
 ROT = ("rotx", "roty", "rotz")
@@ -170,6 +173,13 @@ def live_value(part: Part, attr: str):
     return None
 
 
+class TooManyCopies(Exception):
+    """The redraw asks for more than :data:`MAX_COPIES` placements."""
+
+    def __init__(self) -> None:
+        super().__init__(f"Copies > {MAX_COPIES}")
+
+
 def _present(part: Part, attr: str) -> bool:
     return part.formula(attr) is not None or part.attrs.get(attr) is not None
 
@@ -188,7 +198,10 @@ def redraw(root: Part, overrides: dict | None = None):
     ev = _LiveEvaluator(root_twin, {(id(by_source[pid]), a): v for (pid, a), v in ov.items()
                                     if pid in by_source})
 
+    made = 0
+
     def place(part: Part, copy: int) -> Placed:
+        nonlocal made
         hidden = ev.value(part, "hidden") if _present(part, "hidden") else None
         hidden = bool(_truth(hidden)) if hidden is not None else bool(part.attrs.get("__hidden__"))
         material = ev.value(part, "material") if _present(part, "material") else None
@@ -216,6 +229,9 @@ def redraw(root: Part, overrides: dict | None = None):
             # are made from the original.
             existing = {_copy_index(c): c for c in file_copies}
             for i in range(1, n + 1):
+                made += 1
+                if made > MAX_COPIES:
+                    raise TooManyCopies()
                 twin = clone((existing.get(i) or original).source
                              or existing.get(i) or original, part, i)
                 _stretch(twin, r)
