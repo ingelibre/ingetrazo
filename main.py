@@ -286,6 +286,11 @@ SHADERS = (
     "edges.frag",
     "edges.geom",
     "edges.vert",
+    "grid.frag",
+    "panorama.frag",
+    "panorama.vert",
+    "points.frag",
+    "points.vert",
     "style_ground.frag",
     "style_ground.vert",
 )

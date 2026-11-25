@@ -4442,7 +4442,7 @@
  "Remove point clouds": "点群を削除",
  "True colour": "実際の色",
  "Intensity": "反射強度",
- "Single colour": "単色",
+ "Single colour": "単一色",
  "Point size": "点のサイズ",
  "Import point cloud": "点群をインポート",
  "Point clouds (*.las *.ply *.xyz *.txt *.csv *.pts);;All files (*)": "点群 (*.las *.ply *.xyz *.txt *.csv *.pts);;すべてのファイル (*)",
