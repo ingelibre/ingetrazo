@@ -3953,7 +3953,6 @@
  "Click an inference point, or press Esc": "Щракнете върху точка за прихващане или натиснете Esc",
  "Inferences": "Привличания",
  "Turn all inferences on": "Включи всички привличания",
- "Switch every point inference of this menu back on.": "Включва отново всички точкови привличания от това меню.",
  "Snap to the ends of edges.": "Привличане към краищата на ръбовете.",
  "Snap to the middle of edges and arcs.": "Привличане към средата на ръбове и дъги.",
  "Snap where edges, guides and faces cross.": "Привличане там, където се пресичат ръбове, помощни линии и повърхнини.",
@@ -4396,5 +4395,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Това изображение не може да се използва като панорама:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Изображението не е 2:1: панорама 360° ще изглежда разтеглена.",
  "Sky and ground": "Небе и земя",
- "Image:": "Изображение:"
+ "Image:": "Изображение:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Показва мрежа от линии върху земята. Стъпката се задава в Настройки на мрежата.",
+ "Snap to Grid": "Прилепване към мрежата",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Свободните точки върху земята скачат към най-близкия възел на мрежата. Точките на модела продължават да имат предимство.",
+ "Grid Settings…": "Настройки на мрежата…",
+ "Choose the grid spacing, the major lines and their color.": "Изберете стъпката на мрежата, основните линии и цвета им.",
+ "On grid": "Върху мрежата",
+ "Grid Settings": "Настройки на мрежата",
+ "Show the grid": "Показване на мрежата",
+ "Major line every:": "Основна линия на всеки:",
+ "divisions": "деления",
+ "Line color:": "Цвят на линиите:",
+ "Choose which point inferences are on.": "Изберете кои точкови привличания са включени.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Отметнете, за да включите всички точкови привличания от това меню; махнете отметката, за да ги изключите всички.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показване на мрежата върху земята, прилепване към нея (F7, F9) и избор на стъпката ѝ."
 }

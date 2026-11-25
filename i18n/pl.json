@@ -3958,7 +3958,6 @@
  "Explode Component": "Rozbij komponent",
  "Inferences": "Inferencje",
  "Turn all inferences on": "Włącz wszystkie inferencje",
- "Switch every point inference of this menu back on.": "Ponownie włącza wszystkie inferencje punktowe z tego menu.",
  "Snap to the ends of edges.": "Przyciąga do końców krawędzi.",
  "Snap to the middle of edges and arcs.": "Przyciąga do środka krawędzi i łuków.",
  "Snap where edges, guides and faces cross.": "Przyciąga tam, gdzie krzyżują się krawędzie, prowadnice i ściany.",
@@ -4401,5 +4400,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Tego obrazu nie można użyć jako panoramy:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Obraz nie ma proporcji 2:1: panorama 360° będzie rozciągnięta.",
  "Sky and ground": "Niebo i podłoże",
- "Image:": "Obraz:"
+ "Image:": "Obraz:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Pokazuje siatkę linii na ziemi. Jej odstęp ustawia się w Ustawieniach siatki.",
+ "Snap to Grid": "Przyciągaj do siatki",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Wolne punkty na ziemi przeskakują do najbliższego węzła siatki. Punkty modelu nadal mają pierwszeństwo.",
+ "Grid Settings…": "Ustawienia siatki…",
+ "Choose the grid spacing, the major lines and their color.": "Wybierz odstęp siatki, linie główne i ich kolor.",
+ "On grid": "Na siatce",
+ "Grid Settings": "Ustawienia siatki",
+ "Show the grid": "Pokaż siatkę",
+ "Major line every:": "Linia główna co:",
+ "divisions": "podziałek",
+ "Line color:": "Kolor linii:",
+ "Choose which point inferences are on.": "Wybierz, które inferencje punktowe są włączone.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Zaznacz, aby włączyć wszystkie inferencje punktowe z tego menu; odznacz, aby wyłączyć je wszystkie.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Pokazuje siatkę na ziemi, przyciąga do niej (F7, F9) i pozwala wybrać jej odstęp."
 }

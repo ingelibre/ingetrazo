@@ -3953,7 +3953,6 @@
  "Explode Component": "ระเบิดคอมโพเนนต์",
  "Inferences": "การอนุมาน",
  "Turn all inferences on": "เปิดการอนุมานทั้งหมด",
- "Switch every point inference of this menu back on.": "เปิดการอนุมานจุดทั้งหมดในเมนูนี้อีกครั้ง",
  "Snap to the ends of edges.": "สแนปที่ปลายของขอบ",
  "Snap to the middle of edges and arcs.": "สแนปที่จุดกึ่งกลางของขอบและส่วนโค้ง",
  "Snap where edges, guides and faces cross.": "สแนปที่จุดตัดของขอบ เส้นไกด์ และพื้นผิว",
@@ -4396,5 +4395,19 @@
  "This picture cannot be used as a panorama:\n{error}": "ใช้ภาพนี้เป็นภาพพาโนรามาไม่ได้:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "ภาพไม่ใช่ 2:1: ภาพพาโนรามา 360° จะดูยืด",
  "Sky and ground": "ท้องฟ้าและพื้นดิน",
- "Image:": "รูปภาพ:"
+ "Image:": "รูปภาพ:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "แสดงตารางพิกัดเป็นเส้นบนพื้น ระยะห่างตั้งได้ในการตั้งค่าตารางพิกัด",
+ "Snap to Grid": "ยึดกับตารางพิกัด",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "จุดอิสระบนพื้นจะกระโดดไปยังจุดตัดของตารางพิกัดที่ใกล้ที่สุด จุดของโมเดลยังคงมาก่อน",
+ "Grid Settings…": "การตั้งค่าตารางพิกัด…",
+ "Choose the grid spacing, the major lines and their color.": "เลือกระยะห่างของตารางพิกัด เส้นหลัก และสีของเส้น",
+ "On grid": "บนตารางพิกัด",
+ "Grid Settings": "การตั้งค่าตารางพิกัด",
+ "Show the grid": "แสดงตารางพิกัด",
+ "Major line every:": "เส้นหลักทุก:",
+ "divisions": "ช่อง",
+ "Line color:": "สีเส้น:",
+ "Choose which point inferences are on.": "เลือกการอนุมานจุดที่เปิดใช้",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "ทำเครื่องหมายเพื่อเปิดการอนุมานจุดทั้งหมดในเมนูนี้ เอาเครื่องหมายออกเพื่อปิดทั้งหมด",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "แสดงตารางพิกัดบนพื้น ยึดกับตารางพิกัด (F7, F9) และเลือกระยะห่าง"
 }

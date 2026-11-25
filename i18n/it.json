@@ -3950,7 +3950,6 @@
  "Explode Component": "Esplodi componente",
  "Inferences": "Inferenze",
  "Turn all inferences on": "Attiva tutte le inferenze",
- "Switch every point inference of this menu back on.": "Riattiva tutte le inferenze di punto di questo menu.",
  "Snap to the ends of edges.": "Aggancia alle estremità degli spigoli.",
  "Snap to the middle of edges and arcs.": "Aggancia al punto medio di spigoli e archi.",
  "Snap where edges, guides and faces cross.": "Aggancia dove si incrociano spigoli, guide e facce.",
@@ -4393,5 +4392,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Questa immagine non può essere usata come panorama:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "L'immagine non è 2:1: un panorama a 360° apparirà stirato.",
  "Sky and ground": "Cielo e terreno",
- "Image:": "Immagine:"
+ "Image:": "Immagine:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Mostra una griglia di linee sul terreno. La spaziatura si imposta in Impostazioni griglia.",
+ "Snap to Grid": "Aggancia alla griglia",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "I punti liberi sul terreno saltano all'incrocio di griglia più vicino. I punti del modello hanno sempre la precedenza.",
+ "Grid Settings…": "Impostazioni griglia…",
+ "Choose the grid spacing, the major lines and their color.": "Scegli la spaziatura della griglia, le linee principali e il loro colore.",
+ "On grid": "Sulla griglia",
+ "Grid Settings": "Impostazioni griglia",
+ "Show the grid": "Mostra la griglia",
+ "Major line every:": "Linea principale ogni:",
+ "divisions": "divisioni",
+ "Line color:": "Colore linee:",
+ "Choose which point inferences are on.": "Scegli quali inferenze di punto sono attive.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Spunta per attivare tutte le inferenze di punto di questo menu, togli la spunta per disattivarle tutte.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Mostra la griglia sul terreno, aggancia ad essa (F7, F9) e scegli la spaziatura."
 }

@@ -3953,7 +3953,6 @@
  "Explode Component": "ແຍກອົງປະກອບ (Explode)",
  "Inferences": "ການອະນຸມານ",
  "Turn all inferences on": "ເປີດການອະນຸມານທັງໝົດ",
- "Switch every point inference of this menu back on.": "ເປີດການອະນຸມານຈຸດທັງໝົດໃນເມນູນີ້ຄືນ.",
  "Snap to the ends of edges.": "ສະແນັບໃສ່ປາຍຂອງຂອບ.",
  "Snap to the middle of edges and arcs.": "ສະແນັບໃສ່ຈຸດກາງຂອງຂອບ ແລະ ເສັ້ນໂຄ້ງ.",
  "Snap where edges, guides and faces cross.": "ສະແນັບບ່ອນທີ່ຂອບ, ເສັ້ນນຳ ແລະ ໜ້າພຽງຕັດກັນ.",
@@ -4396,5 +4395,19 @@
  "This picture cannot be used as a panorama:\n{error}": "ບໍ່ສາມາດໃຊ້ຮູບນີ້ເປັນພາບພາໂນຣາມາໄດ້:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "ຮູບບໍ່ແມ່ນ 2:1: ພາບພາໂນຣາມາ 360° ຈະເບິ່ງຄືຖືກຍືດ.",
  "Sky and ground": "ທ້ອງຟ້າ ແລະ ພື້ນດິນ",
- "Image:": "ຮູບພາບ:"
+ "Image:": "ຮູບພາບ:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "ສະແດງຕາໜ່າງເສັ້ນຢູ່ເທິງພື້ນ. ໄລຍະຫ່າງຕັ້ງໄດ້ໃນການຕັ້ງຄ່າຕາໜ່າງ.",
+ "Snap to Grid": "ຍຶດກັບຕາໜ່າງ",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "ຈຸດອິດສະຫຼະເທິງພື້ນຈະໂດດໄປຫາຈຸດຕັດຂອງຕາໜ່າງທີ່ໃກ້ທີ່ສຸດ. ຈຸດຂອງແບບຈຳລອງຍັງມາກ່ອນ.",
+ "Grid Settings…": "ການຕັ້ງຄ່າຕາໜ່າງ…",
+ "Choose the grid spacing, the major lines and their color.": "ເລືອກໄລຍະຫ່າງຂອງຕາໜ່າງ, ເສັ້ນຫຼັກ ແລະ ສີຂອງມັນ.",
+ "On grid": "ເທິງຕາໜ່າງ",
+ "Grid Settings": "ການຕັ້ງຄ່າຕາໜ່າງ",
+ "Show the grid": "ສະແດງຕາໜ່າງ",
+ "Major line every:": "ເສັ້ນຫຼັກທຸກໆ:",
+ "divisions": "ຊ່ອງ",
+ "Line color:": "ສີເສັ້ນ:",
+ "Choose which point inferences are on.": "ເລືອກການອະນຸມານຈຸດທີ່ເປີດໃຊ້.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "ໝາຍເພື່ອເປີດການອະນຸມານຈຸດທັງໝົດໃນເມນູນີ້, ເອົາເຄື່ອງໝາຍອອກເພື່ອປິດທັງໝົດ.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "ສະແດງຕາໜ່າງເທິງພື້ນ, ຍຶດກັບມັນ (F7, F9) ແລະ ເລືອກໄລຍະຫ່າງ."
 }

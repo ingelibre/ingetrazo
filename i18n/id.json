@@ -3953,7 +3953,6 @@
  "Explode Component": "Bongkar Komponen",
  "Inferences": "Inferensi",
  "Turn all inferences on": "Nyalakan semua inferensi",
- "Switch every point inference of this menu back on.": "Menyalakan kembali semua inferensi titik di menu ini.",
  "Snap to the ends of edges.": "Menempel ke ujung tepi.",
  "Snap to the middle of edges and arcs.": "Menempel ke titik tengah tepi dan busur.",
  "Snap where edges, guides and faces cross.": "Menempel di persilangan tepi, garis bantu, dan bidang.",
@@ -4396,5 +4395,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Gambar ini tidak dapat dipakai sebagai panorama:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Gambar tidak 2:1: panorama 360° akan tampak melar.",
  "Sky and ground": "Langit dan tanah",
- "Image:": "Gambar:"
+ "Image:": "Gambar:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Menampilkan kisi garis di tanah. Jaraknya diatur di Pengaturan Kisi.",
+ "Snap to Grid": "Tempel ke kisi",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Titik bebas di tanah melompat ke persilangan kisi terdekat. Titik model tetap diutamakan.",
+ "Grid Settings…": "Pengaturan Kisi…",
+ "Choose the grid spacing, the major lines and their color.": "Pilih jarak kisi, garis utama, dan warnanya.",
+ "On grid": "Pada kisi",
+ "Grid Settings": "Pengaturan Kisi",
+ "Show the grid": "Tampilkan kisi",
+ "Major line every:": "Garis utama setiap:",
+ "divisions": "bagian",
+ "Line color:": "Warna garis:",
+ "Choose which point inferences are on.": "Pilih inferensi titik mana yang aktif.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Centang untuk menyalakan semua inferensi titik di menu ini, hapus centang untuk mematikan semuanya.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Menampilkan kisi di tanah, menempel padanya (F7, F9), dan memilih jaraknya."
 }

@@ -3950,7 +3950,6 @@
  "Explode Component": "Разбить компонент",
  "Inferences": "Привязки",
  "Turn all inferences on": "Включить все привязки",
- "Switch every point inference of this menu back on.": "Снова включает все точечные привязки этого меню.",
  "Snap to the ends of edges.": "Привязка к концам рёбер.",
  "Snap to the middle of edges and arcs.": "Привязка к серединам рёбер и дуг.",
  "Snap where edges, guides and faces cross.": "Привязка к пересечениям рёбер, направляющих и граней.",
@@ -4393,5 +4392,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Это изображение нельзя использовать как панораму:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Изображение не 2:1: панорама 360° будет растянута.",
  "Sky and ground": "Небо и земля",
- "Image:": "Изображение:"
+ "Image:": "Изображение:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Показывает сетку линий на земле. Шаг задаётся в настройках сетки.",
+ "Snap to Grid": "Привязка к сетке",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Свободные точки на земле перескакивают к ближайшему узлу сетки. Точки модели по-прежнему важнее.",
+ "Grid Settings…": "Настройки сетки…",
+ "Choose the grid spacing, the major lines and their color.": "Выберите шаг сетки, основные линии и их цвет.",
+ "On grid": "На сетке",
+ "Grid Settings": "Настройки сетки",
+ "Show the grid": "Показать сетку",
+ "Major line every:": "Основная линия каждые:",
+ "divisions": "делений",
+ "Line color:": "Цвет линий:",
+ "Choose which point inferences are on.": "Выберите, какие точечные привязки включены.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Отметьте, чтобы включить все точечные привязки этого меню; снимите отметку, чтобы выключить их все.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показать сетку на земле, привязку к ней (F7, F9) и выбрать её шаг."
 }

@@ -3950,7 +3950,6 @@
  "Explode Component": "Komponente auflösen",
  "Inferences": "Inferenzen",
  "Turn all inferences on": "Alle Inferenzen einschalten",
- "Switch every point inference of this menu back on.": "Schaltet alle Punkt-Inferenzen dieses Menüs wieder ein.",
  "Snap to the ends of edges.": "Fängt an den Endpunkten von Kanten.",
  "Snap to the middle of edges and arcs.": "Fängt an der Mitte von Kanten und Bögen.",
  "Snap where edges, guides and faces cross.": "Fängt dort, wo sich Kanten, Hilfslinien und Flächen kreuzen.",
@@ -4393,5 +4392,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Dieses Bild kann nicht als Panorama verwendet werden:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Das Bild ist nicht 2:1: Ein 360°-Panorama wirkt gestreckt.",
  "Sky and ground": "Himmel und Boden",
- "Image:": "Bild:"
+ "Image:": "Bild:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Zeigt ein Linienraster auf dem Boden. Den Abstand legen Sie in den Rastereinstellungen fest.",
+ "Snap to Grid": "Am Raster fangen",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Freie Punkte auf dem Boden springen zum nächsten Rasterkreuz. Punkte des Modells haben weiterhin Vorrang.",
+ "Grid Settings…": "Rastereinstellungen…",
+ "Choose the grid spacing, the major lines and their color.": "Rasterabstand, Hauptlinien und ihre Farbe wählen.",
+ "On grid": "Auf Raster",
+ "Grid Settings": "Rastereinstellungen",
+ "Show the grid": "Raster anzeigen",
+ "Major line every:": "Hauptlinie alle:",
+ "divisions": "Teilungen",
+ "Line color:": "Linienfarbe:",
+ "Choose which point inferences are on.": "Wählen Sie, welche Punkt-Inferenzen aktiv sind.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Anhaken, um alle Punkt-Inferenzen dieses Menüs einzuschalten; Haken entfernen, um alle auszuschalten.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Raster auf dem Boden zeigen, daran fangen (F7, F9) und seinen Abstand wählen."
 }

@@ -3950,7 +3950,6 @@
  "Explode Component": "컴포넌트 분해",
  "Inferences": "추정",
  "Turn all inferences on": "모든 추정 켜기",
- "Switch every point inference of this menu back on.": "이 메뉴의 모든 점 추정을 다시 켭니다.",
  "Snap to the ends of edges.": "모서리의 끝점에 스냅합니다.",
  "Snap to the middle of edges and arcs.": "모서리와 호의 중점에 스냅합니다.",
  "Snap where edges, guides and faces cross.": "모서리, 가이드, 면이 교차하는 곳에 스냅합니다.",
@@ -4393,5 +4392,19 @@
  "This picture cannot be used as a panorama:\n{error}": "이 이미지는 파노라마로 사용할 수 없습니다:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "이미지가 2:1이 아닙니다. 360° 파노라마가 늘어나 보입니다.",
  "Sky and ground": "하늘과 지면",
- "Image:": "이미지:"
+ "Image:": "이미지:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "바닥에 선 격자를 표시합니다. 간격은 격자 설정에서 정합니다.",
+ "Snap to Grid": "격자에 스냅",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "바닥의 자유로운 점은 가장 가까운 격자 교차점으로 이동합니다. 모델의 점이 계속 우선합니다.",
+ "Grid Settings…": "격자 설정…",
+ "Choose the grid spacing, the major lines and their color.": "격자 간격, 주선과 그 색을 고릅니다.",
+ "On grid": "격자 위",
+ "Grid Settings": "격자 설정",
+ "Show the grid": "격자 표시",
+ "Major line every:": "주선 간격:",
+ "divisions": "칸",
+ "Line color:": "선 색:",
+ "Choose which point inferences are on.": "켤 점 추정을 고릅니다.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "체크하면 이 메뉴의 모든 점 추정을 켜고, 체크를 해제하면 모두 끕니다.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "바닥에 격자를 표시하고 스냅하며 (F7, F9) 간격을 고릅니다."
 }

@@ -3977,7 +3977,6 @@
  "Explode Component": "Rã cấu kiện",
  "Inferences": "Suy luận",
  "Turn all inferences on": "Bật tất cả suy luận",
- "Switch every point inference of this menu back on.": "Bật lại mọi suy luận điểm trong menu này.",
  "Snap to the ends of edges.": "Bắt vào đầu mút của cạnh.",
  "Snap to the middle of edges and arcs.": "Bắt vào trung điểm của cạnh và cung.",
  "Snap where edges, guides and faces cross.": "Bắt vào chỗ giao nhau của cạnh, đường dẫn và mặt.",
@@ -4420,5 +4419,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Không thể dùng ảnh này làm ảnh toàn cảnh:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Ảnh không phải tỉ lệ 2:1: ảnh toàn cảnh 360° sẽ bị kéo giãn.",
  "Sky and ground": "Bầu trời và mặt đất",
- "Image:": "Ảnh:"
+ "Image:": "Ảnh:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Hiển thị lưới đường trên mặt đất. Khoảng cách được đặt trong Cài đặt lưới.",
+ "Snap to Grid": "Bắt dính vào lưới",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Các điểm tự do trên mặt đất nhảy tới giao điểm lưới gần nhất. Các điểm của mô hình vẫn được ưu tiên.",
+ "Grid Settings…": "Cài đặt lưới…",
+ "Choose the grid spacing, the major lines and their color.": "Chọn khoảng cách lưới, các đường chính và màu của chúng.",
+ "On grid": "Trên lưới",
+ "Grid Settings": "Cài đặt lưới",
+ "Show the grid": "Hiện lưới",
+ "Major line every:": "Đường chính mỗi:",
+ "divisions": "ô chia",
+ "Line color:": "Màu đường:",
+ "Choose which point inferences are on.": "Chọn những suy luận điểm nào được bật.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Đánh dấu để bật mọi suy luận điểm trong menu này, bỏ đánh dấu để tắt tất cả.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Hiện lưới trên mặt đất, bắt dính vào lưới (F7, F9) và chọn khoảng cách."
 }

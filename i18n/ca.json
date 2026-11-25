@@ -189,7 +189,6 @@
  "Explode Component": "Descompon el component",
  "Inferences": "Inferències",
  "Turn all inferences on": "Activa totes les inferències",
- "Switch every point inference of this menu back on.": "Torna a activar totes les inferències de punt d'aquest menú.",
  "Snap to the ends of edges.": "S'enganxa als extrems de les arestes.",
  "Snap to the middle of edges and arcs.": "S'enganxa al punt mitjà d'arestes i arcs.",
  "Snap where edges, guides and faces cross.": "S'enganxa on es creuen arestes, guies i cares.",
@@ -4395,5 +4394,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Aquesta imatge no es pot fer servir com a panoràmica:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "La imatge no és 2:1: una panoràmica de 360° es veurà estirada.",
  "Sky and ground": "Cel i terra",
- "Image:": "Imatge:"
+ "Image:": "Imatge:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Mostra una quadrícula de línies a terra. La separació es tria a Configura la quadrícula.",
+ "Snap to Grid": "Ajusta a la quadrícula",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Els punts lliures a terra salten al creuament de quadrícula més proper. Els punts del model continuen guanyant.",
+ "Grid Settings…": "Configura la quadrícula…",
+ "Choose the grid spacing, the major lines and their color.": "Tria la separació de la quadrícula, les línies principals i el seu color.",
+ "On grid": "A la quadrícula",
+ "Grid Settings": "Configura la quadrícula",
+ "Show the grid": "Mostra la quadrícula",
+ "Major line every:": "Línia principal cada:",
+ "divisions": "divisions",
+ "Line color:": "Color de línia:",
+ "Choose which point inferences are on.": "Tria quines inferències de punt estan actives.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Marca-la per activar totes les inferències de punt d'aquest menú, desmarca-la per desactivar-les totes.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Mostra la quadrícula a terra, s'hi ajusta (F7, F9) i en tria la separació."
 }

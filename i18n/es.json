@@ -3949,7 +3949,6 @@
  "Explode Component": "Explotar componente",
  "Inferences": "Inferencias",
  "Turn all inferences on": "Activar todas las inferencias",
- "Switch every point inference of this menu back on.": "Vuelve a activar todas las inferencias de punto de este menú.",
  "Snap to the ends of edges.": "Engancha a los extremos de las aristas.",
  "Snap to the middle of edges and arcs.": "Engancha al punto medio de aristas y arcos.",
  "Snap where edges, guides and faces cross.": "Engancha donde se cruzan aristas, guías y caras.",
@@ -4392,5 +4391,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Esta imagen no se puede usar como panorámica:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "La imagen no es 2:1: una panorámica de 360° se verá estirada.",
  "Sky and ground": "Cielo y suelo",
- "Image:": "Imagen:"
+ "Image:": "Imagen:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Muestra una cuadrícula de líneas en el suelo. Su separación se elige en Configurar cuadrícula.",
+ "Snap to Grid": "Ajustar a la cuadrícula",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Los puntos libres en el suelo saltan al cruce de cuadrícula más cercano. Los puntos del modelo siguen ganando.",
+ "Grid Settings…": "Configurar cuadrícula…",
+ "Choose the grid spacing, the major lines and their color.": "Elige la separación de la cuadrícula, las líneas principales y su color.",
+ "On grid": "En la cuadrícula",
+ "Grid Settings": "Configurar cuadrícula",
+ "Show the grid": "Mostrar la cuadrícula",
+ "Major line every:": "Línea principal cada:",
+ "divisions": "divisiones",
+ "Line color:": "Color de línea:",
+ "Choose which point inferences are on.": "Elige qué inferencias de punto están activas.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Márcala para activar todas las inferencias de punto de este menú, desmárcala para desactivarlas todas.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Muestra la cuadrícula en el suelo, ajusta a ella (F7, F9) y elige su separación."
 }

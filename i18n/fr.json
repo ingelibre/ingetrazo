@@ -3950,7 +3950,6 @@
  "Explode Component": "Éclater le composant",
  "Inferences": "Inférences",
  "Turn all inferences on": "Activer toutes les inférences",
- "Switch every point inference of this menu back on.": "Réactive toutes les inférences de point de ce menu.",
  "Snap to the ends of edges.": "Accroche aux extrémités des arêtes.",
  "Snap to the middle of edges and arcs.": "Accroche au milieu des arêtes et des arcs.",
  "Snap where edges, guides and faces cross.": "Accroche là où se croisent arêtes, guides et faces.",
@@ -4393,5 +4392,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Cette image ne peut pas servir de panorama :\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "L’image n’est pas en 2:1 : un panorama à 360° paraîtra étiré.",
  "Sky and ground": "Ciel et sol",
- "Image:": "Image :"
+ "Image:": "Image :",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Affiche une grille de lignes au sol. Son espacement se règle dans Paramètres de la grille.",
+ "Snap to Grid": "Aimanter à la grille",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Les points libres au sol sautent au croisement de grille le plus proche. Les points du modèle restent prioritaires.",
+ "Grid Settings…": "Paramètres de la grille…",
+ "Choose the grid spacing, the major lines and their color.": "Choisir l'espacement de la grille, les lignes principales et leur couleur.",
+ "On grid": "Sur la grille",
+ "Grid Settings": "Paramètres de la grille",
+ "Show the grid": "Afficher la grille",
+ "Major line every:": "Ligne principale toutes les :",
+ "divisions": "divisions",
+ "Line color:": "Couleur des lignes :",
+ "Choose which point inferences are on.": "Choisir les inférences de point actives.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Cochez pour activer toutes les inférences de point de ce menu, décochez pour toutes les désactiver.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Afficher la grille au sol, y aimanter (F7, F9) et choisir son espacement."
 }

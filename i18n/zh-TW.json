@@ -3953,7 +3953,6 @@
  "Explode Component": "分解元件",
  "Inferences": "推論",
  "Turn all inferences on": "開啟所有推論",
- "Switch every point inference of this menu back on.": "重新開啟此選單中的所有點推論。",
  "Snap to the ends of edges.": "鎖點到邊的端點。",
  "Snap to the middle of edges and arcs.": "鎖點到邊和圓弧的中點。",
  "Snap where edges, guides and faces cross.": "鎖點到邊、輔助線和面的交叉處。",
@@ -4396,5 +4395,19 @@
  "This picture cannot be used as a panorama:\n{error}": "此圖片無法用作全景圖：\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "圖片不是 2:1：360° 全景圖會被拉伸。",
  "Sky and ground": "天空與地面",
- "Image:": "圖片："
+ "Image:": "圖片：",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "在地面上顯示格線。間距在格線設定中指定。",
+ "Snap to Grid": "鎖點到格線",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "地面上的自由點會跳到最近的格線交點。模型上的點仍然優先。",
+ "Grid Settings…": "格線設定…",
+ "Choose the grid spacing, the major lines and their color.": "選擇格線間距、主線及其顏色。",
+ "On grid": "在格線上",
+ "Grid Settings": "格線設定",
+ "Show the grid": "顯示格線",
+ "Major line every:": "主線間隔:",
+ "divisions": "格",
+ "Line color:": "線條顏色:",
+ "Choose which point inferences are on.": "選擇要啟用哪些點推論。",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "勾選可開啟此選單中的所有點推論，取消勾選則全部關閉。",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "在地面上顯示格線、鎖點到格線 (F7、F9) 並選擇其間距。"
 }

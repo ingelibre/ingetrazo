@@ -3982,7 +3982,6 @@
  "Explode Component": "Bileşeni Dağıt",
  "Inferences": "Çıkarımlar",
  "Turn all inferences on": "Tüm çıkarımları aç",
- "Switch every point inference of this menu back on.": "Bu menüdeki tüm nokta çıkarımlarını yeniden açar.",
  "Snap to the ends of edges.": "Kenarların uçlarını yakalar.",
  "Snap to the middle of edges and arcs.": "Kenarların ve yayların orta noktasını yakalar.",
  "Snap where edges, guides and faces cross.": "Kenarların, kılavuzların ve yüzlerin kesiştiği yeri yakalar.",
@@ -4392,5 +4391,19 @@
  "This picture cannot be used as a panorama:\n{error}": "Bu resim panorama olarak kullanılamaz:\n{error}",
  "The picture is not 2:1: a 360° panorama will look stretched.": "Resim 2:1 değil: 360° panorama gerilmiş görünecek.",
  "Sky and ground": "Gökyüzü ve zemin",
- "Image:": "Resim:"
+ "Image:": "Resim:",
+ "Show a grid of lines on the ground. Its spacing is set in Grid Settings.": "Zeminde bir çizgi ızgarası gösterir. Aralığı Izgara Ayarları'nda belirlenir.",
+ "Snap to Grid": "Izgaraya yapış",
+ "Free points on the ground jump to the nearest grid crossing. Points of the model still win.": "Zemindeki serbest noktalar en yakın ızgara kesişimine atlar. Modelin noktaları yine önceliklidir.",
+ "Grid Settings…": "Izgara Ayarları…",
+ "Choose the grid spacing, the major lines and their color.": "Izgara aralığını, ana çizgileri ve renklerini seçin.",
+ "On grid": "Izgarada",
+ "Grid Settings": "Izgara Ayarları",
+ "Show the grid": "Izgarayı göster",
+ "Major line every:": "Her şu kadarda ana çizgi:",
+ "divisions": "bölme",
+ "Line color:": "Çizgi rengi:",
+ "Choose which point inferences are on.": "Hangi nokta çıkarımlarının açık olduğunu seçin.",
+ "Tick to switch every point inference of this menu on, untick to switch them all off.": "Bu menüdeki tüm nokta çıkarımlarını açmak için işaretleyin, hepsini kapatmak için işareti kaldırın.",
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Zemindeki ızgarayı gösterir, ona yapışır (F7, F9) ve aralığını seçtirir."
 }
