@@ -110,6 +110,29 @@ def _supported(fn, *names) -> set:
     return {n for n in names if n in params}
 
 
+def _short(text, taken: set | None = None):
+    """``text`` as openskp's string writer takes it: it refuses 255 UTF-16
+    units and more (a layer adds a prefix), and one long note or name
+    failed the whole export.
+    ``taken`` keeps the cut names apart."""
+    def cut(s, limit):
+        units = s.encode("utf-16-le", "replace")
+        if len(units) // 2 <= limit:
+            return s
+        return units[:2 * (limit - 1)].decode("utf-16-le", "ignore") + "…"
+
+    if not isinstance(text, str):
+        return text
+    out = cut(text, 240)
+    if taken is not None:
+        n = 1
+        while out != text and out in taken:
+            n += 1
+            out = f"{cut(text, 240 - len(str(n)) - 1)} {n}"
+        taken.add(out)
+    return out
+
+
 def _stage_texture(src: Path, stage_dir: Path | None, taken: set) -> Path | None:
     """The image as the writer must see it: readable, PNG or JPEG, and at a
     SHORT path. openskp stores ``image_path`` verbatim in the .skp and its
@@ -184,6 +207,8 @@ def _collect_materials(faces_by_key, builder, stage_dir: Path | None = None,
                         "width", "height", "opacity")
     col_ok = _supported(builder.add_material, "opacity")
     staged_names: set[str] = set()
+    taken = {n for n in names.values() if len(n) < 128}
+    names = {k: _short(n, taken) for k, n in names.items()}
     for key, info in faces_by_key.items():
         if info.get("map"):
             staged = _stage_texture(info["src"], stage_dir, staged_names)
@@ -235,13 +260,14 @@ def _collect_layers(scene, builder, used=None):
     Returns ``layer_handles``: ``layer_name → layer_slot``."""
     from core.layers import DEFAULT_LAYER
     layer_handles = {}
+    taken: set = set()
     for layer in getattr(scene, "layers", []):
         name = getattr(layer, "name", None)
         if not name or name in layer_handles or name == DEFAULT_LAYER:
             continue
         if used is not None and name not in used:
             continue
-        layer_handles[name] = builder.add_layer(name)
+        layer_handles[name] = builder.add_layer(_short(name, taken))
     return layer_handles
 
 
@@ -1358,7 +1384,7 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
                      else container.add_instance)
             place(
                 handles[ci],
-                name=c.name,
+                name=_short(c.name),
                 translation=translation,
                 matrix3x3=matrix3x3,
                 layer=layer_handles.get(getattr(c, "layer", None)),
@@ -1372,7 +1398,8 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
     for d in defs:
         flags = ({"always_faces_camera": True}
                  if d.get("billboard") and faceme_ok else {})
-        with builder.add_component_definition(d["name"], **flags) as defn:
+        with builder.add_component_definition(
+                _short(d["name"]), **flags) as defn:
             for face in d["mesh"].faces:
                 _emit_face(defn, face, mat_handles, layer_handles,
                            SkpWriteError, quirks, applied)
@@ -1401,7 +1428,8 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
         else:
             kw = {}
         with builder.add_group(
-                g.name, layer=layer_handles.get(getattr(g, "layer", None)),
+                _short(g.name),
+                layer=layer_handles.get(getattr(g, "layer", None)),
                 **kw,
                 **_opt_material(builder.add_group,
                                 _container_material(g))) as grp:
@@ -1423,7 +1451,7 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
         translation, matrix3x3 = _placement(defs[di], g)
         builder.add_instance(
             handles[di],
-            name=g.name,
+            name=_short(g.name),
             translation=translation,
             matrix3x3=matrix3x3,
             layer=layer_handles.get(getattr(g, "layer", None)),
@@ -1503,4 +1531,4 @@ def _emit_annotations(scene, builder) -> None:
             (anchor,) = _pts_inches([lab.anchor])
             leader = (lab.offset.x() * _M_TO_IN, lab.offset.y() * _M_TO_IN,
                       lab.offset.z() * _M_TO_IN)
-            add_text(text, anchor, leader=leader)
+            add_text(_short(text), anchor, leader=leader)
