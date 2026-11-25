@@ -56,6 +56,9 @@ SUFFIXES = (".las", ".ply", ".xyz", ".txt", ".csv", ".pts")
 #: Colour modes, in the order the panel lists them.
 COLOR_MODES = ("rgb", "elevation", "intensity", "single")
 
+#: Coordinates beyond this (the Earth in millimetres is 1e10) are garbage.
+_MAX_COORD = 1e12
+
 #: Archive member holding a cloud's arrays (``{}`` is its index).
 ENTRY = "pointclouds/cloud-{:02d}.npz"
 
@@ -159,6 +162,8 @@ def _stretch(values) -> np.ndarray:
     v = np.asarray(values, dtype=np.float32)
     if not len(v):
         return v
+    if not np.isfinite(v).all():
+        v = np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0)
     lo, hi = np.percentile(v, (2.0, 98.0))
     if not hi > lo:
         return np.zeros(len(v), dtype=np.float32)
@@ -180,6 +185,8 @@ def _colors_to_u8(rgb) -> np.ndarray | None:
     rgb = np.asarray(rgb)
     if not len(rgb):
         return None
+    if np.issubdtype(rgb.dtype, np.floating):
+        rgb = np.nan_to_num(rgb, nan=0.0, posinf=0.0, neginf=0.0)
     top = float(rgb.max())
     if top <= 0:
         return None
@@ -292,13 +299,28 @@ def _ply_header(f):
         if words[0] == "format":
             fmt = words[1]
         elif words[0] == "element":
-            elements.append((words[1], int(words[2]), []))
+            count = int(words[2])
+            if count < 0:
+                raise ValueError(f"element count {count}")
+            elements.append((words[1], count, []))
         elif words[0] == "property" and elements:
             if words[1] == "list":
                 elements[-1][2].append((words[4], ("list", words[2],
                                                    words[3])))
             else:
                 elements[-1][2].append((words[2], words[1]))
+
+
+def _ply_rows(f, count: int):
+    """Up to ``count`` rows of a text PLY, stopping where the file ends
+    (the declared count is not to be trusted); blank lines are skipped."""
+    while count > 0:
+        line = f.readline()
+        if not line:
+            return
+        if line.strip():
+            count -= 1
+            yield line
 
 
 def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
@@ -314,9 +336,13 @@ def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
         before = elements[:elements.index(vertex)]
         if fmt == "ascii":
             for _name, n, _props in before:
-                for _ in range(n):
-                    f.readline()
-            text = b"".join(f.readline() for _ in range(vertex[1]))
+                for _ in _ply_rows(f, n):
+                    pass
+            rows = list(_ply_rows(f, vertex[1]))
+            if len(rows) < vertex[1]:
+                raise PointCloudError("The PLY file is cut short.")
+            text = b"".join(rows)
+            del rows
             table = np.loadtxt(io.BytesIO(text), dtype=np.float64, ndmin=2)
             cols = {nm: table[:, i] for i, nm in enumerate(names)
                     if i < table.shape[1]}
@@ -327,15 +353,21 @@ def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
                 raise PointCloudError(
                     "This PLY layout is not supported: save it with only "
                     "the points (x, y, z and colour).")
-            for _name, n, props in before:
-                f.seek(n * sum(np.dtype(_PLY_TYPES[t]).itemsize
-                               for _, t in props), 1)
+            size = Path(path).stat().st_size
+            skip = sum(n * sum(np.dtype(_PLY_TYPES[t]).itemsize
+                               for _, t in props) for _, n, props in before)
+            if f.tell() + skip > size:
+                raise PointCloudError("The PLY file is cut short.")
+            f.seek(skip, 1)
             if any(isinstance(t, tuple) for _, t in vertex[2]):
                 raise PointCloudError(
                     "This PLY layout is not supported: save it with only "
                     "the points (x, y, z and colour).")
             dtype = np.dtype([(nm, end + _PLY_TYPES[t])
                               for nm, t in vertex[2]])
+            # Before np.fromfile sets the declared size aside.
+            if vertex[1] * dtype.itemsize > size - f.tell():
+                raise PointCloudError("The PLY file is cut short.")
             data = np.fromfile(f, dtype=dtype, count=vertex[1])
             if len(data) < vertex[1]:
                 raise PointCloudError("The PLY file is cut short.")
@@ -429,7 +461,19 @@ def _is_number(word: str) -> bool:
 # ---- Loading and placing ----------------------------------------------------
 
 def read_file(path, max_points: int | None = DEFAULT_MAX_POINTS):
-    """Dispatch on the suffix; ``(xyz, rgb, intensity, total)``."""
+    """Dispatch on the suffix; ``(xyz, rgb, intensity, total)``. Whatever
+    is wrong with the file comes out as a :class:`PointCloudError`."""
+    try:
+        return _read_file(path, max_points)
+    except PointCloudError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — a damaged file can fail anywhere
+        raise PointCloudError("Could not read {file}: {error}",
+                              file=Path(path).name,
+                              error=str(exc) or type(exc).__name__) from exc
+
+
+def _read_file(path, max_points):
     suffix = Path(path).suffix.lower()
     if suffix in (".las", ".laz"):
         return read_las(path, max_points)
@@ -456,7 +500,8 @@ def load_point_cloud(path, max_points: int | None = DEFAULT_MAX_POINTS,
     from formats.recenter import survey_offset
 
     xyz, rgb, intensity, total = read_file(path, max_points)
-    finite = np.isfinite(xyz).all(axis=1)
+    # Not a number, or past anything measured: dropped (NaN compares False).
+    finite = (np.abs(xyz) <= _MAX_COORD).all(axis=1)
     if not finite.all():
         xyz = xyz[finite]
         rgb = None if rgb is None else rgb[finite]

@@ -100,3 +100,119 @@ def test_a_cloud_that_fails_is_hidden_and_reported_once(monkeypatch, caplog):
     vp.scene.point_clouds = [good]
     vp._render_point_clouds(None)
     assert not vp._cloud_failed
+
+
+# ---- Readers: damaged files -------------------------------------------------
+
+def _ply(fmt, n, body, props=("float x", "float y", "float z"), extra=""):
+    return (f"ply\nformat {fmt} 1.0\n{extra}element vertex {n}\n"
+            + "".join(f"property {p}\n" for p in props)
+            + "end_header\n").encode() + body
+
+
+BAD_FILES = {
+    "no-format.ply": b"ply\nformat\n",
+    "count-word.ply": b"ply\nformat ascii 1.0\nelement vertex abc\n"
+                      b"end_header\n",
+    "negative.ply": _ply("binary_little_endian", -1, b"\0" * 24),
+    "short-ascii.ply": _ply("ascii", 2, b"1 2\n"),
+    "cut-ascii.ply": _ply("ascii", 3, b"1 2 3\n\n\n4 5 6\n"),
+    "huge-ascii.ply": _ply("ascii", 30_000_000_000, b"1 2 3\n"),
+    "huge-before.ply": _ply("ascii", 1, b"1 2 3\n",
+                            extra="element camera 30000000000\n"
+                                  "property float a\n"),
+    "huge-binary.ply": _ply("binary_little_endian", 10 ** 12, b"1"),
+    "skip-binary.ply": _ply("binary_little_endian", 1, b"\0" * 12,
+                            extra=f"element camera {10 ** 30}\n"
+                                  "property float a\n"),
+    "type.ply": _ply("binary_little_endian", 5, b"xxxx",
+                     ("foo x", "float y", "float z")),
+    "twice.ply": _ply("binary_little_endian", 1, b"\0" * 16,
+                      ("float x", "float x", "float y", "float z")),
+    "nan.xyz": b"nan nan nan\n",
+    "far.xyz": b"1e300 1 2\n",
+    "row.xyz": b"1 2 3\n1 2\n",
+    "empty.xyz": b"",
+    "empty.las": b"",
+    "missing.ply": None,
+}
+
+
+@pytest.mark.parametrize("name", sorted(BAD_FILES))
+def test_damaged_files_are_a_point_cloud_error(tmp_path, name):
+    path = tmp_path / name
+    if BAD_FILES[name] is not None:
+        path.write_bytes(BAD_FILES[name])
+    with pytest.raises(pc.PointCloudError):
+        pc.load_point_cloud(path)
+
+
+def test_blank_lines_between_rows_are_skipped(tmp_path):
+    path = tmp_path / "blank.ply"
+    path.write_bytes(_ply("ascii", 2, b"\n1 2 3\n\n4 5 6\n"))
+    assert pc.load_point_cloud(path).point_count == 2
+
+
+def test_a_point_out_of_this_world_is_dropped(tmp_path):
+    path = tmp_path / "far.xyz"
+    path.write_bytes(b"1e300 1 2\n2 3 4\n")
+    cloud = pc.load_point_cloud(path)
+    assert cloud.point_count == 1 and np.isfinite(cloud.positions).all()
+
+
+def test_colours_and_intensity_that_are_not_numbers(tmp_path):
+    path = tmp_path / "odd.xyz"
+    path.write_bytes(b"1 2 3 nan 10 nan 30\n2 3 4 inf 10 20 30\n")
+    cloud = pc.load_point_cloud(path)
+    assert np.isfinite(cloud.intensity).all()
+    assert cloud.colors[0].tolist() == [10, 0, 30]
+
+
+def _whole_files():
+    import struct
+    head = bytearray(375)
+    head[:4] = b"LASF"
+    head[24:26] = b"\x01\x04"
+    struct.pack_into("<I", head, 96, 375)
+    head[104] = 2
+    struct.pack_into("<H", head, 105, 26)
+    struct.pack_into("<I", head, 107, 20)
+    struct.pack_into("<3d", head, 131, .01, .01, .01)
+    rng = np.random.default_rng(1)
+    rgb = ("float x", "float y", "float z", "uchar red", "uchar green",
+           "uchar blue", "float intensity")
+    rows = "\n".join(f"{a} {b} {c} 1 2 3 0.5" for a, b, c in
+                     rng.random((20, 3))).encode()
+    return {"a.las": bytes(head) + rng.bytes(26 * 20),
+            "b.ply": _ply("binary_little_endian", 20, rng.bytes(19 * 20), rgb),
+            "c.ply": _ply("ascii", 20, rows, rgb),
+            "d.xyz": rows, "e.csv": rows.replace(b" ", b";")}
+
+
+@pytest.mark.parametrize("name", ["a.las", "b.ply", "c.ply", "d.xyz", "e.csv"])
+def test_fuzz_truncated_and_random_bytes(tmp_path, name):
+    """Cut anywhere, with bytes changed, or pure noise: a cloud that can be
+    drawn, or a PointCloudError — nothing else."""
+    whole = _whole_files()[name]
+    rng = np.random.default_rng(7)
+    path = tmp_path / name
+    path.write_bytes(whole)
+    assert pc.load_point_cloud(path).point_count
+    for i in range(300):
+        data = bytearray(whole)
+        if i % 3 != 1:                              # cut
+            data = data[:rng.integers(0, len(whole))]
+        if i % 3:                                   # some bytes changed
+            for at in rng.integers(0, max(1, len(data)), 1 + i % 12):
+                if data:
+                    data[at] = rng.integers(0, 256)
+        if i % 50 == 0:                             # noise
+            data = whole[:4] + rng.bytes(600)
+        path.write_bytes(bytes(data))
+        try:
+            cloud = pc.load_point_cloud(path)
+        except pc.PointCloudError:
+            continue
+        assert np.isfinite(cloud.positions).all()
+        cloud.color_mode = "intensity"
+        assert cloud.display_colors().shape == (cloud.point_count, 3)
