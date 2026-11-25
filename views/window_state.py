@@ -42,6 +42,12 @@ class _Unreadable(Exception):
     pass
 
 
+#: What bytes that are not a layout raise; RecursionError for groups nested
+#: past anything a window makes, TypeError for a setting that is not bytes.
+_BAD = (_Unreadable, UnicodeDecodeError, struct.error, RecursionError,
+        TypeError)
+
+
 class _Reader:
     def __init__(self, data: bytes, pos: int = 0) -> None:
         self.data = data
@@ -244,7 +250,7 @@ def without_repeated_docks(state) -> bytes | None:
     ``None`` when it repeats none, or cannot be read."""
     try:
         header, sections = _sections(bytes(state))
-    except (_Unreadable, UnicodeDecodeError, struct.error):
+    except _BAD:
         return None
     seen: dict = {}
     for group in _groups(sections):
@@ -268,7 +274,7 @@ def repeated_docks(state) -> set:
     """The names ``state`` lists more than once (empty when unreadable)."""
     try:
         _header, sections = _sections(bytes(state))
-    except (_Unreadable, UnicodeDecodeError, struct.error):
+    except _BAD:
         return set()
     seen: dict = {}
     for group in _groups(sections):
@@ -283,7 +289,7 @@ def with_toolbars_of(panels, toolbars) -> bytes | None:
     try:
         header, own = _sections(bytes(panels))
         _h, other = _sections(bytes(toolbars))
-    except (_Unreadable, UnicodeDecodeError, struct.error):
+    except _BAD:
         return None
     bars = [(m, b) for m, b in other if m in (_TOOLBARS, _TOOLBARS_EX)]
     if not bars:

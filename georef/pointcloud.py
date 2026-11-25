@@ -56,6 +56,9 @@ SUFFIXES = (".las", ".ply", ".xyz", ".txt", ".csv", ".pts")
 #: Colour modes, in the order the panel lists them.
 COLOR_MODES = ("rgb", "elevation", "intensity", "single")
 
+#: Coordinates beyond this (the Earth in millimetres is 1e10) are garbage.
+_MAX_COORD = 1e12
+
 #: Archive member holding a cloud's arrays (``{}`` is its index).
 ENTRY = "pointclouds/cloud-{:02d}.npz"
 
@@ -104,6 +107,9 @@ class PointCloud:
         self.point_size = 2.0           # screen pixels
         #: Bumped whatever changes what the GPU holds (points or colours).
         self.revision = 0
+        #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
+        self._npz = None
+        self._snap_index = None
 
     @property
     def point_count(self) -> int:
@@ -118,6 +124,16 @@ class PointCloud:
         if not self.point_count:
             return None, None
         return self.positions.min(axis=0), self.positions.max(axis=0)
+
+    def snap_index(self):
+        """The :class:`SnapIndex` of the points, made on first use; ``None``
+        for a cloud small enough to scan."""
+        if self.point_count < SNAP_INDEX_FROM:
+            return None
+        key = (self.revision, id(self.positions))
+        if self._snap_index is None or self._snap_index[0] != key:
+            self._snap_index = (key, SnapIndex(self.positions))
+        return self._snap_index[1]
 
     def effective_mode(self) -> str:
         """The colour mode actually drawn: a mode the file has no data for
@@ -159,6 +175,8 @@ def _stretch(values) -> np.ndarray:
     v = np.asarray(values, dtype=np.float32)
     if not len(v):
         return v
+    if not np.isfinite(v).all():
+        v = np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0)
     lo, hi = np.percentile(v, (2.0, 98.0))
     if not hi > lo:
         return np.zeros(len(v), dtype=np.float32)
@@ -180,6 +198,8 @@ def _colors_to_u8(rgb) -> np.ndarray | None:
     rgb = np.asarray(rgb)
     if not len(rgb):
         return None
+    if np.issubdtype(rgb.dtype, np.floating):
+        rgb = np.nan_to_num(rgb, nan=0.0, posinf=0.0, neginf=0.0)
     top = float(rgb.max())
     if top <= 0:
         return None
@@ -292,13 +312,28 @@ def _ply_header(f):
         if words[0] == "format":
             fmt = words[1]
         elif words[0] == "element":
-            elements.append((words[1], int(words[2]), []))
+            count = int(words[2])
+            if count < 0:
+                raise ValueError(f"element count {count}")
+            elements.append((words[1], count, []))
         elif words[0] == "property" and elements:
             if words[1] == "list":
                 elements[-1][2].append((words[4], ("list", words[2],
                                                    words[3])))
             else:
                 elements[-1][2].append((words[2], words[1]))
+
+
+def _ply_rows(f, count: int):
+    """Up to ``count`` rows of a text PLY, stopping where the file ends
+    (the declared count is not to be trusted); blank lines are skipped."""
+    while count > 0:
+        line = f.readline()
+        if not line:
+            return
+        if line.strip():
+            count -= 1
+            yield line
 
 
 def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
@@ -314,9 +349,13 @@ def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
         before = elements[:elements.index(vertex)]
         if fmt == "ascii":
             for _name, n, _props in before:
-                for _ in range(n):
-                    f.readline()
-            text = b"".join(f.readline() for _ in range(vertex[1]))
+                for _ in _ply_rows(f, n):
+                    pass
+            rows = list(_ply_rows(f, vertex[1]))
+            if len(rows) < vertex[1]:
+                raise PointCloudError("The PLY file is cut short.")
+            text = b"".join(rows)
+            del rows
             table = np.loadtxt(io.BytesIO(text), dtype=np.float64, ndmin=2)
             cols = {nm: table[:, i] for i, nm in enumerate(names)
                     if i < table.shape[1]}
@@ -327,15 +366,21 @@ def read_ply(path, max_points: int | None = DEFAULT_MAX_POINTS):
                 raise PointCloudError(
                     "This PLY layout is not supported: save it with only "
                     "the points (x, y, z and colour).")
-            for _name, n, props in before:
-                f.seek(n * sum(np.dtype(_PLY_TYPES[t]).itemsize
-                               for _, t in props), 1)
+            size = Path(path).stat().st_size
+            skip = sum(n * sum(np.dtype(_PLY_TYPES[t]).itemsize
+                               for _, t in props) for _, n, props in before)
+            if f.tell() + skip > size:
+                raise PointCloudError("The PLY file is cut short.")
+            f.seek(skip, 1)
             if any(isinstance(t, tuple) for _, t in vertex[2]):
                 raise PointCloudError(
                     "This PLY layout is not supported: save it with only "
                     "the points (x, y, z and colour).")
             dtype = np.dtype([(nm, end + _PLY_TYPES[t])
                               for nm, t in vertex[2]])
+            # Before np.fromfile sets the declared size aside.
+            if vertex[1] * dtype.itemsize > size - f.tell():
+                raise PointCloudError("The PLY file is cut short.")
             data = np.fromfile(f, dtype=dtype, count=vertex[1])
             if len(data) < vertex[1]:
                 raise PointCloudError("The PLY file is cut short.")
@@ -429,7 +474,19 @@ def _is_number(word: str) -> bool:
 # ---- Loading and placing ----------------------------------------------------
 
 def read_file(path, max_points: int | None = DEFAULT_MAX_POINTS):
-    """Dispatch on the suffix; ``(xyz, rgb, intensity, total)``."""
+    """Dispatch on the suffix; ``(xyz, rgb, intensity, total)``. Whatever
+    is wrong with the file comes out as a :class:`PointCloudError`."""
+    try:
+        return _read_file(path, max_points)
+    except PointCloudError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — a damaged file can fail anywhere
+        raise PointCloudError("Could not read {file}: {error}",
+                              file=Path(path).name,
+                              error=str(exc) or type(exc).__name__) from exc
+
+
+def _read_file(path, max_points):
     suffix = Path(path).suffix.lower()
     if suffix in (".las", ".laz"):
         return read_las(path, max_points)
@@ -456,7 +513,8 @@ def load_point_cloud(path, max_points: int | None = DEFAULT_MAX_POINTS,
     from formats.recenter import survey_offset
 
     xyz, rgb, intensity, total = read_file(path, max_points)
-    finite = np.isfinite(xyz).all(axis=1)
+    # Not a number, or past anything measured: dropped (NaN compares False).
+    finite = (np.abs(xyz) <= _MAX_COORD).all(axis=1)
     if not finite.all():
         xyz = xyz[finite]
         rgb = None if rgb is None else rgb[finite]
@@ -469,26 +527,88 @@ def load_point_cloud(path, max_points: int | None = DEFAULT_MAX_POINTS,
         offset = own
     if offset is not None:
         xyz = xyz - np.asarray(offset, dtype=np.float64)
-    return PointCloud(xyz, rgb, intensity, name=Path(path).stem,
-                      source=str(path), offset=offset, total_points=total)
+    cloud = PointCloud(xyz, rgb, intensity, name=Path(path).stem,
+                       source=str(path), offset=offset, total_points=total)
+    cloud.snap_index()      # here, off the UI thread, not on the first hover
+    return cloud
 
 
 # ---- Snapping ---------------------------------------------------------------
 
+#: Clouds smaller than this are scanned whole: it costs a few milliseconds.
+SNAP_INDEX_FROM = 200_000
+#: Cells per axis of the index (32³ numbers fit a uint16, sorted by radix).
+_SNAP_CELLS = 32
+
+
+class SnapIndex:
+    """A cloud's points sorted into cells with their boxes, so the snap only
+    looks at the points of the cells under the cursor."""
+
+    def __init__(self, positions) -> None:
+        pts = np.asarray(positions, dtype=np.float32)
+        # Between the 1st and 99th percentiles of a sample: a stray point
+        # must not squeeze the whole scan into one cell.
+        lo, hi = np.percentile(pts[::max(1, len(pts) // 20_000)], (1.0, 99.0),
+                               axis=0)
+        key = np.zeros(len(pts), dtype=np.uint16)
+        for k in range(3):
+            scale = _SNAP_CELLS / max(float(hi[k] - lo[k]), 1e-9)
+            cell = np.clip((pts[:, k] - lo[k]) * scale, 0, _SNAP_CELLS - 1)
+            key = key * np.uint16(_SNAP_CELLS) + cell.astype(np.uint16)
+        self.order = np.argsort(key, kind="stable").astype(np.int32)
+        key = key[self.order]
+        self.starts = np.flatnonzero(
+            np.concatenate(([True], key[1:] != key[:-1])))
+        self.ends = np.append(self.starts[1:], len(pts))
+        ordered = pts[self.order]
+        boxes = (np.minimum.reduceat(ordered, self.starts),
+                 np.maximum.reduceat(ordered, self.starts))
+        self.corners = np.stack(
+            [np.stack([boxes[i][:, 0], boxes[j][:, 1], boxes[k][:, 2]], axis=1)
+             for i in (0, 1) for j in (0, 1) for k in (0, 1)],
+            axis=1).astype(np.float64)              # (cells, 8, 3)
+
+    def near(self, m, width, height, px, py, radius) -> np.ndarray:
+        """Indices (ascending) of the points in the cells whose projected
+        box comes within ``radius`` pixels of the cursor."""
+        x, y, w = (self.corners @ m[r, :3] + m[r, 3] for r in (0, 1, 3))
+        front = w > 1e-6
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sx = (x / w * 0.5 + 0.5) * width
+            sy = (1.0 - (y / w * 0.5 + 0.5)) * height
+        r = radius + 1.0
+        hit = ((sx.min(axis=1) <= px + r) & (sx.max(axis=1) >= px - r)
+               & (sy.min(axis=1) <= py + r) & (sy.max(axis=1) >= py - r))
+        # A cell across the eye's plane has no projected box: kept.
+        hit = np.where(front.all(axis=1), hit, front.any(axis=1))
+        cells = np.flatnonzero(hit)
+        if not len(cells):
+            return np.empty(0, dtype=np.int32)
+        return np.sort(np.concatenate(
+            [self.order[self.starts[c]:self.ends[c]] for c in cells]))
+
+
 def nearest_screen_point(positions, mvp, width: float, height: float,
                          px: float, py: float, radius: float = 8.0,
-                         keep=None):
+                         keep=None, index: SnapIndex | None = None):
     """Index of the cloud point under the cursor, or ``None``.
 
     ``mvp`` is the ``(4, 4)`` row-major projection·view. Of the points
     within ``radius`` pixels, the ones nearest the eye win (the scanned
     surface in front, not the wall behind it seen through the gaps), and
     of those the one closest to the cursor. ``keep(points) → bool mask``
-    drops points a section cut hides."""
+    drops points a section cut hides. ``index`` (the cloud's own) gives the
+    same answer without looking at every point."""
     pts = np.asarray(positions, dtype=np.float32)
+    m = np.asarray(mvp, dtype=np.float64)
+    if index is not None:
+        rows = index.near(m, width, height, px, py, radius)
+        i = nearest_screen_point(pts[rows], m, width, height, px, py, radius,
+                                 keep)
+        return None if i is None else int(rows[i])
     if not len(pts):
         return None
-    m = np.asarray(mvp, dtype=np.float64)
     # A cheap screen box first: only rows near the cursor pay the divide.
     clip = pts @ m[:, :3].T.astype(np.float32) + m[:, 3].astype(np.float32)
     w = clip[:, 3]
@@ -518,6 +638,25 @@ def nearest_screen_point(positions, mvp, width: float, height: float,
 
 # ---- Storing in the document ------------------------------------------------
 
+def _pack_key(cloud) -> tuple:
+    return (cloud.revision, id(cloud.positions), id(cloud.colors),
+            id(cloud.intensity))
+
+
+def _packed(cloud, arrays: dict) -> bytes:
+    """``arrays`` as the bytes of an ``.npz``, kept on the cloud: compressing
+    five million points takes seconds, and no save between two changes of
+    the points needs it again."""
+    kept = cloud._npz
+    if kept is not None and kept[0] == _pack_key(cloud):
+        return kept[1]
+    buffer = io.BytesIO()
+    np.savez_compressed(buffer, **arrays)
+    raw = buffer.getvalue()
+    cloud._npz = (_pack_key(cloud), raw)
+    return raw
+
+
 def pack_clouds(clouds) -> tuple[list, dict]:
     """``(json_metadata, blobs)`` for storing ``clouds`` in an ``.igz``."""
     meta, blobs = [], {}
@@ -530,9 +669,7 @@ def pack_clouds(clouds) -> tuple[list, dict]:
             arrays["colors"] = cloud.colors
         if cloud.intensity is not None:
             arrays["intensity"] = cloud.intensity
-        buffer = io.BytesIO()
-        np.savez_compressed(buffer, **arrays)
-        blobs[member] = buffer.getvalue()
+        blobs[member] = _packed(cloud, arrays)
         entry = {"data": member, "name": cloud.name,
                  "visible": bool(cloud.visible), "layer": cloud.layer,
                  "color_mode": cloud.color_mode,
@@ -541,7 +678,9 @@ def pack_clouds(clouds) -> tuple[list, dict]:
         if cloud.offset is not None:
             entry["offset"] = list(cloud.offset)
         if cloud.source:
-            entry["source"] = str(cloud.source)
+            # The file's name alone: where it stood on the author's disk
+            # does not travel with the document.
+            entry["source"] = re.split(r"[\\/]", str(cloud.source))[-1]
         meta.append(entry)
     return meta, blobs
 
@@ -551,27 +690,47 @@ def unpack_clouds(meta, read_blob) -> list:
 
     A damaged block is left out, never a reason to refuse the document."""
     clouds = []
-    for entry in meta or ():
+    for entry in meta if isinstance(meta, list) else ():
         try:
             raw = read_blob(entry.get("data", ""))
             if not raw:
                 continue
             with np.load(io.BytesIO(raw)) as data:
+                stored = set(data.files)
                 positions = data["positions"]
                 colors = data["colors"] if "colors" in data else None
                 intensity = (data["intensity"] if "intensity" in data
                              else None)
-            if positions.ndim != 2 or positions.shape[1] != 3:
+            if (positions.ndim != 2 or positions.shape[1] != 3
+                    or not np.isfinite(positions).all()):
+                continue
+            # Colours or intensities that do not match the points are left
+            # out; the points themselves are still good.
+            n = len(positions)
+            if colors is not None and colors.shape != (n, 3):
+                colors = None
+            if intensity is not None and (
+                    intensity.shape != (n,)
+                    or not np.isfinite(intensity).all()):
+                intensity = None
+            offset = entry.get("offset")
+            if offset is not None and not (
+                    len(offset) == 3 and np.isfinite(offset).all()):
                 continue
             cloud = PointCloud(positions, colors, intensity,
                                name=str(entry.get("name", "")),
                                source=entry.get("source"),
-                               offset=entry.get("offset"),
+                               offset=offset,
                                total_points=entry.get("total_points"))
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
             continue
         cloud.visible = bool(entry.get("visible", True))
-        cloud.layer = entry.get("layer")
+        kept = {"positions": True, "colors": colors is not None,
+                "intensity": intensity is not None}
+        if stored == {k for k, v in kept.items() if v}:
+            cloud._npz = (_pack_key(cloud), raw)    # saved again as it came
+        layer = entry.get("layer")
+        cloud.layer = layer if isinstance(layer, str) else None
         mode = entry.get("color_mode")
         if mode in COLOR_MODES:
             cloud.color_mode = mode

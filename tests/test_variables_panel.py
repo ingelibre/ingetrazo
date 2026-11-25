@@ -143,3 +143,23 @@ def test_an_unknown_variable_stays_in_the_box(win):
     _enter(vp)
     assert vp._value_buffer == "=alto/2"
     assert flashed and "alto" in flashed[0]
+
+
+def test_a_closed_tab_is_not_worked_out(win, monkeypatch):
+    from views import variables_panel as vp
+    from views.variables_panel import VariablesPanel
+    panel = VariablesPanel(win)
+    calls = []
+    real = vp.result_text
+    monkeypatch.setattr(vp, "result_text",
+                        lambda *a, **k: calls.append(a) or real(*a, **k))
+    win.viewport.scene.variables = {"ancho": "3.2m"}
+    panel.on_scene_changed()
+    assert not calls
+    panel.show()                                # opened: it catches up
+    assert len(calls) == 1 and panel.table.rowCount() == 1
+    win.viewport.scene.variables = {"ancho": "3.2m", "b": "=ancho/2"}
+    panel.on_scene_changed()
+    assert panel.table.rowCount() == 2
+    panel.close()
+    panel.deleteLater()

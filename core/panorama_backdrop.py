@@ -39,6 +39,9 @@ MAX_WIDTH = 4096
 #: The exposure control's range, in stops.
 EXPOSURE_RANGE = (-10.0, 10.0)
 
+#: Rows worked on at a time, so temporaries stay small.
+_BAND_ROWS = 256
+
 _RADIANCE_MAGIC = (b"#?RADIANCE", b"#?RGBE")
 
 
@@ -68,11 +71,13 @@ def is_hdr_file(path) -> bool:
 
 # --- Radiance RGBE ---------------------------------------------------------
 
-def read_hdr(data: bytes) -> np.ndarray:
+def read_hdr(data: bytes, max_width: int | None = None) -> np.ndarray:
     """Decode a Radiance ``.hdr`` file into float32 RGB, shape (H, W, 3),
     first row at the top. Reads the run-length scanlines every writer uses
     and the flat ones of the oldest files; only the standard ``-Y H +X W``
-    orientation (the one panoramas come in)."""
+    orientation (the one panoramas come in). With ``max_width`` the picture
+    is brought down to it by averages, a band of rows at a time: an 8K one
+    never stands whole in memory as float32."""
     if not is_hdr_bytes(data):
         raise ValueError("not a Radiance HDR file")
     pos = 0
@@ -97,11 +102,48 @@ def read_hdr(data: bytes) -> np.ndarray:
     height, width = int(parts[1]), int(parts[3])
     if not (0 < width <= 65536 and 0 < height <= 65536):
         raise ValueError("bad HDR size")
-    rgbe = np.empty((height, width, 4), dtype=np.uint8)
+    fx = fy = 1
+    if max_width:
+        fx, fy = _reduction(width, height, max_width)
+    band = max(fy, _BAND_ROWS // fy * fy)
+    rows = height // fy * fy
+    out = None
+    rgbe = np.empty((min(band, rows), width, 4), dtype=np.uint8)
     view = memoryview(data)
-    for y in range(height):
-        pos = _read_scanline(view, pos, width, rgbe[y])
-    return _rgbe_to_float(rgbe)
+    for start in range(0, rows, band):
+        n = min(band, rows - start)
+        for y in range(n):
+            pos = _read_scanline(view, pos, width, rgbe[y])
+        if out is None:         # the first rows were really there
+            out = np.empty((rows // fy, width // fx, 3), dtype=np.float32)
+        out[start // fy:(start + n) // fy] = _block_average(
+            _rgbe_to_float(rgbe[:n]), fx, fy)
+    return out
+
+
+def _reduction(width: int, height: int, limit: int) -> tuple[int, int]:
+    """The powers of two ``(fx, fy)`` that bring ``width`` × ``height``
+    within ``limit``: the same one for both sides unless the picture is
+    thinner than that."""
+    f = 1
+    while max(width, height) // f > limit:
+        f *= 2
+
+    def fit(side):
+        g = f
+        while g > side:
+            g //= 2
+        return g
+
+    return fit(width), fit(height)
+
+
+def _block_average(pixels: np.ndarray, fx: int, fy: int) -> np.ndarray:
+    if fx == fy == 1:
+        return pixels
+    h, w = pixels.shape[0] // fy, pixels.shape[1] // fx
+    return pixels[:h * fy, :w * fx].reshape(h, fy, w, fx, 3).mean(
+        axis=(1, 3), dtype=np.float32)
 
 
 def _read_scanline(view, pos: int, width: int, out: np.ndarray) -> int:
@@ -178,22 +220,24 @@ def tone_map(rgb: np.ndarray, exposure: float = 0.0) -> np.ndarray:
     """Light values → 8-bit sRGB (H, W, 3): ``exposure`` stops of gain, then
     a filmic curve (a published fit of the common film response: values
     near 0.18 barely move, highlights roll off towards white)."""
-    x = np.asarray(rgb, dtype=np.float32) * np.float32(2.0 ** float(exposure))
+    rgb = np.asarray(rgb, dtype=np.float32)
+    out = np.empty(rgb.shape, dtype=np.uint8)
+    # By bands: the curve needs several float copies of what it works on.
+    for start in range(0, rgb.shape[0], _BAND_ROWS):
+        band = slice(start, start + _BAND_ROWS)
+        out[band] = _tone_map(rgb[band], exposure)
+    return out
+
+
+def _tone_map(rgb: np.ndarray, exposure: float) -> np.ndarray:
+    # White long before 1e6, which still squares within float32.
+    x = np.minimum(rgb, np.float32(1e6) / np.float32(2.0 ** float(exposure))
+                   ) * np.float32(2.0 ** float(exposure))
     a, b, c, d, e = 2.51, 0.03, 2.43, 0.59, 0.14
     x = np.clip((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0)
     srgb = np.where(x <= 0.0031308, x * 12.92,
                     1.055 * np.power(x, 1.0 / 2.4) - 0.055)
     return (srgb * 255.0 + 0.5).astype(np.uint8)
-
-
-def _shrink(pixels: np.ndarray, max_width: int) -> np.ndarray:
-    """Halve by 2×2 averages until the picture is at most ``max_width``."""
-    while pixels.shape[1] > max_width and pixels.shape[0] >= 2:
-        h, w = pixels.shape[0] // 2 * 2, pixels.shape[1] // 2 * 2
-        p = pixels[:h, :w].astype(np.float32)
-        p = (p[0::2, 0::2] + p[1::2, 0::2] + p[0::2, 1::2] + p[1::2, 1::2]) / 4
-        pixels = p
-    return pixels
 
 
 def _read_ldr(path: str, max_width: int) -> np.ndarray:
@@ -202,9 +246,16 @@ def _read_ldr(path: str, max_width: int) -> np.ndarray:
     image = QImage(path)
     if image.isNull():
         raise ValueError(f"cannot read the picture {Path(path).name}")
-    if image.width() > max_width:
-        image = image.scaledToWidth(max_width, Qt.SmoothTransformation)
+    w, h = image.width(), image.height()
+    longest = max(w, h)
+    if longest > max_width:
+        # Never to nothing: 60000×1 scaled by its width alone is 0 tall.
+        image = image.scaled(max(1, round(w * max_width / longest)),
+                             max(1, round(h * max_width / longest)),
+                             Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
     image = image.convertToFormat(QImage.Format_RGB888)
+    if image.isNull():
+        raise ValueError(f"cannot read the picture {Path(path).name}")
     w, h, stride = image.width(), image.height(), image.bytesPerLine()
     raw = np.frombuffer(image.constBits(), dtype=np.uint8,
                         count=stride * h).reshape(h, stride)
@@ -231,8 +282,7 @@ def load_pixels(path: str, exposure: float = 0.0,
     hdr = is_hdr_file(path)
     if decoded is None:
         if hdr:
-            decoded = _shrink(read_hdr(Path(path).read_bytes()), max_width)
-            decoded = decoded.astype(np.float32)
+            decoded = read_hdr(Path(path).read_bytes(), max_width)
         else:
             decoded = _read_ldr(path, max_width)
         _DECODED[key] = decoded

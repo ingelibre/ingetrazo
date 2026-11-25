@@ -153,6 +153,7 @@ def export_panorama(viewport, path, width: int) -> tuple[int, int]:
     basis, side, faces = render_faces(viewport, width)
     # Opaque faces: the sky fills every pixel, alpha is not wanted.
     pixels = panorama.equirectangular(faces, width, basis, side)
+    del faces
     pixels[:, :, 3] = 255
     path.write_bytes(encode(pixels, path.suffix))
     return width, height
@@ -221,7 +222,7 @@ def export_panorama_from_menu(window) -> None:
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:
         w, h = export_panorama(viewport, path, width)
-    except (PanoramaError, OSError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 — memory, the driver, the disk
         QApplication.restoreOverrideCursor()
         window.statusBar().clearMessage()
         QMessageBox.critical(window, tr("Export 360° Image failed"), str(exc))

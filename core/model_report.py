@@ -162,6 +162,7 @@ def collect_report(scene) -> dict:
     ``count`` is, per grouping: the groups and component instances drawn
     on that layer (nested ones too); the groups and instances that wear the
     material on at least one face; the component's instances."""
+    from core.group import definition_name
     from core.layers import DEFAULT_LAYER
     from core.solids import solid_report
 
@@ -253,7 +254,7 @@ def collect_report(scene) -> dict:
             continue
         row = components.get(id(g.mesh))
         if row is None:
-            row = components[id(g.mesh)] = _row(g.name)
+            row = components[id(g.mesh)] = _row(definition_name(g))
         row["count"] += 1
         stack = [g]
         faces_here = 0
@@ -281,6 +282,19 @@ def collect_report(scene) -> dict:
 
 # ---- CSV -------------------------------------------------------------------------
 
+def _cell(value):
+    """A name a spreadsheet would run as a formula, marked as text. A level
+    («+3.20», «-1 Basement») is not one: a sum of cells cannot do anything,
+    only a call or a link can."""
+    if not isinstance(value, str) or not value:
+        return value
+    start = value.lstrip()[:1]
+    if start in ("=", "@") or value[0] in "\t\r" or (
+            start in ("+", "-") and any(c in value for c in "(|!")):
+        return "'" + value
+    return value
+
+
 def report_csv(report: dict, no_material_label: str = "(no material)",
                groupings=GROUPINGS, extra=()) -> str:
     """The report as one long CSV — a ``grouping`` column (``layer``,
@@ -301,9 +315,9 @@ def report_csv(report: dict, no_material_label: str = "(no material)",
         for row in report.get(grouping, ()):
             vol = row["volume"]
             writer.writerow([
-                grouping, row["name"] or no_material_label, row["count"],
+                grouping, _cell(row["name"] or no_material_label), row["count"],
                 row["faces"], f"{row['area']:.4f}",
                 "" if vol is None else f"{vol:.4f}", ""])
     for row in extra:
-        writer.writerow(row)
+        writer.writerow([_cell(v) for v in row])
     return out.getvalue()

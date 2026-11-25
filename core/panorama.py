@@ -28,9 +28,9 @@ DEFAULT_WIDTH = 4096
 #: ambient occlusion) has room there to fade out of view.
 FACE_MARGIN = 0.03
 
-#: Rows of the panorama worked out at a time (keeps an 8K picture to a few
-#: hundred megabytes of temporaries).
-_CHUNK_ROWS = 128
+#: Pixels of the panorama worked out at a time (some 300 bytes of
+#: temporaries each).
+_CHUNK_PIXELS = 2 ** 18
 
 
 def panorama_size(width: int) -> tuple[int, int]:
@@ -125,8 +125,9 @@ def equirectangular(faces, width: int, basis: np.ndarray,
     images = [np.asarray(img) for _, img in faces]
     channels = images[0].shape[2]
     out = np.empty((height, width, channels), dtype=np.uint8)
-    for start in range(0, height, _CHUNK_ROWS):
-        rows = slice(start, min(start + _CHUNK_ROWS, height))
+    chunk_rows = max(1, _CHUNK_PIXELS // width)
+    for start in range(0, height, chunk_rows):
+        rows = slice(start, min(start + chunk_rows, height))
         d = directions(width, height, rows, basis).reshape(-1, 3)
         cam = np.einsum("fij,nj->fni", rots, d)          # (faces, n, 3)
         depth = -cam[:, :, 2]

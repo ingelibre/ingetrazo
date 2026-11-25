@@ -689,7 +689,10 @@ class GeoMixin:
                                 QOpenGLTexture.Repeat)
             texture.setWrapMode(QOpenGLTexture.DirectionT,
                                 QOpenGLTexture.ClampToEdge)
-        except (OSError, ValueError, MemoryError):
+        except Exception as exc:  # noqa: BLE001 — a frame must never raise
+            import logging
+            logging.getLogger(__name__).warning(
+                "Panorama %s cannot be shown: %s", path, exc)
             texture = None
         self._panorama_cache = (key, texture)
         return texture
@@ -700,25 +703,17 @@ class GeoMixin:
         False when there is nothing to paint, so the gradient shows."""
         import math
         from PySide6.QtGui import QVector3D
-        from PySide6.QtOpenGL import QOpenGLShader, QOpenGLShaderProgram
-        from views.viewport._support import SHADER_DIR, effective_fog_color
+        from views.viewport._support import effective_fog_color
         texture = self._panorama_texture(style)
         if texture is None:
             return False
         inverse, valid = mvp.inverted()
         if not valid:
             return False
-        program = getattr(self, "_panorama_program", None)
+        program = self._frame_program("_panorama_program", "panorama.vert",
+                                      "panorama.frag")
         if program is None:
-            program = QOpenGLShaderProgram(self)
-            vertex = program.addShaderFromSourceFile(
-                QOpenGLShader.Vertex, str(SHADER_DIR / "panorama.vert"))
-            fragment = program.addShaderFromSourceFile(
-                QOpenGLShader.Fragment, str(SHADER_DIR / "panorama.frag"))
-            if not (vertex and fragment and program.link()):
-                raise RuntimeError("panorama shader compile/link failed:\n"
-                                   + program.log())
-            self._panorama_program = program
+            return False
         program.bind()
         program.setUniformValue(program.uniformLocation("u_inverse_mvp"),
                                 inverse)

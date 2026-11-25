@@ -305,3 +305,43 @@ def test_a_real_panorama_has_no_joins_in_the_sky(win, tmp_path):
     sky = image_array(img).astype(int)[5:int(h * 0.39), :, :3]
     spread = (sky.max(axis=1) - sky.min(axis=1)).max()
     assert spread <= 3, int(spread)
+
+
+def test_the_picture_does_not_depend_on_the_chunk(monkeypatch):
+    rng = np.random.default_rng(0)
+    basis = panorama.heading_basis((0.3, 1.0))
+    faces = []
+    for f in panorama.face_directions(basis):
+        up = basis[:, 2] if abs(f @ basis[:, 2]) < 0.5 else basis[:, 0]
+        right = np.cross(f, up)
+        rot = np.stack([right, np.cross(right, f), -f])
+        faces.append((rot, rng.integers(0, 255, (64, 64, 4), np.uint8)))
+    whole = panorama.equirectangular(faces, 2048, basis, 60)
+    monkeypatch.setattr(panorama, "_CHUNK_PIXELS", 2048 * 7)
+    assert np.array_equal(whole, panorama.equirectangular(
+        faces, 2048, basis, 60))
+
+
+def test_any_failure_gives_the_cursor_back(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from views import panorama_export as pe
+    from views.filedialogs import file_dialogs
+    said = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a: said.append(a))
+    monkeypatch.setattr(file_dialogs, "getSaveFileName",
+                        lambda *a, **k: (str(tmp_path / "a.jpg"), ""))
+    monkeypatch.setattr(pe, "PanoramaOptionsDialog", lambda _w:
+                        SimpleNamespace(exec=lambda: True, width=lambda: 2048,
+                                        dialog=SimpleNamespace(
+                                            deleteLater=lambda: None)))
+
+    def fail(*_a):
+        raise MemoryError
+
+    monkeypatch.setattr(pe, "export_panorama", fail)
+    bar = SimpleNamespace(showMessage=lambda *a: None, repaint=lambda: None,
+                          clearMessage=lambda: None)
+    pe.export_panorama_from_menu(SimpleNamespace(
+        statusBar=lambda: bar, _active_view=lambda: None))
+    assert len(said) == 1 and QApplication.overrideCursor() is None

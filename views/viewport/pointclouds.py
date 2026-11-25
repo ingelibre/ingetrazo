@@ -9,11 +9,12 @@ cut applies, so slicing a scanned building at 1 m shows its floor plan.
 """
 from __future__ import annotations
 
-from PySide6.QtGui import QVector3D
-from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLShader,
-                              QOpenGLShaderProgram, QOpenGLVertexArrayObject)
+import logging
 
-from views.viewport._support import GL_CLIP_DISTANCE0, GL_FLOAT, SHADER_DIR
+from PySide6.QtGui import QVector3D
+from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLVertexArrayObject
+
+from views.viewport._support import GL_CLIP_DISTANCE0, GL_FLOAT
 
 GL_POINTS = 0x0000
 GL_UNSIGNED_BYTE = 0x1401
@@ -28,6 +29,7 @@ class PointCloudMixin:
 
     _cloud_program = None
     _cloud_gpu = None
+    _cloud_failed = None
 
     def _visible_point_clouds(self) -> list:
         scene = self.scene
@@ -40,16 +42,10 @@ class PointCloudMixin:
 
     # ---- GPU ----------------------------------------------------------------
     def _ensure_cloud_program(self):
-        if self._cloud_program is None:
-            prog = QOpenGLShaderProgram(self)
-            ok_v = prog.addShaderFromSourceFile(
-                QOpenGLShader.Vertex, str(SHADER_DIR / "points.vert"))
-            ok_f = prog.addShaderFromSourceFile(
-                QOpenGLShader.Fragment, str(SHADER_DIR / "points.frag"))
-            if not (ok_v and ok_f and prog.link()):
-                raise RuntimeError(
-                    "point shader compile/link failed:\n" + prog.log())
-            self._cloud_program = prog
+        fresh = self._cloud_program is None
+        prog = self._frame_program("_cloud_program", "points.vert",
+                                   "points.frag")
+        if fresh and prog is not None:
             self._cloud_locs = {
                 "mvp": prog.uniformLocation("u_mvp"),
                 "size": prog.uniformLocation("u_point_size"),
@@ -58,7 +54,7 @@ class PointCloudMixin:
                 "planes": [prog.uniformLocation(f"u_clip_planes[{i}]")
                            for i in range(7)],
             }
-        return self._cloud_program
+        return prog
 
     def _cloud_entry(self, cloud):
         """``(vao, vbo, count)`` for ``cloud``, uploading when its points or
@@ -105,6 +101,28 @@ class PointCloudMixin:
         entry["count"] = n
         return entry
 
+    def _drawable_cloud_entry(self, cloud):
+        """:meth:`_cloud_entry`, or ``None`` for a cloud that could not be
+        uploaded: reported once and left out of the frames that follow."""
+        failed = self._cloud_failed
+        if failed is None:
+            failed = self._cloud_failed = {}
+        key = (cloud.revision, cloud.color_mode)
+        if failed.get(id(cloud)) == (cloud, key):
+            return None
+        try:
+            entry = self._cloud_entry(cloud)
+        except Exception:  # noqa: BLE001 — a frame must never raise
+            logging.getLogger(__name__).exception(
+                "Point cloud «%s» could not be drawn", cloud.name)
+            failed[id(cloud)] = (cloud, key)
+            half = (self._cloud_gpu or {}).pop(id(cloud), None)
+            if half is not None:
+                self._destroy_cloud_entry(half)
+            return None
+        failed.pop(id(cloud), None)
+        return entry
+
     @staticmethod
     def _destroy_cloud_entry(entry) -> None:
         try:
@@ -116,9 +134,13 @@ class PointCloudMixin:
     def _sweep_cloud_gpu(self, keep) -> None:
         """Free the buffers of clouds no longer drawn (removed, undone, or
         the previous document's)."""
+        alive = {id(c): c for c in keep}
+        failed = self._cloud_failed or {}
+        for key in list(failed):
+            if alive.get(key) is not failed[key][0]:
+                del failed[key]
         if not self._cloud_gpu:
             return
-        alive = {id(c): c for c in keep}
         for key in list(self._cloud_gpu):
             entry = self._cloud_gpu[key]
             if alive.get(key) is not entry["cloud"]:
@@ -132,6 +154,8 @@ class PointCloudMixin:
         if not clouds:
             return
         prog = self._ensure_cloud_program()
+        if prog is None:
+            return
         locs = self._cloud_locs
         gl = self._gl
         vecs = getattr(self, "_clip_vecs", None) or []
@@ -144,7 +168,9 @@ class PointCloudMixin:
             gl.glEnable(GL_CLIP_DISTANCE0 + i)
         try:
             for cloud in clouds:
-                entry = self._cloud_entry(cloud)
+                entry = self._drawable_cloud_entry(cloud)
+                if entry is None:
+                    continue
                 prog.bind()
                 prog.setUniformValue(locs["mvp"], mvp)
                 for i, v in enumerate(vecs):
@@ -194,7 +220,8 @@ class PointCloudMixin:
         best = None
         for cloud in clouds:
             i = nearest_screen_point(cloud.positions, mvp, w, h, px, py,
-                                     SNAP_RADIUS_PX, keep=keep)
+                                     SNAP_RADIUS_PX, keep=keep,
+                                     index=cloud.snap_index())
             if i is None:
                 continue
             p = cloud.positions[i]

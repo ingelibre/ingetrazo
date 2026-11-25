@@ -1004,8 +1004,19 @@ def _find_variable(variables: dict, name: str):
     return None
 
 
-def _variable_value(variables, name, where, kind, unit, visiting):
-    """``(value, has_unit)`` of the variable ``name`` typed at ``where``."""
+def _variable_value(variables, name, where, kind, unit, visiting, memo):
+    """``(value, has_unit)`` of the variable ``name`` typed at ``where``.
+    ``memo`` keeps what each variable came to, so one read many times by
+    the others is worked out once."""
+    known = memo.get((name.lower(), kind, unit))
+    if known is not None:
+        return known
+    value = _work_out(variables, name, where, kind, unit, visiting, memo)
+    memo[(name.lower(), kind, unit)] = value
+    return value
+
+
+def _work_out(variables, name, where, kind, unit, visiting, memo):
     found = _find_variable(variables, name)
     if found is None:
         raise _ExprError("Unknown variable: {name}", where, name)
@@ -1016,7 +1027,7 @@ def _variable_value(variables, name, where, kind, unit, visiting):
     if body.startswith("="):
         try:
             return _evaluate(body[1:].translate(_MARKS), 1, kind, unit,
-                             variables, visiting | {key.lower()})
+                             variables, visiting | {key.lower()}, memo)
         except _ExprError as e:
             if e.message in (_SELF_LOOP, *_EXPECTED.values()):
                 raise _ExprError(e.message, where, e.word or key)
@@ -1034,12 +1045,15 @@ def _variable_value(variables, name, where, kind, unit, visiting):
     raise _ExprError("The variable {name} has an error", where, key)
 
 
-def read_variable(name: str, variables: dict | None = None):
+def read_variable(name: str, variables: dict | None = None,
+                  memo: dict | None = None):
     """What the variable ``name`` holds, for the Variables panel: ``(kind,
     value)`` — ``kind`` one of length, area, volume, angle, or "number" for
     a plain number, ``value`` in the base unit — or ``(None, Parsed)`` with
-    the error."""
+    the error. One ``memo`` may serve several names of the same
+    ``variables``."""
     vs = model_variables() if variables is None else variables
+    memo = {} if memo is None else memo
     found = _find_variable(vs, name)
     if found is None:
         return None, Parsed(error="Unknown variable: {name}", word=name)
@@ -1051,10 +1065,11 @@ def read_variable(name: str, variables: dict | None = None):
             if body.startswith("="):
                 # Its own calculation, read here for the reason it fails.
                 v, has_unit = _evaluate(body[1:].translate(_MARKS), 1, kind,
-                                        None, vs, frozenset({key.lower()}))
+                                        None, vs, frozenset({key.lower()}),
+                                        memo)
             else:
                 v, has_unit = _variable_value(vs, key, 0, kind, None,
-                                              frozenset())
+                                              frozenset(), memo)
         except _ExprError as e:
             last = e
             if e.message in _EXPECTED.values():
@@ -1071,7 +1086,8 @@ def read_variable(name: str, variables: dict | None = None):
     return None, Parsed(error=last.message, word=last.word)
 
 
-def _evaluate(body: str, base: int, kind: str, unit, variables, visiting):
+def _evaluate(body: str, base: int, kind: str, unit, variables, visiting,
+              memo):
     """``(value, has_unit)`` of a calculation's text past its ``=``, which
     starts at ``base`` in what was typed; :class:`_ExprError` if it is
     not one."""
@@ -1097,7 +1113,7 @@ def _evaluate(body: str, base: int, kind: str, unit, variables, visiting):
             return v, False
         if _VAR_NAME.fullmatch(txt) and txt.lower() not in _ALIASES:
             return _variable_value(variables, txt, where, kind, unit,
-                                   visiting)
+                                   visiting, memo)
         r = parse(txt, kind, unit)
         if not r.ok:
             raise _ExprError(r.error, where + r.position, r.word)
@@ -1188,7 +1204,7 @@ def parse_expression(text: str, kind: str = "length",
     vs = model_variables() if variables is None else variables
     try:
         value, has_unit = _evaluate(body, start + 1, kind, unit, vs,
-                                    frozenset())
+                                    frozenset(), {})
     except _ExprError as e:
         return Parsed(error=e.message, position=e.position, word=e.word)
     except (OverflowError, RecursionError):

@@ -510,18 +510,25 @@ def _proto_name(key, tree) -> str:
 
 # ---- files -----------------------------------------------------------------------
 
+def _encoded(text: str) -> bytes:
+    """The layer's bytes; half a surrogate pair in a name (a cut paste) is
+    not a character UTF-8 can write."""
+    return text.encode("utf-8", "replace")
+
+
 def save_usda(scene, path, only=None) -> None:
     """Write the scene as a text USD layer ``path`` (.usda); its pictures go
     to the folder ``<name>_textures`` beside it — send both, or use
     :func:`save_usdz`."""
     path = Path(path)
-    folder = f"{path.stem}_textures"
+    # «@» closes an asset path in the layer.
+    folder = path.stem.replace("@", "_") + "_textures"
     text, images = build_layer(scene, f"./{folder}", only)
     if images:
         (path.parent / folder).mkdir(parents=True, exist_ok=True)
         for name, data in images.items():
             (path.parent / folder / name).write_bytes(data)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    path.write_bytes(_encoded(text))
 
 
 def save_usdz(scene, path, only=None) -> None:
@@ -531,7 +538,7 @@ def save_usdz(scene, path, only=None) -> None:
     path = Path(path)
     text, images = build_layer(scene, "textures", only)
     layer = _ident(path.stem, set()) + ".usda"
-    entries = [(layer, text.encode("utf-8"))]
+    entries = [(layer, _encoded(text))]
     entries += [(f"textures/{n}", d) for n, d in images.items()]
     write_package(path, entries)
 
