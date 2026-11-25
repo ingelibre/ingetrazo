@@ -163,6 +163,30 @@ def rebase_frame(group, xform: QMatrix4x4) -> None:
     rec["frame"] = _matrix_list(xform * _matrix(rec.get("frame")))
 
 
+def swap_children(group, children, rec: dict, at: QMatrix4x4) -> None:
+    """Give an array ``children`` and the recipe ``rec``, in the frame it has
+    NOW. Opening an array pushes its matrix down into the children it holds
+    and is no undo step: the ones that were outside, put aside when the
+    frame was ``at``, take what it pushed meanwhile."""
+    now = (group.array or {}).get("frame")
+    frame = _matrix(now)
+    if frame != at:
+        inv, ok = at.inverted()
+        if ok:
+            inside = {id(c) for c in group.children or ()}
+            m = frame * inv
+            for c in children:
+                if id(c) not in inside:
+                    c.xform = (m * c.xform if c.xform is not None
+                               else QMatrix4x4(m))
+    rec = _copy.deepcopy(rec)
+    rec.pop("frame", None)
+    if now is not None:
+        rec["frame"] = list(now)
+    group.array = rec
+    group.children = list(children)
+
+
 def remap_uids(rec: dict, old_children, new_children) -> dict:
     """A copied array (Copy/Paste, a Move-copy of the array itself): its
     children got new uids, so the recipe names them instead."""
@@ -220,6 +244,8 @@ class MakeArrayCommand(Command):
         self._owner: Optional[list] = None
         self._places: list = []
         self._copies: Optional[list] = None
+        self._rec: Optional[dict] = None
+        self._poses: list = []
 
     def do(self, scene) -> None:
         from core.group import Group
@@ -239,14 +265,19 @@ class MakeArrayCommand(Command):
             self.container = Group(Mesh(), name=self.name)
             rec["source"] = [s.uid for s in self.sources]
             rec["copies"] = [c.uid for c in self._copies]
-            self.container.array = rec
+            self._rec = rec
+        members = self.sources + self._copies
+        self._poses = [(g, QMatrix4x4(g.xform) if g.xform is not None
+                        else None, g.component) for g in members]
+        self.container.array = _copy.deepcopy(self._rec)
+        self.container.axes = None
         self._places = sorted(((owner.index(s), s) for s in self.sources
                                if s in owner), key=lambda p: p[0])
         at = self._places[0][0] if self._places else len(owner)
         for _i, s in self._places:
             owner.remove(s)
             scene.selection.discard(s)
-        self.container.adopt(self.sources + self._copies)
+        self.container.adopt(members)
         self.container.component = False
         owner.insert(min(at, len(owner)), self.container)
         scene.selection.clear()
@@ -259,6 +290,11 @@ class MakeArrayCommand(Command):
             owner.remove(self.container)
         self.container.children = []
         self.container.xform = None
+        # Everything after this step is undone, so each stands where it did;
+        # but opening the array may have pushed its matrix down into them.
+        for g, pose, component in self._poses:
+            g.xform = QMatrix4x4(pose) if pose is not None else None
+            g.component = component
         for idx, s in self._places:
             owner.insert(min(idx, len(owner)), s)
         # Back to the originals, selected, as a plain copy's undo leaves them.
@@ -278,6 +314,8 @@ class EditArrayCommand(Command):
         self.changes = dict(changes)
         self._old: Optional[tuple] = None
         self._new: Optional[tuple] = None
+        #: The array's frame when the children now out of it left it.
+        self._frame = QMatrix4x4()
 
     def do(self, scene) -> None:
         g = self.container
@@ -292,8 +330,8 @@ class EditArrayCommand(Command):
             copies = lay_out(sources, rec)
             rec["copies"] = [c.uid for c in copies]
             self._new = (kept + copies, rec)
-        g.children = list(self._new[0])
-        g.array = _copy.deepcopy(self._new[1])
+            self._frame = _matrix(g.array.get("frame"))
+        self._put(*self._new)
         for c in self._old[0]:
             if c not in g.children:
                 scene.selection.discard(c)
@@ -304,9 +342,14 @@ class EditArrayCommand(Command):
         for c in self._new[0]:
             if c not in self._old[0]:
                 scene.selection.discard(c)
-        g.children = list(self._old[0])
-        g.array = _copy.deepcopy(self._old[1])
+        self._put(*self._old)
         scene.version += 1
+
+    def _put(self, children, rec) -> None:
+        g = self.container
+        now = _matrix(g.array.get("frame"))
+        swap_children(g, children, rec, self._frame)
+        self._frame = now
 
 
 def can_edit(group) -> bool:

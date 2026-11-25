@@ -432,7 +432,7 @@ def test_some_copies_deleted_are_counted_out_and_come_back_on_a_relayout():
 def test_copies_of_a_cutting_window_stay_loose_and_keep_their_holes(nested):
     from core import openings
     from core.history import InsertGroupCommand
-    from test_cut_opening_1272 import _wall, _window
+    from tests.test_cut_opening_1272 import _wall, _window
     scene = Scene()
     _wall(scene.mesh, length=12.0)
     vp = _Vp(scene)
@@ -474,3 +474,57 @@ def test_a_polar_array_of_a_cutting_window_stays_loose():
     assert make_array(vp, [g], recipe) is not None
     openings.set_ext_entry(g, {"on": True})
     assert make_array(vp, [g], recipe) is None
+
+
+# ---- Opened between the edit and its undo ----------------------------------------
+
+@pytest.mark.parametrize("component", [False, True])
+@pytest.mark.parametrize("edit", [{"count": 3}, {"count": 1},
+                                  {"step": [0.0, 1.0, 0.0]}])
+def test_opening_a_moved_array_does_not_misplace_its_undo(component, edit):
+    from core.array import EditArrayCommand, MakeArrayCommand, move_recipe
+    from core.history import MoveGroupCommand, RotateGroupCommand
+    scene = Scene()
+    p = _pillar(scene, component)
+    h = History(scene)
+    states = [_child_corners(p) if p.children else [_corner(p).toTuple()]]
+
+    def now():
+        g = scene.groups[0]
+        return _child_corners(g) if g.children else [_corner(g).toTuple()]
+
+    def near(a, b):
+        assert len(a) == len(b)
+        for x, y in zip(sorted(a), sorted(b)):
+            assert x == pytest.approx(y, abs=1e-4)
+
+    def visit():
+        g = scene.groups[0]
+        if g.children:
+            scene.begin_group_edit(g)
+            scene.end_group_edit()
+
+    h.execute(MakeArrayCommand([p], move_recipe(V(0, 3), 2, "x")))
+    states.append(now())
+    arr = scene.groups[0]
+    for cmd in (MoveGroupCommand(arr, V(10, 0)), EditArrayCommand(arr, edit),
+                RotateGroupCommand(arr, V(1, 1), V(0, 0, 1), 30.0),
+                EditArrayCommand(arr, {"count": 4})):
+        h.execute(cmd)
+        states.append(now())
+    for _ in range(2):
+        for want in reversed(states[:-1]):
+            visit()
+            near(now(), states[states.index(want) + 1])
+            h.undo()
+            near(now(), want)
+        for want in states[1:]:
+            visit()
+            h.redo()
+            near(now(), want)
+            visit()
+            near(now(), want)
+    # And the recipe still lays out where the copies are.
+    before = now()
+    h.execute(EditArrayCommand(arr, {"count": 4}))
+    near(now(), before)
