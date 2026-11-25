@@ -4458,5 +4458,9 @@
  "Icon line colour:": "สีเส้นของไอคอน:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "สีของเส้นไอคอนในแถบเครื่องมือ เมนู และแผง «อัตโนมัติ» ใช้สีเทาของธีม: สว่างในธีมมืดและเข้มในธีมสว่าง มีผลทันที",
  "Icon size": "ขนาดไอคอน",
- "Apply the changes and keep Preferences open, to try several options one after another.": "นำการเปลี่ยนแปลงไปใช้โดยไม่ปิดการกำหนดลักษณะ เพื่อลองหลายตัวเลือกทีละอย่าง"
+ "Apply the changes and keep Preferences open, to try several options one after another.": "นำการเปลี่ยนแปลงไปใช้โดยไม่ปิดการกำหนดลักษณะ เพื่อลองหลายตัวเลือกทีละอย่าง",
+ "Instance:": "อินสแตนซ์:",
+ "Definition:": "คำนิยาม:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "ชื่อที่ทุกสำเนาของคอมโพเนนต์นี้ใช้ร่วมกัน — Enter เปลี่ยนชื่อให้ทั้งหมด สำเนาที่มีชื่อของตัวเองจะคงชื่อนั้นไว้",
+ "The name of this copy alone — Enter keeps it": "ชื่อของสำเนานี้เท่านั้น — Enter เพื่อเก็บไว้"
 }

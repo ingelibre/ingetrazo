@@ -4458,5 +4458,9 @@
  "Icon line colour:": "圖示線條顏色：",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "工具列、選單和面板中圖示線條的顏色。「自動」使用主題的灰色：深色主題中為淺色，淺色主題中為深色。立即生效。",
  "Icon size": "圖示大小",
- "Apply the changes and keep Preferences open, to try several options one after another.": "套用變更並保持偏好設定開啟，以便逐一嘗試多個選項。"
+ "Apply the changes and keep Preferences open, to try several options one after another.": "套用變更並保持偏好設定開啟，以便逐一嘗試多個選項。",
+ "Instance:": "實例：",
+ "Definition:": "定義：",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "此元件所有副本共用的名稱 — 按 Enter 全部重新命名；有自己名稱的副本保留其名稱",
+ "The name of this copy alone — Enter keeps it": "僅此副本的名稱 — 按 Enter 儲存"
 }

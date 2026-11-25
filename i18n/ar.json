@@ -4491,5 +4491,9 @@
  "Icon line colour:": "لون خطوط الأيقونات:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "لون خطوط الأيقونات في أشرطة الأدوات والقوائم واللوحات. «تلقائي» يستخدم رمادي السمة: فاتح في السمات الداكنة وداكن في الفاتحة. يُطبَّق فورًا.",
  "Icon size": "حجم الأيقونات",
- "Apply the changes and keep Preferences open, to try several options one after another.": "يطبّق التغييرات مع إبقاء التفضيلات مفتوحة، لتجربة عدة خيارات واحدًا تلو الآخر."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "يطبّق التغييرات مع إبقاء التفضيلات مفتوحة، لتجربة عدة خيارات واحدًا تلو الآخر.",
+ "Instance:": "المثيل:",
+ "Definition:": "التعريف:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "الاسم الذي تشترك فيه كل نسخ هذا المكوّن — Enter يعيد تسميته لها جميعًا؛ النسخة ذات الاسم الخاص تحتفظ باسمها",
+ "The name of this copy alone — Enter keeps it": "اسم هذه النسخة وحدها — Enter يحفظه"
 }

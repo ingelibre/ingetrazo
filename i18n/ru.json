@@ -4455,5 +4455,9 @@
  "Icon line colour:": "Цвет линий значков:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Цвет линий значков на панелях инструментов, в меню и панелях. «Автоматически» — серый цвет темы: светлый в тёмных темах и тёмный в светлых. Применяется сразу.",
  "Icon size": "Размер значков",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Применяет изменения, не закрывая настройки, чтобы попробовать несколько вариантов подряд."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Применяет изменения, не закрывая настройки, чтобы попробовать несколько вариантов подряд.",
+ "Instance:": "Экземпляр:",
+ "Definition:": "Определение:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Имя, общее для всех копий этого компонента — Enter переименовывает их все; копия с собственным именем сохраняет его",
+ "The name of this copy alone — Enter keeps it": "Имя только этой копии — Enter сохраняет его"
 }

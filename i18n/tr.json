@@ -4454,5 +4454,9 @@
  "Icon line colour:": "Simge çizgi rengi:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Araç çubuklarındaki, menülerdeki ve panellerdeki simgelerin çizgi rengi. «Otomatik» temanın grisini kullanır: koyu temalarda açık, açık temalarda koyu. Hemen uygulanır.",
  "Icon size": "Simge boyutu",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Tercihler'i kapatmadan değişiklikleri uygular; böylece birkaç seçeneği art arda deneyebilirsiniz."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Tercihler'i kapatmadan değişiklikleri uygular; böylece birkaç seçeneği art arda deneyebilirsiniz.",
+ "Instance:": "Örnek:",
+ "Definition:": "Tanım:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Bu bileşenin tüm kopyalarının paylaştığı ad — Enter hepsini yeniden adlandırır; kendi adı olan kopya adını korur",
+ "The name of this copy alone — Enter keeps it": "Yalnızca bu kopyanın adı — Enter ile kaydedilir"
 }

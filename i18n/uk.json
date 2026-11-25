@@ -4463,5 +4463,9 @@
  "Icon line colour:": "Колір ліній піктограм:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Колір ліній піктограм на панелях інструментів, у меню та панелях. «Автоматично» — сірий колір теми: світлий у темних темах і темний у світлих. Застосовується одразу.",
  "Icon size": "Розмір піктограм",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Застосовує зміни, не закриваючи налаштування, щоб спробувати кілька варіантів поспіль."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Застосовує зміни, не закриваючи налаштування, щоб спробувати кілька варіантів поспіль.",
+ "Instance:": "Екземпляр:",
+ "Definition:": "Визначення:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Ім'я, спільне для всіх копій цього компонента — Enter перейменовує їх усі; копія з власним ім'ям зберігає його",
+ "The name of this copy alone — Enter keeps it": "Ім'я лише цієї копії — Enter зберігає його"
 }

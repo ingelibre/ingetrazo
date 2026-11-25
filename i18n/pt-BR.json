@@ -4461,5 +4461,9 @@
  "Icon line colour:": "Cor do traço dos ícones:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Cor das linhas dos ícones das barras, menus e painéis. «Automático» usa o cinza do tema: claro nos temas escuros e escuro nos claros. Aplica-se na hora.",
  "Icon size": "Tamanho dos ícones",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica as alterações sem fechar as Preferências, para testar várias opções uma após a outra."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica as alterações sem fechar as Preferências, para testar várias opções uma após a outra.",
+ "Instance:": "Instância:",
+ "Definition:": "Definição:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "O nome que todas as cópias deste componente compartilham — Enter o renomeia em todas; uma cópia com nome próprio mantém o seu",
+ "The name of this copy alone — Enter keeps it": "O nome só desta cópia — Enter confirma"
 }

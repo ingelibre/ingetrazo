@@ -4482,5 +4482,9 @@
  "Icon line colour:": "Màu nét biểu tượng:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Màu các nét của biểu tượng trên thanh công cụ, menu và bảng. «Tự động» dùng màu xám của chủ đề: sáng trên chủ đề tối và tối trên chủ đề sáng. Áp dụng ngay.",
  "Icon size": "Kích thước biểu tượng",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Áp dụng thay đổi mà không đóng Tùy chọn, để thử lần lượt nhiều tùy chọn."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Áp dụng thay đổi mà không đóng Tùy chọn, để thử lần lượt nhiều tùy chọn.",
+ "Instance:": "Thể hiện:",
+ "Definition:": "Định nghĩa:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Tên mà mọi bản sao của thành phần này dùng chung — Enter đổi tên cho tất cả; bản sao có tên riêng giữ nguyên tên của nó",
+ "The name of this copy alone — Enter keeps it": "Tên của riêng bản sao này — Enter để giữ"
 }

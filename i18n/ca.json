@@ -4457,5 +4457,9 @@
  "Icon line colour:": "Color del traç de les icones:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Color de les línies de les icones de les barres, els menús i els panells. «Automàtic» fa servir el gris del tema: clar als temes foscos i fosc als clars. S'aplica a l'instant.",
  "Icon size": "Mida de les icones",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica els canvis sense tancar Preferències, per provar diverses opcions una rere l'altra."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica els canvis sense tancar Preferències, per provar diverses opcions una rere l'altra.",
+ "Instance:": "Instància:",
+ "Definition:": "Definició:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "El nom que comparteixen totes les còpies d'aquest component; Enter el canvia a totes, i una còpia amb nom propi conserva el seu",
+ "The name of this copy alone — Enter keeps it": "El nom només d'aquesta còpia; Enter el desa"
 }

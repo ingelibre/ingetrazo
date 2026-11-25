@@ -4455,5 +4455,9 @@
  "Icon line colour:": "Couleur du trait des icônes :",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Couleur des lignes des icônes des barres d'outils, des menus et des panneaux. « Automatique » utilise le gris du thème : clair sur les thèmes sombres et foncé sur les clairs. S'applique immédiatement.",
  "Icon size": "Taille des icônes",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Applique les modifications sans fermer les Préférences, pour essayer plusieurs options l'une après l'autre."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Applique les modifications sans fermer les Préférences, pour essayer plusieurs options l'une après l'autre.",
+ "Instance:": "Instance :",
+ "Definition:": "Définition :",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Le nom que partagent toutes les copies de ce composant — Entrée le change pour toutes ; une copie qui a son propre nom le garde",
+ "The name of this copy alone — Enter keeps it": "Le nom de cette seule copie — Entrée le valide"
 }

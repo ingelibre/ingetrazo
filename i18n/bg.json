@@ -4458,5 +4458,9 @@
  "Icon line colour:": "Цвят на линиите на иконите:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Цвят на линиите на иконите в лентите с инструменти, менютата и панелите. „Автоматично“ използва сивото на темата: светло при тъмните теми и тъмно при светлите. Прилага се веднага.",
  "Icon size": "Размер на иконите",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Прилага промените, без да затваря Предпочитанията, за да пробвате няколко опции една след друга."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Прилага промените, без да затваря Предпочитанията, за да пробвате няколко опции една след друга.",
+ "Instance:": "Екземпляр:",
+ "Definition:": "Дефиниция:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Името, което споделят всички копия на този компонент — Enter го преименува за всички; копие със собствено име го запазва",
+ "The name of this copy alone — Enter keeps it": "Името само на това копие — Enter го запазва"
 }

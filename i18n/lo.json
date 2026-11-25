@@ -4458,5 +4458,9 @@
  "Icon line colour:": "ສີເສັ້ນຂອງໄອຄອນ:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "ສີຂອງເສັ້ນໄອຄອນໃນແຖບເຄື່ອງມື, ເມນູ ແລະ ແຜງ. «ອັດຕະໂນມັດ» ໃຊ້ສີເທົາຂອງທີມ: ແຈ້ງໃນທີມມືດ ແລະ ເຂັ້ມໃນທີມແຈ້ງ. ມີຜົນທັນທີ.",
  "Icon size": "ຂະໜາດໄອຄອນ",
- "Apply the changes and keep Preferences open, to try several options one after another.": "ນຳໃຊ້ການປ່ຽນແປງໂດຍບໍ່ປິດການຕັ້ງຄ່າ, ເພື່ອລອງຫຼາຍທາງເລືອກຕໍ່ກັນ."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "ນຳໃຊ້ການປ່ຽນແປງໂດຍບໍ່ປິດການຕັ້ງຄ່າ, ເພື່ອລອງຫຼາຍທາງເລືອກຕໍ່ກັນ.",
+ "Instance:": "ອິນສະແຕນ:",
+ "Definition:": "ນິຍາມ:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "ຊື່ທີ່ທຸກສຳເນົາຂອງອົງປະກອບນີ້ໃຊ້ຮ່ວມກັນ — Enter ປ່ຽນຊື່ໃຫ້ທັງໝົດ; ສຳເນົາທີ່ມີຊື່ຂອງຕົນເອງຈະຮັກສາຊື່ໄວ້",
+ "The name of this copy alone — Enter keeps it": "ຊື່ຂອງສຳເນົານີ້ພຽງອັນດຽວ — Enter ເພື່ອເກັບໄວ້"
 }

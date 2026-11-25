@@ -4455,5 +4455,9 @@
  "Icon line colour:": "アイコンの線の色:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "ツールバー、メニュー、パネルのアイコンの線の色。「自動」はテーマのグレーを使います（ダークテーマでは明るく、ライトテーマでは暗く）。すぐに適用されます。",
  "Icon size": "アイコンのサイズ",
- "Apply the changes and keep Preferences open, to try several options one after another.": "環境設定を閉じずに変更を適用し、いくつかのオプションを続けて試せます。"
+ "Apply the changes and keep Preferences open, to try several options one after another.": "環境設定を閉じずに変更を適用し、いくつかのオプションを続けて試せます。",
+ "Instance:": "インスタンス:",
+ "Definition:": "定義:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "このコンポーネントのすべてのコピーが共有する名前 — Enter ですべての名前を変更します。独自の名前を持つコピーはその名前を保ちます",
+ "The name of this copy alone — Enter keeps it": "このコピーだけの名前 — Enter で確定"
 }

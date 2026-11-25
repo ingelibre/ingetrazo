@@ -4458,5 +4458,9 @@
  "Icon line colour:": "Warna garis ikon:",
  "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Warna garis ikon di bilah alat, menu, dan panel. «Otomatis» memakai abu-abu tema: terang pada tema gelap dan gelap pada tema terang. Langsung diterapkan.",
  "Icon size": "Ukuran ikon",
- "Apply the changes and keep Preferences open, to try several options one after another.": "Terapkan perubahan tanpa menutup Preferensi, untuk mencoba beberapa opsi satu per satu."
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Terapkan perubahan tanpa menutup Preferensi, untuk mencoba beberapa opsi satu per satu.",
+ "Instance:": "Instans:",
+ "Definition:": "Definisi:",
+ "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Nama yang dipakai bersama semua salinan komponen ini — Enter mengganti namanya untuk semuanya; salinan yang punya nama sendiri tetap memakainya",
+ "The name of this copy alone — Enter keeps it": "Nama salinan ini saja — Enter menyimpannya"
 }
