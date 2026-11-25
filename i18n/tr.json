@@ -4405,5 +4405,9 @@
  "Line color:": "Çizgi rengi:",
  "Choose which point inferences are on.": "Hangi nokta çıkarımlarının açık olduğunu seçin.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Bu menüdeki tüm nokta çıkarımlarını açmak için işaretleyin, hepsini kapatmak için işareti kaldırın.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Zemindeki ızgarayı gösterir, ona yapışır (F7, F9) ve aralığını seçtirir."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Zemindeki ızgarayı gösterir, ona yapışır (F7, F9) ve aralığını seçtirir.",
+ "Lasso Select": "Kement seçimi",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Bir çerçeveyle seçin: almak istediğinizin etrafını sürükleyerek çizin ya da köşelerine tıklayıp çift tıklama veya Enter ile kapatın. Saat yönünde çizilirse içinde kalanı, saat yönünün tersine çizilirse dokunduğunu alır.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Etrafını sürükleyin veya köşelere tıklayın. Saat yönü = içindeki, ters = dokunduğu.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Sonraki köşeye tıklayın; çift tıklama, Enter veya ilk köşe kapatır. Esc = bırak."
 }

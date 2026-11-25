@@ -4414,5 +4414,9 @@
  "Line color:": "Колір ліній:",
  "Choose which point inferences are on.": "Виберіть, які точкові прив'язки ввімкнено.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Позначте, щоб увімкнути всі точкові прив'язки цього меню; зніміть позначку, щоб вимкнути їх усі.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показати сітку на землі, прив'язку до неї (F7, F9) і вибрати її крок."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показати сітку на землі, прив'язку до неї (F7, F9) і вибрати її крок.",
+ "Lasso Select": "Вибір ласо",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Вибір контуром: обведіть потрібне перетягуванням або клацайте по кутах і замкніть подвійним клацанням чи Enter. За годинниковою стрілкою вибирається те, що всередині; проти — те, чого торкається контур.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Обведіть перетягуванням або клацайте кути. За годинниковою = всередині, проти = дотик.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Клацніть наступний кут; замикають подвійне клацання, Enter або перший кут. Esc = скасувати."
 }

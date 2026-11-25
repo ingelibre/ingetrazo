@@ -4406,5 +4406,9 @@
  "Line color:": "Couleur des lignes :",
  "Choose which point inferences are on.": "Choisir les inférences de point actives.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Cochez pour activer toutes les inférences de point de ce menu, décochez pour toutes les désactiver.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Afficher la grille au sol, y aimanter (F7, F9) et choisir son espacement."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Afficher la grille au sol, y aimanter (F7, F9) et choisir son espacement.",
+ "Lasso Select": "Sélection au lasso",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Sélectionner avec un contour : faites glisser autour de ce que vous voulez prendre, ou cliquez ses coins et fermez par un double-clic ou Entrée. Dans le sens horaire il prend ce qui est dedans ; dans le sens antihoraire, ce qu'il touche.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Glissez autour ou cliquez les coins. Horaire = dedans, antihoraire = ce qui touche.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Cliquez le coin suivant ; double-clic, Entrée ou le premier coin ferme. Échap = quitter."
 }

@@ -4406,5 +4406,9 @@
  "Line color:": "선 색:",
  "Choose which point inferences are on.": "켤 점 추정을 고릅니다.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "체크하면 이 메뉴의 모든 점 추정을 켜고, 체크를 해제하면 모두 끕니다.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "바닥에 격자를 표시하고 스냅하며 (F7, F9) 간격을 고릅니다."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "바닥에 격자를 표시하고 스냅하며 (F7, F9) 간격을 고릅니다.",
+ "Lasso Select": "올가미 선택",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "윤곽선으로 선택: 가져올 것 주위를 드래그하거나, 모서리를 클릭한 뒤 더블클릭이나 Enter로 닫습니다. 시계 방향으로 그리면 안에 있는 것을, 반시계 방향이면 닿는 것을 선택합니다.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "선택할 것 주위를 드래그하거나 모서리를 클릭하세요. 시계 방향 = 안쪽, 반시계 방향 = 닿은 것.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "다음 모서리를 클릭하세요. 더블클릭, Enter 또는 첫 모서리로 닫습니다. Backspace = 뒤로, Esc = 취소."
 }

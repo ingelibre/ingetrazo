@@ -4408,5 +4408,9 @@
  "Line color:": "Color de línia:",
  "Choose which point inferences are on.": "Tria quines inferències de punt estan actives.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Marca-la per activar totes les inferències de punt d'aquest menú, desmarca-la per desactivar-les totes.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Mostra la quadrícula a terra, s'hi ajusta (F7, F9) i en tria la separació."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Mostra la quadrícula a terra, s'hi ajusta (F7, F9) i en tria la separació.",
+ "Lasso Select": "Selecciona amb llaç",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Selecciona amb un contorn: arrossega al voltant del que vols agafar, o fes clic a les seves cantonades i tanca'l amb doble clic o Retorn. En sentit horari agafa el que queda dins; en antihorari, el que toca.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Arrossega al voltant o fes clic a les cantonades. Horari = dins, antihorari = el que toca.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Clic a una altra cantonada; tanca amb doble clic, Retorn o la primera. Retrocés = enrere, Esc = surt."
 }

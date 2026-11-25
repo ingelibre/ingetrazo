@@ -4433,5 +4433,9 @@
  "Line color:": "Màu đường:",
  "Choose which point inferences are on.": "Chọn những suy luận điểm nào được bật.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Đánh dấu để bật mọi suy luận điểm trong menu này, bỏ đánh dấu để tắt tất cả.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Hiện lưới trên mặt đất, bắt dính vào lưới (F7, F9) và chọn khoảng cách."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Hiện lưới trên mặt đất, bắt dính vào lưới (F7, F9) và chọn khoảng cách.",
+ "Lasso Select": "Chọn bằng dây thòng lọng",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Chọn bằng một đường bao: kéo quanh thứ muốn lấy, hoặc bấm các góc rồi đóng lại bằng nhấp đúp hoặc Enter. Vẽ theo chiều kim đồng hồ lấy những gì nằm trong; ngược chiều, lấy những gì nó chạm.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Kéo quanh hoặc bấm các góc. Theo chiều kim đồng hồ = bên trong, ngược chiều = chạm vào.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Bấm góc tiếp theo; nhấp đúp, Enter hoặc góc đầu tiên để đóng. Esc = bỏ."
 }

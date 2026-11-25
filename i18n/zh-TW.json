@@ -4409,5 +4409,9 @@
  "Line color:": "線條顏色:",
  "Choose which point inferences are on.": "選擇要啟用哪些點推論。",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "勾選可開啟此選單中的所有點推論，取消勾選則全部關閉。",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "在地面上顯示格線、鎖點到格線 (F7、F9) 並選擇其間距。"
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "在地面上顯示格線、鎖點到格線 (F7、F9) 並選擇其間距。",
+ "Lasso Select": "套索選取",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "以輪廓選取：在要選的物件周圍拖曳，或依序點擊其角點，再按兩下或 Enter 封閉。順時針繪製會選取完全在內的物件；逆時針繪製會選取輪廓碰到的物件。",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "在要選取的物件周圍拖曳，或點擊其角點。順時針 = 在內，逆時針 = 接觸。",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "點擊下一個角點；按兩下、Enter 或第一個角點封閉。Backspace = 退回，Esc = 放棄。"
 }

@@ -4406,5 +4406,9 @@
  "Line color:": "Linienfarbe:",
  "Choose which point inferences are on.": "Wählen Sie, welche Punkt-Inferenzen aktiv sind.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Anhaken, um alle Punkt-Inferenzen dieses Menüs einzuschalten; Haken entfernen, um alle auszuschalten.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Raster auf dem Boden zeigen, daran fangen (F7, F9) und seinen Abstand wählen."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Raster auf dem Boden zeigen, daran fangen (F7, F9) und seinen Abstand wählen.",
+ "Lasso Select": "Lasso-Auswahl",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Mit einer Umrisslinie auswählen: um das Gewünschte herumziehen oder seine Ecken anklicken und mit Doppelklick oder Eingabe schließen. Im Uhrzeigersinn nimmt sie, was innen liegt; gegen den Uhrzeigersinn, was sie berührt.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Herumziehen oder Ecken anklicken. Uhrzeigersinn = innen, Gegenuhrzeigersinn = berührt.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Nächste Ecke klicken; Doppelklick, Eingabe oder erste Ecke schließt. Rücktaste = zurück, Esc = weg."
 }

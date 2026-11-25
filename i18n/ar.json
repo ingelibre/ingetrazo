@@ -4442,5 +4442,9 @@
  "Line color:": "لون الخطوط:",
  "Choose which point inferences are on.": "اختر استدلالات النقاط المفعّلة.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "حدّده لتشغيل كل استدلالات النقاط في هذه القائمة، وألغِ تحديده لإيقافها كلها.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "يعرض الشبكة على الأرض، ويلتقط إليها (F7، F9)، ويختار المسافة بين خطوطها."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "يعرض الشبكة على الأرض، ويلتقط إليها (F7، F9)، ويختار المسافة بين خطوطها.",
+ "Lasso Select": "تحديد بالحبل",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "حدّد بمحيط: اسحب حول ما تريد أخذه، أو انقر على زواياه وأغلقه بنقرة مزدوجة أو Enter. باتجاه عقارب الساعة يأخذ ما بداخله؛ وعكسها يأخذ ما يلمسه.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "اسحب حوله أو انقر على الزوايا. مع عقارب الساعة = ما بالداخل، عكسها = ما يلمسه.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "انقر على الزاوية التالية؛ يُغلقه النقر المزدوج أو Enter أو الزاوية الأولى. Esc = إلغاء."
 }

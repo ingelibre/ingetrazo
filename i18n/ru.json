@@ -4406,5 +4406,9 @@
  "Line color:": "Цвет линий:",
  "Choose which point inferences are on.": "Выберите, какие точечные привязки включены.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Отметьте, чтобы включить все точечные привязки этого меню; снимите отметку, чтобы выключить их все.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показать сетку на земле, привязку к ней (F7, F9) и выбрать её шаг."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Показать сетку на земле, привязку к ней (F7, F9) и выбрать её шаг.",
+ "Lasso Select": "Выбор лассо",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Выбор контуром: обведите нужное перетаскиванием или щёлкайте по углам и замкните двойным щелчком или Enter. По часовой стрелке выбирается то, что внутри; против часовой — то, чего касается контур.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Обведите перетаскиванием или щёлкайте углы. По часовой = внутри, против = касание.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Щёлкните следующий угол; замыкают двойной щелчок, Enter или первый угол. Esc = отменить."
 }

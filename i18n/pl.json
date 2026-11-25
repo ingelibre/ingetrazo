@@ -4414,5 +4414,9 @@
  "Line color:": "Kolor linii:",
  "Choose which point inferences are on.": "Wybierz, które inferencje punktowe są włączone.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Zaznacz, aby włączyć wszystkie inferencje punktowe z tego menu; odznacz, aby wyłączyć je wszystkie.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Pokazuje siatkę na ziemi, przyciąga do niej (F7, F9) i pozwala wybrać jej odstęp."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Pokazuje siatkę na ziemi, przyciąga do niej (F7, F9) i pozwala wybrać jej odstęp.",
+ "Lasso Select": "Zaznaczanie lassem",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Zaznacz konturem: przeciągnij wokół tego, co chcesz zaznaczyć, albo klikaj jego narożniki i zamknij dwuklikiem lub Enterem. Rysowany zgodnie z ruchem wskazówek zegara bierze to, co w środku; przeciwnie — to, czego dotyka.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Przeciągnij dookoła lub klikaj narożniki. Zgodnie z zegarem = w środku, przeciwnie = dotyka.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Kliknij kolejny narożnik; zamyka dwuklik, Enter lub pierwszy. Backspace = cofnij, Esc = porzuć."
 }

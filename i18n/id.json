@@ -4409,5 +4409,9 @@
  "Line color:": "Warna garis:",
  "Choose which point inferences are on.": "Pilih inferensi titik mana yang aktif.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Centang untuk menyalakan semua inferensi titik di menu ini, hapus centang untuk mematikan semuanya.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Menampilkan kisi di tanah, menempel padanya (F7, F9), dan memilih jaraknya."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Menampilkan kisi di tanah, menempel padanya (F7, F9), dan memilih jaraknya.",
+ "Lasso Select": "Pilih dengan laso",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "Pilih dengan garis keliling: seret di sekitar yang ingin diambil, atau klik sudut-sudutnya lalu tutup dengan klik ganda atau Enter. Searah jarum jam mengambil yang ada di dalam; berlawanan arah, yang disentuhnya.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "Seret di sekitarnya atau klik sudutnya. Searah jarum jam = di dalam, berlawanan = disentuh.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "Klik sudut berikutnya; tutup dengan klik ganda, Enter atau sudut pertama. Esc = batal."
 }

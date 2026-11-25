@@ -4406,5 +4406,9 @@
  "Line color:": "线条颜色:",
  "Choose which point inferences are on.": "选择启用哪些点推论。",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "勾选可开启此菜单中的所有点推论，取消勾选则全部关闭。",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "在地面上显示网格、捕捉到网格 (F7、F9) 并选择其间距。"
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "在地面上显示网格、捕捉到网格 (F7、F9) 并选择其间距。",
+ "Lasso Select": "套索选择",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "用轮廓选择：在要选的对象周围拖动，或依次点击其角点，再双击或按 Enter 闭合。顺时针绘制选中完全在内的对象；逆时针绘制选中轮廓接触到的对象。",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "在要选择的对象周围拖动，或点击其角点。顺时针 = 在内，逆时针 = 接触。",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "点击下一个角点；双击、Enter 或第一个角点闭合。Backspace = 退回，Esc = 放弃。"
 }

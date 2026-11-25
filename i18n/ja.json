@@ -4406,5 +4406,9 @@
  "Line color:": "線の色:",
  "Choose which point inferences are on.": "有効にする点の推定を選びます。",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "チェックするとこのメニューの点の推定をすべてオンに、外すとすべてオフにします。",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "地面にグリッドを表示し、スナップし (F7、F9)、間隔を選びます。"
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "地面にグリッドを表示し、スナップし (F7、F9)、間隔を選びます。",
+ "Lasso Select": "投げ縄選択",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "輪郭で選択：取りたいものの周りをドラッグするか、角を順にクリックしてダブルクリックか Enter で閉じます。時計回りに描くと内側にあるものを、反時計回りでは触れたものを選択します。",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "選択したいものの周りをドラッグするか、角をクリックします。時計回り＝内側、反時計回り＝接触。",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "次の角をクリック。ダブルクリック、Enter、または最初の角で閉じます。Backspace＝戻る、Esc＝破棄。"
 }

@@ -4409,5 +4409,9 @@
  "Line color:": "ສີເສັ້ນ:",
  "Choose which point inferences are on.": "ເລືອກການອະນຸມານຈຸດທີ່ເປີດໃຊ້.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "ໝາຍເພື່ອເປີດການອະນຸມານຈຸດທັງໝົດໃນເມນູນີ້, ເອົາເຄື່ອງໝາຍອອກເພື່ອປິດທັງໝົດ.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "ສະແດງຕາໜ່າງເທິງພື້ນ, ຍຶດກັບມັນ (F7, F9) ແລະ ເລືອກໄລຍະຫ່າງ."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "ສະແດງຕາໜ່າງເທິງພື້ນ, ຍຶດກັບມັນ (F7, F9) ແລະ ເລືອກໄລຍະຫ່າງ.",
+ "Lasso Select": "ເລືອກດ້ວຍບ່ວງ",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "ເລືອກດ້ວຍເສັ້ນອ້ອມ: ລາກອ້ອມສິ່ງທີ່ຕ້ອງການ ຫຼື ຄລິກທີ່ມຸມແລ້ວປິດດ້ວຍການຄລິກສອງເທື່ອ ຫຼື Enter. ແຕ້ມຕາມເຂັມໂມງຈະເອົາສິ່ງທີ່ຢູ່ຂ້າງໃນ; ທວນເຂັມໂມງຈະເອົາສິ່ງທີ່ມັນແຕະ.",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "ລາກອ້ອມສິ່ງທີ່ຈະເລືອກ ຫຼື ຄລິກທີ່ມຸມ. ຕາມເຂັມໂມງ = ຂ້າງໃນ, ທວນເຂັມໂມງ = ທີ່ແຕະ.",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "ຄລິກມຸມຕໍ່ໄປ; ຄລິກສອງເທື່ອ, Enter ຫຼື ມຸມທຳອິດເພື່ອປິດ. Backspace = ຖອຍຫຼັງ, Esc = ຍົກເລີກ."
 }

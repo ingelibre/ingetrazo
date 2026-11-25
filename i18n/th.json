@@ -4409,5 +4409,9 @@
  "Line color:": "สีเส้น:",
  "Choose which point inferences are on.": "เลือกการอนุมานจุดที่เปิดใช้",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "ทำเครื่องหมายเพื่อเปิดการอนุมานจุดทั้งหมดในเมนูนี้ เอาเครื่องหมายออกเพื่อปิดทั้งหมด",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "แสดงตารางพิกัดบนพื้น ยึดกับตารางพิกัด (F7, F9) และเลือกระยะห่าง"
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "แสดงตารางพิกัดบนพื้น ยึดกับตารางพิกัด (F7, F9) และเลือกระยะห่าง",
+ "Lasso Select": "เลือกด้วยบ่วง",
+ "Select with an outline: drag around what to take, or click its corners and close with a double-click or Enter. Clockwise takes what is inside, anticlockwise what it touches.": "เลือกด้วยเส้นรอบ: ลากรอบสิ่งที่ต้องการ หรือคลิกที่มุมแล้วปิดด้วยการดับเบิลคลิกหรือ Enter วาดตามเข็มนาฬิกาจะเลือกสิ่งที่อยู่ข้างใน ทวนเข็มนาฬิกาจะเลือกสิ่งที่เส้นแตะ",
+ "Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.": "ลากรอบสิ่งที่จะเลือก หรือคลิกที่มุม ตามเข็มนาฬิกา = ข้างใน, ทวนเข็มนาฬิกา = ที่แตะ",
+ "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop.": "คลิกมุมถัดไป ดับเบิลคลิก, Enter หรือมุมแรกเพื่อปิด Backspace = ย้อนกลับ, Esc = ยกเลิก"
 }
