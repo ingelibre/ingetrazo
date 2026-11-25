@@ -4364,5 +4364,12 @@
  "Add a variable": "Добавить переменную",
  "Delete the selected variables": "Удалить выбранные переменные",
  "Result": "Результат",
- "Variables": "Переменные"
+ "Variables": "Переменные",
+ "Soften Edges…": "Сгладить рёбра…",
+ "Soften Edges": "Сгладить рёбра",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Сглаживает выбранные рёбра, грани которых сходятся под углом не больше заданного, а остальные делает жёсткими.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Рёбра, грани которых сходятся под этим углом или меньше, становятся мягкими; остальные — жёсткими.",
+ "Soften coplanar edges too": "Сглаживать и компланарные рёбра",
+ "{soft} of {n} edges soft": "Мягких рёбер: {soft} из {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "Выделение снято, чтобы был виден результат; выберите другое, чтобы сгладить его."
 }

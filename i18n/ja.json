@@ -4364,5 +4364,12 @@
  "Add a variable": "変数を追加",
  "Delete the selected variables": "選択した変数を削除",
  "Result": "結果",
- "Variables": "変数"
+ "Variables": "変数",
+ "Soften Edges…": "エッジをソフトにする…",
+ "Soften Edges": "エッジをソフトにする",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "面の折れ角が指定した角度以下の選択エッジをソフトにし、それ以外をハードにします。",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "面の折れ角がこの角度以下のエッジはソフトに、それ以外はハードになります。",
+ "Soften coplanar edges too": "同一平面上のエッジもソフトにする",
+ "{soft} of {n} edges soft": "{n} 本中 {soft} 本がソフト",
+ "Deselected so the result shows; select something else to soften it instead.": "結果が見えるように選択を解除しました。別のものをソフトにするには、それを選択してください。"
 }

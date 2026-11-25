@@ -4367,5 +4367,12 @@
  "Add a variable": "เพิ่มตัวแปร",
  "Delete the selected variables": "ลบตัวแปรที่เลือก",
  "Result": "ผลลัพธ์",
- "Variables": "ตัวแปร"
+ "Variables": "ตัวแปร",
+ "Soften Edges…": "ทำให้ขอบนุ่มนวล…",
+ "Soften Edges": "ทำให้ขอบนุ่มนวล",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "ทำให้ขอบที่เลือกซึ่งหน้าพับไม่เกินมุมที่กำหนดนุ่มนวล และทำให้ขอบอื่นแข็ง",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "ขอบที่หน้าพับเท่ากับมุมนี้หรือน้อยกว่าจะนุ่มนวล ส่วนขอบอื่นจะแข็ง",
+ "Soften coplanar edges too": "ทำให้ขอบที่อยู่ระนาบเดียวกันนุ่มนวลด้วย",
+ "{soft} of {n} edges soft": "ขอบนุ่มนวล {soft} จาก {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "ยกเลิกการเลือกเพื่อให้เห็นผล เลือกสิ่งอื่นเพื่อทำให้สิ่งนั้นนุ่มนวลแทน"
 }

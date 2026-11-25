@@ -4364,5 +4364,12 @@
  "Add a variable": "Aggiungi una variabile",
  "Delete the selected variables": "Elimina le variabili selezionate",
  "Result": "Risultato",
- "Variables": "Variabili"
+ "Variables": "Variabili",
+ "Soften Edges…": "Ammorbidisci spigoli…",
+ "Soften Edges": "Ammorbidisci spigoli",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Ammorbidisce gli spigoli selezionati le cui facce si piegano fino a un angolo e indurisce gli altri.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Gli spigoli le cui facce si piegano di questo angolo o meno diventano morbidi; gli altri, duri.",
+ "Soften coplanar edges too": "Ammorbidisci anche gli spigoli complanari",
+ "{soft} of {n} edges soft": "{soft} spigoli morbidi su {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "Deselezionato perché si veda il risultato; seleziona qualcos'altro per ammorbidirlo al suo posto."
 }

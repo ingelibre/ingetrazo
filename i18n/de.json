@@ -4364,5 +4364,12 @@
  "Add a variable": "Variable hinzufügen",
  "Delete the selected variables": "Ausgewählte Variablen löschen",
  "Result": "Ergebnis",
- "Variables": "Variablen"
+ "Variables": "Variablen",
+ "Soften Edges…": "Kanten glätten…",
+ "Soften Edges": "Kanten glätten",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Glättet die ausgewählten Kanten, deren Flächen bis zu einem Winkel abknicken, und härtet die übrigen.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Kanten, deren Flächen um diesen Winkel oder weniger abknicken, werden weich; die übrigen hart.",
+ "Soften coplanar edges too": "Auch koplanare Kanten glätten",
+ "{soft} of {n} edges soft": "{soft} von {n} Kanten weich",
+ "Deselected so the result shows; select something else to soften it instead.": "Auswahl aufgehoben, damit das Ergebnis sichtbar ist; wählen Sie etwas anderes, um stattdessen das zu glätten."
 }

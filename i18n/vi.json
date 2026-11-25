@@ -4391,5 +4391,12 @@
  "Add a variable": "Thêm biến",
  "Delete the selected variables": "Xóa các biến đã chọn",
  "Result": "Kết quả",
- "Variables": "Biến"
+ "Variables": "Biến",
+ "Soften Edges…": "Làm mềm cạnh…",
+ "Soften Edges": "Làm mềm cạnh",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Làm mềm các cạnh đã chọn có các mặt gập tới một góc, và làm cứng các cạnh còn lại.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Các cạnh có các mặt gập bằng góc này hoặc nhỏ hơn sẽ mềm; các cạnh còn lại sẽ cứng.",
+ "Soften coplanar edges too": "Làm mềm cả các cạnh đồng phẳng",
+ "{soft} of {n} edges soft": "{soft} trên {n} cạnh mềm",
+ "Deselected so the result shows; select something else to soften it instead.": "Đã bỏ chọn để thấy kết quả; hãy chọn thứ khác để làm mềm thay vào đó."
 }

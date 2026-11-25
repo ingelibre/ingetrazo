@@ -4372,5 +4372,12 @@
  "Add a variable": "Додати змінну",
  "Delete the selected variables": "Видалити вибрані змінні",
  "Result": "Результат",
- "Variables": "Змінні"
+ "Variables": "Змінні",
+ "Soften Edges…": "Згладити ребра…",
+ "Soften Edges": "Згладити ребра",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Згладжує вибрані ребра, грані яких сходяться під кутом не більшим за заданий, а решту робить жорсткими.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Ребра, грані яких сходяться під цим кутом або меншим, стають м'якими; решта — жорсткими.",
+ "Soften coplanar edges too": "Згладжувати й компланарні ребра",
+ "{soft} of {n} edges soft": "М'яких ребер: {soft} з {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "Виділення знято, щоб було видно результат; виберіть інше, щоб згладити його."
 }

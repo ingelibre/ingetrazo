@@ -4400,5 +4400,12 @@
  "Add a variable": "إضافة متغير",
  "Delete the selected variables": "حذف المتغيرات المحددة",
  "Result": "النتيجة",
- "Variables": "المتغيرات"
+ "Variables": "المتغيرات",
+ "Soften Edges…": "تنعيم الحواف…",
+ "Soften Edges": "تنعيم الحواف",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "ينعّم الحواف المحددة التي تنثني أوجهها حتى زاوية معيّنة، ويقسّي الحواف الأخرى.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "الحواف التي تنثني أوجهها بهذه الزاوية أو أقل تصبح ناعمة؛ والأخرى تصبح قاسية.",
+ "Soften coplanar edges too": "تنعيم الحواف المستوية أيضًا",
+ "{soft} of {n} edges soft": "{soft} من {n} حواف ناعمة",
+ "Deselected so the result shows; select something else to soften it instead.": "أُلغي التحديد ليظهر الناتج؛ حدّد شيئًا آخر لتنعيمه بدلًا من ذلك."
 }

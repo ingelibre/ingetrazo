@@ -4370,5 +4370,12 @@
  "Add a variable": "Adicionar uma variável",
  "Delete the selected variables": "Excluir as variáveis selecionadas",
  "Result": "Resultado",
- "Variables": "Variáveis"
+ "Variables": "Variáveis",
+ "Soften Edges…": "Suavizar arestas…",
+ "Soften Edges": "Suavizar arestas",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Suaviza as arestas selecionadas cujas faces se dobram até um ângulo e endurece as demais.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "As arestas cujas faces se dobram este ângulo ou menos ficam suaves; as demais, duras.",
+ "Soften coplanar edges too": "Suavizar também as coplanares",
+ "{soft} of {n} edges soft": "{soft} de {n} arestas suaves",
+ "Deselected so the result shows; select something else to soften it instead.": "Desmarcado para que o resultado apareça; selecione outra coisa para suavizá-la no lugar."
 }

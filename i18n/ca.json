@@ -4366,5 +4366,12 @@
  "Add a variable": "Afegeix una variable",
  "Delete the selected variables": "Esborra les variables seleccionades",
  "Result": "Resultat",
- "Variables": "Variables"
+ "Variables": "Variables",
+ "Soften Edges…": "Suavitza arestes…",
+ "Soften Edges": "Suavitza arestes",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Suavitza les arestes seleccionades les cares de les quals es dobleguen fins a un angle i endureix les altres.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Les arestes les cares de les quals es dobleguen aquest angle o menys es tornen suaus; les altres, dures.",
+ "Soften coplanar edges too": "Suavitza també les coplanars",
+ "{soft} of {n} edges soft": "{soft} de {n} arestes suaus",
+ "Deselected so the result shows; select something else to soften it instead.": "Desseleccionat perquè es vegi el resultat; selecciona una altra cosa per suavitzar-la en lloc d'aquesta."
 }

@@ -4367,5 +4367,12 @@
  "Add a variable": "Добавяне на променлива",
  "Delete the selected variables": "Изтриване на избраните променливи",
  "Result": "Резултат",
- "Variables": "Променливи"
+ "Variables": "Променливи",
+ "Soften Edges…": "Заглади ръбовете…",
+ "Soften Edges": "Заглади ръбовете",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "Заглажда избраните ръбове, чиито стени се огъват до даден ъгъл, а останалите прави твърди.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Ръбовете, чиито стени се огъват на този ъгъл или по-малко, стават меки; останалите — твърди.",
+ "Soften coplanar edges too": "Заглади и копланарните ръбове",
+ "{soft} of {n} edges soft": "Меки ръбове: {soft} от {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "Изборът е премахнат, за да се вижда резултатът; изберете друго, за да заглаждате него."
 }

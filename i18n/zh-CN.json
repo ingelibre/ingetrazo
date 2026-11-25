@@ -4364,5 +4364,12 @@
  "Add a variable": "添加变量",
  "Delete the selected variables": "删除所选变量",
  "Result": "结果",
- "Variables": "变量"
+ "Variables": "变量",
+ "Soften Edges…": "柔化边线…",
+ "Soften Edges": "柔化边线",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "柔化所选边线中两侧面折角不超过指定角度的边线，并硬化其余边线。",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "两侧面折角不超过此角度的边线变为柔化，其余变为硬边。",
+ "Soften coplanar edges too": "同时柔化共面边线",
+ "{soft} of {n} edges soft": "{n} 条边中 {soft} 条已柔化",
+ "Deselected so the result shows; select something else to soften it instead.": "已取消选择以便查看结果；选择其他对象即可改为柔化它。"
 }

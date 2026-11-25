@@ -4367,5 +4367,12 @@
  "Add a variable": "ເພີ່ມຕົວແປ",
  "Delete the selected variables": "ລຶບຕົວແປທີ່ເລືອກ",
  "Result": "ຜົນລັບ",
- "Variables": "ຕົວແປ"
+ "Variables": "ຕົວແປ",
+ "Soften Edges…": "ເຮັດໃຫ້ຂອບນຸ່ມ…",
+ "Soften Edges": "ເຮັດໃຫ້ຂອບນຸ່ມ",
+ "Soften the selected edges whose faces fold up to an angle, and harden the others.": "ເຮັດໃຫ້ຂອບທີ່ເລືອກ ເຊິ່ງໜ້າພັບບໍ່ເກີນມຸມທີ່ກຳນົດ ນຸ່ມ ແລະ ເຮັດໃຫ້ຂອບອື່ນແຂງ.",
+ "Edges whose faces fold this angle or less turn soft; the others turn hard.": "ຂອບທີ່ໜ້າພັບເທົ່າມຸມນີ້ ຫຼື ໜ້ອຍກວ່າ ຈະນຸ່ມ; ຂອບອື່ນຈະແຂງ.",
+ "Soften coplanar edges too": "ເຮັດໃຫ້ຂອບທີ່ຢູ່ລະນາບດຽວກັນນຸ່ມນຳ",
+ "{soft} of {n} edges soft": "ຂອບນຸ່ມ {soft} ຈາກ {n}",
+ "Deselected so the result shows; select something else to soften it instead.": "ຍົກເລີກການເລືອກເພື່ອໃຫ້ເຫັນຜົນ; ເລືອກສິ່ງອື່ນເພື່ອເຮັດໃຫ້ມັນນຸ່ມແທນ."
 }
