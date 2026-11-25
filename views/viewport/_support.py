@@ -1059,6 +1059,19 @@ def _with_front_tint(paint, style):
     return {"color": tint, "front_only": True}
 
 
+def _paint_style(vp):
+    """The style objects are painted with: a sheet frame's override first,
+    then the view's own, else the scene's. What :func:`_paint_of` bakes
+    and the placements epoch is keyed on — one answer for both, or the
+    frame's look stays in the live view's buffers (#1592)."""
+    if getattr(vp, "plano_style", None) is not None:
+        from core.style import Style
+        return Style()                         # a sheet's technical look
+    return (getattr(vp, "style_override", None)
+            or getattr(vp, "view_style", None)
+            or getattr(getattr(vp, "scene", None), "display_style", None))
+
+
 def _paint_of(vp, group):
     """The container paint faces are baked with: the object's own paint
     (issue #47), or — with Colour by layer on — the layer colours
@@ -1077,9 +1090,7 @@ def _paint_of(vp, group):
         worn = scene.open_group_paint()
     if scene is None or getattr(vp, "plano_style", None) is not None:
         return worn                            # a sheet's technical look
-    style = (getattr(vp, "style_override", None)
-             or getattr(vp, "view_style", None)
-             or getattr(scene, "display_style", None))
+    style = _paint_style(vp)
     by_layer = bool(getattr(style, "color_by_layer", False)
                     and style.face_mode in _BY_LAYER_MODES)
     memo = getattr(vp, "_layer_paints", None)

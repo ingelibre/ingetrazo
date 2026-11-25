@@ -19,7 +19,8 @@ from views.viewport._support import (_NO_INSTANCING, _NO_BACK_TINT, GL_FLOAT,
                                      _LEAN_NATIVE_REPLAY, _GlTape,
                                      _callable_proc, _TAPE_FUNCS,
                                      _InstanceBatch, _proto_wrapper,
-                                     _layer_look_sig, _paint_of, _cache_ver,
+                                     _layer_look_sig, _paint_of,
+                                     _paint_style, _cache_ver,
                                      EDIT_REST_FADE)
 
 #: Swaps the 0/1 bytes of a placement split (surroundings <-> subject).
@@ -125,7 +126,7 @@ class InstancingMixin:
                  bool(getattr(sc, "show_hidden_objects", False)),
                  bool(getattr(sc, "show_hidden_geometry", False)),
                  tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
-                 _layer_look_sig(sc, self._view_style()),
+                 _layer_look_sig(sc, _paint_style(self)),
                  len(sc.groups))
         # A vertex drag (``begin_verts_preview``: a face moved inside a big
         # group) freezes the version too, but moves no placement and
@@ -159,7 +160,7 @@ class InstancingMixin:
                        tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                        # Colour by layer and each layer's colour and
                        # transparency change the paint a placement draws in.
-                       _layer_look_sig(sc, self._view_style())]
+                       _layer_look_sig(sc, _paint_style(self))]
 
         loose = sc.mesh
 
