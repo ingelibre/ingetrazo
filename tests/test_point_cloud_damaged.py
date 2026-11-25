@@ -216,3 +216,51 @@ def test_fuzz_truncated_and_random_bytes(tmp_path, name):
         assert np.isfinite(cloud.positions).all()
         cloud.color_mode = "intensity"
         assert cloud.display_colors().shape == (cloud.point_count, 3)
+
+
+# ---- Saving -----------------------------------------------------------------
+
+def _count_packings(monkeypatch):
+    calls = []
+    real = np.savez_compressed
+    monkeypatch.setattr(np, "savez_compressed",
+                        lambda *a, **k: calls.append(1) or real(*a, **k))
+    return calls
+
+
+def test_a_cloud_is_compressed_once_until_it_changes(monkeypatch):
+    from core.history import History, SetPointCloudDisplayCommand
+    calls = _count_packings(monkeypatch)
+    scene = Scene()
+    cloud = pc.PointCloud(POS, np.zeros((4, 3), "u1"))
+    scene.point_clouds = [cloud]
+    first = pc.pack_clouds([cloud])[1]
+    History(scene).execute(SetPointCloudDisplayCommand(
+        [cloud], point_size=5.0, color_mode="single", visible=False))
+    assert pc.pack_clouds([cloud])[1] == first and len(calls) == 1
+    cloud.positions = cloud.positions + 1
+    cloud.revision += 1
+    (raw,) = pc.pack_clouds([cloud])[1].values()
+    assert len(calls) == 2
+    assert np.array_equal(np.load(io.BytesIO(raw))["positions"], POS + 1)
+
+
+def test_an_opened_cloud_is_saved_as_it_came(monkeypatch):
+    cloud = pc.PointCloud(POS, np.zeros((4, 3), "u1"), np.zeros(4))
+    meta, blobs = pc.pack_clouds([cloud])
+    calls = _count_packings(monkeypatch)
+    again = pc.unpack_clouds(meta, blobs.get)
+    assert pc.pack_clouds(again)[1] == blobs and not calls
+
+
+def test_what_was_left_out_on_opening_is_not_saved_back():
+    clouds = _unpack(_npz(positions=POS, colors=np.zeros((2, 3), "u1")))
+    (raw,) = pc.pack_clouds(clouds)[1].values()
+    assert np.load(io.BytesIO(raw)).files == ["positions"]
+
+
+@pytest.mark.parametrize("source", ["/home/ana/scans/f.las",
+                                    "C:\\Users\\ana\\f.las", "f.las"])
+def test_only_the_file_s_name_is_saved(source):
+    meta, _ = pc.pack_clouds([pc.PointCloud(POS, source=source)])
+    assert meta[0]["source"] == "f.las"

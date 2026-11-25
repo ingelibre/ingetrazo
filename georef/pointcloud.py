@@ -107,6 +107,8 @@ class PointCloud:
         self.point_size = 2.0           # screen pixels
         #: Bumped whatever changes what the GPU holds (points or colours).
         self.revision = 0
+        #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
+        self._npz = None
 
     @property
     def point_count(self) -> int:
@@ -563,6 +565,25 @@ def nearest_screen_point(positions, mvp, width: float, height: float,
 
 # ---- Storing in the document ------------------------------------------------
 
+def _pack_key(cloud) -> tuple:
+    return (cloud.revision, id(cloud.positions), id(cloud.colors),
+            id(cloud.intensity))
+
+
+def _packed(cloud, arrays: dict) -> bytes:
+    """``arrays`` as the bytes of an ``.npz``, kept on the cloud: compressing
+    five million points takes seconds, and no save between two changes of
+    the points needs it again."""
+    kept = cloud._npz
+    if kept is not None and kept[0] == _pack_key(cloud):
+        return kept[1]
+    buffer = io.BytesIO()
+    np.savez_compressed(buffer, **arrays)
+    raw = buffer.getvalue()
+    cloud._npz = (_pack_key(cloud), raw)
+    return raw
+
+
 def pack_clouds(clouds) -> tuple[list, dict]:
     """``(json_metadata, blobs)`` for storing ``clouds`` in an ``.igz``."""
     meta, blobs = [], {}
@@ -575,9 +596,7 @@ def pack_clouds(clouds) -> tuple[list, dict]:
             arrays["colors"] = cloud.colors
         if cloud.intensity is not None:
             arrays["intensity"] = cloud.intensity
-        buffer = io.BytesIO()
-        np.savez_compressed(buffer, **arrays)
-        blobs[member] = buffer.getvalue()
+        blobs[member] = _packed(cloud, arrays)
         entry = {"data": member, "name": cloud.name,
                  "visible": bool(cloud.visible), "layer": cloud.layer,
                  "color_mode": cloud.color_mode,
@@ -586,7 +605,9 @@ def pack_clouds(clouds) -> tuple[list, dict]:
         if cloud.offset is not None:
             entry["offset"] = list(cloud.offset)
         if cloud.source:
-            entry["source"] = str(cloud.source)
+            # The file's name alone: where it stood on the author's disk
+            # does not travel with the document.
+            entry["source"] = re.split(r"[\\/]", str(cloud.source))[-1]
         meta.append(entry)
     return meta, blobs
 
@@ -602,6 +623,7 @@ def unpack_clouds(meta, read_blob) -> list:
             if not raw:
                 continue
             with np.load(io.BytesIO(raw)) as data:
+                stored = set(data.files)
                 positions = data["positions"]
                 colors = data["colors"] if "colors" in data else None
                 intensity = (data["intensity"] if "intensity" in data
@@ -630,6 +652,10 @@ def unpack_clouds(meta, read_blob) -> list:
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
             continue
         cloud.visible = bool(entry.get("visible", True))
+        kept = {"positions": True, "colors": colors is not None,
+                "intensity": intensity is not None}
+        if stored == {k for k, v in kept.items() if v}:
+            cloud._npz = (_pack_key(cloud), raw)    # saved again as it came
         layer = entry.get("layer")
         cloud.layer = layer if isinstance(layer, str) else None
         mode = entry.get("color_mode")

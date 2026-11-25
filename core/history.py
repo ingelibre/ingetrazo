@@ -3160,14 +3160,12 @@ class SetPointCloudDisplayCommand(Command):
         for cloud in self.clouds:
             for key, value in self.changes.items():
                 setattr(cloud, key, value)
-            cloud.revision += 1
         scene.version += 1
 
     def undo(self, scene) -> None:
         for cloud, before in zip(self.clouds, self._before):
             for key, value in before.items():
                 setattr(cloud, key, value)
-            cloud.revision += 1
         scene.version += 1
 
 
