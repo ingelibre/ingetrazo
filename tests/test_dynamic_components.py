@@ -736,6 +736,7 @@ def test_a_replaced_footprint_rule_keeps_the_holes(model, monkeypatch, theirs_fi
         monkeypatch.setattr(openings, "footprint", core_rule)
     else:
         monkeypatch.setattr(openings, "footprint", none)
+    openings._SHAPES.clear()                          # as after reopening
     before = _state(scene.mesh)
     assert holes() == 2
     history.execute(InsertGroupCommand(_window(x=40, cut=False)))
