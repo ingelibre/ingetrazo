@@ -653,3 +653,60 @@ def test_make_dynamic_of_one_copy_leaves_the_other_its_parts():
     new = make_dynamic_in_document(vp, a)
     assert new.mesh is not b.mesh                   # the axes moved: its own
     assert b.children[0].xform == QMatrix4x4()
+
+
+# ---- Each size its own definition -------------------------------------------------
+
+def _places(g):
+    return [(c.name, tuple(round(v, 4) for v in c.xform.data()))
+            for c in g.children]
+
+
+def test_editing_a_redrawn_copy_leaves_the_other_alone():
+    from core.group import copy_group
+    from core.history import MoveGroupCommand
+    scene = Scene()
+    vp = _Viewport(scene, History(scene))
+    a = _window(cut=False)
+    b = copy_group(a, V(5, 0, 0))
+    c = copy_group(a, V(9, 0, 0))
+    scene.groups += [a, b, c]
+    new, _p = redraw_in_document(vp, a, {"hojas": 3.0})
+    assert new.mesh is not b.mesh and b.mesh is c.mesh
+    before = _places(b)
+    scene.begin_group_edit(new)
+    vp.history.execute(MoveGroupCommand(new.children[-1], V(.1, 0, 0)))
+    scene.end_group_edit()
+    assert _places(b) == before and _places(c) == before
+    # The two that are still the same component keep sharing.
+    scene.begin_group_edit(b)
+    vp.history.execute(MoveGroupCommand(b.children[-1], V(.1, 0, 0)))
+    scene.end_group_edit()
+    assert _places(c) == _places(b) != before
+    assert len(new.children) == 3
+
+
+def test_copies_of_a_part_with_parts_share_only_what_is_alike():
+    """A shelf copied along, each holding a bar; in one variant the bar's
+    place depends on which copy it is."""
+    for formula, alike in (("10", True), ("parent!copy*2", False)):
+        root = Group(name="Mueble")
+        shelf = Group(name="Balda")
+        bar = Group(name="Barra")
+        bar.mesh.add_face([V(0, 0, 0), V(.1, 0, 0), V(.1, .1, 0)])
+        bar.xform = QMatrix4x4()
+        bar.ext = {KEY: _data("Barra", _x_formula=formula)}
+        shelf.adopt([bar])
+        shelf.ext = {KEY: _data("Balda", _copies_formula="3",
+                                _z_formula="copy*10")}
+        root.adopt([shelf])
+        root.ext = {KEY: _data("Mueble", a=1.0)}
+        new, _ev = A.redraw_group(root, {})
+        meshes = {id(s.mesh) for s in new.children}
+        assert len(new.children) == 4
+        assert len(meshes) == (1 if alike else 4)
+        assert all(s.children[0].mesh is bar.mesh for s in new.children)
+        # Redrawn again with nothing changed: the same definition.
+        again, _ev = A.redraw_group(new, {})
+        assert again.mesh is new.mesh
+        assert [s.mesh for s in again.children] == [s.mesh for s in new.children]

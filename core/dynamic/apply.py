@@ -256,6 +256,16 @@ def _carry_array(src, dst, originals, matrix=None) -> None:
         rebase_frame(dst, matrix)
 
 
+def _signature(g) -> tuple:
+    """What makes a part of a definition differ from another: its geometry,
+    placement, properties and own parts. Equal ones are the same part."""
+    x = (tuple(round(v, 5) + 0.0 for v in g.xform.data())
+         if g.xform is not None else None)
+    return (id(g.mesh), x, g.name, g.layer, bool(g.hidden), bool(g.locked),
+            bool(g.component), repr(g.material), repr(g.ext),
+            tuple(_signature(c) for c in g.children or ()))
+
+
 def redraw_group(root_group, options: dict | None = None, scene=None, edits=None):
     """A new group tree for ``root_group`` redrawn with ``options``
     ({attribute: value}, lengths in INCHES as .skp files store them; LenX,
@@ -280,6 +290,22 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
             overrides[(root, k)] = v
     placed, ev = redraw(root, overrides)
     kept_uid: set = set()
+    own_mesh: dict = {}
+
+    def definition_mesh(g, tmpl, stretch):
+        """The mesh of a part with sub-parts. The copies of a component are
+        the ones that share its mesh, and they share their parts: redrawn
+        with other parts it is a definition of its own — one for all its
+        placements that came out alike."""
+        shape = tuple(_signature(c) for c in g.children)
+        if stretch is None:
+            if shape == tuple(_signature(c) for c in tmpl.children or ()):
+                return tmpl.mesh
+            stretch = QMatrix4x4()
+        key = (id(tmpl.mesh), tuple(stretch.data()), shape)
+        if key not in own_mesh:
+            own_mesh[key] = transformed_mesh(tmpl.mesh, stretch)
+        return own_mesh[key]
 
     def build(node, is_root=False, stretched=(1.0, 1.0, 1.0)):
         tmpl = node.source.handle                       # the group this part was read from
@@ -307,10 +333,9 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
         cs, stretch = node.content_scale, None
         if any(abs(v - 1.0) > 1e-9 for v in cs):
             # The part's own faces stretch with its contents (a .skp file bakes
-            # this into the definition; a private copy of the mesh here).
+            # this into the definition; see definition_mesh).
             stretch = QMatrix4x4()
             stretch.scale(*cs)
-            g.mesh = transformed_mesh(tmpl.mesh, stretch)
             g.images = [im.transformed(stretch) for im in g.images]
         ext = g.ext if isinstance(g.ext, dict) else {}
         data = ext.get(KEY)
@@ -344,6 +369,8 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                     inst[a] = _value_for_store(v)
         g.ext = ext or None
         g.adopt([build(c, False, cs) for c in node.children])
+        if g.children or stretch is not None:
+            g.mesh = definition_mesh(g, tmpl, stretch)
         _carry_array(tmpl, g, [c.source.handle for c in node.children],
                      stretch)
         if g.xform is None and node.xform is not None:
