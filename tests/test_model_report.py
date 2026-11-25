@@ -373,3 +373,48 @@ def test_export_all_carries_bim_objects_and_location():
     loc = {r[1]: r[6] for r in rows if r[0] == "location"}
     assert loc["latitude"].startswith("-12.05")
     assert loc["utm_zone"] == "18S"
+
+
+def test_names_that_are_formulas_are_marked_as_text():
+    report = {model_report.LAYER: [
+        {"name": n, "count": 1, "faces": 0, "area": 0.0, "volume": None}
+        for n in ('=HYPERLINK("http://x")', "@SUM(A1)", "+cmd|' /C calc'!A0",
+                  "-2+cmd(1)", "\t=1", " =1", "+3.20", "-1 Basement",
+                  "Walls")]}
+    rows = list(csv.reader(io.StringIO(model_report.report_csv(
+        report, groupings=(model_report.LAYER,),
+        extra=[["bim", "=1+1", 1, "", "-1.5", "", "-12.04"]]))))[1:]
+    names = [r[1] for r in rows]
+    assert all(n.startswith("'") for n in names[:6])
+    assert names[6:9] == ["+3.20", "-1 Basement", "Walls"]
+    assert rows[9][1] == "'=1+1" and rows[9][4:] == ["-1.5", "", "-12.04"]
+
+
+def test_a_component_row_wears_the_definition_s_name():
+    scene = Scene()
+    proto = Mesh()
+    proto.add_face([QVector3D(0, 0, 0), QVector3D(1, 0, 0),
+                    QVector3D(1, 1, 0)])
+    for i in range(2):
+        g = Group(proto, name=f"Puerta {i}")
+        g.definition = "Puerta"
+        g.xform = QMatrix4x4()
+        scene.groups.append(g)
+    (row,) = model_report.collect_report(scene)[model_report.COMPONENT]
+    assert (row["name"], row["count"]) == ("Puerta", 2)
+
+
+def test_a_csv_that_cannot_be_written_says_so(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from plugins import model_info
+    from views.filedialogs import file_dialogs
+    said = []
+    monkeypatch.setattr(QMessageBox, "critical",
+                        lambda *a: said.append(a[2]))
+    monkeypatch.setattr(file_dialogs, "getSaveFileName",
+                        lambda *a, **k: (str(tmp_path), ""))   # a folder
+    from types import SimpleNamespace
+    double = SimpleNamespace(
+        _report={}, _report_by=SimpleNamespace(currentData=lambda: "layer"))
+    model_info.ModelInfoDialog._export_report_csv(double, shown=True)
+    assert len(said) == 1

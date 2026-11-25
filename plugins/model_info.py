@@ -694,8 +694,13 @@ class ModelInfoDialog(QDialog):
             text = model_report.report_csv(
                 self._report, no_material_label=tr("(no material)"),
                 extra=info_csv_rows(self._stats))
-        with open(path, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+        except OSError as exc:          # open in a spreadsheet, read-only…
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.critical(self, tr("Export {label} failed",
+                                          label="CSV"), str(exc))
 
     def _export_materials_csv(self) -> None:
         """Save the materials-in-use table as a CSV spreadsheet (#1277):
