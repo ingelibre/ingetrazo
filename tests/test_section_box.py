@@ -1222,6 +1222,7 @@ def test_a_double_click_on_a_grey_box_makes_it_cut(boxed):
     at = QPoint(int(round(px[0])), int(round(px[1])))
     assert vp.pick_section_box(px[0], px[1]) is big
     QTest.mouseDClick(vp, Qt.LeftButton, Qt.NoModifier, at)   # with Select
+    QTest.mouseRelease(vp, Qt.LeftButton, Qt.NoModifier, at)  # Qt keeps it held
     assert sc.active_section_box() is big and not cut.active
     boxed._activate_tool("select")
     sc.select([cut])
