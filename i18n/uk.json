@@ -4379,5 +4379,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Ребра, грані яких сходяться під цим кутом або меншим, стають м'якими; решта — жорсткими.",
  "Soften coplanar edges too": "Згладжувати й компланарні ребра",
  "{soft} of {n} edges soft": "М'яких ребер: {soft} з {n}",
- "Deselected so the result shows; select something else to soften it instead.": "Виділення знято, щоб було видно результат; виберіть інше, щоб згладити його."
+ "Deselected so the result shows; select something else to soften it instead.": "Виділення знято, щоб було видно результат; виберіть інше, щоб згладити його.",
+ "360° Image (JPG / PNG)…": "Зображення 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Зберегти все навколо камери в одне панорамне зображення для перегляду в 360°-переглядачі, на телефоні або у VR-окулярах.",
+ "Export 360° Image": "Експорт зображення 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} пікс.",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Усе навколо камери, як видно з її місця. Відкрийте зображення в 360°-переглядачі, щоб озирнутися.",
+ "Export 360° Image failed": "Не вдалося експортувати зображення 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Зображення JPEG (*.jpg);;Зображення PNG (*.png)"
 }

@@ -4398,5 +4398,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Các cạnh có các mặt gập bằng góc này hoặc nhỏ hơn sẽ mềm; các cạnh còn lại sẽ cứng.",
  "Soften coplanar edges too": "Làm mềm cả các cạnh đồng phẳng",
  "{soft} of {n} edges soft": "{soft} trên {n} cạnh mềm",
- "Deselected so the result shows; select something else to soften it instead.": "Đã bỏ chọn để thấy kết quả; hãy chọn thứ khác để làm mềm thay vào đó."
+ "Deselected so the result shows; select something else to soften it instead.": "Đã bỏ chọn để thấy kết quả; hãy chọn thứ khác để làm mềm thay vào đó.",
+ "360° Image (JPG / PNG)…": "Ảnh 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Lưu mọi thứ xung quanh máy ảnh thành một ảnh toàn cảnh, để nhìn quanh trong trình xem 360°, trên điện thoại hoặc kính thực tế ảo.",
+ "Export 360° Image": "Xuất ảnh 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Mọi thứ xung quanh máy ảnh, nhìn từ vị trí của nó. Mở ảnh trong trình xem 360° để nhìn quanh.",
+ "Export 360° Image failed": "Không thể xuất ảnh 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Ảnh JPEG (*.jpg);;Ảnh PNG (*.png)"
 }

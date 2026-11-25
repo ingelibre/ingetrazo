@@ -4374,5 +4374,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "兩側面折角不超過此角度的邊線變為柔化，其餘變為硬邊。",
  "Soften coplanar edges too": "同時柔化共面邊線",
  "{soft} of {n} edges soft": "{n} 條邊線中 {soft} 條已柔化",
- "Deselected so the result shows; select something else to soften it instead.": "已取消選取以便檢視結果；選取其他物件即可改為柔化它。"
+ "Deselected so the result shows; select something else to soften it instead.": "已取消選取以便檢視結果；選取其他物件即可改為柔化它。",
+ "360° Image (JPG / PNG)…": "360° 影像 (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "將相機周圍的一切儲存為一張全景影像，可在 360° 檢視器、手機或頭戴裝置中環顧四周。",
+ "Export 360° Image": "匯出 360° 影像",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} 像素",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "從相機所在位置看到的周圍一切。在 360° 檢視器中開啟影像即可環顧四周。",
+ "Export 360° Image failed": "匯出 360° 影像失敗",
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 影像 (*.jpg);;PNG 影像 (*.png)"
 }

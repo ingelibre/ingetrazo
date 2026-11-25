@@ -4407,5 +4407,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "الحواف التي تنثني أوجهها بهذه الزاوية أو أقل تصبح ناعمة؛ والأخرى تصبح قاسية.",
  "Soften coplanar edges too": "تنعيم الحواف المستوية أيضًا",
  "{soft} of {n} edges soft": "{soft} من {n} حواف ناعمة",
- "Deselected so the result shows; select something else to soften it instead.": "أُلغي التحديد ليظهر الناتج؛ حدّد شيئًا آخر لتنعيمه بدلًا من ذلك."
+ "Deselected so the result shows; select something else to soften it instead.": "أُلغي التحديد ليظهر الناتج؛ حدّد شيئًا آخر لتنعيمه بدلًا من ذلك.",
+ "360° Image (JPG / PNG)…": "صورة 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "احفظ كل ما يحيط بالكاميرا في صورة بانورامية واحدة، للنظر حولك في عارض 360° أو هاتف أو نظارة واقع افتراضي.",
+ "Export 360° Image": "تصدير صورة 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} بكسل",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "كل ما يحيط بالكاميرا كما يُرى من موضعها. افتح الصورة في عارض 360° للنظر حولك.",
+ "Export 360° Image failed": "تعذّر تصدير صورة 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "صورة JPEG (*.jpg);;صورة PNG (*.png)"
 }

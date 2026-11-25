@@ -4379,5 +4379,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Krawędzie, których ściany zginają się o ten kąt lub mniej, stają się miękkie; pozostałe — twarde.",
  "Soften coplanar edges too": "Wygładź też krawędzie współpłaszczyznowe",
  "{soft} of {n} edges soft": "Miękkie krawędzie: {soft} z {n}",
- "Deselected so the result shows; select something else to soften it instead.": "Odznaczono, aby było widać wynik; zaznacz coś innego, aby wygładzić to zamiast tego."
+ "Deselected so the result shows; select something else to soften it instead.": "Odznaczono, aby było widać wynik; zaznacz coś innego, aby wygładzić to zamiast tego.",
+ "360° Image (JPG / PNG)…": "Obraz 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Zapisz wszystko wokół kamery jako jeden obraz panoramiczny, do oglądania w przeglądarce 360°, na telefonie lub w goglach.",
+ "Export 360° Image": "Eksportuj obraz 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Wszystko wokół kamery, widziane z miejsca, w którym stoi. Otwórz obraz w przeglądarce 360°, aby się rozejrzeć.",
+ "Export 360° Image failed": "Nie udało się wyeksportować obrazu 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Obraz JPEG (*.jpg);;Obraz PNG (*.png)"
 }

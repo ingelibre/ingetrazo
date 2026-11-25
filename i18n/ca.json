@@ -4373,5 +4373,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Les arestes les cares de les quals es dobleguen aquest angle o menys es tornen suaus; les altres, dures.",
  "Soften coplanar edges too": "Suavitza també les coplanars",
  "{soft} of {n} edges soft": "{soft} de {n} arestes suaus",
- "Deselected so the result shows; select something else to soften it instead.": "Desseleccionat perquè es vegi el resultat; selecciona una altra cosa per suavitzar-la en lloc d'aquesta."
+ "Deselected so the result shows; select something else to soften it instead.": "Desseleccionat perquè es vegi el resultat; selecciona una altra cosa per suavitzar-la en lloc d'aquesta.",
+ "360° Image (JPG / PNG)…": "Imatge 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Desa tot el que envolta la càmera en una sola imatge panoràmica, per mirar al voltant en un visor 360°, un mòbil o unes ulleres de realitat virtual.",
+ "Export 360° Image": "Exporta la imatge 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Tot el que envolta la càmera, vist des d'on és. Obre la imatge en un visor 360° per mirar al voltant.",
+ "Export 360° Image failed": "No s'ha pogut exportar la imatge 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Imatge JPEG (*.jpg);;Imatge PNG (*.png)"
 }

@@ -4374,5 +4374,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "ຂອບທີ່ໜ້າພັບເທົ່າມຸມນີ້ ຫຼື ໜ້ອຍກວ່າ ຈະນຸ່ມ; ຂອບອື່ນຈະແຂງ.",
  "Soften coplanar edges too": "ເຮັດໃຫ້ຂອບທີ່ຢູ່ລະນາບດຽວກັນນຸ່ມນຳ",
  "{soft} of {n} edges soft": "ຂອບນຸ່ມ {soft} ຈາກ {n}",
- "Deselected so the result shows; select something else to soften it instead.": "ຍົກເລີກການເລືອກເພື່ອໃຫ້ເຫັນຜົນ; ເລືອກສິ່ງອື່ນເພື່ອເຮັດໃຫ້ມັນນຸ່ມແທນ."
+ "Deselected so the result shows; select something else to soften it instead.": "ຍົກເລີກການເລືອກເພື່ອໃຫ້ເຫັນຜົນ; ເລືອກສິ່ງອື່ນເພື່ອເຮັດໃຫ້ມັນນຸ່ມແທນ.",
+ "360° Image (JPG / PNG)…": "ຮູບ 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "ບັນທຶກທຸກສິ່ງອ້ອມກ້ອງເປັນຮູບພາໂນຣາມາຮູບດຽວ ເພື່ອເບິ່ງອ້ອມຮອບໃນໂປຣແກຣມເບິ່ງ 360°, ໂທລະສັບ ຫຼື ແວ່ນ VR.",
+ "Export 360° Image": "ສົ່ງອອກຮູບ 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} ພິກເຊລ",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "ທຸກສິ່ງອ້ອມກ້ອງ ຕາມທີ່ເຫັນຈາກບ່ອນທີ່ມັນຢູ່. ເປີດຮູບໃນໂປຣແກຣມເບິ່ງ 360° ເພື່ອເບິ່ງອ້ອມຮອບ.",
+ "Export 360° Image failed": "ສົ່ງອອກຮູບ 360° ບໍ່ສຳເລັດ",
+ "JPEG image (*.jpg);;PNG image (*.png)": "ຮູບ JPEG (*.jpg);;ຮູບ PNG (*.png)"
 }

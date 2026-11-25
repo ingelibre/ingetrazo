@@ -4374,5 +4374,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Tepi yang mukanya terlipat sebesar sudut ini atau kurang menjadi halus; yang lain menjadi keras.",
  "Soften coplanar edges too": "Haluskan juga tepi sebidang",
  "{soft} of {n} edges soft": "{soft} dari {n} tepi halus",
- "Deselected so the result shows; select something else to soften it instead.": "Pilihan dilepas agar hasilnya terlihat; pilih yang lain untuk menghaluskannya."
+ "Deselected so the result shows; select something else to soften it instead.": "Pilihan dilepas agar hasilnya terlihat; pilih yang lain untuk menghaluskannya.",
+ "360° Image (JPG / PNG)…": "Gambar 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Simpan semua yang ada di sekitar kamera sebagai satu gambar panorama, untuk melihat sekeliling di penampil 360°, ponsel, atau headset.",
+ "Export 360° Image": "Ekspor Gambar 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Semua yang ada di sekitar kamera, dilihat dari tempatnya berdiri. Buka gambar di penampil 360° untuk melihat sekeliling.",
+ "Export 360° Image failed": "Gagal mengekspor gambar 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Gambar JPEG (*.jpg);;Gambar PNG (*.png)"
 }

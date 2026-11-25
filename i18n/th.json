@@ -4374,5 +4374,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "ขอบที่หน้าพับเท่ากับมุมนี้หรือน้อยกว่าจะนุ่มนวล ส่วนขอบอื่นจะแข็ง",
  "Soften coplanar edges too": "ทำให้ขอบที่อยู่ระนาบเดียวกันนุ่มนวลด้วย",
  "{soft} of {n} edges soft": "ขอบนุ่มนวล {soft} จาก {n}",
- "Deselected so the result shows; select something else to soften it instead.": "ยกเลิกการเลือกเพื่อให้เห็นผล เลือกสิ่งอื่นเพื่อทำให้สิ่งนั้นนุ่มนวลแทน"
+ "Deselected so the result shows; select something else to soften it instead.": "ยกเลิกการเลือกเพื่อให้เห็นผล เลือกสิ่งอื่นเพื่อทำให้สิ่งนั้นนุ่มนวลแทน",
+ "360° Image (JPG / PNG)…": "ภาพ 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "บันทึกทุกสิ่งรอบกล้องเป็นภาพพาโนรามาภาพเดียว เพื่อมองไปรอบ ๆ ในโปรแกรมดู 360° โทรศัพท์ หรือแว่น VR",
+ "Export 360° Image": "ส่งออกภาพ 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} พิกเซล",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "ทุกสิ่งรอบกล้อง ตามที่เห็นจากตำแหน่งของกล้อง เปิดภาพในโปรแกรมดู 360° เพื่อมองไปรอบ ๆ",
+ "Export 360° Image failed": "ส่งออกภาพ 360° ไม่สำเร็จ",
+ "JPEG image (*.jpg);;PNG image (*.png)": "ภาพ JPEG (*.jpg);;ภาพ PNG (*.png)"
 }

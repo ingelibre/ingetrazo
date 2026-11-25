@@ -4371,5 +4371,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "面の折れ角がこの角度以下のエッジはソフトに、それ以外はハードになります。",
  "Soften coplanar edges too": "同一平面上のエッジもソフトにする",
  "{soft} of {n} edges soft": "{n} 本中 {soft} 本がソフト",
- "Deselected so the result shows; select something else to soften it instead.": "結果が見えるように選択を解除しました。別のものをソフトにするには、それを選択してください。"
+ "Deselected so the result shows; select something else to soften it instead.": "結果が見えるように選択を解除しました。別のものをソフトにするには、それを選択してください。",
+ "360° Image (JPG / PNG)…": "360° 画像 (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "カメラの周囲すべてを 1 枚のパノラマ画像として保存し、360° ビューアー、スマートフォン、ヘッドセットで見回せるようにします。",
+ "Export 360° Image": "360° 画像をエクスポート",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "カメラの位置から見た周囲すべて。360° ビューアーで画像を開くと見回せます。",
+ "Export 360° Image failed": "360° 画像をエクスポートできませんでした",
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG 画像 (*.jpg);;PNG 画像 (*.png)"
 }

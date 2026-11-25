@@ -4371,5 +4371,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Gli spigoli le cui facce si piegano di questo angolo o meno diventano morbidi; gli altri, duri.",
  "Soften coplanar edges too": "Ammorbidisci anche gli spigoli complanari",
  "{soft} of {n} edges soft": "{soft} spigoli morbidi su {n}",
- "Deselected so the result shows; select something else to soften it instead.": "Deselezionato perché si veda il risultato; seleziona qualcos'altro per ammorbidirlo al suo posto."
+ "Deselected so the result shows; select something else to soften it instead.": "Deselezionato perché si veda il risultato; seleziona qualcos'altro per ammorbidirlo al suo posto.",
+ "360° Image (JPG / PNG)…": "Immagine 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Salva tutto ciò che circonda la fotocamera in un'unica immagine panoramica, da guardare in un visualizzatore 360°, su un telefono o con un visore.",
+ "Export 360° Image": "Esporta immagine 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Tutto ciò che circonda la fotocamera, visto da dove si trova. Apri l'immagine in un visualizzatore 360° per guardarti intorno.",
+ "Export 360° Image failed": "Esportazione dell'immagine 360° non riuscita",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Immagine JPEG (*.jpg);;Immagine PNG (*.png)"
 }

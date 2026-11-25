@@ -4377,5 +4377,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "As arestas cujas faces se dobram este ângulo ou menos ficam suaves; as demais, duras.",
  "Soften coplanar edges too": "Suavizar também as coplanares",
  "{soft} of {n} edges soft": "{soft} de {n} arestas suaves",
- "Deselected so the result shows; select something else to soften it instead.": "Desmarcado para que o resultado apareça; selecione outra coisa para suavizá-la no lugar."
+ "Deselected so the result shows; select something else to soften it instead.": "Desmarcado para que o resultado apareça; selecione outra coisa para suavizá-la no lugar.",
+ "360° Image (JPG / PNG)…": "Imagem 360° (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Salva tudo ao redor da câmera em uma única imagem panorâmica, para olhar em volta em um visualizador 360°, um celular ou um óculos de realidade virtual.",
+ "Export 360° Image": "Exportar imagem 360°",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Tudo ao redor da câmera, visto de onde ela está. Abra a imagem em um visualizador 360° para olhar em volta.",
+ "Export 360° Image failed": "Falha ao exportar a imagem 360°",
+ "JPEG image (*.jpg);;PNG image (*.png)": "Imagem JPEG (*.jpg);;Imagem PNG (*.png)"
 }

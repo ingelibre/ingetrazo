@@ -4370,5 +4370,12 @@
  "Edges whose faces fold this angle or less turn soft; the others turn hard.": "Yüzleri bu açı kadar veya daha az kıvrılan kenarlar yumuşar; diğerleri sertleşir.",
  "Soften coplanar edges too": "Eş düzlemli kenarları da yumuşat",
  "{soft} of {n} edges soft": "{n} kenarın {soft} tanesi yumuşak",
- "Deselected so the result shows; select something else to soften it instead.": "Sonuç görünsün diye seçim kaldırıldı; bunun yerine başka bir şeyi yumuşatmak için onu seçin."
+ "Deselected so the result shows; select something else to soften it instead.": "Sonuç görünsün diye seçim kaldırıldı; bunun yerine başka bir şeyi yumuşatmak için onu seçin.",
+ "360° Image (JPG / PNG)…": "360° Görüntü (JPG / PNG)…",
+ "Save everything around the camera as one panorama picture, to look around in a 360° viewer, a phone or a headset.": "Kameranın çevresindeki her şeyi, 360° görüntüleyicide, telefonda veya VR gözlükte etrafa bakmak için tek bir panorama görüntüsü olarak kaydeder.",
+ "Export 360° Image": "360° Görüntüyü Dışa Aktar",
+ "{name} — {w} × {h} px": "{name} — {w} × {h} px",
+ "Everything around the camera, as seen from where it stands. Open the picture in a 360° viewer to look around.": "Kameranın çevresindeki her şey, durduğu yerden görüldüğü gibi. Etrafa bakmak için görüntüyü bir 360° görüntüleyicide açın.",
+ "Export 360° Image failed": "360° görüntü dışa aktarılamadı",
+ "JPEG image (*.jpg);;PNG image (*.png)": "JPEG görüntüsü (*.jpg);;PNG görüntüsü (*.png)"
 }
