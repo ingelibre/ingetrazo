@@ -865,10 +865,15 @@ def _split_loops(mesh, face, marked):
     return [tri, [p0, p1, mb], [p1, ma, mb]]
 
 
-def detail_preview(mesh, center: QVector3D, radius: float, xform=None):
+def detail_preview(mesh, center: QVector3D, radius: float, xform=None,
+                   limit: int | None = None):
     """The new edges Add Detail would draw, as world lines — the middle
-    triangle of every chosen one; ``[]`` when nothing is within reach."""
+    triangle of every chosen one; ``[]`` when nothing is within reach, or
+    when more than ``limit`` triangles are: no use on screen, and drawing
+    them took seconds a frame."""
     chosen, marked = _detail_marks(mesh, center, radius, xform)
+    if limit is not None and len(chosen) > limit:
+        return []
     lines = []
     for f in chosen:
         loop = f.loop
