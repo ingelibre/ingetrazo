@@ -522,3 +522,134 @@ def test_too_many_copies_are_refused_and_nothing_changes(nested):
     attrs["_copies_formula"] = "30"
     new, _p = redraw_in_document(vp, win, {"hojas": 3.0})
     assert len(new.children) == 32
+
+
+# ---- What a redraw keeps ---------------------------------------------------------
+
+def _photo():
+    from core.image_plane import ImagePlane
+    return ImagePlane("no-such-photo.png", V(0, 0, 0), V(1, 0, 0), V(0, 1, 0))
+
+
+def _kept(g, o):
+    for attr in ("name", "definition", "source", "layer", "ifc", "billboard",
+                 "text3d", "hidden", "locked", "material", "exploded",
+                 "component"):
+        assert getattr(g, attr) == getattr(o, attr), attr
+    assert len(g.images) == len(o.images)
+
+
+def _dress(g):
+    g.definition, g.source, g.layer = "Def " + g.name, "s.igz", "Capa"
+    g.ifc, g.locked, g.hidden = {"class": "IfcWindow"}, True, True
+    g.exploded = {"factor": 1.0, "mode": "x"}
+    g.material = {"color": (1.0, 0.0, 0.0)}
+    g.images = [_photo()]
+
+
+def _uids(g):
+    out = [g.uid]
+    for c in g.children:
+        out += _uids(c)
+    return out
+
+
+def test_a_redraw_keeps_every_property():
+    win = _window(cut=False)
+    for g in (win, *win.children):
+        _dress(g)
+    win.children[1].ext[KEY]["instance_attributes"].pop("_hidden_formula")
+    win.children[0].explode_offset = (1.0, 2.0, 3.0)
+    win.children[1].explode_offset = (1.0, 2.0, 3.0)
+    new, _ev = A.redraw_group(win, {"hojas": 4.0})
+    assert len(new.children) == 4
+    _kept(new, win)
+    for n, o in zip(new.children[:2], win.children):
+        _kept(n, o)
+    assert new.children[0].explode_offset == (1.0, 2.0, 3.0)
+    # Its X is a formula: along X the redraw put it back assembled.
+    assert new.children[1].explode_offset == (0.0, 2.0, 3.0)
+    assert new.uid == win.uid
+    assert [c.uid for c in new.children[:2]] == [c.uid for c in win.children]
+    assert len(set(_uids(new))) == len(_uids(new))
+
+
+def test_a_redraw_keeps_the_live_array_inside():
+    from core.array import EditArrayCommand, can_edit, sources_of
+    from core.array import MakeArrayCommand, move_recipe
+    scene = Scene()
+    vp = _Viewport(scene, History(scene))
+    bar = Group(name="Barra")
+    bar.mesh.add_face([V(0, 0, 0), V(.1, 0, 0), V(.1, .1, 0)])
+    bar.xform = QMatrix4x4()
+    scene.groups.append(bar)
+    vp.history.execute(MakeArrayCommand([bar], move_recipe(V(.2, 0, 0), 2, "x")))
+    arr = scene.groups.pop()
+    win = _window(cut=False)
+    win.adopt([*win.children, arr])
+    t = QMatrix4x4()
+    t.scale(2, 1, 1)
+    win.xform = win.xform * t                      # scaled: its parts stretch
+    new, _ev = A.redraw_group(win, {})
+    got = new.children[-1]
+    assert can_edit(got) and sources_of(got)[0] is got.children[0]
+    scene.groups.append(new)
+    vp.history.execute(EditArrayCommand(got, {"count": 3}))
+    xs = [c.xform.column(3).x() for c in got.children]
+    assert xs == pytest.approx([0, .2, .4, .6], abs=1e-5)
+    # The array itself made the root of a dynamic component, and resized.
+    root = A.make_dynamic_tree(arr)
+    assert can_edit(root) and root.uid == arr.uid
+    root.ext[KEY]["instance_attributes"]["_lenx_nominal"] = 0.5 / IN
+    t2 = QMatrix4x4()
+    t2.scale(2, 1, 1)
+    root.xform = root.xform * t2
+    wide, _ev = A.redraw_group(root, {})
+    vp.history.execute(EditArrayCommand(wide, {"count": 3}))
+    xs = [wide.xform.map(c.xform.map(V(0, 0, 0))).x() for c in wide.children]
+    steps = [b - a for a, b in zip(xs, xs[1:])]
+    assert steps == pytest.approx([.4] * 3, abs=1e-5)
+
+
+def test_make_dynamic_keeps_every_property_and_the_hole():
+    g = Group(name="Foto")
+    g.mesh.add_face([V(3, 4, 5), V(5, 4, 5), V(5, 5, 5)])
+    _dress(g)
+    new = A.make_dynamic_tree(g)
+    _kept(new, g)
+    assert new.uid == g.uid
+    # The photo stays where it was: new.xform * local == the old place.
+    assert (new.xform.map(new.images[0].corners()[0])
+            - g.images[0].corners()[0]).length() < 1e-5
+    scene = Scene()
+    _wall(scene.mesh)
+    vp = _Viewport(scene, History(scene))
+    win = _window()
+    win.ext = {k: v for k, v in win.ext.items() if k != KEY}
+    vp.history.execute(InsertGroupCommand(win))
+    before = _state(scene.mesh)
+    from core.dynamic.document import make_dynamic_in_document
+    made = make_dynamic_in_document(vp, win)
+    assert openings.made(made) is not None and made.uid == win.uid
+    assert _state(scene.mesh) == before
+    vp.history.undo()
+    assert scene.groups == [win] and _state(scene.mesh) == before
+    vp.history.redo()
+    assert _state(scene.mesh) == before
+
+
+def test_make_dynamic_of_one_copy_leaves_the_other_its_parts():
+    scene = Scene()
+    vp = _Viewport(scene, History(scene))
+    a = Group(name="Mesa")
+    leg = Group(name="Pata")
+    leg.xform = QMatrix4x4()
+    leg.mesh.add_face([V(1, 1, 0), V(2, 1, 0), V(2, 2, 0)])
+    a.adopt([leg])
+    from core.dynamic.document import make_dynamic_in_document
+    from core.group import copy_group
+    b = copy_group(a, V(5, 0, 0))
+    scene.groups += [a, b]
+    new = make_dynamic_in_document(vp, a)
+    assert new.mesh is not b.mesh                   # the axes moved: its own
+    assert b.children[0].xform == QMatrix4x4()
