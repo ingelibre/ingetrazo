@@ -685,23 +685,40 @@ class TerrainDetailTool(Tool):
 
     #: The reach of the next split (model units); kept between uses.
     radius = 1.0
+    #: Past this many triangles the ring alone shows the reach: the new
+    #: edges of a 20 000-triangle ground took 23 s a frame (25-11).
+    PREVIEW_MAX = 1000
 
     def __init__(self) -> None:
         self.hover_point: QVector3D | None = None
         #: ``(mesh, xform)`` of the ground under the cursor.
         self._target = None
+        #: The new edges, worked out once per move and not once per frame.
+        self._preview: list = []
 
     def on_activate(self, viewport) -> None:
         self._target = None
+        self._preview = []
 
     def on_deactivate(self, viewport) -> None:
         self._target = None
+        self._preview = []
         self.hover_point = None
 
     def on_hover(self, ctx: ToolContext) -> None:
         self.hover_point = ctx.world
         self._target = TerrainDeformTool.pick_target(ctx.viewport, ctx.screen)
+        self._refresh_preview()
         ctx.viewport.update()
+
+    def _refresh_preview(self) -> None:
+        from core.terrain_mesh import detail_preview
+        self._preview = []
+        if self._target is not None and self.hover_point is not None:
+            mesh, xform = self._target
+            self._preview = detail_preview(mesh, self.hover_point,
+                                           self.radius, xform,
+                                           limit=self.PREVIEW_MAX)
 
     def on_click(self, ctx: ToolContext) -> None:
         from core.terrain_mesh import AddDetailCommand, detail_preview
@@ -716,12 +733,14 @@ class TerrainDetailTool(Tool):
             return
         vp.history.execute(AddDetailCommand(mesh, ctx.world, self.radius,
                                             xform))
+        self._refresh_preview()
         vp.update()
 
     def on_value(self, viewport, value) -> bool:
         if isinstance(value, tuple) or value < 0.0:
             return False
         self.radius = float(value)
+        self._refresh_preview()
         viewport.flash_status(tr("Radius: {size}", size=_fmt(value)))
         self.refresh_hint(viewport)
         viewport.update()
@@ -733,17 +752,12 @@ class TerrainDetailTool(Tool):
         return tr("Radius {size}", size=_fmt(self.radius))
 
     def rubber_band_lines(self):
-        from core.terrain_mesh import detail_preview
         if self.hover_point is None:
             return []
         lines = []
         if self.radius > 0.0:
             lines += TerrainDeformTool._ring(self, self.hover_point)
-        if self._target is not None:
-            mesh, xform = self._target
-            lines += detail_preview(mesh, self.hover_point, self.radius,
-                                    xform)
-        return lines
+        return lines + self._preview
 
 
 # ---- From survey data --------------------------------------------------------

@@ -428,3 +428,22 @@ def test_detail_tool_radius_click_and_refusals():
     empty = _Vp(Scene())
     tool.on_click(_ctx(empty, 1, 1))
     assert empty.flashes
+
+
+def test_a_reach_over_a_large_ground_draws_the_ring_alone():
+    # Every new edge of a 20 000-triangle ground took 23 s a frame.
+    scene = Scene()
+    g = terrain_group(*grid_terrain(QVector3D(0, 0, 0), QVector3D(40, 40, 0),
+                                    1.0))
+    scene.groups.append(g)
+    vp = _Vp(scene, pick=lambda x, y: (_face_at(g.mesh, x, y), g))
+    tool = TerrainDetailTool()
+    tool.on_activate(vp)
+    tool.on_value(vp, 100.0)
+    tool.on_hover(_ctx(vp, 20, 20))
+    assert len(tool.rubber_band_lines()) == 48
+    tool.on_value(vp, 1.5)                  # worked out again, none moved
+    assert len(tool.rubber_band_lines()) > 48
+    tool.on_value(vp, 100.0)
+    tool.on_click(_ctx(vp, 20, 20))         # and it still splits them all
+    assert len(g.mesh.faces) == 4 * 3200
