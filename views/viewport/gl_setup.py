@@ -437,6 +437,26 @@ class GLSetupMixin:
     _export_panorama = False
 
     # ---- Setup helpers ------------------------------------------------------
+    def _frame_program(self, attr: str, vertex: str, fragment: str):
+        """The shader program kept in ``self.<attr>``, made on first use, or
+        ``None`` when this driver does not take it: reported once and
+        remembered (``False``), so no frame raises or compiles it again."""
+        program = getattr(self, attr, None)
+        if program is None:
+            program = QOpenGLShaderProgram(self)
+            if not (program.addShaderFromSourceFile(
+                        QOpenGLShader.Vertex, str(SHADER_DIR / vertex))
+                    and program.addShaderFromSourceFile(
+                        QOpenGLShader.Fragment, str(SHADER_DIR / fragment))
+                    and program.link()):
+                import logging
+                logging.getLogger(__name__).error(
+                    "Shader %s does not work here, what it draws is left "
+                    "out:\n%s", fragment, program.log())
+                program = False
+            setattr(self, attr, program)
+        return None if program is False else program
+
     def _compile_program(self) -> QOpenGLShaderProgram:
         prog = QOpenGLShaderProgram(self)
         ok_v = prog.addShaderFromSourceFile(

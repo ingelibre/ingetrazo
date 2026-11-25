@@ -1716,17 +1716,10 @@ class RenderMixin:
         inverse, valid = mvp.inverted()
         if not valid:
             return
-        program = getattr(self, "_grid_program", None)
+        program = self._frame_program("_grid_program", "style_ground.vert",
+                                      "grid.frag")
         if program is None:
-            program = QOpenGLShaderProgram(self)
-            vertex = program.addShaderFromSourceFile(
-                QOpenGLShader.Vertex, str(SHADER_DIR / "style_ground.vert"))
-            fragment = program.addShaderFromSourceFile(
-                QOpenGLShader.Fragment, str(SHADER_DIR / "grid.frag"))
-            if not (vertex and fragment and program.link()):
-                raise RuntimeError("grid shader compile/link failed:\n"
-                                   + program.log())
-            self._grid_program = program
+            return
         grid = grid_of(self.scene)
         base = (style.ground_color if self._style_ground_visible(style)
                 else style.background)

@@ -12,10 +12,9 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtGui import QVector3D
-from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLShader,
-                              QOpenGLShaderProgram, QOpenGLVertexArrayObject)
+from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLVertexArrayObject
 
-from views.viewport._support import GL_CLIP_DISTANCE0, GL_FLOAT, SHADER_DIR
+from views.viewport._support import GL_CLIP_DISTANCE0, GL_FLOAT
 
 GL_POINTS = 0x0000
 GL_UNSIGNED_BYTE = 0x1401
@@ -43,16 +42,10 @@ class PointCloudMixin:
 
     # ---- GPU ----------------------------------------------------------------
     def _ensure_cloud_program(self):
-        if self._cloud_program is None:
-            prog = QOpenGLShaderProgram(self)
-            ok_v = prog.addShaderFromSourceFile(
-                QOpenGLShader.Vertex, str(SHADER_DIR / "points.vert"))
-            ok_f = prog.addShaderFromSourceFile(
-                QOpenGLShader.Fragment, str(SHADER_DIR / "points.frag"))
-            if not (ok_v and ok_f and prog.link()):
-                raise RuntimeError(
-                    "point shader compile/link failed:\n" + prog.log())
-            self._cloud_program = prog
+        fresh = self._cloud_program is None
+        prog = self._frame_program("_cloud_program", "points.vert",
+                                   "points.frag")
+        if fresh and prog is not None:
             self._cloud_locs = {
                 "mvp": prog.uniformLocation("u_mvp"),
                 "size": prog.uniformLocation("u_point_size"),
@@ -61,7 +54,7 @@ class PointCloudMixin:
                 "planes": [prog.uniformLocation(f"u_clip_planes[{i}]")
                            for i in range(7)],
             }
-        return self._cloud_program
+        return prog
 
     def _cloud_entry(self, cloud):
         """``(vao, vbo, count)`` for ``cloud``, uploading when its points or
@@ -161,6 +154,8 @@ class PointCloudMixin:
         if not clouds:
             return
         prog = self._ensure_cloud_program()
+        if prog is None:
+            return
         locs = self._cloud_locs
         gl = self._gl
         vecs = getattr(self, "_clip_vecs", None) or []
