@@ -3929,7 +3929,6 @@
  "Click: the section box cuts the model (or stops)": "Tıklayın: kesit kutusu modeli keser (veya kesmeyi bırakır)",
  "Keep only what lies inside a box, and drag its faces to frame the part you work on.": "Yalnızca bir kutunun içinde kalanı gösterin ve üzerinde çalıştığınız bölümü çerçevelemek için yüzlerini sürükleyin.",
  "Nothing to put a section box around yet": "Henüz kesit kutusuyla çevrelenecek bir şey yok",
- "Drag a face of the box to move it; type a distance while dragging to set it": "Taşımak için kutunun bir yüzünü sürükleyin; sabitlemek için sürüklerken bir mesafe yazın",
  "Keep only what lies inside the section box; off, the box stays and the model shows whole.": "Yalnızca kesit kutusunun içinde kalanı gösterir; kapalıyken kutu kalır ve model tamamen görünür.",
  "Remove Section Box": "Kesit Kutusunu Kaldır",
  "Take the section box away; the model shows whole again.": "Kesit kutusunu kaldırın; model yeniden tamamen görünür.",
@@ -4458,5 +4457,12 @@
  "Instance:": "Örnek:",
  "Definition:": "Tanım:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Bu bileşenin tüm kopyalarının paylaştığı ad — Enter hepsini yeniden adlandırır; kendi adı olan kopya adını korur",
- "The name of this copy alone — Enter keeps it": "Yalnızca bu kopyanın adı — Enter ile kaydedilir"
+ "The name of this copy alone — Enter keeps it": "Yalnızca bu kopyanın adı — Enter ile kaydedilir",
+ "Drag a face of the box to move it; type a distance while dragging to set it. Enter or Tab: done": "Taşımak için kutunun bir yüzünü sürükleyin; sabitlemek için sürüklerken bir mesafe yazın. Enter veya Tab: bitir",
+ "Show all section boxes": "Tüm kesit kutularını göster",
+ "Draw every section box of the model, the ones that do not cut in grey: click one to pick it.": "Modeldeki tüm kesit kutularını çizer, kesmeyenleri gri: birini seçmek için tıklayın.",
+ "Fit the box to the whole model": "Kutuyu tüm modele sığdır",
+ "Show the section box frame": "Kesit kutusu çerçevesini göster",
+ "Show or hide the frame of the section box that cuts; the cut stays either way.": "Kesen kesit kutusunun çerçevesini gösterir veya gizler; kesit her iki durumda da kalır.",
+ "No section box: place one with the Section Box tool": "Kesit kutusu yok: Kesit Kutusu aracıyla bir tane yerleştirin"
 }
