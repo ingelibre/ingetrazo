@@ -52,9 +52,8 @@ def _q_from_rows(m):
 # ---- the part tree -----------------------------------------------------------
 
 def _merged(group) -> dict:
-    data = (group.ext or {}).get(KEY) or {}
-    attrs = dict(data.get("definition_attributes") or {})
-    attrs.update(data.get("instance_attributes") or {})
+    from .author import merged
+    attrs = merged(group)
     attrs["__hidden__"] = bool(getattr(group, "hidden", False))
     return attrs
 
@@ -78,7 +77,8 @@ def _bounds(group, visible_only: bool, start=None):
         for c in g.children or ():
             if visible_only and getattr(c, "hidden", False):
                 continue
-            cm = c.xform if m is None else m * c.xform
+            # A classic child has no matrix: its mesh is in this frame.
+            cm = m if c.xform is None else c.xform if m is None else m * c.xform
             walk(c, cm)
 
     walk(group, start)
@@ -94,14 +94,14 @@ _IDENTITY = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
 def part_tree(group, parent: Part | None = None, edits: dict | None = None) -> Part:
     """The evaluator's view of ``group``'s tree. ``edits`` ({id(group): key
     changes}, see :mod:`.author`) are applied to the attributes read."""
-    from .author import DELETE
+    from .author import DELETE, dynamic_data
     attrs = _merged(group)
     for k, v in ((edits or {}).get(id(group)) or {}).items():
         if v is DELETE:
             attrs.pop(k, None)
         else:
             attrs[k] = v
-    data = (group.ext or {}).get(KEY) or {}
+    data = dynamic_data(group)
     part = Part(part_name(attrs, group.name), attrs, parent, [], group)
     part.aliases = part_aliases(part.name, group.name)
     # A classic group (no matrix: its mesh in its parent's frame) reads as
@@ -109,14 +109,16 @@ def part_tree(group, parent: Part | None = None, edits: dict | None = None) -> P
     part.xform = (_rows_from_q(group.xform) if group.xform is not None
                   else [row[:] for row in _IDENTITY])
     part.base = _bounds(group, visible_only=bool(group.children))
-    part.definition = data.get("definition") or group.name or ""
+    part.definition = str(data.get("definition") or group.name or "")
     part.children = [part_tree(c, part, edits) for c in (group.children or ())]
     return part
 
 
 def is_dynamic_root(group) -> bool:
-    data = (group.ext or {}).get(KEY)
-    return bool(data and (data.get("definition_attributes") or data.get("instance_attributes")))
+    from .author import dynamic_data
+    data = dynamic_data(group)
+    return any(isinstance(data.get(key), dict) and data[key]
+               for key in ("definition_attributes", "instance_attributes"))
 
 
 def _strip_formulas(part: Part) -> None:
@@ -281,6 +283,8 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
             g.mesh = transformed_mesh(tmpl.mesh, s)
         ext = _copy.deepcopy(tmpl.ext) if tmpl.ext else {}
         data = ext.get(KEY)
+        if not isinstance(data, dict):
+            data = None
         changes = edits.get(id(tmpl))
         if changes:
             if data is None:          # a plain part gets its first attribute
@@ -288,7 +292,9 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                 data["instance_attributes"].pop("_lengthunits", None)
             apply_changes(data, changes)
         if data is not None:
-            inst = data.setdefault("instance_attributes", {})
+            if not isinstance(data.get("instance_attributes"), dict):
+                data["instance_attributes"] = {}
+            inst = data["instance_attributes"]
             part = node.part
             for attr in _attrs_to_store(part, ev):
                 inst[attr] = _value_for_store(ev.value(part, attr))
@@ -386,9 +392,12 @@ def make_dynamic_tree(group, name: str | None = None, units: str = "CENTIMETERS"
         new.axes = None
     ext = dict(new.ext or {})
     data = ext.get(KEY)
-    if data is None:
+    if not isinstance(data, dict):
         data = ext[KEY] = new_dynamic_data(name or group.name or "Component", units)
-    elif name:
-        data.setdefault("instance_attributes", {})["_name"] = name
+    else:
+        if not isinstance(data.get("instance_attributes"), dict):
+            data["instance_attributes"] = {}
+        if name:
+            data["instance_attributes"]["_name"] = name
     new.ext = ext
     return new

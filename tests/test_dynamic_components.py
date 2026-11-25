@@ -440,3 +440,62 @@ def test_properties_shows_the_options_of_the_selected_component(qapp):
     finally:
         w._saved_version = w.viewport.scene.version
         w.close()
+
+
+# ---- Data from anywhere --------------------------------------------------------
+
+def test_a_classic_part_inside_a_classic_part_is_read():
+    win = _window(cut=False)
+    inner = Group(name="Clásico")
+    inner.mesh.add_face([V(0, 0, 0), V(9, 0, 0), V(9, 1, 0)])
+    win.children[0].children = [inner]          # no matrix, in a plain part
+    assert A.part_tree(win).base[0] == pytest.approx(9 / IN)
+    new, _ev = A.redraw_group(win, {"hojas": 3.0})
+    assert len(new.children[0].children) == 1
+
+
+_BAD = [[1], "x", 5, {"definition_attributes": [1]},
+        {"instance_attributes": "x", "definition_attributes": {"a": 1}},
+        {"instance_attributes": {"²": 1, "_²_access": "VIEW"}},
+        {"instance_attributes": {"_lenx_nominal": "nan", "copies": "inf",
+                                 "copy": float("nan"), "x": float("inf"),
+                                 "lenx": 10 ** 400}},
+        {"instance_attributes": {"a": [1], "_a_access": "VIEW",
+                                 "_b_formula": "a+{", "_c_formula": "a*2",
+                                 "_c_access": "TEXTBOX", "_name": {"x": 1}}}]
+
+
+@pytest.mark.parametrize("data", _BAD, ids=[str(i) for i in range(len(_BAD))])
+def test_malformed_attributes_never_raise(data):
+    g = _window(cut=False)
+    g.ext = {KEY: data}
+    is_dynamic(g)
+    root = A.part_tree(g)
+    O.options_of(root.attrs)
+    g2 = _window(cut=False)
+    g2.children[1].ext = {KEY: data}
+    for m in (g, g2):
+        new, _ev = A.redraw_group(m, {"hojas": 3.0})
+        assert len(new.children) >= 2
+        for c in new.children:
+            assert all(abs(v) < 1e6 for v in c.xform.data())
+    A.make_dynamic_tree(g, "Otro")
+
+
+def test_the_panel_survives_what_it_cannot_read(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from views import dynamic_panel as P
+    scene = Scene()
+    vp = _Viewport(scene, History(scene))
+    panel = P.ComponentOptionsPanel(type("W", (), {"viewport": vp})())
+    win = _window(cut=False)
+    scene.groups.append(win)
+    scene.selection.add(win)
+
+    def boom(*_a):
+        raise TypeError("odd data")
+    monkeypatch.setattr(P.A, "part_in_context", boom)
+    panel.refresh()                                  # no exception
+    assert "odd data" in panel.status.text()
+    assert not panel.apply_btn.isEnabled()

@@ -64,10 +64,21 @@ def valid_name(name: str) -> bool:
     return bool(name) and (name[0].isalpha()) and all(c.isalnum() or c == "_" for c in name)
 
 
+def dynamic_data(group) -> dict:
+    """``group``'s ext record, or ``{}`` — also when what the file carries
+    there is not one (documents come from anywhere)."""
+    ext = getattr(group, "ext", None)
+    data = ext.get(KEY) if isinstance(ext, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
 def merged(group) -> dict:
-    data = (group.ext or {}).get(KEY) or {}
-    out = dict(data.get("definition_attributes") or {})
-    out.update(data.get("instance_attributes") or {})
+    data = dynamic_data(group)
+    out = {}
+    for key in ("definition_attributes", "instance_attributes"):
+        attrs = data.get(key)
+        if isinstance(attrs, dict):
+            out.update(attrs)
     return out
 
 
@@ -135,8 +146,10 @@ def encode_options(choices) -> str:
 def apply_changes(data: dict, changes: dict) -> None:
     """Apply key ``changes`` to an ext record in place: set in the
     instance's dictionary; DELETE removes from both."""
-    inst = data.setdefault("instance_attributes", {})
-    defs = data.setdefault("definition_attributes", {})
+    for key in ("instance_attributes", "definition_attributes"):
+        if not isinstance(data.get(key), dict):
+            data[key] = {}
+    inst, defs = data["instance_attributes"], data["definition_attributes"]
     for k, v in changes.items():
         if v is DELETE:
             inst.pop(k, None)
