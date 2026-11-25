@@ -194,3 +194,27 @@ def test_a_layout_already_saved_twice_heals_on_the_next_start(settings_file):
     finally:
         _close(again)
     assert window_state.repeated_docks(_saved_state()) == set()
+
+
+def test_corrupt_bytes_are_never_an_error():
+    import random
+    import struct
+    win, _docks = _plain_window(["a", "b", "c"])
+    good = bytes(win.saveState())
+    rng = random.Random(3)
+    nested = (struct.pack(">ii", 0xff, 0) + b"\xfd" + struct.pack(">i", 1)
+              + bytes(12)
+              + (b"\xfc\x01" + struct.pack(">i", 1) + b"\xfc" + bytes(16))
+              * 5000)
+    blobs = [b"", "not bytes", None, nested, b"\xff" * 64]
+    for _ in range(500):
+        data = bytearray(good[:rng.randrange(1, len(good) + 1)])
+        for _ in range(rng.randrange(0, 4)):
+            data[rng.randrange(len(data))] = rng.randrange(256)
+        blobs.append(bytes(data))
+    for blob in blobs:
+        window_state.without_repeated_docks(blob)
+        window_state.repeated_docks(blob)
+        window_state.with_toolbars_of(blob, good)
+        window_state.with_toolbars_of(good, blob)
+    win.close()
