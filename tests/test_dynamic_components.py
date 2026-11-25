@@ -710,3 +710,54 @@ def test_copies_of_a_part_with_parts_share_only_what_is_alike():
         again, _ev = A.redraw_group(new, {})
         assert again.mesh is new.mesh
         assert [s.mesh for s in again.children] == [s.mesh for s in new.children]
+
+
+# ---- A footprint of another rule ---------------------------------------------------
+
+@pytest.mark.parametrize("theirs_first", [False, True])
+def test_a_replaced_footprint_rule_keeps_the_holes(model, monkeypatch, theirs_first):
+    """An extension may replace ``openings.footprint``: the holes cut
+    before it was installed (or with it, once removed) stay."""
+    from core.history import MoveGroupCommand
+    core_rule = openings.footprint
+
+    def none(_group):
+        return None
+
+    def tall(group):
+        fp = core_rule(group)
+        return [p + V(0, 0, -.2) if p.z() < 1 else p for p in fp]
+    tall.__module__ = none.__module__ = "some_extension"
+    scene, history, win = model
+    holes = lambda: sum(len(f.hole_loops) for f in scene.mesh.faces)  # noqa: E731
+    if theirs_first:
+        monkeypatch.setattr(openings, "footprint", tall)
+        history.execute(MoveGroupCommand(win, V(.5, 0, 0)))
+        monkeypatch.setattr(openings, "footprint", core_rule)
+    else:
+        monkeypatch.setattr(openings, "footprint", none)
+    before = _state(scene.mesh)
+    assert holes() == 2
+    history.execute(InsertGroupCommand(_window(x=40, cut=False)))
+    assert _state(scene.mesh) == before
+    # Moved, it is cut again by the rule in use.
+    history.execute(MoveGroupCommand(win, V(.5, 0, 0)))
+    assert holes() == (2 if theirs_first else 0)
+
+
+def test_a_footprint_off_the_base_plane_is_followed_in_height(model, monkeypatch):
+    """A rule whose plane stands up: growing in height is a change too."""
+    scene, history, win = model
+    size = [1.0]
+
+    def upright(_group):
+        return [V(.5, 0, .5), V(1, 0, .5), V(1, 0, .5 + size[0]),
+                V(.5, 0, .5 + size[0])]
+    upright.__module__ = "some_extension"
+    monkeypatch.setattr(openings, "footprint", upright)
+    monkeypatch.setattr(openings, "_frame", lambda g: QMatrix4x4())
+    openings._SHAPES.clear()
+    one = openings._shape(win)
+    size[0] = 2.0
+    openings._SHAPES.clear()
+    assert openings._shape(win) != one
