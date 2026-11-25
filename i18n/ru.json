@@ -4484,5 +4484,22 @@
  "Export report CSV": "Экспорт отчёта в CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Вся модель, включая скрытые объекты. Площади — чистые (без проёмов) и в натуральную величину; объём — только для замкнутых объектов (—: здесь нет замкнутых).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Все слои, материалы и компоненты, а также сводка геометрии, объекты BIM и местоположение — в одном CSV",
- "Only the table on screen (the grouping chosen above)": "Только таблица на экране (группировка, выбранная выше)"
+ "Only the table on screen (the grouping chosen above)": "Только таблица на экране (группировка, выбранная выше)",
+ "Array": "Массив",
+ "Copies:": "Копии:",
+ "Repeat": "Повторить",
+ "Total:": "Всего:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Сколько копий в массиве, не считая оригинала — они заново расставляются от оригинала",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Повторить: каждая копия на шаг дальше (3x). Разделить: копии делят шаг между собой (/3)",
+ "The whole angle the copies share": "Весь угол, который делят копии",
+ "The angle from one copy to the next": "Угол от одной копии до следующей",
+ "The whole distance the copies share": "Всё расстояние, которое делят копии",
+ "The distance from one copy to the next": "Расстояние от одной копии до следующей",
+ "Full turn": "Полный оборот",
+ "Spreads the original and its copies evenly all the way round (360°)": "Равномерно расставляет оригинал и его копии по всему кругу (360°)",
+ "{n} in all": "Всего: {n}",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Копия готова: введите 3x + Enter для ещё 3 или /3, чтобы разделить расстояние.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Копия готова: введите 3x + Enter для ещё 3 или /3, чтобы разделить угол.",
+ "{n} in all, {m} removed": "Всего: {n}, удалено: {m}",
+ "Changing a field lays every copy out again, the removed ones too": "Изменение поля заново расставляет все копии, и удалённые тоже"
 }

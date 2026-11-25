@@ -4484,5 +4484,22 @@
  "Export report CSV": "导出报告 CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "整个模型,包括隐藏对象。面积为净面积(不含洞口),按实际尺寸;仅封闭对象有体积(—:此处无封闭对象)。",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "所有图层、材质和组件,以及几何概要、BIM 对象和位置,合在一个 CSV 中",
- "Only the table on screen (the grouping chosen above)": "仅屏幕上的表格(上方所选的分组)"
+ "Only the table on screen (the grouping chosen above)": "仅屏幕上的表格(上方所选的分组)",
+ "Array": "阵列",
+ "Copies:": "副本：",
+ "Repeat": "重复",
+ "Total:": "总计：",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "阵列的副本数，不含原件 — 会从原件重新排布",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "重复：每个副本再远一步 (3x)。分割：副本均分这一步 (/3)",
+ "The whole angle the copies share": "副本均分的整个角度",
+ "The angle from one copy to the next": "相邻副本之间的角度",
+ "The whole distance the copies share": "副本均分的整个距离",
+ "The distance from one copy to the next": "相邻副本之间的距离",
+ "Full turn": "整圈",
+ "Spreads the original and its copies evenly all the way round (360°)": "将原件和副本均匀分布在整圈 (360°) 上",
+ "{n} in all": "共 {n} 个",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "已复制：输入 3x + Enter 再加 3 个，或 /3 均分距离。",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "已复制：输入 3x + Enter 再加 3 个，或 /3 均分角度。",
+ "{n} in all, {m} removed": "共 {n} 个，已移除 {m} 个",
+ "Changing a field lays every copy out again, the removed ones too": "更改任一字段会重新排布所有副本，包括已移除的"
 }

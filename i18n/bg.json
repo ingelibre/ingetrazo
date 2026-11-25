@@ -4487,5 +4487,22 @@
  "Export report CSV": "Експорт на отчета в CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Целият модел, включително скритите обекти. Площите са нетни (без отвори) и в реален размер; обем само където обектът е затворен (—: тук няма затворено).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Всички слоеве, материали и компоненти, плюс обобщението на геометрията, BIM обектите и местоположението, в един CSV",
- "Only the table on screen (the grouping chosen above)": "Само таблицата на екрана (групирането, избрано горе)"
+ "Only the table on screen (the grouping chosen above)": "Само таблицата на екрана (групирането, избрано горе)",
+ "Array": "Масив",
+ "Copies:": "Копия:",
+ "Repeat": "Повтаряне",
+ "Total:": "Общо:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Колко копия има масивът, без оригинала — подреждат се наново от оригинала",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Повтаряне: всяко копие една стъпка по-нататък (3x). Разделяне: копията си поделят стъпката (/3)",
+ "The whole angle the copies share": "Целият ъгъл, който копията си поделят",
+ "The angle from one copy to the next": "Ъгълът от едно копие до следващото",
+ "The whole distance the copies share": "Цялото разстояние, което копията си поделят",
+ "The distance from one copy to the next": "Разстоянието от едно копие до следващото",
+ "Full turn": "Пълен оборот",
+ "Spreads the original and its copies evenly all the way round (360°)": "Разпределя оригинала и копията му равномерно по целия кръг (360°)",
+ "{n} in all": "Общо: {n}",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Копието е готово: въведете 3x + Enter за още 3 или /3, за да разделите разстоянието.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Копието е готово: въведете 3x + Enter за още 3 или /3, за да разделите ъгъла.",
+ "{n} in all, {m} removed": "Общо: {n}, премахнати: {m}",
+ "Changing a field lays every copy out again, the removed ones too": "Промяна на поле подрежда наново всички копия, и премахнатите"
 }

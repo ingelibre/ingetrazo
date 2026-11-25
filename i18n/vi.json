@@ -4511,5 +4511,22 @@
  "Export report CSV": "Xuất báo cáo CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Toàn bộ mô hình, kể cả đối tượng ẩn. Diện tích là diện tích thực (trừ lỗ) theo kích thước thật; thể tích chỉ có khi đối tượng kín (—: không có gì kín ở đây).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Tất cả lớp, vật liệu và thành phần, cùng tóm tắt hình học, đối tượng BIM và vị trí, trong một tệp CSV",
- "Only the table on screen (the grouping chosen above)": "Chỉ bảng trên màn hình (cách nhóm đã chọn ở trên)"
+ "Only the table on screen (the grouping chosen above)": "Chỉ bảng trên màn hình (cách nhóm đã chọn ở trên)",
+ "Array": "Mảng",
+ "Copies:": "Bản sao:",
+ "Repeat": "Lặp lại",
+ "Total:": "Tổng:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Số bản sao của mảng, không tính bản gốc — chúng được xếp lại từ bản gốc",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Lặp lại: mỗi bản sao xa thêm một bước (3x). Chia: các bản sao chia nhau bước (/3)",
+ "The whole angle the copies share": "Toàn bộ góc mà các bản sao chia nhau",
+ "The angle from one copy to the next": "Góc từ một bản sao đến bản kế tiếp",
+ "The whole distance the copies share": "Toàn bộ khoảng cách mà các bản sao chia nhau",
+ "The distance from one copy to the next": "Khoảng cách từ một bản sao đến bản kế tiếp",
+ "Full turn": "Trọn vòng",
+ "Spreads the original and its copies evenly all the way round (360°)": "Rải đều bản gốc và các bản sao khắp cả vòng (360°)",
+ "{n} in all": "Tổng cộng {n}",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Đã sao chép: gõ 3x + Enter để thêm 3, hoặc /3 để chia khoảng cách.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Đã sao chép: gõ 3x + Enter để thêm 3, hoặc /3 để chia góc.",
+ "{n} in all, {m} removed": "Tổng cộng {n}, đã bỏ {m}",
+ "Changing a field lays every copy out again, the removed ones too": "Đổi một ô sẽ xếp lại mọi bản sao, cả những bản đã bỏ"
 }

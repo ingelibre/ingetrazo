@@ -4484,5 +4484,22 @@
  "Export report CSV": "보고서 CSV 내보내기",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "숨겨진 객체를 포함한 모델 전체. 면적은 순면적(구멍 제외)이며 실제 크기, 부피는 닫힌 객체에만 표시(—: 닫힌 것 없음).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "모든 레이어, 재질, 컴포넌트와 함께 지오메트리 요약, BIM 객체, 위치를 하나의 CSV로",
- "Only the table on screen (the grouping chosen above)": "화면의 표만(위에서 선택한 그룹 기준)"
+ "Only the table on screen (the grouping chosen above)": "화면의 표만(위에서 선택한 그룹 기준)",
+ "Array": "배열",
+ "Copies:": "사본:",
+ "Repeat": "반복",
+ "Total:": "합계:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "배열의 사본 수, 원본은 제외 — 원본에서 다시 배치됩니다",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "반복: 사본마다 한 단계씩 더 멀리 (3x). 분할: 사본이 단계를 나눠 가집니다 (/3)",
+ "The whole angle the copies share": "사본이 나눠 갖는 전체 각도",
+ "The angle from one copy to the next": "한 사본에서 다음 사본까지의 각도",
+ "The whole distance the copies share": "사본이 나눠 갖는 전체 거리",
+ "The distance from one copy to the next": "한 사본에서 다음 사본까지의 거리",
+ "Full turn": "한 바퀴",
+ "Spreads the original and its copies evenly all the way round (360°)": "원본과 사본을 한 바퀴(360°)에 고르게 배치합니다",
+ "{n} in all": "모두 {n}개",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "복사됨: 3x + Enter로 3개 더, /3으로 거리를 나눕니다.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "복사됨: 3x + Enter로 3개 더, /3으로 각도를 나눕니다.",
+ "{n} in all, {m} removed": "모두 {n}개, {m}개 제거됨",
+ "Changing a field lays every copy out again, the removed ones too": "항목을 바꾸면 제거한 것까지 모든 사본을 다시 배치합니다"
 }

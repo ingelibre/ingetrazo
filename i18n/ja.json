@@ -4484,5 +4484,22 @@
  "Export report CSV": "レポートを CSV で書き出し",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "非表示のオブジェクトも含めたモデル全体。面積は正味(穴を除く)で実寸、体積は閉じたオブジェクトのみ(—: ここに閉じたものなし)。",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "すべてのレイヤー、マテリアル、コンポーネントに加え、ジオメトリの概要、BIM オブジェクト、位置情報を 1 つの CSV に",
- "Only the table on screen (the grouping chosen above)": "画面の表のみ(上で選んだグループ化)"
+ "Only the table on screen (the grouping chosen above)": "画面の表のみ(上で選んだグループ化)",
+ "Array": "配列",
+ "Copies:": "コピー数：",
+ "Repeat": "繰り返し",
+ "Total:": "合計：",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "配列のコピー数（元は含まない）— 元からもう一度並べ直します",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "繰り返し：コピーごとに一歩ずつ先へ (3x)。等分：コピーで一歩を分け合います (/3)",
+ "The whole angle the copies share": "コピーで分け合う角度の全体",
+ "The angle from one copy to the next": "コピーから次のコピーまでの角度",
+ "The whole distance the copies share": "コピーで分け合う距離の全体",
+ "The distance from one copy to the next": "コピーから次のコピーまでの距離",
+ "Full turn": "一周",
+ "Spreads the original and its copies evenly all the way round (360°)": "元とコピーを一周 (360°) に均等に並べます",
+ "{n} in all": "全部で {n}",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "コピーしました：3x + Enter でさらに 3 つ、/3 で距離を等分します。",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "コピーしました：3x + Enter でさらに 3 つ、/3 で角度を等分します。",
+ "{n} in all, {m} removed": "全部で {n}、{m} 個削除",
+ "Changing a field lays every copy out again, the removed ones too": "欄を変えると、削除したものも含めてすべてのコピーを並べ直します"
 }

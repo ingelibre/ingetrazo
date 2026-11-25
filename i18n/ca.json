@@ -4486,5 +4486,22 @@
  "Export report CSV": "Exporta l'informe CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Tot el model, inclosos els objectes ocults. Les àrees són netes (sense forats) i a mida real; volum només on un objecte és tancat (—: res tancat aquí).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Totes les capes, materials i components, més el resum de geometria, els objectes BIM i la ubicació, en un sol CSV",
- "Only the table on screen (the grouping chosen above)": "Només la taula en pantalla (l'agrupació triada a dalt)"
+ "Only the table on screen (the grouping chosen above)": "Només la taula en pantalla (l'agrupació triada a dalt)",
+ "Array": "Matriu",
+ "Copies:": "Còpies:",
+ "Repeat": "Repeteix",
+ "Total:": "Total:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Quantes còpies té la matriu, sense comptar l'original — es tornen a col·locar a partir de l'original",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Repeteix: cada còpia un pas més enllà (3x). Divideix: les còpies es reparteixen el pas (/3)",
+ "The whole angle the copies share": "L'angle sencer que es reparteixen les còpies",
+ "The angle from one copy to the next": "L'angle d'una còpia a la següent",
+ "The whole distance the copies share": "La distància sencera que es reparteixen les còpies",
+ "The distance from one copy to the next": "La distància d'una còpia a la següent",
+ "Full turn": "Volta completa",
+ "Spreads the original and its copies evenly all the way round (360°)": "Reparteix l'original i les seves còpies per igual en tota la volta (360°)",
+ "{n} in all": "{n} en total",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Còpia feta: escriu 3x + Retorn per a 3 més, o /3 per dividir la distància.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Còpia feta: escriu 3x + Retorn per a 3 més, o /3 per dividir l'angle.",
+ "{n} in all, {m} removed": "{n} en total, {m} tretes",
+ "Changing a field lays every copy out again, the removed ones too": "En canviar un camp es tornen a col·locar totes les còpies, també les tretes"
 }

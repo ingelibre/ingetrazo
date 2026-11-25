@@ -4492,5 +4492,22 @@
  "Export report CSV": "Експорт звіту в CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Уся модель, включно з прихованими об'єктами. Площі — чисті (без отворів) і в натуральну величину; об'єм — лише для замкнених об'єктів (—: тут немає замкненого).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Усі шари, матеріали й компоненти, а також зведення геометрії, об'єкти BIM і розташування — в одному CSV",
- "Only the table on screen (the grouping chosen above)": "Лише таблиця на екрані (групування, вибране вгорі)"
+ "Only the table on screen (the grouping chosen above)": "Лише таблиця на екрані (групування, вибране вгорі)",
+ "Array": "Масив",
+ "Copies:": "Копії:",
+ "Repeat": "Повторити",
+ "Total:": "Усього:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Скільки копій у масиві, не рахуючи оригіналу — їх наново розставляють від оригіналу",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Повторити: кожна копія на крок далі (3x). Розділити: копії ділять крок між собою (/3)",
+ "The whole angle the copies share": "Увесь кут, який ділять копії",
+ "The angle from one copy to the next": "Кут від однієї копії до наступної",
+ "The whole distance the copies share": "Уся відстань, яку ділять копії",
+ "The distance from one copy to the next": "Відстань від однієї копії до наступної",
+ "Full turn": "Повний оберт",
+ "Spreads the original and its copies evenly all the way round (360°)": "Рівномірно розставляє оригінал і його копії по всьому колу (360°)",
+ "{n} in all": "Усього: {n}",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Копію зроблено: введіть 3x + Enter для ще 3 або /3, щоб розділити відстань.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Копію зроблено: введіть 3x + Enter для ще 3 або /3, щоб розділити кут.",
+ "{n} in all, {m} removed": "Усього: {n}, вилучено: {m}",
+ "Changing a field lays every copy out again, the removed ones too": "Зміна поля наново розставляє всі копії, і вилучені теж"
 }

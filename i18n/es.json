@@ -4483,5 +4483,22 @@
  "Export report CSV": "Exportar informe CSV",
  "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Todo el modelo, incluidos los objetos ocultos. Las áreas son netas (sin huecos) y a tamaño real; volumen solo donde un objeto está cerrado (—: nada cerrado aquí).",
  "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Todas las capas, materiales y componentes, más el resumen de geometría, los objetos BIM y la ubicación, en un solo CSV",
- "Only the table on screen (the grouping chosen above)": "Solo la tabla en pantalla (la agrupación elegida arriba)"
+ "Only the table on screen (the grouping chosen above)": "Solo la tabla en pantalla (la agrupación elegida arriba)",
+ "Array": "Matriz",
+ "Copies:": "Copias:",
+ "Repeat": "Repetir",
+ "Total:": "Total:",
+ "How many copies the array has, the original not counted — they are laid out again from the original": "Cuántas copias tiene la matriz, sin contar el original — se colocan de nuevo a partir del original",
+ "Repeat: every copy one step further (3x). Divide: the copies share the step out (/3)": "Repetir: cada copia un paso más allá (3x). Dividir: las copias se reparten el paso (/3)",
+ "The whole angle the copies share": "El ángulo entero que se reparten las copias",
+ "The angle from one copy to the next": "El ángulo de una copia a la siguiente",
+ "The whole distance the copies share": "La distancia entera que se reparten las copias",
+ "The distance from one copy to the next": "La distancia de una copia a la siguiente",
+ "Full turn": "Vuelta completa",
+ "Spreads the original and its copies evenly all the way round (360°)": "Reparte el original y sus copias por igual en toda la vuelta (360°)",
+ "{n} in all": "{n} en total",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.": "Copia hecha: escribe 3x + Intro para 3 más, o /3 para dividir la distancia.",
+ "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.": "Copia hecha: escribe 3x + Intro para 3 más, o /3 para dividir el ángulo.",
+ "{n} in all, {m} removed": "{n} en total, {m} quitadas",
+ "Changing a field lays every copy out again, the removed ones too": "Al cambiar un campo se vuelven a colocar todas las copias, también las quitadas"
 }
