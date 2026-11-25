@@ -4477,5 +4477,9 @@
  "Instance:": "Instância:",
  "Definition:": "Definição:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "O nome que todas as cópias deste componente compartilham — Enter o renomeia em todas; uma cópia com nome próprio mantém o seu",
- "The name of this copy alone — Enter keeps it": "O nome só desta cópia — Enter confirma"
+ "The name of this copy alone — Enter keeps it": "O nome só desta cópia — Enter confirma",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Salva o modelo como Universal Scene Description, com seus grupos, componentes e materiais, para o Blender, motores de renderização e programas de visualização.",
+ "USD package, one file (*.usdz)": "Pacote USD, um só arquivo (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "USD em texto, imagens em uma pasta (*.usda)"
 }

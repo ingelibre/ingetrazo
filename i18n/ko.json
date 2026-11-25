@@ -4471,5 +4471,9 @@
  "Instance:": "인스턴스:",
  "Definition:": "정의:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "이 구성요소의 모든 복사본이 공유하는 이름 — Enter로 모두의 이름을 바꿉니다. 자체 이름이 있는 복사본은 그 이름을 유지합니다",
- "The name of this copy alone — Enter keeps it": "이 복사본만의 이름 — Enter로 저장"
+ "The name of this copy alone — Enter keeps it": "이 복사본만의 이름 — Enter로 저장",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "모델을 그룹, 컴포넌트, 재질과 함께 Universal Scene Description으로 저장합니다. Blender, 렌더러, 시각화 프로그램용입니다.",
+ "USD package, one file (*.usdz)": "USD 패키지, 파일 하나 (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "텍스트 USD, 이미지는 폴더에 (*.usda)"
 }

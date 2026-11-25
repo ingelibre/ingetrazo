@@ -4474,5 +4474,9 @@
  "Instance:": "ອິນສະແຕນ:",
  "Definition:": "ນິຍາມ:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "ຊື່ທີ່ທຸກສຳເນົາຂອງອົງປະກອບນີ້ໃຊ້ຮ່ວມກັນ — Enter ປ່ຽນຊື່ໃຫ້ທັງໝົດ; ສຳເນົາທີ່ມີຊື່ຂອງຕົນເອງຈະຮັກສາຊື່ໄວ້",
- "The name of this copy alone — Enter keeps it": "ຊື່ຂອງສຳເນົານີ້ພຽງອັນດຽວ — Enter ເພື່ອເກັບໄວ້"
+ "The name of this copy alone — Enter keeps it": "ຊື່ຂອງສຳເນົານີ້ພຽງອັນດຽວ — Enter ເພື່ອເກັບໄວ້",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "ບັນທຶກແບບຈຳລອງເປັນ Universal Scene Description ພ້ອມກຸ່ມ, ອົງປະກອບ ແລະ ວັດສະດຸ ສຳລັບ Blender, ໂປຣແກຣມເຣັນເດີ ແລະ ໂປຣແກຣມສະແດງພາບ.",
+ "USD package, one file (*.usdz)": "ແພັກເກດ USD, ໄຟລ໌ດຽວ (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "USD ແບບຂໍ້ຄວາມ, ຮູບພາບຢູ່ໃນໂຟນເດີ (*.usda)"
 }

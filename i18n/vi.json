@@ -4498,5 +4498,9 @@
  "Instance:": "Thể hiện:",
  "Definition:": "Định nghĩa:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Tên mà mọi bản sao của thành phần này dùng chung — Enter đổi tên cho tất cả; bản sao có tên riêng giữ nguyên tên của nó",
- "The name of this copy alone — Enter keeps it": "Tên của riêng bản sao này — Enter để giữ"
+ "The name of this copy alone — Enter keeps it": "Tên của riêng bản sao này — Enter để giữ",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Lưu mô hình dưới dạng Universal Scene Description, cùng các nhóm, thành phần và vật liệu, cho Blender, trình kết xuất và chương trình trực quan hóa.",
+ "USD package, one file (*.usdz)": "Gói USD, một tệp (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "USD dạng văn bản, ảnh trong một thư mục (*.usda)"
 }

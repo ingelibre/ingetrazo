@@ -4470,5 +4470,9 @@
  "Right-click to edit, colour, duplicate or delete it": "Düzenlemek, renklendirmek, çoğaltmak veya silmek için sağ tıklayın",
  "Weld Edges": "Kenarları kaynakla",
  "No connected edges to weld.": "Kaynaklanacak bağlı kenar yok.",
- "{n} curves welded": "{n} eğri kaynaklandı"
+ "{n} curves welded": "{n} eğri kaynaklandı",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Modeli grupları, bileşenleri ve malzemeleriyle Universal Scene Description olarak kaydeder; Blender, işleyiciler ve görselleştirme programları için.",
+ "USD package, one file (*.usdz)": "USD paketi, tek dosya (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "Metin USD, resimler bir klasörde (*.usda)"
 }

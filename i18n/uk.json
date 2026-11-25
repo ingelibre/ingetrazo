@@ -4479,5 +4479,9 @@
  "Instance:": "Екземпляр:",
  "Definition:": "Визначення:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Ім'я, спільне для всіх копій цього компонента — Enter перейменовує їх усі; копія з власним ім'ям зберігає його",
- "The name of this copy alone — Enter keeps it": "Ім'я лише цієї копії — Enter зберігає його"
+ "The name of this copy alone — Enter keeps it": "Ім'я лише цієї копії — Enter зберігає його",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Зберігає модель у форматі Universal Scene Description, з групами, компонентами й матеріалами, для Blender, рендерерів і програм візуалізації.",
+ "USD package, one file (*.usdz)": "Пакет USD, один файл (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "Текстовий USD, зображення в теці (*.usda)"
 }

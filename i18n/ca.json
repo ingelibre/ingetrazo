@@ -4473,5 +4473,9 @@
  "Instance:": "Instància:",
  "Definition:": "Definició:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "El nom que comparteixen totes les còpies d'aquest component; Enter el canvia a totes, i una còpia amb nom propi conserva el seu",
- "The name of this copy alone — Enter keeps it": "El nom només d'aquesta còpia; Enter el desa"
+ "The name of this copy alone — Enter keeps it": "El nom només d'aquesta còpia; Enter el desa",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Desa el model com a Universal Scene Description, amb els seus grups, components i materials, per a Blender, motors de render i programes de visualització.",
+ "USD package, one file (*.usdz)": "Paquet USD, un sol fitxer (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "USD de text, imatges en una carpeta (*.usda)"
 }

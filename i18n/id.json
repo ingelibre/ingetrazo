@@ -4474,5 +4474,9 @@
  "Instance:": "Instans:",
  "Definition:": "Definisi:",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "Nama yang dipakai bersama semua salinan komponen ini — Enter mengganti namanya untuk semuanya; salinan yang punya nama sendiri tetap memakainya",
- "The name of this copy alone — Enter keeps it": "Nama salinan ini saja — Enter menyimpannya"
+ "The name of this copy alone — Enter keeps it": "Nama salinan ini saja — Enter menyimpannya",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Simpan model sebagai Universal Scene Description, dengan grup, komponen, dan materialnya, untuk Blender, perender, dan program visualisasi.",
+ "USD package, one file (*.usdz)": "Paket USD, satu berkas (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "USD teks, gambar dalam folder (*.usda)"
 }

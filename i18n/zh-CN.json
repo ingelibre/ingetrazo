@@ -4471,5 +4471,9 @@
  "Instance:": "实例：",
  "Definition:": "定义：",
  "The name every copy of this component shares — Enter renames it for all of them; a copy named on its own keeps its name": "此组件所有副本共用的名称 — 按 Enter 为全部重命名；有自己名称的副本保留其名称",
- "The name of this copy alone — Enter keeps it": "仅此副本的名称 — 按 Enter 保存"
+ "The name of this copy alone — Enter keeps it": "仅此副本的名称 — 按 Enter 保存",
+ "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
+ "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "将模型保存为 Universal Scene Description，保留其组、组件和材质，用于 Blender、渲染器和可视化软件。",
+ "USD package, one file (*.usdz)": "USD 包，单个文件 (*.usdz)",
+ "USD text, pictures in a folder (*.usda)": "文本 USD，图片放在文件夹中 (*.usda)"
 }
