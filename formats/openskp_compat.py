@@ -260,7 +260,12 @@ def resolve_face_layers(model) -> int:
     table = getattr(_parse_tables, "layers", None) or {}
     changed = 0
 
-    for defn in (getattr(model, "definitions", None) or {}).values():
+    # The root is not among the definitions: its loose geometry kept raw ids.
+    defns = list((getattr(model, "definitions", None) or {}).values())
+    root = getattr(model, "root", None)
+    if root is not None and not any(d is root for d in defns):
+        defns.append(root)
+    for defn in defns:
         for collection in (
             getattr(defn, "faces", None) or {},
             getattr(defn, "edges", None) or {},

@@ -2063,7 +2063,6 @@ def _parse_raw(openskp, openskp_compat, path):
     enabled = gc.isenabled()
     gc.disable()
     try:
-        openskp_compat._keep_layer_table()
         model = openskp.SkpFile.open(str(path)).parse()
         openskp_compat.resolve_face_layers(model)   # tag ids → names (#700)
         openskp_compat.resolve_vff_annotations(model)   # dims/texts (#1226)
