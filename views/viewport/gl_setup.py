@@ -738,7 +738,7 @@ class GLSetupMixin:
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
                 "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
-                "_cloud_program", "_cloud_gpu")
+                "_cloud_program", "_cloud_gpu", "_cloud_failed")
 
     def _forget_context_objects(self) -> None:
         """Forget every lazily made GL object (see ``_LAZY_GL``) and the

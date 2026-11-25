@@ -551,7 +551,7 @@ def unpack_clouds(meta, read_blob) -> list:
 
     A damaged block is left out, never a reason to refuse the document."""
     clouds = []
-    for entry in meta or ():
+    for entry in meta if isinstance(meta, list) else ():
         try:
             raw = read_blob(entry.get("data", ""))
             if not raw:
@@ -561,17 +561,32 @@ def unpack_clouds(meta, read_blob) -> list:
                 colors = data["colors"] if "colors" in data else None
                 intensity = (data["intensity"] if "intensity" in data
                              else None)
-            if positions.ndim != 2 or positions.shape[1] != 3:
+            if (positions.ndim != 2 or positions.shape[1] != 3
+                    or not np.isfinite(positions).all()):
+                continue
+            # Colours or intensities that do not match the points are left
+            # out; the points themselves are still good.
+            n = len(positions)
+            if colors is not None and colors.shape != (n, 3):
+                colors = None
+            if intensity is not None and (
+                    intensity.shape != (n,)
+                    or not np.isfinite(intensity).all()):
+                intensity = None
+            offset = entry.get("offset")
+            if offset is not None and not (
+                    len(offset) == 3 and np.isfinite(offset).all()):
                 continue
             cloud = PointCloud(positions, colors, intensity,
                                name=str(entry.get("name", "")),
                                source=entry.get("source"),
-                               offset=entry.get("offset"),
+                               offset=offset,
                                total_points=entry.get("total_points"))
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
             continue
         cloud.visible = bool(entry.get("visible", True))
-        cloud.layer = entry.get("layer")
+        layer = entry.get("layer")
+        cloud.layer = layer if isinstance(layer, str) else None
         mode = entry.get("color_mode")
         if mode in COLOR_MODES:
             cloud.color_mode = mode

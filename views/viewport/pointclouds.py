@@ -9,6 +9,8 @@ cut applies, so slicing a scanned building at 1 m shows its floor plan.
 """
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtGui import QVector3D
 from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLShader,
                               QOpenGLShaderProgram, QOpenGLVertexArrayObject)
@@ -28,6 +30,7 @@ class PointCloudMixin:
 
     _cloud_program = None
     _cloud_gpu = None
+    _cloud_failed = None
 
     def _visible_point_clouds(self) -> list:
         scene = self.scene
@@ -105,6 +108,28 @@ class PointCloudMixin:
         entry["count"] = n
         return entry
 
+    def _drawable_cloud_entry(self, cloud):
+        """:meth:`_cloud_entry`, or ``None`` for a cloud that could not be
+        uploaded: reported once and left out of the frames that follow."""
+        failed = self._cloud_failed
+        if failed is None:
+            failed = self._cloud_failed = {}
+        key = (cloud.revision, cloud.color_mode)
+        if failed.get(id(cloud)) == (cloud, key):
+            return None
+        try:
+            entry = self._cloud_entry(cloud)
+        except Exception:  # noqa: BLE001 — a frame must never raise
+            logging.getLogger(__name__).exception(
+                "Point cloud «%s» could not be drawn", cloud.name)
+            failed[id(cloud)] = (cloud, key)
+            half = (self._cloud_gpu or {}).pop(id(cloud), None)
+            if half is not None:
+                self._destroy_cloud_entry(half)
+            return None
+        failed.pop(id(cloud), None)
+        return entry
+
     @staticmethod
     def _destroy_cloud_entry(entry) -> None:
         try:
@@ -116,9 +141,13 @@ class PointCloudMixin:
     def _sweep_cloud_gpu(self, keep) -> None:
         """Free the buffers of clouds no longer drawn (removed, undone, or
         the previous document's)."""
+        alive = {id(c): c for c in keep}
+        failed = self._cloud_failed or {}
+        for key in list(failed):
+            if alive.get(key) is not failed[key][0]:
+                del failed[key]
         if not self._cloud_gpu:
             return
-        alive = {id(c): c for c in keep}
         for key in list(self._cloud_gpu):
             entry = self._cloud_gpu[key]
             if alive.get(key) is not entry["cloud"]:
@@ -144,7 +173,9 @@ class PointCloudMixin:
             gl.glEnable(GL_CLIP_DISTANCE0 + i)
         try:
             for cloud in clouds:
-                entry = self._cloud_entry(cloud)
+                entry = self._drawable_cloud_entry(cloud)
+                if entry is None:
+                    continue
                 prog.bind()
                 prog.setUniformValue(locs["mvp"], mvp)
                 for i, v in enumerate(vecs):
