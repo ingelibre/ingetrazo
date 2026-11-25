@@ -4511,5 +4511,14 @@
  "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
  "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "يحفظ النموذج بصيغة Universal Scene Description، مع مجموعاته ومكوّناته وموادّه، لبرنامج Blender ومحركات التصيير وبرامج التصوير المرئي.",
  "USD package, one file (*.usdz)": "حزمة USD، ملف واحد (*.usdz)",
- "USD text, pictures in a folder (*.usda)": "USD نصّي، الصور في مجلد (*.usda)"
+ "USD text, pictures in a folder (*.usda)": "USD نصّي، الصور في مجلد (*.usda)",
+ "Group by:": "تجميع حسب:",
+ "Instances": "النسخ",
+ "Report": "تقرير",
+ "(hidden)": "(مخفية)",
+ "(no material)": "(بلا مادة)",
+ "Export report CSV": "تصدير التقرير CSV",
+ "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "النموذج كله، بما فيه الكائنات المخفية. المساحات صافية (دون الفتحات) وبالحجم الحقيقي؛ الحجم فقط حيث يكون الكائن مغلقًا (—: لا شيء مغلق هنا).",
+ "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "كل الطبقات والمواد والمكوّنات، ومعها ملخص الهندسة وكائنات BIM والموقع، في ملف CSV واحد",
+ "Only the table on screen (the grouping chosen above)": "الجدول المعروض فقط (التجميع المختار في الأعلى)"
 }

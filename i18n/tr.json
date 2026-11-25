@@ -4474,5 +4474,14 @@
  "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
  "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Modeli grupları, bileşenleri ve malzemeleriyle Universal Scene Description olarak kaydeder; Blender, işleyiciler ve görselleştirme programları için.",
  "USD package, one file (*.usdz)": "USD paketi, tek dosya (*.usdz)",
- "USD text, pictures in a folder (*.usda)": "Metin USD, resimler bir klasörde (*.usda)"
+ "USD text, pictures in a folder (*.usda)": "Metin USD, resimler bir klasörde (*.usda)",
+ "Group by:": "Grupla:",
+ "Instances": "Örnekler",
+ "Report": "Rapor",
+ "(hidden)": "(gizli)",
+ "(no material)": "(malzemesiz)",
+ "Export report CSV": "Raporu CSV olarak dışa aktar",
+ "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Gizli nesneler dahil tüm model. Alanlar nettir (boşluklar hariç) ve gerçek boyuttadır; hacim yalnızca nesnenin kapalı olduğu yerde (—: burada kapalı bir şey yok).",
+ "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Tüm katmanlar, malzemeler ve bileşenler, ayrıca geometri özeti, BIM nesneleri ve konum, tek bir CSV'de",
+ "Only the table on screen (the grouping chosen above)": "Yalnızca ekrandaki tablo (yukarıda seçilen gruplama)"
 }

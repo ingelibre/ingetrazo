@@ -4478,5 +4478,14 @@
  "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
  "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Simpan model sebagai Universal Scene Description, dengan grup, komponen, dan materialnya, untuk Blender, perender, dan program visualisasi.",
  "USD package, one file (*.usdz)": "Paket USD, satu berkas (*.usdz)",
- "USD text, pictures in a folder (*.usda)": "USD teks, gambar dalam folder (*.usda)"
+ "USD text, pictures in a folder (*.usda)": "USD teks, gambar dalam folder (*.usda)",
+ "Group by:": "Kelompokkan menurut:",
+ "Instances": "Instans",
+ "Report": "Laporan",
+ "(hidden)": "(tersembunyi)",
+ "(no material)": "(tanpa material)",
+ "Export report CSV": "Ekspor laporan CSV",
+ "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Seluruh model, termasuk objek tersembunyi. Luas adalah bersih (tanpa lubang) dan berukuran nyata; volume hanya jika objek tertutup (—: tidak ada yang tertutup di sini).",
+ "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Semua layer, material, dan komponen, ditambah ringkasan geometri, objek BIM, dan lokasi, dalam satu CSV",
+ "Only the table on screen (the grouping chosen above)": "Hanya tabel di layar (pengelompokan yang dipilih di atas)"
 }

@@ -4477,5 +4477,14 @@
  "USD (.usdz / .usda)…": "USD (.usdz / .usda)…",
  "Save the model as Universal Scene Description, with its groups, components and materials, for Blender, renderers and visualisation programs.": "Desa el model com a Universal Scene Description, amb els seus grups, components i materials, per a Blender, motors de render i programes de visualització.",
  "USD package, one file (*.usdz)": "Paquet USD, un sol fitxer (*.usdz)",
- "USD text, pictures in a folder (*.usda)": "USD de text, imatges en una carpeta (*.usda)"
+ "USD text, pictures in a folder (*.usda)": "USD de text, imatges en una carpeta (*.usda)",
+ "Group by:": "Agrupa per:",
+ "Instances": "Instàncies",
+ "Report": "Informe",
+ "(hidden)": "(oculta)",
+ "(no material)": "(sense material)",
+ "Export report CSV": "Exporta l'informe CSV",
+ "The whole model, hidden objects included. Areas are net (holes left out) and in world size; volume only where an object is closed (—: nothing closed here).": "Tot el model, inclosos els objectes ocults. Les àrees són netes (sense forats) i a mida real; volum només on un objecte és tancat (—: res tancat aquí).",
+ "Every layer, material and component, plus the geometry summary, the BIM objects and the location, in one CSV": "Totes les capes, materials i components, més el resum de geometria, els objectes BIM i la ubicació, en un sol CSV",
+ "Only the table on screen (the grouping chosen above)": "Només la taula en pantalla (l'agrupació triada a dalt)"
 }
