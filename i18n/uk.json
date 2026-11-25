@@ -4458,5 +4458,10 @@
  "The PLY points have no x, y, z.": "Точки PLY не мають x, y, z.",
  "A row could not be read: {error}": "Не вдалося прочитати рядок: {error}",
  "Unknown PLY format «{fmt}».": "Невідомий формат PLY «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Така структура PLY не підтримується: збережіть у ньому лише точки (x, y, z і колір)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Така структура PLY не підтримується: збережіть у ньому лише точки (x, y, z і колір).",
+ "Automatic (follows the theme)": "Автоматично (за темою)",
+ "Icon line colour:": "Колір ліній піктограм:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Колір ліній піктограм на панелях інструментів, у меню та панелях. «Автоматично» — сірий колір теми: світлий у темних темах і темний у світлих. Застосовується одразу.",
+ "Icon size": "Розмір піктограм",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Застосовує зміни, не закриваючи налаштування, щоб спробувати кілька варіантів поспіль."
 }

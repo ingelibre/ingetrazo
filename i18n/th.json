@@ -4453,5 +4453,10 @@
  "The PLY points have no x, y, z.": "จุดใน PLY ไม่มี x, y, z",
  "A row could not be read: {error}": "อ่านแถวไม่ได้: {error}",
  "Unknown PLY format «{fmt}».": "ไม่รู้จักรูปแบบ PLY «{fmt}»",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "ไม่รองรับโครงสร้าง PLY นี้: ให้บันทึกเฉพาะจุด (x, y, z และสี)"
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "ไม่รองรับโครงสร้าง PLY นี้: ให้บันทึกเฉพาะจุด (x, y, z และสี)",
+ "Automatic (follows the theme)": "อัตโนมัติ (ตามธีม)",
+ "Icon line colour:": "สีเส้นของไอคอน:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "สีของเส้นไอคอนในแถบเครื่องมือ เมนู และแผง «อัตโนมัติ» ใช้สีเทาของธีม: สว่างในธีมมืดและเข้มในธีมสว่าง มีผลทันที",
+ "Icon size": "ขนาดไอคอน",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "นำการเปลี่ยนแปลงไปใช้โดยไม่ปิดการกำหนดลักษณะ เพื่อลองหลายตัวเลือกทีละอย่าง"
 }

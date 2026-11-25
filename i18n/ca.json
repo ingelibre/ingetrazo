@@ -4452,5 +4452,10 @@
  "The PLY points have no x, y, z.": "Els punts del PLY no tenen x, y, z.",
  "A row could not be read: {error}": "No s'ha pogut llegir una fila: {error}",
  "Unknown PLY format «{fmt}».": "Format PLY desconegut «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Aquesta estructura de PLY no s'admet: desa'l només amb els punts (x, y, z i color)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Aquesta estructura de PLY no s'admet: desa'l només amb els punts (x, y, z i color).",
+ "Automatic (follows the theme)": "Automàtic (segons el tema)",
+ "Icon line colour:": "Color del traç de les icones:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Color de les línies de les icones de les barres, els menús i els panells. «Automàtic» fa servir el gris del tema: clar als temes foscos i fosc als clars. S'aplica a l'instant.",
+ "Icon size": "Mida de les icones",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica els canvis sense tancar Preferències, per provar diverses opcions una rere l'altra."
 }

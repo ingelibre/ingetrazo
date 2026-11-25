@@ -4486,5 +4486,10 @@
  "The PLY points have no x, y, z.": "نقاط PLY لا تحتوي على x و y و z.",
  "A row could not be read: {error}": "تعذّرت قراءة صف: {error}",
  "Unknown PLY format «{fmt}».": "صيغة PLY غير معروفة «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "بنية PLY هذه غير مدعومة: احفظه بالنقاط فقط (x و y و z واللون)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "بنية PLY هذه غير مدعومة: احفظه بالنقاط فقط (x و y و z واللون).",
+ "Automatic (follows the theme)": "تلقائي (حسب السمة)",
+ "Icon line colour:": "لون خطوط الأيقونات:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "لون خطوط الأيقونات في أشرطة الأدوات والقوائم واللوحات. «تلقائي» يستخدم رمادي السمة: فاتح في السمات الداكنة وداكن في الفاتحة. يُطبَّق فورًا.",
+ "Icon size": "حجم الأيقونات",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "يطبّق التغييرات مع إبقاء التفضيلات مفتوحة، لتجربة عدة خيارات واحدًا تلو الآخر."
 }

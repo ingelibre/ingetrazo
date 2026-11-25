@@ -4449,5 +4449,10 @@
  "The PLY points have no x, y, z.": "PLY noktalarında x, y, z yok.",
  "A row could not be read: {error}": "Bir satır okunamadı: {error}",
  "Unknown PLY format «{fmt}».": "Bilinmeyen PLY biçimi «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Bu PLY düzeni desteklenmiyor: yalnızca noktalarla (x, y, z ve renk) kaydedin."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Bu PLY düzeni desteklenmiyor: yalnızca noktalarla (x, y, z ve renk) kaydedin.",
+ "Automatic (follows the theme)": "Otomatik (temaya uyar)",
+ "Icon line colour:": "Simge çizgi rengi:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Araç çubuklarındaki, menülerdeki ve panellerdeki simgelerin çizgi rengi. «Otomatik» temanın grisini kullanır: koyu temalarda açık, açık temalarda koyu. Hemen uygulanır.",
+ "Icon size": "Simge boyutu",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Tercihler'i kapatmadan değişiklikleri uygular; böylece birkaç seçeneği art arda deneyebilirsiniz."
 }

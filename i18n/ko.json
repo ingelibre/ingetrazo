@@ -4450,5 +4450,10 @@
  "The PLY points have no x, y, z.": "PLY 점에 x, y, z가 없습니다.",
  "A row could not be read: {error}": "행을 읽을 수 없습니다: {error}",
  "Unknown PLY format «{fmt}».": "알 수 없는 PLY 형식 «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "이 PLY 구조는 지원되지 않습니다: 점만(x, y, z와 색상) 저장하세요."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "이 PLY 구조는 지원되지 않습니다: 점만(x, y, z와 색상) 저장하세요.",
+ "Automatic (follows the theme)": "자동(테마에 따름)",
+ "Icon line colour:": "아이콘 선 색상:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "도구 모음, 메뉴, 패널 아이콘의 선 색상입니다. '자동'은 테마의 회색을 사용합니다(어두운 테마에서는 밝게, 밝은 테마에서는 어둡게). 즉시 적용됩니다.",
+ "Icon size": "아이콘 크기",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "환경설정을 닫지 않고 변경 사항을 적용하여 여러 옵션을 차례로 시험해 볼 수 있습니다."
 }

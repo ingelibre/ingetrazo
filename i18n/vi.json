@@ -4477,5 +4477,10 @@
  "The PLY points have no x, y, z.": "Các điểm PLY không có x, y, z.",
  "A row could not be read: {error}": "Không đọc được một dòng: {error}",
  "Unknown PLY format «{fmt}».": "Định dạng PLY không rõ «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Không hỗ trợ cấu trúc PLY này: hãy lưu nó chỉ với các điểm (x, y, z và màu)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Không hỗ trợ cấu trúc PLY này: hãy lưu nó chỉ với các điểm (x, y, z và màu).",
+ "Automatic (follows the theme)": "Tự động (theo chủ đề)",
+ "Icon line colour:": "Màu nét biểu tượng:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Màu các nét của biểu tượng trên thanh công cụ, menu và bảng. «Tự động» dùng màu xám của chủ đề: sáng trên chủ đề tối và tối trên chủ đề sáng. Áp dụng ngay.",
+ "Icon size": "Kích thước biểu tượng",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Áp dụng thay đổi mà không đóng Tùy chọn, để thử lần lượt nhiều tùy chọn."
 }

@@ -4453,5 +4453,10 @@
  "The PLY points have no x, y, z.": "PLY 的點沒有 x、y、z。",
  "A row could not be read: {error}": "無法讀取一列：{error}",
  "Unknown PLY format «{fmt}».": "未知的 PLY 格式 «{fmt}»。",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "不支援這種 PLY 結構：請只儲存點（x、y、z 與色彩）。"
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "不支援這種 PLY 結構：請只儲存點（x、y、z 與色彩）。",
+ "Automatic (follows the theme)": "自動（跟隨主題）",
+ "Icon line colour:": "圖示線條顏色：",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "工具列、選單和面板中圖示線條的顏色。「自動」使用主題的灰色：深色主題中為淺色，淺色主題中為深色。立即生效。",
+ "Icon size": "圖示大小",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "套用變更並保持偏好設定開啟，以便逐一嘗試多個選項。"
 }

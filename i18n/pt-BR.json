@@ -4456,5 +4456,10 @@
  "The PLY points have no x, y, z.": "Os pontos do PLY não têm x, y, z.",
  "A row could not be read: {error}": "Não foi possível ler uma linha: {error}",
  "Unknown PLY format «{fmt}».": "Formato PLY desconhecido «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Esta estrutura de PLY não é suportada: salve-o apenas com os pontos (x, y, z e cor)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Esta estrutura de PLY não é suportada: salve-o apenas com os pontos (x, y, z e cor).",
+ "Automatic (follows the theme)": "Automático (segue o tema)",
+ "Icon line colour:": "Cor do traço dos ícones:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Cor das linhas dos ícones das barras, menus e painéis. «Automático» usa o cinza do tema: claro nos temas escuros e escuro nos claros. Aplica-se na hora.",
+ "Icon size": "Tamanho dos ícones",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Aplica as alterações sem fechar as Preferências, para testar várias opções uma após a outra."
 }

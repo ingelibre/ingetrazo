@@ -4450,5 +4450,10 @@
  "The PLY points have no x, y, z.": "PLY の点に x, y, z がありません。",
  "A row could not be read: {error}": "行を読み込めませんでした: {error}",
  "Unknown PLY format «{fmt}».": "不明な PLY 形式 «{fmt}»。",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "この PLY の構成には対応していません: 点のみ（x、y、z と色）で保存してください。"
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "この PLY の構成には対応していません: 点のみ（x、y、z と色）で保存してください。",
+ "Automatic (follows the theme)": "自動（テーマに従う）",
+ "Icon line colour:": "アイコンの線の色:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "ツールバー、メニュー、パネルのアイコンの線の色。「自動」はテーマのグレーを使います（ダークテーマでは明るく、ライトテーマでは暗く）。すぐに適用されます。",
+ "Icon size": "アイコンのサイズ",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "環境設定を閉じずに変更を適用し、いくつかのオプションを続けて試せます。"
 }

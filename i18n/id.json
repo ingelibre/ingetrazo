@@ -4453,5 +4453,10 @@
  "The PLY points have no x, y, z.": "Titik PLY tidak memiliki x, y, z.",
  "A row could not be read: {error}": "Satu baris tidak dapat dibaca: {error}",
  "Unknown PLY format «{fmt}».": "Format PLY tidak dikenal «{fmt}».",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Susunan PLY ini tidak didukung: simpan hanya dengan titiknya (x, y, z, dan warna)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Susunan PLY ini tidak didukung: simpan hanya dengan titiknya (x, y, z, dan warna).",
+ "Automatic (follows the theme)": "Otomatis (mengikuti tema)",
+ "Icon line colour:": "Warna garis ikon:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Warna garis ikon di bilah alat, menu, dan panel. «Otomatis» memakai abu-abu tema: terang pada tema gelap dan gelap pada tema terang. Langsung diterapkan.",
+ "Icon size": "Ukuran ikon",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Terapkan perubahan tanpa menutup Preferensi, untuk mencoba beberapa opsi satu per satu."
 }

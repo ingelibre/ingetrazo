@@ -4453,5 +4453,10 @@
  "The PLY points have no x, y, z.": "Точките в PLY нямат x, y, z.",
  "A row could not be read: {error}": "Не можа да се прочете ред: {error}",
  "Unknown PLY format «{fmt}».": "Непознат PLY формат „{fmt}“.",
- "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Тази структура на PLY не се поддържа: запишете го само с точките (x, y, z и цвят)."
+ "This PLY layout is not supported: save it with only the points (x, y, z and colour).": "Тази структура на PLY не се поддържа: запишете го само с точките (x, y, z и цвят).",
+ "Automatic (follows the theme)": "Автоматично (според темата)",
+ "Icon line colour:": "Цвят на линиите на иконите:",
+ "Colour of the lines of the icons in the toolbars, menus and panels. «Automatic» uses the theme's grey, light on the dark themes and dark on the light ones. Applies at once.": "Цвят на линиите на иконите в лентите с инструменти, менютата и панелите. „Автоматично“ използва сивото на темата: светло при тъмните теми и тъмно при светлите. Прилага се веднага.",
+ "Icon size": "Размер на иконите",
+ "Apply the changes and keep Preferences open, to try several options one after another.": "Прилага промените, без да затваря Предпочитанията, за да пробвате няколко опции една след друга."
 }
