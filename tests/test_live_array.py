@@ -528,3 +528,54 @@ def test_opening_a_moved_array_does_not_misplace_its_undo(component, edit):
     before = now()
     h.execute(EditArrayCommand(arr, {"count": 4}))
     near(now(), before)
+
+
+# ---- Recipes that cannot be ------------------------------------------------------
+
+_NAN, _INF = float("nan"), float("inf")
+
+
+@pytest.mark.parametrize("bad", [
+    {"count": "abc"}, {"count": 0}, {"count": _NAN}, {"count": _INF},
+    {"count": 2.5}, {"count": True}, {"count": None}, {"count": 10 ** 9},
+    {"angle": "x"}, {"angle": _NAN}, {"angle": 10 ** 400}, {"copies": 5},
+    {"copies": [[1]]}, {"copies": None}, {"source": "x"}, {"source": [[1]]},
+    {"source": ["gone"]}, {"source": []}, {"step": "abc"}, {"step": [1, 2]},
+    {"step": [_NAN, 0, 0]}, {"center": [0, 0, _INF]}, {"axis": [0, "z", 0]},
+    {"frame": [_NAN] * 16}, {"frame": [0.0] * 16}, {"frame": [1.0]},
+    {"kind": "spiral"}, {"mode": 3}, {"mode": []}, {"kind": {}}, "x", [1], 7],
+    ids=str)
+def test_a_malformed_recipe_is_dropped_on_loading(bad, tmp_path):
+    from core.array import MakeArrayCommand, can_edit, move_recipe
+    from formats import igz
+    scene = Scene()
+    p = _pillar(scene, True)
+    History(scene).execute(MakeArrayCommand([p], move_recipe(V(0, 3), 2, "x")))
+    arr = scene.groups[0]
+    good = dict(arr.array)
+    path = tmp_path / "a.igz"
+    arr.array = {**good, **bad} if isinstance(bad, dict) else bad
+    igz.save_scene(scene, path)
+    back = Scene()
+    igz.load_into(back, path)
+    assert back.groups[0].array is None and not can_edit(back.groups[0])
+    assert len(back.groups[0].children) == 3
+    copy_group(back.groups[0])
+    arr.array = good                                  # a good one stays whole
+    igz.save_scene(scene, path)
+    back = Scene()
+    igz.load_into(back, path)
+    assert back.groups[0].array == good and can_edit(back.groups[0])
+
+
+def test_a_recipe_with_a_copy_deleted_by_hand_is_kept(tmp_path):
+    from core.array import MakeArrayCommand, can_edit, move_recipe, removed_copies
+    from formats import igz
+    scene = Scene()
+    p = _pillar(scene)
+    History(scene).execute(MakeArrayCommand([p], move_recipe(V(0, 3), 3, "x")))
+    del scene.groups[0].children[2]
+    igz.save_scene(scene, tmp_path / "a.igz")
+    back = Scene()
+    igz.load_into(back, tmp_path / "a.igz")
+    assert can_edit(back.groups[0]) and removed_copies(back.groups[0]) == 1

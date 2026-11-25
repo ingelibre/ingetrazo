@@ -84,6 +84,39 @@ def is_array(group) -> bool:
     return isinstance(rec, dict) and bool(rec.get("source"))
 
 
+def _numbers(values, n: int) -> bool:
+    return (isinstance(values, (list, tuple)) and len(values) == n
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and abs(v) < 1e12 for v in values))       # no nan, no inf
+
+
+def valid_recipe(rec, children) -> bool:
+    """Whether a recipe read from a document can be laid out again: numbers
+    where numbers go, and an original among ``children``. One that cannot
+    is dropped on loading, and the container is a plain group of copies."""
+    if not isinstance(rec, dict) or rec.get("kind", "move") not in ("move", "rotate"):
+        return False
+    count = rec.get("count")
+    if (not _numbers([count], 1) or count != int(count)
+            or not 1 <= count <= MAX_COPIES or rec.get("mode", "x") not in ("x", "/")):
+        return False
+    for key, n in (("step", 3), ("center", 3), ("axis", 3), ("frame", 16)):
+        if rec.get(key) is not None and not _numbers(rec[key], n):
+            return False
+    if rec.get("angle") is not None and not _numbers([rec["angle"]], 1):
+        return False
+    if rec.get("frame") and not _matrix(rec["frame"]).inverted()[1]:
+        return False
+    for key in ("source", "copies"):
+        uids = rec.get(key)
+        if not isinstance(uids, list) or not all(isinstance(u, str) for u in uids):
+            return False
+    if set(rec["source"]) & set(rec["copies"]):
+        return False
+    there = {c.uid for c in children or ()}
+    return bool(there.intersection(rec["source"]))
+
+
 FULL_TURN = 360.0
 
 
