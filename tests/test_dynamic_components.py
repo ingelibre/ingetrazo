@@ -499,3 +499,26 @@ def test_the_panel_survives_what_it_cannot_read(monkeypatch):
     panel.refresh()                                  # no exception
     assert "odd data" in panel.status.text()
     assert not panel.apply_btn.isEnabled()
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_too_many_copies_are_refused_and_nothing_changes(nested):
+    from core.dynamic.document import DynamicError
+    scene = Scene()
+    vp = _Viewport(scene, History(scene))
+    win = _window(cut=False)
+    attrs = win.children[1].ext[KEY]["instance_attributes"]
+    attrs["_copies_formula"] = "200" if nested else "20000"
+    if nested:
+        part = Group(name="Hijo")
+        part.xform = QMatrix4x4()
+        part.ext = {KEY: _data("Hijo", _copies_formula="200")}
+        win.children[1].adopt([part])
+    scene.groups.append(win)
+    with pytest.raises(DynamicError, match="10000"):
+        redraw_in_document(vp, win, {"hojas": 3.0})
+    assert scene.groups == [win] and len(win.children) == 2
+    assert not vp.history.undo_stack
+    attrs["_copies_formula"] = "30"
+    new, _p = redraw_in_document(vp, win, {"hojas": 3.0})
+    assert len(new.children) == 32
