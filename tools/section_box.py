@@ -263,8 +263,11 @@ class SectionBoxTool(Tool):
         # back on, as for a new section plane.
         if not (getattr(scene, "show_section_cuts", True)
                 and getattr(scene, "show_section_planes", True)):
-            scene.show_section_cuts = True
-            scene.show_section_planes = True
+            # The style remembers them too: left off there, the cut was
+            # hidden again on reopening the file.
+            from core.modeling_style import set_modeling_visibility
+            set_modeling_visibility(scene, "show_section_cuts", True)
+            set_modeling_visibility(scene, "show_section_planes", True)
         window = viewport.window() if hasattr(viewport, "window") else None
         sync = getattr(window, "_sync_section_menu", None)
         if callable(sync):

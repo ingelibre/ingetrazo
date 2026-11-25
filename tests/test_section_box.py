@@ -1517,3 +1517,22 @@ def test_a_cut_line_is_as_thick_on_screen_all_round_its_contour(boxed,
     widths = _across_px(vp, tris)
     assert max(widths) - min(widths) < 0.25, widths
     assert sum(widths) / len(widths) == pytest.approx(2.5, abs=0.4)
+
+
+def test_the_tool_brings_the_cuts_back_in_the_style_too(tmp_path):
+    # The style remembers «Section Cuts»: left off there, the box placed
+    # did not cut once the file was reopened.
+    from core.modeling_style import set_modeling_visibility
+    from core.scene import Scene
+    from formats import igz
+    from tools.section_box import SectionBoxTool
+    vp = Viewport(None)
+    _cube(vp.scene.mesh, 0, 0, 0, 2, 2, 2)
+    set_modeling_visibility(vp.scene, "show_section_cuts", False)
+    set_modeling_visibility(vp.scene, "show_section_planes", False)
+    vp.set_active_tool(SectionBoxTool())
+    assert vp.scene.section_boxes and vp.scene.show_section_cuts
+    igz.save_scene(vp.scene, tmp_path / "m.igz")
+    back = Scene()
+    igz.load_into(back, tmp_path / "m.igz")
+    assert back.show_section_cuts and back.show_section_planes
