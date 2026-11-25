@@ -434,7 +434,7 @@ def test_clipped_ends_get_neither_markers_nor_extended_profile_caps(drawing):
     from PySide6.QtGui import QVector4D
     vp, render, _renderer = drawing
     _line(vp)
-    vp._clip_vec = QVector4D(1, 0, 0, 0)
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0)]
     mask = _ink(render(_style(profiles=True, profile_width=4, profile_cap="round_extended",
                               endpoints=True, endpoint_type="square", endpoint_size=20)))
     assert not mask[:, :WIDTH // 2 - 1].any()
@@ -574,11 +574,49 @@ def test_near_plane_and_section_clipping_leave_no_spurious_lines(drawing):
     vp, render, _renderer = drawing
     _line(vp)
     from PySide6.QtGui import QVector4D
-    vp._clip_vec = QVector4D(1, 0, 0, 0)
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0)]
     image = render(_style(extensions=True, extension_length=20))
     mask = _ink(image)
     assert not mask[:, :WIDTH // 2 - 1].any()
     assert mask[:, WIDTH // 2:].any()
+
+
+def test_every_section_plane_clips_the_styled_edges(drawing):
+    """The active plane and the faces of the section box, not just one."""
+    vp, render, _renderer = drawing
+    _line(vp)
+    from PySide6.QtGui import QVector4D
+    full = np.flatnonzero(_ink(render(_style(extensions=True))).any(axis=0))
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0.5), QVector4D(-1, 0, 0, 0.5)]
+    for kwargs in (dict(extensions=True, extension_length=20),
+                   dict(depth_cue=True),
+                   dict(endpoints=True, endpoint_length=20),
+                   dict(endpoints=True, endpoint_type="round", endpoint_size=20)):
+        ink = np.flatnonzero(_ink(render(_style(**kwargs))).any(axis=0))
+        half = (full[-1] - full[0]) / 4
+        assert ink[0] == pytest.approx(WIDTH / 2 - half, abs=4), kwargs
+        assert ink[-1] == pytest.approx(WIDTH / 2 + half, abs=4), kwargs
+
+
+@pytest.mark.parametrize("effect", ["depth_cue", "extensions", "endpoints"])
+def test_styled_edges_above_the_section_plane_stay_hidden(cube_viewport, effect):
+    """The whole frame, against the plain edges of the same cut (#1602)."""
+    from core.section import SectionPlane
+    vp, scene = cube_viewport, cube_viewport.scene
+    scene.show_section_planes = False
+    plane = SectionPlane(V(0, 0, 0), V(0, 0, 1))
+    scene.section_planes.append(plane)
+    scene.set_active_section(plane)
+    scene.version += 1
+
+    def top(**kwargs):
+        scene.display_style = _style(**kwargs)
+        image = vp.render_image(900, 750, overlays=False).convertToFormat(QImage.Format_RGBA8888)
+        pixels = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(
+            (image.height(), image.bytesPerLine() // 4, 4))
+        return np.flatnonzero((pixels[:, :image.width(), :3].max(axis=2) < 30).any(axis=1))[0]
+
+    assert top(**{effect: True}) >= top() - 6
 
 
 def test_soft_edges_only_reappear_at_silhouettes_when_profiles_are_enabled(drawing):
