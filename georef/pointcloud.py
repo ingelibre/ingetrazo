@@ -109,6 +109,7 @@ class PointCloud:
         self.revision = 0
         #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
         self._npz = None
+        self._snap_index = None
 
     @property
     def point_count(self) -> int:
@@ -123,6 +124,16 @@ class PointCloud:
         if not self.point_count:
             return None, None
         return self.positions.min(axis=0), self.positions.max(axis=0)
+
+    def snap_index(self):
+        """The :class:`SnapIndex` of the points, made on first use; ``None``
+        for a cloud small enough to scan."""
+        if self.point_count < SNAP_INDEX_FROM:
+            return None
+        key = (self.revision, id(self.positions))
+        if self._snap_index is None or self._snap_index[0] != key:
+            self._snap_index = (key, SnapIndex(self.positions))
+        return self._snap_index[1]
 
     def effective_mode(self) -> str:
         """The colour mode actually drawn: a mode the file has no data for
@@ -516,26 +527,88 @@ def load_point_cloud(path, max_points: int | None = DEFAULT_MAX_POINTS,
         offset = own
     if offset is not None:
         xyz = xyz - np.asarray(offset, dtype=np.float64)
-    return PointCloud(xyz, rgb, intensity, name=Path(path).stem,
-                      source=str(path), offset=offset, total_points=total)
+    cloud = PointCloud(xyz, rgb, intensity, name=Path(path).stem,
+                       source=str(path), offset=offset, total_points=total)
+    cloud.snap_index()      # here, off the UI thread, not on the first hover
+    return cloud
 
 
 # ---- Snapping ---------------------------------------------------------------
 
+#: Clouds smaller than this are scanned whole: it costs a few milliseconds.
+SNAP_INDEX_FROM = 200_000
+#: Cells per axis of the index (32³ numbers fit a uint16, sorted by radix).
+_SNAP_CELLS = 32
+
+
+class SnapIndex:
+    """A cloud's points sorted into cells with their boxes, so the snap only
+    looks at the points of the cells under the cursor."""
+
+    def __init__(self, positions) -> None:
+        pts = np.asarray(positions, dtype=np.float32)
+        # Between the 1st and 99th percentiles of a sample: a stray point
+        # must not squeeze the whole scan into one cell.
+        lo, hi = np.percentile(pts[::max(1, len(pts) // 20_000)], (1.0, 99.0),
+                               axis=0)
+        key = np.zeros(len(pts), dtype=np.uint16)
+        for k in range(3):
+            scale = _SNAP_CELLS / max(float(hi[k] - lo[k]), 1e-9)
+            cell = np.clip((pts[:, k] - lo[k]) * scale, 0, _SNAP_CELLS - 1)
+            key = key * np.uint16(_SNAP_CELLS) + cell.astype(np.uint16)
+        self.order = np.argsort(key, kind="stable").astype(np.int32)
+        key = key[self.order]
+        self.starts = np.flatnonzero(
+            np.concatenate(([True], key[1:] != key[:-1])))
+        self.ends = np.append(self.starts[1:], len(pts))
+        ordered = pts[self.order]
+        boxes = (np.minimum.reduceat(ordered, self.starts),
+                 np.maximum.reduceat(ordered, self.starts))
+        self.corners = np.stack(
+            [np.stack([boxes[i][:, 0], boxes[j][:, 1], boxes[k][:, 2]], axis=1)
+             for i in (0, 1) for j in (0, 1) for k in (0, 1)],
+            axis=1).astype(np.float64)              # (cells, 8, 3)
+
+    def near(self, m, width, height, px, py, radius) -> np.ndarray:
+        """Indices (ascending) of the points in the cells whose projected
+        box comes within ``radius`` pixels of the cursor."""
+        x, y, w = (self.corners @ m[r, :3] + m[r, 3] for r in (0, 1, 3))
+        front = w > 1e-6
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sx = (x / w * 0.5 + 0.5) * width
+            sy = (1.0 - (y / w * 0.5 + 0.5)) * height
+        r = radius + 1.0
+        hit = ((sx.min(axis=1) <= px + r) & (sx.max(axis=1) >= px - r)
+               & (sy.min(axis=1) <= py + r) & (sy.max(axis=1) >= py - r))
+        # A cell across the eye's plane has no projected box: kept.
+        hit = np.where(front.all(axis=1), hit, front.any(axis=1))
+        cells = np.flatnonzero(hit)
+        if not len(cells):
+            return np.empty(0, dtype=np.int32)
+        return np.sort(np.concatenate(
+            [self.order[self.starts[c]:self.ends[c]] for c in cells]))
+
+
 def nearest_screen_point(positions, mvp, width: float, height: float,
                          px: float, py: float, radius: float = 8.0,
-                         keep=None):
+                         keep=None, index: SnapIndex | None = None):
     """Index of the cloud point under the cursor, or ``None``.
 
     ``mvp`` is the ``(4, 4)`` row-major projection·view. Of the points
     within ``radius`` pixels, the ones nearest the eye win (the scanned
     surface in front, not the wall behind it seen through the gaps), and
     of those the one closest to the cursor. ``keep(points) → bool mask``
-    drops points a section cut hides."""
+    drops points a section cut hides. ``index`` (the cloud's own) gives the
+    same answer without looking at every point."""
     pts = np.asarray(positions, dtype=np.float32)
+    m = np.asarray(mvp, dtype=np.float64)
+    if index is not None:
+        rows = index.near(m, width, height, px, py, radius)
+        i = nearest_screen_point(pts[rows], m, width, height, px, py, radius,
+                                 keep)
+        return None if i is None else int(rows[i])
     if not len(pts):
         return None
-    m = np.asarray(mvp, dtype=np.float64)
     # A cheap screen box first: only rows near the cursor pay the divide.
     clip = pts @ m[:, :3].T.astype(np.float32) + m[:, 3].astype(np.float32)
     w = clip[:, 3]

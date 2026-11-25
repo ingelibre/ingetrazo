@@ -225,7 +225,8 @@ class PointCloudMixin:
         best = None
         for cloud in clouds:
             i = nearest_screen_point(cloud.positions, mvp, w, h, px, py,
-                                     SNAP_RADIUS_PX, keep=keep)
+                                     SNAP_RADIUS_PX, keep=keep,
+                                     index=cloud.snap_index())
             if i is None:
                 continue
             p = cloud.positions[i]

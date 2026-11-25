@@ -264,3 +264,45 @@ def test_what_was_left_out_on_opening_is_not_saved_back():
 def test_only_the_file_s_name_is_saved(source):
     meta, _ = pc.pack_clouds([pc.PointCloud(POS, source=source)])
     assert meta[0]["source"] == "f.las"
+
+
+# ---- Snap -------------------------------------------------------------------
+
+@pytest.mark.parametrize("inside", [False, True])
+def test_the_index_gives_the_same_point(inside):
+    """Same answer as the full scan, from outside and from within the cloud
+    (cells across the eye's plane), stray points included."""
+    rng = np.random.default_rng(5)
+    pts = (rng.random((20000, 3)) * [40, 30, 6]).astype(np.float32)
+    pts[:3] = [1e5, 0, 0], [0, -1e5, 0], [20, 15, 2000]
+    eye = np.array([20.0, 15.0, 3.0 if inside else 60.0])
+    view = np.eye(4)
+    if inside:                              # looking along +Y
+        view[:3, :3] = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
+    view[:3, 3] = -view[:3, :3] @ eye
+    n, f = 0.05, 500.0
+    proj = np.array([[1, 0, 0, 0], [0, 1.6, 0, 0],
+                     [0, 0, -(f + n) / (f - n), -2 * f * n / (f - n)],
+                     [0, 0, -1, 0]])
+    mvp = proj @ view
+    index = pc.SnapIndex(pts)
+    assert sorted(index.order) == list(range(len(pts)))
+    hits = 0
+    for px, py in rng.random((200, 2)) * [800, 500]:
+        want = pc.nearest_screen_point(pts, mvp, 800, 500, px, py)
+        got = pc.nearest_screen_point(pts, mvp, 800, 500, px, py, index=index)
+        assert got == want
+        hits += want is not None
+    assert hits > 20
+    if not inside:
+        assert len(index.near(mvp, 800, 500, 400, 250, 8.0)) < len(pts) / 20
+
+
+def test_only_a_big_cloud_gets_an_index_made_again_when_it_changes(monkeypatch):
+    cloud = pc.PointCloud(POS)
+    assert cloud.snap_index() is None
+    monkeypatch.setattr(pc, "SNAP_INDEX_FROM", 1)
+    first = cloud.snap_index()
+    assert cloud.snap_index() is first
+    cloud.revision += 1
+    assert cloud.snap_index() is not first
