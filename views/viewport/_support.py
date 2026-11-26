@@ -2516,6 +2516,16 @@ def shown_guides(scene) -> list:
     return [g for g in guides if visible(g)]
 
 
+
+def _guide_cache_key(guides, selection, dist, target, eye):
+    v3 = lambda v: (None if v is None
+                    else (v.x(), v.y(), v.z()))  # noqa: E731
+    return (dist, v3(target), v3(eye),
+            tuple((id(g), v3(g.point), v3(getattr(g, "direction", None)),
+                   v3(getattr(g, "origin", None)), getattr(g, "radius", None))
+                  for g in guides),
+            tuple(g in selection for g in guides))
+
 def _point_in_screen_hull(x: float, y: float, points,
                           tolerance_px: float = 1.5) -> bool:
     """Whether a screen point lies in the convex hull of ``points``.

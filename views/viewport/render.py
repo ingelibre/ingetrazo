@@ -44,6 +44,7 @@ from views.viewport._support import (_PERF, _NO_BACK_TINT, _plog, GL_LINES,
                                      _axes_vertices, _axes_vertices_key,
                                      _box_edge_vertices,
                                      shown_guides, _guide_vertices,
+                                     _guide_cache_key,
                                      _baked_bytes, _NO_PAINT)
 
 #: The Viewport class, set by views/viewport/__init__.py once it exists: a
@@ -1191,15 +1192,8 @@ class RenderMixin:
             eye = self.camera.eye() if self.camera.perspective else None
             # The dashes only change with the camera, the guides or the
             # selection; a hover repaint reuses them and their upload (#816).
-            v3 = lambda v: (None if v is None
-                            else (v.x(), v.y(), v.z()))  # noqa: E731
-            key = (dist, v3(self.camera.target), v3(eye),
-                   tuple((id(g), v3(g.point), v3(getattr(g, "direction",
-                                                         None)),
-                          v3(getattr(g, "origin", None)))
-                         for g in on_screen),
-                   tuple(g in self.scene.selection
-                         for g in on_screen))
+            key = _guide_cache_key(on_screen, self.scene.selection, dist,
+                                   self.camera.target, eye)
             cached = getattr(self, "_guides_cache", None)
             if cached is not None and cached[0] == key:
                 g_spans = cached[1]
@@ -1330,7 +1324,8 @@ class RenderMixin:
                 getattr(sc, "show_axes", True),
                 repr(getattr(sc, "grid", None)),
                 tuple((id(g), v3(g.point), v3(getattr(g, "direction", None)),
-                       v3(getattr(g, "origin", None)), g in sc.selection)
+                       v3(getattr(g, "origin", None)),
+                       getattr(g, "radius", None), g in sc.selection)
                       for g in (getattr(sc, "guides", None) or ())),
                 len(getattr(self, "_tex_cache", None) or ()),
                 id(getattr(self, "_frame_shadow", None)),

@@ -1465,6 +1465,9 @@ class SoftenEdgesCommand(Command):
         self._touch(scene)
 
 
+SetEdgeSoftCommand = SoftenEdgesCommand
+
+
 #: Below this fold, in degrees, two faces lie in one plane.
 COPLANAR_DEGREES = 0.01
 
@@ -3051,6 +3054,23 @@ class ChangeGuideCommand(Command):
         scene.version += 1
 
 
+class SetGuideCircleRadiusCommand(Command):
+    """Change an analytic guide circle's radius, undoably."""
+
+    def __init__(self, guide, radius: float) -> None:
+        self.guide = guide
+        self.radius = radius
+        self.old = guide.radius
+
+    def do(self, scene) -> None:
+        self.guide.radius = self.radius
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        self.guide.radius = self.old
+        scene.version += 1
+
+
 class DeleteGuidesCommand(Command):
     """Remove construction guides (the Eraser, or Edit ▸ Delete Guides)."""
 
@@ -3649,10 +3669,10 @@ class SetFaceBackCommand(Command):
 
     def __init__(self, faces, backs) -> None:
         self._faces = list(faces)
-        # One dict per face, or None for all.
-        if backs is None or isinstance(backs, dict):
+        # One dict per face, ``True`` (mirror the front) or None for all.
+        if backs is None or backs is True or isinstance(backs, dict):
             backs = [backs] * len(self._faces)
-        self._backs = [dict(b) if isinstance(b, dict) else None for b in backs]
+        self._backs = [dict(b) if isinstance(b, dict) else b for b in backs]
         self._old: Optional[list] = None
 
     @staticmethod
