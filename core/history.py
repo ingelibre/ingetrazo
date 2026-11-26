@@ -4871,12 +4871,15 @@ class SnapshotImport(Command):
         ("guides", "added_guides", "removed_guides"),
         # the sheet browser's folders (core.sheet_folders)
         ("sheet_folders", "added_sheet_folders", "removed_sheet_folders"),
+        ("layer_folders", "added_layer_folders", "removed_layer_folders"),
     )
 
     def __init__(self, mutate) -> None:
         self.mutate = mutate
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
+        self._folder_parents_before = None
+        self._folder_parents_after = None
         for _, added, removed in self._TRACKED:
             setattr(self, added, [])
             setattr(self, removed, [])
@@ -4894,6 +4897,7 @@ class SnapshotImport(Command):
         """Whether the run did anything undo would have to revert."""
         return (self.before != self.after
                 or bool(self.content_edits)
+                or self._folder_parents_before != self._folder_parents_after
                 or any(getattr(self, added) or getattr(self, removed)
                        for _, added, removed in self._TRACKED))
 
@@ -4932,6 +4936,7 @@ class SnapshotImport(Command):
             lists_before = {name: list(getattr(scene, name))
                             for name, _, _ in self._TRACKED}
             content_before = self._content_before(scene)
+            self._folder_parents_before = dict(scene.folder_parents)
             self.before = m.capture_state()
             try:
                 self.mutate(scene)
@@ -4946,8 +4951,10 @@ class SnapshotImport(Command):
                 self.content_edits = self._content_edits(content_before)
                 self._put_content(scene, 2)
                 self.content_edits = []
+                scene.folder_parents = dict(self._folder_parents_before)
                 raise
             self.after = m.capture_state()
+            self._folder_parents_after = dict(scene.folder_parents)
             self.content_edits = self._content_edits(content_before)
             _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
                                    if kind == "sheet"])
@@ -4958,6 +4965,7 @@ class SnapshotImport(Command):
                                         if x not in now])
         else:
             m.restore_state(self.after)
+            scene.folder_parents = dict(self._folder_parents_after)
             for name, added, removed in self._TRACKED:
                 items = getattr(scene, name)
                 for _, x in getattr(self, removed):
@@ -4974,6 +4982,8 @@ class SnapshotImport(Command):
     def undo(self, scene) -> None:
         if self.before is not None:
             scene.mesh.restore_state(self.before)
+        if self._folder_parents_before is not None:
+            scene.folder_parents = dict(self._folder_parents_before)
         for name, added, removed in self._TRACKED:
             items = getattr(scene, name)
             for x in getattr(self, added):
