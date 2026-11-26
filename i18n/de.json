@@ -4609,5 +4609,8 @@
  "MID length": "Die Länge von MID",
  "Typed changes discarded.": "Eingaben verworfen.",
  "Nothing to revert: it has the values it had when you selected it.": "Nichts zurückzunehmen: Sie hat die Werte von der Auswahl.",
- "Back to the values it had when you selected it.": "Zurück bei den Werten von der Auswahl."
+ "Back to the values it had when you selected it.": "Zurück bei den Werten von der Auswahl.",
+ "Pin": "Anheften",
+ "Keep this panel: it stays in the sidebar from now on.": "Dieses Bedienfeld behalten: Es bleibt ab jetzt in der Seitenleiste.",
+ "Close this panel": "Dieses Bedienfeld schließen"
 }

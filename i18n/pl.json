@@ -4617,5 +4617,8 @@
  "MID length": "Długość MID",
  "Typed changes discarded.": "Wpisane zmiany odrzucone.",
  "Nothing to revert: it has the values it had when you selected it.": "Nie ma czego cofać: ma wartości z chwili zaznaczenia.",
- "Back to the values it had when you selected it.": "Przywrócono wartości z chwili zaznaczenia."
+ "Back to the values it had when you selected it.": "Przywrócono wartości z chwili zaznaczenia.",
+ "Pin": "Przypnij",
+ "Keep this panel: it stays in the sidebar from now on.": "Zachowaj ten panel: od teraz zostaje na pasku bocznym.",
+ "Close this panel": "Zamknij ten panel"
 }

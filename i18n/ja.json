@@ -4609,5 +4609,8 @@
  "MID length": "MID の長さ",
  "Typed changes discarded.": "入力した変更を破棄しました。",
  "Nothing to revert: it has the values it had when you selected it.": "戻すものはありません：選択したときの値のままです。",
- "Back to the values it had when you selected it.": "選択したときの値に戻しました。"
+ "Back to the values it had when you selected it.": "選択したときの値に戻しました。",
+ "Pin": "ピン留め",
+ "Keep this panel: it stays in the sidebar from now on.": "このパネルを残す: 今後もサイドバーに表示されます。",
+ "Close this panel": "このパネルを閉じる"
 }

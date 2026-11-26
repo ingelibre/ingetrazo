@@ -4612,5 +4612,8 @@
  "MID length": "ຄວາມຍາວຂອງ MID",
  "Typed changes discarded.": "ຖິ້ມການປ່ຽນແປງທີ່ພິມແລ້ວ.",
  "Nothing to revert: it has the values it had when you selected it.": "ບໍ່ມີຫຍັງໃຫ້ກັບຄືນ: ຍັງເປັນຄ່າຕອນເລືອກ.",
- "Back to the values it had when you selected it.": "ກັບໄປຄ່າຕອນເລືອກແລ້ວ."
+ "Back to the values it had when you selected it.": "ກັບໄປຄ່າຕອນເລືອກແລ້ວ.",
+ "Pin": "ປັກໝຸດ",
+ "Keep this panel: it stays in the sidebar from now on.": "ເກັບແຜງນີ້ໄວ້: ຈະຢູ່ໃນແຖບຂ້າງນັບແຕ່ນີ້.",
+ "Close this panel": "ປິດແຜງນີ້"
 }

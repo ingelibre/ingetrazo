@@ -4609,5 +4609,8 @@
  "MID length": "MID 길이",
  "Typed changes discarded.": "입력한 변경을 버렸습니다.",
  "Nothing to revert: it has the values it had when you selected it.": "되돌릴 것이 없습니다: 선택했을 때의 값 그대로입니다.",
- "Back to the values it had when you selected it.": "선택했을 때의 값으로 되돌렸습니다."
+ "Back to the values it had when you selected it.": "선택했을 때의 값으로 되돌렸습니다.",
+ "Pin": "고정",
+ "Keep this panel: it stays in the sidebar from now on.": "이 패널 유지: 앞으로 사이드바에 남습니다.",
+ "Close this panel": "이 패널 닫기"
 }

@@ -4636,5 +4636,8 @@
  "MID length": "Độ dài của MID",
  "Typed changes discarded.": "Đã bỏ các thay đổi đã gõ.",
  "Nothing to revert: it has the values it had when you selected it.": "Không có gì để hoàn nguyên: giá trị vẫn như lúc chọn.",
- "Back to the values it had when you selected it.": "Đã trở về giá trị lúc chọn."
+ "Back to the values it had when you selected it.": "Đã trở về giá trị lúc chọn.",
+ "Pin": "Ghim",
+ "Keep this panel: it stays in the sidebar from now on.": "Giữ bảng này: từ giờ nó ở lại trên thanh bên.",
+ "Close this panel": "Đóng bảng này"
 }

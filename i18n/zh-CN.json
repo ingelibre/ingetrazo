@@ -4609,5 +4609,8 @@
  "MID length": "MID 的长度",
  "Typed changes discarded.": "已丢弃输入的更改。",
  "Nothing to revert: it has the values it had when you selected it.": "无需还原：它仍是选中时的值。",
- "Back to the values it had when you selected it.": "已回到选中时的值。"
+ "Back to the values it had when you selected it.": "已回到选中时的值。",
+ "Pin": "固定",
+ "Keep this panel: it stays in the sidebar from now on.": "保留此面板：今后一直留在侧边栏中。",
+ "Close this panel": "关闭此面板"
 }

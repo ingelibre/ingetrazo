@@ -4612,5 +4612,8 @@
  "MID length": "Дължината на MID",
  "Typed changes discarded.": "Въведените промени са отхвърлени.",
  "Nothing to revert: it has the values it had when you selected it.": "Няма какво да се връща: има стойностите от момента на избора.",
- "Back to the values it had when you selected it.": "Върнати са стойностите от момента на избора."
+ "Back to the values it had when you selected it.": "Върнати са стойностите от момента на избора.",
+ "Pin": "Закачи",
+ "Keep this panel: it stays in the sidebar from now on.": "Запази този панел: оттук нататък остава в страничната лента.",
+ "Close this panel": "Затвори този панел"
 }

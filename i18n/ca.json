@@ -4611,5 +4611,8 @@
  "MID length": "La longitud de MID",
  "Typed changes discarded.": "Canvis escrits descartats.",
  "Nothing to revert: it has the values it had when you selected it.": "Res a revertir: té els valors que tenia en seleccionar-lo.",
- "Back to the values it had when you selected it.": "Tornat als valors que tenia en seleccionar-lo."
+ "Back to the values it had when you selected it.": "Tornat als valors que tenia en seleccionar-lo.",
+ "Pin": "Fixa",
+ "Keep this panel: it stays in the sidebar from now on.": "Conserva aquest panell: es queda a la barra lateral d'ara endavant.",
+ "Close this panel": "Tanca aquest panell"
 }

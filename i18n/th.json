@@ -4612,5 +4612,8 @@
  "MID length": "ความยาวของ MID",
  "Typed changes discarded.": "ทิ้งการเปลี่ยนแปลงที่พิมพ์แล้ว",
  "Nothing to revert: it has the values it had when you selected it.": "ไม่มีอะไรให้ย้อน: ยังเป็นค่าตอนเลือก",
- "Back to the values it had when you selected it.": "กลับไปที่ค่าตอนเลือกแล้ว"
+ "Back to the values it had when you selected it.": "กลับไปที่ค่าตอนเลือกแล้ว",
+ "Pin": "ปักหมุด",
+ "Keep this panel: it stays in the sidebar from now on.": "เก็บแผงนี้ไว้: จะอยู่ในแถบด้านข้างนับจากนี้",
+ "Close this panel": "ปิดแผงนี้"
 }

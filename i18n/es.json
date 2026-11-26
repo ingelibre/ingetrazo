@@ -4608,5 +4608,8 @@
  "MID length": "La longitud de MID",
  "Typed changes discarded.": "Cambios escritos descartados.",
  "Nothing to revert: it has the values it had when you selected it.": "Nada que revertir: tiene los valores que tenía al seleccionarlo.",
- "Back to the values it had when you selected it.": "Vuelto a los valores que tenía al seleccionarlo."
+ "Back to the values it had when you selected it.": "Vuelto a los valores que tenía al seleccionarlo.",
+ "Pin": "Fijar",
+ "Keep this panel: it stays in the sidebar from now on.": "Conservar este panel: se queda en la barra lateral a partir de ahora.",
+ "Close this panel": "Cerrar este panel"
 }

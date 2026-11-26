@@ -4645,5 +4645,8 @@
  "MID length": "طول MID",
  "Typed changes discarded.": "تم تجاهل التغييرات المكتوبة.",
  "Nothing to revert: it has the values it had when you selected it.": "لا شيء للاسترجاع: لديه القيم نفسها عند التحديد.",
- "Back to the values it had when you selected it.": "عاد إلى القيم عند التحديد."
+ "Back to the values it had when you selected it.": "عاد إلى القيم عند التحديد.",
+ "Pin": "تثبيت",
+ "Keep this panel: it stays in the sidebar from now on.": "الاحتفاظ بهذه اللوحة: تبقى في الشريط الجانبي من الآن.",
+ "Close this panel": "إغلاق هذه اللوحة"
 }

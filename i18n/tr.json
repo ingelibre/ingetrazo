@@ -4608,5 +4608,8 @@
  "MID length": "MID uzunluğu",
  "Typed changes discarded.": "Yazılan değişiklikler atıldı.",
  "Nothing to revert: it has the values it had when you selected it.": "Geri alınacak bir şey yok: seçtiğiniz andaki değerlere sahip.",
- "Back to the values it had when you selected it.": "Seçtiğiniz andaki değerlere dönüldü."
+ "Back to the values it had when you selected it.": "Seçtiğiniz andaki değerlere dönüldü.",
+ "Pin": "Sabitle",
+ "Keep this panel: it stays in the sidebar from now on.": "Bu paneli tut: bundan sonra kenar çubuğunda kalır.",
+ "Close this panel": "Bu paneli kapat"
 }

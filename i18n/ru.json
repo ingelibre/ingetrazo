@@ -4609,5 +4609,8 @@
  "MID length": "Длина в MID",
  "Typed changes discarded.": "Введённые изменения отброшены.",
  "Nothing to revert: it has the values it had when you selected it.": "Нечего возвращать: значения такие же, как при выборе.",
- "Back to the values it had when you selected it.": "Возвращены значения на момент выбора."
+ "Back to the values it had when you selected it.": "Возвращены значения на момент выбора.",
+ "Pin": "Закрепить",
+ "Keep this panel: it stays in the sidebar from now on.": "Оставить эту панель: теперь она остаётся на боковой панели.",
+ "Close this panel": "Закрыть эту панель"
 }
