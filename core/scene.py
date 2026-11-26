@@ -206,6 +206,11 @@ class Scene:
     #: .igz; the core never reads it. Changed through
     #: ``core.history.SetPluginDataCommand`` so each edit is undoable.
     plugin_data: dict = field(default_factory=dict)
+    #: The model's variables, ``{name: text}`` as typed (``3.20m``, ``4``,
+    #: ``=ancho-2*muro``): what a calculation after «=» reads by name
+    #: (``core.units.model_variables``). Travels in the .igz; changed
+    #: through ``core.history.SetVariablesCommand``.
+    variables: dict = field(default_factory=dict)
     #: The layout the document was opened from, when it was the plain-JSON
     #: one (``"json"``, formats.igz): an Automatic save keeps it, so a
     #: document kept in Git stays diffable. None for everything else.
@@ -246,6 +251,10 @@ class Scene:
     # drawing hides — axis inference and the arrow-key locks still work,
     # and an open group keeps showing its own axes.
     show_axes: bool = True
+    #: View ▸ Grid (#780): the drawing grid on the ground and Snap to Grid,
+    #: as ``core.grid`` reads them; None = never set (hidden, snap off).
+    #: Travels in the .igz.
+    grid: dict | None = None
     # Tools ▸ North without a location: where true north lies, degrees
     # clockwise from the green (Y) axis — the sun turns with it. Once the
     # model has a location the datum's own north angle is the one that
@@ -271,6 +280,10 @@ class Scene:
     # reason: hundreds of thousands of reconstruction triangles are reference
     # geometry to trace over, never topology-engine geometry (invariant #4).
     photo_mesh: object | None = None
+    # Point clouds (laser scans, photogrammetric clouds —
+    # ``georef.pointcloud.PointCloud``). Display-only like the photo mesh:
+    # millions of points to trace over, never topology (invariant #4).
+    point_clouds: list = field(default_factory=list)
     # BIM "active class" (tag-as-you-draw): while set, faces created by the
     # drawing tools are stamped with this tag ({"id", "class", "name"}) at
     # commit time. Runtime UI mode — never serialised.
@@ -644,6 +657,10 @@ class Scene:
         # has just become the world's.
         from core.explode import rotate_offsets
         rotate_offsets(group, xform)
+        if getattr(group, "array", None):
+            # So does a live array's step (core/array.py).
+            from core.array import rebase_frame
+            rebase_frame(group, xform)
         if getattr(group, "images", None):
             group.images = [image.transformed(xform)
                             for image in group.images]
@@ -902,7 +919,8 @@ class Scene:
                 or self.guides or self.geo_points or self.text_labels
                 or self.saved_views or self.compositions
                 or self.scene_folders or self.sheet_folders
-                or self.image_planes or self.plugin_data
+                or self.image_planes or self.plugin_data or self.variables
+                or self.point_clouds
                 or self.kept_components or self.section_planes
                 or self.section_boxes
                 or self.materials or self.animation.to_dict()
@@ -923,6 +941,7 @@ class Scene:
             self.geo_points.clear()
             self.guides.clear()
             self.image_planes.clear()
+            self.point_clouds.clear()
             self.saved_views.clear()
             self.scene_folders = []
             self.scene_folder_parents = {}
@@ -932,6 +951,7 @@ class Scene:
             self.kept_components.clear()
             self.materials.clear()
             self.plugin_data = {}
+            self.variables = {}
             self.selection.clear()
             from core.layers import DEFAULT_LAYER, Layer
             self.layers = [Layer(DEFAULT_LAYER)]
@@ -962,10 +982,12 @@ class Scene:
         # Outside the guard: an empty document has a camera to forget too.
         self.camera_home = None
         self.views_home = None
+        self.grid = None                 # the grid of #780, as new
         self.ifc_namespace = new_identity()
         self.ifc_project = {}
         self.units = {"length": "m", "precision": 2}
         self.plugin_data = {}
+        self.variables = {}
 
     # ---- Queries ------------------------------------------------------------
     def iter_world_faces(self):

@@ -1059,6 +1059,19 @@ def _with_front_tint(paint, style):
     return {"color": tint, "front_only": True}
 
 
+def _paint_style(vp):
+    """The style objects are painted with: a sheet frame's override first,
+    then the view's own, else the scene's. What :func:`_paint_of` bakes
+    and the placements epoch is keyed on — one answer for both, or the
+    frame's look stays in the live view's buffers (#1592)."""
+    if getattr(vp, "plano_style", None) is not None:
+        from core.style import Style
+        return Style()                         # a sheet's technical look
+    return (getattr(vp, "style_override", None)
+            or getattr(vp, "view_style", None)
+            or getattr(getattr(vp, "scene", None), "display_style", None))
+
+
 def _paint_of(vp, group):
     """The container paint faces are baked with: the object's own paint
     (issue #47), or — with Colour by layer on — the layer colours
@@ -1077,9 +1090,7 @@ def _paint_of(vp, group):
         worn = scene.open_group_paint()
     if scene is None or getattr(vp, "plano_style", None) is not None:
         return worn                            # a sheet's technical look
-    style = (getattr(vp, "style_override", None)
-             or getattr(vp, "view_style", None)
-             or getattr(scene, "display_style", None))
+    style = _paint_style(vp)
     by_layer = bool(getattr(style, "color_by_layer", False)
                     and style.face_mode in _BY_LAYER_MODES)
     memo = getattr(vp, "_layer_paints", None)
@@ -2290,6 +2301,46 @@ def _load_soft_shadows() -> int:
     except (TypeError, ValueError):
         n = 0
     return n if n in SOFT_SHADOW_SPREAD else 0
+
+
+def soft_shadow_level() -> int:
+    """The level the soft shadows come back at when they are turned on
+    (Moderate unless another one was chosen): kept apart from the on/off
+    switch, so turning them off and on again keeps it."""
+    from PySide6.QtCore import QSettings
+    st = QSettings()
+    try:
+        on = int(st.value("display/soft_shadows", 0))
+    except (TypeError, ValueError):
+        on = 0
+    if on in SOFT_SHADOW_SPREAD:
+        return on
+    try:
+        level = int(st.value("display/soft_shadows_level", 2))
+    except (TypeError, ValueError):
+        level = 2
+    return level if level in SOFT_SHADOW_SPREAD else 2
+
+
+def set_soft_shadows(viewports, on: bool, level: int, settings=None) -> int:
+    """Turn the soft sun shadows on (at ``level``) or off, from Preferences
+    ▸ General or from the Shadows dropdown (#1587): saved for this computer,
+    not in the document, and every view (one per project tab) redraws at
+    once. Returns what the views now draw with: 0 or the level."""
+    if settings is None:
+        from PySide6.QtCore import QSettings
+        settings = QSettings()
+    level = int(level) if int(level) in SOFT_SHADOW_SPREAD else 2
+    soft = level if on else 0
+    settings.setValue("display/soft_shadows", soft)
+    settings.setValue("display/soft_shadows_level", level)
+    for vp in viewports:
+        if getattr(vp, "_soft_shadows", None) != soft:
+            vp._soft_shadows = soft
+            update = getattr(vp, "update", None)
+            if callable(update):
+                update()
+    return soft
 
 
 def _build_hard_shadow_image(scene, camera, width: int, height: int):

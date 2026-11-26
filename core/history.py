@@ -155,6 +155,25 @@ class SetPluginDataCommand(Command):
         scene.version += 1
 
 
+class SetVariablesCommand(Command):
+    """Replace the model's variables (``scene.variables``, the names a
+    calculation after «=» reads), undoably: the Variables panel's every
+    edit. ``variables`` is ``{name: text}`` in the order to keep."""
+
+    def __init__(self, variables: dict) -> None:
+        self.variables = {str(k): str(v) for k, v in dict(variables).items()}
+        self._before: dict = {}
+
+    def do(self, scene) -> None:
+        self._before = dict(getattr(scene, "variables", None) or {})
+        scene.variables = dict(self.variables)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        scene.variables = dict(self._before)
+        scene.version += 1
+
+
 class History:
     """Undo/redo stacks. ``execute`` is TRANSACTIONAL: if a command throws
     mid-mutation, the mesh is restored to its pre-command state, the failure
@@ -1416,6 +1435,92 @@ class SoftenEdgesCommand(Command):
         for e, prev in zip(self._edges, self._prev):
             e.soft = prev
         self._touch(scene)
+
+
+#: Below this fold, in degrees, two faces lie in one plane.
+COPLANAR_DEGREES = 0.01
+
+#: How far past the chosen angle a fold still counts as that angle: the
+#: coordinates are single precision, so a 12-sided cylinder's 30° seams
+#: read 30.0001° and must still soften at 30.
+ANGLE_TOLERANCE_DEGREES = 1e-3
+
+
+def edge_fold_degrees(edge) -> Optional[float]:
+    """How far the two faces of ``edge`` fold away from one plane, in
+    degrees: 0 for coplanar faces, 90 for a box's edge, near 180 for a thin
+    wedge's sharp end. None for an edge that does not join exactly two
+    faces (a loose line, a border, a fin of three or more).
+
+    A face turned the other way (a reversed face, an import whose winding
+    does not agree) still measures its true fold: two faces that agree run
+    the shared edge in opposite directions, so when both run it the same
+    way one normal is turned round first — otherwise a nearly flat edge
+    would read as a sharp one, near 180°."""
+    import math
+    faces = list(getattr(edge, "faces", ()))
+    if len(faces) != 2 or faces[0] is faces[1]:
+        return None
+    a, b = faces[0].normal(), faces[1].normal()
+    if a.length() < 1e-9 or b.length() < 1e-9:
+        return None
+    da = _edge_direction_in(faces[0], edge)
+    db = _edge_direction_in(faces[1], edge)
+    sign = -1.0 if (da and db and da == db) else 1.0
+    dot = sign * QVector3D.dotProduct(a, b) / (a.length() * b.length())
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+
+
+def _edge_direction_in(face, edge) -> int:
+    """+1 when ``face``'s loop runs ``edge`` from v0 to v1, -1 the other
+    way, 0 when the edge is not on its loops."""
+    for lp in (face.loop, *getattr(face, "hole_loops", ())):
+        n = len(lp)
+        for i in range(n):
+            p, q = lp[i], lp[(i + 1) % n]
+            if p is edge.v0 and q is edge.v1:
+                return 1
+            if p is edge.v1 and q is edge.v0:
+                return -1
+    return 0
+
+
+def soften_by_angle(edges, degrees: float, coplanar: bool = False):
+    """Soften by angle (#831): ``(to_soften, to_harden)`` among ``edges`` —
+    the ones whose faces fold ``degrees`` or less turn soft, the others
+    hard. Coplanar ones soften only with ``coplanar``, and are left as they
+    are otherwise; an edge not between two faces is never touched, nor one
+    already as it should be."""
+    soften, harden = [], []
+    for e in edges:
+        fold = edge_fold_degrees(e)
+        if fold is None:
+            continue
+        if fold <= COPLANAR_DEGREES:
+            if coplanar and not e.soft:
+                soften.append(e)
+            continue
+        want = fold <= degrees + ANGLE_TOLERANCE_DEGREES
+        if want and not e.soft:
+            soften.append(e)
+        elif not want and e.soft:
+            harden.append(e)
+    return soften, harden
+
+
+def soften_by_angle_command(edges, degrees: float,
+                            coplanar: bool = False) -> Optional[Command]:
+    """One undo step softening and hardening ``edges`` by angle, or None
+    when every edge already reads right."""
+    soften, harden = soften_by_angle(edges, degrees, coplanar)
+    parts = []
+    if soften:
+        parts.append(SoftenEdgesCommand(soften, soft=True))
+    if harden:
+        parts.append(SoftenEdgesCommand(harden, soft=False))
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else CompoundCommand(parts)
 
 
 def edge_is_invisible(edge) -> bool:
@@ -2691,6 +2796,63 @@ class ExplodeCurvesCommand(Command):
         scene.version += 1
 
 
+class WeldEdgesCommand(Command):
+    """Weld Edges, the inverse of Explode Curve: loose segments drawn one
+    after another become one curve, picked, moved and offset whole like a
+    circle or an arc. Every point stays where it is (Join Segments is the
+    one that drops points). The edges are walked into chains the way
+    :meth:`Mesh.resplit_curves` would cut them anyway — at a fork, or where
+    other geometry meets them in their plane — and each chain of two or
+    more edges gets a curve id of its own. Undo gives every edge its id
+    back."""
+
+    def __init__(self, edges) -> None:
+        self.edges = list(edges)
+        self._ids: list = []
+        self.curves = 0
+
+    def do(self, scene) -> None:
+        mesh = scene.mesh
+        alive = set(mesh.edges)
+        chosen = [e for e in dict.fromkeys(self.edges) if e in alive]
+        if len(chosen) < 2:
+            raise CommandRejected("No connected edges to weld.")
+        mine = set(chosen)
+        # The curves the chosen edges leave: what stays of them is cut
+        # into its own contours again, as after any other edit.
+        old = {e.curve for e in chosen if e.curve is not None}
+        self._ids = [(e, e.curve) for e in mesh.edges
+                     if e in mine or e.curve in old]
+        before = dict(self._ids)
+        cid = mesh.next_curve_id()
+        for e in chosen:
+            e.curve = cid
+        mesh.resplit_curves(only={cid})
+        runs: dict = {}
+        for e in chosen:
+            runs.setdefault(e.curve, []).append(e)
+        self.curves = 0
+        for run in runs.values():
+            if len(run) > 1:
+                self.curves += 1
+            else:                      # a lone edge: nothing to weld it to
+                run[0].curve = before[run[0]]
+        if not self.curves:
+            raise CommandRejected("No connected edges to weld.")
+        if old:
+            mesh.resplit_curves(only=old)
+        mesh._chunk_dirty = True
+        mesh._mut_serial += 1
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for e, cid in self._ids:
+            e.curve = cid
+        scene.mesh._chunk_dirty = True
+        scene.mesh._mut_serial += 1
+        scene.version += 1
+
+
 class AddSceneCommand(Command):
     """A saved scene into the list — a new one, or a copy (Duplicate) —
     at ``index`` (``None``: at the end), with the rest of its folder;
@@ -2918,6 +3080,92 @@ class AddImagePlaneCommand(Command):
             if ly is not None:
                 scene.layers.remove(ly)
             self._made_layer = False
+        scene.version += 1
+
+
+class AddPointCloudCommand(Command):
+    """Bring in an imported point cloud (``georef.pointcloud``), one undo
+    step. Like a reference image it rides its own layer, which the command
+    creates when missing and takes back on undo."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, cloud) -> None:
+        self.cloud = cloud
+        self._made_layer = False
+
+    def do(self, scene) -> None:
+        from core.layers import Layer
+        name = getattr(self.cloud, "layer", None)
+        self._made_layer = False
+        if name and scene.layer(name) is None:
+            scene.layers.append(Layer(name))
+            self._made_layer = True
+        scene.point_clouds.append(self.cloud)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        if self.cloud in scene.point_clouds:
+            scene.point_clouds.remove(self.cloud)
+        if self._made_layer:
+            name = getattr(self.cloud, "layer", None)
+            ly = scene.layer(name) if name else None
+            if ly is not None:
+                scene.layers.remove(ly)
+            self._made_layer = False
+        scene.version += 1
+
+
+class RemovePointCloudsCommand(Command):
+    """Take point clouds out of the document; undo puts them back where
+    they were in the list."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds) -> None:
+        self.clouds = list(clouds)
+        self._slots: list = []
+
+    def do(self, scene) -> None:
+        self._slots = [(scene.point_clouds.index(c), c)
+                       for c in self.clouds if c in scene.point_clouds]
+        for _i, cloud in self._slots:
+            scene.point_clouds.remove(cloud)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for i, cloud in sorted(self._slots, key=lambda s: s[0]):
+            scene.point_clouds.insert(i, cloud)
+        scene.version += 1
+
+
+class SetPointCloudDisplayCommand(Command):
+    """Change how the clouds are drawn — shown or not, colour mode, point
+    size — one undo step, like any other change to the document."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds, **changes) -> None:
+        self.clouds = list(clouds)
+        self.changes = {k: v for k, v in changes.items()
+                        if k in ("visible", "color_mode", "point_size")}
+        self._before: list = []
+
+    def do(self, scene) -> None:
+        self._before = [{k: getattr(c, k) for k in self.changes}
+                        for c in self.clouds]
+        for cloud in self.clouds:
+            for key, value in self.changes.items():
+                setattr(cloud, key, value)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for cloud, before in zip(self.clouds, self._before):
+            for key, value in before.items():
+                setattr(cloud, key, value)
         scene.version += 1
 
 
@@ -3835,6 +4083,32 @@ def invert_scale_factor(factor):
     return inv(float(factor))
 
 
+def _flattens(factor) -> bool:
+    """A typed Scale 0 on some axis (#688)."""
+    fs = factor if isinstance(factor, (tuple, list)) else (factor,)
+    return any(float(f) == 0.0 for f in fs)
+
+
+def _clean_flattened(mesh, landed: set) -> None:
+    """What a Scale 0 leaves on one plane, made clean (#688): vertices that
+    landed on each other merge (zero-length edges go, faces left under three
+    corners go), then the faces with no area — walls squashed to a line —
+    and the doubles of a face that landed on another (a box's top on its
+    bottom) are removed — only among the faces touching a flattened
+    vertex (``landed``: their position keys). Runs under the command's
+    snapshot."""
+    mesh.weld_coincident()
+    seen: set = set()
+    for f in list(mesh.faces):
+        if not any(_key(v.position) in landed for v in f.loop):
+            continue
+        ring = frozenset(id(v) for v in f.loop)
+        if f.area() < 1e-10 or ring in seen:
+            mesh.remove_face(f)
+            continue
+        seen.add(ring)
+
+
 class ScaleVerticesCommand(Command):
     """Uniformly scale every shared vertex at a set of positions about
     ``center`` by ``factor``, then autofold (scaling a subset of connected
@@ -3858,6 +4132,9 @@ class ScaleVerticesCommand(Command):
         self._before = scene.mesh.capture_state()
         m = scale_matrix(self.center, self.factor, self.axes)
         rotate_points(scene, {_key(p) for p in self.src}, m)  # generic mapper
+        if _flattens(self.factor):
+            _clean_flattened(scene.mesh,
+                             {_key(m.map(p)) for p in self.src})
         fold_nonplanar_faces(scene.mesh)
         self._after = scene.mesh.capture_state()
 
@@ -4823,6 +5100,7 @@ class MakeUniqueCommand(Command):
         self._images = None
         self._axes = None
         self._component = True
+        self._definition = None
 
     def do(self, scene) -> None:
         self._proto = self.group.mesh
@@ -4832,10 +5110,21 @@ class MakeUniqueCommand(Command):
         self._axes = self.group.axes
         self._component = self.group.component
         self._name = self.group.name
+        self._definition = getattr(self.group, "definition", None)
         if self._rename and self.group.name:
+            from core.group import has_own_name
             from core.kept_components import names_in_use, numbered_name
             taken = names_in_use(scene, skip=self.group)
-            if self.group.name in taken:
+            own = has_own_name(self.group)
+            if self._definition:
+                # A definition of its own, so a name of its own (#199):
+                # «Puerta» → «Puerta #2»; a copy that only wore it follows.
+                if self._definition in taken:
+                    self.group.definition = numbered_name(self._definition,
+                                                          taken)
+                if not own:
+                    self.group.name = self.group.definition
+            if (own or not self._definition) and self.group.name in taken:
                 self.group.name = numbered_name(self.group.name, taken)
         self.group.make_unique()
         scene.version += 1
@@ -4848,6 +5137,7 @@ class MakeUniqueCommand(Command):
         self.group.axes = self._axes
         self.group.component = self._component
         self.group.name = self._name
+        self.group.definition = self._definition
         scene.version += 1
 
 
@@ -4865,8 +5155,8 @@ class ReplaceComponentCommand(Command):
     Targets that already share ``source``'s definition, and anything that is
     not a component instance, are left alone."""
 
-    _SHARED = ("mesh", "children", "images", "name", "axes", "component",
-               "text3d", "ifc", "ext", "billboard", "exploded")
+    _SHARED = ("mesh", "children", "images", "name", "definition", "axes",
+               "component", "text3d", "ifc", "ext", "billboard", "exploded")
 
     def __init__(self, targets, source) -> None:
         self.source = source
@@ -4877,7 +5167,7 @@ class ReplaceComponentCommand(Command):
 
     def do(self, scene) -> None:
         import copy
-        from core.group import copy_group
+        from core.group import copy_group, definition_name, has_own_name
         from PySide6.QtGui import QMatrix4x4
         src = self.source
         self._before = [{k: getattr(g, k) for k in self._SHARED}
@@ -4889,7 +5179,11 @@ class ReplaceComponentCommand(Command):
             g.children = [copy_group(c, _in_definition=True)
                           for c in (src.children or ())]
             g.images = list(getattr(src, "images", None) or ())
-            g.name = src.name
+            # A copy named on its own («Puerta izquierda») keeps that name:
+            # it is still that piece, now of another definition (#199).
+            if not has_own_name(g):
+                g.name = src.name
+            g.definition = definition_name(src) or None
             g.axes = QMatrix4x4(src.axes) if src.axes is not None else None
             g.component = True
             g.text3d = dict(src.text3d) if src.text3d else None
@@ -5657,14 +5951,65 @@ class RenameGroupCommand(Command):
         self.group = group
         self.name = name
         self.old: Optional[str] = None
+        self._pinned: list = []
 
     def do(self, scene) -> None:
         self.old = self.group.name
+        self._pinned = []
+        if (getattr(self.group, "is_component", lambda: False)()
+                and not getattr(self.group, "definition", None)):
+            # Naming ONE copy of a component that never had a definition
+            # name apart (#199): the old name stays the definition's, for
+            # every copy, so the others keep reading «Puerta» and this one
+            # becomes «Puerta izquierda» OF «Puerta».
+            from core.purge import iter_groups
+            mesh = self.group.mesh
+            sharing = [g for g in iter_groups(getattr(scene, "groups", None))
+                       if g.mesh is mesh and g.is_component()]
+            sharing += [t for t in getattr(scene, "kept_components", None)
+                        or () if t.mesh is mesh]
+            if self.group not in sharing:
+                sharing.append(self.group)
+            for g in sharing:
+                if not getattr(g, "definition", None) and self.old:
+                    g.definition = self.old
+                    self._pinned.append(g)
         self.group.name = self.name
         scene.version += 1
 
     def undo(self, scene) -> None:
         self.group.name = self.old
+        for g in self._pinned:
+            g.definition = None
+        self._pinned = []
+        scene.version += 1
+
+
+class RenameDefinitionCommand(Command):
+    """Give a component's DEFINITION a new name (issue #199): every copy in
+    ``targets`` — the ones sharing it, placed, nested or kept — takes it,
+    and a copy that only wore the old one (not named on its own) takes it
+    as its name too. «Puerta izquierda» stays «Puerta izquierda»."""
+
+    def __init__(self, targets, name: str) -> None:
+        self.targets = list(targets)
+        self.name = name
+        self._before: list = []
+
+    def do(self, scene) -> None:
+        from core.group import has_own_name
+        self._before = [(g.name, getattr(g, "definition", None))
+                        for g in self.targets]
+        for g in self.targets:
+            if not has_own_name(g):
+                g.name = self.name
+            g.definition = self.name
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, (name, definition) in zip(self.targets, self._before):
+            g.name = name
+            g.definition = definition
         scene.version += 1
 
 

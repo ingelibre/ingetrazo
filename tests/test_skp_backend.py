@@ -981,6 +981,23 @@ def test_installed_openskp_shared_edge_keeps_both_face_rings(tmp_path):
     assert any(set(senses) == {-1, 1} for senses in uses.values())
 
 
+def test_resolve_face_layers_reads_the_root_s_loose_geometry():
+    """The root is apart from ``definitions``: its faces and edges kept the
+    raw tag id as their layer."""
+    from types import SimpleNamespace as NS
+
+    from formats import openskp_compat
+    face, edge, plain = NS(layer=9), NS(layer=9), NS(layer=8)
+    model = NS(definitions={}, root=NS(faces={1: face},
+                                       edges={2: edge, 3: plain}))
+    openskp_compat._parse_tables.layers = {8: "Layer0", 9: "Roof"}
+    try:
+        assert openskp_compat.resolve_face_layers(model) == 3
+    finally:
+        openskp_compat._parse_tables.layers = {}
+    assert (face.layer, edge.layer, plain.layer) == ("Roof", "Roof", "")
+
+
 def test_resolve_face_layers_leaves_names_and_drops_the_default_tag():
     from formats import openskp_compat
     faces = {1: NS(layer=11), 2: NS(layer=1), 3: NS(layer="Muros"),

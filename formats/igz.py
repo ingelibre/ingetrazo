@@ -100,7 +100,7 @@ PLAIN_JSON_LAYOUT = "plain-json"
 _ASSETS_SUFFIX = ".assets"
 #: The sub-folders of an assets folder the writer owns (and may prune): the
 #: container's member prefixes for textures and the photogrammetric survey.
-_ASSET_DIRS = ("textures", "survey")
+_ASSET_DIRS = ("textures", "survey", "pointclouds")
 _ZIP_MAGIC = b"PK\x03\x04"
 _DOC_ENTRY = "document.json"
 _TEX_PREFIX = "textures/"
@@ -877,6 +877,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
             # "Group 7". Older readers ignore the key.
             if getattr(g, "name", None):
                 entry["name"] = g.name
+            if getattr(g, "definition", None):
+                # The definition's name, apart from this copy's own
+                # (#199); older readers ignore it and show the copy's.
+                entry["definition"] = str(g.definition)
             axes = getattr(g, "axes", None)
             if axes is not None:
                 # A classic group's own axes (issue #44), column-major like
@@ -900,6 +904,11 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                 # A 3D text keeps what it was made from, so it reopens
                 # editable. Older readers ignore the key.
                 entry["text3d"] = dict(g.text3d)
+            if getattr(g, "array", None):
+                # A live array keeps its recipe, so it reopens editable
+                # (core/array.py). Older readers ignore the key and see
+                # a plain group of copies.
+                entry["array"] = json.loads(json.dumps(g.array))
             if getattr(g, "ext", None):
                 # Extensions' parameters for this container (JSON-safe by
                 # contract); older readers ignore the key.
@@ -966,8 +975,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                     **{k: (list(e[k]) if k == "color" else e[k])
                        for k in ("text", "text_size", "text_at", "pieces",
                                  "color") if k in e})
+            # An empty pattern is a continuous line of its own (#1465).
             for n, e in own_lines.items()
-            if isinstance(e, dict) and e.get("pattern")}
+            if isinstance(e, dict)
+            and isinstance(e.get("pattern"), (list, tuple))}
     if getattr(scene, "linetype_colors", None):
         payload["linetype_colors"] = {
             k: [round(float(c), 4) for c in v]
@@ -1028,6 +1039,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     units = getattr(scene, "units", None)
     if isinstance(units, dict) and units != {"length": "m", "precision": 2}:
         payload["units"] = dict(units)     # only when not the metre default
+    from core.units import model_variables
+    variables = model_variables(scene)
+    if variables:
+        payload["variables"] = variables   # only when the model has some
     pdata = getattr(scene, "plugin_data", None)
     if pdata:
         # Extensions' data: JSON-safe by contract; a value that is not is
@@ -1070,6 +1085,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         payload["hidden_view"] = shown       # View ▸ Hidden Objects / Geometry
     if not getattr(scene, "show_axes", True):
         payload["axes_hidden"] = True        # Camera ▸ Axes (shown is implicit)
+    from core.grid import to_payload as _grid_payload
+    grid = _grid_payload(scene)
+    if grid is not None:
+        payload["grid"] = grid               # View ▸ Grid (#780), once set
     dstyle = getattr(scene, "display_style", None)
     if dstyle is not None:
         from core.style import Style
@@ -1151,6 +1170,14 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         meta, survey_blobs = pack_mesh(survey)
         payload["photo_mesh"] = meta
         blobs.update(survey_blobs)
+    # Point clouds travel inside the document for the same reason.
+    clouds = getattr(scene, "point_clouds", None)
+    if clouds:
+        from georef.pointcloud import pack_clouds
+        meta, cloud_blobs = pack_clouds(clouds)
+        if meta:
+            payload["point_clouds"] = meta
+            blobs.update(cloud_blobs)
     if plain:
         return _write_plain_json(path, payload, blobs, missing)
     embedded = len(blobs)
@@ -1253,7 +1280,8 @@ def _write_atomic(path: Path, data: bytes) -> None:
 def _write_container(path: Path, doc: str, blobs: dict,
                      fast: bool = False, deflated: dict | None = None) -> None:
     """The ZIP shape: ``document.json`` deflated, images stored as-is (PNG/JPG
-    are already compressed — deflating them again costs time for nothing).
+    are already compressed — deflating them again costs time for nothing;
+    only an HDR panorama is deflated too).
     ``fast`` deflates at level 1 (see ``_LARGE_DOCUMENT``). ``deflated``
     holds members compressed like the document — the geometry blocks."""
     import zipfile
@@ -1282,7 +1310,11 @@ def _write_container(path: Path, doc: str, blobs: dict,
             for member in sorted(deflated or ()):
                 write(member, deflated[member], zipfile.ZIP_DEFLATED)
             for member in sorted(blobs):
-                write(member, blobs[member], zipfile.ZIP_STORED)
+                # A Radiance .hdr (a 360° backdrop) is barely compressed by
+                # its own run-length scheme: deflate it like the document.
+                write(member, blobs[member],
+                      zipfile.ZIP_DEFLATED if member.lower().endswith(".hdr")
+                      else zipfile.ZIP_STORED)
         tmp.replace(path)
     except BaseException:
         tmp.unlink(missing_ok=True)
@@ -1677,6 +1709,22 @@ def _unpack_photo_mesh(payload: dict, archive):
     return unpack_mesh(meta, read_blob)
 
 
+def _unpack_point_clouds(payload: dict, archive) -> list:
+    """The stored point clouds; an empty list when the document has none."""
+    meta = payload.get("point_clouds")
+    if not meta:
+        return []
+    from georef.pointcloud import unpack_clouds
+
+    def read_blob(member: str) -> bytes:
+        try:
+            return archive.read(member)
+        except KeyError:
+            return b""
+
+    return unpack_clouds(meta, read_blob)
+
+
 def load_into(scene, path: Path, progress=None) -> None:
     """Replace ``scene`` contents with what's stored at ``path``.
 
@@ -1806,6 +1854,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         path, pump=(lambda: tick(0.1, "Reading the document…"))
         if progress is not None else None)
     survey = None
+    clouds: list = []
     geom: dict = {}
     try:
         if archive is not None:
@@ -1818,6 +1867,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             # Rebuilt here, while the archive is still open — it closes below
             # and the survey's blobs live inside it.
             survey = _unpack_photo_mesh(data.get("scene", {}), archive)
+            clouds = _unpack_point_clouds(data.get("scene", {}), archive)
         elif isinstance(data.get("assets"), str):
             # The plain-JSON layout: the same members, from the folder
             # beside the document instead of from inside it. Only the
@@ -1826,6 +1876,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             tick(0.2, "Unpacking textures…")
             _unpack_textures(data.get("scene", {}), folder)
             survey = _unpack_photo_mesh(data.get("scene", {}), folder)
+            clouds = _unpack_point_clouds(data.get("scene", {}), folder)
     finally:
         if archive is not None:
             archive.close()
@@ -1856,6 +1907,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.saved_layout = ("json" if data.get("layout") == PLAIN_JSON_LAYOUT
                           else None)
     scene.photo_mesh = survey
+    scene.point_clouds = clouds
     scene.tile_layer = None
     # The writer leaves a block out when it holds the default (no planes,
     # nothing hidden, no own scales…), so what the file does not bring is
@@ -1878,6 +1930,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.show_hidden_objects = False
     scene.show_hidden_geometry = False
     scene.show_axes = True
+    scene.grid = None
     scene.custom_scales = []
     scene.back_face_color = None
     from core.scene import Scene
@@ -2003,6 +2056,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             vals = [float(x) for x in raw["axes"]]
             group.axes = QMatrix4x4(*[vals[col * 4 + row] for row in range(4)
                                       for col in range(4)])
+        if raw.get("definition"):
+            group.definition = str(raw["definition"])
         if raw.get("layer"):
             group.layer = raw["layer"]
         if raw.get("ifc"):
@@ -2040,6 +2095,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         if depth < 32:              # a corrupt document must not spin
             group.adopt(_group_from(c, depth + 1)
                         for c in raw.get("children", []) or [])
+        if raw.get("array") is not None:
+            from core.array import valid_recipe
+            if valid_recipe(raw["array"], group.children):
+                group.array = dict(raw["array"])
         if "component" in raw:
             group.component = bool(raw["component"])
         elif any(isinstance(c, dict) and "xform" not in c
@@ -2116,6 +2175,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.views_home = dict(views) if isinstance(views, dict) else None
     from core.units import model_units_of
     scene.units = model_units_of(payload)   # validated; absent = metres
+    from core.units import model_variables
+    scene.variables = model_variables(payload)   # validated; absent = none
+    from core.grid import from_payload as _grid_from
+    scene.grid = _grid_from(payload, scene.units.get("length", "m"))
     pdata = payload.get("plugin_data")
     scene.plugin_data = dict(pdata) if isinstance(pdata, dict) else {}
     scales = payload.get("custom_scales")

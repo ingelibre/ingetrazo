@@ -178,8 +178,13 @@ def turn_sun_to_model(scene, d):
 
 
 def default_utc_offset(lon: float) -> int:
-    """Solar-time approximation of the zone: ``round(lon / 15)`` hours."""
-    return int(round(lon / 15.0))
+    """Solar-time approximation of the zone: ``round(lon / 15)`` hours.
+    A longitude no place has (survey coordinates in the wrong unit or zone)
+    stays within the zones there are: ``timezone`` refuses the rest, and
+    every refresh of the panels failed."""
+    if not math.isfinite(lon):
+        return 0
+    return max(-12, min(14, int(round(lon / 15.0))))
 
 
 @lru_cache(maxsize=64)      # 288 sun positions, asked at every panel refresh

@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+
+- **IngeTrazo para agentes de IA:** `get_takeoff` da el metrado de los objetos BIM como JSON «inge-takeoff», con los mismos GlobalId y cantidades que la exportación IFC, y `select` acepta `global_ids`.
+
 ## [0.6.3.3] — 2026-11-26
 
 **Arreglos del motor topológico, para luego migrarlo a Rust.** Antes de pasar el motor a Rust en la 0.6.4, esta versión corrige los fallos del motor que podían hacerte perder trabajo: una línea sobre una cara ya no tapa sus huecos y Empujar/Tirar ya no borra las líneas dibujadas en las caras que estira. Trae además los arreglos críticos de guardar, abrir `.skp`, grupos enormes, planos de sección, aristas y capas. Sin cambios de interfaz, de formato de archivo ni para las extensiones.

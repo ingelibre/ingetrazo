@@ -254,6 +254,20 @@ def apply_frame_shadows(frame, scene) -> None:
     apply_shadow_state(scene, state)
 
 
+def _resync_visibility(vp) -> None:
+    """Make the viewport look at the layers and objects again before its
+    next draw. ``_with_frame_camera`` switches them for a frame and back
+    WITHOUT a version bump, and the consolidated face / edge buffers
+    (``Viewport._sync_edges``) are kept for as long as the version holds.
+    The instanced placements re-key on the layer states by themselves, but
+    glass never draws instanced: a frame whose scene hid a floor drew that
+    floor's window panes floating, with their edges, until something else
+    bumped the version (issue #1520). Rebuilt only when the content key
+    really moved; an unchanged visibility costs the key, not a rebuild."""
+    if hasattr(vp, "_edges_version"):
+        vp._edges_version = -1
+
+
 def frame_title_text(frame: MarcoVista) -> str:
     """The automatic title: view name — scale («Planta — 1:100»). A
     perspective frame has no scale to give, so it says what it is."""
@@ -773,14 +787,17 @@ def dxf_groups_by_layer(drawing, view_layer: str, hidden_lines: bool,
         weight = style[2] if len(style) > 2 and not suffix else None
         if suffix == "-CORTE":
             linetype = "continuous"
-        if linetype in DXF_LINETYPES:
+        pattern = style[4] if len(style) > 4 else ()
+        if linetype in DXF_LINETYPES or not pattern:
+            # A continuous line type of the document's own (a colour of its
+            # own, no dashes) is the CAD's CONTINUOUS: nothing to declare.
             groups.append((tag + suffix, drawing.segs[ids],
-                           DXF_LINETYPES[linetype], rgb, None, weight))
+                           DXF_LINETYPES.get(linetype, "CONTINUOUS"), rgb,
+                           None, weight))
             continue
         # The document's own line type: declared in the file, by its name,
         # its pattern in drawing units as the standard ones are (paper mm
         # at 1:100 — the CAD's line type scale adapts it).
-        pattern = style[4] if len(style) > 4 else ()
         name = re.sub(r"[^A-Za-z0-9_]+", "_",
                       linetype.split(":", 1)[-1]).upper()[:31] or "OWN"
         from core.layers import file_dashes
@@ -14184,6 +14201,7 @@ class ComposerWindow(QMainWindow):
             if not getattr(frame, "screen", False):
                 from core.layers import hide_unprinted
                 hide_unprinted(scene)
+            _resync_visibility(vp)
             return fn()
         finally:
             (cam.target, cam.distance, cam.yaw, cam.pitch, cam.fov_deg,
@@ -14215,6 +14233,8 @@ class ComposerWindow(QMainWindow):
                  scene.show_hidden_geometry) = keep_hidden_shown
                 if hidden_moved and hasattr(scene, "bump_view"):
                     self._own_view_bump(scene)
+            # And back: the live view draws its own layers' glass again.
+            _resync_visibility(vp)
             # The live view gets its camera and objects back — redrawn now
             # when it shows, when it comes back when this window covers it:
             # a repaint of the covered model window waits ~1 s on the

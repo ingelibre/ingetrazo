@@ -23,7 +23,8 @@ import os
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, QRect, QSettings, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import (QColor, QIcon, QImage, QPainter, QPen, QPixmap,
+                           QVector3D)
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -167,6 +168,40 @@ class _Section(QWidget):
             QSettings().setValue(key, "0" if on else "1")
 
 
+def _older_section_order(names) -> list:
+    """The order the user left for a smaller set of these sections. The
+    order is saved under the names of the sections a stack holds, so a
+    section added in a new version starts a new key: without this, the
+    order the user had dragged was lost on updating."""
+    current = set(names)
+    settings = QSettings()
+    settings.beginGroup("tray/section_order")
+    try:
+        best, best_n = [], 0
+        for key in settings.childKeys():
+            older = set(key.split("|"))
+            if older < current and len(older) > best_n:
+                value = settings.value(key, [], type=list)
+                if value:
+                    best, best_n = list(value), len(older)
+        return best
+    finally:
+        settings.endGroup()
+
+
+def _merge_section_order(saved, default) -> list:
+    """``saved`` with the sections it does not know put where ``default``
+    has them: right after the one before them (first, if they lead)."""
+    order = [n for n in saved if n in default]
+    for i, name in enumerate(default):
+        if name in order:
+            continue
+        before = next((default[j] for j in range(i - 1, -1, -1)
+                       if default[j] in order), None)
+        order.insert(order.index(before) + 1 if before else 0, name)
+    return order
+
+
 class _SectionStack(QWidget):
     """Vertical section stack whose headers can be dragged to reorder."""
 
@@ -183,9 +218,13 @@ class _SectionStack(QWidget):
         self._sections = list(sections)
         self._order_key = "tray/section_order/" + "|".join(sorted(
             type(content).__name__ for _, content in sections))
+        default = [type(content).__name__ for _, content in sections]
         saved = QSettings().value(self._order_key, [], type=list)
+        if not saved:
+            saved = _older_section_order(default)
         if saved:
-            rank = {name: i for i, name in enumerate(saved)}
+            order = _merge_section_order(saved, default)
+            rank = {name: i for i, name in enumerate(order)}
             self._sections.sort(key=lambda pair: rank.get(
                 type(pair[1]).__name__, len(rank)))
         for title, content in self._sections:
@@ -978,10 +1017,43 @@ class BaseMapPanel(QWidget):
         grid.addWidget(QLabel(tr("Layer")), 17, 0)
         grid.addWidget(self._photo_layer, 17, 1)
 
+        # Point clouds (georef/pointcloud.py): shown or not, how they are
+        # coloured and how big a point is. Disabled until one is imported.
+        self._clouds = QCheckBox(tr("Point clouds"))
+        self._clouds.setEnabled(False)
+        self._clouds.toggled.connect(self._on_toggle_clouds)
+        grid.addWidget(self._clouds, 18, 0, 1, 2)
+        self._cloud_color = QComboBox()
+        for key, label in (("rgb", tr("True colour")),
+                           ("elevation", tr("Elevation")),
+                           ("intensity", tr("Intensity")),
+                           ("single", tr("Single colour"))):
+            self._cloud_color.addItem(label, key)
+        self._cloud_color.setEnabled(False)
+        self._cloud_color.setToolTip(tr(
+            "How the points are coloured. A cloud without that data is "
+            "coloured by elevation."))
+        self._cloud_color.currentIndexChanged.connect(
+            self._on_cloud_color_changed)
+        grid.addWidget(QLabel(tr("Colour")), 19, 0)
+        grid.addWidget(self._cloud_color, 19, 1)
+        self._cloud_size = QSpinBox()
+        self._cloud_size.setRange(1, 10)
+        self._cloud_size.setSuffix(" px")
+        self._cloud_size.setValue(2)
+        self._cloud_size.setEnabled(False)
+        self._cloud_size.valueChanged.connect(self._on_cloud_size_changed)
+        grid.addWidget(QLabel(tr("Point size")), 20, 0)
+        grid.addWidget(self._cloud_size, 20, 1)
+        self._cloud_remove = QPushButton(tr("Remove point clouds"))
+        self._cloud_remove.setEnabled(False)
+        self._cloud_remove.clicked.connect(self._on_remove_clouds)
+        grid.addWidget(self._cloud_remove, 21, 0, 1, 2)
+
         self._attribution = QLabel("")
         self._attribution.setWordWrap(True)
         theme_style(self._attribution, "color:{muted}; font-size:10px; margin-top:4px;")
-        grid.addWidget(self._attribution, 18, 0, 1, 2)
+        grid.addWidget(self._attribution, 22, 0, 1, 2)
 
         self._restore_saved_source()
         self._sync_from_scene()
@@ -1442,6 +1514,63 @@ class BaseMapPanel(QWidget):
         mesh.layer = None if name == DEFAULT_LAYER else name
         self._window.viewport.update()
 
+    # ---- Point clouds -------------------------------------------------------
+    def _point_clouds(self) -> list:
+        return list(getattr(self._window.viewport.scene, "point_clouds",
+                            None) or ())
+
+    def _set_clouds(self, **changes) -> None:
+        clouds = self._point_clouds()
+        if not clouds:
+            return
+        from core.history import SetPointCloudDisplayCommand
+        vp = self._window.viewport
+        vp.history.execute(SetPointCloudDisplayCommand(clouds, **changes))
+        vp.update()
+
+    def _on_toggle_clouds(self, on: bool) -> None:
+        self._set_clouds(visible=bool(on))
+
+    def _on_cloud_color_changed(self, _index: int) -> None:
+        mode = self._cloud_color.currentData()
+        if mode:
+            self._set_clouds(color_mode=mode)
+
+    def _on_cloud_size_changed(self, value: int) -> None:
+        self._set_clouds(point_size=float(value))
+
+    def _on_remove_clouds(self) -> None:
+        clouds = self._point_clouds()
+        if not clouds:
+            return
+        from core.history import RemovePointCloudsCommand
+        vp = self._window.viewport
+        vp.history.execute(RemovePointCloudsCommand(clouds))
+        vp.update()
+        self.sync_point_clouds()
+
+    def sync_point_clouds(self) -> None:
+        """Mirror the document's point clouds into the controls (after an
+        import, an undo, opening a document), signals blocked."""
+        from PySide6.QtCore import QSignalBlocker
+        clouds = self._point_clouds()
+        have = bool(clouds)
+        widgets = (self._clouds, self._cloud_color, self._cloud_size,
+                   self._cloud_remove)
+        blockers = [QSignalBlocker(w) for w in widgets]
+        for w in widgets:
+            w.setEnabled(have)
+        if have:
+            first = clouds[0]
+            self._clouds.setChecked(any(c.visible for c in clouds))
+            index = self._cloud_color.findData(first.color_mode)
+            if index >= 0:
+                self._cloud_color.setCurrentIndex(index)
+            self._cloud_size.setValue(int(round(first.point_size)))
+        else:
+            self._clouds.setChecked(False)
+        del blockers
+
     def sync_photo_mesh(self) -> None:
         """Enable the survey controls after an import (or on load)."""
         from PySide6.QtCore import QSignalBlocker
@@ -1527,6 +1656,32 @@ class BaseMapPanel(QWidget):
 
     def on_scene_changed(self) -> None:
         self._sync_from_scene()
+        # An undo or redo can bring a cloud in or take it out.
+        self.sync_point_clouds()
+
+
+class _InModelList(QListWidget):
+    """The «In model» list: a row dragged into the view places a copy of
+    its component there (``views/place_drag.py``), as «Place a Copy»."""
+
+    #: ``item → starter`` (or ``None``), set by the panel.
+    starter_for = None
+
+    def startDrag(self, actions) -> None:          # noqa: N802 — Qt override
+        item = self.currentItem()
+        starter = (self.starter_for(item) if item is not None
+                   and self.starter_for is not None else None)
+        if starter is None:
+            return
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtGui import QDrag
+        from views import place_drag
+        drag = QDrag(self)
+        drag.setMimeData(place_drag.offer(QMimeData(), starter))
+        icon = item.icon()
+        if not icon.isNull():
+            drag.setPixmap(icon.pixmap(self.iconSize()))
+        place_drag.run(drag, Qt.CopyAction)
 
 
 class ComponentsPanel(QWidget):
@@ -1621,10 +1776,13 @@ class ComponentsPanel(QWidget):
         self._in_model_filter.setClearButtonEnabled(True)
         self._in_model_filter.textChanged.connect(self._apply_in_model_filter)
         lay.addWidget(self._in_model_filter)
-        self._in_model = QListWidget()
+        self._in_model = _InModelList()
         self._in_model.setToolTip(tr(
             "Components placed in this drawing — click one to select its "
-            "copies"))
+            "copies, or drag it into the view to place another"))
+        self._in_model.setDragEnabled(True)
+        self._in_model.setDragDropMode(QListWidget.DragOnly)
+        self._in_model.starter_for = self._place_copy_starter
         self._in_model.itemClicked.connect(self._select_component)
         # Each row shows what the component looks like
         # (views/component_thumbs.py), not only its name.
@@ -1667,10 +1825,13 @@ class ComponentsPanel(QWidget):
                 continue
             by_proto.setdefault(id(g.mesh), []).append(g)
         from core.mesh import face_count
-        rows = [(gs[0].name, face_count(gs[0].mesh), gs,
+        from core.group import definition_name
+        # The definition's name, not the first copy's own (#199): copies
+        # named «Puerta izquierda», «Puerta derecha» list as «Puerta».
+        rows = [(definition_name(gs[0]), face_count(gs[0].mesh), gs,
                  kept_template(scene, gs[0].mesh))
                 for gs in by_proto.values()]
-        rows += [(t.name, face_count(t.mesh), [], t)
+        rows += [(definition_name(t), face_count(t.mesh), [], t)
                  for t in getattr(scene, "kept_components", None) or ()
                  if id(t.mesh) not in by_proto]
         rows.sort(key=lambda r: (-len(r[2]), (r[0] or "").lower()))
@@ -1883,7 +2044,9 @@ class ComponentsPanel(QWidget):
             groups = item.data(Qt.UserRole) or []
             kept = item.data(Qt.UserRole + 1)
             definition = groups[0] if groups else kept
-            name = (definition.name or "") if definition is not None else ""
+            from core.group import definition_name
+            name = (definition_name(definition)
+                    if definition is not None else "")
             item.setHidden(bool(needle) and definition is not None
                            and needle not in name.casefold())
         fit_rows(self._in_model, max_rows=12)
@@ -1893,6 +2056,18 @@ class ComponentsPanel(QWidget):
         groups = item.data(Qt.UserRole)
         if groups:
             self._select_groups(groups)
+
+    def _place_copy_starter(self, item):
+        """What «Place a Copy» runs for the row ``item`` — what dragging it
+        into the view runs too. ``None`` for «No components yet»."""
+        groups = item.data(Qt.UserRole) or []
+        kept = item.data(Qt.UserRole + 1)
+        if not groups and kept is None:
+            return None
+        from core.kept_components import make_template, place_copy
+        definition = kept if kept is not None else groups[0]
+        return lambda: self._window._start_place(place_copy(
+            kept if kept is not None else make_template(definition)))
 
     def _in_model_actions(self, groups, kept=None) -> list:
         """``[(text, callback, checked, tip)]`` for a row of the «In model»
@@ -4130,7 +4305,9 @@ class StylesPanel(QWidget):
         for _title, _key in self._CATEGORIES:
             content = QWidget()
             grid = QGridLayout(content)
-            grid.setContentsMargins(0, 4, 0, 8)
+            # Room on the right keeps the scroll bar off the swatches and
+            # fields, as on the Preferences pages.
+            grid.setContentsMargins(2, 4, 12, 8)
             grid.setHorizontalSpacing(12)
             grid.setVerticalSpacing(10)
             grid.setColumnStretch(1, 1)
@@ -4138,7 +4315,13 @@ class StylesPanel(QWidget):
             scroll = QScrollArea()
             scroll.setFrameShape(QFrame.NoFrame)
             scroll.setWidgetResizable(True)
+            # Only up and down, like every scrolling page of the app: the
+            # controls shrink with the window instead (see _panorama_btn).
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             scroll.setWidget(content)
+            # The page's own colour, not a darker box inside the tab.
+            scroll.viewport().setAutoFillBackground(False)
+            content.setAutoFillBackground(False)
             self._edit_stack.addWidget(scroll)
         layout.addWidget(self._edit_stack, 1)
         edges, faces, background, watermark, modeling = grids
@@ -4325,6 +4508,24 @@ class StylesPanel(QWidget):
         xray_row.addWidget(self._xray_opacity)
         faces.addLayout(xray_row, 5, 1)
 
+        # Three parts, folding like the Camera Settings' and the side
+        # panels' sections; their label columns line up (_align_sections).
+        from views.fold_section import FoldSection
+        page_grid = background
+
+        def section(title: str, key: str, row: int) -> QGridLayout:
+            sec = FoldSection(title, f"styles/open/{key}")
+            body = QGridLayout(sec.body)
+            body.setContentsMargins(10, 8, 10, 10)
+            body.setHorizontalSpacing(12)
+            body.setVerticalSpacing(10)
+            body.setColumnStretch(1, 1)
+            page_grid.addWidget(sec, row, 0, 1, 2)
+            self._background_sections.append(sec)
+            return body
+
+        self._background_sections = []
+        background = section(tr("Sky and ground"), "sky", 0)
         background.addWidget(QLabel(tr("Background:")), 0, 0)
         self._bg_c = self._swatch(
             tr("Background — visible with the sky off"), "background")
@@ -4363,6 +4564,67 @@ class StylesPanel(QWidget):
         background.addWidget(QLabel(tr("Horizon:")), 5, 0)
         self._horizon_c = self._swatch(tr("Horizon color"), "horizon_color")
         background.addWidget(self._horizon_c, 5, 1)
+        # A 360° panorama in place of the sky (core/panorama_backdrop.py).
+        background = section(tr("Panorama"), "panorama", 1)
+        self._panorama_label = QLabel(tr("Image:"))
+        background.addWidget(self._panorama_label, 0, 0)
+        pano_row = QHBoxLayout()
+        self._panorama_btn = QPushButton(tr("Choose…"))
+        self._panorama_btn.setAutoDefault(False)
+        # A long file name must not widen the panel (in the Styles window
+        # it pushed the colour swatches and «×» out of sight).
+        self._panorama_btn.setSizePolicy(QSizePolicy.Ignored,
+                                         QSizePolicy.Fixed)
+        self._panorama_btn.setMinimumWidth(60)
+        self._panorama_btn.setProperty("help", tr(
+            "A 360° picture (equirectangular, 2:1) — JPG, PNG or HDR — "
+            "shown instead of the sky. Visible with the sky on, in "
+            "perspective."))
+        self._panorama_btn.setToolTip(self._panorama_btn.property("help"))
+        self._panorama_btn.setAccessibleName(tr("Panorama"))
+        self._panorama_btn.clicked.connect(self._pick_panorama)
+        pano_row.addWidget(self._panorama_btn, 1)
+        self._panorama_clear = QPushButton("×")
+        self._panorama_clear.setAutoDefault(False)
+        self._panorama_clear.setFixedWidth(28)
+        self._panorama_clear.setToolTip(tr("Remove the panorama"))
+        self._panorama_clear.setAccessibleName(tr("Remove the panorama"))
+        self._panorama_clear.clicked.connect(self._clear_panorama)
+        pano_row.addWidget(self._panorama_clear)
+        background.addLayout(pano_row, 0, 1)
+        self._panorama_rot_label = QLabel(tr("Rotation:"))
+        background.addWidget(self._panorama_rot_label, 1, 0)
+        self._panorama_rotation = QDoubleSpinBox()
+        self._panorama_rotation.setRange(-360.0, 360.0)
+        self._panorama_rotation.setDecimals(0)
+        self._panorama_rotation.setSingleStep(5.0)
+        self._panorama_rotation.setWrapping(True)
+        self._panorama_rotation.setSuffix(" °")
+        self._panorama_rotation.setToolTip(tr(
+            "Turns the panorama around the vertical, to line up the sun or a "
+            "street with the model"))
+        self._panorama_rotation.setAccessibleName(tr("Rotation:"))
+        self._panorama_rotation.valueChanged.connect(self._apply_edits)
+        background.addWidget(self._panorama_rotation, 1, 1)
+        self._panorama_exp_label = QLabel(tr("Exposure:"))
+        background.addWidget(self._panorama_exp_label, 2, 0)
+        self._panorama_exposure = QDoubleSpinBox()
+        self._panorama_exposure.setRange(-10.0, 10.0)
+        self._panorama_exposure.setDecimals(1)
+        self._panorama_exposure.setSingleStep(0.5)
+        self._panorama_exposure.setSuffix(" EV")
+        self._panorama_exposure.setToolTip(tr(
+            "Brighter or darker, in stops — for HDR pictures"))
+        self._panorama_exposure.setAccessibleName(tr("Exposure:"))
+        self._panorama_exposure.valueChanged.connect(self._apply_edits)
+        background.addWidget(self._panorama_exposure, 2, 1)
+        # Fog lives here, with the rest of the backdrop: it is part of the
+        # style (core.style), and a separate toolbar button hid that.
+        background = section(tr("Fog"), "fog", 2)
+        self.fog = FogPanel(self._window, changed=self._fog_changed,
+                            grid=background, row=0)
+        self._align_sections()
+        background = page_grid
 
         self._fill = QCheckBox(tr("Section Fill"))
         self._fill.toggled.connect(self._apply_edits)
@@ -4580,6 +4842,20 @@ class StylesPanel(QWidget):
             return (1.0, 1.0, 1.0)
         return getattr(style, attr)
 
+    def _align_sections(self) -> None:
+        """One label column for the Background page's sections, so their
+        swatches and fields start at the same x as if in one table."""
+        grids = [sec.body.layout() for sec in self._background_sections]
+        width = 0
+        for grid in grids:
+            for i in range(grid.count()):
+                _r, column, _rs, span = grid.getItemPosition(i)
+                widget = grid.itemAt(i).widget()
+                if column == 0 and span == 1 and widget is not None:
+                    width = max(width, widget.sizeHint().width())
+        for grid in grids:
+            grid.setColumnMinimumWidth(0, width)
+
     def _swatch(self, title: str, attr: str) -> QPushButton:
         btn = QPushButton()
         btn.setAutoDefault(False)
@@ -4663,7 +4939,12 @@ class StylesPanel(QWidget):
             self._ground.setChecked(ground_enabled(style))
             self._ground_transparency.setValue(style.ground_transparency)
             self._ground_from_below.setChecked(style.ground_from_below)
+            self._panorama_rotation.setValue(
+                getattr(style, "panorama_rotation", 0.0))
+            self._panorama_exposure.setValue(
+                getattr(style, "panorama_exposure", 0.0))
             self._sync_background_controls()
+            self.fog.refresh()
             self._watermarks.refresh()
             self._modeling.refresh()
             self._fill.setChecked(style.section_fill)
@@ -4761,6 +5042,9 @@ class StylesPanel(QWidget):
         style.sky = self._sky.isChecked()
         style.ground_transparency = self._ground_transparency.value()
         style.ground_from_below = self._ground_from_below.isChecked()
+        if style.panorama:
+            style.panorama_rotation = self._panorama_rotation.value()
+            style.panorama_exposure = self._panorama_exposure.value()
         self._sync_background_controls()
         style.section_fill = self._fill.isChecked()
         style.ambient_occlusion = self._ao.isChecked()
@@ -4801,6 +5085,9 @@ class StylesPanel(QWidget):
         self._window._sync_style_menu()
         self._repaint()
 
+    def _fog_changed(self) -> None:
+        self._window._sync_style_menu()
+
     def _watermark_changed(self) -> None:
         self._window._sync_style_menu()
         self._repaint()
@@ -4810,6 +5097,85 @@ class StylesPanel(QWidget):
         for widget in (self._ground_transparency_label, self._ground_slider,
                        self._ground_transparency, self._ground_from_below):
             widget.setEnabled(on)
+        style = self._style()
+        path = getattr(style, "panorama", "") if style is not None else ""
+        from core.panorama_backdrop import is_hdr_file, panorama_label
+        self._panorama_btn.setText(panorama_label(path) if path
+                                   else tr("Choose…"))
+        self._panorama_btn.setToolTip(
+            path if path else self._panorama_btn.property("help"))
+        self._panorama_clear.setEnabled(bool(path))
+        for widget in (self._panorama_rot_label, self._panorama_rotation):
+            widget.setEnabled(bool(path))
+        hdr = bool(path) and is_hdr_file(path)
+        for widget in (self._panorama_exp_label, self._panorama_exposure):
+            widget.setEnabled(hdr)
+
+    def _pick_panorama(self) -> None:
+        """Choose…: an equirectangular picture becomes the style's sky."""
+        from core.panorama_backdrop import load_pixels
+        style = self._style()
+        if style is None:
+            return
+        start = (str(Path(style.panorama).parent) if style.panorama
+                 else str(Path.home()))
+        path, _ = file_dialogs.getOpenFileName(
+            self, tr("Choose a 360° panorama"), start,
+            ";;".join((tr("Panoramas (*.hdr *.jpg *.jpeg *.png)"),
+                       tr("HDR image (*.hdr)"),
+                       tr("Pictures (*.jpg *.jpeg *.png)"))))
+        if not path:
+            return
+        from PySide6.QtWidgets import QApplication
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            pixels = load_pixels(path)       # read once: refuse a bad file
+        except (OSError, ValueError, MemoryError) as exc:
+            pixels = None
+            error = str(exc)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if pixels is None:
+            QMessageBox.warning(self, tr("Panorama"), tr(
+                "This picture cannot be used as a panorama:\n{error}",
+                error=error))
+            return
+        h, w = pixels.shape[:2]
+        status_bar = getattr(self._window, "statusBar", None)
+        if abs(w / max(h, 1) - 2.0) > 0.05 and callable(status_bar):
+            status_bar().showMessage(tr(
+                "The picture is not 2:1: a 360° panorama will look stretched."),
+                6000)
+        own = self._own_style()
+        own.panorama = path
+        if not own.sky:
+            own.sky = True
+            self._updating = True
+            try:
+                self._sky.setChecked(True)
+            finally:
+                self._updating = False
+        self._sync_background_controls()
+        self._window._sync_style_menu()
+        self._repaint()
+
+    def _clear_panorama(self) -> None:
+        style = self._style()
+        if style is None or not style.panorama:
+            return
+        own = self._own_style()
+        own.panorama = ""
+        own.panorama_rotation = 0.0
+        own.panorama_exposure = 0.0
+        self._updating = True
+        try:
+            self._panorama_rotation.setValue(0.0)
+            self._panorama_exposure.setValue(0.0)
+        finally:
+            self._updating = False
+        self._sync_background_controls()
+        self._window._sync_style_menu()
+        self._repaint()
 
     _AO_DIST_STEPS = 200
 
@@ -4978,40 +5344,62 @@ class FogPanel(QWidget):
     directly; every edit only needs a repaint.
     """
 
-    def __init__(self, window) -> None:
+    def __init__(self, window, changed=None, grid=None, row: int = 0) -> None:
+        """``grid``/``row``: lay the controls into a host's grid from that
+        row on (the Fog section of the Styles panel's Background page), so
+        they line up with the host's own. Without it the panel lays out on
+        its own."""
         super().__init__()
         self._window = window
+        self._changed = changed      # the Styles panel it sits in, if any
         self._updating = False
-        grid = QGridLayout(self)
-        grid.setContentsMargins(8, 6, 8, 8)
+        embedded = grid is not None
+        if not embedded:
+            grid = QGridLayout(self)
+            grid.setContentsMargins(8, 6, 8, 8)
+        r = row
 
         self._enable = QCheckBox(tr("Show fog"))
         self._enable.toggled.connect(self._apply)
-        grid.addWidget(self._enable, 0, 0, 1, 2)
+        grid.addWidget(self._enable, r, 0, 1, 2)
+        r += 1
 
+        # The usual slider pattern: name on the left and its value on the
+        # right of one line, the track under them across the full width —
+        # the two distances no longer squeeze the track (or the panel).
         self._distance_lbl = QLabel(tr("Distance:"))
-        grid.addWidget(self._distance_lbl, 1, 0)
-        distance_row = QHBoxLayout()
+        grid.addWidget(self._distance_lbl, r, 0)
+        self._range_val = QLabel()
+        self._range_val.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        grid.addWidget(self._range_val, r, 1)
+        r += 1
         self._range = _FogRangeSlider()
         self._range.setRange(0, self._FOG_SLIDER_STEPS)
         self._range.positionsChanged.connect(self._on_range_slider)
         self._distance_lbl.setBuddy(self._range)
-        distance_row.addWidget(self._range, 1)
-        self._range_val = QLabel()
-        self._range_val.setMinimumWidth(138)
-        distance_row.addWidget(self._range_val)
-        grid.addLayout(distance_row, 1, 1)
+        grid.addWidget(self._range, r, 0, 1, 2)
+        r += 1
+
+        self._color_lbl = QLabel(tr("Fog color:"))
+        grid.addWidget(self._color_lbl, r, 0)
+        self._color = QPushButton()
+        self._color.setAutoDefault(False)
+        self._color.setToolTip(tr("Fog color"))
+        self._color.setAccessibleName(tr("Fog color"))
+        self._color.clicked.connect(self._pick_color)
+        grid.addWidget(self._color, r, 1)
+        r += 1
 
         self._use_background = QCheckBox(tr("Use background color"))
         self._use_background.toggled.connect(self._apply)
-        grid.addWidget(self._use_background, 2, 0, 1, 2)
-
-        self._color_lbl = QLabel(tr("Fog color:"))
-        grid.addWidget(self._color_lbl, 3, 0)
-        self._color = QPushButton()
-        self._color.setToolTip(tr("Fog color"))
-        self._color.clicked.connect(self._pick_color)
-        grid.addWidget(self._color, 3, 1)
+        grid.addWidget(self._use_background, r, 0, 1, 2)
+        if embedded:
+            # The controls live in the host's grid; this widget only keeps
+            # the logic, a hidden child of the host page.
+            host = grid.parentWidget()
+            if host is not None:
+                self.setParent(host)
+            self.hide()
 
         self.refresh()
 
@@ -5040,6 +5428,8 @@ class FogPanel(QWidget):
             again()
         else:
             self._window.viewport.update()
+        if self._changed is not None:
+            self._changed()
 
     @staticmethod
     def _safe_fog_value(value, bounds: tuple, default: float) -> float:
@@ -5186,11 +5576,30 @@ class ShadowsPanel(QWidget):
         self._enable.toggled.connect(self._apply)
         grid.addWidget(self._enable, 0, 0, 1, 2)
 
-        grid.addWidget(QLabel(tr("Date:")), 1, 0)
+        # Soft sun shadows (#1587), the same switch as Preferences ▸
+        # General's: a setting of this computer (they cost the graphics
+        # card more), not of the document, so it never marks it changed.
+        soft_row = QHBoxLayout()
+        self._soft = QCheckBox(tr("Soft sun shadows"))
+        self._soft.setToolTip(tr(
+            "Shadow edges that soften away from what casts them, as in "
+            "daylight. They cost the graphics card more while the sun casts "
+            "shadows."))
+        self._soft.toggled.connect(self._apply_soft)
+        soft_row.addWidget(self._soft)
+        self._soft_level = QComboBox()
+        for level, label in ((1, "Slight"), (2, "Moderate"), (3, "Strong")):
+            self._soft_level.addItem(tr(label), level)
+        self._soft_level.currentIndexChanged.connect(self._apply_soft)
+        soft_row.addWidget(self._soft_level)
+        soft_row.addStretch(1)
+        grid.addLayout(soft_row, 1, 0, 1, 2)
+
+        grid.addWidget(QLabel(tr("Date:")), 2, 0)
         self._date = QDateEdit()
         self._date.setDisplayFormat("dd/MM")
         self._date.dateChanged.connect(self._on_date_edited)
-        grid.addWidget(self._date, 1, 1)
+        grid.addWidget(self._date, 2, 1)
 
         # The month bar: a day-of-year slider with the month initials
         # underneath — drag it and the asoleamiento sweeps the year.
@@ -5198,7 +5607,7 @@ class ShadowsPanel(QWidget):
         style_slider(self._doy)
         self._doy.setRange(1, 365)
         self._doy.valueChanged.connect(self._on_doy_slid)
-        grid.addWidget(self._doy, 2, 0, 1, 2)
+        grid.addWidget(self._doy, 3, 0, 1, 2)
         months = QHBoxLayout()
         months.setSpacing(0)
         for initial in tr("J F M A M J J A S O N D").split():
@@ -5206,9 +5615,9 @@ class ShadowsPanel(QWidget):
             lbl.setAlignment(Qt.AlignCenter)
             theme_style(lbl, "color:{muted}; font-size: 10px;")
             months.addWidget(lbl, 1)
-        grid.addLayout(months, 3, 0, 1, 2)
+        grid.addLayout(months, 4, 0, 1, 2)
 
-        grid.addWidget(QLabel(tr("Time:")), 4, 0)
+        grid.addWidget(QLabel(tr("Time:")), 5, 0)
         row = QHBoxLayout()
         self._time = QSlider(Qt.Horizontal)
         style_slider(self._time)
@@ -5224,7 +5633,7 @@ class ShadowsPanel(QWidget):
         row.addWidget(self._time, 1)
         self._time_lbl = QLabel("12:00")
         row.addWidget(self._time_lbl)
-        grid.addLayout(row, 4, 1)
+        grid.addLayout(row, 5, 1)
 
         span = QHBoxLayout()
         self._sunrise_lbl = QLabel("")
@@ -5234,7 +5643,7 @@ class ShadowsPanel(QWidget):
         self._sunset_lbl = QLabel("")
         theme_style(self._sunset_lbl, "color:{muted}; font-size: 10px;")
         span.addWidget(self._sunset_lbl)
-        grid.addLayout(span, 5, 1)
+        grid.addLayout(span, 6, 1)
 
         # Why there are no shadows, when there are none to draw: the sun
         # under the horizon casts nothing, and without this line the
@@ -5245,26 +5654,26 @@ class ShadowsPanel(QWidget):
         theme_style(self._below_horizon_note,
                     "color:{muted}; font-size: 11px;")
         self._below_horizon_note.setVisible(False)
-        grid.addWidget(self._below_horizon_note, 6, 0, 1, 2)
+        grid.addWidget(self._below_horizon_note, 7, 0, 1, 2)
 
-        grid.addWidget(QLabel(tr("Darkness:")), 7, 0)
+        grid.addWidget(QLabel(tr("Darkness:")), 8, 0)
         self._dark = QSlider(Qt.Horizontal)
         style_slider(self._dark)
         self._dark.setRange(0, 80)              # 100 % black is never useful
         self._dark.valueChanged.connect(self._apply)
-        grid.addWidget(self._dark, 7, 1)
+        grid.addWidget(self._dark, 8, 1)
 
-        grid.addWidget(QLabel(tr("Time zone:")), 8, 0)
+        grid.addWidget(QLabel(tr("Time zone:")), 9, 0)
         self._tz = QComboBox()
         self._tz.addItem(tr("Automatic (by longitude)"), None)
         for off in range(-12, 15):
             self._tz.addItem(f"UTC{off:+03d}:00", off)
         self._tz.currentIndexChanged.connect(self._apply)
-        grid.addWidget(self._tz, 8, 1)
+        grid.addWidget(self._tz, 9, 1)
 
         # Where true north lies (core.sun.scene_north_deg): typed here, or
         # aimed on screen with Tools ▸ North — the button picks it up.
-        grid.addWidget(QLabel(tr("North:")), 9, 0)
+        grid.addWidget(QLabel(tr("North:")), 10, 0)
         north_row = QHBoxLayout()
         self._north = QDoubleSpinBox()
         self._north.setRange(-180.0, 180.0)
@@ -5282,16 +5691,16 @@ class ShadowsPanel(QWidget):
             "Tools ▸ North: click a centre, then click toward north."))
         self._north_btn.clicked.connect(self._on_north_tool)
         north_row.addWidget(self._north_btn)
-        grid.addLayout(north_row, 9, 1)
+        grid.addLayout(north_row, 10, 1)
 
         self._site = QLabel("")
         self._site.setWordWrap(True)
         theme_style(self._site, "color:{muted}; font-size: 11px;")
-        grid.addWidget(self._site, 10, 0, 1, 2)
+        grid.addWidget(self._site, 11, 0, 1, 2)
 
         self._locate_btn = QPushButton(tr("Add location…"))
         self._locate_btn.clicked.connect(self._on_add_location)
-        grid.addWidget(self._locate_btn, 11, 0, 1, 2)
+        grid.addWidget(self._locate_btn, 12, 0, 1, 2)
 
         self.refresh()
 
@@ -5382,7 +5791,35 @@ class ShadowsPanel(QWidget):
             "Automatic (by longitude) — UTC{off:+03d}:00",
             off=default_utc_offset(lon)))
 
+    def refresh_soft_shadows(self) -> None:
+        """The soft-shadow switch as saved: Preferences may have changed
+        it since the dropdown last opened."""
+        from views.viewport._support import (_load_soft_shadows,
+                                             soft_shadow_level)
+        on = _load_soft_shadows() != 0
+        level = soft_shadow_level()
+        was = self._updating
+        self._updating = True
+        try:
+            self._soft.setChecked(on)
+            self._soft_level.setCurrentIndex(
+                max(0, self._soft_level.findData(level)))
+            self._soft_level.setEnabled(on)
+        finally:
+            self._updating = was
+
+    def _apply_soft(self, *_a) -> None:
+        self._soft_level.setEnabled(self._soft.isChecked())
+        if self._updating:
+            return
+        from views.viewport._support import set_soft_shadows
+        every = getattr(self._window, "all_viewports", None)
+        viewports = every() if callable(every) else [self._window.viewport]
+        set_soft_shadows(viewports, self._soft.isChecked(),
+                         int(self._soft_level.currentData()))
+
     def refresh(self) -> None:
+        self.refresh_soft_shadows()
         sh = self._shadows()
         if sh is None:
             return
@@ -5550,6 +5987,22 @@ class EntityInfoPanel(QWidget):
         name_row.addWidget(self._name_caption)
         name_row.addWidget(self._name_edit, 1)
         self._named = None               # the group the field is showing
+        # A component's DEFINITION, under its copy's name (#199): ten
+        # copies of «Puerta» share it, each copy may be «Puerta izquierda»,
+        # «Puerta derecha»… as a cut list labels every piece.
+        def_row = QHBoxLayout()
+        def_row.setContentsMargins(0, 0, 0, 0)
+        self._def_caption = QLabel(tr("Definition:"))
+        self._def_edit = QLineEdit()
+        self._def_edit.setToolTip(tr(
+            "The name every copy of this component shares — Enter renames "
+            "it for all of them; a copy named on its own keeps its name"))
+        self._def_edit.editingFinished.connect(self._on_definition_edited)
+        def_row.addWidget(self._def_caption)
+        def_row.addWidget(self._def_edit, 1)
+        self._def_page = QWidget()
+        self._def_page.setLayout(def_row)
+        self._def_page.hide()
         # The segment count of ONE circle, arc or polygon, changed after
         # it is drawn — the «24s» of the tools only reaches the shape just
         # drawn. It shares the name's line: a curve is never a group, and
@@ -5572,6 +6025,7 @@ class EntityInfoPanel(QWidget):
         self._first_row.setSizePolicy(QSizePolicy.Preferred,
                                       QSizePolicy.Fixed)
         lay.addWidget(self._first_row)
+        lay.addWidget(self._def_page)
         row = QHBoxLayout()
         self._layer_caption = QLabel(tr("Layer:"))
         self._layer_box = QComboBox()
@@ -5589,6 +6043,11 @@ class EntityInfoPanel(QWidget):
             "there is one behind, and moves it with it"))
         self._opening_box.toggled.connect(self._on_opening_toggled)
         lay.addWidget(self._opening_box)
+        # A live array (core/array.py): its count, step and mode, changed
+        # after it was made — «3x» only reaches the copy just made.
+        self._array = None               # the array the fields are showing
+        self._array_row = self._build_array_row()
+        lay.addWidget(self._array_row)
         # A steady height. Selecting something used to resize this panel —
         # one line for nothing, two for an edge, four and a layer row for a
         # face — and everything below it (layers, scenes, the materials
@@ -5604,9 +6063,12 @@ class EntityInfoPanel(QWidget):
         # at the same x (they sat at three different ones).
         fm = self._layer_caption.fontMetrics()
         cap_w = max(fm.horizontalAdvance(t) for t in (
-            tr("Name:"), tr("Sides:"), tr("Segments:"), tr("Layer:"))) + 4
-        for cap in (self._name_caption, self._seg_caption,
-                    self._layer_caption):
+            tr("Name:"), tr("Instance:"), tr("Definition:"), tr("Sides:"),
+            tr("Segments:"), tr("Layer:"), tr("Copies:"), tr("Distance:"),
+            tr("Total:"), tr("Angle:"))) + 4
+        for cap in (self._name_caption, self._def_caption,
+                    self._seg_caption, self._layer_caption,
+                    self._copies_caption, self._step_caption):
             cap.setFixedWidth(cap_w)
         from PySide6.QtGui import QFont, QFontMetrics
         font = QFont(self._label.font())
@@ -5616,6 +6078,7 @@ class EntityInfoPanel(QWidget):
         self._layer_box.hide()
         self._first_row.hide()
         self._opening_box.hide()
+        self._array_row.hide()
 
     def refresh(self) -> None:
         sel = list(self._window.viewport.scene.selection)
@@ -5626,6 +6089,169 @@ class EntityInfoPanel(QWidget):
                                    or self._curve is not None)
         self._refresh_layer(sel)
         self._refresh_opening(sel)
+        self._refresh_array(sel)
+
+    # ---- Live array ---------------------------------------------------------
+    def _build_array_row(self) -> QWidget:
+        from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox,
+                                       QGridLayout, QSpinBox, QStackedWidget)
+        from core.array import MAX_COPIES
+        from views.length_field import LengthSpinBox
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self._copies_caption = QLabel(tr("Copies:"))
+        self._copies_box = QSpinBox()
+        self._copies_box.setRange(1, MAX_COPIES)
+        self._copies_box.setKeyboardTracking(False)   # one layout per entry
+        self._copies_box.setToolTip(tr(
+            "How many copies the array has, the original not counted — "
+            "they are laid out again from the original"))
+        self._copies_box.valueChanged.connect(self._on_array_copies)
+        self._mode_box = QComboBox()
+        self._mode_box.addItem(tr("Repeat"), "x")
+        self._mode_box.addItem(tr("Divide"), "/")
+        self._mode_box.setToolTip(tr(
+            "Repeat: every copy one step further (3x). Divide: the copies "
+            "share the step out (/3)"))
+        self._mode_box.currentIndexChanged.connect(self._on_array_mode)
+        self._step_caption = QLabel(tr("Distance:"))
+        self._distance_box = LengthSpinBox(minimum=0.0001, maximum=100000.0)
+        self._distance_box.setKeyboardTracking(False)
+        self._distance_box.valueChanged.connect(self._on_array_distance)
+        self._angle_box = QDoubleSpinBox()
+        self._angle_box.setRange(-360.0, 360.0)
+        self._angle_box.setDecimals(2)
+        self._angle_box.setSuffix("°")
+        self._angle_box.setKeyboardTracking(False)
+        self._angle_box.valueChanged.connect(self._on_array_angle)
+        self._step_stack = QStackedWidget()
+        self._step_stack.addWidget(self._distance_box)
+        self._step_stack.addWidget(self._angle_box)
+        self._step_stack.setSizePolicy(QSizePolicy.Preferred,
+                                       QSizePolicy.Fixed)
+        grid.addWidget(self._copies_caption, 0, 0)
+        grid.addWidget(self._copies_box, 0, 1)
+        grid.addWidget(self._mode_box, 0, 2)
+        grid.addWidget(self._step_caption, 1, 0)
+        grid.addWidget(self._step_stack, 1, 1, 1, 2)
+        # A polar array all the way round: «8 posts around» without doing
+        # 360 ÷ 8 by hand (2026-11-25: «no entendí cómo hacerlo»).
+        self._full_turn_box = QCheckBox(tr("Full turn"))
+        self._full_turn_box.setToolTip(tr(
+            "Spreads the original and its copies evenly all the way round "
+            "(360°)"))
+        self._full_turn_box.toggled.connect(self._on_array_full_turn)
+        # The count above leaves the original out; this says the total.
+        self._array_total = QLabel()
+        grid.addWidget(self._full_turn_box, 2, 1)
+        grid.addWidget(self._array_total, 2, 2)
+        grid.setColumnStretch(2, 1)
+        return box
+
+    def _refresh_array(self, sel: list) -> None:
+        from core.array import (can_edit, copies_of, is_full_turn,
+                                removed_copies, sources_of)
+        one = sel[0] if len(sel) == 1 and isinstance(sel[0], Group) else None
+        self._array = one if one is not None and can_edit(one) else None
+        self._array_row.setVisible(self._array is not None)
+        if self._array is None:
+            return
+        rec = self._array.array
+        rotate = rec.get("kind") == "rotate"
+        divide = rec.get("mode") == "/"
+        full = rotate and is_full_turn(rec)
+        self._updating = True
+        try:
+            count = int(rec.get("count", 1))
+            self._copies_box.setValue(count)
+            # What is there, not what the recipe says: copies deleted by
+            # hand inside the array are counted out.
+            there = len(sources_of(self._array)) + len(copies_of(self._array))
+            removed = removed_copies(self._array)
+            if removed:
+                self._array_total.setText(
+                    tr("{n} in all, {m} removed").format(n=there, m=removed))
+                self._array_total.setToolTip(tr(
+                    "Changing a field lays every copy out again, the removed "
+                    "ones too"))
+            else:
+                self._array_total.setText(tr("{n} in all").format(n=there))
+                self._array_total.setToolTip("")
+            self._mode_box.setCurrentIndex(1 if divide else 0)
+            self._mode_box.setEnabled(not full)
+            self._step_stack.setCurrentIndex(1 if rotate else 0)
+            self._full_turn_box.setVisible(rotate)
+            self._full_turn_box.setChecked(full)
+            if rotate:
+                self._step_caption.setText(tr("Angle:"))
+                self._angle_box.setValue(float(rec.get("angle") or 0.0))
+                self._angle_box.setEnabled(not full)
+                self._angle_box.setToolTip(
+                    tr("The whole angle the copies share")
+                    if divide else tr("The angle from one copy to the next"))
+            else:
+                self._step_caption.setText(tr("Total:") if divide
+                                           else tr("Distance:"))
+                step = QVector3D(*[float(v) for v in rec.get("step")
+                                   or (0, 0, 0)])
+                self._distance_box.setValue(step.length())
+                self._distance_box.setToolTip(
+                    tr("The whole distance the copies share")
+                    if divide else
+                    tr("The distance from one copy to the next"))
+        finally:
+            self._updating = False
+
+    def _edit_array(self, changes: dict) -> None:
+        if self._updating or self._array is None:
+            return
+        from core.array import EditArrayCommand
+        vp = self._window.viewport
+        vp.history.execute(EditArrayCommand(self._array, changes))
+        vp.update()
+        self.refresh()
+
+    def _on_array_copies(self, n: int) -> None:
+        if self._array is not None and n != self._array.array.get("count"):
+            self._edit_array({"count": int(n)})
+
+    def _on_array_mode(self, _index: int) -> None:
+        mode = self._mode_box.currentData()
+        if self._array is not None and mode != self._array.array.get("mode"):
+            self._edit_array({"mode": mode})
+
+    def _on_array_distance(self, value: float) -> None:
+        if self._array is None:
+            return
+        step = QVector3D(*[float(v) for v in self._array.array.get("step")
+                           or (0, 0, 0)])
+        if step.length() < 1e-12 or abs(step.length() - value) < 1e-9:
+            return
+        new = step.normalized() * float(value)
+        self._edit_array({"step": [new.x(), new.y(), new.z()]})
+
+    def _on_array_angle(self, value: float) -> None:
+        if self._array is None:
+            return
+        if abs(float(self._array.array.get("angle") or 0.0) - value) < 1e-9:
+            return
+        self._edit_array({"angle": float(value)})
+
+    def _on_array_full_turn(self, on: bool) -> None:
+        """On: the copies share the whole circle, the way they turned.
+        Off: they stay where they are, as a repeat of the angle between
+        two of them — nothing jumps."""
+        if self._updating or self._array is None:
+            return
+        rec = self._array.array
+        sign = -1.0 if float(rec.get("angle") or 0.0) < 0 else 1.0
+        if on:
+            self._edit_array({"mode": "/", "angle": 360.0 * sign})
+        else:
+            count = max(1, int(rec.get("count", 1)))
+            self._edit_array({"mode": "x",
+                              "angle": 360.0 * sign / (count + 1)})
 
     # ---- Cut opening --------------------------------------------------------
     def _refresh_opening(self, sel: list) -> None:
@@ -5653,12 +6279,36 @@ class EntityInfoPanel(QWidget):
         one = sel[0] if len(sel) == 1 and isinstance(sel[0], Group) else None
         changed = one is not self._named
         self._named = one
+        component = one is not None and one.is_component()
+        self._def_page.setVisible(component)
         if one is None:
             return
         self._first_row.setCurrentIndex(0)
+        # A component's copy has a name of its own and its definition's.
+        self._name_caption.setText(tr("Instance:") if component
+                                   else tr("Name:"))
+        self._name_edit.setToolTip(
+            tr("The name of this copy alone — Enter keeps it")
+            if component else
+            tr("The name of the selected group or component — Enter keeps it"))
         # Not while typing into it — unless the selection moved on.
         if changed or not self._name_edit.hasFocus():
             self._name_edit.setText(one.name or "")
+        if component and (changed or not self._def_edit.hasFocus()):
+            from core.group import definition_name
+            self._def_edit.setText(definition_name(one))
+
+    def _on_definition_edited(self) -> None:
+        group = self._named
+        if group is None or not group.is_component():
+            return
+        from core.group import definition_name
+        renamer = getattr(self._window, "rename_definition", None)
+        if not callable(renamer) or not renamer(group, self._def_edit.text()):
+            self._def_edit.setText(definition_name(group))   # empty: keep it
+            return
+        self._window.viewport.update()
+        self.refresh()
 
     def _on_name_edited(self) -> None:
         group = self._named
@@ -8052,9 +8702,16 @@ class Tray(QDockWidget):
                          | QDockWidget.DockWidgetClosable)
 
         self.entity_info = EntityInfoPanel(window)
+        from views.dynamic_panel import ComponentOptionsPanel
+        #: Dynamic components: the selected one's options (core/dynamic).
+        self.component_options = ComponentOptionsPanel(window)
         self.materials = MaterialsPanel(window)
         self.components = ComponentsPanel(window)
         self.parts = PartsPanel(window)
+        # Soften Edges (#347): under Entity info, always there; it says
+        # what it acts on, or that edges or faces are to be selected.
+        from views.soften_dialog import SoftenEdgesPanel
+        self.soften = SoftenEdgesPanel(window)
         #: The Scenes panel: its own tab since #1158 (ScenesDock). The
         #: window sets it here once that tab is built, so
         #: ``tray.scenes`` keeps working for the Browser, the scene
@@ -8065,6 +8722,8 @@ class Tray(QDockWidget):
         # was drowning.
         self.setWidget(_scrolled([
             (tr("Entity info"), self.entity_info),
+            (tr("Soften Edges"), self.soften),
+            (tr("Component options"), self.component_options),
             (tr("Materials"), self.materials),
             (tr("Components"), self.components),
             (tr("Parts"), self.parts),
@@ -8085,12 +8744,13 @@ class Tray(QDockWidget):
                 timer = self._info_timer = QTimer(self)
                 timer.setSingleShot(True)
                 timer.setInterval(self.INFO_DEFER_MS)
-                timer.timeout.connect(self.entity_info.refresh)
+                timer.timeout.connect(self._refresh_info)
             timer.start()
         else:
             if timer is not None:
                 timer.stop()
-            self.entity_info.refresh()
+            self._refresh_info()
+        self.component_options.refresh()
         # The materials panel scans every render face for its swatches —
         # ~0.5 s on an exploded 28k-face mesh, paid per EDIT when run
         # inline. Debounced: one refresh 300 ms after the last edit.
@@ -8120,6 +8780,10 @@ class Tray(QDockWidget):
                 timer.timeout.connect(self._materials_when_still)
             timer.start(300)
         self._after_materials()
+
+    def _refresh_info(self) -> None:
+        self.entity_info.refresh()
+        self.soften.refresh()
 
     def _materials_when_still(self) -> None:
         from views.viewport import wait_for_still_view

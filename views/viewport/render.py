@@ -219,6 +219,9 @@ class RenderMixin:
             self._gl.glVertexAttrib4f(li[3], 0.0, 0.0, 0.0, 1.0)
         # Solid-colour by default; the textured-face pass flips this on.
         self._program.setUniformValue(self._loc_use_tex, 0)
+        # No cut until a model pass asks for one: whatever the last frame
+        # left set (a removed section box's six planes) cuts nothing now.
+        self._set_section_clip(False)
         self._program.setUniformValue(self._loc_stipple, 0)
         self._program.setUniformValue(self._loc_tex, 0)  # sampler → unit 0
         self._program.setUniformValue(self._loc_use_vcolor, 0)
@@ -264,6 +267,11 @@ class RenderMixin:
         # after the DEM terrain so the real capture wins where both exist.
         self._render_photo_mesh()
 
+        # Point clouds (laser scans, photogrammetric clouds): reference
+        # points to trace over, depth-tested against the model and cut by
+        # the section like it.
+        self._render_point_clouds(mvp)
+
         # Imported reference images (a scanned plan, a facade photo). Last of
         # the reference layers and before any model geometry: they are what
         # the user draws ON TOP of.
@@ -277,7 +285,9 @@ class RenderMixin:
             self._draw_image_planes()
         _fmark("ground")
 
-        # No grid — the infinite axes are the spatial reference.
+        # The infinite axes are the spatial reference; the drawing grid
+        # (#780, off by default) goes over the model's static passes, see
+        # _paint_static.
 
         # Persistent edges + faces
         self._sync_edges()
@@ -470,6 +480,13 @@ class RenderMixin:
             self._perf_stat = st
 
     def _paint_static(self, mvp, w, h, style, mode, _fmark, hover) -> None:
+        """The model's static passes, then the drawing grid over them (it
+        belongs to the kept frame, as the ground does)."""
+        self._paint_static_model(mvp, w, h, style, mode, _fmark, hover)
+        self._draw_grid(mvp, style)
+
+    def _paint_static_model(self, mvp, w, h, style, mode, _fmark,
+                            hover) -> None:
         """Composite far geometry, the display ground, then near geometry.
 
         Splitting at Z=0 keeps translucent faces on either side correctly
@@ -1263,7 +1280,8 @@ class RenderMixin:
         self._set_section_clip(False)
         self._draw_preview_faces()
         self._draw_groups_preview(mvp)
-        self._set_section_clip(True)
+        # The cut stays off: what the frame draws next (the cursor's cues,
+        # the rubber band, the axes) is not model geometry (#1552).
 
     def _frame_cache_key(self, mvp, w, h, style, mode):
         """What the model this frame draws depends on, when a pointer move
@@ -1287,7 +1305,8 @@ class RenderMixin:
                 or getattr(sc, "show_hidden_objects", False)
                 or getattr(sc, "show_hidden_geometry", False)
                 or self._base_map_showing() or self._terrain_showing()
-                or self._photo_showing()):
+                or self._photo_showing()
+                or self._point_clouds_showing()):
             return None
         # A face-me figure is drawn with the static passes, turned to the
         # camera: one riding a Move/Rotate drag would stay in the kept
@@ -1309,6 +1328,7 @@ class RenderMixin:
                 id(sc.edit_group), self._edit_rest_mode,
                 self.edit_rest_fade,
                 getattr(sc, "show_axes", True),
+                repr(getattr(sc, "grid", None)),
                 tuple((id(g), v3(g.point), v3(getattr(g, "direction", None)),
                        v3(getattr(g, "origin", None)), g in sc.selection)
                       for g in (getattr(sc, "guides", None) or ())),
@@ -1461,6 +1481,11 @@ class RenderMixin:
         self._program.setUniformValue(self._loc_fog_eye, self.camera.eye())
         self._program.setUniformValue(self._loc_fog_forward,
                                       self.camera.forward())
+        # A 360° panorama's six faces must agree on how far a point is.
+        radial = getattr(self, "_loc_fog_radial", None)
+        if radial is not None:
+            self._program.setUniformValue(
+                radial, 1 if getattr(self, "_export_panorama", False) else 0)
         self._program.setUniformValue(self._loc_fog_color,
                                       QVector3D(*color))
         self._program.setUniformValue1f(self._loc_fog_start, float(start))
@@ -1670,6 +1695,58 @@ class RenderMixin:
         self._gl.glDepthMask(GL_TRUE)
         self._gl.glEnable(GL_DEPTH_TEST)
         _scene_blend(self._gl)
+
+    def _grid_showing(self) -> bool:
+        """The drawing grid (#780) is drawn: shown in the document, and the
+        view is the model's own — not an export, not a plan style, not over
+        a map, terrain or photo that already is the ground."""
+        from core.grid import grid_of
+        if not grid_of(self.scene)["visible"]:
+            return False
+        return (self._export_size is None and self.plano_style is None
+                and not self._base_map_showing()
+                and not self._terrain_showing() and not self._photo_showing())
+
+    def _draw_grid(self, mvp, style) -> None:
+        """The grid on the Z=0 plane, depth-tested against the model (what
+        stands in front of it hides it) without writing depth itself."""
+        if not self._grid_showing():
+            return
+        from core.grid import grid_of, line_color
+        inverse, valid = mvp.inverted()
+        if not valid:
+            return
+        program = self._frame_program("_grid_program", "style_ground.vert",
+                                      "grid.frag")
+        if program is None:
+            return
+        grid = grid_of(self.scene)
+        base = (style.ground_color if self._style_ground_visible(style)
+                else style.background)
+        program.bind()
+        program.setUniformValue("u_mvp", mvp)
+        program.setUniformValue("u_inverse_mvp", inverse)
+        program.setUniformValue("u_color", QVector3D(
+            *line_color(self.scene, base)))
+        program.setUniformValue1f("u_spacing", float(grid["spacing"]))
+        program.setUniformValue1f("u_major", float(grid["major"]))
+        program.setUniformValue1f("u_alpha", 1.0)
+        quad = array("f", [-1, -1, 0, 1, -1, 0, 1, 1, 0,
+                           -1, -1, 0, 1, 1, 0, -1, 1, 0])
+        self._ground_vbo.bind()
+        self._ground_vbo.allocate(quad.tobytes(), len(quad) * 4)
+        self._ground_vbo.release()
+        self._ground_vao.bind()
+        self._gl.glEnable(GL_DEPTH_TEST)
+        self._gl.glDepthMask(GL_FALSE)
+        self._gl.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                                     1, GL_ONE_MINUS_SRC_ALPHA)
+        self._gl.glDrawArrays(GL_TRIANGLES, 0, 6)
+        _scene_blend(self._gl)
+        self._gl.glDepthMask(GL_TRUE)
+        self._ground_vao.release()
+        program.release()
+        self._program.bind()
 
     def _draw_style_ground(self, mvp, style) -> None:
         """Composite the optional Z=0 plane over geometry below ground.
