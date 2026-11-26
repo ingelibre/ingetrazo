@@ -4648,5 +4648,20 @@
  "Back to the values it had when you selected it.": "عاد إلى القيم عند التحديد.",
  "Pin": "تثبيت",
  "Keep this panel: it stays in the sidebar from now on.": "الاحتفاظ بهذه اللوحة: تبقى في الشريط الجانبي من الآن.",
- "Close this panel": "إغلاق هذه اللوحة"
+ "Close this panel": "إغلاق هذه اللوحة",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

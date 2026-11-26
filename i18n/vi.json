@@ -4639,5 +4639,20 @@
  "Back to the values it had when you selected it.": "Đã trở về giá trị lúc chọn.",
  "Pin": "Ghim",
  "Keep this panel: it stays in the sidebar from now on.": "Giữ bảng này: từ giờ nó ở lại trên thanh bên.",
- "Close this panel": "Đóng bảng này"
+ "Close this panel": "Đóng bảng này",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

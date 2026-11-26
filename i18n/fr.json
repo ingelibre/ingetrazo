@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "Revenu aux valeurs qu'il avait à la sélection.",
  "Pin": "Épingler",
  "Keep this panel: it stays in the sidebar from now on.": "Garder ce panneau : il reste dans la barre latérale désormais.",
- "Close this panel": "Fermer ce panneau"
+ "Close this panel": "Fermer ce panneau",
+ "Slab": "Dalle",
+ "Column": "Poteau",
+ "Beam": "Poutre",
+ "Footing": "Semelle",
+ "Roof": "Toit",
+ "Stair": "Escalier",
+ "Ramp": "Rampe",
+ "Door": "Porte",
+ "Railing": "Garde-corps",
+ "Covering": "Revêtement",
+ "Pile": "Pieu",
+ "Member": "Élément",
+ "Space": "Espace",
+ "ReinforcingBar": "Barre d'armature",
+ "Türkiye delivery information": "Informations de livraison pour la Türkiye"
 }

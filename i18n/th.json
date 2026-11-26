@@ -4615,5 +4615,20 @@
  "Back to the values it had when you selected it.": "กลับไปที่ค่าตอนเลือกแล้ว",
  "Pin": "ปักหมุด",
  "Keep this panel: it stays in the sidebar from now on.": "เก็บแผงนี้ไว้: จะอยู่ในแถบด้านข้างนับจากนี้",
- "Close this panel": "ปิดแผงนี้"
+ "Close this panel": "ปิดแผงนี้",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "Возвращены значения на момент выбора.",
  "Pin": "Закрепить",
  "Keep this panel: it stays in the sidebar from now on.": "Оставить эту панель: теперь она остаётся на боковой панели.",
- "Close this panel": "Закрыть эту панель"
+ "Close this panel": "Закрыть эту панель",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

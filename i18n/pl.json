@@ -4620,5 +4620,20 @@
  "Back to the values it had when you selected it.": "Przywrócono wartości z chwili zaznaczenia.",
  "Pin": "Przypnij",
  "Keep this panel: it stays in the sidebar from now on.": "Zachowaj ten panel: od teraz zostaje na pasku bocznym.",
- "Close this panel": "Zamknij ten panel"
+ "Close this panel": "Zamknij ten panel",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

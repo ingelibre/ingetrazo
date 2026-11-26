@@ -4620,5 +4620,20 @@
  "Back to the values it had when you selected it.": "Повернуто значення на момент вибору.",
  "Pin": "Закріпити",
  "Keep this panel: it stays in the sidebar from now on.": "Залишити цю панель: відтепер вона лишається на бічній панелі.",
- "Close this panel": "Закрити цю панель"
+ "Close this panel": "Закрити цю панель",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

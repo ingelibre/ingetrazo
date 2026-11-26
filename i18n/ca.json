@@ -4614,5 +4614,20 @@
  "Back to the values it had when you selected it.": "Tornat als valors que tenia en seleccionar-lo.",
  "Pin": "Fixa",
  "Keep this panel: it stays in the sidebar from now on.": "Conserva aquest panell: es queda a la barra lateral d'ara endavant.",
- "Close this panel": "Tanca aquest panell"
+ "Close this panel": "Tanca aquest panell",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

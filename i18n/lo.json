@@ -4615,5 +4615,20 @@
  "Back to the values it had when you selected it.": "ກັບໄປຄ່າຕອນເລືອກແລ້ວ.",
  "Pin": "ປັກໝຸດ",
  "Keep this panel: it stays in the sidebar from now on.": "ເກັບແຜງນີ້ໄວ້: ຈະຢູ່ໃນແຖບຂ້າງນັບແຕ່ນີ້.",
- "Close this panel": "ປິດແຜງນີ້"
+ "Close this panel": "ປິດແຜງນີ້",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "선택했을 때의 값으로 되돌렸습니다.",
  "Pin": "고정",
  "Keep this panel: it stays in the sidebar from now on.": "이 패널 유지: 앞으로 사이드바에 남습니다.",
- "Close this panel": "이 패널 닫기"
+ "Close this panel": "이 패널 닫기",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

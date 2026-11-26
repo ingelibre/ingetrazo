@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "選択したときの値に戻しました。",
  "Pin": "ピン留め",
  "Keep this panel: it stays in the sidebar from now on.": "このパネルを残す: 今後もサイドバーに表示されます。",
- "Close this panel": "このパネルを閉じる"
+ "Close this panel": "このパネルを閉じる",
+ "Slab": "Slab",
+ "Column": "Column",
+ "Beam": "Beam",
+ "Footing": "Footing",
+ "Roof": "Roof",
+ "Stair": "Stair",
+ "Ramp": "Ramp",
+ "Door": "Door",
+ "Railing": "Railing",
+ "Covering": "Covering",
+ "Pile": "Pile",
+ "Member": "Member",
+ "Space": "Space",
+ "ReinforcingBar": "ReinforcingBar",
+ "Türkiye delivery information": "Türkiye delivery information"
 }

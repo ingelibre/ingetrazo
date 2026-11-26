@@ -4611,5 +4611,20 @@
  "Back to the values it had when you selected it.": "Seçtiğiniz andaki değerlere dönüldü.",
  "Pin": "Sabitle",
  "Keep this panel: it stays in the sidebar from now on.": "Bu paneli tut: bundan sonra kenar çubuğunda kalır.",
- "Close this panel": "Bu paneli kapat"
+ "Close this panel": "Bu paneli kapat",
+ "Slab": "Döşeme",
+ "Column": "Kolon",
+ "Beam": "Kiriş",
+ "Footing": "Temel",
+ "Roof": "Çatı",
+ "Stair": "Merdiven",
+ "Ramp": "Rampa",
+ "Door": "Kapı",
+ "Railing": "Korkuluk",
+ "Covering": "Kaplama",
+ "Pile": "Kazık",
+ "Member": "Eleman",
+ "Space": "Mekân",
+ "ReinforcingBar": "Donatı çeliği",
+ "Türkiye delivery information": "Türkiye teslim bilgileri"
 }

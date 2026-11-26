@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "Zurück bei den Werten von der Auswahl.",
  "Pin": "Anheften",
  "Keep this panel: it stays in the sidebar from now on.": "Dieses Bedienfeld behalten: Es bleibt ab jetzt in der Seitenleiste.",
- "Close this panel": "Dieses Bedienfeld schließen"
+ "Close this panel": "Dieses Bedienfeld schließen",
+ "Slab": "Decke",
+ "Column": "Säule",
+ "Beam": "Balken",
+ "Footing": "Fundament",
+ "Roof": "Dach",
+ "Stair": "Treppe",
+ "Ramp": "Rampe",
+ "Door": "Tür",
+ "Railing": "Geländer",
+ "Covering": "Belag",
+ "Pile": "Pfahl",
+ "Member": "Bauteil",
+ "Space": "Raum",
+ "ReinforcingBar": "Bewehrungsstab",
+ "Türkiye delivery information": "Informationen zur Lieferung in Türkiye"
 }

@@ -4612,5 +4612,20 @@
  "Back to the values it had when you selected it.": "Tornato ai valori che aveva quando l'hai selezionato.",
  "Pin": "Fissa",
  "Keep this panel: it stays in the sidebar from now on.": "Mantieni questo pannello: da ora resta nella barra laterale.",
- "Close this panel": "Chiudi questo pannello"
+ "Close this panel": "Chiudi questo pannello",
+ "Slab": "Solaio",
+ "Column": "Colonna",
+ "Beam": "Trave",
+ "Footing": "Plinto",
+ "Roof": "Tetto",
+ "Stair": "Scala",
+ "Ramp": "Rampa",
+ "Door": "Porta",
+ "Railing": "Ringhiera",
+ "Covering": "Rivestimento",
+ "Pile": "Palo",
+ "Member": "Elemento",
+ "Space": "Spazio",
+ "ReinforcingBar": "Barra d'armatura",
+ "Türkiye delivery information": "Informazioni sulla consegna in Türkiye"
 }
