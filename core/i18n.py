@@ -35,7 +35,7 @@ LANGUAGE_NAMES = {"en": "English", "es": "Español", "ca": "Català",
                   "ja": "日本語", "ko": "한국어", "uk": "Українська",
                   "ar": "العربية", "bg": "Български", "tr": "Türkçe",
                   "el": "Ελληνικά", "mk": "Македонски", "ro": "Română",
-                  "sr": "Српски"}
+                  "sr": "Српски", "eu": "Euskara"}
 
 #: Languages written from right to left: the whole interface is mirrored
 #: for them (see views/rtl.py). Arabic ships; the rest are ready for when
