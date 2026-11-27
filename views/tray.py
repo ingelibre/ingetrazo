@@ -6133,6 +6133,20 @@ class EntityInfoPanel(QWidget):
                     self._mat_caption, self._layer_caption,
                     self._copies_caption, self._step_caption):
             cap.setFixedWidth(cap_w)
+        # A steady height. Selecting something used to resize this panel —
+        # one line for nothing, two for an edge, four and a layer row for a
+        # face — and everything below it (layers, scenes, the materials
+        # library) slid up and down with every click (Marco, 23-09, four
+        # screenshots). The text keeps room for the four lines a face or a
+        # solid shows, and the rows pack together with no gaps (#1521), but
+        # the panel never shrinks back on the next click: it keeps the
+        # tallest set of rows seen, with the spare room at the bottom (see
+        # _update_minimum_height).
+        from PySide6.QtGui import QFont, QFontMetrics
+        font = QFont(self._label.font())
+        font.setPixelSize(12)
+        self._label.setMinimumHeight(QFontMetrics(font).lineSpacing() * 4 + 4)
+        self._steady = (None, 0)         # (width, tallest height at it)
         lay.addStretch(1)
         self._layer_caption.hide()
         self._layer_box.hide()
@@ -6171,7 +6185,19 @@ class EntityInfoPanel(QWidget):
             if child is not None:
                 child.invalidate()
         layout.invalidate()
-        self.setMinimumHeight(max(0, layout.heightForWidth(self.width())))
+        need = max(0, layout.heightForWidth(self.width()))
+        # The rows are remembered, a long text is not: a label of sixty
+        # words grows the panel while it is selected, then it comes back to
+        # the tallest set of ROWS seen at this width.
+        label = self._label
+        extra = max(0, label.heightForWidth(label.width())
+                    - label.minimumHeight())
+        rows = need - extra
+        width, tallest = self._steady
+        if width == self.width():
+            rows = max(rows, tallest)    # never shrink: nothing below slides
+        self._steady = (self.width(), rows)
+        self.setMinimumHeight(max(need, rows))
 
     def refresh(self) -> None:
         sel = list(self._window.viewport.scene.selection)
