@@ -72,3 +72,65 @@ def test_make_component_origin_is_unchanged():
                                   list(scene.mesh.edges), component=True))
     c = scene.groups[-1]
     assert _close(_origin(c), V(10, 20, 0))
+
+
+# ---- Groups of groups (minipc 27-11, step 5) -------------------------------
+# The container's origin is the lowest corner of everything it holds. It
+# used to take only its loose part — grouping (AB group + loose C) put it at
+# C's corner — and a container of groups alone stayed at the drawing origin.
+
+def _square(scene, x0, y0, z0=0.0):
+    scene.mesh.add_face([V(x0, y0, z0), V(x0 + 1, y0, z0),
+                         V(x0 + 1, y0 + 1, z0), V(x0, y0 + 1, z0)])
+    return [f for f in scene.mesh.faces
+            if min(v.x() for v in f.vertices) == x0
+            and min(v.y() for v in f.vertices) == y0]
+
+
+def _group_faces(hist, scene, faces, component=False):
+    edges = [e for e in scene.mesh.edges
+             if any(e.a in [v for v in f.vertices] for f in faces)]
+    hist.execute(MakeGroupCommand(faces, edges, component=component))
+    return scene.groups[-1]
+
+
+def _nest(hist, scene, groups, faces=()):
+    from core.history import MakeNestedGroupCommand
+    faces = list(faces)
+    edges = [e for e in scene.mesh.edges
+             if any(e.a in [v for v in f.vertices] for f in faces)]
+    hist.execute(MakeNestedGroupCommand(faces, edges, groups))
+    return scene.groups[-1]
+
+
+def test_container_of_group_and_loose_face_takes_the_lowest_corner_of_all():
+    scene = Scene()
+    hist = History(scene)
+    a = _square(scene, 0, 10)
+    b = _square(scene, 2, 10)
+    ab = _group_faces(hist, scene, a + b)
+    assert _close(_origin(ab), V(0, 10, 0))
+    c = _square(scene, 6, 12)
+    outer = _nest(hist, scene, [ab], c)
+    assert outer.children == [ab]
+    assert _close(_origin(outer), V(0, 10, 0))
+    assert _close(_origin(ab), V(0, 10, 0))      # the child keeps its own
+    hist.undo()
+    assert ab in scene.groups and outer not in scene.groups
+    hist.redo()
+    assert _close(_origin(outer), V(0, 10, 0))
+    hist.execute(MoveGroupCommand(outer, V(2, 0, 0)))
+    assert _close(_origin(outer), V(2, 10, 0))
+
+
+def test_container_of_groups_only_gets_an_origin_too():
+    scene = Scene()
+    hist = History(scene)
+    g1 = _group_faces(hist, scene, _square(scene, 10, 20))
+    comp = _group_faces(hist, scene, _square(scene, 13, 25, 1.0),
+                        component=True)
+    outer = _nest(hist, scene, [g1, comp])
+    assert _close(_origin(outer), V(10, 20, 0))
+    hist.undo()
+    hist.redo()
+    assert _close(_origin(outer), V(10, 20, 0))

@@ -5725,6 +5725,33 @@ class EditText3DCommand(Command):
         scene.version += 1
 
 
+_UNSET = object()
+
+
+def _lowest_corner_frame(group):
+    """A pure-translation frame at the lowest corner of ``group`` and every
+    placement nested in it, in the space of its own mesh — or ``None``
+    when it holds no geometry at all. ``group`` must not be an instance
+    with a non-identity matrix: its axes live in the mesh's space."""
+    from core.axes import frame_matrix
+    from core.group import iter_placements
+    lo = None
+    for g, m in iter_placements(group):
+        mesh = getattr(g, "mesh", None)
+        if mesh is None:
+            continue
+        for v in mesh.vertices:
+            p = v.position if m is None else m.map(v.position)
+            if lo is None:
+                lo = [p.x(), p.y(), p.z()]
+            else:
+                lo = [min(lo[0], p.x()), min(lo[1], p.y()), min(lo[2], p.z())]
+    if lo is None:
+        return None
+    return frame_matrix(QVector3D(*lo), QVector3D(1, 0, 0),
+                        QVector3D(0, 1, 0), QVector3D(0, 0, 1))
+
+
 class MakeNestedGroupCommand(Command):
     """Make Group when the selection already holds groups.
 
@@ -5750,6 +5777,8 @@ class MakeNestedGroupCommand(Command):
         self.container: Optional[Group] = None
         self._indices: list = []
         self._xform0 = None
+        self._axes0 = _UNSET      # the container's axes before, once known
+        self._axes = None         # and the ones it gets, fixed on first do
 
     def do(self, scene) -> None:
         if self._inner is not None:
@@ -5772,6 +5801,18 @@ class MakeNestedGroupCommand(Command):
         # A GROUP of groups: ``adopt`` gives it a matrix, which does not
         # make it a component (issue #90, @fafecm).
         self.container.component = False
+        # Top level, world axes: the container's origin is the lowest
+        # corner of EVERYTHING it holds, children included — not of its
+        # loose part alone, which put it at the third box, or nowhere when
+        # it held only groups (#1693, minipc 27-11).
+        if self._axes0 is _UNSET:
+            self._axes0 = getattr(self.container, "axes", None)
+            if getattr(scene, "drawing_frame", None) is None:
+                self._axes = _lowest_corner_frame(self.container)
+            else:
+                self._axes = self._axes0
+        if self._axes is not None:
+            self.container.axes = QMatrix4x4(self._axes)
         scene.selection.clear()
         scene.selection.add(self.container)
         scene.version += 1
@@ -5779,6 +5820,8 @@ class MakeNestedGroupCommand(Command):
     def undo(self, scene) -> None:
         self.container.children = []
         self.container.xform = self._xform0
+        if self._axes0 is not _UNSET:
+            self.container.axes = self._axes0
         for idx, g in self._indices:
             scene.groups.insert(min(idx, len(scene.groups)), g)
         if self._inner is not None:
