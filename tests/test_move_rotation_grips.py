@@ -302,3 +302,29 @@ def test_grips_too_near_their_face_centre_are_not_offered():
     for pos, _c, _n in tool._grips:
         px, py = w2p(pos)
         assert tool._grip_under(w2p, px, py) is None
+
+
+def _xs(g):
+    return [c[0] for c in _corners(g)]
+
+
+def test_a_jitter_of_the_mouse_does_not_pick_the_way_of_a_locked_axis():
+    # The cursor slipped half a pixel to the left of the grab point: the
+    # typed 3 still goes +X, not −X (minipc 27-11, round 2).
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))
+    tool.hover_point = V(0.495, 0.5, 1.0)
+    vp.axis_lock = "x"
+    assert tool.on_value(vp, 3.0)
+    assert min(_xs(g)) == pytest.approx(3.0)
+
+
+def test_a_real_drag_along_a_locked_axis_still_gives_the_way():
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))
+    tool.hover_point = V(0.2, 0.5, 1.0)      # 30 px to the left
+    vp.axis_lock = "x"
+    assert tool.on_value(vp, 3.0)
+    assert min(_xs(g)) == pytest.approx(-3.0)

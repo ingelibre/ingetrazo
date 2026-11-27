@@ -313,7 +313,12 @@ GRIP_PX = 9.0
 #: A grip nearer than this (px) to its face's centre on screen is not
 #: offered: the face is too small to turn by its grips without stealing
 #: every click meant to Move it.
-GRIP_MIN_PX = 8.0
+GRIP_MIN_PX = 12.0
+#: A grip reaches at most this fraction of its distance to the face centre.
+GRIP_REACH = 1.0 / 3.0
+#: With an axis locked, a drag shorter than this (px) is no drag: a typed
+#: distance then goes the axis's positive way.
+LOCK_DRAG_PX = 3.0
 #: Where the four grips of a face sit: this fraction of the face's size
 #: from its centre, along each of its two directions.
 GRIP_SPREAD = 0.3
@@ -899,6 +904,13 @@ class MoveTool(Tool):
         else:
             direction = (self.hover_point - self.grab
                          if self.hover_point is not None else QVector3D())
+            lock = getattr(viewport, "axis_lock", None)
+            if lock is not None and self._drag_px(viewport) < LOCK_DRAG_PX:
+                # A hand never holds the mouse dead still: a drag of a
+                # pixel or two picked the way at random (minipc 27-11:
+                # «2» went to +X four times and to −X three). Below
+                # LOCK_DRAG_PX it counts as no drag at all.
+                direction = QVector3D()
             if direction.length() < 1e-9:
                 # The cursor has not left the grab point, but an arrow key
                 # locked an axis: that axis is the direction, positive way
@@ -913,6 +925,20 @@ class MoveTool(Tool):
             delta = direction.normalized() * value
         self._commit(viewport, delta)
         return True
+
+    def _drag_px(self, viewport) -> float:
+        """How far (px) the cursor has gone on screen from the grab point;
+        infinite when it cannot be told (no projection), so a real drag is
+        never mistaken for none."""
+        if self.hover_point is None or self.grab is None:
+            return 0.0
+        w2p = getattr(viewport, "_world_to_pixel", None)
+        if w2p is None:
+            return float("inf")
+        a, b = w2p(self.grab), w2p(self.hover_point)
+        if a is None or b is None:
+            return float("inf")
+        return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
     def array_pending(self, viewport) -> bool:
         """Whether a copy was just made, so «3x» / «/3» would lay an array:
@@ -1200,17 +1226,17 @@ class MoveTool(Tool):
             # On a box small on screen the grips sit a few pixels from
             # their face's centre, and at a fixed GRIP_PX they covered the
             # whole face: a click meant to Move took a grip and turned the
-            # box (minipc 27-11). A grip reaches at most half its distance
-            # to the face centre, which leaves the middle of the face to
-            # Move; one closer than GRIP_MIN_PX to the centre is not
-            # offered at all.
+            # box (minipc 27-11). A grip reaches at most a third of its
+            # distance to the face centre, which leaves the middle of the
+            # face to Move; one closer than GRIP_MIN_PX to the centre (a
+            # face under ~40 px) is not offered at all.
             c = w2p(centre)
             reach = GRIP_PX
             if c is not None:
                 to_centre = ((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2) ** 0.5
                 if to_centre < GRIP_MIN_PX:
                     continue
-                reach = min(GRIP_PX, 0.5 * to_centre)
+                reach = min(GRIP_PX, GRIP_REACH * to_centre)
             d = ((p[0] - x) ** 2 + (p[1] - y) ** 2) ** 0.5
             if d <= reach and d <= best_d:
                 best, best_d = i, d
