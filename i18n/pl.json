@@ -5278,5 +5278,8 @@
  "Reference images": "Obrazy referencyjne",
  "No reference images in the model": "Brak obrazów referencyjnych w modelu",
  "{n} reference images in the model": "Obrazy referencyjne w modelu: {n}",
- "Select a closed path first": "Najpierw zaznacz zamkniętą ścieżkę"
+ "Select a closed path first": "Najpierw zaznacz zamkniętą ścieżkę",
+ "Back-to-index button in the PDF": "Przycisk „powrót do spisu” w PDF",
+ "Button size": "Rozmiar przycisku",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "W PDF ze wszystkimi arkuszami każdy wiersz otwiera swój arkusz; ten przycisk na pozostałych stronach prowadzi z powrotem do spisu."
 }

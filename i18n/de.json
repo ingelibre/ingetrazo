@@ -5270,5 +5270,8 @@
  "Reference images": "Referenzbilder",
  "No reference images in the model": "Keine Referenzbilder im Modell",
  "{n} reference images in the model": "{n} Referenzbilder im Modell",
- "Select a closed path first": "Zuerst einen geschlossenen Pfad auswählen"
+ "Select a closed path first": "Zuerst einen geschlossenen Pfad auswählen",
+ "Back-to-index button in the PDF": "Schaltfläche „Zum Inhaltsverzeichnis“ im PDF",
+ "Button size": "Größe der Schaltfläche",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Im PDF aller Blätter öffnet jede Zeile ihr Blatt; diese Schaltfläche auf allen anderen Seiten führt zurück zum Inhaltsverzeichnis."
 }

@@ -5306,5 +5306,8 @@
  "Reference images": "صور مرجعية",
  "No reference images in the model": "لا توجد صور مرجعية في النموذج",
  "{n} reference images in the model": "{n} من الصور المرجعية في النموذج",
- "Select a closed path first": "حدد مساراً مغلقاً أولاً"
+ "Select a closed path first": "حدد مساراً مغلقاً أولاً",
+ "Back-to-index button in the PDF": "زر «العودة إلى الفهرس» في PDF",
+ "Button size": "حجم الزر",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "في ملف PDF لجميع اللوحات يفتح كل سطر لوحته؛ وهذا الزر في الصفحات الأخرى يعيد إلى الفهرس."
 }

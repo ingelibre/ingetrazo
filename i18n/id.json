@@ -5273,5 +5273,8 @@
  "Reference images": "Gambar referensi",
  "No reference images in the model": "Tidak ada gambar referensi di model",
  "{n} reference images in the model": "{n} gambar referensi di model",
- "Select a closed path first": "Pilih jalur tertutup terlebih dahulu"
+ "Select a closed path first": "Pilih jalur tertutup terlebih dahulu",
+ "Back-to-index button in the PDF": "Tombol «kembali ke indeks» di PDF",
+ "Button size": "Ukuran tombol",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Di PDF semua lembar, setiap baris membuka lembarnya; tombol ini di halaman lain membawa kembali ke indeks."
 }

@@ -5270,5 +5270,8 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径"
+ "Select a closed path first": "请先选择一条闭合路径",
+ "Back-to-index button in the PDF": "PDF 中的“返回目录”按钮",
+ "Button size": "按钮大小",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "在所有图纸的 PDF 中，每一行都会打开对应的图纸；其他页面上的此按钮可返回目录。"
 }

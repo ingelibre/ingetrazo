@@ -5297,5 +5297,8 @@
  "Reference images": "Ảnh tham chiếu",
  "No reference images in the model": "Không có ảnh tham chiếu trong mô hình",
  "{n} reference images in the model": "{n} ảnh tham chiếu trong mô hình",
- "Select a closed path first": "Hãy chọn một đường khép kín trước"
+ "Select a closed path first": "Hãy chọn một đường khép kín trước",
+ "Back-to-index button in the PDF": "Nút «về mục lục» trong PDF",
+ "Button size": "Kích thước nút",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Trong PDF của tất cả các bản vẽ, mỗi dòng mở bản vẽ của nó; nút này trên các trang khác đưa về mục lục."
 }

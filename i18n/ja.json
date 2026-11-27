@@ -5270,5 +5270,8 @@
  "Reference images": "参照画像",
  "No reference images in the model": "モデルに参照画像はありません",
  "{n} reference images in the model": "モデル内の参照画像：{n} 枚",
- "Select a closed path first": "まず閉じたパスを選択してください"
+ "Select a closed path first": "まず閉じたパスを選択してください",
+ "Back-to-index button in the PDF": "PDFの「目次へ戻る」ボタン",
+ "Button size": "ボタンのサイズ",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "全シートのPDFでは各行がそのシートを開きます。他のページにあるこのボタンで目次に戻ります。"
 }
