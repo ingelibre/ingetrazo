@@ -2941,9 +2941,21 @@ class PushPullTool(Tool):
         self._topped_out = False
         self._multi_missed = 0
         if cmd is None:
+            run = (self._mutate_many if self._extra_faces
+                   else self._mutate_or_top_out)
+
+            def mutate(scene):
+                # The command has just copied the mesh as its undo state:
+                # the guard's copy of that same model is lent, not retaken.
+                target = cmd._target(scene)
+                self._lend_guard(target, cmd.before)
+                try:
+                    run(scene)
+                finally:
+                    self._guard_loan = None
+
             cmd = SnapshotMutation(
-                self._mutate_many if self._extra_faces
-                else self._mutate_or_top_out,
+                mutate,
                 mesh=self._group.mesh if self._group is not None else None)
         viewport.history.execute(cmd)
         # The retype window's payload, captured BEFORE _reset clears the drag
@@ -3084,7 +3096,11 @@ class PushPullTool(Tool):
                 missed += 1
                 continue
             before = mesh.capture_state()
-            self._mutate_or_top_out(scene)
+            self._lend_guard(mesh, before)
+            try:
+                self._mutate_or_top_out(scene)
+            finally:
+                self._guard_loan = None
             if self._topped_out and not self._refused:
                 mesh.restore_state(before)      # stopped short: same rule
                 self._refused = True
@@ -3099,6 +3115,25 @@ class PushPullTool(Tool):
         self._topped_out = False
         self.extrusion = wanted
         self._multi_missed = 0 if self._refused else missed
+
+    #: ``(mesh, snapshot, serial)``: a copy of ``mesh`` a caller of
+    #: :meth:`_mutate` took an instant ago and still holds — the command's
+    #: undo state, or a multi-face push's per-face one. The guard uses it
+    #: instead of copying the same model again (a commit on a 10 000-face
+    #: mesh spent a fifth of its time on those copies). Lent for ONE use and
+    #: only while the mesh still stands at the serial it was copied at.
+    _guard_loan = None
+
+    def _lend_guard(self, mesh, snapshot) -> None:
+        self._guard_loan = (None if snapshot is None else
+                            (mesh, snapshot, mesh._mut_serial))
+
+    def _take_guard_loan(self, mesh):
+        loan, self._guard_loan = self._guard_loan, None
+        if (loan is None or loan[0] is not mesh
+                or loan[2] != mesh._mut_serial):
+            return None
+        return loan[1]
 
     #: How many halvings the commit tries when the guard refuses the distance
     #: the user dragged to. Each costs a full pipeline run, so this buys a
@@ -3184,7 +3219,8 @@ class PushPullTool(Tool):
         # A polygon's prism keeps hard sides (#1547): the positions of the
         # base's polygon runs, and where the push takes them.
         poly_keys = self._polygon_keys(curve_runs)
-        guard = (mesh.capture_state()
+        loan = self._take_guard_loan(mesh)
+        guard = ((loan if loan is not None else mesh.capture_state())
                  if is_closed(mesh) and not _mesh_is_flat(mesh) else None)
         fp_before = self._mesh_fingerprint(mesh) if guard is not None else None
         self._cracks_before = None
