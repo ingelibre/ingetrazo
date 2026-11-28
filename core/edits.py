@@ -110,8 +110,11 @@ def plan_edge_commands(
     """
     commands: list[Command] = []
     simulated: list[Edge] = _PlanEdges(scene.edges)
-    faces_snapshot: list[Face] = list(scene.faces)
-    near = _Nearby(simulated, faces_snapshot)
+    faces_snapshot: list[Face] = _PlanFaces(scene.faces)
+    mesh = getattr(scene, "mesh", None)
+    near = _Nearby(simulated, faces_snapshot,
+                   mesh if mesh is not None and scene.edges is mesh.edges
+                   and scene.faces is mesh.faces else None)
     from core.topology import KeyMemo
     near.key = KeyMemo()            # nothing moves while a plan is made
     simulated.key = near.key
@@ -209,6 +212,19 @@ class _PlanEdges(list):
 
     key = None
     _graph = None
+    #: Since :meth:`follow`: the ids of the edges it had then and has lost,
+    #: and the edges appended since that it still has, in order. The list
+    #: is then the starting edges not in ``_gone``, in their order, and
+    #: ``_added`` after them — which is what lets a box search answer from
+    #: its hits instead of walking the list (:meth:`_Nearby._pick`).
+    _start = None
+    _gone = None
+    _added = None
+
+    def follow(self, start: dict) -> None:
+        """Start keeping ``_gone`` and ``_added``; ``start`` has the id of
+        every edge of the list as it stands, each of them once."""
+        self._start, self._gone, self._added = start, set(), []
 
     def graph(self):
         if self._graph is None:
@@ -218,13 +234,119 @@ class _PlanEdges(list):
 
     def append(self, edge) -> None:
         list.append(self, edge)
+        if self._added is not None:
+            self._added.append(edge)
         if self._graph is not None:
             self._graph.add(edge)
 
     def remove(self, edge) -> None:
         list.remove(self, edge)
+        if self._added is not None:
+            # The first of it went: the starting one if still there (the
+            # appended come after), else the first appended.
+            i = id(edge)
+            if i in self._start and i not in self._gone:
+                self._gone.add(i)
+            else:
+                for k, e in enumerate(self._added):
+                    if e is edge:
+                        del self._added[k]
+                        break
+                else:               # not one of ours: stop following
+                    self._start = self._gone = self._added = None
         if self._graph is not None and not self._graph.remove(edge):
             self._graph = None      # built again at the next question
+
+
+class _PlanFaces(list):
+    """A plan's face list. Once followed (:meth:`follow`) it knows how it
+    differs from the faces it started with — which starting places are
+    empty, which hold another face now, what was appended — so a box
+    search answers from its hits (:meth:`_Nearby._pick`). A plan changes
+    it by ``append``, ``remove`` and ``faces[i] = face``; anything else
+    is not followed and the searches walk the list again."""
+
+    _start = None       # id of a starting face -> its place
+    _gone = None        # places left empty
+    _swapped = None     # place -> the face put there since
+    _place = None       # id of a face put in a place -> that place
+    _added = None       # the appended it still has, in order
+
+    def follow(self, start: dict) -> None:
+        """``start``: id -> place (its row in :class:`_Nearby`) of every
+        face of the list as it stands, each of them once."""
+        self._start, self._gone, self._swapped = start, set(), {}
+        self._place, self._added = {}, []
+
+    def _lost(self) -> None:
+        self._start = self._gone = self._swapped = None
+        self._place = self._added = None
+
+    def _place_of(self, face):
+        """The starting place ``face`` stands in now, or ``None``."""
+        i = id(face)
+        r = self._place.get(i)
+        if r is not None and self._swapped.get(r) is face:
+            return r
+        r = self._start.get(i)
+        if r is not None and r not in self._gone and r not in self._swapped:
+            return r
+        return None
+
+    def append(self, face) -> None:
+        list.append(self, face)
+        if self._added is not None:
+            self._added.append(face)
+
+    def remove(self, face) -> None:
+        list.remove(self, face)
+        if self._added is None:
+            return
+        # The first of it went: the one in a starting place, if any (the
+        # appended come after).
+        r = self._place_of(face)
+        if r is not None:
+            self._gone.add(r)
+            self._swapped.pop(r, None)
+            self._place.pop(id(face), None)
+            return
+        for k, f in enumerate(self._added):
+            if f is face:
+                del self._added[k]
+                return
+        self._lost()
+
+    def __setitem__(self, index, face) -> None:
+        if self._added is None or not isinstance(index, int):
+            list.__setitem__(self, index, face)
+            self._lost()
+            return
+        old = self[index]
+        list.__setitem__(self, index, face)
+        r = self._place_of(old)
+        if r is not None and (id(face) in self._place
+                              or self._place_of(face) is not None):
+            r = None                # the same face twice: not followed
+        if r is None:
+            # ``old`` may be an appended one, or twice in the list: which
+            # of them ``index`` was is not known here.
+            self._lost()
+            return
+        self._place.pop(id(old), None)
+        self._swapped[r] = face
+        self._place[id(face)] = r
+
+    def _other(name):
+        def change(self, *args, **kwargs):
+            self._lost()
+            return getattr(list, name)(self, *args, **kwargs)
+        change.__name__ = name
+        return change
+
+    for _name in ("__delitem__", "__iadd__", "__imul__", "clear", "extend",
+                  "insert", "pop", "reverse", "sort"):
+        locals()[_name] = _other(_name)
+    del _name, _other
 
 
 class _Nearby:
@@ -236,9 +358,38 @@ class _Nearby:
     duplicate the segment is kept, so the plan is the one the full lists
     give (tests/test_planner_box_filter.py)."""
 
-    def __init__(self, edges, faces) -> None:
+    def __init__(self, edges, faces, mesh=None) -> None:
         import numpy as np
         self._np = np
+        self._extra: dict = {}
+        # ``mesh``: the one whose edges and faces these are, as they stand
+        # (copies of its lists). Its mirror has the boxes — the same
+        # numbers, without reading two ends per edge and every corner of
+        # every face here (~0.2 s a line inside a 10 000-face group).
+        if (mesh is not None and len(edges) == len(mesh.edges)
+                and len(faces) == len(mesh.faces)):
+            from core import mesh_mirror
+            arr = mesh_mirror.box_rows(mesh)
+            if arr is not None and len(arr) == len(edges) + len(faces):
+                self._items = [*edges, *faces]
+                self._row = dict(zip(map(id, self._items),
+                                     range(len(self._items))))
+                self._arr = arr
+                self._check = mesh_mirror.checking()
+                if (isinstance(edges, _PlanEdges)
+                        and len(self._row) == len(self._items)):
+                    edges.follow(self._row)
+                    self._followed = edges
+                    self._n_edges = len(edges)
+                    if isinstance(faces, _PlanFaces):
+                        faces.follow(self._row)
+                        self._followed_faces = faces
+                if mesh_mirror.checking():
+                    plain = _Nearby(edges, faces)
+                    mesh_mirror.same("planner boxes",
+                                     (arr.tolist(), self._row),
+                                     (plain._arr.tolist(), plain._row))
+                return
         self._items: list = []
         self._row: dict = {}
         rows = []
@@ -255,7 +406,6 @@ class _Nearby:
             rows.append(self._points_box(f.vertices))
         self._arr = (np.asarray(rows, dtype=np.float64) if rows
                      else np.zeros((0, 6)))
-        self._extra: dict = {}
 
     @staticmethod
     def _points_box(pts):
@@ -288,6 +438,14 @@ class _Nearby:
         return (lo[0] - m, lo[1] - m, lo[2] - m,
                 hi[0] + m, hi[1] + m, hi[2] + m)
 
+    #: The plan's edge list this filter follows (see ``_PlanEdges.follow``)
+    #: and how many edges it had; whether to compare every local answer
+    #: with the walk of the list.
+    _followed = None
+    _followed_faces = None
+    _n_edges = 0
+    _check = False
+
     def _pick(self, items, pts):
         np = self._np
         w = self._window(pts)
@@ -295,6 +453,80 @@ class _Nearby:
         mask = ((arr[:, 3] >= w[0]) & (arr[:, 0] <= w[3])
                 & (arr[:, 4] >= w[1]) & (arr[:, 1] <= w[4])
                 & (arr[:, 5] >= w[2]) & (arr[:, 2] <= w[5]))
+        if items is self._followed and items._added is not None:
+            out = self._pick_followed(items, mask, w)
+            if self._check:
+                from core import mesh_mirror
+                mesh_mirror.same("planner edges near",
+                                 list(map(id, out)),
+                                 list(map(id, self._pick_py(items, mask, w))))
+            return out
+        if items is self._followed_faces and items._added is not None:
+            out = self._pick_followed_faces(items, mask, w)
+            if self._check:
+                from core import mesh_mirror
+                mesh_mirror.same("planner faces near",
+                                 list(map(id, out)),
+                                 list(map(id, self._pick_py(items, mask, w))))
+            return out
+        return self._pick_py(items, mask, w)
+
+    def _reaches(self, item, w) -> bool:
+        x0, y0, z0, x1, y1, z1 = self._box(item)
+        return (x1 >= w[0] and x0 <= w[3] and y1 >= w[1]
+                and y0 <= w[4] and z1 >= w[2] and z0 <= w[5])
+
+    def _pick_followed_faces(self, faces, mask, w):
+        """:meth:`_pick_py` for the followed face list: the starting
+        places in order — each with the face it started with (the mask
+        says), another put there since (boxed here) or nothing — then the
+        appended."""
+        known, gone, swapped = self._items, faces._gone, faces._swapped
+        n = self._n_edges
+        rows = [n + r for r in self._np.flatnonzero(mask[n:]).tolist()]
+        if swapped:
+            rows = sorted(set(rows).union(swapped))
+        out = []
+        for r in rows:
+            if r in gone:
+                continue
+            it = swapped.get(r)
+            if it is None:
+                if mask[r]:
+                    out.append(known[r])
+            elif self._reaches_or_known(it, mask, w):
+                out.append(it)
+        for it in faces._added:
+            if self._reaches_or_known(it, mask, w):
+                out.append(it)
+        return out
+
+    def _reaches_or_known(self, it, mask, w) -> bool:
+        # As _pick_py: one boxed at the start is the mask's to say.
+        r = self._row.get(id(it))
+        return bool(mask[r]) if r is not None else self._reaches(it, w)
+
+    def _pick_followed(self, edges, mask, w):
+        """:meth:`_pick_py` for the followed edge list, from the hits
+        alone: the starting edges it still has come first, in their rows'
+        order, then the appended."""
+        known, gone, row = self._items, edges._gone, self._row
+        hits = self._np.flatnonzero(mask[:self._n_edges]).tolist()
+        out = [known[r] for r in hits if id(known[r]) not in gone]
+        for it in edges._added:
+            r = row.get(id(it))
+            if r is not None:       # a starting edge, put back
+                if mask[r]:
+                    out.append(it)
+                continue
+            x0, y0, z0, x1, y1, z1 = self._box(it)
+            if (x1 >= w[0] and x0 <= w[3] and y1 >= w[1]
+                    and y0 <= w[4] and z1 >= w[2] and z0 <= w[5]):
+                out.append(it)
+        return out
+
+    def _pick_py(self, items, mask, w):
+        np = self._np
         known = self._items
         # Boxed at the start (kept alive in ``known``, so an id is never
         # reused): the mask says. The plan's own new pieces are boxed here.

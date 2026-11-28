@@ -82,12 +82,28 @@ def _find_face_by_loop(mesh, loop_positions) -> Optional[Face]:
     """The mesh face whose outer loop matches ``loop_positions`` (by key), or
     ``None``. Used to resolve a command's target face against the live mesh."""
     target = frozenset(_key(p) for p in loop_positions)
+    # A match has its corners in ``target``: the mesh's mirror names the
+    # faces with a corner there, and only those are asked, in the same
+    # order.
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, target, False)
+    if near is None:
+        return _find_face_by_loop_py(mesh.faces, target)
+    found = _find_face_by_loop_py(near, target)
+    if mesh_mirror.checking():
+        mesh_mirror.same("face by loop", found,
+                         _find_face_by_loop_py(mesh.faces, target))
+    return found
+
+
+def _find_face_by_loop_py(faces, target) -> Optional[Face]:
+    """The first of ``faces`` whose outer loop's keys are ``target``."""
     # A match has every corner in ``target`` — its first one too, and at
     # least as many corners as ``target`` has keys: one key per face first,
     # not all of them (~0.1 s a call inside a 9 674-face group, 18-11).
     # Same faces asked in the same order: the same answer.
     n = len(target)
-    for f in mesh.faces:
+    for f in faces:
         loop = f.loop
         if len(loop) < n or not loop or _key(loop[0].position) not in target:
             continue
@@ -989,7 +1005,8 @@ class AddFaceCommand(Command):
 
         # Direction A: the new face falls inside an existing mother → the mother
         # gains the new loop as a hole.
-        mother = find_containing_face(m.faces, self.face.vertices, exclude=self.face)
+        mother = find_containing_face(m.faces, self.face.vertices,
+                                      exclude=self.face, mesh=m)
         if mother is not None:
             grown = hole_merged_with_loop(mother, self.face.vertices)
             if grown is not None:
@@ -1013,10 +1030,32 @@ class AddFaceCommand(Command):
         nx, ny, nz = plane_n.x(), plane_n.y(), plane_n.z()
         plane_d = (QVector3D.dotProduct(plane_n, self.face.loop[0].position)
                    if self.face.loop else None)
-        for other in list(m.faces):
+        # A face inside the new one has its corners in the new face's
+        # plane and in its box (grown far past every tolerance and float32
+        # rounding of the test): the mesh's mirror names those, and only
+        # they are asked — every face of the plane was, one polygon test
+        # each (a line across one roof of 1 667 at the same height).
+        inside_of = None
+        if plane_d is not None:
+            from core import mesh_mirror
+            cs = [p.toTuple() for p in self.face.vertices]
+            grow = 0.01 + 1e-5 * max(abs(c) for q in cs for c in q)
+            lo = tuple(min(q[k] for q in cs) - grow for k in range(3))
+            hi = tuple(max(q[k] for q in cs) + grow for k in range(3))
+            inside_of = mesh_mirror.faces_on_plane(
+                m, (nx, ny, nz), plane_d, 2.0 * _PLANAR_TOLERANCE,
+                within=(lo, hi))
+            if inside_of is not None and mesh_mirror.checking():
+                mesh_mirror.same(
+                    "faces inside the new face",
+                    [g for g in inside_of if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)],
+                    [g for g in m.faces if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)])
+        for other in (list(m.faces) if inside_of is None else inside_of):
             if other is self.face:
                 continue
-            if plane_d is not None:
+            if plane_d is not None and inside_of is None:
                 off = False
                 for v in other.loop:
                     x, y, z = v.position.toTuple()
@@ -3725,7 +3764,10 @@ def translate_points(scene, keys: set, delta: QVector3D) -> None:
     Because vertices are shared, every edge and face referencing a moved vertex
     follows for free — the mechanic behind raising a ridge into a gable roof.
     """
-    moving = [v for v in scene.mesh.vertices if _key(v.position) in keys]
+    from core import mesh_mirror
+    near = mesh_mirror.vertices_near_keys(scene.mesh, keys)
+    moving = [v for v in (scene.mesh.vertices if near is None else near)
+              if _key(v.position) in keys]
     _translate_vertices(scene, moving, delta)
 
 
@@ -4406,8 +4448,36 @@ def collapse_collinear(mesh) -> None:
     stitch asked ~400 000 times (night of 19-11). A collapse of ``v`` can
     make only its two neighbours collapsible (their edges change; every
     other vertex keeps its edges, and loops only get shorter, which never
-    makes a vertex collapsible), so the scan goes on from where it was and
-    looks back only at a neighbour it already passed."""
+    makes a vertex collapsible), and only a vertex with two edges is
+    collapsible at all: the vertices asked are those with two edges at the
+    start and the neighbours of each collapse, lowest index first — not
+    every vertex of the mesh (~26 000 calls a push inside a 10 000-face
+    group, 28-11; :func:`collapse_collinear_py` is that scan)."""
+    import heapq
+    verts = list(mesh.vertices)
+    # Ascending, so already a heap.
+    ask = [i for i, v in enumerate(verts) if len(v.edges) == 2]
+    waiting = set(ask)
+    order = None
+    while ask:
+        i = heapq.heappop(ask)
+        waiting.discard(i)
+        v = verts[i]
+        if not mesh.collapsible_vertex(v):
+            continue
+        rec = mesh.collapse_vertex(v)
+        if order is None:
+            order = {id(w): k for k, w in enumerate(verts)}
+        for n in (rec["n1"], rec["n2"]):
+            j = order.get(id(n))
+            if j is not None and j not in waiting:
+                waiting.add(j)
+                heapq.heappush(ask, j)
+
+
+def collapse_collinear_py(mesh) -> None:
+    """The scan of every vertex :func:`collapse_collinear` replaces: the
+    same collapses in the same order (tests/test_mesh_mirror.py)."""
     import heapq
     verts = list(mesh.vertices)
     order = {id(v): i for i, v in enumerate(verts)}

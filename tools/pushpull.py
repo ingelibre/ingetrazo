@@ -275,6 +275,19 @@ def _onto_rim(p: QVector3D, face: Face) -> QVector3D:
     return best
 
 
+def _faces_with_key(scene, faces, keys, holes: bool = False):
+    """``faces`` — the faces of ``scene``'s mesh — or, when the mesh's
+    mirror can tell (:mod:`core.mesh_mirror`), only those that can have a
+    corner whose ``_key`` is in ``keys`` (on a hole too with ``holes``), in
+    the same order: for a scan that passes over every other face."""
+    mesh = getattr(scene, "mesh", None)
+    if mesh is None or mesh.faces is not faces:
+        return faces
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, keys, holes)
+    return faces if near is None else near
+
+
 def _corner_dragged(face: Face, rim: set, push_normal: QVector3D) -> bool:
     """Whether a prism-cap translate moving the ``rim`` positions along
     ``push_normal`` would bend ``face`` at one of them — any of its vertices
@@ -2098,31 +2111,22 @@ class PushPullTool(Tool):
              else self.base_face.normal()).normalized()
         anchor = (self._anchor if self._anchor is not None
                   else self.base_face.centroid())
-        base_xy = _project_loop_2d(self.base_face.vertices, n)
-        for g in scene.faces:
-            if g is self.base_face:
-                continue
-            gn = g.normal().normalized()
-            if abs(QVector3D.dotProduct(gn, n)) < 0.999:
-                continue  # not parallel
-            dist = QVector3D.dotProduct(anchor - g.centroid(), n)
-            if dist <= 1e-6:
-                continue  # coplanar or on the outward side
-            # A blocker stands behind the WHOLE base. The wall a door is
-            # drawn on touches the door's own corners: with the door's top
-            # a fraction of a millimetre out of true towards the room, its
-            # centroid read the wall as a blocker 0.04 mm deep and the push
-            # into the wall did nothing (#1076).
-            if min(QVector3D.dotProduct(v - g.centroid(), n)
-                   for v in self.base_face.vertices) <= _STITCH_TOL:
-                continue
-            back_loop = [v - n * dist for v in self.base_face.vertices]
-            if loop_inside_face(g, back_loop):
-                continue  # a through-hole target, not a blocker
-            if not _loops_overlap_2d(base_xy, _project_loop_2d(g.vertices, n)):
-                continue  # laterally elsewhere (another building's wall)
-            if self._limit_in is None or dist < self._limit_in:
-                self._limit_in = dist
+        # A blocker is parallel to the base, behind it and under it: the
+        # mesh's mirror names the faces that can be all three, and only
+        # those are asked (every face of the mesh was: its normal, its
+        # centroid, its projection — ~0.35 s of a push inside a
+        # 10 000-face group, 28-11). The rest fail one of the tests below.
+        from core import mesh_mirror
+        mesh = scene.mesh
+        base_pts = self.base_face.vertices
+        near = (mesh_mirror.faces_parallel(mesh, n, behind=anchor,
+                                           over=base_pts)
+                if mesh.faces is scene.faces else None)
+        self._limit_in = self._blocker_limit(
+            scene.faces if near is None else near, n, anchor)
+        if near is not None and mesh_mirror.checking():
+            mesh_mirror.same("inward limit: blockers", self._limit_in,
+                             self._blocker_limit(scene.faces, n, anchor))
 
         # Immediate lateral exit: a backing wall that leans *away* from the
         # push (−n has a component out of it) overflows at any depth — the
@@ -2134,7 +2138,6 @@ class PushPullTool(Tool):
         # board read as leaning away and its corner could not be cut through
         # (#710) — while the strayed distance is a fraction of a micron.
         direction = -n
-        mesh = scene.mesh
         for loop in [self.base_face.loop] + self.base_face.hole_loops:
             cnt = len(loop)
             for i in range(cnt):
@@ -2184,7 +2187,69 @@ class PushPullTool(Tool):
         pad = 1e-6 + 1e-9 * max(abs(c) for c in su + sw)
         su0, su1 = min(su) - pad, max(su) + pad
         sw0, sw1 = min(sw) - pad, max(sw) + pad
-        for g in scene.faces:
+        window = (origin3, u, w, su0, su1, sw0, sw1)
+        # The same shadow test, asked of the mesh's mirror first: the walk
+        # below then reads the corners of the faces around the base only.
+        near = (mesh_mirror.faces_in_window(mesh, origin3, u, w,
+                                            (su0, su1, sw0, sw1))
+                if mesh.faces is scene.faces else None)
+        lateral = self._lateral_exit(scene.faces if near is None else near,
+                                     n, samples, window)
+        if near is not None and mesh_mirror.checking():
+            mesh_mirror.same("inward limit: lateral exit", lateral,
+                             self._lateral_exit(scene.faces, n, samples,
+                                                window))
+        if lateral is not None:
+            # Unlike a parallel blocker (face lands flush on face and
+            # dissolves), the lateral contact is an edge-on graze — landing
+            # exactly there degenerates the swept walls. Stop a hair short.
+            lateral = max(lateral - 1e-3, 0.0)
+            if self._limit_in is None or lateral < self._limit_in:
+                self._limit_in = lateral
+
+    def _blocker_limit(self, faces, n, anchor):
+        """The nearest parallel blocker behind the base among ``faces``
+        (see :meth:`_compute_inward_limit`), or ``None``. A face that is
+        not parallel to the base, not behind it or not under it changes
+        nothing — which is why the caller may hand in only the faces that
+        can be."""
+        limit = None
+        base_xy = _project_loop_2d(self.base_face.vertices, n)
+        for g in faces:
+            if g is self.base_face:
+                continue
+            gn = g.normal().normalized()
+            if abs(QVector3D.dotProduct(gn, n)) < 0.999:
+                continue  # not parallel
+            dist = QVector3D.dotProduct(anchor - g.centroid(), n)
+            if dist <= 1e-6:
+                continue  # coplanar or on the outward side
+            # A blocker stands behind the WHOLE base. The wall a door is
+            # drawn on touches the door's own corners: with the door's top
+            # a fraction of a millimetre out of true towards the room, its
+            # centroid read the wall as a blocker 0.04 mm deep and the push
+            # into the wall did nothing (#1076).
+            if min(QVector3D.dotProduct(v - g.centroid(), n)
+                   for v in self.base_face.vertices) <= _STITCH_TOL:
+                continue
+            back_loop = [v - n * dist for v in self.base_face.vertices]
+            if loop_inside_face(g, back_loop):
+                continue  # a through-hole target, not a blocker
+            if not _loops_overlap_2d(base_xy, _project_loop_2d(g.vertices, n)):
+                continue  # laterally elsewhere (another building's wall)
+            if limit is None or dist < limit:
+                limit = dist
+        return limit
+
+    def _lateral_exit(self, faces, n, samples, window):
+        """The first crossing, marching inward from ``samples``, of a
+        non-parallel boundary face among ``faces`` whose shadow reaches
+        ``window`` (see :meth:`_compute_inward_limit`), or ``None``. A
+        face whose shadow misses the window changes nothing."""
+        origin3, u, w, su0, su1, sw0, sw1 = window
+        direction = -n
+        lateral = None
+        for g in faces:
             if g is self.base_face or g.interior:
                 continue
             gu = [QVector3D.dotProduct(v.position - origin3, u) for v in g.loop]
@@ -2201,13 +2266,7 @@ class PushPullTool(Tool):
                     if t is not None and t > 1e-4 and (
                             lateral is None or t < lateral):
                         lateral = t
-        if lateral is not None:
-            # Unlike a parallel blocker (face lands flush on face and
-            # dissolves), the lateral contact is an edge-on graze — landing
-            # exactly there degenerates the swept walls. Stop a hair short.
-            lateral = max(lateral - 1e-3, 0.0)
-            if self._limit_in is None or lateral < self._limit_in:
-                self._limit_in = lateral
+        return lateral
 
     def _compute_plane_levels(self, scene) -> None:
         """The levels (along the normal, both sides) of every face parallel to
@@ -2886,7 +2945,7 @@ class PushPullTool(Tool):
         """
         faces = scene.faces
         kinds = []
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         for loop in [self.base_face.vertices] + self.base_face.holes:
             n = len(loop)
             kinds.extend(
@@ -2914,9 +2973,11 @@ class PushPullTool(Tool):
             walls = {id(nb) for _, nb in kinds}
             rim = {_key(p) for loop in [self.base_face.vertices]
                    + self.base_face.holes for p in loop}
+            # Only a face with a corner on the rim can be dragged: the
+            # mesh's mirror names those, the others are not asked.
             prism_cap = not any(
                 _corner_dragged(g, rim, normal)
-                for g in faces
+                for g in _faces_with_key(scene, faces, rim, holes=True)
                 if g is not self.base_face and id(g) not in walls)
         return attached, prism_cap
 
@@ -3386,8 +3447,11 @@ class PushPullTool(Tool):
     def _mesh_fingerprint(mesh):
         """Cheap canonical state: counts + the sorted vertex grid keys. Enough
         to detect 'the push dissolved itself back to the original solid'."""
-        return (len(mesh.faces), len(mesh.edges),
-                tuple(sorted(_key(v.position) for v in mesh.vertices)))
+        from core import mesh_mirror
+        keys = mesh_mirror.sorted_keys(mesh)
+        if keys is None:
+            keys = tuple(sorted(_key(v.position) for v in mesh.vertices))
+        return (len(mesh.faces), len(mesh.edges), keys)
 
     # The dihedral above which a swept seam reads as a *curve* facet (a
     # cylinder's side) rather than a real corner. cos(31.8°): a 24-side circle
@@ -3454,7 +3518,8 @@ class PushPullTool(Tool):
             # on it: run the same fixpoint plane rebuild as the extrude path
             # over every face the translation touched.
             if not _mesh_is_flat(scene.mesh):
-                fresh = {f for f in scene.mesh.faces
+                fresh = {f for f in _faces_with_key(scene, scene.mesh.faces,
+                                                    seedkeys)
                          if any(_key(v) in seedkeys for v in f.vertices)}
                 self._rebuild_planes_fixpoint(scene.mesh, fresh, seedkeys,
                                               removing=d < 0,
@@ -3521,7 +3586,7 @@ class PushPullTool(Tool):
         top_holes = [[v + normal * d for v in h] for h in base_holes]
         count = len(base)
         faces = scene.faces
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         kinds = [
             classify_push_edge(face, base[i], base[(i + 1) % count], faces,
                                memo)
@@ -3663,7 +3728,9 @@ class PushPullTool(Tool):
         seams; they are the user's and stay (#1213)."""
         cap = {_key(p) for p in self._cap_positions}
         touched = set()
-        for v in mesh.vertices:
+        from core import mesh_mirror
+        near = mesh_mirror.vertices_near_keys(mesh, cap)
+        for v in (mesh.vertices if near is None else near):
             if _key(v.position) in cap:
                 for e in v.edges:
                     touched.update(e.faces)
@@ -3744,7 +3811,9 @@ class PushPullTool(Tool):
         # of positions and a generator per face were most of this scan.
         keys: dict = {}
         hit = []
-        for f in mesh.faces:
+        from core import mesh_mirror
+        near = mesh_mirror.faces_near_keys(mesh, seedkeys)
+        for f in (mesh.faces if near is None else near):
             for v in f.loop:
                 k = keys.get(id(v))
                 if k is None:

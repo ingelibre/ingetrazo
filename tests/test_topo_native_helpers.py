@@ -379,7 +379,11 @@ def test_the_environment_turns_families_off(door, monkeypatch):
     monkeypatch.setenv("INGETRAZO_TOPO", "arrange, cycles")
     assert on() == ["arrange", "cycles"]
     monkeypatch.setenv("INGETRAZO_TOPO", "-outline")
-    assert on() == ["arrange", "cycles", "facesplit", "orient"]
+    assert on() == ["arrange", "cycles", "facesplit", "orient", "meshmirror"]
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")     # its short name
+    assert on() == ["arrange", "outline", "cycles", "facesplit", "orient"]
+    monkeypatch.setenv("INGETRAZO_TOPO", "mirror")
+    assert on() == ["meshmirror"]
     monkeypatch.setenv("INGETRAZO_TOPO", "")
     assert on() == list(topo_native.FAMILIES)
 

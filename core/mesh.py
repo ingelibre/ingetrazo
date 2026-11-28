@@ -1458,11 +1458,33 @@ class Mesh:
         onto the kept vertex; zero-length edges vanish, duplicate edges merge
         their incidence, and faces degenerated below three distinct vertices
         are dropped. Returns whether anything merged. No undo bookkeeping —
-        callers run under a snapshot, like the rest of the stitch."""
+        callers run under a snapshot, like the rest of the stitch.
+
+        Nearly every call finds nothing to weld, after reading the key of
+        every vertex twice (~0.15 s of a push inside a 10 000-face group,
+        28-11). The mesh's mirror says which vertices share a cell and
+        which have a held cell beside theirs: the others are singletons
+        the walk below (:meth:`_weld_coincident_py`) passes over."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        from core import mesh_mirror
+        scan = mesh_mirror.weld_scan(self)
+        if scan is None:
+            return self._weld_coincident_py()
+        shared, beside = scan
+        if not shared:
+            # No same-cell weld: the mesh is what the mirror read, and so
+            # are the candidates of the cross-cell pass.
+            return bool(beside) and self._weld_across_cells()
+        verts = self.vertices
+        return self._weld_coincident_py([verts[i] for i in shared])
+
+    def _weld_coincident_py(self, among=None) -> bool:
+        """The walk of :meth:`weld_coincident`. ``among``: the vertices
+        that share a cell with another, in list order — a vertex alone in
+        its cell forms a group of one, which the loop skips."""
         groups: dict = {}
-        for v in self.vertices:
+        for v in (self.vertices if among is None else among):
             groups.setdefault(_key(v.position), []).append(v)
         changed = False
         for vs in groups.values():
@@ -1553,21 +1575,20 @@ class Mesh:
         removed."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        # Two faces on one cycle have the same corners, so the same lowest
+        # and highest corner: a face alone with its pair can match no
+        # other, and its cycle is never built — every face's was, twice a
+        # push in a 9 674-face group of the Plaza (19-11). The mesh's
+        # mirror pairs them without walking a loop here; any pairing that
+        # keeps the faces with the same corners together, in list order,
+        # drops the same faces.
+        from core import mesh_mirror
+        paired = mesh_mirror.faces_same_ends(self)
+        if paired is None:
+            paired = self._faces_same_ends_py()
         seen: dict = {}
         removed = 0
-        # Two faces on one cycle have the same corners, so the same lowest
-        # and highest corner id: a face alone with its pair can match no
-        # other, and its cycle is never built — every face's was, twice a
-        # push in a 9 674-face group of the Plaza (19-11).
-        faces = list(self.faces)
-        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
-                else None for f in faces]
-        shared: dict = {}
-        for k in ends:
-            shared[k] = k in shared
-        for f, k in zip(faces, ends):
-            if not shared[k]:
-                continue
+        for f in paired:
             sig = frozenset(
                 frozenset((id(f.loop[i]), id(f.loop[(i + 1) % len(f.loop)])))
                 for i in range(len(f.loop))
@@ -1584,6 +1605,18 @@ class Mesh:
             seen[sig] = keep
             removed += 1
         return removed
+
+    def _faces_same_ends_py(self) -> list:
+        """The faces, in list order, whose outer loop has the same lowest
+        and highest corner (by ``id``) as another's — the walk
+        :meth:`dedupe_faces` does when the mirror does not answer."""
+        faces = list(self.faces)
+        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
+                else None for f in faces]
+        shared: dict = {}
+        for k in ends:
+            shared[k] = k in shared
+        return [f for f, k in zip(faces, ends) if shared[k]]
 
     def _weld_into(self, keep: Vertex, dup: Vertex) -> None:
         affected = {f for e in dup.edges for f in e.faces}
