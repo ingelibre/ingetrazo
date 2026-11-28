@@ -11,17 +11,22 @@ use numpy::{PyArray1, PyArray2, PyReadonlyArray2, PyReadonlyArray3, PyReadonlyAr
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
+mod arrange;
 mod boxes;
+mod cycles;
 mod earcut;
 mod facegeom;
+mod facesplit;
 mod facesview;
 mod gltape;
 mod hlr;
 mod instances;
 mod jsondoc;
 mod occlusion;
+mod outline;
 mod parity;
 mod pick;
+mod plane2d;
 mod preview;
 mod rays;
 mod snap;
@@ -75,6 +80,13 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<InstanceSet>()?;
     // Bloque 6d: Move's vertex drag preview
     m.add_class::<MovePreview>()?;
+    // 0.6.4: the topological kernels. One file each, one register() each:
+    // a family adds its functions in its own file, never here.
+    plane2d::register(m)?;
+    arrange::register(m)?;
+    outline::register(m)?;
+    cycles::register(m)?;
+    facesplit::register(m)?;
     Ok(())
 }
 
