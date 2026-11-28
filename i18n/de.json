@@ -4627,5 +4627,10 @@
  "Member": "Bauteil",
  "Space": "Raum",
  "ReinforcingBar": "Bewehrungsstab",
- "Türkiye delivery information": "Informationen zur Lieferung in Türkiye"
+ "Türkiye delivery information": "Informationen zur Lieferung in Türkiye",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Schnelleres Speichern, Auswählen und Zoomen in großen Modellen (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Kantenebenen bleiben beim Importieren und in Gruppen erhalten (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Der Bericht über Blattrahmen, die die falschen Ebenen zeigten.",
+ "The report of section cuts not clipping styled edges.": "Der Bericht über Schnitte, die gestylte Kanten nicht beschnitten.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Der Bericht, dass Drücken/Ziehen neue Geometrie auf die falsche Ebene legte."
 }

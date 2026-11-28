@@ -4626,5 +4626,10 @@
  "Member": "Елемент",
  "Space": "Простор",
  "ReinforcingBar": "Арматура",
- "Türkiye delivery information": "Информации за испорака за Турција"
+ "Türkiye delivery information": "Информации за испорака за Турција",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Побрзо зачувување, избирање и зумирање во големи модели (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Слоевите на рабовите се задржуваат при увоз и во групите (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Пријавата за рамки на листови што прикажуваа погрешни слоеви.",
+ "The report of section cuts not clipping styled edges.": "Пријавата за пресеци што не ги сечеа стилизираните рабови.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Пријавата дека Туркање / влечење ја ставаше новата геометрија во погрешен слој."
 }

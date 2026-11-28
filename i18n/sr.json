@@ -4626,5 +4626,10 @@
  "Member": "Штап",
  "Space": "Простор",
  "ReinforcingBar": "Арматурна шипка",
- "Türkiye delivery information": "Информације о испоруци за Турску"
+ "Türkiye delivery information": "Информације о испоруци за Турску",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Брже чување, избор и зумирање у великим моделима (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Слојеви ивица се чувају при увозу и у групама (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Пријава оквира листова цртежа који приказују погрешне слојеве.",
+ "The report of section cuts not clipping styled edges.": "Пријава пресека који не одсецају стилизоване ивице.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Пријава да Потискивање/Извлачење ставља нову геометрију у погрешан слој."
 }

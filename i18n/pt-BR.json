@@ -4633,5 +4633,10 @@
  "Member": "Elemento",
  "Space": "Espaço",
  "ReinforcingBar": "Barra de aço",
- "Türkiye delivery information": "Informações de entrega na Türkiye"
+ "Türkiye delivery information": "Informações de entrega na Türkiye",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Salvar, selecionar e dar zoom mais rápido em modelos grandes (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "As camadas das arestas são mantidas ao importar e dentro dos grupos (#1589).",
+ "The report of sheet frames showing the wrong layers.": "O relato de quadros de folha que mostravam as camadas erradas.",
+ "The report of section cuts not clipping styled edges.": "O relato de cortes de seção que não recortavam as arestas com estilo.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "O relato de que Empurrar/Puxar colocava a geometria nova na camada errada."
 }

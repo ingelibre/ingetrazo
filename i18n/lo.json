@@ -4630,5 +4630,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "ບັນທຶກ, ເລືອກ ແລະ ຊູມໄວຂຶ້ນໃນໂມເດວຂະໜາດໃຫຍ່ (#1620–#1633)",
+ "Edge layers kept across imports and groups (#1589).": "ຮັກສາຊັ້ນຂອງຂອບໄວ້ເມື່ອນຳເຂົ້າ ແລະ ພາຍໃນກຸ່ມ (#1589)",
+ "The report of sheet frames showing the wrong layers.": "ລາຍງານກອບໜ້າເຈ້ຍທີ່ສະແດງຊັ້ນຜິດ",
+ "The report of section cuts not clipping styled edges.": "ລາຍງານຮອຍຕັດທີ່ບໍ່ຕັດຂອບທີ່ມີສະໄຕລ໌",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "ລາຍງານວ່າ ດັນ/ດຶງ ວາງຮູບຊົງໃໝ່ໄວ້ໃນຊັ້ນຜິດ"
 }

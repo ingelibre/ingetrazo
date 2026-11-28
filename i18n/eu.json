@@ -4626,5 +4626,10 @@
  "Member": "Elementua",
  "Space": "Espazioa",
  "ReinforcingBar": "Armadura-barra",
- "Türkiye delivery information": "Türkiyeko entrega-informazioa"
+ "Türkiye delivery information": "Türkiyeko entrega-informazioa",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Gordetze, hautapen eta zoom azkarragoak eredu handietan (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Ertzen geruzak mantentzen dira inportatzean eta taldeen barruan (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Geruza okerrak erakusten zituzten lamina-markoen txostena.",
+ "The report of section cuts not clipping styled edges.": "Estilodun ertzak mozten ez zituzten ebakidura-mozketen txostena.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Bultzatu/Tiratu tresnak geometria berria geruza okerrean jartzen zuelako txostena."
 }

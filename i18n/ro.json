@@ -4626,5 +4626,10 @@
  "Member": "Element structural",
  "Space": "Spațiu",
  "ReinforcingBar": "Armătură",
- "Türkiye delivery information": "Informații de livrare pentru Türkiye"
+ "Türkiye delivery information": "Informații de livrare pentru Türkiye",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Salvare, selectare și mărire/micșorare mai rapide în modele mari (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Straturile muchiilor se păstrează la import și în grupuri (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Raportarea cadrelor de planșă care arătau straturile greșite.",
+ "The report of section cuts not clipping styled edges.": "Raportarea tăieturilor în secțiune care nu decupau muchiile stilizate.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Raportarea faptului că Împinge/Trage punea geometria nouă pe stratul greșit."
 }

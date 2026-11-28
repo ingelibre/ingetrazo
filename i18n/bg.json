@@ -4630,5 +4630,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "По-бързо запазване, избиране и мащабиране в големи модели (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Слоевете на ръбовете се запазват при импортиране и в групите (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Сигналът за рамки на чертожни листове, които показваха грешни слоеве.",
+ "The report of section cuts not clipping styled edges.": "Сигналът за сечения, които не изрязваха стилизираните ръбове.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Сигналът, че Бутни/Дърпай поставяше новата геометрия в грешен слой."
 }

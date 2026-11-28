@@ -347,6 +347,22 @@ CONTRIBUTORS = [
     ("jorce-arg",
      "Confirming Push/Pull deleting lines on Windows and Linux.",
      "https://github.com/jorce-arg"),
+    ("刘学森 (LeoSasion)",
+     "Faster saving, selection and zoom in large models "
+     "(#1620–#1633).",
+     "https://github.com/LeoSasion"),
+    ("Gian Martinez",
+     "Edge layers kept across imports and groups (#1589).",
+     "https://github.com/gianmartinez22-pixel"),
+    ("anarchitektur",
+     "The report of sheet frames showing the wrong layers.",
+     "https://github.com/anarchitektur"),
+    ("pkosinski1984-collab",
+     "The report of section cuts not clipping styled edges.",
+     "https://github.com/pkosinski1984-collab"),
+    ("Mark Kennedy",
+     "The report of Push/Pull putting new geometry on the wrong layer.",
+     "https://github.com/mrmonkington"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

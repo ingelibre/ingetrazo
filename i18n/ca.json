@@ -4629,5 +4629,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Desar, seleccionar i fer zoom més ràpid en models grans (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Les capes de les arestes es conserven en importar i dins dels grups (#1589).",
+ "The report of sheet frames showing the wrong layers.": "L'informe de marcs de làmina que mostraven les capes equivocades.",
+ "The report of section cuts not clipping styled edges.": "L'informe de talls de secció que no retallaven les arestes amb estil.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "L'informe que Empènyer/Estirar posava la geometria nova a la capa equivocada."
 }

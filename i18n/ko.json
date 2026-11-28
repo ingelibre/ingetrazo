@@ -4627,5 +4627,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "큰 모델에서 더 빠른 저장, 선택, 확대/축소 (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "가져오기와 그룹에서 모서리의 레이어 유지 (#1589).",
+ "The report of sheet frames showing the wrong layers.": "시트 프레임에 잘못된 레이어가 표시되는 문제 보고.",
+ "The report of section cuts not clipping styled edges.": "단면 절단이 스타일 모서리를 자르지 않는 문제 보고.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "밀기/당기기가 새 형상을 잘못된 레이어에 넣는 문제 보고."
 }

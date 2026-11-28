@@ -4663,5 +4663,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "حفظ وتحديد وتقريب أسرع في النماذج الكبيرة (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "الحفاظ على طبقات الحواف عند الاستيراد وداخل المجموعات (#1589).",
+ "The report of sheet frames showing the wrong layers.": "البلاغ عن إطارات الصفائح التي كانت تُظهر طبقات خاطئة.",
+ "The report of section cuts not clipping styled edges.": "البلاغ عن قطاعات المقاطع التي لم تكن تقص الحواف المنسّقة.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "البلاغ عن أداة الدفع/السحب التي كانت تضع الهندسة الجديدة في طبقة خاطئة."
 }

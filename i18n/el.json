@@ -4626,5 +4626,10 @@
  "Member": "Μέλος",
  "Space": "Χώρος",
  "ReinforcingBar": "Οπλισμός",
- "Türkiye delivery information": "Πληροφορίες παράδοσης Τουρκίας"
+ "Türkiye delivery information": "Πληροφορίες παράδοσης Τουρκίας",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Ταχύτερη αποθήκευση, επιλογή και μεγέθυνση σε μεγάλα μοντέλα (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Οι στρώσεις των ακμών διατηρούνται στις εισαγωγές και μέσα στις ομάδες (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Η αναφορά για πλαίσια φύλλων σχεδίου που έδειχναν λάθος στρώσεις.",
+ "The report of section cuts not clipping styled edges.": "Η αναφορά για τομές που δεν έκοβαν τις ακμές με στυλ.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Η αναφορά ότι η Ώθηση/Έλξη έβαζε τη νέα γεωμετρία σε λάθος στρώση."
 }

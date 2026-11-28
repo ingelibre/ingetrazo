@@ -6,18 +6,141 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.4] — 2026-11-29
+
+**Motor más rápido.** Las operaciones más pesadas del motor de topología pasan a Rust, con un resultado idéntico al del motor Python, y dibujar y empujar en modelos grandes va varias veces más rápido. Además llegan arrastrar componentes a la vista, componentes dinámicos, matrices vivas, nubes de puntos, selección a lazo, cuadrícula de dibujo, imagen y fondo 360°, exportación a USD e informe del modelo, cinco idiomas nuevos y más de 70 PRs de la comunidad.
+
+### Lo más importante
+
+- **Motor topológico en Rust:** una línea en una rejilla de 900 caras pasa de 5,4 s a 0,4 s y un círculo en la tapa de un modelo de 10 000 caras, de 19 s a ~1 s. El resultado es el mismo que con el motor Python.
+- **Componentes:** se arrastran a la vista desde la biblioteca, pueden llevar atributos y fórmulas (componentes dinámicos) y las matrices recuerdan cómo se hicieron (matrices vivas).
+- **Nubes de puntos** LAS, PLY y XYZ para modelar encima, **selección a lazo** y **cuadrícula de dibujo** con ajuste.
+- **Imagen 360°** de la vista, **panorama 360° como fondo**, **exportación a USD** e **informe del modelo** a CSV.
+- **Arreglos del motor:** esquinas que desaparecían al cortar un anillo, huecos que se rellenaban al dibujar figuras cerradas, prismas de polígono y copias con Ctrl sobre una pared.
+- **Idiomas nuevos:** euskera, griego, macedonio, rumano y serbio.
+
 ### Añadido
 
-- **IngeTrazo para agentes de IA:** `get_takeoff` da el metrado de los objetos BIM como JSON «inge-takeoff», con los mismos GlobalId y cantidades que la exportación IFC, y `select` acepta `global_ids`.
-- **IFC: estado del elemento (nuevo / existente / a demoler)**: una etiqueta BIM con `"status"` (`NEW`, `EXISTING`, `DEMOLISH`, `TEMPORARY`, `OTHER`, `NOTKNOWN`, `UNSET`) se exporta como `Pset_<Clase>Common.Status`, así Revit y otros visores distinguen lo existente de lo nuevo y de lo que se demuele. Un valor no válido detiene la exportación antes de escribir el archivo (#1705).
+#### Grupos y componentes
+
+- **Arrastrar componentes a la vista** desde los componentes incluidos, Mi biblioteca y «En el modelo»: la pieza sigue al puntero con sus inferencias y se coloca al soltar — gracias a @canalsecuario-blip (#1580).
+- **Componentes dinámicos:** atributos y fórmulas en un componente; al redibujarse, el hueco que corta sigue su nuevo tamaño — gracias a @canalsecuario-blip (#1617).
+- **Matrices vivas:** una matriz de grupos o componentes recuerda cómo se hizo: el número de copias y la distancia o el ángulo se cambian después en Información de la entidad — gracias a @canalsecuario-blip (#1616).
+- **Nombre de la definición** aparte del nombre de cada copia (#199) — gracias a @canalsecuario-blip (#1593).
+
+#### Herramientas de dibujo y modelado
+
+- **Nubes de puntos:** importar escaneos LAS, PLY y XYZ para modelar encima, con ajuste a sus puntos (#421) — gracias a @canalsecuario-blip (#1588).
+- **Seleccionar a lazo:** a mano alzada o esquina por esquina — gracias a @canalsecuario-blip (#1579).
+- **Cuadrícula de dibujo en el suelo** con «Ajustar a la cuadrícula», más iconos de cuadrícula e inferencias en la barra de estado (#780) — gracias a @canalsecuario-blip (#1573).
+- **Suavizar aristas por ángulo:** un deslizador en Propiedades y en Edición, con vista previa (#347) — gracias a @canalsecuario-blip (#1562).
+- **Soldar aristas:** los segmentos sueltos en fila se convierten en una curva — gracias a @canalsecuario-blip (#1605).
+- **Variables del modelo en los cálculos:** por ejemplo `=ancho/2` — gracias a @canalsecuario-blip (#1558).
+- **Escalar con un 0 tecleado** aplana la geometría suelta (#688) — gracias a @canalsecuario-blip (#1557).
+- **Terreno:** Voltear arista y Añadir detalle — gracias a @canalsecuario-blip (#1581).
+- **Información de la entidad:** editar el radio de curvas y círculos, los materiales de delante y detrás de las caras, el material de grupos y componentes, y las marcas Suave, Oculto y Bloqueado; cada cambio se puede deshacer — gracias a @pacaeiro (#1521).
+- **Capas:** tipos de línea continua propios y «Duplicar…», para la misma línea en distintos colores (#1465) — gracias a @canalsecuario-blip (#1604).
+- **Caja de sección:** Enter o Tab terminan la edición, botones «Mostrar el cuadro de la caja de sección» y «Mostrar todas las cajas de sección», y «Ajustar la caja a todo el modelo» con clic derecho — gracias a @canalsecuario-blip (#1596).
+
+#### Vista, cámara y presentación
+
+- **Exportar una imagen 360°:** toda la vista alrededor de la cámara, de 2K a 8K — gracias a @canalsecuario-blip (#1564).
+- **Panorama 360° como fondo de la vista** (JPG, PNG o HDR), con giro y exposición; la niebla pasa a Estilos — gracias a @canalsecuario-blip (#1568).
+- **Sombras suaves del sol** también en el desplegable de Sombras (#1587) — gracias a @canalsecuario-blip (#1594).
+- **Estilos como pestaña lateral** — gracias a @canalsecuario-blip (#1652).
+- **Iconos:** más nítidos en 4K, color de línea a elegir y tamaño con clic derecho — gracias a @canalsecuario-blip (#1591).
+
+#### Importar, exportar e informes
+
+- **Exportar a USD** (`.usdz` / `.usda`) con grupos, componentes y materiales — gracias a @canalsecuario-blip (#1614).
+- **Informe del modelo:** áreas, volúmenes y conteos por capa, material y componente, exportable a CSV — gracias a @canalsecuario-blip (#1615).
+- **Importar `.skp`:** conserva las carpetas de etiquetas, sus colores y la opacidad del color — gracias a @APBureauEtude (#1660, #1666); los objetos ocultos llegan ocultos y cada escena oculta los suyos (#1329) — gracias a @ultracat (#1619); y las aristas conservan su capa al importar y dentro de los grupos — gracias a @gianmartinez22-pixel (#1589).
+
+#### BIM e IFC
+
+- **IFC: una planta por cada planta que nombran las etiquetas** — gracias a @Urkoh00 (#1585).
+- **IFC: estado del elemento (nuevo / existente / a demoler)**: una etiqueta BIM con `"status"` (`NEW`, `EXISTING`, `DEMOLISH`, `TEMPORARY`, `OTHER`, `NOTKNOWN`, `UNSET`) se exporta como `Pset_<Clase>Common.Status`, así Revit y otros visores distinguen lo existente de lo nuevo y de lo que se demuele. Un valor no válido detiene la exportación antes de escribir el archivo (#1705) — gracias a @BastelBaus (#1706).
+- **Panel BIM:** las clases IFC se muestran con su nombre traducido («IfcWall (Wand)») (#1578) — gracias a @tony1233200 (#1601).
+
+#### IA y automatización
+
+- **IngeTrazo para agentes de IA:** `get_takeoff` da el metrado de los objetos BIM como JSON «inge-takeoff», con los mismos GlobalId y cantidades que la exportación IFC, y `select` acepta `global_ids` (#1582).
+- **Deshacer lo que un script cambió en láminas, escenas y capas** — gracias a @BastelBaus (#1543).
+- **MCP:** saludo y recetario en inglés, y `--no_mcp_python` para servir sin `run_python` (#1683); la entrada y la salida son UTF-8 en todas las plataformas (#1542); y `INGETRAZO_AI_TIMEOUT` fija el tiempo de espera de las llamadas lentas (#1584, #1586) — gracias a @BastelBaus.
+
+#### Idiomas
+
+- **Euskera, griego, macedonio, rumano y serbio** — gracias a @davidsmavrov-debug (#1526, #1534).
+- **Coreano revisado:** las 1 343 cadenas añadidas desde la primera traducción — gracias a @ultracat (#1672).
 
 ### Rendimiento
 
-- **Abrir un `.igz` antiguo grande (sin espacio de nombres IFC) ya no calcula el SHA-256 de todo el archivo:** por encima de 64 MB, la identidad se deriva del directorio central del ZIP. Los archivos más pequeños y los de JSON plano conservan la misma identidad que en la 0.6.3, así que sus GlobalId no cambian — @h-skycloud.
+- **Las operaciones más pesadas del motor de topología pasan a Rust:** el arreglo plano, la unión de contornos al reconstruir un plano, la división de contornos y la orientación de los sólidos (qué cara mira hacia fuera). El resultado es idéntico al del motor Python: se comprobó en miles de secuencias de dibujo al azar.
+- **La malla se lee en Rust en los recorridos más pesados:** soldadura, búsquedas de aristas y caras, límites del empuje y planificación de líneas. Varios recorridos que repasaban la malla entera ahora miran solo lo cercano.
+- **Deshacer copia menos:** una línea o un empuje hacen dos copias de la malla en vez de tres o cuatro.
+- Tiempos con el motor Rust en Linux, de la 0.6.3.3 a la 0.6.4:
+  - una línea en una rejilla de 900 caras: de 5,4 s a 0,4 s;
+  - un círculo en la tapa de un modelo de 10 000 caras: de 19 s a ~1 s;
+  - un círculo en una placa con 400 huecos: de 6 s a 0,3 s;
+  - empujar una tapa en 10 000 caras: de 0,8 s a ~0,4 s;
+  - empujar en un grupo de 50 000 caras: de 4,4 s a ~2 s;
+  - empujar en un terreno de triángulos de 25 800 caras: de ~6 s a ~1,5 s.
+- **Guardar `.igz`, seleccionar con caja en modelos con muchas instancias, siluetas, líneas ocultas, zoom con la rueda y Mover** hacen menos trabajo repetido — gracias a @LeoSasion (#1620, #1621, #1625–#1633).
+- **Abrir un `.igz` antiguo grande (sin espacio de nombres IFC) ya no calcula el SHA-256 de todo el archivo:** por encima de 64 MB, la identidad se deriva del directorio central del ZIP. Los archivos más pequeños y los de JSON plano conservan la misma identidad que en la 0.6.3, así que sus GlobalId no cambian — gracias a @h-skycloud (#1566).
+- **El navegador de un modelo con miles de filas se construye más rápido:** el icono de aislar se dibuja una vez y no se busca por cada fila — gracias a @ultracat (#1712).
 
 ### Corregido
 
-- **Windows:** los ejemplos `.igz` de JSON plano ya no se descargan con fin de línea CRLF (`.gitattributes`), que cambiaba sus bytes y hacía fallar `test_example_resave_is_unchanged` — @h-skycloud.
+#### Motor
+
+- **Al cortar dos veces un anillo de equidistancia, la esquina ya no desaparece** (#1723) — gracias a @pacaeiro.
+- **Los círculos, polígonos y arcos dibujados sobre una cara con huecos ya no los rellenan** (#1702) — gracias a @Starrigger.
+- **Los prismas de polígono quedan con aristas duras al empujar** (#1547).
+- **Una copia con Ctrl en Empujar/Tirar que cae justo sobre una pared** ya no se rechaza: las dos caras se funden (#955).
+- **«A través del punto»** cede a la intersección con la arista que hay bajo el cursor.
+- **Al pegar un sólido encima del original,** la selección incluye sus tapas.
+- **La vista previa de un empuje de varias caras muestra el resultado real** (#1638, #1571) — gracias a @tony1233200 por el arreglo (#1655) y a @tomlai-git y @bolotov por el reporte.
+- **Lo que se empuja va a la capa activa** y no a la Capa 0 (#1675) — gracias a @mrmonkington por el aviso y a @tony1233200 por el arreglo (#1686).
+
+#### Herramientas
+
+- **Mover:** la distancia tecleada sobre un eje bloqueado funciona aunque no hayas movido el cursor, un temblor del ratón ya no decide el sentido y las asas de giro ya no tapan las caras pequeñas.
+- **Un grupo nuevo tiene su propio origen** en su esquina más baja (#1693), también un grupo de grupos — gracias a @tony1233200 (#1696).
+- **Entrar directamente a un grupo anidado mantiene su posición** (#1642) — gracias a @tony1233200 (#1654).
+- **Se puede imantar también a los grupos de una capa bloqueada** — gracias a @tony1233200 (#1516).
+- **Cinta métrica:** respeta el modo Ctrl tras el primer clic (#1682) — gracias a @tony1233200 (#1688).
+- **Cotas:** se seleccionan con un clic en el texto del valor (#1039) — gracias a @ultracat (#1640).
+- **Imágenes:** un PNG de alta resolución importado se ve (#1678), y un grupo que solo tiene una imagen se puede editar y redimensionar con la cinta (#1676) — gracias a @APBureauEtude (#1679, #1677).
+
+#### Vista y láminas
+
+- **El suelo de la vista llega hasta el horizonte,** sin franja blanca bajo el cielo — gracias a @APBureauEtude (#1681).
+- **Cortes de sección:** las aristas con estilo respetan el corte (#1602) — gracias a @pkosinski1984-collab por el reporte y a @canalsecuario-blip (#1634); quitar la caja de sección ya no deja el modelo cortado (#1552) — gracias a @canalsecuario-blip (#1596); y los cortes que la herramienta vuelve a encender se guardan en el estilo.
+- **Las aristas con indicación de profundidad ya no se afinan por una arista que queda fuera de la pantalla** (#1656) — gracias a @tony1233200 (#1670).
+- **Láminas:** cada marco muestra las capas de su propia escena (#1520, #1592) y su estilo ya no se queda en la vista del modelo — gracias a @BastelBaus por el arreglo y a @anarchitektur por el reporte.
+- **Información de la entidad** vuelve a tener una altura estable: los paneles de debajo no suben y bajan con cada clic.
+- **Propiedades ya no aparece sola arriba de la bandeja lateral tras reiniciar** — gracias a @canalsecuario-blip (#1560).
+- **Un shader que falla se informa una vez y se deja fuera;** ya no detiene el dibujo de la vista.
+
+#### Archivos
+
+- **Abrir un `.igz` grande con barra de progreso ya no deja una malla diferida sin caras** (#1533) — gracias a @tony1233200 (#1551).
+- **Exportar `.skp`:** un nombre o una nota de más de 255 caracteres se recorta en vez de hacer fallar la exportación.
+- **Sol:** unas coordenadas de sitio imposibles ya no hacen fallar los paneles.
+- **El gestor de extensiones** ya no carga el catálogo dos veces al abrirse — gracias a @ultracat (#1709).
+
+#### Plataformas
+
+- **macOS:** Finder y Vista rápida muestran la miniatura del `.igz` (#1380), el pellizco en el trackpad hace zoom hacia el puntero (#248) y ya no queda un hueco en blanco tras la tira de láminas — gracias a @ultracat (#1649, #1618, #1622).
+- **Windows:** los ejemplos `.igz` de JSON plano ya no se descargan con fin de línea CRLF (`.gitattributes`), que cambiaba sus bytes y hacía fallar `test_example_resave_is_unchanged` — gracias a @h-skycloud (#1566).
+
+### Probado antes de publicar
+
+- Suite completa en Linux con los dos motores (Rust y Python): [[PENDIENTE: número de pruebas y resultado de la suite completa]].
+- Fuzzer de secuencias, motor Python contra motor Rust, también deshaciendo y rehaciendo: [[PENDIENTE: número de semillas y divergencias]].
+- Rendimiento, memoria y fugas contra la 0.6.3.3 (`release_check`): [[PENDIENTE: resultado de release_check y archivo benchmarks/results/0.6.4.json]].
+- Extensiones del catálogo, cada una en su propio perfil, con los dos motores: [[PENDIENTE: número de extensiones y resultado frente a la 0.6.3.3]].
+- Ronda en Windows con los dos motores, por la interfaz real y comparada con un modelador de referencia: [[PENDIENTE: resultado de la ronda final de Windows y GPU usada]].
 
 ## [0.6.3.3] — 2026-11-26
 

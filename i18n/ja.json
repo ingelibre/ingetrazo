@@ -4627,5 +4627,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "大きなモデルでの保存・選択・ズームの高速化 (#1620–#1633)。",
+ "Edge layers kept across imports and groups (#1589).": "読み込み時とグループ内でエッジのレイヤーを保持 (#1589)。",
+ "The report of sheet frames showing the wrong layers.": "シートの枠に誤ったレイヤーが表示される問題の報告。",
+ "The report of section cuts not clipping styled edges.": "断面でスタイル付きエッジが切り取られない問題の報告。",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "プッシュ/プルが新しいジオメトリを誤ったレイヤーに置く問題の報告。"
 }

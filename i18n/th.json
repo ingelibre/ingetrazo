@@ -4630,5 +4630,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "บันทึก เลือก และย่อ-ขยายเร็วขึ้นในโมเดลขนาดใหญ่ (#1620–#1633)",
+ "Edge layers kept across imports and groups (#1589).": "คงเลเยอร์ของขอบไว้เมื่อนำเข้าและภายในกลุ่ม (#1589)",
+ "The report of sheet frames showing the wrong layers.": "รายงานกรอบแผ่นแบบที่แสดงเลเยอร์ผิด",
+ "The report of section cuts not clipping styled edges.": "รายงานรอยตัดที่ไม่ตัดขอบที่มีสไตล์",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "รายงานว่าดัน/ดึงวางรูปทรงใหม่ไว้ในเลเยอร์ผิด"
 }

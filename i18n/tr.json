@@ -4626,5 +4626,10 @@
  "Member": "Eleman",
  "Space": "Mekân",
  "ReinforcingBar": "Donatı çeliği",
- "Türkiye delivery information": "Türkiye teslim bilgileri"
+ "Türkiye delivery information": "Türkiye teslim bilgileri",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Büyük modellerde daha hızlı kaydetme, seçim ve yakınlaştırma (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Kenar katmanları içe aktarmada ve gruplarda korunur (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Yanlış katmanları gösteren pafta çerçeveleri bildirimi.",
+ "The report of section cuts not clipping styled edges.": "Stilli kenarları kırpmayan kesitler bildirimi.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "İt/Çek aracının yeni geometriyi yanlış katmana koyduğu bildirimi."
 }

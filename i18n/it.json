@@ -4627,5 +4627,10 @@
  "Member": "Elemento",
  "Space": "Spazio",
  "ReinforcingBar": "Barra d'armatura",
- "Türkiye delivery information": "Informazioni sulla consegna in Türkiye"
+ "Türkiye delivery information": "Informazioni sulla consegna in Türkiye",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Salvataggio, selezione e zoom più veloci nei modelli grandi (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "I livelli degli spigoli si conservano nell'importazione e nei gruppi (#1589).",
+ "The report of sheet frames showing the wrong layers.": "La segnalazione di riquadri di tavola che mostravano i livelli sbagliati.",
+ "The report of section cuts not clipping styled edges.": "La segnalazione di sezioni di taglio che non ritagliavano gli spigoli con stile.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "La segnalazione che Spingi/Tira metteva la nuova geometria sul livello sbagliato."
 }

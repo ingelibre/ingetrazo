@@ -4630,5 +4630,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Penyimpanan, pemilihan, dan zoom lebih cepat pada model besar (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Layer tepi dipertahankan saat impor dan di dalam grup (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Laporan bingkai lembar yang menampilkan layer yang salah.",
+ "The report of section cuts not clipping styled edges.": "Laporan potongan yang tidak memotong tepi bergaya.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Laporan bahwa Dorong/Tarik menaruh geometri baru di layer yang salah."
 }

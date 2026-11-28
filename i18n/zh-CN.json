@@ -4627,5 +4627,10 @@
  "Member": "构件",
  "Space": "空间",
  "ReinforcingBar": "钢筋",
- "Türkiye delivery information": "土耳其交付信息"
+ "Türkiye delivery information": "土耳其交付信息",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "大型模型中更快的保存、选择和缩放 (#1620–#1633)。",
+ "Edge layers kept across imports and groups (#1589).": "导入时和群组内保留边线的图层 (#1589)。",
+ "The report of sheet frames showing the wrong layers.": "图纸视框显示错误图层的报告。",
+ "The report of section cuts not clipping styled edges.": "剖面切口未裁剪带样式边线的报告。",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "推/拉将新几何体放到错误图层的报告。"
 }

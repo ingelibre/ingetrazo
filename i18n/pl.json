@@ -4635,5 +4635,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Szybsze zapisywanie, zaznaczanie i powiększanie w dużych modelach (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Warstwy krawędzi zachowane przy imporcie i w grupach (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Zgłoszenie ramek arkuszy pokazujących niewłaściwe warstwy.",
+ "The report of section cuts not clipping styled edges.": "Zgłoszenie przekrojów, które nie przycinały stylizowanych krawędzi.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Zgłoszenie, że Wypchnij/Wciągnij umieszczało nową geometrię na niewłaściwej warstwie."
 }

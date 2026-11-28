@@ -4654,5 +4654,10 @@
  "Member": "Member",
  "Space": "Space",
  "ReinforcingBar": "ReinforcingBar",
- "Türkiye delivery information": "Türkiye delivery information"
+ "Türkiye delivery information": "Türkiye delivery information",
+ "Faster saving, selection and zoom in large models (#1620–#1633).": "Lưu, chọn và phóng nhanh hơn trong các mô hình lớn (#1620–#1633).",
+ "Edge layers kept across imports and groups (#1589).": "Giữ lớp của các cạnh khi nhập và bên trong các nhóm (#1589).",
+ "The report of sheet frames showing the wrong layers.": "Báo cáo khung trang bản vẽ hiển thị sai lớp.",
+ "The report of section cuts not clipping styled edges.": "Báo cáo mặt cắt không cắt các cạnh có kiểu.",
+ "The report of Push/Pull putting new geometry on the wrong layer.": "Báo cáo Đẩy/Kéo đặt hình học mới vào sai lớp."
 }
