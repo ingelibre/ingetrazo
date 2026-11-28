@@ -180,6 +180,77 @@ def test_the_panorama_sky_matches_the_level_view_straight_ahead():
         assert np.allclose(far_down, gnd)
 
 
+def test_the_ground_keeps_its_own_tone_on_the_horizon():
+    """The ground's last row ends ON the horizon, where the slope is 0 give
+    or take a rounding error. It must take the ground's tone there whatever
+    the sign of that error: with the sky's, some faces of the picture got a
+    white band under the horizon and their neighbours did not."""
+    from views.viewport import Viewport
+    sky, hor, gnd = (0.4, 0.6, 0.9), (0.95, 0.95, 0.9), (0.5, 0.45, 0.4)
+    for horizon in (hor, None):
+        level = Viewport._sky_gradient(sky, horizon, gnd, 0.0)
+        at = lambda s, **k: Viewport._sky_color_at_slope(  # noqa: E731
+            sky, horizon, gnd, s, **k)
+        assert np.allclose(at(0.0, below=True), level[2])
+        assert np.allclose(at(0.0, below=True), at(-1e-9), atol=1e-6)
+        assert np.allclose(at(-0.0, below=True), at(-1e-9), atol=1e-6)
+        assert np.allclose(at(0.0), level[0])              # the sky's row
+        assert not np.allclose(at(0.0, below=True), at(0.0))
+
+
+def test_a_face_paints_the_ground_under_the_horizon_in_the_ground_tone():
+    """The face's own drawing: every vertex of a row under the horizon gets
+    a ground tone, also those on the horizon whose slope rounds to +0."""
+    from array import array
+    from PySide6.QtGui import QMatrix4x4
+    from views.viewport import Viewport
+    from core.style import Style
+
+    asked = []
+
+    class _Gl:
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    class _Bound:
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    class _Face:
+        _PANORAMA_SKY_CELLS = 4
+        _sky_grid_rows = staticmethod(Viewport._sky_grid_rows)
+        _sky_gradient = staticmethod(Viewport._sky_gradient)
+        _gl = _Gl()
+        _program = _sky_grad_vao = _sky_grad_vbo = _sky_vao = _sky_vbo = _Bound()
+        _loc_mvp = _loc_use_vcolor = 0
+
+        def _set_color(self, *a):
+            pass
+
+        @staticmethod
+        def _sky_color_at_slope(sky, horizon, ground, slope, fog=0.0,
+                                below=False):
+            asked.append((slope, below))
+            return Viewport._sky_color_at_slope(sky, horizon, ground, slope,
+                                                fog, below)
+
+    proj = QMatrix4x4()
+    proj.perspective(90.0, 1.0, 0.1, 1000.0)
+    view = QMatrix4x4()
+    view.lookAt(QVector3D(2.4, -2.9, 3.2), QVector3D(1.9, -3.766, 3.2),
+                QVector3D(0, 0, 1))
+    style = Style()
+    style.sky, style.ground = True, None
+    Viewport._draw_sky_by_direction(
+        _Face(), proj * view, 0.0, style, (0.4, 0.6, 0.9), None,
+        (0.5, 0.45, 0.4), 0.0)
+    on_horizon = [below for s, below in asked if abs(s) < 1e-6]
+    assert True in on_horizon                    # the ground's top row
+    assert False in on_horizon                   # the sky's bottom row
+    assert all(s <= 0.0 for s, below in asked if below)
+    assert all(s >= 0.0 for s, below in asked if not below)
+
+
 def test_the_sky_grid_has_a_row_on_the_horizon():
     from views.viewport import Viewport
     rows = Viewport._sky_grid_rows(0.123, 8)

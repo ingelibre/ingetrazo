@@ -557,14 +557,18 @@ class GeoMixin:
 
     @staticmethod
     def _sky_color_at_slope(sky_rgb, horizon_rgb, ground_rgb, slope,
-                            fog_strength=0.0):
+                            fog_strength=0.0, below=False):
         """The backdrop's colour in a direction rising ``slope`` (the tangent
         of its elevation: 0 on the horizon, negative below it), as a level
         view shows it straight ahead, where that direction lands at
         ``y = slope`` in NDC with a 90° field. A 360° panorama paints its sky
         with this, so the tone depends only on the elevation and its six
-        faces meet without a join."""
-        if slope >= 0.0:
+        faces meet without a join. On the horizon itself (``slope`` 0) the
+        tone is the sky's, or the ground's with ``below``: the ground's last
+        row ends there, and whether a face got the sky's tone for it used to
+        hang on the sign of a rounding error — a white band under the
+        horizon on some faces of the picture and not on others."""
+        if slope > 0.0 or (slope == 0.0 and not below):
             # sky_at(1.0) with the horizon at 1 - slope is sky_at(slope)
             # with it at 0.
             return Viewport._sky_gradient(sky_rgb, horizon_rgb, ground_rgb,
@@ -622,7 +626,8 @@ class GeoMixin:
                 s = slope(x, y)
                 s = max(s, 0.0) if above else min(s, 0.0)
                 return self._sky_color_at_slope(sky_rgb, horizon_rgb,
-                                                ground_rgb, s, fog_strength)
+                                                ground_rgb, s, fog_strength,
+                                                below=not above)
 
             bottom = [tone(x, y0) for x in xs]
             top = [tone(x, y1) for x in xs]
