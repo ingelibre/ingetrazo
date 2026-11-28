@@ -362,6 +362,46 @@ def test_a_multi_face_push_undoes_and_redoes_exactly():
     assert hist.redo() and _fp(scene) == after
 
 
+def test_a_face_refused_in_a_multi_push_keeps_the_faces_before_it(
+        monkeypatch):
+    """Each face's guard restores the model as THAT face found it — not
+    the command's undo state, which would take the first face's push
+    away with the second's refusal."""
+    scene, hist = _cube_scene()
+    hist.execute(build_add_edges(scene, [(V(2, 0, 3), V(2, 4, 3))]))
+    tops = [f for f in scene.faces
+            if all(abs(p.z() - 3.0) < 1e-6 for p in f.vertices)]
+    real = PushPullTool._mutate_inner
+    runs = []
+
+    def second_cracks(self, sc, preview=False):
+        real(self, sc, preview)
+        runs.append(1)
+        if len(runs) == 2:
+            mesh = self._target_scene(sc).mesh
+            mesh.remove_face(mesh.faces[0])
+
+    monkeypatch.setattr(PushPullTool, "_mutate_inner", second_cracks)
+    tool = PushPullTool()
+    face = tops[0]
+    tool.base_face = face
+    tool._extra_faces = [tops[1]]
+    tool.extrusion = 1.0
+    tool.dragging = True
+    tool._anchor = face.centroid()
+    tool._normal = face.normal()
+    tool._attached, tool._prism_cap = tool._classify_base(scene)
+    tool._cap_positions = tool._cap_loop_positions(face)
+    vp = _StubViewport(scene)
+    vp.history = hist
+    tool._commit(vp)
+    assert len(runs) >= 2
+    zs = sorted({round(v.position.z(), 6) for v in scene.mesh.vertices})
+    assert zs == [0.0, 3.0, 4.0]            # the first half went up, alone
+    from core.orient import is_closed
+    assert is_closed(scene.mesh)
+
+
 # ---- the copy itself ---------------------------------------------------------
 
 _KEYS = ["vertices", "edges", "faces", "registry", "vpos", "vedges", "efaces",
