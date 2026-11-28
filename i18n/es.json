@@ -4699,5 +4699,6 @@
  "Guide Line": "Línea guía",
  "Guide": "Guía",
  "Text Label": "Etiqueta de texto",
- "1 IFC element exported to {path}": "1 elemento IFC exportado a {path}"
+ "1 IFC element exported to {path}": "1 elemento IFC exportado a {path}",
+ "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "Ese punto está sobre el eje de rotación: elige uno fuera de él o cambia el eje con las flechas"
 }

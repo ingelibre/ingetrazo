@@ -262,8 +262,21 @@ class RotateTool(ProtractorBase):
             self._axis_drag_armed = True   # a DRAG from here sets the axis
             return
         if self.ref_point is None:
-            if (ctx.world - self.start_point).length() < 1e-6:
+            arm = ctx.world - self.start_point
+            if arm.length() < 1e-6:
                 return
+            axis = QVector3D(self._axis())
+            if axis.length() > 1e-9:
+                axis.normalize()
+                flat = arm - axis * QVector3D.dotProduct(arm, axis)
+                if flat.length() < 1e-6 * max(1.0, arm.length()):
+                    # A reference along the axis gives no angle to turn
+                    # through: every later click was silently ignored
+                    # (#1725).
+                    viewport.flash_status(tr(
+                        "That point lies on the rotation axis: pick one "
+                        "off it, or change the axis with the arrow keys"))
+                    return
             self.ref_point = ctx.world
             return
         self._note_snap(ctx)
