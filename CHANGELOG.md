@@ -141,7 +141,7 @@ follow [SemVer](https://semver.org).
 - Fuzzer de secuencias, motor Python contra motor Rust, también deshaciendo y rehaciendo: 2 000 secuencias de dibujo al azar, sin ninguna diferencia entre los dos motores.
 - Rendimiento, memoria y fugas contra la 0.6.3.3 (`release_check`): sin regresiones en la vista y sin fugas de memoria (`benchmarks/results/0.6.4.json`).
 - Extensiones del catálogo, cada una en su propio perfil, con los dos motores: las 141 extensiones del catálogo dan con los dos motores el mismo resultado que con la 0.6.3.3.
-- Ronda en Windows con los dos motores, por la interfaz real y comparada con un modelador de referencia: [[PENDIENTE: resultado de la ronda final de Windows y GPU usada]].
+- Ronda en Windows con los dos motores, por la interfaz real y comparada con un modelador de referencia: ronda amplia y ronda final sobre el build de la release, con la gráfica integrada Radeon 780M: dibujo, Empujar, rotar, láminas, impresión a PDF, DWG, IFC y guardar y reabrir, sin cierres; los arreglos del motor, iguales o más limpios que en la referencia.
 
 ## [0.6.3.3] — 2026-11-26
 
