@@ -671,6 +671,104 @@ def test_collapse_collinear_asks_fewer_and_collapses_the_same(turn_hashes,
     assert calls[0] <= calls[1]
 
 
+def _drawing_script(seed):
+    """Lines and rectangles drawn on and across touching boxes and a
+    plate, each through the planner and the history, undo in between."""
+    from core.edits import build_add_edge, build_add_edges
+    from core.history import History
+    from core.scene import Scene
+    rng = random.Random(seed)
+    scene = Scene()
+    mesh = _plate(_boxes(scene.mesh, 8, random.Random(seed + 50), step=1.0))
+    history = History(scene)
+    out = []
+    for k in range(14):
+        f = rng.choice([g for g in mesh.faces if len(g.loop) >= 3])
+        ps = f.vertices
+        a, b = ps[0], ps[1]
+        c = ps[rng.randrange(2, len(ps))]
+        mid = lambda p, q, t: p + (q - p) * t
+        kind = k % 4
+        if kind == 0:       # a chord across the face
+            cmd = build_add_edge(scene, mid(ps[0], ps[1], 0.5),
+                                 mid(ps[-1], ps[-2], 0.5))
+        elif kind == 1:     # a rectangle strictly inside the face
+            o = mid(mid(a, b, 0.3), c, 0.3)
+            du, dv = (b - a) * 0.2, (c - b) * 0.2
+            q = [o, o + du, o + du + dv, o + dv]
+            cmd = build_add_edges(scene, [(q[i], q[(i + 1) % 4])
+                                          for i in range(4)])
+        elif kind == 2:     # over an edge that is there, and past it
+            cmd = build_add_edge(scene, a, mid(a, b, 1.5))
+        else:               # loose, crossing whatever is on the way
+            cmd = build_add_edge(
+                scene, V(rng.uniform(-1, 9), rng.uniform(-1, 9), 1.0),
+                V(rng.uniform(-1, 9), rng.uniform(-1, 9), 1.0))
+        history.execute(cmd)
+        out.append(_signature_plain(mesh))
+        if k % 5 == 4:
+            history.undo()
+            out.append(_signature_plain(mesh))
+            history.redo()
+            out.append(_signature_plain(mesh))
+    return out
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_drawing_with_the_mirror_is_drawing_without(mirror, monkeypatch,
+                                                    turn_hashes, seed):
+    """The planner's boxes and its edge search answered from the hits, the
+    mother of a new face, the faces inside it and a command's face found
+    by its loop: the same model, list order included, and the check mode
+    (which runs each walk beside its shortcut) has nothing to say."""
+    turn_hashes()
+    with_mirror = _drawing_script(seed)
+    asked = {name for (fam, name), row in topo_native.stats.items()
+             if fam == "meshmirror" and row[0]}
+    assert {"meshmirror_box_rows", "meshmirror_faces_holding",
+            "meshmirror_faces_on_plane", "meshmirror_faces_near"} <= asked
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")
+    turn_hashes()
+    assert _drawing_script(seed) == with_mirror
+
+
+def test_the_followed_edge_list_answers_like_the_walk(mirror):
+    from core.edits import _Nearby, _PlanEdges
+    from core.geometry import Edge
+    rng = random.Random(4)
+    mesh = _boxes(Mesh(), 12, random.Random(2), step=1.0)
+    edges = _PlanEdges(mesh.edges)
+    near = _Nearby(edges, list(mesh.faces), mesh)
+    assert near._followed is edges and near._check
+    near._check = False             # compared here, by hand
+    for step in range(120):
+        what = rng.random()
+        if what < 0.3 and len(edges):
+            edges.remove(rng.choice(edges))
+        elif what < 0.6:
+            p = V(rng.uniform(0, 12), rng.uniform(0, 3), rng.uniform(0, 1))
+            edges.append(Edge(p, p + V(rng.uniform(0, 2), 0.5, 0)))
+        elif what < 0.7:
+            edges.append(rng.choice(near._items[:near._n_edges]))
+        a = V(rng.uniform(0, 12), rng.uniform(0, 3), rng.uniform(0, 1))
+        b = a + V(rng.uniform(-3, 3), rng.uniform(-1, 1), 0)
+        got = near.edges(edges, a, b)
+        assert edges._added is not None
+        w = near._window((a, b))
+        arr = near._arr
+        mask = ((arr[:, 3] >= w[0]) & (arr[:, 0] <= w[3])
+                & (arr[:, 4] >= w[1]) & (arr[:, 1] <= w[4])
+                & (arr[:, 5] >= w[2]) & (arr[:, 2] <= w[5]))
+        want = near._pick_py(edges, mask, w)
+        assert list(map(id, got)) == list(map(id, want))
+    # An edge it never had: the list stops being followed, and still answers.
+    stray = Edge(V(0, 0), V(1, 0))
+    list.append(edges, stray)
+    edges.remove(stray)
+    assert edges._added is None
+    assert near.edges(edges, V(0, 0), V(5, 5)) is not None
+
+
 # ---- The switches ------------------------------------------------------------
 
 def test_the_switches(mirror, monkeypatch):

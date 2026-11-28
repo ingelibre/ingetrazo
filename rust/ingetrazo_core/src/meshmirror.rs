@@ -1172,15 +1172,18 @@ fn meshmirror_faces_holding(
 
 /// The faces (ascending) with every outer corner within `tol` of the
 /// plane `n · p = d`, as `abs(nx*x + ny*y + nz*z - d) > tol` reads "off"
-/// — the same float64 arithmetic; a face with no corner is on it.
+/// — the same float64 arithmetic; a face with no corner is on it. With
+/// `within = (lo, hi)`, only those with every corner inside that box too.
 /// `None`: abstain.
 #[pyfunction]
+#[pyo3(signature = (mm, lists, n, d, tol, within=None))]
 fn meshmirror_faces_on_plane(
     mut mm: PyRefMut<'_, MeshMirror>,
     lists: Lists<'_>,
     n: (f64, f64, f64),
     d: f64,
     tol: f64,
+    within: Option<((f64, f64, f64), (f64, f64, f64))>,
 ) -> PyResult<Option<Vec<u32>>> {
     if !mm.sync(&state_of(&lists))? {
         return Ok(None);
@@ -1192,11 +1195,19 @@ fn meshmirror_faces_on_plane(
     let Some(n) = vec3(n) else {
         return Ok(None);
     };
+    let within = match within {
+        None => None,
+        Some((lo, hi)) => match (vec3(lo), vec3(hi)) {
+            (Some(lo), Some(hi)) => Some((lo, hi)),
+            _ => return Ok(None),
+        },
+    };
     let mut out = Vec::new();
     for f in 0..mm.nfaces() {
         let on = mm.outer(f).iter().all(|&c| {
             let q = &mm.vpos[c as usize];
             !((n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - d).abs() > tol)
+                && within.is_none_or(|(lo, hi)| (0..3).all(|k| q[k] >= lo[k] && q[k] <= hi[k]))
         });
         if on {
             out.push(f as u32);

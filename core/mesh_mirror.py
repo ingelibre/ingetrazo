@@ -419,17 +419,21 @@ def faces_holding(mesh, point, pad):
     return out
 
 
-def faces_on_plane(mesh, n, d, tol):
+def faces_on_plane(mesh, n, d, tol, within=None):
     """The faces of ``mesh``, in list order, with no outer corner further
     than ``tol`` from the plane ``n · p = d`` (``abs(nx*x + ny*y + nz*z -
-    d) > tol`` is "off"). ``None``: ask every face."""
+    d) > tol`` is "off") — and, with ``within = (lo, hi)``, no corner out
+    of that box. ``None``: ask every face."""
     try:
         args = (tuple(map(float, n)), float(d), float(tol))
+        if within is not None:
+            args += ((tuple(map(float, within[0])),
+                      tuple(map(float, within[1]))),)
     except (TypeError, ValueError):
         return None
     out = _pick(mesh, _call("meshmirror_faces_on_plane", mesh, True, False,
                             *args))
-    if out is not None and _check_on():
+    if out is not None and within is None and _check_on():
         nx, ny, nz = args[0]
         _answer("faces on plane", out == [
             f for f in mesh.faces

@@ -82,12 +82,28 @@ def _find_face_by_loop(mesh, loop_positions) -> Optional[Face]:
     """The mesh face whose outer loop matches ``loop_positions`` (by key), or
     ``None``. Used to resolve a command's target face against the live mesh."""
     target = frozenset(_key(p) for p in loop_positions)
+    # A match has its corners in ``target``: the mesh's mirror names the
+    # faces with a corner there, and only those are asked, in the same
+    # order.
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, target, False)
+    if near is None:
+        return _find_face_by_loop_py(mesh.faces, target)
+    found = _find_face_by_loop_py(near, target)
+    if mesh_mirror.checking():
+        mesh_mirror.same("face by loop", found,
+                         _find_face_by_loop_py(mesh.faces, target))
+    return found
+
+
+def _find_face_by_loop_py(faces, target) -> Optional[Face]:
+    """The first of ``faces`` whose outer loop's keys are ``target``."""
     # A match has every corner in ``target`` — its first one too, and at
     # least as many corners as ``target`` has keys: one key per face first,
     # not all of them (~0.1 s a call inside a 9 674-face group, 18-11).
     # Same faces asked in the same order: the same answer.
     n = len(target)
-    for f in mesh.faces:
+    for f in faces:
         loop = f.loop
         if len(loop) < n or not loop or _key(loop[0].position) not in target:
             continue
@@ -972,7 +988,8 @@ class AddFaceCommand(Command):
 
         # Direction A: the new face falls inside an existing mother → the mother
         # gains the new loop as a hole.
-        mother = find_containing_face(m.faces, self.face.vertices, exclude=self.face)
+        mother = find_containing_face(m.faces, self.face.vertices,
+                                      exclude=self.face, mesh=m)
         if mother is not None:
             grown = hole_merged_with_loop(mother, self.face.vertices)
             if grown is not None:
@@ -996,10 +1013,32 @@ class AddFaceCommand(Command):
         nx, ny, nz = plane_n.x(), plane_n.y(), plane_n.z()
         plane_d = (QVector3D.dotProduct(plane_n, self.face.loop[0].position)
                    if self.face.loop else None)
-        for other in list(m.faces):
+        # A face inside the new one has its corners in the new face's
+        # plane and in its box (grown far past every tolerance and float32
+        # rounding of the test): the mesh's mirror names those, and only
+        # they are asked — every face of the plane was, one polygon test
+        # each (a line across one roof of 1 667 at the same height).
+        inside_of = None
+        if plane_d is not None:
+            from core import mesh_mirror
+            cs = [p.toTuple() for p in self.face.vertices]
+            grow = 0.01 + 1e-5 * max(abs(c) for q in cs for c in q)
+            lo = tuple(min(q[k] for q in cs) - grow for k in range(3))
+            hi = tuple(max(q[k] for q in cs) + grow for k in range(3))
+            inside_of = mesh_mirror.faces_on_plane(
+                m, (nx, ny, nz), plane_d, 2.0 * _PLANAR_TOLERANCE,
+                within=(lo, hi))
+            if inside_of is not None and mesh_mirror.checking():
+                mesh_mirror.same(
+                    "faces inside the new face",
+                    [g for g in inside_of if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)],
+                    [g for g in m.faces if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)])
+        for other in (list(m.faces) if inside_of is None else inside_of):
             if other is self.face:
                 continue
-            if plane_d is not None:
+            if plane_d is not None and inside_of is None:
                 off = False
                 for v in other.loop:
                     x, y, z = v.position.toTuple()

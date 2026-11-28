@@ -636,7 +636,8 @@ def _box_holds(face, px, py, pz, pad) -> bool:
 
 
 def find_containing_face(
-    faces: Iterable[Face], loop: list[QVector3D], exclude: Optional[Face] = None
+    faces: Iterable[Face], loop: list[QVector3D], exclude: Optional[Face] = None,
+    mesh=None,
 ) -> Optional[Face]:
     """Smallest existing face that strictly contains ``loop`` (or ``None``).
 
@@ -653,10 +654,16 @@ def find_containing_face(
     # their plane (every face of the model is asked, at every face drawn).
     px, py, pz = (loop[0].x(), loop[0].y(), loop[0].z()) if loop else (0, 0, 0)
     pad = _PLANAR_TOLERANCE + 1e-6 * max(abs(px), abs(py), abs(pz), 1.0)
-    for face in faces:
+    # With ``mesh`` (whose ``faces`` these are) its mirror does the box
+    # test of every face at once, and says which pass.
+    held = None
+    if loop and mesh is not None and faces is mesh.faces:
+        from core import mesh_mirror
+        held = mesh_mirror.faces_holding(mesh, (px, py, pz), pad)
+    for face in (faces if held is None else held):
         if face is exclude:
             continue
-        if loop and not _box_holds(face, px, py, pz, pad):
+        if held is None and loop and not _box_holds(face, px, py, pz, pad):
             continue
         if loop_inside_face(face, loop, outside_holes=True):
             if best is None or len(face.vertices) < len(best.vertices):
