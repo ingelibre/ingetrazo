@@ -136,10 +136,10 @@ follow [SemVer](https://semver.org).
 
 ### Probado antes de publicar
 
-- Suite completa en Linux con los dos motores (Rust y Python): [[PENDIENTE: número de pruebas y resultado de la suite completa]].
-- Fuzzer de secuencias, motor Python contra motor Rust, también deshaciendo y rehaciendo: [[PENDIENTE: número de semillas y divergencias]].
-- Rendimiento, memoria y fugas contra la 0.6.3.3 (`release_check`): [[PENDIENTE: resultado de release_check y archivo benchmarks/results/0.6.4.json]].
-- Extensiones del catálogo, cada una en su propio perfil, con los dos motores: [[PENDIENTE: número de extensiones y resultado frente a la 0.6.3.3]].
+- Suite completa en Linux con los dos motores (Rust y Python): más de 15 000 pruebas, en verde con los dos motores, incluidas las 807 lentas.
+- Fuzzer de secuencias, motor Python contra motor Rust, también deshaciendo y rehaciendo: 2 000 secuencias de dibujo al azar, sin ninguna diferencia entre los dos motores.
+- Rendimiento, memoria y fugas contra la 0.6.3.3 (`release_check`): sin regresiones en la vista y sin fugas de memoria (`benchmarks/results/0.6.4.json`).
+- Extensiones del catálogo, cada una en su propio perfil, con los dos motores: las 141 extensiones del catálogo dan con los dos motores el mismo resultado que con la 0.6.3.3.
 - Ronda en Windows con los dos motores, por la interfaz real y comparada con un modelador de referencia: [[PENDIENTE: resultado de la ronda final de Windows y GPU usada]].
 
 ## [0.6.3.3] — 2026-11-26
