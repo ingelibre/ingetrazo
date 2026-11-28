@@ -86,17 +86,20 @@ def _basis(n: QVector3D) -> tuple[QVector3D, QVector3D]:
     return u, v
 
 
-#: mesh -> {face: (shape, triangles)}: what each face triangulated to the
-#: last time a pass asked, and the corner positions it had then.
+#: mesh -> {face: [shape, triangles, packed]}: what each face triangulated
+#: to the last time a pass asked, the corner positions it had then, and —
+#: once a pass has packed them — those triangles' coordinates as the bytes
+#: of float64 rows (``None`` until then, see :func:`_pack_faces`).
 _TRI_MEMO: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
 
 
 def _face_shape(face) -> tuple:
     """Everything a face's triangulation is made from: where each corner of
     its loop and of its holes is, in order."""
-    return (tuple(v.position.toTuple() for v in face.loop),
-            tuple(tuple(v.position.toTuple() for v in h)
-                  for h in face.hole_loops))
+    holes = face.hole_loops
+    return (tuple([v.position.toTuple() for v in face.loop]),
+            tuple([tuple([v.position.toTuple() for v in h]) for h in holes])
+            if holes else ())
 
 
 def _face_triangles(mesh, only=None) -> dict:
@@ -121,10 +124,12 @@ def _face_triangles(mesh, only=None) -> dict:
         known = memo.get(f)
         if known is not None and known[0] == shape:
             t = known[1]
+            known[0] = shape        # equal, and exactly what is there now
         else:
             t = f.triangulate()
+            known = [shape, t, None]
         tris[f] = t
-        kept[f] = (shape, t)
+        kept[f] = known
     if only is None:
         memo.clear()
     else:
@@ -156,12 +161,76 @@ def _winds_like(hole, face) -> bool:
     return nx * n.x() + ny * n.y() + nz * n.z() > 0.0
 
 
+#: From this many faces on, the segments of :func:`_coherent_shells` are
+#: counted by NumPy.
+_SHELLS_NUMPY = 256
+
+
 def _coherent_shells(faces, comp_of: dict) -> set:
     """The components that are one closed skin wound one way: every segment
     of their loops walked by exactly two of their faces, once each way.
 
     Such a skin has no partitions (a partition's edges carry three faces)
     and its faces cannot disagree: all of them look out, or all look in."""
+    if len(faces) >= _SHELLS_NUMPY:
+        return _coherent_shells_np(faces, comp_of)
+    return _coherent_shells_py(faces, comp_of)
+
+
+def _coherent_shells_np(faces, comp_of: dict) -> set:
+    """:func:`_coherent_shells_py` with the walks counted by NumPy: the
+    same integers — who walks each segment and which way — sorted and
+    added up at once instead of in a dict (0.1 s of every pass over the
+    Plaza's 25 797-triangle terrain)."""
+    import numpy as np
+    ids: list = []
+    sizes: list = []
+    turns: list = []
+    comps: list = []
+    for f in faces:
+        c = comp_of[f]
+        lp = f.loop
+        if lp:
+            ids.extend(map(id, lp))
+            sizes.append(len(lp))
+            turns.append(1)
+            comps.append(c)
+        for h in f.hole_loops:
+            if h:
+                ids.extend(map(id, h))
+                sizes.append(len(h))
+                turns.append(-1 if _winds_like(h, f) else 1)
+                comps.append(c)
+    good = set(comp_of.values())
+    if not ids:
+        return good
+    cur = np.array(ids, dtype=np.int64)
+    size = np.array(sizes, dtype=np.int64)
+    ends = np.cumsum(size)
+    before = np.arange(len(cur), dtype=np.int64) - 1
+    before[ends - size] = ends - 1          # a ring's first comes from its last
+    prev = cur[before]
+    turn = np.repeat(np.array(turns, dtype=np.int64), size)
+    comp = np.repeat(np.array(comps, dtype=np.int64), size)
+    up = prev < cur
+    lo = np.where(up, prev, cur)
+    hi = np.where(up, cur, prev)
+    way = np.where(up, turn, -turn)
+    order = np.lexsort((hi, lo, comp))
+    comp, lo, hi, way = comp[order], lo[order], hi[order], way[order]
+    new = np.ones(len(cur), dtype=bool)
+    new[1:] = ((comp[1:] != comp[:-1]) | (lo[1:] != lo[:-1])
+               | (hi[1:] != hi[:-1]))
+    first = np.flatnonzero(new)
+    walked = np.diff(np.append(first, len(cur)))
+    net = np.add.reduceat(way, first)
+    for c in np.unique(comp[first[(walked != 2) | (net != 0)]]).tolist():
+        good.discard(c)
+    return good
+
+
+def _coherent_shells_py(faces, comp_of: dict) -> set:
+    """:func:`_coherent_shells`, segment by segment."""
     uses: dict = {}
     for f in faces:
         c = comp_of[f]
@@ -239,6 +308,71 @@ def _flood_components(roots, live, lab: dict, label: int) -> int:
                                 lab[g] = c
                                 stack.append(g)
     return label
+
+
+#: A scoped pass on a mesh of this many faces or more stops flooding from
+#: its faces once the flood has grown past ``_FLOOD_SHARE`` of the mesh.
+_FLOOD_BIG = 4096
+_FLOOD_SHARE = 8
+
+
+def _scope_components(mesh, roots, live) -> dict:
+    """``lab`` as ``_flood_components(roots, live, {}, 0)`` leaves it:
+    face → component, for the components of ``roots``, numbered in the
+    order the roots meet them.
+
+    The flood walks every corner and edge of a component in Python, which
+    pays when the component is a brick in a group of thousands — and not
+    when it is most of the mesh (the Plaza's terrain: 0.13 s of flood per
+    pass, twice a push). A flood that has taken more than an eighth of the
+    mesh is dropped, and the labels come from one pass over the mesh's
+    edges (:func:`_component_arrays`): the same split, the same numbers."""
+    lab: dict = {}
+    budget = max(_FLOOD_BIG // 2, len(live) // _FLOOD_SHARE)
+    label = 0
+    for r in roots:
+        if r in lab or r not in live:
+            continue
+        c = label
+        label += 1
+        lab[r] = c
+        stack = [r]
+        while stack:
+            if len(lab) > budget:
+                return _scope_components_arrays(mesh, roots, live)
+            f = stack.pop()
+            for lp in (f.loop, *f.hole_loops):
+                for v in lp:
+                    for e in v.edges:
+                        fs = e.faces
+                        if f not in fs:
+                            continue
+                        for g in fs:
+                            if g not in lab and g in live:
+                                lab[g] = c
+                                stack.append(g)
+    return lab
+
+
+def _scope_components_arrays(mesh, roots, live) -> dict:
+    """:func:`_scope_components` off :func:`_component_arrays`."""
+    faces, _edges, _first, labels = _component_arrays(mesh)
+    labels = labels.tolist()
+    at = {f: i for i, f in enumerate(faces)}
+    number: dict = {}
+    for r in roots:
+        if r not in live:
+            continue
+        c = labels[at[r]]
+        if c not in number:
+            number[c] = len(number)
+    get = number.get
+    lab: dict = {}
+    for f, c in zip(faces, labels):
+        k = get(c)
+        if k is not None:
+            lab[f] = k
+    return lab
 
 
 def _component_arrays(mesh):
@@ -404,6 +538,51 @@ def _pack_lists(triangle_lists, face_ids=None) -> _PackedTris:
     ids = (np.arange(len(lists), dtype=np.int64) if face_ids is None
            else np.asarray(face_ids[:len(lists)], dtype=np.int64))
     idx = np.repeat(ids, sizes)
+    a = np.ascontiguousarray(xyz[:, 0])
+    return _PackedTris(a, xyz[:, 1] - a, xyz[:, 2] - a, idx)
+
+
+def _tri_memo(mesh):
+    """What :func:`_face_triangles` keeps of ``mesh``, or ``None``."""
+    try:
+        return _TRI_MEMO.get(mesh)
+    except TypeError:               # a stand-in mesh nothing can refer to
+        return None
+
+
+def _pack_faces(mesh, faces, all_tris: dict) -> _PackedTris:
+    """``_pack_lists([all_tris[f] for f in faces])`` for triangles that
+    :func:`_face_triangles` has just handed out: the coordinates of a face
+    whose triangles are still the ones kept are read from QVector3D once,
+    and kept beside them as bytes — every pass read all of them again
+    (77 000 corners, 0.1 s, twice a push on the Plaza's terrain)."""
+    import numpy as np
+    from array import array
+    memo = _tri_memo(mesh)
+    if memo is None:
+        return _pack_lists([all_tris[f] for f in faces])
+    chunks: list = []
+    sizes: list = []
+    for f in faces:
+        t = all_tris[f]
+        known = memo.get(f)
+        if known is not None and known[1] is t:
+            raw = known[2]
+            if raw is None:
+                raw = known[2] = array(
+                    "d", [c for tri in t for p in tri
+                          for c in p.toTuple()]).tobytes()
+        else:
+            raw = array("d", [c for tri in t for p in tri
+                              for c in p.toTuple()]).tobytes()
+        chunks.append(raw)
+        sizes.append(len(t))
+    n = sum(sizes)
+    if not n:
+        return _PackedTris(np.zeros((0, 3)), np.zeros((0, 3)),
+                           np.zeros((0, 3)), np.zeros(0, dtype=np.int64))
+    xyz = np.frombuffer(b"".join(chunks), dtype=np.float64).reshape(n, 3, 3)
+    idx = np.repeat(np.arange(len(faces), dtype=np.int64), sizes)
     a = np.ascontiguousarray(xyz[:, 0])
     return _PackedTris(a, xyz[:, 1] - a, xyz[:, 2] - a, idx)
 
@@ -851,13 +1030,27 @@ def _probe_kernels(mod):
     return name
 
 
-def _loop_rows(faces):
+def _loop_rows(faces, all_tris=None, memo=None):
     """``(pos (C,3) float32, sizes (F,) int64)``: the corners of each
-    face's outer loop, one face after another."""
+    face's outer loop, one face after another.
+
+    ``memo`` (:func:`_tri_memo`): a face whose triangles in ``all_tris``
+    are the ones kept there has its corners kept there too, as they were
+    when the pass read it — and no face moves during a pass."""
     import numpy as np
-    sizes = [len(f.loop) for f in faces]
-    pos = np.fromiter((c for f in faces for v in f.loop
-                       for c in v.position.toTuple()),
+    from itertools import chain
+    if memo is None:
+        loops = [[v.position.toTuple() for v in f.loop] for f in faces]
+    else:
+        loops = []
+        for f in faces:
+            known = memo.get(f)
+            if known is not None and known[1] is all_tris.get(f):
+                loops.append(known[0][0])
+            else:
+                loops.append([v.position.toTuple() for v in f.loop])
+    sizes = [len(lp) for lp in loops]
+    pos = np.fromiter(chain.from_iterable(chain.from_iterable(loops)),
                       dtype=np.float32, count=3 * sum(sizes)).reshape(-1, 3)
     return pos, np.asarray(sizes, dtype=np.int64)
 
@@ -909,10 +1102,11 @@ def _probe_rows_of(plan, faces, all_tris: dict) -> tuple:
     return valid, normal, point
 
 
-def _probe_rows(faces, all_tris: dict, probes: dict, hypot) -> tuple:
+def _probe_rows(faces, all_tris: dict, probes: dict, hypot,
+                memo=None) -> tuple:
     """:func:`_probe_rows_py` through the ``orient_probes`` kernel."""
     from core import topo_native
-    pos, sizes = _loop_rows(faces)
+    pos, sizes = _loop_rows(faces, all_tris, memo)
     plan = topo_native.call("orient", "orient_probes", pos, sizes, hypot)
     if plan is None:
         return _probe_rows_py(faces, all_tris, probes)
@@ -924,18 +1118,20 @@ class _ProbeRows:
     changes until the flips at its end) — what ``probes`` is to the Python
     loop, as arrays."""
 
-    __slots__ = ("row", "valid", "normal", "point")
+    __slots__ = ("row", "valid", "normal", "point", "memo")
 
-    def __init__(self) -> None:
+    def __init__(self, memo=None) -> None:
         self.row: dict = {}
         self.valid = self.normal = self.point = None
+        self.memo = memo                # _tri_memo(mesh) of the pass
 
     def take(self, faces, all_tris, probes, hypot) -> tuple:
         import numpy as np
         row = self.row
         new = [f for f in faces if f not in row] if row else faces
         if new:
-            valid, normal, point = _probe_rows(new, all_tris, probes, hypot)
+            valid, normal, point = _probe_rows(new, all_tris, probes, hypot,
+                                               self.memo)
             base = len(row)
             for i, f in enumerate(new):
                 row[f] = base + i
@@ -1129,8 +1325,12 @@ def orient_outward(mesh, seed: int = 12345, only=None, _ctx=None) -> list:
         return _orient_scoped(mesh, seed, only, _ctx, **kept)
     comp_of = None
     if only is not None:
-        comp_of = {}
-        _flood_components(only, set(mesh.faces), comp_of, 0)
+        live = set(mesh.faces)
+        if len(live) < _FLOOD_BIG:
+            comp_of = {}
+            _flood_components(only, live, comp_of, 0)
+        else:
+            comp_of = _scope_components(mesh, only, live)
         if not comp_of:
             return []
     all_tris = _face_triangles(mesh, comp_of)
@@ -1138,7 +1338,7 @@ def orient_outward(mesh, seed: int = 12345, only=None, _ctx=None) -> list:
     fidx = {f: i for i, f in enumerate(faces)}
     # Pack every triangle once; per-face queries exclude by mask instead of
     # re-listing the other faces' triangles (the old O(F²·T) hot loop).
-    packed = _pack_lists([all_tris[f] for f in faces])
+    packed = _pack_faces(mesh, faces, all_tris)
     # Each face is judged against its own edge-connected component only (see
     # :func:`_face_components`): slice the packed rows per component up front.
     # A single-component mesh gets exactly one slice — the whole array — so
@@ -1174,15 +1374,16 @@ def orient_outward(mesh, seed: int = 12345, only=None, _ctx=None) -> list:
     # that is really boundary reads outward/inward in the first round and
     # goes back, so the fixpoint below still has the last word.
     touches_manifold = set()
-    edge_count: dict = {}
+    crowded = set()                 # faces with an edge of three or more
     for e in mesh.edges:
-        for f in e.faces:
-            edge_count[f] = edge_count.get(f, 0) + 1
-            if len(e.faces) < 3:
-                touches_manifold.add(f)
+        fs = e.faces
+        if len(fs) < 3:
+            touches_manifold.update(fs)
+        else:
+            crowded.update(fs)
     in_scope = set(scope)
     seeds = {f for f in in_scope
-             if f in all_tris and edge_count.get(f) and f not in touches_manifold}
+             if f in all_tris and f in crowded and f not in touches_manifold}
     boundary = {f: t for f, t in all_tris.items() if f not in seeds}
     mesh_closed = is_closed(mesh)
     shells = _coherent_shells(scope, comp_of) if scope else set()
@@ -1214,7 +1415,7 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
         return {c: base[r] for c, r in comp_rows.items()}
 
     probes: dict = {}
-    rows = _ProbeRows()
+    rows = _ProbeRows(_tri_memo(mesh))
 
     # A closed skin wound one way is decided by a few of its faces, not by
     # every one: its faces can only all look out or all look in, so the

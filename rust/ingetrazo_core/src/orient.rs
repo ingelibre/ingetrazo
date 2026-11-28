@@ -133,6 +133,42 @@ pub struct Asked {
     pub probe: [f32; 3],
 }
 
+/// `_face_side_state` of one face whose queries take `draws` from `at`
+/// on: its state and how many queries it made (0, 1 or 2 — `DRAWS` random
+/// numbers each). None — abstain — on a normal, a probe or a random number
+/// that is not finite, and when `draws` runs out.
+fn side_state(sets: &[(&Tris, &[bool])], q: &Asked, draws: &[f64], at: usize, h: Hypot)
+    -> Option<(u8, u8)> {
+    if !q.valid {
+        return Some((UNDECIDED, 0));
+    }
+    let (n, probe) = (v3(q.normal), v3(q.probe));
+    if !finite(n) || !finite(probe) {
+        return None;
+    }
+    let (tris, mask) = sets[q.slot];
+    let take = |k: usize| -> Option<&[f64]> {
+        let d = draws.get(at + k * DRAWS..at + (k + 1) * DRAWS)?;
+        if d.iter().any(|x| !x.is_finite()) {
+            return None;
+        }
+        Some(d)
+    };
+    let ahead = outside(tris, mask, q.skip, probe, n, take(0)?, h);
+    if ahead != Some(false) {
+        return Some((if ahead == Some(true) { OUTWARD } else { UNDECIDED }, 1));
+    }
+    let behind = outside(tris, mask, q.skip, probe, neg(n), take(1)?, h);
+    Some((match behind {
+        Some(true) => INWARD,
+        Some(false) => INTERIOR,
+        None => UNDECIDED,
+    }, 2))
+}
+
+/// From this many faces on, [`side_states`] asks them side by side.
+pub const SIDE_BY_SIDE: usize = 1024;
+
 /// `_face_side_state` of each of `asked`, in order, with one stream of
 /// random numbers: each `ray_parity_outside` takes the next `DRAWS` of
 /// `draws`, and the second one of a face (behind it) is only asked — and
@@ -142,39 +178,62 @@ pub struct Asked {
 /// number that is not finite, and when `draws` runs out.
 pub fn side_states(sets: &[(&Tris, &[bool])], asked: &[Asked], draws: &[f64], h: Hypot)
     -> Option<Vec<u8>> {
+    if asked.len() >= SIDE_BY_SIDE {
+        if let Some(out) = side_states_together(sets, asked, draws, h) {
+            return Some(out);
+        }
+    }
+    side_states_in_turn(sets, asked, draws, h)
+}
+
+/// [`side_states`], one face after another.
+pub fn side_states_in_turn(sets: &[(&Tris, &[bool])], asked: &[Asked], draws: &[f64], h: Hypot)
+    -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(asked.len());
     let mut at = 0usize;
     for q in asked {
-        if !q.valid {
-            out.push(UNDECIDED);
-            continue;
-        }
-        let (n, probe) = (v3(q.normal), v3(q.probe));
-        if !finite(n) || !finite(probe) {
-            return None;
-        }
-        let (tris, mask) = sets[q.slot];
-        let mut next = || -> Option<&[f64]> {
-            let d = draws.get(at..at + DRAWS)?;
-            if d.iter().any(|x| !x.is_finite()) {
-                return None;
-            }
-            at += DRAWS;
-            Some(d)
-        };
-        let ahead = outside(tris, mask, q.skip, probe, n, next()?, h);
-        if ahead != Some(false) {
-            out.push(if ahead == Some(true) { OUTWARD } else { UNDECIDED });
-            continue;
-        }
-        let behind = outside(tris, mask, q.skip, probe, neg(n), next()?, h);
-        out.push(match behind {
-            Some(true) => INWARD,
-            Some(false) => INTERIOR,
-            None => UNDECIDED,
-        });
+        let (state, queries) = side_state(sets, q, draws, at, h)?;
+        at += queries as usize * DRAWS;
+        out.push(state);
     }
     Some(out)
+}
+
+/// [`side_states`] with the faces asked side by side. Where a face's
+/// random numbers start depends on how many queries every face before it
+/// made, so those counts are guessed (one each, a solid that looks out),
+/// every face is asked from where the guess puts it, and the counts that
+/// come back are the next guess — until a round gives back the counts it
+/// started from. Then they are the true ones: the first face always starts
+/// at zero, so its count is right, so the second starts where it must, and
+/// so on down the row. None when it does not settle, or a face abstains:
+/// the faces are then asked in turn.
+pub fn side_states_together(sets: &[(&Tris, &[bool])], asked: &[Asked], draws: &[f64], h: Hypot)
+    -> Option<Vec<u8>> {
+    use rayon::prelude::*;
+    let mut queries: Vec<u8> = asked.iter().map(|q| q.valid as u8).collect();
+    for _ in 0..4 {
+        let mut starts = Vec::with_capacity(asked.len());
+        let mut at = 0usize;
+        for &k in &queries {
+            starts.push(at);
+            at += k as usize * DRAWS;
+        }
+        let got: Vec<Option<(u8, u8)>> = asked.par_iter().zip(starts.par_iter())
+            .map(|(q, &at)| side_state(sets, q, draws, at, h)).collect();
+        let mut states = Vec::with_capacity(asked.len());
+        let mut counts = Vec::with_capacity(asked.len());
+        for g in got {
+            let (state, k) = g?;
+            states.push(state);
+            counts.push(k);
+        }
+        if counts == queries {
+            return Some(states);
+        }
+        queries = counts;
+    }
+    None
 }
 
 /// `core.arrangement.plane_basis`.
@@ -385,15 +444,18 @@ fn orient_ray_dirs<'py>(py: Python<'py>, directions: PyReadonlyArray2<'_, f32>,
 /// `slot`, `skip` (its face index in the set), `valid`, `normal` and
 /// `probe` (Q,3) float32; `draws`, the `rng.uniform(-_JITTER, _JITTER)`
 /// values in the order Python draws them. Returns (Q,) u8 — 0 undecided,
-/// 1 outward, 2 inward, 3 interior — or None (abstain).
+/// 1 outward, 2 inward, 3 interior — or None (abstain). `how`: 0 as the
+/// kernel sees fit, 1 the faces in turn, 2 side by side (None when that
+/// does not settle) — the same answers, for the tests.
 #[pyfunction]
+#[pyo3(signature = (tris, masks, slot, skip, valid, normal, probe, draws, hypot, how=0))]
 #[allow(clippy::too_many_arguments)]
 fn orient_side_states<'py>(py: Python<'py>, tris: Vec<Bound<'py, crate::ParityTris>>,
                            masks: Vec<PyReadonlyArray1<'py, bool>>,
                            slot: PyReadonlyArray1<'py, i64>, skip: PyReadonlyArray1<'py, i64>,
                            valid: PyReadonlyArray1<'py, bool>,
                            normal: PyReadonlyArray2<'py, f32>, probe: PyReadonlyArray2<'py, f32>,
-                           draws: PyReadonlyArray1<'py, f64>, hypot: &str)
+                           draws: PyReadonlyArray1<'py, f64>, hypot: &str, how: u8)
     -> PyResult<Option<Bound<'py, PyArray1<u8>>>> {
     let h = crate::hypot_of(hypot)?;
     if tris.len() != masks.len() {
@@ -423,7 +485,12 @@ fn orient_side_states<'py>(py: Python<'py>, tris: Vec<Bound<'py, crate::ParityTr
                            normal: normal[i], probe: probe[i] });
     }
     let draws = draws.as_slice().map_err(|_| PyValueError::new_err("draws not contiguous"))?;
-    Ok(side_states(&sets, &asked, draws, h).map(|s| PyArray1::from_vec(py, s)))
+    let states = match how {
+        1 => side_states_in_turn(&sets, &asked, draws, h),
+        2 => side_states_together(&sets, &asked, draws, h),
+        _ => side_states(&sets, &asked, draws, h),
+    };
+    Ok(states.map(|s| PyArray1::from_vec(py, s)))
 }
 
 /// Add this family's functions here (names start with `orient_`).

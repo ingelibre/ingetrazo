@@ -329,6 +329,81 @@ def _run(monkeypatch, kernels: bool, seed: int, how: int, kind=None):
     return _picture(mesh, flipped), _picture(mesh, again)
 
 
+# ---- What a pass reads of the mesh ----------------------------------------------
+
+def test_the_skins_counted_by_numpy_are_the_same():
+    skins = holed = 0
+    for seed in range(700):
+        mesh, _faces = _solid(seed)
+        if not mesh.faces:
+            continue
+        comp = orient._face_components(mesh)
+        for faces in (list(mesh.faces), list(mesh.faces)[::2], []):
+            want = orient._coherent_shells_py(faces, comp)
+            assert orient._coherent_shells_np(faces, comp) == want
+        skins += len(want)
+        holed += any(f.hole_loops for f in mesh.faces)
+    assert skins > 150 and holed > 30
+
+
+def test_the_components_of_a_scope_are_the_floods(monkeypatch):
+    several = 0
+    for seed in range(500):
+        mesh, _faces = _solid(seed)
+        if not mesh.faces:
+            continue
+        rng = random.Random(seed)
+        roots = rng.sample(mesh.faces, min(len(mesh.faces), rng.randint(1, 4)))
+        roots.append(Face([]))              # one that is not of the mesh
+        live = set(mesh.faces)
+        want: dict = {}
+        orient._flood_components(roots, live, want, 0)
+        several += len(set(want.values())) > 1
+        assert orient._scope_components_arrays(mesh, roots, live) == want
+        for big in (4096, 0):
+            # A flood that is let finish, and one dropped at its first face.
+            monkeypatch.setattr(orient, "_FLOOD_BIG", big)
+            assert orient._scope_components(mesh, roots, live) == want
+    assert several > 30
+
+
+def test_the_triangles_packed_from_the_memo_are_the_same():
+    for seed in range(200):
+        mesh, _faces = _solid(seed)
+        if not mesh.faces:
+            continue
+        for turn in range(3):
+            tris = orient._face_triangles(mesh)
+            faces = list(tris)
+            want = orient._pack_lists([tris[f] for f in faces])
+            got = orient._pack_faces(mesh, faces, tris)
+            for name in ("a", "e1", "e2", "face_idx"):
+                g, w = getattr(got, name), getattr(want, name)
+                assert g.dtype == w.dtype and g.shape == w.shape
+                assert g.tobytes() == w.tobytes()
+            memo = orient._tri_memo(mesh)
+            with_memo = orient._loop_rows(faces, tris, memo)
+            plain = orient._loop_rows(faces)
+            assert all(a.tobytes() == b.tobytes()
+                       for a, b in zip(with_memo, plain))
+            if turn == 0:                   # move a corner: its faces re-read
+                v = mesh.vertices[seed % len(mesh.vertices)]
+                v.position = v.position + QVector3D(0.25, -0.5, 0.125)
+            elif turn == 1:                 # turn a face: kept rows are stale
+                orient.turn_face_over(mesh.faces[seed % len(mesh.faces)])
+    # A subset, and a face the memo does not know.
+    mesh, _faces = _solid(3, _rooms)
+    tris = orient._face_triangles(mesh)
+    some = list(tris)[1::2]
+    got = orient._pack_faces(mesh, some, tris)
+    want = orient._pack_lists([tris[f] for f in some])
+    assert got.a.tobytes() == want.a.tobytes()
+    assert got.face_idx.tolist() == want.face_idx.tolist()
+    orient._TRI_MEMO.pop(mesh)
+    assert orient._pack_faces(mesh, some, tris).e2.tobytes() == want.e2.tobytes()
+    assert len(orient._pack_faces(mesh, [], tris).a) == 0
+
+
 # ---- The random numbers --------------------------------------------------------
 
 @pytest.mark.parametrize("seed", [12345, 0, 1, -7, 2 ** 70, 3.5, "plaza",
@@ -541,8 +616,14 @@ def test_every_face_reads_the_same_in_thousands_of_solids(door, monkeypatch):
 
 
 @pytest.mark.parametrize("how", [0, 1, 2, 3])
+@pytest.mark.parametrize("reading", ["as it comes", "arrays"])
 def test_a_pass_leaves_the_same_mesh_with_and_without_the_kernels(
-        door, monkeypatch, how):
+        door, monkeypatch, how, reading):
+    if reading == "arrays":
+        # Small solids read the way big ones are: NumPy counts the skins
+        # and labels the components.
+        monkeypatch.setattr(orient, "_SHELLS_NUMPY", 0)
+        monkeypatch.setattr(orient, "_FLOOD_BIG", 0)
     differ = 0
     turned = marked = 0
     for seed in range(520):
@@ -566,6 +647,36 @@ def test_each_kind_of_solid_with_and_without_the_kernels(door, monkeypatch,
             assert (_run(monkeypatch, True, seed, how, kind)
                     == _run(monkeypatch, False, seed, how, kind)), (seed, how)
     assert _row(STATES)[0] > 0
+
+
+def test_asked_in_turn_and_side_by_side_the_faces_read_the_same(
+        door, monkeypatch):
+    """The kernel's two ways through a row of faces, on the rows of real
+    passes: the faces in turn, and side by side from guessed starts."""
+    caught = []
+    real = topo_native.call
+
+    def call(family, name, *args):
+        if name == "orient_side_states":
+            caught.append(args)
+        return real(family, name, *args)
+    monkeypatch.setattr(topo_native, "call", call)
+    for seed in range(600):
+        mesh, _faces = _solid(seed)
+        if mesh.faces:
+            orient.orient_outward(mesh)
+    monkeypatch.setattr(topo_native, "call", real)
+    settled = second = 0
+    for args in caught:
+        in_turn = door.orient_side_states(*args, 1)
+        together = door.orient_side_states(*args, 2)
+        assert in_turn.tobytes() == door.orient_side_states(*args).tobytes()
+        if together is not None:
+            settled += 1
+            assert together.tobytes() == in_turn.tobytes()
+        second += bool(set(in_turn.tolist()) & {2, 3})
+    # Rows with faces that are asked twice settle too.
+    assert len(caught) > 800 and settled == len(caught) and second > 200
 
 
 def test_a_big_component_goes_through_the_ray_index(door, monkeypatch):
