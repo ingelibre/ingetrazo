@@ -15610,15 +15610,28 @@ class ComposerWindow(QMainWindow):
         from PySide6.QtGui import QPageLayout, QPageSize
         from PySide6.QtPrintSupport import QPrinter
         printer = QPrinter(QPrinter.HighResolution)
+        self._sheet_page_on(printer)
+        return printer
+
+    def _sheet_page_on(self, printer) -> None:
+        """Give *printer* the current sheet's paper and orientation."""
+        from PySide6.QtGui import QPageLayout, QPageSize
+        printer.setFullPage(True)         # the sheet carries its own margins
         printer.setPageSize(QPageSize(getattr(QPageSize, self.comp.paper)))
         printer.setPageOrientation(QPageLayout.Landscape if self.comp.landscape
                                    else QPageLayout.Portrait)
-        printer.setFullPage(True)         # the sheet carries its own margins
-        return printer
 
     def _paint_to_printer(self, printer) -> None:
         """Paint the current sheet on *printer* (preview or real print) at
-        its resolution, in mm space like the PDF export."""
+        its resolution, in mm space like the PDF export.
+
+        The sheet's paper and orientation go on the printer again first:
+        picking another printer in the system's dialog brings that
+        printer's own defaults with it (Letter, portrait), and an A4
+        landscape sheet printed cut off. The sheet is drawn 1:1 in mm, so
+        its own page is the only one it fits — as printing several sheets
+        already does page by page."""
+        self._sheet_page_on(printer)
         painter = QPainter(printer)
         try:
             dpi = float(printer.resolution() or RENDER_DPI)
