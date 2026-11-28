@@ -13,6 +13,7 @@ model they gave.
 """
 from __future__ import annotations
 
+import gc
 import importlib.util
 import json
 from pathlib import Path
@@ -382,3 +383,21 @@ def test_the_snapshot_is_the_dict_extensions_know():
     assert snap["floop"][f] == f.loop and snap["floop"][f] is not f.loop
     assert snap["fattrs"][f] == f.attrs and snap["fattrs"][f] is not f.attrs
     assert snap == mesh.capture_state()         # compared by the group edit
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_copying_and_restoring_leave_the_collector_as_it_was(enabled):
+    scene, _hist = _cube_scene()
+    mesh = scene.mesh
+    was = gc.isenabled()
+    try:
+        gc.enable() if enabled else gc.disable()
+        snap = mesh.capture_state()
+        assert gc.isenabled() is enabled
+        mesh.restore_state(snap)
+        assert gc.isenabled() is enabled
+        with pytest.raises(KeyError):
+            mesh.restore_state({})              # a broken snapshot
+        assert gc.isenabled() is enabled
+    finally:
+        gc.enable() if was else gc.disable()

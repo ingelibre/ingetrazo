@@ -24,6 +24,7 @@ into the running app yet.
 """
 from __future__ import annotations
 
+import gc
 from typing import Iterable, Optional
 
 from PySide6.QtGui import QVector3D
@@ -1182,6 +1183,20 @@ class Mesh:
 
         Used by the stitch pass, whose splits/merges/collapses interact too much
         for a clean per-op inverse — restoring the whole touched mesh is robust."""
+        # The copy makes a container or two per vertex, edge and face and
+        # frees none: every pass of the cycle collector it sets off walks
+        # the model's objects and finds nothing. On 10 000 faces those
+        # passes took the copy from ~30 ms to 50, with peaks over 100.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            return self._capture_state()
+        finally:
+            if paused:
+                gc.enable()
+
+    def _capture_state(self) -> dict:
         return {
             "vertices": list(self.vertices),
             "edges": list(self.edges),
@@ -1206,6 +1221,17 @@ class Mesh:
     def restore_state(self, snap: dict) -> None:
         """Restore a :meth:`capture_state` snapshot. Objects created since are
         dropped; captured ones are re-listed with their fields reset."""
+        # As in capture_state: thousands of fresh containers, no cycles.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            self._restore_state(snap)
+        finally:
+            if paused:
+                gc.enable()
+
+    def _restore_state(self, snap: dict) -> None:
         self._chunk_dirty = True
         # The faces' attrs come back too, and a repaint moves no vertex: a
         # bake that took this for a move kept the old material on screen.
