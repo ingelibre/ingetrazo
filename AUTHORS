@@ -628,3 +628,7 @@ pkosinski1984-collab  (github.com/pkosinski1984-collab)
 Mark Kennedy  (github.com/mrmonkington)
     For 0.6.4: the report of Push/Pull putting new geometry on Layer 0, not
     on the active layer (#1675).
+
+Spirou4D  (github.com/Spirou4D)
+    For 0.6.4: the report of groups and components that could not be rotated
+    (#1725).

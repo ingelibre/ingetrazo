@@ -4701,5 +4701,6 @@
  "Guide": "Guide",
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
- "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys"
+ "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
+ "The report of groups and components that could not be rotated.": "그룹과 컴포넌트를 회전할 수 없는 문제 보고."
 }

@@ -363,6 +363,9 @@ CONTRIBUTORS = [
     ("Mark Kennedy",
      "The report of Push/Pull putting new geometry on the wrong layer.",
      "https://github.com/mrmonkington"),
+    ("Spirou4D",
+     "The report of groups and components that could not be rotated.",
+     "https://github.com/Spirou4D"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

@@ -105,6 +105,7 @@ follow [SemVer](https://semver.org).
 #### Herramientas
 
 - **Mover:** la distancia tecleada sobre un eje bloqueado funciona aunque no hayas movido el cursor, un temblor del ratón ya no decide el sentido y las asas de giro ya no tapan las caras pequeñas.
+- **Rotar grupos y componentes** (#1725): el transportador se apoyaba en la cara de un grupo o componente con su orientación interna, no con la real, así que en un componente o un grupo girado el eje salía torcido y los clics siguientes no hacían nada. Ahora se apoya en la cara tal como la ves, y si eliges un punto de referencia sobre el propio eje te lo dice — gracias a @Spirou4D.
 - **Un grupo nuevo tiene su propio origen** en su esquina más baja (#1693), también un grupo de grupos — gracias a @tony1233200 (#1696).
 - **Entrar directamente a un grupo anidado mantiene su posición** (#1642) — gracias a @tony1233200 (#1654).
 - **Se puede imantar también a los grupos de una capa bloqueada** — gracias a @tony1233200 (#1516).
