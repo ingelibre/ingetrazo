@@ -1204,6 +1204,13 @@ def split_face_by_chord(
                 aug.append(p)
 
     keys = [_key(v) for v in aug]
+    # A face whose outline runs through a vertex twice (a ring cut open by
+    # one line from its hole to its rim: the cut is walked both ways) has
+    # two places the chord could start from, and the first one is not
+    # always the right one: the 10 × 10 corner of an offset ring cut twice
+    # was dropped (#1723). The plane rebuild traces the true pieces.
+    if keys.count(_key(a)) > 1 or keys.count(_key(b)) > 1:
+        return None
     ia = keys.index(_key(a))
     ib = keys.index(_key(b))
     if ia > ib:
