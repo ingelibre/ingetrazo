@@ -406,6 +406,109 @@ def test_weld_scan_is_the_walks(mirror, seed):
     assert shared and beside
 
 
+# ---- The operations, with and without ---------------------------------------
+
+def _stitch_script(hand: bool):
+    """A push-like sequence on touching cubes, with what an extension
+    writes by hand in the middle when ``hand``."""
+    from core.history import run_stitch, translate_points
+    from core.scene import Scene
+    scene = Scene()
+    mesh = _boxes(scene.mesh, 10, random.Random(11), step=1.0)
+    out = []
+    top = [f for f in mesh.faces
+           if all(abs(v.position.z() - 1) < 1e-3 for v in f.loop)]
+    for k, f in enumerate(top[:6]):
+        keys = {_key(v.position) for v in f.loop}
+        translate_points(scene, keys, V(0, 0, 0.5 if k % 2 else -1.0))
+        out.append([a.tobytes() for a in corner_boxes(mesh.faces, mesh)[1:]])
+        if hand and k == 2:
+            # An extension at work: lists and positions written directly,
+            # no method of Mesh called, ``_mut_serial`` where it was.
+            mesh.faces[:] = mesh.faces[3:] + mesh.faces[:3]
+            mesh.vertices[7].position += V(0, 0, 0.25)
+            mesh.vertices[9].position = V(1, 1, 1)
+            mesh.vertices[11].position.setZ(0.0)
+            mesh.faces[0].loop.reverse()
+            mesh.vertices[:] = [v for v in mesh.vertices if v.edges]
+            out.append([a.tobytes()
+                        for a in corner_boxes(mesh.faces, mesh)[1:]])
+        seed = keys | {_key(v.position) for v in f.loop}
+        run_stitch(mesh, seed, set(), coplanar_merge=bool(k % 2))
+        out.append(_signature_plain(mesh))
+    return out
+
+
+def _signature_plain(mesh):
+    at = {id(v): i for i, v in enumerate(mesh.vertices)}
+    return (
+        [np.array(v.position.toTuple(), dtype=np.float32).tobytes()
+         for v in mesh.vertices],
+        [(at.get(id(e.v0)), at.get(id(e.v1)), len(e.faces))
+         for e in mesh.edges],
+        [([at.get(id(v)) for v in f.loop],
+          [[at.get(id(v)) for v in h] for h in f.hole_loops])
+         for f in mesh.faces],
+        sorted(mesh._registry),
+    )
+
+
+@pytest.fixture
+def turn_hashes(monkeypatch):
+    """Vertex, Edge and Face hash by address, so a set of them walks in
+    an order that changes from run to run and list order with it (see
+    scripts/fuzz_motores.py). Here each hashes by its turn; the returned
+    function starts the count again, for a second run to compare."""
+    import itertools
+    from core import mesh as mesh_module
+    table: dict = {}
+    turn = [itertools.count(1)]
+
+    def __hash__(self):
+        h = table.get(id(self))
+        if h is None:
+            h = table[id(self)] = next(turn[0])
+        return h
+
+    def __del__(self):
+        table.pop(id(self), None)
+
+    for cls in (mesh_module.Vertex, mesh_module.Edge, mesh_module.Face):
+        monkeypatch.setattr(cls, "__hash__", __hash__, raising=False)
+        monkeypatch.setattr(cls, "__del__", __del__, raising=False)
+
+    def again():
+        import gc
+        gc.collect()
+        table.clear()
+        turn[0] = itertools.count(1)
+    return again
+
+
+@pytest.mark.parametrize("hand", [False, True])
+def test_an_extension_writing_lists_by_hand(mirror, monkeypatch, turn_hashes,
+                                            hand):
+    """The same sequence with the mirror and without it gives the same
+    mesh, list order included — also when lists and positions are written
+    by hand in the middle; the mirror says it met those writes."""
+    turn_hashes()
+    met = mesh_mirror.counts()
+    with_mirror = _stitch_script(hand)
+    after = mesh_mirror.counts()
+    asked = sum(row[0] for (fam, _), row in topo_native.stats.items()
+                if fam == "meshmirror")
+    assert asked > 20 and after["syncs"] - met["syncs"] >= asked
+    assert after["checked"] > met["checked"]
+    assert after["answers_checked"] > met["answers_checked"]
+    assert after["by_hand"] - met["by_hand"] == (1 if hand else 0)
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")
+    assert not mesh_mirror.enabled()
+    turn_hashes()
+    without = _stitch_script(hand)
+    assert mesh_mirror.counts()["syncs"] == after["syncs"]
+    assert with_mirror == without
+
+
 # ---- The switches ------------------------------------------------------------
 
 def test_the_switches(mirror, monkeypatch):

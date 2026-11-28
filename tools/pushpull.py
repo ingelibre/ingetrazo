@@ -275,6 +275,19 @@ def _onto_rim(p: QVector3D, face: Face) -> QVector3D:
     return best
 
 
+def _faces_with_key(scene, faces, keys, holes: bool = False):
+    """``faces`` — the faces of ``scene``'s mesh — or, when the mesh's
+    mirror can tell (:mod:`core.mesh_mirror`), only those that can have a
+    corner whose ``_key`` is in ``keys`` (on a hole too with ``holes``), in
+    the same order: for a scan that passes over every other face."""
+    mesh = getattr(scene, "mesh", None)
+    if mesh is None or mesh.faces is not faces:
+        return faces
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, keys, holes)
+    return faces if near is None else near
+
+
 def _corner_dragged(face: Face, rim: set, push_normal: QVector3D) -> bool:
     """Whether a prism-cap translate moving the ``rim`` positions along
     ``push_normal`` would bend ``face`` at one of them — any of its vertices
@@ -2886,7 +2899,7 @@ class PushPullTool(Tool):
         """
         faces = scene.faces
         kinds = []
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         for loop in [self.base_face.vertices] + self.base_face.holes:
             n = len(loop)
             kinds.extend(
@@ -2914,9 +2927,11 @@ class PushPullTool(Tool):
             walls = {id(nb) for _, nb in kinds}
             rim = {_key(p) for loop in [self.base_face.vertices]
                    + self.base_face.holes for p in loop}
+            # Only a face with a corner on the rim can be dragged: the
+            # mesh's mirror names those, the others are not asked.
             prism_cap = not any(
                 _corner_dragged(g, rim, normal)
-                for g in faces
+                for g in _faces_with_key(scene, faces, rim, holes=True)
                 if g is not self.base_face and id(g) not in walls)
         return attached, prism_cap
 
@@ -3350,8 +3365,11 @@ class PushPullTool(Tool):
     def _mesh_fingerprint(mesh):
         """Cheap canonical state: counts + the sorted vertex grid keys. Enough
         to detect 'the push dissolved itself back to the original solid'."""
-        return (len(mesh.faces), len(mesh.edges),
-                tuple(sorted(_key(v.position) for v in mesh.vertices)))
+        from core import mesh_mirror
+        keys = mesh_mirror.sorted_keys(mesh)
+        if keys is None:
+            keys = tuple(sorted(_key(v.position) for v in mesh.vertices))
+        return (len(mesh.faces), len(mesh.edges), keys)
 
     # The dihedral above which a swept seam reads as a *curve* facet (a
     # cylinder's side) rather than a real corner. cos(31.8°): a 24-side circle
@@ -3418,7 +3436,8 @@ class PushPullTool(Tool):
             # on it: run the same fixpoint plane rebuild as the extrude path
             # over every face the translation touched.
             if not _mesh_is_flat(scene.mesh):
-                fresh = {f for f in scene.mesh.faces
+                fresh = {f for f in _faces_with_key(scene, scene.mesh.faces,
+                                                    seedkeys)
                          if any(_key(v) in seedkeys for v in f.vertices)}
                 self._rebuild_planes_fixpoint(scene.mesh, fresh, seedkeys,
                                               removing=d < 0,
@@ -3485,7 +3504,7 @@ class PushPullTool(Tool):
         top_holes = [[v + normal * d for v in h] for h in base_holes]
         count = len(base)
         faces = scene.faces
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         kinds = [
             classify_push_edge(face, base[i], base[(i + 1) % count], faces,
                                memo)
@@ -3627,7 +3646,9 @@ class PushPullTool(Tool):
         seams; they are the user's and stay (#1213)."""
         cap = {_key(p) for p in self._cap_positions}
         touched = set()
-        for v in mesh.vertices:
+        from core import mesh_mirror
+        near = mesh_mirror.vertices_near_keys(mesh, cap)
+        for v in (mesh.vertices if near is None else near):
             if _key(v.position) in cap:
                 for e in v.edges:
                     touched.update(e.faces)
@@ -3708,7 +3729,9 @@ class PushPullTool(Tool):
         # of positions and a generator per face were most of this scan.
         keys: dict = {}
         hit = []
-        for f in mesh.faces:
+        from core import mesh_mirror
+        near = mesh_mirror.faces_near_keys(mesh, seedkeys)
+        for f in (mesh.faces if near is None else near):
             for v in f.loop:
                 k = keys.get(id(v))
                 if k is None:

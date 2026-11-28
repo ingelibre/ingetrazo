@@ -3708,7 +3708,10 @@ def translate_points(scene, keys: set, delta: QVector3D) -> None:
     Because vertices are shared, every edge and face referencing a moved vertex
     follows for free — the mechanic behind raising a ridge into a gable roof.
     """
-    moving = [v for v in scene.mesh.vertices if _key(v.position) in keys]
+    from core import mesh_mirror
+    near = mesh_mirror.vertices_near_keys(scene.mesh, keys)
+    moving = [v for v in (scene.mesh.vertices if near is None else near)
+              if _key(v.position) in keys]
     _translate_vertices(scene, moving, delta)
 
 

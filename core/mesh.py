@@ -1432,11 +1432,33 @@ class Mesh:
         onto the kept vertex; zero-length edges vanish, duplicate edges merge
         their incidence, and faces degenerated below three distinct vertices
         are dropped. Returns whether anything merged. No undo bookkeeping —
-        callers run under a snapshot, like the rest of the stitch."""
+        callers run under a snapshot, like the rest of the stitch.
+
+        Nearly every call finds nothing to weld, after reading the key of
+        every vertex twice (~0.15 s of a push inside a 10 000-face group,
+        28-11). The mesh's mirror says which vertices share a cell and
+        which have a held cell beside theirs: the others are singletons
+        the walk below (:meth:`_weld_coincident_py`) passes over."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        from core import mesh_mirror
+        scan = mesh_mirror.weld_scan(self)
+        if scan is None:
+            return self._weld_coincident_py()
+        shared, beside = scan
+        if not shared:
+            # No same-cell weld: the mesh is what the mirror read, and so
+            # are the candidates of the cross-cell pass.
+            return bool(beside) and self._weld_across_cells()
+        verts = self.vertices
+        return self._weld_coincident_py([verts[i] for i in shared])
+
+    def _weld_coincident_py(self, among=None) -> bool:
+        """The walk of :meth:`weld_coincident`. ``among``: the vertices
+        that share a cell with another, in list order — a vertex alone in
+        its cell forms a group of one, which the loop skips."""
         groups: dict = {}
-        for v in self.vertices:
+        for v in (self.vertices if among is None else among):
             groups.setdefault(_key(v.position), []).append(v)
         changed = False
         for vs in groups.values():
