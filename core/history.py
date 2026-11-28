@@ -308,9 +308,12 @@ class History:
         from core import openings
         openings_before = openings.records(self.scene)
         try:
-            if type(cmd) in _ROLLBACK_AS_BEFORE:
+            if _ROLLBACK_AS_BEFORE.get(type(cmd)) is type(cmd).do:
                 # The command's own «before» would be a second copy of the
-                # very state just captured: it takes this one.
+                # very state just captured: it takes this one. Only while
+                # ``do`` is still ours: an extension or a test that put its
+                # own ``do`` on the class gets the plain call it was written
+                # for.
                 cmd.do(self.scene, _rollback_snapshot=snapshot)
             else:
                 cmd.do(self.scene)
@@ -7481,10 +7484,10 @@ class SetLocationCommand(Command):
 #: went on those copies. Exact types only: a subclass may do something
 #: before its snapshot, or override ``do`` without the keyword. Each ``do``
 #: here captures before it changes anything and never writes to the dict.
-_ROLLBACK_AS_BEFORE = frozenset({
+_ROLLBACK_AS_BEFORE = {c: c.do for c in (
     EraseSelectionCommand, MoveVerticesCommand, FlipVerticesCommand,
     RotateVerticesCommand, ScaleVerticesCommand, StitchSolidCommand,
     SnapshotMutation, SimplifyMeshCommand, SnapshotImport, SnapshotCompound,
     MeshSnapshotCommand, MakeGroupCommand, HealOverlapsCommand,
     RebuildPlanarFacesCommand, RebuildPlaneFacesCommand,
-})
+)}

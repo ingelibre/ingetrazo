@@ -441,3 +441,24 @@ def test_copying_and_restoring_leave_the_collector_as_it_was(enabled):
         assert gc.isenabled() is enabled
     finally:
         gc.enable() if was else gc.disable()
+
+
+def test_a_do_put_on_the_class_by_someone_else_gets_the_plain_call(monkeypatch):
+    """An extension or a test that replaces ``do`` on one of these classes
+    wrote it as ``do(self, scene)``: execute must not hand it the rollback
+    snapshot (a TypeError turned every such command into a failure)."""
+    scene = Scene()
+    scene.mesh.add_face([QVector3D(0, 0, 0), QVector3D(1, 0, 0),
+                         QVector3D(1, 1, 0), QVector3D(0, 1, 0)])
+    hist = History(scene)
+    seen = []
+    monkeypatch.setattr(H.SimplifyMeshCommand, "do",
+                        lambda self, scene: seen.append(scene))
+    assert hist.execute(H.SimplifyMeshCommand(1.0)), hist.last_error
+    assert seen == [scene]
+
+    def refuse(self, scene):
+        raise H.CommandRejected("no")
+    monkeypatch.setattr(H.SimplifyMeshCommand, "do", refuse)
+    assert not hist.execute(H.SimplifyMeshCommand(1.0))
+    assert hist.last_rejected == "no" and hist.last_error is None
