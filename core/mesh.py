@@ -529,7 +529,7 @@ class Mesh:
         ``polygon`` marks it a polygon rather than a circle (#1547)."""
         self._chunk_dirty = True
         self._mut_serial += 1
-        from core.topology import _point_on_seg_incl
+        from core.topology import _SPLIT_TOLERANCE, _point_on_seg_incl
         global _CURVE_COUNTER
         pts = list(loop_points)
         if len(pts) < 2:
@@ -539,10 +539,25 @@ class Mesh:
         if closed:
             pairs.append((pts[-1], pts[0]))
         tagged = False
+        # Only edges inside the loop's padded box can lie on it: testing
+        # every edge of the mesh against every segment took 0.86 s for one
+        # circle on a 10k-face model (profile 28-11). The pad covers the
+        # test's reach (its t slack grows with the segment's length).
+        longest = max((pb - pa).length() for pa, pb in pairs)
+        pad = 1e-3 + 2.0 * _SPLIT_TOLERANCE * (1.0 + longest)
+        xs = [p.x() for p in pts]
+        ys = [p.y() for p in pts]
+        zs = [p.z() for p in pts]
+        x0, x1 = min(xs) - pad, max(xs) + pad
+        y0, y1 = min(ys) - pad, max(ys) + pad
+        z0, z1 = min(zs) - pad, max(zs) + pad
         for e in self.edges:
             if e.curve is not None:
                 continue
             a, b = e.a, e.b
+            if not (x0 <= a.x() <= x1 and y0 <= a.y() <= y1
+                    and z0 <= a.z() <= z1):
+                continue
             for pa, pb in pairs:
                 if _point_on_seg_incl(a, pa, pb) and _point_on_seg_incl(b, pa, pb):
                     e.curve = cid
