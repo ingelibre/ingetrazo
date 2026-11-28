@@ -74,8 +74,8 @@ jobs:
       - name: DWG converter (LibreDWG, from source)
         run: |
           set -e
-          V=0.14.8597
-          SHA=af2646681858a78d756cfb9e0eeb6901f61be3d09ae8f56a98e94b1490dec4ed
+          V=0.15
+          SHA=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d
           cd "$RUNNER_TEMP"
           curl -fsSL -O "https://github.com/LibreDWG/libredwg/releases/download/$V/libredwg-$V.tar.xz"
           echo "$SHA  libredwg-$V.tar.xz" | shasum -a 256 -c -

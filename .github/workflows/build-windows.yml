@@ -103,15 +103,15 @@ jobs:
 
       # DWG en Windows (#101): el dwg2dxf.exe OFICIAL de LibreDWG (su
       # release win64, mingw), con las dos DLL que carga — nada más del zip.
-      # Hash medido el 2026-09-28 (su dist.sha256 no lista los zips): si
+      # Hash de su dist.sha256 (0.15, 2026-11-28; la 0.14.8597 se retiró ese día): si
       # cambia, falla aquí en vez de empaquetar otra cosa. Mismo resultado
       # que el binario de Linux sobre un DWG real (10 084 entidades, 65 capas).
       - name: Conversor DWG (LibreDWG win64)
         shell: bash
         run: |
           set -e
-          V=0.14.8597
-          SHA=7fee5c67c4f451f0542c0d6a3b12e91e99b15faf363fbf8b98ad84bac17ddfa2
+          V=0.15
+          SHA=d1470a554df855d6adc6423e6e6dc564ff1ac64506d552c34816ce6b454e23da
           curl -fsSL -o "$RUNNER_TEMP/ldwg.zip" \
             "https://github.com/LibreDWG/libredwg/releases/download/$V/libredwg-$V-win64.zip"
           echo "$SHA  $RUNNER_TEMP/ldwg.zip" | sha256sum -c -
