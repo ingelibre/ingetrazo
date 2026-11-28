@@ -177,7 +177,7 @@ class Edge:
     """
 
     __slots__ = ("v0", "v1", "faces", "soft", "curve", "layer",
-                 "hidden", "material")
+                 "hidden", "material", "polygon")
 
     def __init__(self, v0: Vertex, v1: Vertex) -> None:
         self.v0 = v0
@@ -200,6 +200,11 @@ class Edge:
         # ``None`` for a plain edge. A split just leaves each side's segments with
         # the same id → the pieces select as separate arcs.
         self.curve: int | None = None
+        # The curve is a POLYGON (drawn by the Polygon tool), not a circle or
+        # an arc: it selects whole like one, but Push/Pull keeps the sides of
+        # its prism hard — a 12-sided prism is a prism, not a cylinder
+        # (#1547). Only meaningful together with ``curve``.
+        self.polygon: bool = False
 
     # Position accessors keep parity with the legacy ``Edge.a`` / ``Edge.b`` so
     # read-only consumers (render, bounds) port with minimal churn.
@@ -242,8 +247,8 @@ PAINT_KEYS = ("color", "mat", "texture", "opacity")
 #: Marco hid an edge, grouped the drawing, and the edge came back (2026-09-10)
 #: because ``hidden`` was added to ``Edge`` later and only some of the copies
 #: learned about it. Adding a flag here now teaches every one of them at once.
-EDGE_FLAG_NAMES = ("soft", "curve", "layer", "hidden", "material")
-EDGE_FLAG_DEFAULTS = (False, None, None, False, None)
+EDGE_FLAG_NAMES = ("soft", "curve", "layer", "hidden", "material", "polygon")
+EDGE_FLAG_DEFAULTS = (False, None, None, False, None, False)
 
 
 def edge_flags(edge) -> tuple:
@@ -514,12 +519,14 @@ class Mesh:
         _CURVE_COUNTER += 1
         return cid
 
-    def tag_curve(self, loop_points, closed: bool = True) -> int | None:
+    def tag_curve(self, loop_points, closed: bool = True,
+                  polygon: bool = False) -> int | None:
         """Mark every edge lying along the drawn ``loop_points`` path as one
         curve (a fresh id), so selecting any segment selects the whole circle/arc.
         Robust to splits: an edge is tagged when both its endpoints fall on one
         of the loop's segments, so a segment split by crossing geometry still has
-        all its pieces tagged. Returns the id, or ``None`` if nothing matched."""
+        all its pieces tagged. Returns the id, or ``None`` if nothing matched.
+        ``polygon`` marks it a polygon rather than a circle (#1547)."""
         self._chunk_dirty = True
         self._mut_serial += 1
         from core.topology import _point_on_seg_incl
@@ -539,6 +546,7 @@ class Mesh:
             for pa, pb in pairs:
                 if _point_on_seg_incl(a, pa, pb) and _point_on_seg_incl(b, pa, pb):
                     e.curve = cid
+                    e.polygon = bool(polygon)
                     tagged = True
                     break
         if tagged:
@@ -917,6 +925,8 @@ class Mesh:
                 if len(flags[i]) > 4 and flags[i][4]:
                     import copy
                     e.material = copy.deepcopy(flags[i][4])
+                if len(flags[i]) > 5 and flags[i][5]:
+                    e.polygon = True
                 if curve is not None:
                     e.curve = curve
                 if layer is not None:
@@ -1169,6 +1179,7 @@ class Mesh:
             "ehidden": {e: e.hidden for e in self.edges},
             "elayer": {e: e.layer for e in self.edges},
             "ecurve": {e: e.curve for e in self.edges},
+            "epoly": {e: e.polygon for e in self.edges},
             "floop": {f: list(f.loop) for f in self.faces},
             "fholes": {f: [list(h) for h in f.hole_loops] for f in self.faces},
             "fattrs": {f: dict(f.attrs) for f in self.faces},
@@ -1205,6 +1216,8 @@ class Mesh:
             e.layer = layer
         for e, cid in snap.get("ecurve", {}).items():
             e.curve = cid
+        for e, poly in snap.get("epoly", {}).items():
+            e.polygon = poly
         for f, loop in snap["floop"].items():
             f.loop = list(loop)
         for f, holes in snap["fholes"].items():

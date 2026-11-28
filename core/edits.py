@@ -140,11 +140,13 @@ def plan_edge_commands(
             # circle leaves its pieces selectable as the same curve entity.
             e_soft = getattr(edge, "soft", False) or None
             e_curve = getattr(edge, "curve", None)
+            e_poly = getattr(edge, "polygon", False) or None
             for sa, sb in ((edge.a, point), (point, edge.b)):
                 if find_duplicate_edge(near.edges(simulated, sa, sb),
                                        sa, sb) is None:
                     commands.append(
-                        AddEdgeCommand(sa, sb, soft=e_soft, curve=e_curve))
+                        AddEdgeCommand(sa, sb, soft=e_soft, curve=e_curve,
+                                       polygon=e_poly))
                     simulated.append(Edge(sa, sb))
 
             # Carry the split into faces sharing this edge — but not the face
@@ -567,11 +569,14 @@ def _append_flat_curve_rebuild(scene, commands, points, *, close_cycles=True) ->
     has_curves = _scene_has_curves(scene)
     verts = [v.position for v in scene.mesh.vertices] + list(points)
     if coplanar_plane(verts) is not None:
-        if has_curves and close_cycles:
-            # Whole-flat drawing with curves: the full rebuild (every minimal
-            # region gets a face — how a lone circle yields its disc).
-            commands.append(RebuildPlanarFacesCommand())
-        elif scene.mesh.faces:
+        # A flat drawing takes the scoped rebuild with coverage semantics
+        # whether it carries curves or not. It used to take the FULL rebuild
+        # once a circle was anywhere on it, and that gives every minimal
+        # region a face: any line drawn afterwards refilled every hole the
+        # user had cut, and with straight lines only the same drawing kept
+        # them open (#1702). The drawn loop's own face (the planner's, or
+        # the Circle tool's) provides the coverage for the new regions.
+        if scene.mesh.faces:
             # Whole-flat, straight edges only, faces present: the SCOPED
             # rebuild with coverage semantics. Two overlapping rectangles must
             # split into three regions (the classic behaviour) — the planner leaves

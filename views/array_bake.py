@@ -121,6 +121,7 @@ def light_face(mesh, f) -> LightFace:
         ed.soft = bool(plan.soft[e])
         ed.hidden = bool(plan.hidden[e])
         ed.curve = plan.curve[e]
+        ed.polygon = bool(plan.polygon[e]) if plan.polygon is not None else False
         ed.layer = plan.layer[e]
         va.edges.add(ed)
         vb.edges.add(ed)

@@ -670,7 +670,8 @@ class RotateTool(ProtractorBase):
                         cmds.append(AddEdgeCommand(
                             m.map(e.a), m.map(e.b),
                             soft=getattr(e, "soft", False) or None,
-                            curve=id_map.get(key)))
+                            curve=id_map.get(key),
+                            polygon=getattr(e, "polygon", False) or None))
                 if face_batches:
                     cmds.append(_MergeCopiedFaces(face_batches))
             else:

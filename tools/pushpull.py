@@ -725,6 +725,7 @@ class PushPullTool(Tool):
         # (the BIM-grade guard); _commit surfaces it in the status bar.
         self._refused: bool = False
         self._topped_out: bool = False
+        self._already_there: bool = False     # a copy landed on what exists (#955)
         # One "too small to commit" hint per drag: a click that does nothing
         # with no word reads as a broken tool, but repeating it on every tiny
         # click is its own annoyance. Cleared in _reset, so each drag gets one.
@@ -1256,7 +1257,32 @@ class PushPullTool(Tool):
         edges and reads like real geometry rather than a loose rubber band."""
         if self._light_rings is None:          # still only the sweep
             len(self._light_faces)              # (made with the faces)
-        return sweep_segments(self._light_rings or [], self._CURVE_FACET_COS)
+        return sweep_segments(self._light_rings or [], self._preview_curve_cos())
+
+    def _preview_curve_cos(self) -> float:
+        """The softening threshold the preview applies: the commit's, except
+        for a polygon's base, whose prism keeps hard sides (#1547) — then
+        no riser is soft (no dihedral is above a cosine of 1)."""
+        face = self.base_face
+        if face is None:
+            return self._CURVE_FACET_COS
+        cached = getattr(self, "_poly_cos_cache", None)
+        if cached is not None and cached[0] is face:
+            return cached[1]
+        poly = False
+        for loop in (face.loop, *face.hole_loops):
+            n = len(loop)
+            for i in range(n):
+                a, b = loop[i], loop[(i + 1) % n]
+                e = next((k for k in a.edges if k.other(a) is b), None)
+                if e is not None and getattr(e, "polygon", False):
+                    poly = True
+                    break
+            if poly:
+                break
+        cos = 1.0 if poly else self._CURVE_FACET_COS
+        self._poly_cos_cache = (face, cos)
+        return cos
 
     def preview_faces(self):
         return self._light_faces
@@ -1283,7 +1309,7 @@ class PushPullTool(Tool):
         faces = spec[0]
         arrays = getattr(faces, "arrays", None)
         if arrays is None:
-            arrays = _sweep_arrays(spec[1], self._CURVE_FACET_COS)
+            arrays = _sweep_arrays(spec[1], self._preview_curve_cos())
             if isinstance(faces, _SweepFaces):
                 faces.arrays = arrays
         return faces, arrays
@@ -2930,6 +2956,8 @@ class PushPullTool(Tool):
                 "solid", d=fmt_len(abs(self.extrusion))), 4000)
             PushPullTool.last_distance = self.extrusion
             last = self._retype_state(cmd)
+        elif self._refused and getattr(self, "_already_there", False):
+            pass        # the copy landed on what is already drawn (#955)
         elif self._refused:
             # The guard rolled the push back to keep the solid watertight; tell
             # the user so the no-op isn't silent — long timeout, it's easy to
@@ -3091,8 +3119,9 @@ class PushPullTool(Tool):
         no-op. Bisection finds a closer height than the old sampling did — it
         converges on the true limit rather than on wherever the cursor
         happened to be."""
+        self._already_there = False
         self._mutate(scene)
-        if not self._refused:
+        if not self._refused or self._already_there:
             return
         target = self._target_mesh(scene)
         wanted = self.extrusion
@@ -3151,6 +3180,9 @@ class PushPullTool(Tool):
                         if base_tag is not None or base_paint else None)
         curve_runs = (self._curve_runs(mesh, self.base_face)
                       if self.base_face is not None else [])
+        # A polygon's prism keeps hard sides (#1547): the positions of the
+        # base's polygon runs, and where the push takes them.
+        poly_keys = self._polygon_keys(curve_runs)
         guard = (mesh.capture_state()
                  if is_closed(mesh) and not _mesh_is_flat(mesh) else None)
         fp_before = self._mesh_fingerprint(mesh) if guard is not None else None
@@ -3177,10 +3209,22 @@ class PushPullTool(Tool):
                 and self._mesh_fingerprint(mesh) == fp_before):
             # The rebuild digested the push back to the starting state (the
             # known holed-face-between-levels class): geometrically a no-op.
-            # Flag it so the commit tells the user instead of failing silently.
-            self._refused = True
-            return
-        self._soften_curve_facets(mesh, before_edges)
+            # A COPY (Ctrl) that lands on a face already there — a box whose
+            # inner face already sits in the wall's plane, the copy pushed to
+            # that wall (#955) — is not a broken push. The reference lands
+            # the copy on it and the two cancel: the partition goes, the box
+            # joins the wall. Before, the commit took "nothing changed" for a
+            # refusal and retried shorter, leaving a 1 cm strip.
+            if self._keep_base and self._dissolve_landed_partition(mesh,
+                                                                   guard):
+                self._already_there = False
+            else:
+                # Flag it so the commit tells the user instead of failing
+                # silently — unless it is a copy, which is just already there.
+                self._refused = True
+                self._already_there = bool(self._keep_base)
+                return
+        self._soften_curve_facets(mesh, before_edges, poly_keys)
         self._tag_moved_curves(mesh, curve_runs)
         if base_tag is not None or base_paint:
             # Only faces carrying at least one vertex this push created — the
@@ -3214,11 +3258,16 @@ class PushPullTool(Tool):
             if n < 2:
                 continue
             ids = []
+            poly: dict = {}
             for i in range(n):
                 e = mesh.find_edge(loop[i], loop[(i + 1) % n])
-                ids.append(getattr(e, "curve", None) if e is not None else None)
+                cid = getattr(e, "curve", None) if e is not None else None
+                ids.append(cid)
+                if cid is not None and getattr(e, "polygon", False):
+                    poly[cid] = True
             if ids[0] is not None and all(c == ids[0] for c in ids):
-                runs.append(([QVector3D(v.position) for v in loop], True))
+                runs.append(([QVector3D(v.position) for v in loop], True,
+                             poly.get(ids[0], False)))
                 continue
             start = next((i for i in range(n) if ids[i] != ids[i - 1]), None)
             if start is None:
@@ -3231,7 +3280,7 @@ class PushPullTool(Tool):
                     while ids[j] == ids[i] and len(pts) <= n:
                         j = (j + 1) % n
                         pts.append(QVector3D(loop[j].position))
-                    runs.append((pts, False))
+                    runs.append((pts, False, poly.get(ids[i], False)))
                 i = (i + 1) % n
         return runs
 
@@ -3243,7 +3292,7 @@ class PushPullTool(Tool):
         if not runs or self._normal is None:
             return
         shift = self._normal * self.extrusion
-        for pts, closed in runs:
+        for pts, closed, polygon in runs:
             moved = [mesh.vertex_at(p + shift) for p in pts]
             if any(v is None for v in moved):
                 continue
@@ -3256,6 +3305,45 @@ class PushPullTool(Tool):
             cid = Mesh.next_curve_id()
             for e in edges:
                 e.curve = cid
+                e.polygon = polygon
+
+    def _dissolve_landed_partition(self, mesh, guard) -> bool:
+        """A copy push came back as the model it started from: its cap fell
+        on a face already there. Remove that face when it is an inner
+        partition — the solid stays closed and sound without it — and say
+        whether it did (#955). Otherwise the mesh is left as it was."""
+        if self._normal is None or not self._cap_positions:
+            return False
+        shift = self._normal.normalized() * self.extrusion
+        keys = {_key(p + shift) for p in self._cap_positions}
+        landed = [f for f in mesh.faces
+                  if not f.hole_loops and len(f.loop) == len(keys)
+                  and {_key(v.position) for v in f.loop} == keys]
+        if len(landed) != 1:
+            return False
+        cracks = _boundary_cracks(mesh)
+        mesh.remove_face(landed[0])
+        if is_closed(mesh) and _boundary_cracks(mesh) <= cracks:
+            return True
+        mesh.restore_state(guard)
+        return False
+
+    def _polygon_keys(self, runs) -> set:
+        """Grid keys of the base's polygon runs and of where the push moves
+        them: a new edge with both ends among them is a polygon prism's
+        side, which stays hard (#1547). Empty for a circle or a plain face —
+        the usual case costs nothing."""
+        keys: set = set()
+        if not runs or self._normal is None:
+            return keys
+        shift = self._normal * self.extrusion
+        for pts, _closed, polygon in runs:
+            if not polygon:
+                continue
+            for p in pts:
+                keys.add(_key(p))
+                keys.add(_key(p + shift))
+        return keys
 
     @staticmethod
     def _mesh_fingerprint(mesh):
@@ -3269,14 +3357,18 @@ class PushPullTool(Tool):
     # (15° steps) softens, a hexagon/octagon (≥45°) keeps its visible edges.
     _CURVE_FACET_COS = 0.85
 
-    def _soften_curve_facets(self, mesh, before_edges) -> None:
+    def _soften_curve_facets(self, mesh, before_edges, poly_keys=()) -> None:
         """Hide the *new* edges between two faces that meet at a shallow dihedral
         — the vertical facet seams of a swept curve — so a pushed circle reads as
         a smooth cylinder while its circle outline (and a polygon's flat sides,
         which meet at a real angle) stay visible. Topology-free: only the render
-        flag changes."""
+        flag changes. A polygon's sides (``poly_keys``, #1547) stay hard:
+        a 12-sided prism meets at 30°, under the threshold, and read as a
+        cylinder."""
         for e in mesh.edges:
             if e in before_edges or e.soft or len(e.faces) != 2:
+                continue
+            if poly_keys and _key(e.a) in poly_keys and _key(e.b) in poly_keys:
                 continue
             d = QVector3D.dotProduct(e.faces[0].normal().normalized(),
                                      e.faces[1].normal().normalized())

@@ -660,6 +660,7 @@ def _append_mesh(dst, src) -> None:
             ne = dst.add_edge(e.a, e.b)
             ne.soft = e.soft
             ne.curve = e.curve
+            ne.polygon = e.polygon
             ne.layer = e.layer
             ne.hidden = e.hidden
             ne.material = copy.deepcopy(e.material) if e.material else None
@@ -773,6 +774,7 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
                 continue
         ne.soft = e.soft
         ne.curve = e.curve
+        ne.polygon = e.polygon
         ne.layer = e.layer
         if e.material:
             ne.material = copy.deepcopy(e.material)

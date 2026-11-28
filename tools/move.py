@@ -1420,7 +1420,8 @@ class MoveTool(Tool):
                     cmds.append(AddEdgeCommand(
                         e.a + d, e.b + d,
                         soft=soft or None,
-                        curve=id_map.get(curve)))
+                        curve=id_map.get(curve),
+                        polygon=getattr(e, "polygon", False) or None))
                 if planned:
                     cmds.append(_PlannedWhenRun(planned))
             if not cmds:

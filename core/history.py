@@ -497,7 +497,7 @@ class AddEdgeCommand(Command):
 
     def __init__(self, a: QVector3D, b: QVector3D, merge: bool = True,
                  soft: bool | None = None, curve: int | None = None,
-                 material=None) -> None:
+                 material=None, polygon: bool | None = None) -> None:
         self.a = QVector3D(a)
         self.b = QVector3D(b)
         self.merge = merge  # kept for API parity; the mesh never duplicates
@@ -505,6 +505,7 @@ class AddEdgeCommand(Command):
         # replaces a curve/soft edge with sub-edges, so the pieces inherit.
         self.soft = soft
         self.curve = curve
+        self.polygon = polygon
         self.material = copy.deepcopy(material) if material else None
         self._existing_paint = None
         self.edge: Optional[Edge] = None
@@ -515,6 +516,8 @@ class AddEdgeCommand(Command):
             edge.soft = self.soft
         if self.curve is not None:
             edge.curve = self.curve
+        if self.polygon is not None:
+            edge.polygon = self.polygon
         if self.material is not None:
             if not self._owned:
                 self._existing_paint = (edge, copy.deepcopy(edge.material))
@@ -850,12 +853,14 @@ class TagCurveCommand(Command):
     draw so the id is captured in the enclosing snapshot (redo keeps it); undo is
     a no-op because that snapshot restores the pre-draw state."""
 
-    def __init__(self, loop_points, closed: bool = True) -> None:
+    def __init__(self, loop_points, closed: bool = True,
+                 polygon: bool = False) -> None:
         self.pts = [QVector3D(p) for p in loop_points]
         self.closed = closed
+        self.polygon = polygon
 
     def do(self, scene) -> None:
-        scene.mesh.tag_curve(self.pts, self.closed)
+        scene.mesh.tag_curve(self.pts, self.closed, polygon=self.polygon)
 
     def undo(self, scene) -> None:
         pass

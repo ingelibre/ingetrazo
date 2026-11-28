@@ -157,12 +157,9 @@ def commit_arc(viewport, pts: list[QVector3D], close_to=None, trim=None):
         after.append(DeleteEdgesCommand([_Seg(QVector3D(a), QVector3D(b))
                                          for a, b in trim]))
     from tools.circle import busy_plane, flat_drawing
-    if flat_drawing(viewport.scene, pts):
-        cmd = build_add_edges(
-            viewport.scene, segments, detect_faces=False,
-            extra=[TagCurveCommand(list(pts), closed=False),
-                   RebuildPlanarFacesCommand()] + after)
-    elif (plane := busy_plane(viewport.scene, pts)) is not None:
+    # A flat drawing takes the scoped path too: the full rebuild it used to
+    # take refilled every hole on the plane (#1702).
+    if (plane := busy_plane(viewport.scene, pts)) is not None:
         from core.history import RebuildPlaneFacesCommand
         cmd = build_add_edges(
             viewport.scene, segments, detect_faces=True,

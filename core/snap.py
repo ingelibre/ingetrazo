@@ -2686,6 +2686,39 @@ def compute_snap(
                 return True
         return False
 
+    def _through_point_on_edge(tp, start):
+        """The through-point lock ``tp`` landed ON the edge under the cursor:
+        where its line crosses that edge, within reach of the cursor — or
+        ``None``, so the on-edge rule decides."""
+        through = tp.guide[0] if tp.guide else None
+        if through is None or "intersection" in off:
+            return None
+        u = tp.point - start
+        if u.length() < 1e-9:
+            return None
+        u = u.normalized()
+        best = None
+        for edge in _edges_near(scene, edge_batch(), cx, cy, et):
+            if (edge.b - edge.a).length() < 1e-9:
+                continue
+            if _point_on_segment_world(start, edge.a, edge.b):
+                continue
+            hit = _line_segment_intersection(start, u, edge.a, edge.b)
+            if hit is None or QVector3D.dotProduct(hit - start, u) <= 0:
+                continue
+            hp = world_to_pixel(hit)
+            if hp is None:
+                continue
+            dh = math.hypot(hp[0] - cx, hp[1] - cy)
+            if dh > et or (is_occluded is not None and is_occluded(hit)):
+                continue
+            if best is None or dh < best[0]:
+                best = (dh, hit)
+        if best is None:
+            return None
+        return SnapResult(best[1], "intersection", COLOR_ENDPOINT,
+                          guide=(through, best[1]))
+
     # 4b. Perpendicular to a wall you started on: drawing square to it locks the
     #     exact perpendicular (magenta) and predicts the connection — where that
     #     perpendicular line crosses another edge near the cursor (the parallel
@@ -2800,6 +2833,16 @@ def compute_snap(
                 line_start, acquired_point, candidate_world - line_start,
                 project_onto_line, inference_angle_deg,
             )
+            if tp is not None and _edge_under_cursor(line_start):
+                # An edge under the cursor is a target the user pointed at
+                # (the same rule as the perpendicular lock above): the lock
+                # may not leave the line short of it. A line across a plate
+                # with a round hole passed near a facet corner, the lock won
+                # by the far edge and the end stopped 0.3 mm inside — the
+                # line did not split the plate (case 8b, 26-11). Where the
+                # locked line crosses that edge near the cursor it is both
+                # things at once; otherwise the edge wins.
+                tp = _through_point_on_edge(tp, line_start)
             if tp is not None:
                 return tp
 
