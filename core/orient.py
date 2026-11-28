@@ -484,6 +484,24 @@ class _ParityQuery:
         return [int(c) for c in ok.sum(axis=1)]
 
 
+def _jittered_rays(direction: QVector3D, rng) -> tuple:
+    """``(n, rays)``: the unit ``direction`` and the ``_RAYS`` rays one
+    parity query votes over — ``n`` itself, then ``n`` nudged by two draws
+    of ``rng`` each."""
+    n = direction.normalized()
+    u, v = _basis(n)
+    rays = []
+    for r in range(_RAYS):
+        if r == 0:
+            d = n
+        else:
+            d = (n
+                 + u * rng.uniform(-_JITTER, _JITTER)
+                 + v * rng.uniform(-_JITTER, _JITTER)).normalized()
+        rays.append(d)
+    return n, rays
+
+
 def ray_parity_outside(origin: QVector3D, direction: QVector3D,
                        triangle_lists, rng: random.Random,
                        packed: Optional[_PackedTris] = None,
@@ -508,18 +526,8 @@ def ray_parity_outside(origin: QVector3D, direction: QVector3D,
         packed = _pack_lists(triangle_lists)
         mask = None
         skip = None
-    n = direction.normalized()
-    u, v = _basis(n)
     # The rays first (the same draws from ``rng``, in the same order).
-    rays = []
-    for r in range(_RAYS):
-        if r == 0:
-            d = n
-        else:
-            d = (n
-                 + u * rng.uniform(-_JITTER, _JITTER)
-                 + v * rng.uniform(-_JITTER, _JITTER)).normalized()
-        rays.append(d)
+    n, rays = _jittered_rays(direction, rng)
     from core._native import native
     if native is not None and packed.a.shape[0]:
         # The Rust engine: the same exact test over the same triangles,
@@ -667,6 +675,339 @@ def _on_face(face, p: QVector3D) -> bool:
              (q - p).x() * v.x() + (q - p).y() * v.y() + (q - p).z() * v.z())
             for q in face.vertices]
     return _point_in_polygon((0.0, 0.0), loop)
+
+
+# ---- The Rust kernels (rust/ingetrazo_core/src/orient.rs) -------------------
+#
+# A pass asks its faces one by one: the normal and the probe of each
+# (``Face.normal``, ``_interior_probe``), then ``_face_side_state`` — two
+# parity queries of seven rays. Those two steps, for all the faces of a
+# round at once, are the "orient" kernels; the rounds, the seam rule, the
+# shells and the flips stay here. The twins are the loop as it always was
+# (``_side_states_py``, ``_probe_rows_py``), and every answer is theirs bit
+# for bit: tests/test_orient_native.py.
+
+#: What the kernel's state codes mean, as ``_face_side_state`` says them.
+_STATES = (None, "outward", "inward", "interior")
+#: Random numbers one ``ray_parity_outside`` draws.
+_DRAWS = 2 * (_RAYS - 1)
+#: seed -> the ``rng.uniform(-_JITTER, _JITTER)`` values of
+#: ``random.Random(seed)``, as far as some pass needed them (one seed kept).
+_DRAW_MEMO: dict = {}
+#: The longest stream kept between passes (16 MB).
+_DRAW_KEEP = 2_000_000
+#: (engine module, hypot name or None): whether the kernels reproduce this
+#: Qt's QVector3D arithmetic, asked once per engine module.
+_kernels_probed = None
+
+
+def _uniform_draws(seed, n: int):
+    """The first ``n`` (or more) values ``random.Random(seed)`` gives to
+    ``rng.uniform(-_JITTER, _JITTER)``, as a float64 array.
+
+    The generator is Python's own: its state goes into NumPy's Mersenne
+    Twister, which makes a double out of two words the way ``random()``
+    does, and ``uniform`` is ``a + (b - a) * random()`` — checked against
+    ``random.Random`` itself on the first values of every stream; if they
+    ever differ the numbers are drawn one by one."""
+    import numpy as np
+    try:
+        known = _DRAW_MEMO.get(seed)
+    except TypeError:                   # a seed that cannot be a key
+        known = None
+        seed_key = False
+    else:
+        seed_key = True
+    if known is not None and len(known) >= n:
+        return known
+    want = max(int(n), 4096)
+    if known is not None:
+        want = max(want, min(2 * len(known), _DRAW_KEEP))
+    lo, hi = -_JITTER, _JITTER
+    out = None
+    try:
+        rng = random.Random(seed)
+        state = rng.getstate()[1]
+        twister = np.random.RandomState(0)
+        twister.set_state(("MT19937",
+                           np.array(state[:-1], dtype=np.uint32),
+                           int(state[-1])))
+        out = lo + (hi - lo) * twister.random_sample(want)
+        head = [rng.uniform(lo, hi) for _ in range(min(want, 2 * _DRAWS))]
+        if out[:len(head)].tolist() != head:
+            out = None
+    except Exception:  # noqa: BLE001 — then one by one
+        out = None
+    if out is None:
+        rng = random.Random(seed)
+        out = np.array([rng.uniform(lo, hi) for _ in range(want)],
+                       dtype=np.float64)
+    if seed_key and len(out) <= _DRAW_KEEP:
+        _DRAW_MEMO.clear()
+        _DRAW_MEMO[seed] = out
+    return out
+
+
+class _Draws:
+    """Stands in for a ``random.Random`` whose draws are already made."""
+
+    def __init__(self, values) -> None:
+        self._next = iter(values).__next__
+
+    def uniform(self, _a, _b) -> float:
+        return self._next()
+
+
+def _kernel_hypot():
+    """The name of this Qt's ``length()`` formula when the orient kernels
+    may run now — the door lets them (``core.topo_native``) and they give
+    what QVector3D gives on a fixed sample — else ``None``: the pass asks
+    its faces in Python. Never cached past the engine module: the door is
+    asked every time."""
+    global _kernels_probed
+    from core import _native, topo_native
+    if topo_native.kernel("orient", "orient_side_states") is None:
+        return None
+    mod = _native.native
+    if _kernels_probed is None or _kernels_probed[0] is not mod:
+        name = None
+        try:
+            name = _probe_kernels(mod)
+        except Exception as exc:  # noqa: BLE001 — then Python
+            import logging
+            logging.getLogger(__name__).warning(
+                "orient kernel probe failed, using Python: %s", exc)
+        _kernels_probed = (mod, name)
+    return _kernels_probed[1]
+
+
+def _probe_sample():
+    """``(directions (K,3) float32, draws (K,12), loops)``: the fixed
+    sample of :func:`_probe_kernels` — directions along the axes, at the
+    0.9 turn of ``_basis``, tiny, long and any; loops that are triangles,
+    quads and L shapes on tilted planes near and far."""
+    import numpy as np
+    rng = np.random.default_rng(20261128)
+    any_dir = rng.normal(size=(160, 3))
+    unit = any_dir / np.linalg.norm(any_dir, axis=1, keepdims=True)
+    turn = np.array([[0.9, 0.3, 0.3], [0.9000001, 0.435, 0.0],
+                     [0.8999999, 0.0, 0.436], [-0.9, 0.1, 0.42]])
+    axes = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0],
+                     [0, -1, 0], [0, 0, -1], [0, 0, 0], [1e-6, 0, 0],
+                     [1, 1e-7, -1e-7], [3e-6, 4e-6, 0]], dtype=np.float64)
+    dirs = np.concatenate([unit, any_dir[:40] * 37.5, any_dir[:20] * 1e-4,
+                           turn, axes]).astype(np.float32)
+    draws = rng.uniform(-_JITTER, _JITTER, size=(len(dirs), _DRAWS))
+    loops = []
+    shapes = ([(0, 0), (1, 0), (0, 1)], [(0, 0), (2, 0), (2, 1), (0, 1)],
+              [(0, 0), (3, 0), (3, 1), (1, 1), (1, 3), (0, 3)],
+              [(0, 0), (4, 0), (4, 3), (3, 3), (3, 1), (1, 1), (1, 3),
+               (0, 3)],
+              [(0, 0), (1, 0), (2, 0)])
+    for k in range(60):
+        a, b = rng.normal(size=3), rng.normal(size=3)
+        if k % 5 == 0:                          # square to the axes
+            a, b = np.eye(3)[k % 3], np.eye(3)[(k + 1) % 3]
+        origin = rng.normal(size=3) * (1000.0 if k % 7 == 0 else 3.0)
+        size = float(rng.choice([0.01, 0.5, 1.0, 12.0]))
+        loops.append([tuple((origin + size * (x * a + y * b)).tolist())
+                      for x, y in shapes[k % len(shapes)]])
+    return dirs, draws, loops
+
+
+class _ProbeCorner:
+    __slots__ = ("position",)
+
+    def __init__(self, xyz) -> None:
+        self.position = QVector3D(*xyz)
+
+
+def _probe_kernels(mod):
+    """The hypot name with which ``mod``'s orient kernels give, on the
+    sample, the rays and the probes QVector3D gives here — or ``None``."""
+    import numpy as np
+    from core import _native
+    from core.mesh import Face
+    name = _native.qt_hypot()
+    if name is None or not hasattr(mod, "orient_ray_dirs"):
+        return None
+    dirs, draws, loops = _probe_sample()
+    want = []
+    for d, row in zip(dirs.tolist(), draws.tolist()):
+        _n, rays = _jittered_rays(QVector3D(*d), _Draws(row))
+        want.extend(r.toTuple() for r in rays)
+    got = mod.orient_ray_dirs(dirs, draws, name)
+    if got.tobytes() != np.array(want, dtype=np.float64).tobytes():
+        return None
+    faces = [Face([_ProbeCorner(p) for p in lp]) for lp in loops]
+    py = _probe_rows_py(faces, {}, {})
+    pos, sizes = _loop_rows(faces)
+    plan = mod.orient_probes(pos, sizes, name)
+    if plan is None:
+        return None
+    rs = _probe_rows_of(plan, faces, {})
+    if any(a.tobytes() != b.tobytes() for a, b in zip(rs, py)):
+        return None
+    return name
+
+
+def _loop_rows(faces):
+    """``(pos (C,3) float32, sizes (F,) int64)``: the corners of each
+    face's outer loop, one face after another."""
+    import numpy as np
+    sizes = [len(f.loop) for f in faces]
+    pos = np.fromiter((c for f in faces for v in f.loop
+                       for c in v.position.toTuple()),
+                      dtype=np.float32, count=3 * sum(sizes)).reshape(-1, 3)
+    return pos, np.asarray(sizes, dtype=np.int64)
+
+
+def _probe_rows_py(faces, all_tris: dict, probes: dict) -> tuple:
+    """``(valid (Q,) bool, normal (Q,3) float32, probe (Q,3) float32)`` of
+    ``faces``: what :func:`_face_side_state` asks each with — its normal,
+    and the point on its material it asks from; ``valid`` False where the
+    normal is too short to ask along (no probe then). ``probes`` memoises
+    them as ``_face_side_state`` does, and is read first."""
+    import numpy as np
+    q = len(faces)
+    valid = np.zeros(q, dtype=bool)
+    normal = np.zeros((q, 3), dtype=np.float32)
+    point = np.zeros((q, 3), dtype=np.float32)
+    for i, face in enumerate(faces):
+        known = probes.get(face)
+        if known is not None:
+            n, probe = known
+        else:
+            n = face.normal()
+            probe = None
+        normal[i] = n.toTuple()
+        if n.length() < 1e-9:
+            continue
+        if probe is None:
+            probe = _interior_probe(face, all_tris.get(face))
+            probes[face] = (n, probe)
+        valid[i] = True
+        point[i] = probe.toTuple()
+    return valid, normal, point
+
+
+def _probe_rows_of(plan, faces, all_tris: dict) -> tuple:
+    """:func:`_probe_rows_py`'s arrays out of ``orient_probes``' plan: the
+    kernel gives the normal of every face and the centroid of those it sits
+    on; a holed face, and one whose centroid is off its own material, get
+    their probe here (the largest triangle's centroid)."""
+    import numpy as np
+    normal, point, kind = plan
+    valid = kind != 0
+    mine = kind == 2
+    for i, face in enumerate(faces):
+        if face.hole_loops and valid[i]:
+            mine[i] = True
+    for i in np.flatnonzero(mine).tolist():
+        face = faces[i]
+        point[i] = _interior_probe(face, all_tris.get(face)).toTuple()
+    return valid, normal, point
+
+
+def _probe_rows(faces, all_tris: dict, probes: dict, hypot) -> tuple:
+    """:func:`_probe_rows_py` through the ``orient_probes`` kernel."""
+    from core import topo_native
+    pos, sizes = _loop_rows(faces)
+    plan = topo_native.call("orient", "orient_probes", pos, sizes, hypot)
+    if plan is None:
+        return _probe_rows_py(faces, all_tris, probes)
+    return _probe_rows_of(plan, faces, all_tris)
+
+
+class _ProbeRows:
+    """The probe rows of one pass, kept between its rounds (no face
+    changes until the flips at its end) — what ``probes`` is to the Python
+    loop, as arrays."""
+
+    __slots__ = ("row", "valid", "normal", "point")
+
+    def __init__(self) -> None:
+        self.row: dict = {}
+        self.valid = self.normal = self.point = None
+
+    def take(self, faces, all_tris, probes, hypot) -> tuple:
+        import numpy as np
+        row = self.row
+        new = [f for f in faces if f not in row] if row else faces
+        if new:
+            valid, normal, point = _probe_rows(new, all_tris, probes, hypot)
+            base = len(row)
+            for i, f in enumerate(new):
+                row[f] = base + i
+            if base:
+                valid = np.concatenate([self.valid, valid])
+                normal = np.concatenate([self.normal, normal])
+                point = np.concatenate([self.point, point])
+            self.valid, self.normal, self.point = valid, normal, point
+            if not base and len(row) == len(faces):
+                return valid, normal, point
+        idx = np.fromiter((row[f] for f in faces), dtype=np.int64,
+                          count=len(faces))
+        return self.valid[idx], self.normal[idx], self.point[idx]
+
+
+def _side_states_py(faces, seed, comp_of, sub, masks, fidx, boundary,
+                    probes, all_tris):
+    """What each of ``faces`` reads as (:func:`_face_side_state`), in
+    order, off one ``random.Random(seed)`` — one at a time, as it is
+    asked for: a caller that stops early draws no further."""
+    rng = random.Random(seed)
+    for f in faces:
+        c = comp_of[f]
+        yield _face_side_state(f, boundary, rng, packed=sub[c],
+                               mask=masks[c], skip=fidx[f], probes=probes,
+                               all_tris=all_tris)
+
+
+def _side_states(faces, seed, comp_of, sub, masks, fidx, boundary, probes,
+                 all_tris, rows=None):
+    """:func:`_side_states_py` — the states of ``faces`` in order, to be
+    read in order — through the ``orient_side_states`` kernel when it may
+    run: every face of the round in one call, the random numbers drawn
+    here and taken there in the same order. Each face is judged against
+    ``sub[c]`` under ``masks[c]`` (``c`` its component), minus itself."""
+    hypot = _kernel_hypot() if faces else None
+    if hypot is not None:
+        import numpy as np
+        from core import _native, topo_native
+        if rows is None:
+            rows = _ProbeRows()
+        valid, normal, point = rows.take(faces, all_tris, probes, hypot)
+        slot_of: dict = {}
+        sets: list = []
+        set_masks: list = []
+        slots: list = []
+        for f in faces:
+            c = comp_of[f]
+            k = slot_of.get(c)
+            if k is None:
+                k = slot_of[c] = len(sets)
+                sp = sub[c]
+                if sp.native is None:
+                    sp.native = _native.native.ParityTris(
+                        np.ascontiguousarray(sp.a, dtype=np.float64),
+                        np.ascontiguousarray(sp.e1, dtype=np.float64),
+                        np.ascontiguousarray(sp.e2, dtype=np.float64),
+                        np.ascontiguousarray(sp.face_idx, dtype=np.int64))
+                sets.append(sp.native)
+                set_masks.append(np.ascontiguousarray(masks[c], dtype=bool))
+            slots.append(k)
+        q = len(faces)
+        plan = topo_native.call(
+            "orient", "orient_side_states", sets, set_masks,
+            np.asarray(slots, dtype=np.int64),
+            np.fromiter((fidx[f] for f in faces), dtype=np.int64, count=q),
+            valid, normal, point, _uniform_draws(seed, 2 * _DRAWS * q),
+            hypot)
+        if plan is not None:
+            return [_STATES[k] for k in plan.tolist()]
+    return _side_states_py(faces, seed, comp_of, sub, masks, fidx, boundary,
+                           probes, all_tris)
 
 
 # ---- Public API ------------------------------------------------------------
@@ -873,6 +1214,7 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
         return {c: base[r] for c, r in comp_rows.items()}
 
     probes: dict = {}
+    rows = _ProbeRows()
 
     # A closed skin wound one way is decided by a few of its faces, not by
     # every one: its faces can only all look out or all look in, so the
@@ -891,7 +1233,7 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
         for c, members in by_comp.items():
             verdict = _shell_verdict(
                 members, asked_first, boundary, seed, sub[c], all_true[c],
-                fidx, probes, all_tris)
+                fidx, probes, all_tris, rows)
             if verdict is None:
                 continue
             decided.add(c)
@@ -911,15 +1253,11 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
                 return shell_flips
 
     for _ in range(4):
-        rng = random.Random(seed)
         base_by_comp = _boundary_base(set(boundary))
         interior_now = set()
-        for f in scope:
-            c = comp_of[f]
-            sp = sub[c]
-            state = _face_side_state(
-                f, boundary, rng, packed=sp, mask=base_by_comp[c],
-                skip=fidx[f], probes=probes, all_tris=all_tris)
+        for f, state in zip(scope, _side_states(
+                scope, seed, comp_of, sub, base_by_comp, fidx, boundary,
+                probes, all_tris, rows)):
             if state == "interior":
                 interior_now.add(f)
         # An edge only two faces share is a seam of one surface: both are
@@ -962,17 +1300,13 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
         scope = [f for f in scope if comp_of[f] not in open_comps]
         if not scope:
             return shell_flips
-    rng = random.Random(seed)
     base_by_comp = _boundary_base(set(boundary))
     to_flip = []
-    for f in scope:
-        if f not in boundary:
-            continue
-        c = comp_of[f]
-        sp = sub[c]
-        if _face_side_state(f, boundary, rng, packed=sp,
-                            mask=base_by_comp[c], skip=fidx[f],
-                            probes=probes, all_tris=all_tris) == "inward":
+    asked = [f for f in scope if f in boundary]
+    for f, state in zip(asked, _side_states(
+            asked, seed, comp_of, sub, base_by_comp, fidx, boundary,
+            probes, all_tris, rows)):
+        if state == "inward":
             to_flip.append(f)
     # Through an open mesh (the scoped path above) the flips are checked
     # before they stay: a solid whose shared edges disagree MORE after the
@@ -1019,7 +1353,7 @@ def _orient_scoped(mesh, seed, only, _ctx, comp_of, all_tris, fidx, packed,
 
 
 def _shell_verdict(members, asked_first, boundary, seed, packed, mask,
-                   fidx, probes, all_tris) -> Optional[str]:
+                   fidx, probes, all_tris, rows=None) -> Optional[str]:
     """``"outward"`` or ``"inward"`` for a closed skin wound one way (see
     :func:`_coherent_shells`), read from a few of its faces: the ones the
     edit named and others spread over the skin. ``None`` unless every one
@@ -1041,12 +1375,10 @@ def _shell_verdict(members, asked_first, boundary, seed, packed, mask,
             break
         if f not in sample:
             sample.append(f)
-    rng = random.Random(seed)
     verdict = None
-    for f in sample:
-        state = _face_side_state(f, boundary, rng, packed=packed, mask=mask,
-                                 skip=fidx[f], probes=probes,
-                                 all_tris=all_tris)
+    one = dict.fromkeys(sample, 0)
+    for state in _side_states(sample, seed, one, {0: packed}, {0: mask},
+                              fidx, boundary, probes, all_tris, rows):
         if state not in ("outward", "inward"):
             return None
         if verdict is None:
