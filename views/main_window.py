@@ -13210,6 +13210,8 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, tr("Export IFC failed"), str(exc))
             return
         self.statusBar().showMessage(
+            tr("1 IFC element exported to {path}", path=path_str)
+            if count == 1 else
             tr("{n} IFC elements exported to {path}",
                n=count, path=path_str), 5000)
 
