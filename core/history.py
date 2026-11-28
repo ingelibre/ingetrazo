@@ -7007,6 +7007,21 @@ class RebuildPlaneFacesCommand(Command):
             ]
         old = [([tuple(t) for t in f.triangulate()], f.normal(), dict(f.attrs))
                for f in plane_faces]
+        # Box of each old face, so covering() only runs the triangle test on
+        # the faces whose box can hold the probe. Testing every region
+        # against every triangle of the plane was quadratic: a line or a
+        # circle on a 30×30 grid took 5.6 s, 44 s on 50×50 (profile 28-11).
+        # The pad dwarfs _point_in_tri's slack, and the candidates keep the
+        # old order, so the first covering face is the same as before.
+        import numpy as np
+        old_lo = np.full((len(old), 3), np.inf)
+        old_hi = np.full((len(old), 3), -np.inf)
+        for i, (old_tris, _n, _a) in enumerate(old):
+            if old_tris:
+                pts = np.array([(p.x(), p.y(), p.z()) for t in old_tris
+                                for p in t], dtype=np.float64)
+                old_lo[i] = pts.min(axis=0) - 1e-4
+                old_hi[i] = pts.max(axis=0) + 1e-4
         segments = [(QVector3D(e.a), QVector3D(e.b)) for e in plane_edges]
         # Copy/Explode can arrive without the drawing planner pre-splitting
         # crossings. Carry flags onto the arrangement's new sub-edges too.
@@ -7048,7 +7063,10 @@ class RebuildPlaneFacesCommand(Command):
             big = max(tris, key=lambda t: QVector3D.crossProduct(
                 t[1] - t[0], t[2] - t[0]).lengthSquared())
             probe = (big[0] + big[1] + big[2]) / 3.0
-            for old_tris, nrm, attrs in old:
+            q = np.array((probe.x(), probe.y(), probe.z()))
+            hits = np.flatnonzero(((old_lo <= q) & (q <= old_hi)).all(axis=1))
+            for i in hits.tolist():
+                old_tris, nrm, attrs = old[i]
                 if any(_point_in_tri(probe, t0, t1, t2)
                        for t0, t1, t2 in old_tris):
                     return nrm, attrs
