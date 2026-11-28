@@ -4729,5 +4729,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Báo cáo các nhóm và cấu kiện không xoay được."
+ "The report of groups and components that could not be rotated.": "Báo cáo các nhóm và cấu kiện không xoay được.",
+ "Download the whole library…": "Tải toàn bộ thư viện…",
+ "Download every model so the library works offline": "Tải mọi mô hình để dùng thư viện khi ngoại tuyến",
+ "Whole library downloaded": "Đã tải toàn bộ thư viện",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Tải {n} mô hình (khoảng {mb} MB) để dùng thư viện khi không có kết nối? Bạn vẫn có thể làm việc trong lúc đó, và lượt tải bị hủy sẽ tiếp tục từ chỗ đã dừng.",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Đã dừng tải: phần đã tải được giữ lại, phần còn lại tiếp tục lần sau.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Không tải được {n} mô hình. Hãy kiểm tra kết nối và thử lại: phần đã tải được giữ lại.",
+ "The whole library is downloaded and works offline.": "Toàn bộ thư viện đã được tải và dùng được khi ngoại tuyến.",
+ "Downloading “{name}”…": "Đang tải “{name}”…",
+ "Drawing Grid": "Lưới vẽ"
 }

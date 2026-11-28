@@ -4705,5 +4705,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "ລາຍງານກຸ່ມ ແລະ ອົງປະກອບທີ່ໝຸນບໍ່ໄດ້"
+ "The report of groups and components that could not be rotated.": "ລາຍງານກຸ່ມ ແລະ ອົງປະກອບທີ່ໝຸນບໍ່ໄດ້",
+ "Download the whole library…": "ດາວໂຫຼດຄັງທັງໝົດ…",
+ "Download every model so the library works offline": "ດາວໂຫຼດທຸກແບບຈຳລອງເພື່ອໃຊ້ຄັງແບບອອບລາຍ",
+ "Whole library downloaded": "ດາວໂຫຼດຄັງທັງໝົດແລ້ວ",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "ດາວໂຫຼດ {n} ແບບຈຳລອງ (ປະມານ {mb} MB) ເພື່ອໃຊ້ຄັງໂດຍບໍ່ຕ້ອງເຊື່ອມຕໍ່ບໍ? ທ່ານສາມາດເຮັດວຽກຕໍ່ໄດ້ໃນລະຫວ່າງນັ້ນ ແລະ ການດາວໂຫຼດທີ່ຍົກເລີກຈະສືບຕໍ່ຈາກບ່ອນທີ່ຢຸດ.",
+ "{done} of {total}": "{done} ຈາກ {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "ຢຸດດາວໂຫຼດແລ້ວ: ສິ່ງທີ່ມາຮອດແລ້ວຍັງຢູ່, ສ່ວນທີ່ເຫຼືອຈະສືບຕໍ່ຄັ້ງໜ້າ.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "ດາວໂຫຼດບໍ່ໄດ້ {n} ແບບຈຳລອງ. ກວດການເຊື່ອມຕໍ່ແລ້ວລອງໃໝ່: ສິ່ງທີ່ມາຮອດແລ້ວຍັງຢູ່.",
+ "The whole library is downloaded and works offline.": "ດາວໂຫຼດຄັງທັງໝົດແລ້ວ ແລະ ໃຊ້ໄດ້ແບບອອບລາຍ.",
+ "Downloading “{name}”…": "ກຳລັງດາວໂຫຼດ “{name}”…",
+ "Drawing Grid": "ຕາຂ່າຍແຕ້ມ"
 }

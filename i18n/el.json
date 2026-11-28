@@ -4701,5 +4701,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Η αναφορά για ομάδες και εξαρτήματα που δεν μπορούσαν να περιστραφούν."
+ "The report of groups and components that could not be rotated.": "Η αναφορά για ομάδες και εξαρτήματα που δεν μπορούσαν να περιστραφούν.",
+ "Download the whole library…": "Λήψη όλης της βιβλιοθήκης…",
+ "Download every model so the library works offline": "Κατεβάζει όλα τα μοντέλα ώστε η βιβλιοθήκη να λειτουργεί χωρίς σύνδεση",
+ "Whole library downloaded": "Όλη η βιβλιοθήκη λήφθηκε",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Λήψη {n} μοντέλων (περίπου {mb} MB) ώστε η βιβλιοθήκη να λειτουργεί χωρίς σύνδεση; Μπορείτε να συνεχίσετε να δουλεύετε στο μεταξύ, και μια ακυρωμένη λήψη συνεχίζει από εκεί που σταμάτησε.",
+ "{done} of {total}": "{done} από {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Η λήψη σταμάτησε: ό,τι έφτασε μένει, τα υπόλοιπα συνεχίζουν την επόμενη φορά.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Δεν ήταν δυνατή η λήψη {n} μοντέλων. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά: ό,τι έφτασε μένει.",
+ "The whole library is downloaded and works offline.": "Όλη η βιβλιοθήκη έχει ληφθεί και λειτουργεί χωρίς σύνδεση.",
+ "Downloading “{name}”…": "Λήψη «{name}»…",
+ "Drawing Grid": "Κάναβος σχεδίασης"
 }

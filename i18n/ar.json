@@ -4738,5 +4738,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "البلاغ عن مجموعات ومكونات لم يكن بالإمكان تدويرها."
+ "The report of groups and components that could not be rotated.": "البلاغ عن مجموعات ومكونات لم يكن بالإمكان تدويرها.",
+ "Download the whole library…": "تنزيل المكتبة كاملة…",
+ "Download every model so the library works offline": "ينزّل جميع النماذج لتعمل المكتبة دون اتصال",
+ "Whole library downloaded": "تم تنزيل المكتبة كاملة",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "تنزيل {n} نموذجًا (حوالي {mb} م.ب) لتعمل المكتبة دون اتصال؟ يمكنك مواصلة العمل في الأثناء، والتنزيل الملغى يستأنف من حيث توقف.",
+ "{done} of {total}": "{done} من {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "توقف التنزيل: ما وصل يبقى، والباقي يُستأنف في المرة القادمة.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "تعذّر تنزيل {n} نموذجًا. تحقق من الاتصال وحاول مجددًا: ما وصل يبقى.",
+ "The whole library is downloaded and works offline.": "تم تنزيل المكتبة كاملة وهي تعمل دون اتصال.",
+ "Downloading “{name}”…": "جارٍ تنزيل «{name}»…",
+ "Drawing Grid": "شبكة الرسم"
 }

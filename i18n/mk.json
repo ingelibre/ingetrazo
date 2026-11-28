@@ -4701,5 +4701,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Пријавата за групи и компоненти што не можеа да се вртат."
+ "The report of groups and components that could not be rotated.": "Пријавата за групи и компоненти што не можеа да се вртат.",
+ "Download the whole library…": "Преземи ја целата библиотека…",
+ "Download every model so the library works offline": "Ги презема сите модели за библиотеката да работи без врска",
+ "Whole library downloaded": "Целата библиотека е преземена",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Да се преземат {n} модели (околу {mb} MB) за библиотеката да работи без врска? Можете да продолжите со работа, а откажаното преземање продолжува од каде што застанало.",
+ "{done} of {total}": "{done} од {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Преземањето е запрено: преземеното останува, остатокот продолжува следниот пат.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} модели не можеа да се преземат. Проверете ја врската и обидете се повторно: преземеното останува.",
+ "The whole library is downloaded and works offline.": "Целата библиотека е преземена и работи без врска.",
+ "Downloading “{name}”…": "Се презема „{name}“…",
+ "Drawing Grid": "Мрежа за цртање"
 }

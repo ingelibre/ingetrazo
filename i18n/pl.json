@@ -4710,5 +4710,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Zgłoszenie grup i komponentów, których nie dało się obrócić."
+ "The report of groups and components that could not be rotated.": "Zgłoszenie grup i komponentów, których nie dało się obrócić.",
+ "Download the whole library…": "Pobierz całą bibliotekę…",
+ "Download every model so the library works offline": "Pobiera wszystkie modele, aby biblioteka działała offline",
+ "Whole library downloaded": "Cała biblioteka pobrana",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Pobrać {n} modeli (około {mb} MB), aby biblioteka działała bez połączenia? Możesz w tym czasie pracować dalej, a anulowane pobieranie wznowi się tam, gdzie się zatrzymało.",
+ "{done} of {total}": "{done} z {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Pobieranie zatrzymane: to, co dotarło, zostaje, reszta wznowi się następnym razem.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Nie udało się pobrać {n} modeli. Sprawdź połączenie i spróbuj ponownie: to, co dotarło, zostaje.",
+ "The whole library is downloaded and works offline.": "Cała biblioteka jest pobrana i działa offline.",
+ "Downloading “{name}”…": "Pobieranie „{name}”…",
+ "Drawing Grid": "Siatka rysunkowa"
 }

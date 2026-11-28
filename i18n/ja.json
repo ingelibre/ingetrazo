@@ -4702,5 +4702,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "グループとコンポーネントを回転できない問題の報告。"
+ "The report of groups and components that could not be rotated.": "グループとコンポーネントを回転できない問題の報告。",
+ "Download the whole library…": "ライブラリをすべてダウンロード…",
+ "Download every model so the library works offline": "オフラインで使えるようにすべてのモデルをダウンロードします",
+ "Whole library downloaded": "ライブラリはすべてダウンロード済み",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "接続なしでライブラリを使えるように {n} 個のモデル（約 {mb} MB）をダウンロードしますか？ その間も作業を続けられます。キャンセルしたダウンロードは止まったところから再開します。",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "ダウンロードを停止しました：届いた分は残り、残りは次回再開します。",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} 個のモデルをダウンロードできませんでした。接続を確認して再試行してください：届いた分は残ります。",
+ "The whole library is downloaded and works offline.": "ライブラリはすべてダウンロード済みで、オフラインで使えます。",
+ "Downloading “{name}”…": "「{name}」をダウンロード中…",
+ "Drawing Grid": "作図グリッド"
 }

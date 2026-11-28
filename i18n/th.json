@@ -4705,5 +4705,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "รายงานกลุ่มและคอมโพเนนต์ที่หมุนไม่ได้"
+ "The report of groups and components that could not be rotated.": "รายงานกลุ่มและคอมโพเนนต์ที่หมุนไม่ได้",
+ "Download the whole library…": "ดาวน์โหลดคลังทั้งหมด…",
+ "Download every model so the library works offline": "ดาวน์โหลดโมเดลทั้งหมดเพื่อใช้คลังแบบออฟไลน์",
+ "Whole library downloaded": "ดาวน์โหลดคลังทั้งหมดแล้ว",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "ดาวน์โหลด {n} โมเดล (ประมาณ {mb} MB) เพื่อใช้คลังโดยไม่ต้องเชื่อมต่อหรือไม่? คุณทำงานต่อได้ระหว่างนั้น และการดาวน์โหลดที่ยกเลิกจะทำต่อจากจุดที่หยุด",
+ "{done} of {total}": "{done} จาก {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "หยุดดาวน์โหลดแล้ว: ส่วนที่ได้มาแล้วยังอยู่ ส่วนที่เหลือจะทำต่อครั้งหน้า",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "ดาวน์โหลดไม่ได้ {n} โมเดล ตรวจสอบการเชื่อมต่อแล้วลองใหม่: ส่วนที่ได้มาแล้วยังอยู่",
+ "The whole library is downloaded and works offline.": "ดาวน์โหลดคลังทั้งหมดแล้ว ใช้งานแบบออฟไลน์ได้",
+ "Downloading “{name}”…": "กำลังดาวน์โหลด “{name}”…",
+ "Drawing Grid": "กริดสำหรับวาด"
 }

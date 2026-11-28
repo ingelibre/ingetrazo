@@ -27,12 +27,13 @@ follow [SemVer](https://semver.org).
 - **Componentes dinámicos:** atributos y fórmulas en un componente; al redibujarse, el hueco que corta sigue su nuevo tamaño — gracias a @canalsecuario-blip (#1617).
 - **Matrices vivas:** una matriz de grupos o componentes recuerda cómo se hizo: el número de copias y la distancia o el ángulo se cambian después en Información de la entidad — gracias a @canalsecuario-blip (#1616).
 - **Nombre de la definición** aparte del nombre de cada copia (#199) — gracias a @canalsecuario-blip (#1593).
+- **Biblioteca de componentes sin conexión:** «Descargar toda la biblioteca…» en Más componentes baja los 1510 modelos (unos 185 MB) en segundo plano; se puede cerrar el diálogo y seguir trabajando, y una descarga cortada continúa donde se quedó. Además, insertar un modelo que aún no está descargado ya no congela la ventana mientras llega.
 
 #### Herramientas de dibujo y modelado
 
 - **Nubes de puntos:** importar escaneos LAS, PLY y XYZ para modelar encima, con ajuste a sus puntos (#421) — gracias a @canalsecuario-blip (#1588).
 - **Seleccionar a lazo:** a mano alzada o esquina por esquina — gracias a @canalsecuario-blip (#1579).
-- **Cuadrícula de dibujo en el suelo** con «Ajustar a la cuadrícula», más iconos de cuadrícula e inferencias en la barra de estado (#780) — gracias a @canalsecuario-blip (#1573).
+- **Cuadrícula de dibujo en el suelo** (Cámara ▸ Cuadrícula de dibujo, F7) con «Ajustar a la cuadrícula» (F9), más iconos de cuadrícula e inferencias en la barra de estado (#780) — gracias a @canalsecuario-blip (#1573).
 - **Suavizar aristas por ángulo:** un deslizador en Propiedades y en Edición, con vista previa (#347) — gracias a @canalsecuario-blip (#1562).
 - **Soldar aristas:** los segmentos sueltos en fila se convierten en una curva — gracias a @canalsecuario-blip (#1605).
 - **Variables del modelo en los cálculos:** por ejemplo `=ancho/2` — gracias a @canalsecuario-blip (#1558).

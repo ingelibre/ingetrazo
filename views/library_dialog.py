@@ -19,7 +19,8 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem,
-                               QPushButton, QVBoxLayout)
+                               QMessageBox, QProgressBar, QPushButton,
+                               QVBoxLayout)
 
 from core import library
 from core.i18n import tr
@@ -62,6 +63,24 @@ class LibraryDialog(QDialog):
         self._credit.setWordWrap(True)
         lay.addWidget(self._credit)
 
+        # The whole library at once, for working with no connection: the
+        # same files a click fetches, all of them, in the background.
+        bulk = QHBoxLayout()
+        self._bulk_btn = QPushButton(tr("Download the whole library…"))
+        self._bulk_btn.setToolTip(tr(
+            "Download every model so the library works offline"))
+        self._bulk_btn.clicked.connect(self._toggle_bulk)
+        bulk.addWidget(self._bulk_btn)
+        self._bulk_bar = QProgressBar()
+        self._bulk_bar.setVisible(False)
+        bulk.addWidget(self._bulk_bar, 1)
+        bulk.addStretch(0)
+        lay.addLayout(bulk)
+        self._bulk = None
+        self._bulk_timer = QTimer(self)
+        self._bulk_timer.timeout.connect(self._bulk_tick)
+        self._fetch = None          # a model being downloaded to insert
+
         row = QHBoxLayout()
         self._status = QLabel("")
         row.addWidget(self._status, 1)
@@ -84,6 +103,9 @@ class LibraryDialog(QDialog):
         for c in cats:
             self._cat.addItem(self._cat_label(c), c)
         self._refill()
+        if library.active_bulk is not None and not library.active_bulk.finished:
+            self._follow_bulk(library.active_bulk)   # started earlier, still going
+        self._sync_bulk_button()
 
         # Thumbnails arrive for what is on screen, a few per tick, so
         # scrolling never blocks on the network.
@@ -209,11 +231,107 @@ class LibraryDialog(QDialog):
             licence=tr(e.get("licencia_nombre") or e.get("licencia", "")),
             author=author))
 
+    # ---- the whole library ---------------------------------------------
+    def _sync_bulk_button(self) -> None:
+        if self._bulk is not None and not self._bulk.finished:
+            return
+        if not self._entries:
+            self._bulk_btn.setEnabled(False)
+            return
+        if not library.missing(self._entries):
+            self._bulk_btn.setText(tr("Whole library downloaded"))
+            self._bulk_btn.setEnabled(False)
+        else:
+            self._bulk_btn.setText(tr("Download the whole library…"))
+            self._bulk_btn.setEnabled(True)
+
+    def _toggle_bulk(self) -> None:
+        if self._bulk is not None and not self._bulk.finished:
+            self._bulk.cancel()
+            self._bulk_btn.setEnabled(False)
+            return
+        left = library.missing(self._entries)
+        if not left:
+            self._sync_bulk_button()
+            return
+        mb = library.APPROX_MB
+        if len(left) < len(self._entries):
+            mb = max(1, round(mb * len(left) / len(self._entries)))
+        if QMessageBox.question(
+                self, tr("Component library"),
+                tr("Download {n} models (about {mb} MB) so the library "
+                   "works without a connection? You can keep working "
+                   "meanwhile, and a cancelled download resumes where it "
+                   "stopped.", n=len(left), mb=mb)) != QMessageBox.Yes:
+            return
+        self._follow_bulk(library.start_bulk(self._entries))
+
+    def _follow_bulk(self, bulk) -> None:
+        self._bulk = bulk
+        self._bulk_bar.setRange(0, max(1, bulk.total))
+        self._bulk_bar.setValue(bulk.done)
+        self._bulk_bar.setVisible(True)
+        self._bulk_btn.setText(tr("Cancel download"))
+        self._bulk_btn.setEnabled(True)
+        self._bulk_timer.start(250)
+
+    def _bulk_tick(self) -> None:
+        b = self._bulk
+        if b is None:
+            return
+        self._bulk_bar.setValue(b.done)
+        self._bulk_bar.setFormat(tr("{done} of {total}",
+                                    done=b.done, total=b.total))
+        if not b.finished:
+            return
+        self._bulk_timer.stop()
+        self._bulk_bar.setVisible(False)
+        if b.cancelled:
+            self._status.setText(tr(
+                "Download stopped: what arrived stays, the rest resumes "
+                "next time."))
+        elif b.failed:
+            self._status.setText(tr(
+                "{n} models could not be downloaded. Check your connection "
+                "and try again: what arrived stays.", n=b.failed))
+        else:
+            self._status.setText(tr(
+                "The whole library is downloaded and works offline."))
+        self._bulk = None
+        self._sync_bulk_button()
+
     # ---- inserting -----------------------------------------------------
     def _insert(self) -> None:
         it = self._list.currentItem()
-        if it is None:
+        if it is None or self._fetch is not None:
             return
         entry = it.data(Qt.UserRole) or {}
+        if library.model_cached(entry.get("id", "")):
+            self._window.insert_library_component(entry)
+            self.accept()
+            return
+        # Not on disk yet: download it off the interface thread, so the
+        # window keeps answering on a slow connection instead of freezing
+        # for as long as the server takes.
+        self._status.setText(tr("Downloading “{name}”…",
+                                name=self._name_of(entry)))
+        self._insert_btn.setEnabled(False)
+        self._fetch = (entry, library.fetch_model_async(entry))
+        self._fetch_timer = QTimer(self)
+        self._fetch_timer.timeout.connect(self._fetch_tick)
+        self._fetch_timer.start(100)
+
+    def _fetch_tick(self) -> None:
+        entry, job = self._fetch
+        if not job.finished:
+            return
+        self._fetch_timer.stop()
+        self._fetch = None
+        self._insert_btn.setEnabled(True)
+        if job.path is None:
+            self._status.setText(tr(
+                "Could not download “{name}”. Check your connection.",
+                name=self._name_of(entry)))
+            return
         self._window.insert_library_component(entry)
         self.accept()

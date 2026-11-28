@@ -517,3 +517,33 @@ def test_the_icons_sit_at_the_far_right_after_the_measurements_box():
     finally:
         win.close()
         win.deleteLater()
+
+
+def test_the_grid_has_its_own_submenu_and_f7_f9_still_work():
+    # Camera ▸ Drawing Grid ▸ …: three rows less in a Camera menu that ran
+    # off the bottom of a 1200 px screen on Wayland. A shortcut whose
+    # action lives only in a submenu must still fire.
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from core.i18n import tr
+    win = _window()
+    try:
+        camera = next(a.menu() for a in win.menuBar().actions()
+                      if a.text() == tr("Camera"))
+        top = camera.actions()
+        assert win._act_grid_show not in top
+        sub = next(a.menu() for a in top if a.menu()
+                   and a.text() == tr("Drawing Grid"))
+        assert sub.actions() == [win._act_grid_show, win._act_grid_snap,
+                                 win._act_grid_settings]
+        win.show()
+        win.activateWindow()
+        _app.processEvents()
+        QTest.keyClick(win.viewport, Qt.Key_F7)
+        _app.processEvents()
+        assert win._act_grid_show.isChecked()
+        QTest.keyClick(win.viewport, Qt.Key_F9)
+        _app.processEvents()
+        assert win._act_grid_snap.isChecked()
+    finally:
+        win.close()

@@ -4702,5 +4702,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "群组和组件无法旋转的报告。"
+ "The report of groups and components that could not be rotated.": "群组和组件无法旋转的报告。",
+ "Download the whole library…": "下载整个库…",
+ "Download every model so the library works offline": "下载所有模型，以便离线使用库",
+ "Whole library downloaded": "整个库已下载",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "下载 {n} 个模型（约 {mb} MB）以便无网络时使用库？期间可以继续工作，取消的下载会从中断处继续。",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "下载已停止：已下载的保留，其余下次继续。",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "有 {n} 个模型无法下载。请检查网络后重试：已下载的保留。",
+ "The whole library is downloaded and works offline.": "整个库已下载，可离线使用。",
+ "Downloading “{name}”…": "正在下载“{name}”…",
+ "Drawing Grid": "绘图网格"
 }

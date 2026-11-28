@@ -65,5 +65,16 @@
  "Line color:": "Line color:",
  "Choose which point inferences are on.": "Choose which point inferences are on.",
  "Tick to switch every point inference of this menu on, untick to switch them all off.": "Tick to switch every point inference of this menu on, untick to switch them all off.",
- "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Show the grid on the ground, snap to it (F7, F9) and choose its spacing."
+ "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.": "Show the grid on the ground, snap to it (F7, F9) and choose its spacing.",
+ "Download the whole library…": "Download the whole library…",
+ "Download every model so the library works offline": "Download every model so the library works offline",
+ "Whole library downloaded": "Whole library downloaded",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.",
+ "Cancel download": "Cancel download",
+ "{done} of {total}": "{done} of {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Download stopped: what arrived stays, the rest resumes next time.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} models could not be downloaded. Check your connection and try again: what arrived stays.",
+ "The whole library is downloaded and works offline.": "The whole library is downloaded and works offline.",
+ "Downloading “{name}”…": "Downloading “{name}”…",
+ "Drawing Grid": "Drawing Grid"
 }

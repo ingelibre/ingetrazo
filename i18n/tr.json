@@ -4701,5 +4701,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Döndürülemeyen gruplar ve bileşenler bildirimi."
+ "The report of groups and components that could not be rotated.": "Döndürülemeyen gruplar ve bileşenler bildirimi.",
+ "Download the whole library…": "Tüm kütüphaneyi indir…",
+ "Download every model so the library works offline": "Kütüphanenin çevrimdışı çalışması için tüm modelleri indirir",
+ "Whole library downloaded": "Tüm kütüphane indirildi",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Kütüphanenin bağlantısız çalışması için {n} model (yaklaşık {mb} MB) indirilsin mi? Bu sırada çalışmaya devam edebilirsiniz; iptal edilen indirme kaldığı yerden sürer.",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "İndirme durduruldu: gelenler kalır, gerisi bir dahaki sefere sürer.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} model indirilemedi. Bağlantınızı kontrol edip yeniden deneyin: gelenler kalır.",
+ "The whole library is downloaded and works offline.": "Tüm kütüphane indirildi ve çevrimdışı çalışıyor.",
+ "Downloading “{name}”…": "“{name}” indiriliyor…",
+ "Drawing Grid": "Çizim ızgarası"
 }

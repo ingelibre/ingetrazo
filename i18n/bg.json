@@ -4705,5 +4705,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Сигналът за групи и компоненти, които не можеха да се завъртят."
+ "The report of groups and components that could not be rotated.": "Сигналът за групи и компоненти, които не можеха да се завъртят.",
+ "Download the whole library…": "Изтегляне на цялата библиотека…",
+ "Download every model so the library works offline": "Изтегля всички модели, за да работи библиотеката без връзка",
+ "Whole library downloaded": "Цялата библиотека е изтеглена",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Да се изтеглят ли {n} модела (около {mb} MB), за да работи библиотеката без връзка? Можете да продължите работа междувременно, а прекъснато изтегляне продължава оттам, докъдето е стигнало.",
+ "{done} of {total}": "{done} от {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Изтеглянето е спряно: изтегленото остава, останалото продължава следващия път.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} модела не можаха да бъдат изтеглени. Проверете връзката и опитайте отново: изтегленото остава.",
+ "The whole library is downloaded and works offline.": "Цялата библиотека е изтеглена и работи без връзка.",
+ "Downloading “{name}”…": "Изтегляне на „{name}“…",
+ "Drawing Grid": "Мрежа за чертане"
 }

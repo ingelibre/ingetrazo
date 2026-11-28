@@ -4701,5 +4701,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Biratu ezin ziren talde eta osagaien txostena."
+ "The report of groups and components that could not be rotated.": "Biratu ezin ziren talde eta osagaien txostena.",
+ "Download the whole library…": "Deskargatu liburutegi osoa…",
+ "Download every model so the library works offline": "Eredu guztiak deskargatzen ditu liburutegia konexiorik gabe erabiltzeko",
+ "Whole library downloaded": "Liburutegi osoa deskargatuta",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "{n} eredu (gutxi gorabehera {mb} MB) deskargatu liburutegia konexiorik gabe erabiltzeko? Bitartean lanean jarraitu dezakezu, eta bertan behera utzitako deskarga gelditu zen tokitik jarraituko du.",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Deskarga geldituta: iritsi dena geratzen da, eta gainerakoa hurrengoan jarraituko du.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Ezin izan dira {n} eredu deskargatu. Egiaztatu konexioa eta saiatu berriro: iritsi dena geratzen da.",
+ "The whole library is downloaded and works offline.": "Liburutegi osoa deskargatuta dago eta konexiorik gabe dabil.",
+ "Downloading “{name}”…": "«{name}» deskargatzen…",
+ "Drawing Grid": "Marrazketa-sareta"
 }

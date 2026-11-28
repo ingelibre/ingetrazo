@@ -4701,5 +4701,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Raportarea grupurilor și componentelor care nu puteau fi rotite."
+ "The report of groups and components that could not be rotated.": "Raportarea grupurilor și componentelor care nu puteau fi rotite.",
+ "Download the whole library…": "Descarcă toată biblioteca…",
+ "Download every model so the library works offline": "Descarcă toate modelele ca biblioteca să funcționeze offline",
+ "Whole library downloaded": "Toată biblioteca a fost descărcată",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Descărcați {n} modele (aproximativ {mb} MB) ca biblioteca să funcționeze fără conexiune? Puteți continua lucrul între timp, iar o descărcare anulată continuă de unde s-a oprit.",
+ "{done} of {total}": "{done} din {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Descărcare oprită: ce a sosit rămâne, restul continuă data viitoare.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} modele nu au putut fi descărcate. Verificați conexiunea și încercați din nou: ce a sosit rămâne.",
+ "The whole library is downloaded and works offline.": "Toată biblioteca este descărcată și funcționează offline.",
+ "Downloading “{name}”…": "Se descarcă „{name}”…",
+ "Drawing Grid": "Grilă de desen"
 }

@@ -4704,5 +4704,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "L'informe de grups i components que no es podien girar."
+ "The report of groups and components that could not be rotated.": "L'informe de grups i components que no es podien girar.",
+ "Download the whole library…": "Baixa tota la biblioteca…",
+ "Download every model so the library works offline": "Baixa tots els models per usar la biblioteca sense connexió",
+ "Whole library downloaded": "Biblioteca completa baixada",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Vols baixar {n} models (uns {mb} MB) per usar la biblioteca sense connexió? Pots continuar treballant mentrestant, i una baixada cancel·lada continua on es va aturar.",
+ "{done} of {total}": "{done} de {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Baixada aturada: el que ha arribat es queda i la resta continuarà la propera vegada.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "No s’han pogut baixar {n} models. Revisa la connexió i torna-ho a provar: el que ha arribat es queda.",
+ "The whole library is downloaded and works offline.": "Tota la biblioteca està baixada i funciona sense connexió.",
+ "Downloading “{name}”…": "S’està baixant «{name}»…",
+ "Drawing Grid": "Quadrícula de dibuix"
 }

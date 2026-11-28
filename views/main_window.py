@@ -2508,6 +2508,11 @@ class MainWindow(QMainWindow):
         # grid on the ground, off until the user asks for it; the settings
         # travel with the document. The same actions are the Grid and Snap
         # switches of the status bar.
+        # In a submenu: three more rows made the Camera menu taller than a
+        # 1200 px screen, and on Wayland Qt cannot tell where the window
+        # sits, so it neither scrolls nor splits the menu — the last rows
+        # simply fell off the bottom of the screen.
+        grid_menu = camera_menu.addMenu(tr("Drawing Grid"))
         self._act_grid_show = QAction(tr("Grid"), self)
         self._act_grid_show.setShortcut(QKeySequence("F7"))
         self._act_grid_show.setStatusTip(tr(
@@ -2516,7 +2521,7 @@ class MainWindow(QMainWindow):
         self._act_grid_show.setCheckable(True)
         self._act_grid_show.toggled.connect(
             lambda on: self._set_grid(visible=on))
-        camera_menu.addAction(self._act_grid_show)
+        grid_menu.addAction(self._act_grid_show)
         self._act_grid_snap = QAction(tr("Snap to Grid"), self)
         self._act_grid_snap.setShortcut(QKeySequence("F9"))
         self._act_grid_snap.setStatusTip(tr(
@@ -2524,12 +2529,12 @@ class MainWindow(QMainWindow):
             "Points of the model still win."))
         self._act_grid_snap.setCheckable(True)
         self._act_grid_snap.toggled.connect(self._set_grid_snap)
-        camera_menu.addAction(self._act_grid_snap)
+        grid_menu.addAction(self._act_grid_snap)
         self._act_grid_settings = QAction(tr("Grid Settings…"), self)
         self._act_grid_settings.setStatusTip(tr(
             "Choose the grid spacing, the major lines and their color."))
         self._act_grid_settings.triggered.connect(self._edit_grid_settings)
-        camera_menu.addAction(self._act_grid_settings)
+        grid_menu.addAction(self._act_grid_settings)
 
         camera_menu.addSeparator()
         for action in self._nav_actions.values():   # Orbit / Pan / Zoom / Zoom Window

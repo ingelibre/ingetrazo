@@ -4702,5 +4702,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "Сообщение о группах и компонентах, которые не удавалось повернуть."
+ "The report of groups and components that could not be rotated.": "Сообщение о группах и компонентах, которые не удавалось повернуть.",
+ "Download the whole library…": "Скачать всю библиотеку…",
+ "Download every model so the library works offline": "Скачивает все модели, чтобы библиотека работала без интернета",
+ "Whole library downloaded": "Вся библиотека скачана",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "Скачать {n} моделей (около {mb} МБ), чтобы библиотека работала без подключения? Можно продолжать работу, а отменённая загрузка продолжится с места остановки.",
+ "{done} of {total}": "{done} из {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "Загрузка остановлена: скачанное остаётся, остальное продолжится в следующий раз.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Не удалось скачать моделей: {n}. Проверьте подключение и попробуйте снова: скачанное остаётся.",
+ "The whole library is downloaded and works offline.": "Вся библиотека скачана и работает без интернета.",
+ "Downloading “{name}”…": "Загрузка «{name}»…",
+ "Drawing Grid": "Сетка для черчения"
 }

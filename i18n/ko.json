@@ -4702,5 +4702,15 @@
  "Text Label": "Text Label",
  "1 IFC element exported to {path}": "1 IFC element exported to {path}",
  "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys": "That point lies on the rotation axis: pick one off it, or change the axis with the arrow keys",
- "The report of groups and components that could not be rotated.": "그룹과 컴포넌트를 회전할 수 없는 문제 보고."
+ "The report of groups and components that could not be rotated.": "그룹과 컴포넌트를 회전할 수 없는 문제 보고.",
+ "Download the whole library…": "라이브러리 전체 다운로드…",
+ "Download every model so the library works offline": "라이브러리를 오프라인으로 쓸 수 있도록 모든 모델을 다운로드합니다",
+ "Whole library downloaded": "라이브러리 전체 다운로드됨",
+ "Download {n} models (about {mb} MB) so the library works without a connection? You can keep working meanwhile, and a cancelled download resumes where it stopped.": "연결 없이 라이브러리를 쓸 수 있도록 모델 {n}개(약 {mb} MB)를 다운로드할까요? 그동안 계속 작업할 수 있으며, 취소한 다운로드는 멈춘 곳에서 이어집니다.",
+ "{done} of {total}": "{done} / {total}",
+ "Download stopped: what arrived stays, the rest resumes next time.": "다운로드 중지됨: 받은 것은 남고 나머지는 다음에 이어집니다.",
+ "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "모델 {n}개를 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요: 받은 것은 남습니다.",
+ "The whole library is downloaded and works offline.": "라이브러리 전체가 다운로드되어 오프라인으로 작동합니다.",
+ "Downloading “{name}”…": "“{name}” 다운로드 중…",
+ "Drawing Grid": "작도 그리드"
 }
