@@ -10,6 +10,14 @@ follow [SemVer](https://semver.org).
 
 - **IngeTrazo para agentes de IA:** `get_takeoff` da el metrado de los objetos BIM como JSON «inge-takeoff», con los mismos GlobalId y cantidades que la exportación IFC, y `select` acepta `global_ids`.
 
+### Rendimiento
+
+- **Abrir un `.igz` antiguo grande (sin espacio de nombres IFC) ya no calcula el SHA-256 de todo el archivo:** por encima de 64 MB, la identidad se deriva del directorio central del ZIP. Los archivos más pequeños y los de JSON plano conservan la misma identidad que en la 0.6.3, así que sus GlobalId no cambian — @h-skycloud.
+
+### Corregido
+
+- **Windows:** los ejemplos `.igz` de JSON plano ya no se descargan con fin de línea CRLF (`.gitattributes`), que cambiaba sus bytes y hacía fallar `test_example_resave_is_unchanged` — @h-skycloud.
+
 ## [0.6.3.3] — 2026-11-26
 
 **Arreglos del motor topológico, para luego migrarlo a Rust.** Antes de pasar el motor a Rust en la 0.6.4, esta versión corrige los fallos del motor que podían hacerte perder trabajo: una línea sobre una cara ya no tapa sus huecos y Empujar/Tirar ya no borra las líneas dibujadas en las caras que estira. Trae además los arreglos críticos de guardar, abrir `.skp`, grupos enormes, planos de sección, aristas y capas. Sin cambios de interfaz, de formato de archivo ni para las extensiones.
