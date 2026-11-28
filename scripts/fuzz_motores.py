@@ -5,7 +5,8 @@
 
 The same seeded sequence of real user operations — rectangles, circles and
 polygons (the tools' own commit), lines, lines across a face, rectangles on
-a face, Push/Pull (plain and Ctrl), face deletion, undo/redo — runs in two
+a face, Push/Pull (plain and Ctrl, stacked, through a solid, of half a cut
+face), face deletion, undo/redo — runs in two
 processes, one with ``INGETRAZO_RUST=0`` and one with ``=1`` (the engine is
 fixed per process). After every step both take an EXACT fingerprint of the
 scene, in list order: vertices as float32 bits, edges with their flags,
@@ -160,6 +161,7 @@ def gen_ops(rng, steps):
         else:
             seq.append(("undo_redo", [rng.randint(1, 3), rng.randint(0, 2)]))
     _add_subdivided_pushes(random.Random(rng.getrandbits(64)), seq)
+    _add_solid_pushes(random.Random(rng.getrandbits(64)), seq)
     return seq
 
 
@@ -183,6 +185,32 @@ def _add_subdivided_pushes(rng, seq):
                 else -rng.choice([0.25, 0.5, 1.0, 1.5]))
         block.append(("side_push", [rng.random(), dist,
                                     rng.random() < 0.15]))
+    seq[at:at] = block
+
+
+def _add_solid_pushes(rng, seq):
+    """In half the sequences, somewhere: what the orientation pass has to
+    tell apart face by face (the "orient" kernels) — Ctrl pushes stacked on
+    one another (partitions in a row), a face cut in two with one half
+    pushed with Ctrl (a partition standing on shared edges), and a
+    rectangle pushed through its solid (a hole, its caps holed faces). Its
+    own random stream, drawn last: the rest is the same without it."""
+    if rng.random() < 0.5:
+        return
+    at = rng.randint(1, len(seq))
+    block = []
+    for _ in range(rng.randint(1, 3)):
+        r = rng.random()
+        if r < 0.4:
+            block.append(("stack", [rng.random(),
+                                    [rng.choice([0.25, 0.5, 1.0])
+                                     for _ in range(rng.randint(2, 4))]]))
+        elif r < 0.7:
+            block.append(("hole", [rng.random(), rng.getrandbits(32),
+                                   rng.random() < 0.3]))
+        else:
+            block.append(("wall", [rng.random(), rng.random(),
+                                   rng.choice([0.25, 0.5, 1.0, -0.25])]))
     seq[at:at] = block
 
 
@@ -357,6 +385,86 @@ def apply_op(scene, hist, op):
         face = _pick(faces, frac)
         which = mesh_index(mesh.faces, face)
         done = _push(scene, hist, face, dist, keep_base=keep)
+        return "face %d %s" % (which,
+                               "committed" if done else "clamped to nothing")
+    if kind == "stack":
+        # Ctrl pushes, each on the face the last one raised.
+        from PySide6.QtGui import QVector3D
+        from tests.test_fuzz_engine import _push
+        frac, dists = data
+        faces = [f for f in mesh.faces
+                 if f.area() > 1e-6 and f.normal().length() > 1e-6]
+        if not faces:
+            return "no faces"
+        face = _pick(faces, frac)
+        which = mesh_index(mesh.faces, face)
+        done = 0
+        for dist in dists:
+            n = face.normal()
+            top = face.centroid() + n * dist
+            if not _push(scene, hist, face, dist, keep_base=True):
+                break
+            done += 1
+            face = next((f for f in scene.mesh.faces
+                         if (f.centroid() - top).length() < 1e-4
+                         and abs(QVector3D.dotProduct(f.normal(), n)) > 0.999),
+                        None)
+            if face is None:
+                break
+        return "face %d, %d pushes" % (which, done)
+    if kind == "hole":
+        # A rectangle on a face, pushed through to the other side.
+        from tests.test_fuzz_engine import (_draw_rect, _push,
+                                            _sample_rect_on_face)
+        frac, sub, keep = data
+        faces = [f for f in mesh.faces
+                 if f.area() > 1e-6 and f.normal().length() > 1e-6]
+        if not faces:
+            return "no faces"
+        face = _pick(faces, frac)
+        which = mesh_index(mesh.faces, face)
+        rect = _sample_rect_on_face(random.Random(sub), face)
+        if rect is None:
+            return "face %d, no room" % which
+        _draw_rect(scene, hist, rect, [])
+        centre = sum(rect, _V(0, 0, 0)) / 4.0
+        inner = next((f for f in scene.mesh.faces
+                      if len(f.loop) == 4 and not f.hole_loops
+                      and (f.centroid() - centre).length() < 1e-4), None)
+        if inner is None:
+            return "face %d, no rectangle" % which
+        done = _push(scene, hist, inner, -50.0, keep_base=keep)
+        return "face %d %s" % (which,
+                               "committed" if done else "clamped to nothing")
+    if kind == "wall":
+        # A line across a face, and one of its halves pushed with Ctrl.
+        from tests.test_fuzz_engine import _push
+        frac, fa, dist = data
+        faces = [f for f in mesh.faces
+                 if len(f.loop) >= 4 and f.area() > 1e-6
+                 and f.normal().length() > 1e-6]
+        if not faces:
+            return "no faces"
+        face = _pick(faces, frac)
+        which = mesh_index(mesh.faces, face)
+        loop = [v.position for v in face.loop]
+        k = len(loop)
+        i = min(k - 1, int(fa * k))
+        j = (i + k // 2) % k
+        a = (loop[i] + loop[(i + 1) % k]) / 2.0
+        b = (loop[j] + loop[(j + 1) % k]) / 2.0
+        if (a - b).length() < 1e-6:
+            return "same point"
+        hist.execute(build_add_edges(scene, [(_V(a.x(), a.y(), a.z()),
+                                              _V(b.x(), b.y(), b.z()))]))
+
+        def has(f, p):
+            return any((v.position - p).length() < 1e-5 for v in f.loop)
+        half = next((f for f in scene.mesh.faces
+                     if has(f, a) and has(f, b) and f.area() > 1e-6), None)
+        if half is None:
+            return "face %d, not cut" % which
+        done = _push(scene, hist, half, dist, keep_base=True)
         return "face %d %s" % (which,
                                "committed" if done else "clamped to nothing")
     if kind == "undo_redo":
