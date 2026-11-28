@@ -1277,6 +1277,23 @@ def orient_outward_each(mesh, faces, seed: int = 12345) -> list:
     return flipped
 
 
+def _likely_partitions(mesh, scope, all_tris: dict) -> set:
+    """The faces of ``scope`` (among those in ``all_tris``) whose every
+    edge is shared by three or more faces, and that have an edge at all:
+    where :func:`orient_outward` starts looking for partitions."""
+    touches_manifold = set()
+    crowded = set()                 # faces with an edge of three or more
+    for e in mesh.edges:
+        fs = e.faces
+        if len(fs) < 3:
+            touches_manifold.update(fs)
+        else:
+            crowded.update(fs)
+    in_scope = set(scope)
+    return {f for f in in_scope
+            if f in all_tris and f in crowded and f not in touches_manifold}
+
+
 def orient_outward(mesh, seed: int = 12345, only=None, _ctx=None) -> list:
     """Flip the faces of a closed solid so every boundary normal points
     outward, and mark interior partitions (``face.interior``). Returns the
@@ -1373,17 +1390,7 @@ def orient_outward(mesh, seed: int = 12345, only=None, _ctx=None) -> list:
     # and the next push refused («rompería el sólido»). A face peeled here
     # that is really boundary reads outward/inward in the first round and
     # goes back, so the fixpoint below still has the last word.
-    touches_manifold = set()
-    crowded = set()                 # faces with an edge of three or more
-    for e in mesh.edges:
-        fs = e.faces
-        if len(fs) < 3:
-            touches_manifold.update(fs)
-        else:
-            crowded.update(fs)
-    in_scope = set(scope)
-    seeds = {f for f in in_scope
-             if f in all_tris and f in crowded and f not in touches_manifold}
+    seeds = _likely_partitions(mesh, scope, all_tris)
     boundary = {f: t for f, t in all_tris.items() if f not in seeds}
     mesh_closed = is_closed(mesh)
     shells = _coherent_shells(scope, comp_of) if scope else set()

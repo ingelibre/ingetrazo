@@ -236,13 +236,15 @@ def _tube(b, rng):
     """A block with a hole through it: two holed caps."""
     lo, hi = rng.uniform(0.5, 1.2), rng.uniform(1.8, 2.5)
     hole = [(lo, lo), (hi, lo), (hi, hi), (lo, hi)]
-    for z in (0.0, 1.0):
-        b.face([(0, 0, z), (3, 0, z), (3, 3, z), (0, 3, z)],
-               [[(x, y, z) for x, y in hole]])
+    # Caps wound to look out, their hole walked either way round.
+    b.face([(0, 0, 0), (0, 3, 0), (3, 3, 0), (3, 0, 0)],
+           [[(x, y, 0) for x, y in hole[::rng.choice([1, -1])]]])
+    b.face([(0, 0, 1), (3, 0, 1), (3, 3, 1), (0, 3, 1)],
+           [[(x, y, 1) for x, y in hole[::rng.choice([1, -1])]]])
     b.box(0, 0, 0, 3, 3, 1, skip=(0, 1))
     for k in range(4):
         (x0, y0), (x1, y1) = hole[k], hole[(k + 1) % 4]
-        b.quad((x0, y0, 0), (x1, y1, 0), (x1, y1, 1), (x0, y0, 1))
+        b.quad((x0, y0, 0), (x0, y0, 1), (x1, y1, 1), (x1, y1, 0))
 
 
 def _notched(b, rng):
@@ -338,12 +340,36 @@ def test_the_skins_counted_by_numpy_are_the_same():
         if not mesh.faces:
             continue
         comp = orient._face_components(mesh)
-        for faces in (list(mesh.faces), list(mesh.faces)[::2], []):
+        for faces in (list(mesh.faces)[::2], [], list(mesh.faces)):
             want = orient._coherent_shells_py(faces, comp)
             assert orient._coherent_shells_np(faces, comp) == want
         skins += len(want)
-        holed += any(f.hole_loops for f in mesh.faces)
-    assert skins > 150 and holed > 30
+        holed += bool(want) and any(f.hole_loops for f in mesh.faces)
+    # Skins with holed caps among them: a hole is read against its face.
+    assert skins > 150 and holed > 8
+
+
+def test_the_partitions_a_pass_starts_from():
+    """Every edge of theirs shared by three faces or more."""
+    some = 0
+    for seed in range(400):
+        mesh, _faces = _solid(seed)
+        if not mesh.faces:
+            continue
+        tris = orient._face_triangles(mesh)
+        scope = list(mesh.faces)[seed % 2::1 + seed % 2]
+        touches = set()
+        count: dict = {}
+        for e in mesh.edges:
+            for f in e.faces:
+                count[f] = count.get(f, 0) + 1
+                if len(e.faces) < 3:
+                    touches.add(f)
+        want = {f for f in scope
+                if f in tris and count.get(f) and f not in touches}
+        assert orient._likely_partitions(mesh, scope, tris) == want
+        some += bool(want)
+    assert some > 40
 
 
 def test_the_components_of_a_scope_are_the_floods(monkeypatch):
@@ -391,6 +417,22 @@ def test_the_triangles_packed_from_the_memo_are_the_same():
                 v.position = v.position + QVector3D(0.25, -0.5, 0.125)
             elif turn == 1:                 # turn a face: kept rows are stale
                 orient.turn_face_over(mesh.faces[seed % len(mesh.faces)])
+    # Triangles from before a corner moved are not the memo's any more:
+    # those faces' corners are read from the faces themselves.
+    mesh, _faces = _solid(4, _boxes)
+    old = orient._face_triangles(mesh)
+    v = mesh.vertices[0]
+    v.position = v.position + QVector3D(0.5, 0.5, 0.5)
+    new = orient._face_triangles(mesh)
+    assert any(new[f] is not old[f] for f in mesh.faces)
+    faces = list(mesh.faces)
+    assert (orient._pack_faces(mesh, faces, new).a.tobytes()
+            == orient._pack_lists([new[f] for f in faces]).a.tobytes())
+    assert (orient._pack_faces(mesh, faces, old).a.tobytes()
+            == orient._pack_lists([old[f] for f in faces]).a.tobytes())
+    v.position = v.position + QVector3D(0.25, 0.0, 0.0)
+    stale = orient._loop_rows(faces, old, orient._tri_memo(mesh))
+    assert stale[0].tobytes() == orient._loop_rows(faces)[0].tobytes()
     # A subset, and a face the memo does not know.
     mesh, _faces = _solid(3, _rooms)
     tris = orient._face_triangles(mesh)
@@ -424,6 +466,25 @@ def test_the_draws_are_random_randoms(seed, monkeypatch):
     rng = random.Random(seed)
     assert more.tolist() == [rng.uniform(-orient._JITTER, orient._JITTER)
                              for _ in range(len(more))]
+
+
+def test_the_draws_come_from_numpy_after_a_short_check(monkeypatch):
+    """Python's generator hands its state over: only the first values are
+    drawn one by one, to compare."""
+    monkeypatch.setattr(orient, "_DRAW_MEMO", {})
+    drawn = []
+
+    class Counting(random.Random):
+        def uniform(self, a, b):
+            drawn.append(None)
+            return super().uniform(a, b)
+    monkeypatch.setattr(orient.random, "Random", Counting)
+    got = orient._uniform_draws(4321, 300000)
+    assert len(got) >= 300000 and len(drawn) == 2 * orient._DRAWS
+    monkeypatch.undo()
+    rng = random.Random(4321)
+    assert got[:1000].tolist() == [
+        rng.uniform(-orient._JITTER, orient._JITTER) for _ in range(1000)]
 
 
 def test_the_draws_fall_back_to_python_one_by_one(monkeypatch):
@@ -512,6 +573,13 @@ def _loose_faces(rng, n):
                       for x, y in ((0.4, 0.3), (0.6, 0.3), (0.6, 0.7),
                                    (0.4, 0.7))]]
         faces.append(Face(loop, holes))
+    # Corners of very different sizes: their sum is not exact in doubles,
+    # and Python's sum() makes up for what a plain one loses.
+    wild = [1.6e7, -1.6e7, 3.0e7, 1.0, -1.0, 1e-3, 3e-5, -7e-6, 2.5e-7]
+    for _ in range(n // 10):
+        k = int(rng.integers(3, 9))
+        faces.append(Face([_Corner(rng.choice(wild, size=3).tolist())
+                           for _ in range(k)]))
     return faces
 
 
@@ -534,7 +602,7 @@ def test_the_probes_are_pythons_bit_for_bit(door):
 
 def test_the_probe_rows_of_a_pass_are_kept_and_grow(door):
     rng = np.random.default_rng(3)
-    faces = _loose_faces(rng, 60)
+    faces = _loose_faces(rng, 60)[:60]
     name = orient._kernel_hypot()
     want = orient._probe_rows_py(faces, {}, {})
     rows = orient._ProbeRows()
@@ -649,34 +717,67 @@ def test_each_kind_of_solid_with_and_without_the_kernels(door, monkeypatch,
     assert _row(STATES)[0] > 0
 
 
-def test_asked_in_turn_and_side_by_side_the_faces_read_the_same(
+def test_asked_in_turn_and_side_by_side_the_same_rays_are_cast(
         door, monkeypatch):
     """The kernel's two ways through a row of faces, on the rows of real
-    passes: the faces in turn, and side by side from guessed starts."""
-    caught = []
-    real = topo_native.call
+    passes — the faces in turn, and side by side from guessed starts —
+    against the twin, ray by ray: the states alone hardly tell which
+    random numbers went into which ray."""
+    rows = []
+    kernel_args = []
+    real_call = topo_native.call
+    real_states = orient._side_states
+    real_rays = orient._jittered_rays
 
     def call(family, name, *args):
         if name == "orient_side_states":
-            caught.append(args)
-        return real(family, name, *args)
+            kernel_args.append(args)
+        return real_call(family, name, *args)
+
+    def states(faces, seed, comp_of, sub, masks, fidx, boundary, probes,
+               all_tris, rows_memo=None):
+        del kernel_args[:]
+        out = real_states(faces, seed, comp_of, sub, masks, fidx, boundary,
+                          probes, all_tris, rows_memo)
+        if kernel_args:
+            cast = []
+
+            def rays(direction, rng):
+                n, rs = real_rays(direction, rng)
+                cast.extend(r.toTuple() for r in rs)
+                return n, rs
+            with monkeypatch.context() as mp:
+                mp.setattr(orient, "_jittered_rays", rays)
+                want = list(orient._side_states_py(
+                    faces, seed, comp_of, sub, masks, fidx, boundary, {},
+                    all_tris))
+            rows.append((kernel_args[-1],
+                         [orient._STATES.index(w) for w in want],
+                         np.array(cast, dtype=np.float64).reshape(-1, 3)))
+        return out
     monkeypatch.setattr(topo_native, "call", call)
+    monkeypatch.setattr(orient, "_side_states", states)
     for seed in range(600):
         mesh, _faces = _solid(seed)
         if mesh.faces:
             orient.orient_outward(mesh)
-    monkeypatch.setattr(topo_native, "call", real)
-    settled = second = 0
-    for args in caught:
-        in_turn = door.orient_side_states(*args, 1)
-        together = door.orient_side_states(*args, 2)
-        assert in_turn.tobytes() == door.orient_side_states(*args).tobytes()
-        if together is not None:
-            settled += 1
-            assert together.tobytes() == in_turn.tobytes()
-        second += bool(set(in_turn.tolist()) & {2, 3})
-    # Rows with faces that are asked twice settle too.
-    assert len(caught) > 800 and settled == len(caught) and second > 200
+    monkeypatch.setattr(topo_native, "call", real_call)
+    monkeypatch.setattr(orient, "_side_states", real_states)
+    twice = mixed = 0
+    for args, want, cast in rows:
+        assert door.orient_side_states(*args).tolist() == want
+        for how in (1, 2):
+            got = door.orient_side_rays(*args, how)
+            assert got is not None          # side by side settles
+            assert got[0].tolist() == want
+            assert got[1].shape == cast.shape
+            assert got[1].tobytes() == cast.tobytes()
+        asked_twice = [w in (2, 3) for w in want]
+        twice += any(asked_twice)
+        # A face asked twice with faces after it: their rays start later.
+        mixed += any(asked_twice[:-1]) and not all(asked_twice)
+        assert len(cast) == 7 * (len(want) + sum(asked_twice))
+    assert len(rows) > 800 and twice > 200 and mixed > 100
 
 
 def test_a_big_component_goes_through_the_ray_index(door, monkeypatch):
@@ -719,6 +820,28 @@ def test_a_skin_is_still_asked_a_handful_of_faces(door, monkeypatch):
     assert len(mesh.faces) > 20
     orient.orient_outward(mesh)
     assert [n for n, _r, _s in log] == [orient._SHELL_SAMPLES]
+
+
+def test_a_skin_whose_sample_disagrees_is_asked_face_by_face(monkeypatch):
+    """A few faces speak for a skin only while they all say the same."""
+    b = _Builder(random.Random(9), tilt=False, turn=0.0)
+    _sphere(b, random.Random(9))
+    mesh = Mesh()
+    b.into(mesh)
+    real = orient._side_states
+    asked = []
+
+    def states(faces, *a, **k):
+        asked.append(len(faces))
+        out = list(real(faces, *a, **k))
+        if len(asked) == 1:
+            assert set(out) == {"outward"}
+            out[-1] = "inward"              # one of the sample is misread
+        return out
+    monkeypatch.setattr(orient, "_side_states", states)
+    assert orient.orient_outward(mesh) == []
+    assert asked[0] == orient._SHELL_SAMPLES
+    assert asked[1:] and set(asked[1:]) == {len(mesh.faces)}
 
 
 def _one_box():
