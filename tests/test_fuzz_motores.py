@@ -122,3 +122,76 @@ def test_a_run_reports_each_step_and_where_two_part():
     assert "faces[0].loop[1]: 1 | 2" in fuzz._first_difference(
         {"mesh": {"faces": [{"loop": [0, 1]}]}},
         {"mesh": {"faces": [{"loop": [0, 2]}]}})
+
+
+# ---- --undo-check: undo and redo give the exact scene back -------------------
+
+def _lost(result):
+    return [(i, r["op"], r["undo"]) for i, r in enumerate(result["steps"])
+            if r.get("undo")]
+
+
+def test_the_undo_check_finds_every_snapshot_undo_exact():
+    checks = 0
+    for seed in (0, 3, 4, 17, 21, 102):
+        out = fuzz.run_seed(seed, 12, undo_check="snapshot")
+        assert _lost(out) == [], seed
+        assert all(len(r["d"]) == 3 for r in out["steps"])
+        checks += out["undo_checks"]
+    assert checks > 200         # single steps and the runs of several
+
+
+def test_the_undo_check_sees_an_undo_that_is_one_bit_off(monkeypatch):
+    from core.history import SnapshotMutation
+    real = SnapshotMutation.undo
+
+    def undo(self, scene):
+        real(self, scene)
+        v = scene.mesh.vertices[0]
+        x = float(np.nextafter(np.float32(v.position.x()), np.float32(99)))
+        v.position = V(x, v.position.y(), v.position.z())
+
+    monkeypatch.setattr(SnapshotMutation, "undo", undo)
+    lost = [x for seed in (0, 3, 4) for x in _lost(
+        fuzz.run_seed(seed, 12, undo_check="snapshot"))]
+    assert lost and all(op in ("push", "side_push", "face_rect", "rect",
+                               "line", "face_line", "curve", "grid",
+                               "undo_redo", "delete")
+                        for _i, op, _t in lost)
+    assert any("undo to depth" in t for _i, _op, texts in lost for t in texts)
+
+
+def test_the_undo_check_sees_a_redo_that_loses_a_flag(monkeypatch):
+    from core.history import SnapshotCompound
+    real = SnapshotCompound.do
+
+    def do(self, scene, **kw):
+        again = self.after is not None
+        real(self, scene, **kw)
+        if again and scene.mesh.edges:
+            scene.mesh.edges[-1].soft = not scene.mesh.edges[-1].soft
+
+    monkeypatch.setattr(SnapshotCompound, "do", do)
+    lost = [x for seed in (0, 3, 4) for x in _lost(
+        fuzz.run_seed(seed, 12, undo_check="snapshot"))]
+    assert any("redo to depth" in t or "did not end" in t
+               for _i, _op, texts in lost for t in texts)
+
+
+def test_only_snapshot_commands_are_held_to_exact():
+    from core.history import DeleteFaceCommand
+    scene = _scene()
+    hist = History(scene)
+    check = fuzz.UndoCheck(scene, hist, 1)
+    cmd = build_add_edges(scene, [(V(1, 0, 0), V(1, 1, 0))])
+    hist.execute(cmd)
+    assert check.exact(cmd)
+    assert check.after_step("line", 0) == [] and check.checks >= 2
+    gone = DeleteFaceCommand(scene.mesh.faces[0])
+    hist.execute(gone)
+    assert not check.exact(gone)
+    done = check.checks
+    assert check.after_step("delete", 1) == []
+    # Nothing was undone through it: the floor stands above.
+    assert check.floor == 2 and check.checks == done
+    assert fuzz.UndoCheck(scene, hist, 1, "all").every

@@ -273,7 +273,15 @@ class History:
         ran, ``False`` when it was refused (``last_rejected``) or failed and
         was rolled back (``last_error``) — nothing then reached the stack."""
         _t0 = _time_mod.perf_counter() if _PERF else 0.0
-        snapshot = self.scene.mesh.capture_state()
+        mesh = self.scene.mesh
+        if (type(cmd) is SnapshotMutation and cmd.mutate is None
+                and cmd.after is not None and cmd._target(self.scene) is mesh):
+            # A staged commit (``from_states``): the model already shows
+            # the command's result, which it holds — the rollback state
+            # would be a second copy of that.
+            snapshot = cmd.after
+        else:
+            snapshot = mesh.capture_state()
         if _PERF:
             _plog("command.snapshot",
                   (_time_mod.perf_counter() - _t0) * 1000.0,
@@ -284,7 +292,9 @@ class History:
         from core import openings
         openings_before = openings.records(self.scene)
         try:
-            if type(cmd) is MoveVerticesCommand:
+            if type(cmd) in _ROLLBACK_AS_BEFORE:
+                # The command's own «before» would be a second copy of the
+                # very state just captured: it takes this one.
                 cmd.do(self.scene, _rollback_snapshot=snapshot)
             else:
                 cmd.do(self.scene)
@@ -433,6 +443,12 @@ class History:
         """
         before_state = getattr(cmd, "before", None)
         if not isinstance(cmd, SnapshotMutation) or before_state is None:
+            return self._objects_before()
+        from core.layers import DEFAULT_LAYER, active_layer
+        if active_layer(self.scene) == DEFAULT_LAYER:
+            # No layer active: the «before» is the guides, dimensions and
+            # texts, whichever model the mesh shows — two restores of the
+            # whole mesh for nothing.
             return self._objects_before()
         mesh = self.scene.mesh
         mesh.restore_state(before_state)
@@ -663,9 +679,10 @@ class EraseSelectionCommand(Command):
         self._face_loops = [[QVector3D(v) for v in f.vertices] for f in faces]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
-        self.snapshot = m.capture_state()
+        self.snapshot = (m.capture_state() if _rollback_snapshot is None
+                         else _rollback_snapshot)
         footprint = winding_footprint(m)
         # Loop->face lookups through ONE index: _find_face_by_loop scans the
         # whole mesh per call, and deleting thousands of box-selected faces
@@ -3988,12 +4005,13 @@ class FlipVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = mirror_matrix(self.centre, self.axis)
         rotate_points(scene, {_key(p) for p in self.src}, m)
         for f in self._faces:
@@ -4029,12 +4047,13 @@ class RotateVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = rotation_matrix(self.center, self.axis, self.degrees)
         keys = {_key(p) for p in self.src}
         carried = (_carried_faces(
@@ -4188,12 +4207,13 @@ class ScaleVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = scale_matrix(self.center, self.factor, self.axes)
         rotate_points(scene, {_key(p) for p in self.src}, m)  # generic mapper
         if _flattens(self.factor):
@@ -4365,8 +4385,9 @@ class StitchSolidCommand(Command):
         self.seed = [QVector3D(p) for p in seed_positions]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         run_stitch(scene.mesh, {_key(p) for p in self.seed})
         scene.version += 1
 
@@ -4625,10 +4646,14 @@ class SnapshotMutation(Command):
     def _target(self, scene) -> Mesh:
         return self._mesh if self._mesh is not None else scene.mesh
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         mesh = self._target(scene)
         if self.after is None:
-            self.before = mesh.capture_state()
+            # History's rollback copy is of the scene's mesh: a mutation
+            # aimed at another one (a closed group's) takes its own.
+            self.before = (_rollback_snapshot
+                           if _rollback_snapshot is not None
+                           and mesh is scene.mesh else mesh.capture_state())
             self.mutate(scene)
             self.after = mesh.capture_state()
         else:
@@ -4651,10 +4676,12 @@ class SimplifyMeshCommand(Command):
         self.before_selection: set = set()
         self.faces_removed = 0
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self.after is None:
             from formats.fuse import simplify_mesh
-            self.before = scene.mesh.capture_state()
+            self.before = (scene.mesh.capture_state()
+                           if _rollback_snapshot is None
+                           else _rollback_snapshot)
             self.before_selection = set(scene.selection)
             self.faces_removed = simplify_mesh(
                 scene.mesh, self.max_angle_degrees)
@@ -4955,14 +4982,15 @@ class SnapshotImport(Command):
         _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
                                if kind == "sheet"])
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
         if self.after is None:
             lists_before = {name: list(getattr(scene, name))
                             for name, _, _ in self._TRACKED}
             content_before = self._content_before(scene)
             self._folder_parents_before = dict(scene.folder_parents)
-            self.before = m.capture_state()
+            self.before = (m.capture_state() if _rollback_snapshot is None
+                           else _rollback_snapshot)
             try:
                 self.mutate(scene)
             except BaseException:
@@ -5044,18 +5072,31 @@ class SnapshotCompound(Command):
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self.after is None:
             # First run: snapshot before, apply the plan, clean up any coplanar
             # overlap it created (redundant nested holes / spurious mother), then
             # snapshot the result so undo/redo restore exactly.
-            self.before = scene.mesh.capture_state()
+            self.before = (scene.mesh.capture_state()
+                           if _rollback_snapshot is None
+                           else _rollback_snapshot)
             # Which way every face looked before the draw: the heal may
             # align the faces the draw MADE, never the ones already there
             # (a Reverse Faces undone by the next rectangle).
             footprint = winding_footprint(scene.mesh) if self._heal else None
             for cmd in self.inner:
-                cmd.do(scene)
+                if (type(cmd) is RebuildPlaneFacesCommand
+                        and cmd.take_snapshot):
+                    # Its undo is never asked for in here — this command's
+                    # is one restore of ``before`` — so the copy of the
+                    # whole mesh it would take is dropped (as Explode does).
+                    cmd.take_snapshot = False
+                    try:
+                        cmd.do(scene)
+                    finally:
+                        del cmd.take_snapshot
+                else:
+                    cmd.do(scene)
             if self._heal:
                 for f in heal_overlapping_faces(scene.mesh, footprint=footprint):
                     scene.selection.discard(f)
@@ -5091,8 +5132,9 @@ class MeshSnapshotCommand(Command):
         self.seed = [QVector3D(p) for p in stitch_seed]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         before = set(self.snapshot["faces"])
         for cmd in self.inner:
             cmd.do(scene)
@@ -5155,9 +5197,10 @@ class MakeGroupCommand(Command):
         self.snapshot: Optional[dict] = None
         self.group: Optional[Group] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
-        self.snapshot = m.capture_state()
+        self.snapshot = (m.capture_state() if _rollback_snapshot is None
+                         else _rollback_snapshot)
         # Built once: a redo puts back the SAME group, the one the next
         # commands (Explode, Move, paint…) hold — a fresh one each time
         # left them pointing at a group no longer in the model, and
@@ -6731,8 +6774,9 @@ class HealOverlapsCommand(Command):
         self.snapshot: Optional[dict] = None
         self.healed = 0
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         # partial defaults to auto: the aggressive pass runs only on a flat plan.
         # Orientation is not this command's business (Orient Faces is).
         removed = heal_overlapping_faces(
@@ -6848,11 +6892,12 @@ class RebuildPlanarFacesCommand(Command):
         self.rebuilt = 0
         self.flat = True
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         from core.arrangement import coplanar_plane, planar_rebuild
         from core.topology import _point_on_seg_incl
 
-        self.snapshot = scene.mesh.capture_state()
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         mesh = scene.mesh
         footprint = winding_footprint(mesh)
         if not mesh.edges:
@@ -6967,13 +7012,17 @@ class RebuildPlaneFacesCommand(Command):
     def _on_plane(self, p: QVector3D) -> bool:
         return abs(QVector3D.dotProduct(p - self.origin, self.normal)) < self._TOL
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         from core.arrangement import planar_rebuild
         from core.triangulate import triangulate
         from core.topology import _point_on_seg_incl
 
-        self.snapshot = (scene.mesh.capture_state() if self.take_snapshot
-                         else None)
+        if not self.take_snapshot:
+            self.snapshot = None
+        elif _rollback_snapshot is not None:
+            self.snapshot = _rollback_snapshot
+        else:
+            self.snapshot = scene.mesh.capture_state()
         if self.normal.lengthSquared() < 0.5:
             # No plane, nothing to rebuild. _on_plane would otherwise say
             # yes to EVERY point and the arrangement would run over the
@@ -7353,3 +7402,19 @@ class SetLocationCommand(Command):
         scene.tile_layer = tiles
         scene.terrain = terrain
         scene.version += 1
+
+
+#: The commands whose first act is a copy of ``scene.mesh`` kept as their
+#: undo state. :meth:`History.execute` has just taken that very copy for its
+#: rollback, so it hands it over (``_rollback_snapshot``) instead of the
+#: command taking a second one — a fifth of an edit on a 10 000-face mesh
+#: went on those copies. Exact types only: a subclass may do something
+#: before its snapshot, or override ``do`` without the keyword. Each ``do``
+#: here captures before it changes anything and never writes to the dict.
+_ROLLBACK_AS_BEFORE = frozenset({
+    EraseSelectionCommand, MoveVerticesCommand, FlipVerticesCommand,
+    RotateVerticesCommand, ScaleVerticesCommand, StitchSolidCommand,
+    SnapshotMutation, SimplifyMeshCommand, SnapshotImport, SnapshotCompound,
+    MeshSnapshotCommand, MakeGroupCommand, HealOverlapsCommand,
+    RebuildPlanarFacesCommand, RebuildPlaneFacesCommand,
+})

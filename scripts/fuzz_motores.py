@@ -74,6 +74,34 @@ printed. The engine itself is never changed.
 
 ``FUZZ_MOTORES_PRELOAD=file.py`` runs that file in each worker before the
 sequences (an experiment: patch a suspect and see whether a count moves).
+
+``--undo-check`` — undo and redo must be EXACT. After every step each
+worker undoes the commands the step left on the stack and compares the
+scene's exact fingerprint with the one before the step, redoes them and
+compares with the one after it; and, at steps drawn from the seed, goes
+several steps back and forth in a row (undo n, redo some, undo them again,
+redo all), comparing at every step boundary it lands on. A scene that does
+not come back is listed per seed (``undo/redo``) and fails the run, on
+either side. The detour ends where it started, so the sequence and the
+A-against-B comparison are the ones of a run without it.
+
+It goes back only through commands that undo by restoring a snapshot of
+the mesh (SnapshotCompound, SnapshotMutation…), the ones that promise the
+exact model. ``--undo-check all`` goes through every command: on r064 a
+lone AddEdgeCommand or DeleteFaceCommand, which undo by an inverse edit,
+give the model back in another order and sometimes another model (63 of
+100 seeds flagged, 28-11-2026) — a baseline to compare with ``--dump`` /
+``--against``, not a gate.
+
+``--hashes birth`` numbers the four classes by turn of CREATION, not of
+first hashing: an order that does not move when a snapshot of the mesh
+(which hashes every object it copies) is taken earlier, later or not at
+all. ``--dump FILE`` writes side A's per-step digests, and ``--against
+FILE`` compares them with another run's — another checkout's, to show a
+change left every step's result exactly as it was::
+
+    (old tree) scripts/fuzz_motores.py --same --hashes birth --dump old.json
+    (new tree) scripts/fuzz_motores.py --same --hashes birth --against old.json
 """
 from __future__ import annotations
 
@@ -470,9 +498,123 @@ def _digest(fp, row) -> str:
     return hashlib.blake2b(blob.encode(), digest_size=12).hexdigest()
 
 
+# ---- undo and redo must be exact (--undo-check) ----------------------------
+
+class UndoCheck:
+    """After each step: undo what it pushed, compare; redo, compare; and now
+    and then several steps both ways. Fingerprints are kept per depth of the
+    undo stack, at step boundaries — a tool may run more than one command a
+    step and touch the model between them."""
+
+    def __init__(self, scene, hist, seed: int, mode: str = "snapshot") -> None:
+        self.scene, self.hist = scene, hist
+        self.every = mode == "all"
+        self.rng = random.Random((seed << 8) ^ 0x5EED)
+        self.at = {0: self._fp()}       # stack depth -> exact digest
+        self.floor = 0                  # never undo below (see ``paint``)
+        self.checks = 0
+
+    def _fp(self) -> tuple:
+        """The scene's digest at each of LEVELS."""
+        out = []
+        for canon in ("", "rot", "geom"):
+            blob = json.dumps(scene_fingerprint(self.scene, canon),
+                              sort_keys=True)
+            out.append(hashlib.blake2b(blob.encode(),
+                                       digest_size=12).hexdigest())
+        return tuple(out)
+
+    def _compare(self, what: str, found: list) -> None:
+        depth = len(self.hist.undo_stack)
+        want = self.at.get(depth)
+        if want is None:                # not a step boundary: nothing known
+            return
+        self.checks += 1
+        got = self._fp()
+        if got != want:
+            # The loosest level that still differs says how bad it is.
+            level = max(k for k in range(3) if got[k] != want[k])
+            found.append("%s to depth %d [%s]" % (what, depth, LEVELS[level]))
+
+    def _undo(self, n: int, found: list) -> int:
+        done = 0
+        for _ in range(n):
+            if (len(self.hist.undo_stack) <= self.floor
+                    or not self.hist.undo()):
+                break
+            done += 1
+            self._compare("undo", found)
+        return done
+
+    def _redo(self, n: int, found: list) -> int:
+        done = 0
+        for _ in range(n):
+            if not self.hist.redo():
+                break
+            done += 1
+            self._compare("redo", found)
+        return done
+
+    @staticmethod
+    def exact(cmd) -> bool:
+        """Whether the command undoes by restoring a snapshot of the mesh.
+        The others (a lone AddEdgeCommand, DeleteFaceCommand) undo by an
+        inverse edit, which gives the model back in another order — and,
+        measured on r064, not always the same model."""
+        return any(isinstance(getattr(cmd, name, None), dict)
+                   for name in ("before", "_before", "snapshot"))
+
+    def after_step(self, kind: str, depth0: int) -> list:
+        """Run the checks for the step just applied (the stack stood at
+        ``depth0`` before it). Returns what did not come back."""
+        hist = self.hist
+        depth = len(hist.undo_stack)
+        # Always drawn, so the stream does not depend on the scene.
+        deep = self.rng.random() < 0.35
+        back = self.rng.randint(2, 6)
+        part = self.rng.random()
+        # Depths the step ran through are no boundaries (any more).
+        self.at = {d: v for d, v in self.at.items()
+                   if d <= min(depth0, depth)}
+        self.at[depth] = self._fp()
+        if kind == "paint":
+            # Painted behind the history's back: an undo past this point
+            # and its redo would rightly lose it. Stay above.
+            self.floor = depth
+        self.floor = min(self.floor, depth)
+        if not self.every:
+            # Only snapshot commands are held to «exact»: stay above the
+            # last one that is not.
+            for d in range(depth, max(depth0, self.floor), -1):
+                if not self.exact(hist.undo_stack[d - 1]):
+                    self.floor = d
+                    break
+        found: list = []
+        if hist.redo_stack:
+            # The sequence's own undo left steps to redo: checking would
+            # be fine, but a redo of ours must not eat them. Leave it.
+            return found
+        pushed = depth - max(depth0, self.floor)
+        if pushed > 0:
+            n = self._undo(pushed, found)
+            if self._redo(n, found) != n:
+                found.append("redo refused")
+        if deep and depth - self.floor >= 2:
+            n = self._undo(min(back, depth - self.floor), found)
+            some = max(1, int(part * n)) if n else 0
+            got = self._redo(some, found)
+            got = self._undo(got, found)
+            if self._redo(n - some + got, found) != n - some + got:
+                found.append("redo refused")
+        if len(hist.undo_stack) != depth or self._fp() != self.at[depth]:
+            found.append("the detour did not end where it started [geom]")
+        return found
+
+
 # ---- running ----------------------------------------------------------------
 
-def run_seed(seed: int, steps: int, full: str = "") -> dict:
+def run_seed(seed: int, steps: int, full: str = "",
+             undo_check: str = "") -> dict:
     """One sequence: per step, the op, a note, and the digest of the scene at
     each of LEVELS (and the fingerprint itself at level ``full``). An
     exception ends the sequence — its text is part of what must match."""
@@ -482,14 +624,24 @@ def run_seed(seed: int, steps: int, full: str = "") -> dict:
     fresh_process_state()
     scene = Scene()
     hist = History(scene)
+    check = UndoCheck(scene, hist, seed, undo_check) if undo_check else None
     rows = []
     for op in seq:
         row = {"op": op[0]}
+        depth0 = len(hist.undo_stack)
         try:
             row["note"] = apply_op(scene, hist, op)
         except Exception as exc:  # noqa: BLE001 — recorded, compared
             row["error"] = "%s: %s" % (type(exc).__name__,
                                        _ADDRESS.sub("0x", str(exc))[:300])
+        if check is not None and "error" not in row:
+            try:
+                lost = check.after_step(op[0], depth0)
+            except Exception as exc:  # noqa: BLE001 — an undo that raises
+                lost = ["%s: %s" % (type(exc).__name__,
+                                    _ADDRESS.sub("0x", str(exc))[:200])]
+            if lost:
+                row["undo"] = lost
         fp = scene_fingerprint(scene)
         row["d"] = [_digest(fp, row),
                     _digest(scene_fingerprint(scene, "rot"), row),
@@ -502,7 +654,10 @@ def run_seed(seed: int, steps: int, full: str = "") -> dict:
         rows.append(row)
         if "error" in row:
             break
-    return {"seed": seed, "steps": rows}
+    out = {"seed": seed, "steps": rows}
+    if check is not None:
+        out["undo_checks"] = check.checks
+    return out
 
 
 #: What puts the process back as a new one, before each sequence.
@@ -535,7 +690,8 @@ def stable_hashes(order: str) -> None:
     import itertools
     from core import mesh
     from core.group import Group
-    salt = 0 if order == "serial" else int(order)
+    birth = order == "birth"
+    salt = 0 if order in ("serial", "birth") else int(order)
 
     def install(cls):
         table: dict = {}
@@ -557,6 +713,16 @@ def stable_hashes(order: str) -> None:
 
         cls.__hash__ = __hash__
         cls.__del__ = __del__
+        if birth:
+            # Numbered when made: taking a snapshot sooner or later (it
+            # hashes all it copies) no longer moves anyone's number.
+            init = cls.__init__
+
+            def __init__(self, *a, **k):
+                table[id(self)] = next(turn[0])
+                init(self, *a, **k)
+
+            cls.__init__ = __init__
 
     for cls in (mesh.Vertex, mesh.Edge, mesh.Face, Group):
         install(cls)
@@ -578,7 +744,8 @@ def worker(args) -> int:
             "python": sys.version.split()[0]}
     out.write(json.dumps(head) + "\n")
     for seed in args.seed_list:
-        out.write(json.dumps(run_seed(seed, args.steps, args.full)) + "\n")
+        out.write(json.dumps(run_seed(seed, args.steps, args.full,
+                                      args.undo_check)) + "\n")
         out.flush()
     out.write(json.dumps({"topo_stats": {"%s.%s" % k: v for k, v
                                          in topo_native.stats.items()}})
@@ -617,6 +784,8 @@ def _spawn(args, spec, tag, seeds, work, full=False):
            "--seed-list", ",".join(map(str, seeds))]
     if full:
         cmd += ["--full", args.level]
+    if args.undo_check:
+        cmd += ["--undo-check", args.undo_check]
     log = open(work / (tag + ".log"), "a", encoding="utf-8")
     proc = subprocess.Popen(cmd, env=_env_of(args, spec, work, tag),
                             cwd=str(ROOT), stdout=log, stderr=log)
@@ -631,6 +800,9 @@ def _read(path):
         row = json.loads(line)
         if "seed" in row:
             seeds[row["seed"]] = row["steps"]
+            if "undo_checks" in row:
+                head.setdefault("undo_checks", 0)
+                head["undo_checks"] += row["undo_checks"]
         elif "topo_stats" in row:
             stats = row["topo_stats"]
         else:
@@ -745,6 +917,60 @@ def parent(args) -> int:
         print("  sequence:")
         _show_sequence(seed, args.steps, upto=step)
 
+    lost = {}
+    if args.undo_check:
+        for tag, got in (("A", got_a), ("B", got_b)):
+            for s in ran:
+                for i, r in enumerate(got[s]):
+                    if r.get("undo"):
+                        lost.setdefault(s, []).append(
+                            "%s step %d (%s): %s" % (tag, i, r["op"],
+                                                     "; ".join(r["undo"])))
+        for s in sorted(lost)[:args.detail]:
+            print("\nUNDO/REDO seed %d" % s)
+            for line in lost[s]:
+                print("  " + line)
+            print("  sequence:")
+            _show_sequence(s, args.steps)
+        tally: dict = {}
+        for tag, got in (("A", got_a), ("B", got_b)):
+            for s in ran:
+                for r in got[s]:
+                    for text in r.get("undo", ()):
+                        key = "%s %s %s" % (tag, r["op"], text.split(" to ")[0]
+                                            + " " + text[text.rfind("["):])
+                        tally[key] = tally.get(key, 0) + 1
+        print("\nundo/redo: %d + %d comparisons (A + B), seeds where the "
+              "scene did not come back: %d%s" % (
+                  head_a.get("undo_checks", 0), head_b.get("undo_checks", 0),
+                  len(lost), " %s" % sorted(lost) if lost else ""))
+        for key in sorted(tally):
+            print("  %-50s %d" % (key, tally[key]))
+    changed = []
+    if args.dump:
+        Path(args.dump).write_text(json.dumps(
+            {str(s): [[r["op"], r["d"], r.get("note"), r.get("error"),
+                       r.get("undo")]
+                      for r in got_a[s]] for s in ran}), encoding="utf-8")
+        print("side A's digests written to %s" % args.dump)
+    if args.against:
+        old = json.loads(Path(args.against).read_text(encoding="utf-8"))
+        common = [s for s in ran if str(s) in old]
+        for s in common:
+            mine = [[r["op"], r["d"], r.get("note"), r.get("error"),
+                     r.get("undo")] for r in got_a[s]]
+            if json.loads(json.dumps(mine)) != old[str(s)]:
+                step = next((i for i, (x, y) in enumerate(zip(mine, old[str(s)]))
+                             if json.loads(json.dumps(x)) != y),
+                            min(len(mine), len(old[str(s)])))
+                changed.append((s, step))
+        print("against %s: %d seeds in both, %d differ%s" % (
+            args.against, len(common), len(changed),
+            " (seed, first step): %s" % changed[:40] if changed else ""))
+        if len(common) < len(ran):
+            print("  !! %d seeds are not in that file" % (len(ran) - len(common)))
+            bad = 1
+
     print("\nRESULT: %d seeds, %d run; diverging: %s%s" % (
         len(seeds), len(ran), ", ".join(
             "%s %d" % (name, sum(1 for s in ran if splits[s][k] is not None))
@@ -755,7 +981,8 @@ def parent(args) -> int:
     if errors:
         print("  with an exception (the same on both sides unless listed "
               "as diverging): %s" % errors)
-    return 1 if (diverged or bad or len(ran) < len(seeds)) else 0
+    return 1 if (diverged or bad or lost or changed
+                 or len(ran) < len(seeds)) else 0
 
 
 def _seed_list(text: str):
@@ -788,10 +1015,22 @@ def main(argv=None) -> int:
                          "geom (no list order at all)")
     ap.add_argument("--hashes", default="serial",
                     help="how Vertex/Edge/Face/Group hash in the workers: "
-                         "serial (default: no run-to-run noise), an integer "
-                         "(another repeatable set order), or address (the "
-                         "app's own: noisy). FUZZ_HASHES in --env-a/--env-b "
-                         "sets one side's")
+                         "serial (default: no run-to-run noise), birth (by "
+                         "turn of creation), an integer (another repeatable "
+                         "set order), or address (the app's own: noisy). "
+                         "FUZZ_HASHES in --env-a/--env-b sets one side's")
+    ap.add_argument("--undo-check", nargs="?", const="snapshot", default="",
+                    choices=("snapshot", "all"),
+                    help="after every step, undo and redo (one step, and "
+                         "now and then several) and require the exact "
+                         "scene back. 'snapshot' (default) goes back only "
+                         "through commands that undo by a snapshot; 'all' "
+                         "through every command (r064: the inverse-edit "
+                         "ones do not come back exactly)")
+    ap.add_argument("--dump", default="",
+                    help="write side A's per-step digests to this file")
+    ap.add_argument("--against", default="",
+                    help="compare side A's digests with a --dump file")
     ap.add_argument("--detail", type=int, default=5,
                     help="how many flagged seeds to explain in full")
     ap.add_argument("--work", default="", help="folder for the run's files")
