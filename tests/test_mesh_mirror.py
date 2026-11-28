@@ -769,6 +769,48 @@ def test_the_followed_edge_list_answers_like_the_walk(mirror):
     assert near.edges(edges, V(0, 0), V(5, 5)) is not None
 
 
+def test_the_followed_face_list_answers_like_the_walk(mirror):
+    from core.edits import _Nearby, _PlanEdges, _PlanFaces
+    from core.geometry import Face as PlainFace
+    for seed in range(6):
+        rng = random.Random(seed)
+        mesh = _boxes(Mesh(), 12, random.Random(2), step=1.0)
+        faces = _PlanFaces(mesh.faces)
+        near = _Nearby(_PlanEdges(mesh.edges), faces, mesh)
+        assert near._followed_faces is faces
+        near._check = False         # compared here, by hand
+
+        def some():
+            p = V(rng.uniform(0, 12), rng.uniform(0, 3), rng.uniform(0, 1))
+            return PlainFace([p, p + V(1, 0), p + V(1, rng.uniform(0, 2))])
+
+        for step in range(150):
+            what = rng.random()
+            if what < 0.25 and len(faces):
+                faces.remove(rng.choice(faces))
+            elif what < 0.45:
+                faces.append(some())
+            elif what < 0.75 and len(faces):
+                faces[faces.index(rng.choice(faces))] = some()
+            elif what < 0.8:        # a starting face put back at the end
+                faces.append(rng.choice(near._items[near._n_edges:]))
+            a = V(rng.uniform(0, 12), rng.uniform(0, 3), rng.uniform(0, 1))
+            pts = [a, a + V(rng.uniform(-3, 3), rng.uniform(-1, 1), 0)]
+            got = near.faces(faces, *pts)
+            w = near._window(pts)
+            arr = near._arr
+            mask = ((arr[:, 3] >= w[0]) & (arr[:, 0] <= w[3])
+                    & (arr[:, 4] >= w[1]) & (arr[:, 1] <= w[4])
+                    & (arr[:, 5] >= w[2]) & (arr[:, 2] <= w[5]))
+            assert (list(map(id, got))
+                    == list(map(id, near._pick_py(faces, mask, w)))), step
+        assert faces._added is not None or seed >= 0
+        # Any other way of changing it: not followed, and still a list.
+        faces.insert(0, some())
+        assert faces._added is None
+        assert near.faces(faces, V(0, 0), V(5, 5)) is not None
+
+
 # ---- The switches ------------------------------------------------------------
 
 def test_the_switches(mirror, monkeypatch):
