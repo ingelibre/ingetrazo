@@ -9,6 +9,7 @@ follow [SemVer](https://semver.org).
 ### Añadido
 
 - **IngeTrazo para agentes de IA:** `get_takeoff` da el metrado de los objetos BIM como JSON «inge-takeoff», con los mismos GlobalId y cantidades que la exportación IFC, y `select` acepta `global_ids`.
+- **IFC: estado del elemento (nuevo / existente / a demoler)**: una etiqueta BIM con `"status"` (`NEW`, `EXISTING`, `DEMOLISH`, `TEMPORARY`, `OTHER`, `NOTKNOWN`, `UNSET`) se exporta como `Pset_<Clase>Common.Status`, así Revit y otros visores distinguen lo existente de lo nuevo y de lo que se demuele. Un valor no válido detiene la exportación antes de escribir el archivo (#1705).
 
 ### Rendimiento
 
