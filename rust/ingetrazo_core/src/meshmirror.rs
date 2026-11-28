@@ -38,7 +38,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray2};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::ffi;
-use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyTuple};
 
@@ -123,6 +122,9 @@ pub struct MeshMirror {
     /// [syncs, clean, changed with the serial, changed behind the serial,
     ///  built from nothing]
     counts: [u64; 5],
+    /// Seconds the last sync spent on [positions, vertex index, faces,
+    /// edges].
+    spent: [f64; 4],
 }
 
 fn cell_of(p: &[f64; 3]) -> Cell {
@@ -164,15 +166,14 @@ enum Found {
 
 impl MeshMirror {
     /// Read `mesh.vertices` and their positions (`positions[i]` is
-    /// `vertices[i].position`, listed by the caller in the same breath).
+    /// `vertices[i].position.toTuple()`, listed by the caller in the same
+    /// breath). No Python code runs here.
     fn sync_vertices(&mut self, vertices: &Bound<'_, PyList>, positions: &Bound<'_, PyList>) -> PyResult<Found> {
-        let py = vertices.py();
         let was = self.v_ok;
         // Whatever goes wrong below, no kernel reads the old arrays.
         self.v_ok = false;
         self.f_ok = false;
         self.e_ok = false;
-        let to_tuple = intern!(py, "toTuple");
         let n = vertices.len();
         if positions.len() != n {
             return Err(PyValueError::new_err("positions do not match the vertices"));
@@ -180,9 +181,8 @@ impl MeshMirror {
         let mut npos: Vec<[f64; 3]> = Vec::with_capacity(n);
         let mut awkward = false;
         for i in 0..n {
-            // The only step that runs Python code (PySide's toTuple).
-            let t = positions.get_item(i)?.call_method0(to_tuple)?;
-            let t = t.cast::<PyTuple>().map_err(|_| PyTypeError::new_err("toTuple() gave no tuple"))?;
+            let t = positions.get_item(i)?;
+            let t = t.cast::<PyTuple>().map_err(|_| PyTypeError::new_err("a position that is no tuple"))?;
             if t.len() != 3 {
                 return Err(PyTypeError::new_err("a position without three coordinates"));
             }
@@ -198,6 +198,7 @@ impl MeshMirror {
         if vertices.len() != n {
             return Err(PyValueError::new_err("mesh.vertices changed while it was read"));
         }
+        let t = std::time::Instant::now();
         let mut nptr: Vec<usize> = Vec::with_capacity(n);
         for i in 0..n {
             nptr.push(item_addr(vertices, i)? as usize);
@@ -225,6 +226,7 @@ impl MeshMirror {
         self.vpos = npos;
         self.awkward = awkward;
         self.v_ok = true;
+        self.spent[1] = t.elapsed().as_secs_f64();
         self.vptr_changed = !same_objects;
         if !same_objects {
             // Ring and edge indices of before mean other vertices now.
@@ -346,15 +348,22 @@ impl MeshMirror {
     /// that is not a plain number). After an error nothing is valid: the
     /// next sync starts from nothing.
     fn sync(&mut self, s: &State<'_, '_>) -> PyResult<bool> {
+        let t0 = std::time::Instant::now();
+        self.spent = [0.0; 4];
         let mut found = vec![(self.sync_vertices(s.vertices, s.positions)?, self.v_serial)];
+        let t1 = std::time::Instant::now();
+        self.spent[0] = (t1 - t0).as_secs_f64() - self.spent[1];
         if let (Some(loops), Some(holes)) = (s.loops, s.holes) {
             found.push((self.sync_faces(loops, holes)?, self.f_serial));
             self.f_serial = s.serial;
         }
+        let t2 = std::time::Instant::now();
+        self.spent[2] = (t2 - t1).as_secs_f64();
         if let (Some(v0s), Some(v1s)) = (s.v0s, s.v1s) {
             found.push((self.sync_edges(v0s, v1s)?, self.e_serial));
             self.e_serial = s.serial;
         }
+        self.spent[3] = t2.elapsed().as_secs_f64();
         self.v_serial = s.serial;
         self.counts[0] += 1;
         let slot = if found.iter().any(|(f, _)| *f == Found::New) {
@@ -431,7 +440,7 @@ impl MeshMirror {
 }
 
 /// What a kernel is handed of the live mesh, listed by `core.mesh_mirror`
-/// right before the call: `mesh.vertices`, `[v.position …]`, and, for the
+/// right before the call: `mesh.vertices`, `[v.position.toTuple() …]`, and, for the
 /// kernels that read them, `[f.loop …]`, `[f.hole_loops …]`, `[e.v0 …]`,
 /// `[e.v1 …]`; `Mesh._mut_serial`.
 struct State<'a, 'py> {
@@ -549,6 +558,13 @@ impl MeshMirror {
             self.ends.len(),
             self.foreign_ends,
         )
+    }
+
+    /// Seconds the last sync spent reading `[positions, the vertex list
+    /// and its index, faces, edges]`.
+    #[getter]
+    fn spent(&self) -> Vec<f64> {
+        self.spent.to_vec()
     }
 
     /// Bring the mirror up to date without asking it anything (tests and
@@ -813,6 +829,382 @@ fn meshmirror_weld_scan(
     Ok(Some((shared, beside)))
 }
 
+fn vec3(v: (f64, f64, f64)) -> Option<[f64; 3]> {
+    let a = [v.0, v.1, v.2];
+    a.iter().all(|c| c.abs() < HUGE).then_some(a)
+}
+
+fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn sub(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+fn unit(a: &[f64; 3]) -> Option<[f64; 3]> {
+    let l = dot(a, a).sqrt();
+    (l > 1e-12).then(|| [a[0] / l, a[1] / l, a[2] / l])
+}
+
+/// Two unit vectors square to `n` (a unit vector) and to each other.
+fn basis(n: &[f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let k = (0..3).min_by(|&a, &b| n[a].abs().partial_cmp(&n[b].abs()).unwrap()).unwrap();
+    let mut axis = [0.0; 3];
+    axis[k] = 1.0;
+    let u = unit(&cross(n, &axis)).unwrap_or([1.0, 0.0, 0.0]);
+    let w = cross(n, &u);
+    (u, w)
+}
+
+impl MeshMirror {
+    /// The largest coordinate, for a margin that outgrows single
+    /// precision: the twins compute in float32 (QVector3D), the filters in
+    /// float64, and a filter must let through whatever float32 could.
+    fn reach(&self, more: &[[f64; 3]]) -> f64 {
+        self.vpos.iter().chain(more).flatten().fold(0.0f64, |m, c| m.max(c.abs()))
+    }
+
+    /// Newell's normal of a ring, as `core.mesh._newell_normal` adds it.
+    fn newell(&self, ring: &[u32]) -> [f64; 3] {
+        let Some(&c0) = ring.first() else {
+            return [0.0; 3];
+        };
+        let first = self.vpos[c0 as usize];
+        let mut p0 = first;
+        let mut n = [0.0f64; 3];
+        for &c in ring[1..].iter() {
+            let p1 = self.vpos[c as usize];
+            n[0] += (p0[1] - p1[1]) * (p0[2] + p1[2]);
+            n[1] += (p0[2] - p1[2]) * (p0[0] + p1[0]);
+            n[2] += (p0[0] - p1[0]) * (p0[1] + p1[1]);
+            p0 = p1;
+        }
+        [
+            n[0] + (p0[1] - first[1]) * (p0[2] + first[2]),
+            n[1] + (p0[2] - first[2]) * (p0[0] + first[0]),
+            n[2] + (p0[0] - first[0]) * (p0[1] + first[1]),
+        ]
+    }
+
+    fn centroid(&self, ring: &[u32]) -> [f64; 3] {
+        let mut c = [0.0f64; 3];
+        if ring.is_empty() {
+            return c;
+        }
+        for &i in ring {
+            for k in 0..3 {
+                c[k] += self.vpos[i as usize][k];
+            }
+        }
+        let n = ring.len() as f64;
+        [c[0] / n, c[1] / n, c[2] / n]
+    }
+}
+
+/// The faces (ascending) that can be PARALLEL to the unit vector `n` as
+/// `abs(dot(face.normal().normalized(), n)) >= 0.999` reads it — a
+/// superset: the normal is worked out in float64 and let through from
+/// `cos_min` (give it room below 0.999), and a face too thin to have a
+/// direction always passes. Narrowed, each a superset too, by
+///
+/// * `behind` (a point): only faces whose centroid is behind it along `n`
+///   — `dot(behind - centroid, n) > 0`, with a margin;
+/// * `over` (a loop of points): only faces whose outer loop's shadow on
+///   the plane square to `n` comes near that loop's shadow (their boxes
+///   there, with a margin) — two loops that overlap share a point.
+///
+/// `None`: abstain.
+#[pyfunction]
+#[pyo3(signature = (mm, lists, n, cos_min, behind=None, over=None))]
+fn meshmirror_faces_parallel(
+    mut mm: PyRefMut<'_, MeshMirror>,
+    lists: Lists<'_>,
+    n: (f64, f64, f64),
+    cos_min: f64,
+    behind: Option<(f64, f64, f64)>,
+    over: Option<PyReadonlyArray2<'_, f64>>,
+) -> PyResult<Option<Vec<u32>>> {
+    let over = match &over {
+        Some(a) => Some(keys_of(a)?),
+        None => None,
+    };
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    if mm.foreign > 0 {
+        return Ok(None);
+    }
+    let Some(n) = vec3(n).and_then(|v| unit(&v)) else {
+        return Ok(None);
+    };
+    let behind = match behind {
+        Some(b) => match vec3(b) {
+            Some(b) => Some(b),
+            None => return Ok(None),
+        },
+        None => None,
+    };
+    let mut extra: Vec<[f64; 3]> = over.clone().unwrap_or_default();
+    extra.extend(behind);
+    if !extra.iter().flatten().all(|c| c.abs() < HUGE) {
+        return Ok(None);
+    }
+    let margin = 1e-3 + 1e-5 * mm.reach(&extra);
+    let (u, w) = basis(&n);
+    let shadow = |pts: &mut dyn Iterator<Item = [f64; 3]>| {
+        let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
+        for p in pts {
+            let (a, c) = (dot(&p, &u), dot(&p, &w));
+            b = [b[0].min(a), b[1].max(a), b[2].min(c), b[3].max(c)];
+        }
+        b
+    };
+    let over_box = over.as_ref().map(|pts| shadow(&mut pts.iter().copied()));
+    let mut out = Vec::new();
+    for f in 0..mm.nfaces() {
+        let ring = mm.outer(f);
+        if ring.len() >= 3 {
+            let nf = mm.newell(ring);
+            let len = dot(&nf, &nf).sqrt();
+            // Below this the twin may read (0, 0, 1) or a direction lost in
+            // float32: it passes.
+            if len >= 1e-7 && (dot(&nf, &n) / len).abs() < cos_min {
+                continue;
+            }
+        }
+        if let Some(b) = &behind {
+            if dot(&sub(b, &mm.centroid(ring)), &n) <= -margin {
+                continue;
+            }
+        }
+        if let Some(ob) = &over_box {
+            if !ring.is_empty() {
+                let fb = shadow(&mut ring.iter().map(|&c| mm.vpos[c as usize]));
+                if fb[0] > ob[1] + margin || ob[0] > fb[1] + margin || fb[2] > ob[3] + margin || ob[2] > fb[3] + margin {
+                    continue;
+                }
+            }
+        }
+        out.push(f as u32);
+    }
+    Ok(Some(out))
+}
+
+/// The faces (ascending) whose outer loop, read along the axes `u` and
+/// `w` from `origin` (`dot(p - origin, u)`), can reach the window `[u0,
+/// u1] × [w0, w1]` — a superset (float64 with a margin for the twin's
+/// float32); a face with no corner is left out, as the twin leaves it.
+/// `None`: abstain.
+#[pyfunction]
+fn meshmirror_faces_in_window(
+    mut mm: PyRefMut<'_, MeshMirror>,
+    lists: Lists<'_>,
+    origin: (f64, f64, f64),
+    u: (f64, f64, f64),
+    w: (f64, f64, f64),
+    window: (f64, f64, f64, f64),
+) -> PyResult<Option<Vec<u32>>> {
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    if mm.foreign > 0 {
+        return Ok(None);
+    }
+    let (Some(o), Some(u), Some(w)) = (vec3(origin), vec3(u), vec3(w)) else {
+        return Ok(None);
+    };
+    let (u0, u1, w0, w1) = window;
+    if !(u0.abs() < HUGE && u1.abs() < HUGE && w0.abs() < HUGE && w1.abs() < HUGE) {
+        return Ok(None);
+    }
+    let scale = dot(&u, &u).sqrt().max(dot(&w, &w).sqrt()).max(1.0);
+    let margin = (1e-3 + 1e-5 * mm.reach(&[o])) * scale;
+    let mut out = Vec::new();
+    for f in 0..mm.nfaces() {
+        let ring = mm.outer(f);
+        if ring.is_empty() {
+            continue;
+        }
+        let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
+        for &c in ring {
+            let r = sub(&mm.vpos[c as usize], &o);
+            let (a, c2) = (dot(&r, &u), dot(&r, &w));
+            b = [b[0].min(a), b[1].max(a), b[2].min(c2), b[3].max(c2)];
+        }
+        if b[0] > u1 + margin || b[1] < u0 - margin || b[2] > w1 + margin || b[3] < w0 - margin {
+            continue;
+        }
+        out.push(f as u32);
+    }
+    Ok(Some(out))
+}
+
+/// The faces (ascending) whose outer loop has the same lowest and highest
+/// vertex (by index) as another face's — every face that shares its whole
+/// set of corners with another is among them (`Mesh.dedupe_faces`); the
+/// faces with no corner count as one such set. `None`: abstain.
+#[pyfunction]
+fn meshmirror_faces_same_ends(mut mm: PyRefMut<'_, MeshMirror>, lists: Lists<'_>) -> PyResult<Option<Vec<u32>>> {
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    if mm.foreign > 0 {
+        return Ok(None);
+    }
+    let nf = mm.nfaces();
+    let ends: Vec<(u32, u32)> = (0..nf)
+        .map(|f| {
+            let ring = mm.outer(f);
+            match (ring.iter().min(), ring.iter().max()) {
+                (Some(&a), Some(&b)) => (a, b),
+                _ => (NONE, NONE),
+            }
+        })
+        .collect();
+    let mut seen: HashMap<(u32, u32), u32, Mix> = HashMap::default();
+    seen.reserve(nf);
+    for e in &ends {
+        *seen.entry(*e).or_insert(0) += 1;
+    }
+    Ok(Some((0..nf as u32).filter(|&f| seen[&ends[f as usize]] > 1).collect()))
+}
+
+/// The boxes `core.edits._Nearby` keeps: one row `(lox, loy, loz, hix,
+/// hiy, hiz)` per edge of mesh.edges, then one per face of mesh.faces (its
+/// outer loop; zeros for a face with no corner) — the very min and max.
+/// `None`: abstain.
+#[pyfunction]
+fn meshmirror_box_rows<'py>(
+    py: Python<'py>,
+    mut mm: PyRefMut<'_, MeshMirror>,
+    lists: Lists<'py>,
+) -> PyResult<Option<Bound<'py, PyArray2<f64>>>> {
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    mm.need_edges()?;
+    if mm.foreign > 0 || mm.foreign_ends > 0 {
+        return Ok(None);
+    }
+    let (ne, nf) = (mm.ends.len(), mm.nfaces());
+    let mut rows: Vec<f64> = Vec::with_capacity(6 * (ne + nf));
+    let mut push = |pts: &mut dyn Iterator<Item = [f64; 3]>| {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut any = false;
+        for p in pts {
+            any = true;
+            for k in 0..3 {
+                if p[k] < lo[k] {
+                    lo[k] = p[k];
+                }
+                if p[k] > hi[k] {
+                    hi[k] = p[k];
+                }
+            }
+        }
+        if any {
+            rows.extend(lo);
+            rows.extend(hi);
+        } else {
+            rows.extend([0.0; 6]);
+        }
+    };
+    for e in &mm.ends {
+        push(&mut e.iter().map(|&c| mm.vpos[c as usize]));
+    }
+    for f in 0..nf {
+        push(&mut mm.outer(f).iter().map(|&c| mm.vpos[c as usize]));
+    }
+    Ok(Some(PyArray1::from_vec(py, rows).reshape([ne + nf, 6])?))
+}
+
+/// The faces (ascending) whose outer loop's box, grown by `pad`, holds
+/// the point — `core.topology._box_holds`, the same comparisons on the
+/// same numbers. `None`: abstain.
+#[pyfunction]
+fn meshmirror_faces_holding(
+    mut mm: PyRefMut<'_, MeshMirror>,
+    lists: Lists<'_>,
+    point: (f64, f64, f64),
+    pad: f64,
+) -> PyResult<Option<Vec<u32>>> {
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    if mm.foreign > 0 || pad.is_nan() {
+        return Ok(None);
+    }
+    let Some(p) = vec3(point) else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for f in 0..mm.nfaces() {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for &c in mm.outer(f) {
+            let q = &mm.vpos[c as usize];
+            for k in 0..3 {
+                if q[k] < lo[k] {
+                    lo[k] = q[k];
+                }
+                if q[k] > hi[k] {
+                    hi[k] = q[k];
+                }
+            }
+        }
+        if (0..3).all(|k| lo[k] - pad <= p[k] && p[k] <= hi[k] + pad) {
+            out.push(f as u32);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// The faces (ascending) with every outer corner within `tol` of the
+/// plane `n · p = d`, as `abs(nx*x + ny*y + nz*z - d) > tol` reads "off"
+/// — the same float64 arithmetic; a face with no corner is on it.
+/// `None`: abstain.
+#[pyfunction]
+fn meshmirror_faces_on_plane(
+    mut mm: PyRefMut<'_, MeshMirror>,
+    lists: Lists<'_>,
+    n: (f64, f64, f64),
+    d: f64,
+    tol: f64,
+) -> PyResult<Option<Vec<u32>>> {
+    if !mm.sync(&state_of(&lists))? {
+        return Ok(None);
+    }
+    mm.need_faces()?;
+    if mm.foreign > 0 || !d.is_finite() || tol.is_nan() {
+        return Ok(None);
+    }
+    let Some(n) = vec3(n) else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for f in 0..mm.nfaces() {
+        let on = mm.outer(f).iter().all(|&c| {
+            let q = &mm.vpos[c as usize];
+            !((n[0] * q[0] + n[1] * q[1] + n[2] * q[2] - d).abs() > tol)
+        });
+        if on {
+            out.push(f as u32);
+        }
+    }
+    Ok(Some(out))
+}
+
 /// `round(x, 4)` of each value as this module rounds it, `nan` where it
 /// abstains — for the test against Python's own.
 #[pyfunction]
@@ -837,6 +1229,12 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(meshmirror_edge_table, m)?)?;
     m.add_function(wrap_pyfunction!(meshmirror_sorted_keys, m)?)?;
     m.add_function(wrap_pyfunction!(meshmirror_weld_scan, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_faces_parallel, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_faces_in_window, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_faces_same_ends, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_box_rows, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_faces_holding, m)?)?;
+    m.add_function(wrap_pyfunction!(meshmirror_faces_on_plane, m)?)?;
     m.add_function(wrap_pyfunction!(meshmirror_round4, m)?)?;
     m.add_function(wrap_pyfunction!(meshmirror_counts, m)?)?;
     Ok(())

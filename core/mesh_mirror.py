@@ -12,8 +12,8 @@ reads — positions, rings and edge ends as flat arrays inside Rust — and it
 is **brought up to date at every question**: the kernel re-reads every
 position and every ring of the live objects before it answers (see
 ``rust/ingetrazo_core/src/meshmirror.rs``), so there is no way to ask a
-stale mirror. That read is the price (about 0.2 µs a vertex and 0.05 µs a
-corner) and it is what makes a write by hand as visible as
+stale mirror. That read is the price (about 0.2 µs a vertex, 0.2 µs a
+face and 0.05 µs an edge) and it is what makes a write by hand as visible as
 ``Mesh.move_vertex``; what the mirror remembers only lets it count what it
 met (:func:`counts`).
 
@@ -96,11 +96,28 @@ def enabled() -> bool:
     return _module() is not None
 
 
+_TO_TUPLE = None
+
+
+def _to_tuple():
+    global _TO_TUPLE
+    if _TO_TUPLE is None:
+        from PySide6.QtGui import QVector3D
+        _TO_TUPLE = QVector3D.toTuple
+    return _TO_TUPLE
+
+
 def _lists(mesh, faces: bool, edges: bool) -> tuple:
     """What a kernel reads of the mesh, listed here because a comprehension
-    reads a slot faster than the C API does."""
+    reads a slot — and ``map`` calls PySide — faster than the C API does:
+    the vertices and where each is, the rings of the faces, the ends of
+    the edges, ``_mut_serial``."""
     verts = mesh.vertices
     pos = [v.position for v in verts]
+    try:
+        pos = list(map(_to_tuple(), pos))
+    except TypeError:               # a position of another class
+        pos = [p.toTuple() for p in pos]
     loops = holes = v0s = v1s = None
     if faces:
         fs = mesh.faces
@@ -315,3 +332,115 @@ def weld_scan(mesh):
             got[0] == [i for i, k in enumerate(keys) if seen[k] > 1]
             and got[1] == _cells_beside_held(keys, reg, offsets)))
     return got
+
+
+# ---- Supersets by geometry ---------------------------------------------------
+
+def checking() -> bool:
+    """Whether ``INGETRAZO_MIRROR_CHECK`` is on and the mirror in use: a
+    call site then also does its whole walk and hands both results to
+    :func:`same`."""
+    return _check_on() and _module() is not None
+
+
+def same(what: str, got, want) -> None:
+    """Check mode: the result with the mirror's candidates is the whole
+    walk's."""
+    _answer(what, got == want)
+
+
+def _xyz(p) -> tuple:
+    return p.toTuple() if hasattr(p, "toTuple") else tuple(p)
+
+
+def _pick(mesh, idx):
+    if idx is None:
+        return None
+    faces = mesh.faces
+    return [faces[i] for i in idx]
+
+
+def faces_parallel(mesh, n, behind=None, over=None):
+    """The faces of ``mesh``, in list order, that can be parallel to the
+    unit vector ``n`` as ``abs(dot(f.normal().normalized(), n)) >= 0.999``
+    reads it — every one that is, and some that nearly are. Narrowed (each
+    a superset still) to those whose centroid can be behind the point
+    ``behind`` along ``n``, and to those whose outer loop can overlap the
+    loop of points ``over`` seen along ``n``. ``None``: ask every face."""
+    if _module() is None:
+        return None
+    import numpy as np
+    try:
+        loop = (None if over is None else
+                np.array([_xyz(p) for p in over],
+                         dtype=np.float64).reshape(-1, 3))
+        args = (_xyz(n), 0.998, None if behind is None else _xyz(behind),
+                loop)
+    except (TypeError, ValueError):
+        return None
+    return _pick(mesh, _call("meshmirror_faces_parallel", mesh, True, False,
+                             *args))
+
+
+def faces_in_window(mesh, origin, u, w, window):
+    """The faces of ``mesh``, in list order, whose outer loop — read as
+    ``dot(p - origin, u)`` and ``dot(p - origin, w)`` — can reach the
+    window ``(u0, u1, w0, w1)``: every one that does, and near misses.
+    ``None``: ask every face."""
+    try:
+        args = (_xyz(origin), _xyz(u), _xyz(w), tuple(map(float, window)))
+    except (TypeError, ValueError):
+        return None
+    return _pick(mesh, _call("meshmirror_faces_in_window", mesh, True, False,
+                             *args))
+
+
+def faces_same_ends(mesh):
+    """The faces of ``mesh``, in list order, that can share their whole set
+    of outer corners with another face (the same lowest and highest
+    vertex). ``None``: ask every face."""
+    return _pick(mesh, _call("meshmirror_faces_same_ends", mesh, True, False))
+
+
+def faces_holding(mesh, point, pad):
+    """The faces of ``mesh``, in list order, for which
+    ``core.topology._box_holds(face, *point, pad)``. ``None``: ask every
+    face."""
+    try:
+        args = (tuple(map(float, point)), float(pad))
+    except (TypeError, ValueError):
+        return None
+    out = _pick(mesh, _call("meshmirror_faces_holding", mesh, True, False,
+                            *args))
+    if out is not None and _check_on():
+        from core.topology import _box_holds
+        _answer("faces holding", out == [f for f in mesh.faces
+                                         if _box_holds(f, *point, pad)])
+    return out
+
+
+def faces_on_plane(mesh, n, d, tol):
+    """The faces of ``mesh``, in list order, with no outer corner further
+    than ``tol`` from the plane ``n · p = d`` (``abs(nx*x + ny*y + nz*z -
+    d) > tol`` is "off"). ``None``: ask every face."""
+    try:
+        args = (tuple(map(float, n)), float(d), float(tol))
+    except (TypeError, ValueError):
+        return None
+    out = _pick(mesh, _call("meshmirror_faces_on_plane", mesh, True, False,
+                            *args))
+    if out is not None and _check_on():
+        nx, ny, nz = args[0]
+        _answer("faces on plane", out == [
+            f for f in mesh.faces
+            if not any(abs(nx * x + ny * y + nz * z - d) > tol
+                       for x, y, z in (v.position.toTuple() for v in f.loop))])
+    return out
+
+
+def box_rows(mesh):
+    """One row ``(lox, loy, loz, hix, hiy, hiz)`` per edge of
+    ``mesh.edges`` and then per face of ``mesh.faces`` (its outer loop;
+    zeros when it has no corner), as an (E + F, 6) float64 array — or
+    ``None``."""
+    return _call("meshmirror_box_rows", mesh, True, True)

@@ -509,6 +509,168 @@ def test_an_extension_writing_lists_by_hand(mirror, monkeypatch, turn_hashes,
     assert with_mirror == without
 
 
+# ---- Supersets by geometry, and the walks made local ------------------------
+
+def _city(rng, n=40):
+    """Cubes and slanted prisms scattered on a grid, some touching."""
+    mesh = Mesh()
+    for i in range(n):
+        x, y = rng.randint(0, 9) * 1.0, rng.randint(0, 9) * 1.0
+        h = rng.choice([1.0, 1.0, 2.0, 0.5])
+        lean = rng.choice([0.0, 0.0, 0.3])
+        c = [V(x + dx + lean * dz, y + dy, dz * h) for dz in (0, 1)
+             for dy in (0, 1) for dx in (0, 1)]
+        for q in _Q:
+            mesh.add_face([c[t] for t in q])
+    return mesh
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_parallel_and_window_never_miss(mirror, seed):
+    from tools.pushpull import PushPullTool
+    rng = random.Random(seed)
+    mesh = _city(rng)
+    tool = PushPullTool()
+    asked = 0
+    for base in rng.sample(mesh.faces, 12):
+        n = base.normal().normalized()
+        anchor = base.centroid()
+        tool.base_face = base
+        near = mesh_mirror.faces_parallel(mesh, n, behind=anchor,
+                                          over=base.vertices)
+        assert near is not None and len(near) < len(mesh.faces)
+        assert (tool._blocker_limit(near, n, anchor)
+                == tool._blocker_limit(mesh.faces, n, anchor))
+        # Face by face: whatever the walk does not pass over is there.
+        got = {id(f) for f in near}
+        for g in mesh.faces:
+            if g is base:
+                continue
+            tool_one = tool._blocker_limit([g], n, anchor)
+            assert tool_one is None or id(g) in got
+            asked += tool_one is not None
+        par = {id(f) for f in mesh_mirror.faces_parallel(mesh, n)}
+        assert all(id(g) in par for g in mesh.faces if abs(
+            QVector3D.dotProduct(g.normal().normalized(), n)) >= 0.999)
+        from core.arrangement import plane_basis
+        u, w = plane_basis(n)
+        o = base.vertices[0]
+        us = [QVector3D.dotProduct(p - o, u) for p in base.vertices]
+        ws = [QVector3D.dotProduct(p - o, w) for p in base.vertices]
+        win = (min(us), max(us), min(ws), max(ws))
+        inwin = {id(f) for f in mesh_mirror.faces_in_window(mesh, o, u, w,
+                                                            win)}
+        for g in mesh.faces:
+            gu = [QVector3D.dotProduct(v.position - o, u) for v in g.loop]
+            gw = [QVector3D.dotProduct(v.position - o, w) for v in g.loop]
+            if not (min(gu) > win[1] or max(gu) < win[0]
+                    or min(gw) > win[3] or max(gw) < win[2]):
+                assert id(g) in inwin
+        assert len(inwin) < len(mesh.faces)
+    assert asked > 0
+
+
+def test_holding_on_plane_and_box_rows_are_the_walks(mirror):
+    from core.edits import _Nearby
+    from core.topology import _box_holds
+    rng = random.Random(9)
+    mesh = _plate(_city(rng))
+    mesh.faces[3].loop[:] = []
+    for _ in range(40):
+        f = rng.choice(mesh.faces[4:])
+        p = f.centroid() + V(rng.choice([0, 0.5, 1e-4]), 0, 0)
+        pad = rng.choice([1e-4, 1e-3, 0.0])
+        pt = (p.x(), p.y(), p.z())
+        assert mesh_mirror.faces_holding(mesh, pt, pad) == [
+            g for g in mesh.faces if _box_holds(g, *pt, pad)]
+        n = f.normal()
+        nx, ny, nz = n.x(), n.y(), n.z()
+        d = QVector3D.dotProduct(n, f.loop[0].position)
+        want = [g for g in mesh.faces if not any(
+            abs(nx * x + ny * y + nz * z - d) > 2e-4
+            for x, y, z in (v.position.toTuple() for v in g.loop))]
+        assert mesh_mirror.faces_on_plane(mesh, (nx, ny, nz), d, 2e-4) == want
+        assert f in want
+    rows = mesh_mirror.box_rows(mesh)
+    want = [(min(e.a.x(), e.b.x()), min(e.a.y(), e.b.y()),
+             min(e.a.z(), e.b.z()), max(e.a.x(), e.b.x()),
+             max(e.a.y(), e.b.y()), max(e.a.z(), e.b.z()))
+            for e in mesh.edges]
+    want += [_Nearby._points_box(f.vertices) for f in mesh.faces]
+    assert rows.dtype == np.float64 and rows.shape == (len(want), 6)
+    assert (rows == np.asarray(want)).all()
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_dedupe_with_the_mirror_is_the_walk(mirror, monkeypatch, turn_hashes,
+                                            seed):
+    def run():
+        turn_hashes()
+        rng = random.Random(seed)
+        mesh = _city(rng, 25)
+        for f in rng.sample(mesh.faces, 10):       # faces doubled over
+            twin = mesh.add_face([QVector3D(p) for p in f.vertices][::-1])
+            twin.attrs["m"] = rng.randint(0, 3)
+        mesh.faces[2].loop[:] = []
+        mesh.faces[7].loop[:] = []
+        removed = mesh.dedupe_faces()
+        return removed, _signature_plain(mesh)
+    with_mirror = run()
+    assert with_mirror[0] >= 5
+    assert topo_native.stats[("meshmirror", "meshmirror_faces_same_ends")][0]
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")
+    assert run() == with_mirror
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_collapse_collinear_asks_fewer_and_collapses_the_same(turn_hashes,
+                                                              seed):
+    from core.history import collapse_collinear, collapse_collinear_py
+
+    def build():
+        turn_hashes()
+        rng = random.Random(seed)
+        mesh = Mesh()
+        # Strips of quads sharing edges, their sides cut into collinear
+        # runs, in an order that puts neighbours before and after.
+        for k in range(6):
+            y = k * 1.0
+            xs = sorted({round(rng.uniform(0, 8), 1) for _ in range(6)}
+                        | {0.0, 8.0})
+            bottom = [V(x, y) for x in xs]
+            top = [V(x, y + 1) for x in sorted(
+                {round(rng.uniform(0, 8), 1) for _ in range(5)}
+                | {0.0, 8.0}, reverse=True)]
+            mesh.add_face(bottom + top)
+        for _ in range(6):                          # loose polylines
+            x0, y0 = rng.uniform(10, 20), rng.uniform(0, 5)
+            pts = [V(x0 + t, y0) for t in sorted(
+                rng.sample(range(0, 12), rng.randint(3, 6)))]
+            rng.shuffle(pts)
+            pts.sort(key=lambda p: p.x())
+            order = list(range(len(pts) - 1))
+            rng.shuffle(order)
+            for i in order:
+                mesh.add_edge(pts[i], pts[i + 1])
+        rng.shuffle(mesh.vertices)
+        return mesh
+
+    calls = []
+    results = []
+    for fn in (collapse_collinear, collapse_collinear_py):
+        mesh = build()
+        real = mesh.collapsible_vertex
+        seen = []
+        mesh.collapsible_vertex = lambda v, real=real, seen=seen: (
+            seen.append(1), real(v))[1]
+        before = len(mesh.vertices)
+        fn(mesh)
+        calls.append(len(seen))
+        results.append((_signature_plain(mesh), before - len(mesh.vertices)))
+    assert results[0] == results[1] and results[0][1] >= 10
+    assert calls[0] <= calls[1]
+
+
 # ---- The switches ------------------------------------------------------------
 
 def test_the_switches(mirror, monkeypatch):

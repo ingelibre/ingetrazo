@@ -1549,21 +1549,20 @@ class Mesh:
         removed."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        # Two faces on one cycle have the same corners, so the same lowest
+        # and highest corner: a face alone with its pair can match no
+        # other, and its cycle is never built — every face's was, twice a
+        # push in a 9 674-face group of the Plaza (19-11). The mesh's
+        # mirror pairs them without walking a loop here; any pairing that
+        # keeps the faces with the same corners together, in list order,
+        # drops the same faces.
+        from core import mesh_mirror
+        paired = mesh_mirror.faces_same_ends(self)
+        if paired is None:
+            paired = self._faces_same_ends_py()
         seen: dict = {}
         removed = 0
-        # Two faces on one cycle have the same corners, so the same lowest
-        # and highest corner id: a face alone with its pair can match no
-        # other, and its cycle is never built — every face's was, twice a
-        # push in a 9 674-face group of the Plaza (19-11).
-        faces = list(self.faces)
-        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
-                else None for f in faces]
-        shared: dict = {}
-        for k in ends:
-            shared[k] = k in shared
-        for f, k in zip(faces, ends):
-            if not shared[k]:
-                continue
+        for f in paired:
             sig = frozenset(
                 frozenset((id(f.loop[i]), id(f.loop[(i + 1) % len(f.loop)])))
                 for i in range(len(f.loop))
@@ -1580,6 +1579,18 @@ class Mesh:
             seen[sig] = keep
             removed += 1
         return removed
+
+    def _faces_same_ends_py(self) -> list:
+        """The faces, in list order, whose outer loop has the same lowest
+        and highest corner (by ``id``) as another's — the walk
+        :meth:`dedupe_faces` does when the mirror does not answer."""
+        faces = list(self.faces)
+        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
+                else None for f in faces]
+        shared: dict = {}
+        for k in ends:
+            shared[k] = k in shared
+        return [f for f, k in zip(faces, ends) if shared[k]]
 
     def _weld_into(self, keep: Vertex, dup: Vertex) -> None:
         affected = {f for e in dup.edges for f in e.faces}

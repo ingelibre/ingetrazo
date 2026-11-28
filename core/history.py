@@ -4388,8 +4388,36 @@ def collapse_collinear(mesh) -> None:
     stitch asked ~400 000 times (night of 19-11). A collapse of ``v`` can
     make only its two neighbours collapsible (their edges change; every
     other vertex keeps its edges, and loops only get shorter, which never
-    makes a vertex collapsible), so the scan goes on from where it was and
-    looks back only at a neighbour it already passed."""
+    makes a vertex collapsible), and only a vertex with two edges is
+    collapsible at all: the vertices asked are those with two edges at the
+    start and the neighbours of each collapse, lowest index first — not
+    every vertex of the mesh (~26 000 calls a push inside a 10 000-face
+    group, 28-11; :func:`collapse_collinear_py` is that scan)."""
+    import heapq
+    verts = list(mesh.vertices)
+    # Ascending, so already a heap.
+    ask = [i for i, v in enumerate(verts) if len(v.edges) == 2]
+    waiting = set(ask)
+    order = None
+    while ask:
+        i = heapq.heappop(ask)
+        waiting.discard(i)
+        v = verts[i]
+        if not mesh.collapsible_vertex(v):
+            continue
+        rec = mesh.collapse_vertex(v)
+        if order is None:
+            order = {id(w): k for k, w in enumerate(verts)}
+        for n in (rec["n1"], rec["n2"]):
+            j = order.get(id(n))
+            if j is not None and j not in waiting:
+                waiting.add(j)
+                heapq.heappush(ask, j)
+
+
+def collapse_collinear_py(mesh) -> None:
+    """The scan of every vertex :func:`collapse_collinear` replaces: the
+    same collapses in the same order (tests/test_mesh_mirror.py)."""
     import heapq
     verts = list(mesh.vertices)
     order = {id(v): i for i, v in enumerate(verts)}
