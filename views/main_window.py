@@ -5761,7 +5761,7 @@ class MainWindow(QMainWindow):
                 name=name.strip() or tr("Component #{n}", n=count)))
             self.viewport.update()
             self.statusBar().showMessage(tr(
-                "Component created â€” copies will share its definition"), 4000)
+                "Component created — copies will share its definition"), 4000)
             return
         if len(groups) > 1 or (groups and (faces or edges)):
             # Several groups, or groups and loose geometry: ONE component
