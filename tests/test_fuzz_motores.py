@@ -98,7 +98,8 @@ def test_a_sequence_is_the_seeds_alone():
     kinds = {op for seed in range(40)
              for op, _ in fuzz.gen_ops(random.Random(seed), 12)}
     assert kinds == {"rect", "curve", "line", "push", "face_line",
-                     "face_rect", "delete", "undo_redo"}
+                     "face_rect", "delete", "undo_redo",
+                     "grid", "paint", "side_push"}
 
 
 def test_a_run_reports_each_step_and_where_two_part():
