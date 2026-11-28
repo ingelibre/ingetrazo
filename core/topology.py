@@ -780,6 +780,114 @@ def _segment_on_face_boundary(a: QVector3D, b: QVector3D, face: Face) -> bool:
     return False
 
 
+class LoopPoints:
+    """The ``points`` of :func:`refine_loop_with_points` for a caller that
+    asks about several loops against the SAME points (a face and each of its
+    holes against every vertex of the mesh): their coordinates are read out
+    of the QVector3D once instead of once per loop — that reading was three
+    quarters of the refining of a plate with 400 openings (28-11). Only for
+    a run of calls during which no point moves; the answers are the same."""
+
+    __slots__ = ("points", "_xyz")
+
+    def __init__(self, points: Iterable[QVector3D]) -> None:
+        self.points = list(points)
+        self._xyz = None
+
+    def __iter__(self):
+        return iter(self.points)
+
+    def __len__(self) -> int:
+        return len(self.points)
+
+    def xyz(self):
+        """``(N, 3)`` float32: the components the QVector3D hold."""
+        if self._xyz is None:
+            self._xyz = _refine_xyz(self.points)
+        return self._xyz
+
+
+def _refine_xyz(pts) -> "np.ndarray":
+    """``(N, 3)`` float32 of QVector3D ``pts`` — exactly what they hold.
+    Raises on anything that is not a 3-component Qt vector."""
+    import numpy as np
+    if not pts:
+        return np.zeros((0, 3), dtype=np.float32)
+    xyz = np.array([p.toTuple() for p in pts], dtype=np.float32)
+    if xyz.shape != (len(pts), 3):
+        raise ValueError("not QVector3D")
+    return xyz
+
+
+_REFINE_KERNEL = "facesplit_refine_loop"
+#: ``(module, hypot-or-None)`` of the last engine module probed.
+_refine_probed = None
+
+
+def _refine_terms_sample():
+    """``(a, b, p)`` float32 rows for :func:`_refine_hypot`: segments and
+    points on, near and off them — at every scale, on a grid (exact ties)
+    and skew."""
+    import numpy as np
+    rng = np.random.default_rng(20261128)
+    k = 1500
+    scale = rng.choice([1e-4, 1e-2, 1.0, 30.0, 1e3, 1e5], size=(k, 1))
+    a = rng.normal(size=(k, 3)) * scale
+    ab = rng.normal(size=(k, 3)) * rng.choice([1e-4, 1e-2, 1.0, 50.0],
+                                              size=(k, 1))
+    ab[::5] = np.round(ab[::5] * 4) / 4
+    ab[1::7, rng.integers(0, 3)] = 0.0
+    a[2::5] = np.round(a[2::5] * 8) / 8
+    ab[::50] = 0.0
+    t = rng.choice([0.0, 1e-5, 1e-4, 0.25, 0.5, 1 / 3, 0.9999, 1.0, 1.7],
+                   size=(k, 1)) + rng.normal(size=(k, 1)) * 1e-5
+    off = rng.normal(size=(k, 3)) * rng.choice(
+        [0.0, 1e-7, 5e-5, 1e-4, 1.01e-4, 1e-2], size=(k, 1))
+    f32 = np.float32
+    a32 = a.astype(f32)
+    b32 = (a + ab).astype(f32)
+    return a32, b32, (a + ab * t + off).astype(f32)
+
+
+def _refine_hypot(mod):
+    """The QVector3D length formula with which engine ``mod`` reproduces,
+    bit for bit, the three numbers :func:`refine_loop_with_points_py` gets
+    out of this Qt for an edge and a point — the length, the parameter and
+    the distance to the foot — on a fixed sample; ``None`` when it does not
+    (another compiler's float32 sums): the refining then stays in Python.
+    Asked of Qt once per engine module."""
+    global _refine_probed
+    if _refine_probed is not None and _refine_probed[0] is mod:
+        return _refine_probed[1]
+    hypot = None
+    try:
+        import numpy as np
+        from core import _native
+        name = _native.qt_hypot()
+        if name is not None and hasattr(mod, "facesplit_refine_terms"):
+            a32, b32, p32 = _refine_terms_sample()
+            want = []
+            for ra, rb, rp in zip(a32.tolist(), b32.tolist(), p32.tolist()):
+                a, b, p = QVector3D(*ra), QVector3D(*rb), QVector3D(*rp)
+                ab = b - a
+                length = ab.length()
+                if length == 0.0:
+                    want.append((length, math.nan, math.nan))
+                    continue
+                t = QVector3D.dotProduct(p - a, ab) / (length * length)
+                want.append((length, t, (p - (a + ab * t)).length()))
+            got = mod.facesplit_refine_terms(a32, b32, p32, name)
+            if (np.asarray(got, dtype=np.float64).tobytes()
+                    == np.array(want, dtype=np.float64).tobytes()):
+                hypot = name
+    except Exception as exc:  # noqa: BLE001 — then Python
+        import logging
+        logging.getLogger(__name__).warning(
+            "refine_loop probe failed, using Python: %s", exc)
+    _refine_probed = (mod, hypot)
+    return hypot
+
+
 def refine_loop_with_points(
     loop: list[QVector3D], points: Iterable[QVector3D], tol: float = _SPLIT_TOLERANCE
 ) -> list[QVector3D]:
@@ -790,7 +898,64 @@ def refine_loop_with_points(
     two faces, but no single one, so it reads as ``free``. Splitting the edge at
     the existing vertices sitting on it makes each sub-segment carried by one
     face, so push/pull classifies (and consumes) it correctly. Returns a new loop
-    with the collinear points inserted in order; the originals are untouched."""
+    with the collinear points inserted in order; the originals are untouched.
+
+    ``points`` may be a :class:`LoopPoints` when several loops are asked
+    against the same points.
+
+    With the Rust engine the float32 arithmetic of every edge against every
+    point is one kernel call (``facesplit_refine_loop``) that answers which
+    points lie on which edge, in order; this function then drops the ones
+    welded to an end of their edge and builds the loop. The kernel abstains
+    on anything not finite: :func:`refine_loop_with_points_py`, the twin,
+    then runs as it always did."""
+    from core import topo_native
+    fn = topo_native.kernel("facesplit", _REFINE_KERNEL)
+    if fn is None:
+        return refine_loop_with_points_py(loop, points, tol)
+    cloud = points if isinstance(points, LoopPoints) else None
+    pts = cloud.points if cloud is not None else list(points)
+    n = len(loop)
+    hits = None
+    if n and pts:
+        from core import _native
+        hypot = _refine_hypot(_native.native)
+        if hypot is not None:
+            try:
+                args = (_refine_xyz([loop[i] for i in range(n)]),
+                        cloud.xyz() if cloud is not None else _refine_xyz(pts),
+                        float(tol), hypot)
+            except Exception:  # noqa: BLE001 — not QVector3D: the twin says
+                args = None
+            if args is not None:
+                hits = topo_native.call("facesplit", _REFINE_KERNEL, *args)
+    if hits is None:
+        return refine_loop_with_points_py(
+            loop, cloud if cloud is not None else pts, tol)
+    if not hits:
+        return [loop[i] for i in range(n)]
+    out: list[QVector3D] = []
+    k, m = 0, len(hits)
+    for i in range(n):
+        a = loop[i]
+        out.append(a)
+        if k < m and hits[k][0] == i:
+            b = loop[(i + 1) % n]
+            while k < m and hits[k][0] == i:
+                p = pts[hits[k][1]]
+                k += 1
+                if same_position(p, a) or same_position(p, b):
+                    continue
+                out.append(QVector3D(p))
+    return out
+
+
+def refine_loop_with_points_py(
+    loop: list[QVector3D], points: Iterable[QVector3D], tol: float = _SPLIT_TOLERANCE
+) -> list[QVector3D]:
+    """:func:`refine_loop_with_points` in Python, QVector3D by QVector3D:
+    the twin the Rust kernel must match bit for bit, and what runs without
+    the engine or when the kernel abstains."""
     import numpy as np
     out: list[QVector3D] = []
     n = len(loop)
@@ -799,8 +964,11 @@ def refine_loop_with_points(
     # tolerance): only those reach the exact test below, in their order. The
     # pushed face's loop against every vertex of a 25 797-face group was
     # ~80 000 same_position calls per push (09-10).
-    xyz = (np.array([(p.x(), p.y(), p.z()) for p in pts], dtype=np.float64)
-           if pts else np.zeros((0, 3)))
+    if isinstance(points, LoopPoints):
+        xyz = points.xyz().astype(np.float64)       # float32 widens exactly
+    else:
+        xyz = (np.array([(p.x(), p.y(), p.z()) for p in pts], dtype=np.float64)
+               if pts else np.zeros((0, 3)))
     for i in range(n):
         a = loop[i]
         b = loop[(i + 1) % n]
