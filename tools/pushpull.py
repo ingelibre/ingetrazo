@@ -86,6 +86,7 @@ from core.topology import (
     loop_inside_face,
     _segment_on_face_boundary,
     refine_loop_with_points,
+    LoopPoints,
 )
 from tools.base import Tool, ToolContext, ctrl_clause
 from core.units import fmt_len
@@ -3471,7 +3472,7 @@ class PushPullTool(Tool):
         normal = face.normal()
         if QVector3D.dotProduct(normal, pre_normal) < 0:
             d = -d
-        allverts = [v.position for v in scene.mesh.vertices]
+        allverts = LoopPoints(v.position for v in scene.mesh.vertices)
         # Split the base loop at any existing vertex sitting on one of its edges
         # (a T-junction where the host wall ends and an earlier overhang's floor
         # begins) so each sub-edge is carried by one face and classifies right.
