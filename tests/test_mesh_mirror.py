@@ -811,6 +811,74 @@ def test_the_followed_face_list_answers_like_the_walk(mirror):
         assert near.faces(faces, V(0, 0), V(5, 5)) is not None
 
 
+def test_dedupe_drops_the_last_face_of_the_list(mirror):
+    from core.mesh import Face
+    mesh = _boxes(Mesh(), 2, step=3.0)
+    n = len(mesh.faces)
+    mesh.faces.append(Face(list(reversed(mesh.faces[0].loop))))
+    assert mesh.dedupe_faces() == 1 and len(mesh.faces) == n
+    assert topo_native.stats[("meshmirror", "meshmirror_faces_same_ends")][0]
+
+
+def test_a_face_drawn_around_another_takes_it_as_a_hole(mirror, monkeypatch):
+    from core.edits import build_add_edges
+    from core.history import History
+    from core.scene import Scene
+
+    def draw():
+        scene = Scene()
+        _boxes(scene.mesh, 3, step=3.0)
+        history = History(scene)
+        for x0, x1 in ((21.0, 22.0), (20.0, 23.0)):     # small, then around
+            q = [V(x0, x0, 5), V(x1, x0, 5), V(x1, x1, 5), V(x0, x1, 5)]
+            history.execute(build_add_edges(
+                scene, [(q[i], q[(i + 1) % 4]) for i in range(4)]))
+        return sorted((len(f.loop), [len(h) for h in f.hole_loops])
+                      for f in scene.mesh.faces
+                      if all(abs(v.position.z() - 5) < 1e-6 for v in f.loop))
+    got = draw()
+    assert got == [(4, []), (4, [4])]
+    assert topo_native.stats[("meshmirror", "meshmirror_faces_on_plane")][0]
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")
+    assert draw() == got
+
+
+def test_the_inward_limit_of_a_press_is_the_walks(mirror, monkeypatch):
+    """A prism's long wall pressed inward leaves through the slanted wall
+    (the lateral exit); a box above a floor stops at the floor (a
+    blocker): the limits with the mirror's candidates are the walk's."""
+    from core.scene import Scene
+    from tools.pushpull import PushPullTool
+
+    def limits():
+        out = []
+        scene = Scene()
+        mesh = scene.mesh
+        tri = [(0, 0), (4, 0), (0, 3)]
+        mesh.add_face([V(x, y, 0) for x, y in reversed(tri)])
+        mesh.add_face([V(x, y, 1) for x, y in tri])
+        for i in range(3):
+            (ax, ay), (bx, by) = tri[i], tri[(i + 1) % 3]
+            mesh.add_face([V(ax, ay, 0), V(bx, by, 0), V(bx, by, 1),
+                           V(ax, ay, 1)])
+        _boxes(mesh, 4, step=1.0)
+        for f in list(mesh.faces):
+            for g in (f,):
+                tool = PushPullTool()
+                tool.base_face = g
+                tool._attached = True
+                tool._compute_inward_limit(scene)
+                out.append(tool._limit_in)
+        return out
+    got = limits()
+    assert sum(x is not None and x > 0 for x in got) >= 6
+    stats = topo_native.stats
+    assert stats[("meshmirror", "meshmirror_faces_parallel")][0]
+    assert stats[("meshmirror", "meshmirror_faces_in_window")][0]
+    monkeypatch.setenv("INGETRAZO_TOPO", "-mirror")
+    assert limits() == got
+
+
 # ---- The switches ------------------------------------------------------------
 
 def test_the_switches(mirror, monkeypatch):

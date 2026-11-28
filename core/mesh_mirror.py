@@ -286,7 +286,15 @@ def edge_table(mesh):
     """``(positions (V,3) float64, ends (E,2) int64)``: where each vertex
     of ``mesh.vertices`` is and which two each edge of ``mesh.edges``
     joins — or ``None``."""
-    return _call("meshmirror_edge_table", mesh, False, True)
+    got = _call("meshmirror_edge_table", mesh, False, True)
+    if got is not None and _check_on():
+        at = {id(v): i for i, v in enumerate(mesh.vertices)}
+        _answer("edge table", (
+            got[0].tolist() == [list(v.position.toTuple())
+                                for v in mesh.vertices]
+            and got[1].tolist() == [[at.get(id(e.v0)), at.get(id(e.v1))]
+                                    for e in mesh.edges]))
+    return got
 
 
 def sorted_keys(mesh):
@@ -399,7 +407,21 @@ def faces_same_ends(mesh):
     """The faces of ``mesh``, in list order, that can share their whole set
     of outer corners with another face (the same lowest and highest
     vertex). ``None``: ask every face."""
-    return _pick(mesh, _call("meshmirror_faces_same_ends", mesh, True, False))
+    out = _pick(mesh, _call("meshmirror_faces_same_ends", mesh, True, False))
+    if out is not None and _check_on():
+        # Its pairing is by place in ``mesh.vertices``, the walk's by
+        # ``id``: neither may leave out a face whose corners are another's.
+        sets = [frozenset(map(id, f.loop)) for f in mesh.faces]
+        count: dict = {}
+        for k in sets:
+            count[k] = count.get(k, 0) + 1
+        got = set(map(id, out))
+        at = {id(f): i for i, f in enumerate(mesh.faces)}
+        _answer("faces with the same ends", (
+            all(id(f) in got for f, k in zip(mesh.faces, sets)
+                if count[k] > 1)
+            and [at[id(f)] for f in out] == sorted(at[id(f)] for f in out)))
+    return out
 
 
 def faces_holding(mesh, point, pad):
