@@ -159,7 +159,31 @@ def gen_ops(rng, steps):
             seq.append(("delete", [rng.random() * 5, rng.random() * 4]))
         else:
             seq.append(("undo_redo", [rng.randint(1, 3), rng.randint(0, 2)]))
+    _add_subdivided_pushes(random.Random(rng.getrandbits(64)), seq)
     return seq
+
+
+def _add_subdivided_pushes(rng, seq):
+    """In half the sequences, somewhere: a face cut into a grid of cells,
+    some faces painted, and pushes of faces that stand on a subdivided one
+    (the wall beside a tiled floor) — the plane rebuild's union of many
+    regions with creases, and the attrs its new faces take after the old
+    (the "outline" kernels). Its own random stream, drawn after the
+    sequence: the steps above are the same with or without this."""
+    if rng.random() < 0.5:
+        return
+    at = rng.randint(1, len(seq))
+    block = [("grid", [rng.random(), rng.randint(1, 4), rng.randint(1, 4)])]
+    if rng.random() < 0.6:
+        block.append(("paint", [rng.getrandbits(32),
+                                rng.choice([0.3, 0.6, 1.0])]))
+    for _ in range(rng.randint(1, 3)):
+        r = rng.random()
+        dist = (rng.choice([0.25, 0.5, 1.0]) if r < 0.5
+                else -rng.choice([0.25, 0.5, 1.0, 1.5]))
+        block.append(("side_push", [rng.random(), dist,
+                                    rng.random() < 0.15]))
+    seq[at:at] = block
 
 
 # ---- applying one step ------------------------------------------------------
@@ -254,6 +278,87 @@ def apply_op(scene, hist, op):
             return "no room"
         _draw_rect(scene, hist, rect, [])
         return ""
+    if kind == "grid":
+        # Lines across one face, both ways: it becomes a grid of cells.
+        from PySide6.QtGui import QVector3D
+        from core.triangulate import plane_axes
+        frac, nu, nv = data
+        faces = [f for f in mesh.faces
+                 if len(f.loop) >= 3 and f.normal().length() > 1e-6]
+        if not faces:
+            return "no faces"
+        face = _pick(faces, frac)
+        which = mesh_index(mesh.faces, face)
+        loop = [v.position for v in face.loop]
+        origin = _V(loop[0].x(), loop[0].y(), loop[0].z())
+        u, w = plane_axes(face.normal())
+        us = [QVector3D.dotProduct(p - origin, u) for p in loop]
+        ws = [QVector3D.dotProduct(p - origin, w) for p in loop]
+        (u0, u1), (w0, w1) = (min(us), max(us)), (min(ws), max(ws))
+        lines = [(origin + u * (u0 + (u1 - u0) * k / (nu + 1)) + w * w0,
+                  origin + u * (u0 + (u1 - u0) * k / (nu + 1)) + w * w1)
+                 for k in range(1, nu + 1)]
+        lines += [(origin + u * u0 + w * (w0 + (w1 - w0) * k / (nv + 1)),
+                   origin + u * u1 + w * (w0 + (w1 - w0) * k / (nv + 1)))
+                  for k in range(1, nv + 1)]
+        drawn = 0
+        for a, b in lines:
+            if (a - b).length() < 1e-6:
+                continue
+            hist.execute(build_add_edges(scene, [(_V(a.x(), a.y(), a.z()),
+                                                  _V(b.x(), b.y(), b.z()))]))
+            drawn += 1
+        return "face %d, %d lines" % (which, drawn)
+    if kind == "paint":
+        bits, share = data
+        rng = random.Random(bits)
+        done = 0
+        for f in mesh.faces:
+            if rng.random() < share:
+                f.attrs = {"material": "m%d" % rng.randint(0, 3)}
+                done += 1
+        return "%d faces" % done
+    if kind == "side_push":
+        # A face standing on a subdivided one: a neighbour across one of
+        # its edges, not coplanar with it, that has coplanar neighbours.
+        from PySide6.QtGui import QVector3D
+        from tests.test_fuzz_engine import _push
+        frac, dist, keep = data
+
+        def unit(f):
+            n = f.normal()
+            return n.normalized() if n.length() > 1e-6 else None
+
+        def flat_with(f, g):
+            nf, ng = unit(f), unit(g)
+            return (nf is not None and ng is not None
+                    and abs(QVector3D.dotProduct(nf, ng)) > 0.999)
+
+        def across(f):
+            out = []
+            for lp in (f.loop, *f.hole_loops):
+                for i in range(len(lp)):
+                    e = mesh.find_edge(lp[i], lp[(i + 1) % len(lp)])
+                    for g in (e.faces if e is not None else ()):
+                        if g is not f and all(g is not h for h in out):
+                            out.append(g)
+            return out
+
+        faces = []
+        for f in mesh.faces:
+            if f.area() <= 1e-6 or unit(f) is None:
+                continue
+            if any(not flat_with(f, g)
+                   and any(flat_with(g, h) for h in across(g))
+                   for g in across(f)):
+                faces.append(f)
+        if not faces:
+            return "no face beside a subdivided one"
+        face = _pick(faces, frac)
+        which = mesh_index(mesh.faces, face)
+        done = _push(scene, hist, face, dist, keep_base=keep)
+        return "face %d %s" % (which,
+                               "committed" if done else "clamped to nothing")
     if kind == "undo_redo":
         undos, keep_undone = data
         done = 0
