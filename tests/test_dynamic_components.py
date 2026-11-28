@@ -390,6 +390,69 @@ def test_the_attributes_window_writes_a_formula(qapp, model):
     assert win in scene.groups
 
 
+def _type_attribute(dlg, name, text):
+    names = [dlg.table.item(r, 0).data(0x0100) for r in range(dlg.table.rowCount())]
+    dlg.table.item(names.index(name), 1).setText(text)
+
+
+def test_a_size_typed_in_the_attributes_window_resizes_the_component(qapp, model):
+    """LenX typed as a plain value in the attributes window: the value was
+    stored and the component stayed as it was, while the same value in the
+    options resized it. Both redraw it the same now."""
+    from views.dynamic_panel import AttributesDialog
+    scene, history, win = model
+    scene.selection.add(win)
+    dlg = AttributesDialog(_Window(_Viewport(scene, history)))
+    dlg.show_root(win, ())
+    assert _xs(scene.mesh) == [0.0, 1.0, 2.0, 4.0]
+    _type_attribute(dlg, "lenx", "150 cm")
+    assert _xs(scene.mesh) == [0.0, 1.0, 2.5, 4.0]     # the opening follows
+    names = [dlg.table.item(r, 0).data(0x0100) for r in range(dlg.table.rowCount())]
+    assert dlg.table.item(names.index("lenx"), 2).text() == "150 cm"
+    history.undo()                                     # one step
+    assert _xs(scene.mesh) == [0.0, 1.0, 2.0, 4.0]
+
+
+def test_a_place_typed_for_a_part_in_the_attributes_window_moves_it(qapp):
+    """The same for a part inside: X and LenX typed for it, with no
+    formula, place and size that part; its sibling stays."""
+    from views.dynamic_panel import AttributesDialog
+    scene = Scene()
+    history = History(scene)
+    root = Group(name="Mueble")
+    root.component = True
+    root.xform = QMatrix4x4()
+    parts = []
+    for name, x0 in (("Tabla", 0.0), ("Otra", 2.0)):
+        g = Group(name=name)
+        g.component = True
+        g.mesh.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+        g.xform = QMatrix4x4()
+        g.xform.translate(x0, 0, 0)
+        parts.append(g)
+    root.adopt(parts)
+    history.execute(InsertGroupCommand(root))
+
+    def spans():
+        out = []
+        for c in dlg.root.children:
+            xs = [c.xform.map(v.position).x() for v in c.mesh.vertices]
+            out.append((round(min(xs), 3), round(max(xs), 3)))
+        return out
+
+    dlg = AttributesDialog(_Window(_Viewport(scene, history)))
+    dlg.show_root(root, ())
+    assert dlg.make_dynamic()
+    dlg.show_root(dlg.root, (0,))
+    dlg.add_attribute("x")
+    dlg.add_attribute("lenx")
+    assert spans() == [(0.0, 1.0), (2.0, 3.0)]         # added: nothing moves
+    _type_attribute(dlg, "x", "50 cm")
+    assert spans() == [(0.5, 1.5), (2.0, 3.0)]
+    _type_attribute(dlg, "lenx", "30 cm")
+    assert spans() == [(0.5, 0.8), (2.0, 3.0)]
+
+
 # ---- Every new message is translated ----------------------------------------------
 def _messages():
     src = (ROOT / "views/dynamic_panel.py").read_text(encoding="utf-8")

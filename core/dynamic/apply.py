@@ -198,6 +198,31 @@ def resize_root(root: Part, axis: str, value_in: float) -> None:
                   for r in range(4)]
 
 
+def _typed_places(root: Part, edits: dict) -> dict:
+    """A size or a position TYPED as a plain value in the attributes of a
+    part ({id(group): key changes}) places the part there, as the same
+    value typed in the options does: without this the value was stored
+    and the part stayed as it was, a position or a size with no formula
+    being read off the part's placement. Sizes are given to the parts
+    here (see :func:`resize_root`); returns the positions as overrides
+    for the redraw."""
+    from .author import DELETE
+    places = {}
+    for part in root.walk():
+        changes = edits.get(id(part.handle)) or {}
+        for a in LEN + POS:
+            if a not in changes or changes[a] is DELETE or part.formula(a):
+                continue
+            n = _num(changes[a])
+            if not isinstance(n, float):
+                continue
+            if a in LEN:
+                resize_root(part, a, n)
+            else:
+                places[(part, a)] = n
+    return places
+
+
 # ---- back to groups --------------------------------------------------------------
 
 def copy_name(name: str | None, copy: int) -> str | None:
@@ -288,7 +313,7 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                 resize_root(root, k, n)
         else:
             overrides[(root, k)] = v
-    placed, ev = redraw(root, overrides)
+    placed, ev = redraw(root, {**overrides, **_typed_places(root, edits)})
     kept_uid: set = set()
     own_mesh: dict = {}
 
