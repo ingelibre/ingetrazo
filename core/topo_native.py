@@ -29,7 +29,8 @@ A kernel is on only when all of this holds, read on every call:
   which;
 * ``INGETRAZO_TOPO`` does not turn its family off: ``0`` turns all off,
   ``arrange,cycles`` leaves only those on, ``-outline`` turns that one off
-  (for bisecting a divergence; unset = all on).
+  (for bisecting a divergence; unset = all on). ``mirror`` is short for
+  ``meshmirror``, the mesh's mirror (:mod:`core.mesh_mirror`).
 
 ``INGETRAZO_TOPO_STRICT=1`` lets a kernel's exception through instead of
 falling back to Python (tests and the fuzzer set it).
@@ -43,7 +44,9 @@ import os
 log = logging.getLogger(__name__)
 
 #: The kernel families, one Rust file each.
-FAMILIES = ("arrange", "outline", "cycles", "facesplit")
+FAMILIES = ("arrange", "outline", "cycles", "facesplit", "meshmirror")
+#: Short names a user may write in ``INGETRAZO_TOPO``.
+_ALIASES = {"mirror": "meshmirror"}
 #: The ``TOPO_API`` of the module this file was written against.
 API = 1
 
@@ -161,8 +164,8 @@ def _family_on(family: str) -> bool:
     if env == "0":
         return False
     names = [n.strip() for n in env.split(",") if n.strip()]
-    off = {n[1:] for n in names if n.startswith("-")}
-    only = {n for n in names if not n.startswith("-")}
+    off = {_ALIASES.get(n[1:], n[1:]) for n in names if n.startswith("-")}
+    only = {_ALIASES.get(n, n) for n in names if not n.startswith("-")}
     if family in off:
         return False
     return not only or family in only

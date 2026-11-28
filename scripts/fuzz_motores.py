@@ -580,8 +580,10 @@ def worker(args) -> int:
     for seed in args.seed_list:
         out.write(json.dumps(run_seed(seed, args.steps, args.full)) + "\n")
         out.flush()
+    from core import mesh_mirror
     out.write(json.dumps({"topo_stats": {"%s.%s" % k: v for k, v
-                                         in topo_native.stats.items()}})
+                                         in topo_native.stats.items()},
+                          "mirror": mesh_mirror.counts()})
               + "\n")
     out.close()
     return 0
@@ -624,7 +626,7 @@ def _spawn(args, spec, tag, seeds, work, full=False):
 
 
 def _read(path):
-    head, seeds, stats = {}, {}, {}
+    head, seeds, stats, mirror = {}, {}, {}, None
     if not Path(path).exists():
         return head, seeds, stats
     for line in open(path, encoding="utf-8"):
@@ -633,8 +635,11 @@ def _read(path):
             seeds[row["seed"]] = row["steps"]
         elif "topo_stats" in row:
             stats = row["topo_stats"]
+            mirror = row.get("mirror")
         else:
             head = row
+    if mirror:
+        head["mirror"] = mirror
     return head, seeds, stats
 
 
@@ -695,6 +700,14 @@ def parent(args) -> int:
             if head.get("topo_failure") else ""))
     if stats_b:
         print("  B kernels [plans, abstentions, errors]: %s" % stats_b)
+    m = head_b.get("mirror")
+    if m and m.get("syncs"):
+        # core/mesh_mirror.py: the mesh is read again at every question.
+        print("  B mesh mirror: read %(syncs)d times — %(clean)d found the "
+              "mesh as it was, %(changed)d changed with the serial, "
+              "%(by_hand)d changed behind it, %(built)d built from nothing; "
+              "check mode compared %(checked)d mirrors and "
+              "%(answers_checked)d answers" % m)
     bad = 0
     if ra or rb:
         print("  !! a worker died (exit %s / %s): see a.log, b.log in %s — "

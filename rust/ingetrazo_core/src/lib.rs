@@ -22,6 +22,7 @@ mod gltape;
 mod hlr;
 mod instances;
 mod jsondoc;
+mod meshmirror;
 mod occlusion;
 mod outline;
 mod parity;
@@ -87,6 +88,7 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     outline::register(m)?;
     cycles::register(m)?;
     facesplit::register(m)?;
+    meshmirror::register(m)?;
     Ok(())
 }
 

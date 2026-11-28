@@ -1037,7 +1037,10 @@ def classify_push_edge(
     # ~0.1 s a push there (19-11). Same answers, in the same order.
     boxes = memo.get("boxes")
     if boxes is None or boxes[0] is not face:
-        boxes = memo["boxes"] = (face,) + _face_boxes(faces)
+        # ``memo["mesh"]``: the mesh ``faces`` is the list of, when the
+        # caller says (its mirror then has the boxes).
+        boxes = memo["boxes"] = (face,) + _face_boxes(faces,
+                                                      memo.get("mesh"))
         memo["edges"] = {}
         memo["coplanar"] = {}
     _, flist, lo, hi, bare = boxes
@@ -1075,12 +1078,26 @@ def classify_push_edge(
     return ("free", None)
 
 
-def corner_boxes(faces):
+def corner_boxes(faces, mesh=None):
     """``(faces, lo, hi, bare)``: the list of ``faces`` and each one's
     outer corners' exact box as (N, 3) arrays — the very min and max of
     its corners — with ``bare`` marking the faces with no corner (their
     rows are zeros). One flat pass, for the box filters that walked every
-    face's corners in Python."""
+    face's corners in Python.
+
+    With ``mesh`` — the mesh whose ``faces`` list this is — the boxes come
+    from its mirror (:mod:`core.mesh_mirror`) when it can give them: the
+    same numbers, without reading a corner here."""
+    if mesh is not None and mesh.faces is faces:
+        from core import mesh_mirror
+        got = mesh_mirror.face_boxes(mesh)
+        if got is not None:
+            return (list(faces),) + tuple(got)
+    return corner_boxes_py(faces)
+
+
+def corner_boxes_py(faces):
+    """The Python twin of :func:`corner_boxes`: every corner read here."""
     import numpy as np
     flist = list(faces)
     cnt = np.fromiter((len(g.loop) for g in flist), dtype=np.int64,
@@ -1101,12 +1118,13 @@ def corner_boxes(faces):
     return flist, lo, hi, bare
 
 
-def _face_boxes(faces):
+def _face_boxes(faces, mesh=None):
     """``(faces, lo, hi, bare)`` for :func:`classify_push_edge`: each face's
     corner box grown by 1 mm plus a thousandth of its diagonal, and which
-    faces have no corner (always asked)."""
+    faces have no corner (always asked). ``mesh``: see
+    :func:`corner_boxes`."""
     import numpy as np
-    flist, lo, hi, bare = corner_boxes(faces)
+    flist, lo, hi, bare = corner_boxes(faces, mesh)
     d = hi - lo
     m = (1e-3 + 1e-3 * np.sqrt((d * d).sum(axis=1)))[:, None]
     m[bare] = 0.0
@@ -1947,6 +1965,7 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
     preview hit before phase 1 was batched. ONE implementation now serves both.
     """
     import numpy as np
+    from core import mesh_mirror
     from core.mesh import _STITCH_TOL
     tol2 = _STITCH_TOL * _STITCH_TOL
     # Cap on candidate pairs materialised at once, so a model-spanning edge
@@ -1966,13 +1985,20 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
         edges = list(mesh.edges)
         if not verts or not edges:
             break
-        # Flat passes (the lists of rows were ~3× slower; twice a push).
-        vpos = np.fromiter((c for v in verts for c in v.position.toTuple()),
-                           dtype=np.float64,
-                           count=3 * len(verts)).reshape(-1, 3)
-        vslot = {id(v): i for i, v in enumerate(verts)}
-        ends = np.fromiter((vslot[id(v)] for e in edges for v in (e.v0, e.v1)),
-                           dtype=np.int64, count=2 * len(edges)).reshape(-1, 2)
+        # The two tables of the mesh's mirror, or the same two built here
+        # (flat passes: the lists of rows were ~3× slower; twice a push).
+        table = mesh_mirror.edge_table(mesh)
+        if table is not None:
+            vpos, ends = table
+            vslot = None        # only a round that splits asks for it
+        else:
+            vpos = np.fromiter(
+                (c for v in verts for c in v.position.toTuple()),
+                dtype=np.float64, count=3 * len(verts)).reshape(-1, 3)
+            vslot = {id(v): i for i, v in enumerate(verts)}
+            ends = np.fromiter(
+                (vslot[id(v)] for e in edges for v in (e.v0, e.v1)),
+                dtype=np.int64, count=2 * len(edges)).reshape(-1, 2)
         va, vb = vpos[ends[:, 0]], vpos[ends[:, 1]]
         elo, ehi = np.minimum(va, vb), np.maximum(va, vb)
         if seed_lo is None:
@@ -2046,6 +2072,8 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
         he = np.concatenate(hit_e)
         hv = np.concatenate(hit_v)
         ht = np.concatenate(hit_t)
+        if vslot is None:
+            vslot = {id(v): i for i, v in enumerate(verts)}
         # Split each edge at ALL the vertices lying on it in this one round,
         # walking from its first end. One split per edge per round made a
         # long edge run past N vertices (a stair stringer's edge beside a
