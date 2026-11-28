@@ -112,14 +112,16 @@ def _collect_stats(scene) -> dict:
     loose_edges = len(loose.edges)
     loose_faces = len(loose.faces)
 
-    group_count = len(groups)
-    instance_count = sum(1 for g in groups if g.is_component())
-
     # Instances share their prototype mesh; counting it once per instance is
     # deliberate — these are render/entity counts, the way modellers usually
     # report them, not a dedup of prototypes.
     from core.group import iter_placements
     placed = [(pg, m) for g in groups for pg, m in iter_placements(g)]
+    # Groups and components at every depth, as the faces below and the
+    # report's «by component» count them: six benches inside a group read
+    # «Component instances: 0» beside «Bench, 6».
+    group_count = len(placed)
+    instance_count = sum(1 for g, _m in placed if g.is_component())
 
     group_verts = sum(len(g.mesh.vertices) for g, _m in placed)
     group_edges = sum(len(g.mesh.edges) for g, _m in placed)

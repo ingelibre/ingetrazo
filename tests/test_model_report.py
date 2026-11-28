@@ -418,3 +418,25 @@ def test_a_csv_that_cannot_be_written_says_so(tmp_path, monkeypatch):
         _report={}, _report_by=SimpleNamespace(currentData=lambda: "layer"))
     model_info.ModelInfoDialog._export_report_csv(double, shown=True)
     assert len(said) == 1
+
+
+def test_the_summary_counts_the_components_inside_a_group_too():
+    """Six benches inside a group: the summary read «Component instances:
+    0» beside the report's «Banco, 6» — it looked at the top level only."""
+    from plugins.model_info import _collect_stats
+    scene = Scene()
+    proto = _cube()
+    benches = []
+    for i in range(6):
+        m = QMatrix4x4()
+        m.translate(3.0 * i, 0, 0)
+        benches.append(_instance(proto, "Banco", m))
+    plaza = Group(name="Plaza")
+    plaza.adopt(benches)
+    plaza.component = False                        # a plain group
+    scene.groups.append(plaza)
+    stats = _collect_stats(scene)
+    rows = _rows(model_report.collect_report(scene), model_report.COMPONENT)
+    assert rows["Banco"]["count"] == 6
+    assert stats["instances"] == 6
+    assert stats["classic_groups"] == 1            # the group holding them
