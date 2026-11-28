@@ -43,7 +43,7 @@ import os
 log = logging.getLogger(__name__)
 
 #: The kernel families, one Rust file each.
-FAMILIES = ("arrange", "outline", "cycles", "facesplit")
+FAMILIES = ("arrange", "outline", "cycles", "facesplit", "orient")
 #: The ``TOPO_API`` of the module this file was written against.
 API = 1
 

@@ -23,6 +23,7 @@ mod hlr;
 mod instances;
 mod jsondoc;
 mod occlusion;
+mod orient;
 mod outline;
 mod parity;
 mod pick;
@@ -87,6 +88,7 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     outline::register(m)?;
     cycles::register(m)?;
     facesplit::register(m)?;
+    orient::register(m)?;
     Ok(())
 }
 
