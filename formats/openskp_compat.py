@@ -110,13 +110,14 @@ def apply() -> bool:
     _applied = True
     layers = _keep_layer_table()
     ann = _keep_vff_annotation_inputs()
+    folders = _keep_vff_model_bytes()
     texts = _fix_anchored_texts(L)
     lists = _fix_definition_list_end(L)
     groups = _note_legacy_groups(L)
     kinds = _note_definition_kinds()
     tails = _fix_layer_tail_2019(L)
     return _fix_legacy_dimensions(L) or layers or texts or lists \
-        or groups or kinds or tails or ann
+        or groups or kinds or tails or ann or folders
 
 
 def _note_legacy_groups(L) -> bool:
@@ -220,6 +221,7 @@ def reset_group_definitions() -> None:
     _parse_tables.groups = set()
     _parse_tables.kinds = False
     _parse_tables.vff = None
+    _parse_tables.vff_bytes = None
 
 
 def _keep_layer_table() -> bool:
@@ -297,12 +299,13 @@ def resolve_layer_folders(model) -> int:
     model's geometry tree. Call before resolve_vff_annotations frees its input.
     """
     inputs = getattr(_parse_tables, "vff", None)
-    if not inputs:
+    data = inputs[0] if inputs else getattr(_parse_tables, "vff_bytes", None)
+    _parse_tables.vff_bytes = None
+    if not data:
         return 0                     # classic files have no tag folders
     from openskp import _core
     from core.layers import unique_name
 
-    data = inputs[0]
     headers = _core._flat_headers(data, 0, len(data))
     if len(headers) == 1 and headers[0][0] == "F401":
         _, off, size = headers[0]
@@ -392,6 +395,31 @@ def _keep_vff_annotation_inputs() -> bool:
 
     _parse_dimensions._keeps_vff = True
     _core._parse_dimensions = _parse_dimensions
+    return True
+
+
+def _keep_vff_model_bytes() -> bool:
+    """Wrap ``openskp._core._assign_vff_annotations`` so the tag folders
+    can be read from the model bytes on readers that no longer go through
+    ``_parse_dimensions`` (openskp 1.6, the one the installers pin): there
+    the folders of an imported ``.skp`` came out empty (CI, 29-11). Only
+    the bytes are kept, for :func:`resolve_layer_folders`; the annotation
+    repair still needs ``_parse_dimensions``' tables and stays off where
+    the reader resolves annotations itself."""
+    try:
+        from openskp import _core
+    except Exception:  # noqa: BLE001
+        return False
+    original = getattr(_core, "_assign_vff_annotations", None)
+    if original is None or getattr(original, "_keeps_bytes", False):
+        return False
+
+    def _assign_vff_annotations(model_dat, *args, **kwargs):
+        _parse_tables.vff_bytes = model_dat
+        return original(model_dat, *args, **kwargs)
+
+    _assign_vff_annotations._keeps_bytes = True
+    _core._assign_vff_annotations = _assign_vff_annotations
     return True
 
 

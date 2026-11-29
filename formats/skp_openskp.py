@@ -1478,6 +1478,44 @@ def _merge_equal_protos(protos):
     return protos
 
 
+def _tag_opacities(path) -> dict:
+    """Tag name → opacity, read from the ``Layer_<tag>`` material XMLs of a
+    VFF file. openskp 1.6 (the installers' pin) keeps only a tag's RGB and
+    leaves those materials out of ``model.materials``, so an imported tag
+    lost its transparency (CI, 29-11). Same rule as the reader's own:
+    ``useTrans="1"`` → opacity ``1 - trans``, otherwise opaque."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    out: dict = {}
+    if not path:
+        return out
+    try:
+        with zipfile.ZipFile(str(path)) as archive:
+            for entry in archive.namelist():
+                if not (entry.startswith("materials/")
+                        and entry.endswith("/material.xml")):
+                    continue
+                if archive.getinfo(entry).file_size > 1 << 20:
+                    continue
+                root = ET.fromstring(archive.read(entry))
+                for el in root.iter():
+                    name = el.get("name") or ""
+                    if not (el.tag.endswith("material")
+                            and name.startswith("Layer_")):
+                        continue
+                    if el.get("useTrans") == "1":
+                        try:
+                            trans = float(el.get("trans", 0.0))
+                        except ValueError:
+                            trans = 0.0
+                        out[name[6:]] = min(max(1.0 - trans, 0.0), 1.0)
+                    else:
+                        out[name[6:]] = 1.0
+    except (OSError, zipfile.BadZipFile, ET.ParseError, KeyError):
+        return {}
+    return out
+
+
 def file_layer_records(model):
     """The file's tags with visibility and RGB/RGBA colour — Scene-level,
     so the importer can register them even when nothing sits on one yet.
@@ -1498,6 +1536,11 @@ def file_layer_records(model):
     tag_materials = {mat.name[6:]: mat
                      for mat in getattr(model, "materials", []) or []
                      if getattr(mat, "name", "").startswith("Layer_")}
+    opacities = {name: float(getattr(mat, "transparency", 1.0))
+                 for name, mat in tag_materials.items()}
+    if not opacities:
+        opacities = _tag_opacities(getattr(model, "_ingetrazo_source", None)
+                                   or getattr(model, "path", None))
     out = []
     for ly in getattr(model, "layers", []) or []:
         name = getattr(ly, "name", "")
@@ -1512,7 +1555,7 @@ def file_layer_records(model):
         rgb = [getattr(ly, "color_" + c, None) for c in "rgb"]
         if all(c is not None for c in rgb):
             color = [c / 255.0 for c in rgb]
-            opacity = getattr(tag_materials.get(name), "transparency", 1.0)
+            opacity = opacities.get(name, 1.0)
             if opacity < 0.99995:
                 color.append(float(opacity))
             record["color"] = color
@@ -2237,6 +2280,10 @@ def _parse_raw(openskp, openskp_compat, path):
     gc.disable()
     try:
         model = openskp.SkpFile.open(str(path)).parse()
+        try:
+            model._ingetrazo_source = str(path)   # for _tag_opacities
+        except (AttributeError, TypeError):
+            pass
         openskp_compat.resolve_face_layers(model)   # tag ids → names (#700)
         openskp_compat.resolve_layer_folders(model)   # VFF tag hierarchy
         openskp_compat.resolve_vff_annotations(model)   # dims/texts (#1226)
