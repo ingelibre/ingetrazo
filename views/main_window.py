@@ -1470,6 +1470,9 @@ class MainWindow(QMainWindow):
                                            self._show_dynamic_options)
         attributes_action = dynamic.addAction(tool_icon("panel_options"), tr("Component attributes…"),
                                               lambda: self.tray.component_options.open_attributes())
+        options_action.setStatusTip(tr("Redraw the component with these options (one undo step)"))
+        attributes_action.setStatusTip(tr(
+            "Make the selected component dynamic and edit its attributes and formulas"))
         self._icon_actions.extend(((options_action, "panel_properties"),
                                    (attributes_action, "panel_options")))
         # Off until the user turns it on (right-click over a toolbar, or

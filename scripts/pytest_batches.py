@@ -43,6 +43,11 @@ def _switches_theme(path: str) -> bool:
 BATCH_LIMIT = 3000
 TEST_LIMIT = 600
 
+# Run event-loop-sensitive dialogs and simulated drags in fresh Qt processes,
+# without the windows and timers retained by hundreds of earlier UI tests.
+ISOLATED_UI = {"test_dynamic_authoring_ui.py", "test_extension_manager.py",
+               "test_sheet_pages.py"}
+
 
 def _run(cmd: list[str], env: dict):
     """The finished process, or None if it had to be killed. Output goes to
@@ -98,7 +103,8 @@ def main() -> int:
     # 250 switches with the app's own windows never did (13-11). Together
     # in one process they still walked test_layers_panel's windows, ~30 s
     # a switch: 37 min, against 2.3 min one file per process (14-11).
-    themed = [f for f in files if _switches_theme(f)]
+    themed = [f for f in files if _switches_theme(f)
+              or Path(f).name in ISOLATED_UI]
     files = [f for f in files if f not in themed]
     n = max(1, min(args.batches, len(files)))
     chunks = [[f] for f in themed]

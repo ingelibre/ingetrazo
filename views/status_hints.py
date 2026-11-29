@@ -17,6 +17,7 @@ from core.i18n import tr
 
 #: Tool key → hint per phase. A plain string is the same hint always.
 HINTS: dict = {
+    "interact": "Click a dynamic component to run its action; Esc cancels the animation.",
     "select": "Shift = add/remove, Ctrl = add. Double-click a group to edit it. F3 = search commands.",
     "change_axes": ("Click the new origin.",
                     "Click the red direction, then the green one."),

@@ -227,7 +227,12 @@ class ComponentOptionsPanel(QWidget):
         self.status.hide()
         self.status.setWordWrap(True)
         outer.addWidget(self.status)
-        outer.addWidget(_button_footer(buttons, (self.apply_btn, self.revert_btn, self.interact_btn)))
+        footer = _button_footer(buttons, (self.apply_btn, self.revert_btn, self.interact_btn))
+        # This panel also lives in the narrow Properties tray. Keep the
+        # centered row without adding a wider minimum to every dock tab.
+        buttons.setSpacing(2)
+        buttons.setContentsMargins(0, 8, 0, 8)
+        outer.addWidget(footer)
         self.show_group(None, True)
 
     def changeEvent(self, event):
