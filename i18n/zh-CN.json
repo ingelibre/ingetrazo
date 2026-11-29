@@ -4738,5 +4738,11 @@
  "Maths": "数学",
  "Trigonometry": "三角函数",
  "Logic": "逻辑",
- "Operators": "运算符"
+ "Operators": "运算符",
+ "Dynamic components": "动态组件",
+ "This part has no click action": "此部件没有单击操作",
+ "Component action failed: {error}": "组件操作失败：{error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "单击动态组件以执行其操作；按 Esc 取消动画。",
+ "Component options…": "组件选项…",
+ "Component attributes…": "组件属性…"
 }

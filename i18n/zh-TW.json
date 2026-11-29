@@ -4741,5 +4741,11 @@
  "Maths": "數學",
  "Trigonometry": "三角函數",
  "Logic": "邏輯",
- "Operators": "運算子"
+ "Operators": "運算子",
+ "Dynamic components": "動態元件",
+ "This part has no click action": "此零件沒有點擊動作",
+ "Component action failed: {error}": "元件動作失敗：{error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "點擊動態元件以執行其動作；按 Esc 取消動畫。",
+ "Component options…": "元件選項…",
+ "Component attributes…": "元件屬性…"
 }

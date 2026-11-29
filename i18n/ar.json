@@ -4774,5 +4774,11 @@
  "Maths": "رياضيات",
  "Trigonometry": "حساب المثلثات",
  "Logic": "منطق",
- "Operators": "عوامل"
+ "Operators": "عوامل",
+ "Dynamic components": "مكونات ديناميكية",
+ "This part has no click action": "هذا الجزء لا يحتوي على إجراء للنقر",
+ "Component action failed: {error}": "فشل إجراء المكون: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "انقر على مكون ديناميكي لتشغيل إجرائه؛ Esc يلغي الحركة.",
+ "Component options…": "خيارات المكوّن…",
+ "Component attributes…": "سمات المكوّن…"
 }

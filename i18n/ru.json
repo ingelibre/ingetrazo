@@ -4738,5 +4738,11 @@
  "Maths": "Математика",
  "Trigonometry": "Тригонометрия",
  "Logic": "Логика",
- "Operators": "Операторы"
+ "Operators": "Операторы",
+ "Dynamic components": "Динамические компоненты",
+ "This part has no click action": "У этой детали нет действия по щелчку",
+ "Component action failed: {error}": "Не удалось выполнить действие компонента: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Щёлкните динамический компонент, чтобы выполнить его действие; Esc отменяет анимацию.",
+ "Component options…": "Параметры компонента…",
+ "Component attributes…": "Атрибуты компонента…"
 }

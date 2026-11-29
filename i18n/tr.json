@@ -4737,5 +4737,11 @@
  "Maths": "Matematik",
  "Trigonometry": "Trigonometri",
  "Logic": "Mantık",
- "Operators": "İşleçler"
+ "Operators": "İşleçler",
+ "Dynamic components": "Dinamik bileşenler",
+ "This part has no click action": "Bu parçanın tıklama eylemi yok",
+ "Component action failed: {error}": "Bileşen eylemi başarısız: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Eylemini çalıştırmak için dinamik bileşene tıklayın; Esc animasyonu iptal eder.",
+ "Component options…": "Bileşen seçenekleri…",
+ "Component attributes…": "Bileşen öznitelikleri…"
 }

@@ -4741,5 +4741,11 @@
  "Maths": "Математика",
  "Trigonometry": "Тригонометрия",
  "Logic": "Логика",
- "Operators": "Оператори"
+ "Operators": "Оператори",
+ "Dynamic components": "Динамични компоненти",
+ "This part has no click action": "Тази част няма действие при щракване",
+ "Component action failed: {error}": "Действието на компонента е неуспешно: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Щракнете върху динамичен компонент, за да изпълните действието му; Esc отменя анимацията.",
+ "Component options…": "Опции на компонента…",
+ "Component attributes…": "Атрибути на компонента…"
 }

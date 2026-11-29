@@ -4738,5 +4738,11 @@
  "Maths": "Mathematik",
  "Trigonometry": "Trigonometrie",
  "Logic": "Logik",
- "Operators": "Operatoren"
+ "Operators": "Operatoren",
+ "Dynamic components": "Dynamische Komponenten",
+ "This part has no click action": "Dieses Teil hat keine Klickaktion",
+ "Component action failed: {error}": "Komponentenaktion fehlgeschlagen: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Auf eine dynamische Komponente klicken, um ihre Aktion auszuführen; Esc bricht die Animation ab.",
+ "Component options…": "Komponentenoptionen…",
+ "Component attributes…": "Komponentenattribute…"
 }

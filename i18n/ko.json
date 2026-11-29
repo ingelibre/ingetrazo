@@ -4738,5 +4738,11 @@
  "Maths": "수학",
  "Trigonometry": "삼각함수",
  "Logic": "논리",
- "Operators": "연산자"
+ "Operators": "연산자",
+ "Dynamic components": "동적 구성 요소",
+ "This part has no click action": "이 부품에는 클릭 동작이 없습니다",
+ "Component action failed: {error}": "구성 요소 동작 실패: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "동적 구성 요소를 클릭하여 동작을 실행합니다. Esc로 애니메이션을 취소합니다.",
+ "Component options…": "구성 요소 옵션…",
+ "Component attributes…": "구성 요소 속성…"
 }

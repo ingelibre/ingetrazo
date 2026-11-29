@@ -4738,5 +4738,11 @@
  "Maths": "数学",
  "Trigonometry": "三角関数",
  "Logic": "論理",
- "Operators": "演算子"
+ "Operators": "演算子",
+ "Dynamic components": "ダイナミックコンポーネント",
+ "This part has no click action": "この部品にはクリック操作がありません",
+ "Component action failed: {error}": "コンポーネントの操作に失敗しました: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "ダイナミックコンポーネントをクリックすると操作を実行します。Escでアニメーションをキャンセルします。",
+ "Component options…": "コンポーネントのオプション…",
+ "Component attributes…": "コンポーネントの属性…"
 }

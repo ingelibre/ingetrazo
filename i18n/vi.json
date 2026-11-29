@@ -4765,5 +4765,11 @@
  "Maths": "Toán học",
  "Trigonometry": "Lượng giác",
  "Logic": "Logic",
- "Operators": "Toán tử"
+ "Operators": "Toán tử",
+ "Dynamic components": "Thành phần động",
+ "This part has no click action": "Bộ phận này không có thao tác nhấp",
+ "Component action failed: {error}": "Thao tác thành phần thất bại: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Nhấp vào thành phần động để chạy thao tác; Esc hủy hoạt ảnh.",
+ "Component options…": "Tùy chọn thành phần…",
+ "Component attributes…": "Thuộc tính thành phần…"
 }

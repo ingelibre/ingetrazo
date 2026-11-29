@@ -4741,5 +4741,11 @@
  "Maths": "ຄະນິດສາດ",
  "Trigonometry": "ຕີໂກນມິຕິ",
  "Logic": "ຕັກກະ",
- "Operators": "ຕົວດຳເນີນການ"
+ "Operators": "ຕົວດຳເນີນການ",
+ "Dynamic components": "ອົງປະກອບແບບເຄື່ອນໄຫວ",
+ "This part has no click action": "ສ່ວນນີ້ບໍ່ມີການກະທຳເມື່ອຄລິກ",
+ "Component action failed: {error}": "ການກະທຳຂອງອົງປະກອບລົ້ມເຫຼວ: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "ຄລິກອົງປະກອບແບບເຄື່ອນໄຫວເພື່ອເຮັດວຽກ; Esc ຍົກເລີກພາບເຄື່ອນໄຫວ.",
+ "Component options…": "ຕົວເລືອກອົງປະກອບ…",
+ "Component attributes…": "ຄຸນລັກສະນະຂອງອົງປະກອບ…"
 }

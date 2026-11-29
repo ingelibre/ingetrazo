@@ -4740,5 +4740,11 @@
  "Maths": "Matemàtiques",
  "Trigonometry": "Trigonometria",
  "Logic": "Lògica",
- "Operators": "Operadors"
+ "Operators": "Operadors",
+ "Dynamic components": "Components dinàmics",
+ "This part has no click action": "Aquesta peça no té cap acció de clic",
+ "Component action failed: {error}": "Ha fallat l’acció del component: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Feu clic en un component dinàmic per executar-ne l’acció; Esc cancel·la l’animació.",
+ "Component options…": "Opcions del component…",
+ "Component attributes…": "Atributs del component…"
 }

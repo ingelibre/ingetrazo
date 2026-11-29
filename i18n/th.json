@@ -4741,5 +4741,11 @@
  "Maths": "คณิตศาสตร์",
  "Trigonometry": "ตรีโกณมิติ",
  "Logic": "ตรรกะ",
- "Operators": "ตัวดำเนินการ"
+ "Operators": "ตัวดำเนินการ",
+ "Dynamic components": "คอมโพเนนต์ไดนามิก",
+ "This part has no click action": "ชิ้นส่วนนี้ไม่มีการทำงานเมื่อคลิก",
+ "Component action failed: {error}": "การทำงานของคอมโพเนนต์ล้มเหลว: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "คลิกคอมโพเนนต์ไดนามิกเพื่อเรียกใช้การทำงาน กด Esc เพื่อยกเลิกภาพเคลื่อนไหว",
+ "Component options…": "ตัวเลือกคอมโพเนนต์…",
+ "Component attributes…": "แอตทริบิวต์ของคอมโพเนนต์…"
 }

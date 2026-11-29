@@ -4741,5 +4741,11 @@
  "Maths": "Matematika",
  "Trigonometry": "Trigonometri",
  "Logic": "Logika",
- "Operators": "Operator"
+ "Operators": "Operator",
+ "Dynamic components": "Komponen dinamis",
+ "This part has no click action": "Bagian ini tidak memiliki aksi klik",
+ "Component action failed: {error}": "Aksi komponen gagal: {error}",
+ "Click a dynamic component to run its action; Esc cancels the animation.": "Klik komponen dinamis untuk menjalankan aksinya; Esc membatalkan animasi.",
+ "Component options…": "Opsi komponen…",
+ "Component attributes…": "Atribut komponen…"
 }
