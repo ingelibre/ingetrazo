@@ -1044,8 +1044,25 @@ def _local_points(mesh):
     verts = mesh.vertices
     if not verts:
         return None
-    return np.array([[v.position.x(), v.position.y(), v.position.z()]
-                     for v in verts], dtype=np.float64)
+    # Kept on the mesh while it stands — its mutation serial, its counts
+    # and a few sampled vertices, as Scene.bounds trusts them: Zoom
+    # Selection on a 43 000-face truck read its 55 000 vertices one by one
+    # on every call (~150 ms, 28-11).
+    sig = (getattr(mesh, "_mut_serial", None), len(verts),
+           len(mesh.edges), len(mesh.faces))
+    memo = getattr(mesh, "_points_memo", None)
+    if memo is not None and sig[0] is not None and memo[0] == sig:
+        from core.scene import _samples_agree
+        if _samples_agree(verts, memo[1]):
+            return memo[1]
+    arr = np.array([[v.position.x(), v.position.y(), v.position.z()]
+                    for v in verts], dtype=np.float64)
+    arr.flags.writeable = False             # shared: nobody edits it in place
+    try:
+        mesh._points_memo = (sig, arr)
+    except AttributeError:
+        pass
+    return arr
 
 
 def placement_points(group, cache=None):

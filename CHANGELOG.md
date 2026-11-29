@@ -80,6 +80,7 @@ follow [SemVer](https://semver.org).
 - **La malla se lee en Rust en los recorridos más pesados:** soldadura, búsquedas de aristas y caras, límites del empuje y planificación de líneas. Varios recorridos que repasaban la malla entera ahora miran solo lo cercano.
 - **Deshacer copia menos:** una línea o un empuje hacen dos copias de la malla en vez de tres o cuatro.
 - **Colocar componentes uno tras otro ya no se vuelve más lento:** el primer movimiento tras cada colocación recalculaba los límites del modelo leyendo uno a uno todos los vértices de cada componente importado. Con 40 muebles de la biblioteca en el dibujo, ese tirón baja de unos 220 ms (hasta 720) a unos 85 ms.
+- **Seleccionar un componente pesado ya no congela la ventana:** al hacer clic en un camión de la biblioteca (43 000 caras), la lista de Piezas medía cada cara aunque no estuviera a la vista (~0,8 s). Ahora se mide solo cuando la lista está en pantalla, y el clic baja a ~50 ms. Zoom a selección sobre el mismo camión, de ~140 ms a ~60 ms.
 - Tiempos con el motor Rust en Linux, de la 0.6.3.3 a la 0.6.4:
   - una línea en una rejilla de 900 caras: de 5,4 s a 0,4 s;
   - un círculo en la tapa de un modelo de 10 000 caras: de 19 s a ~1 s;

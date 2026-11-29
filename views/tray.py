@@ -2350,6 +2350,29 @@ class PartsPanel(QWidget):
         self._drag = None           # (container, snapshot, centres) mid-drag
         self.refresh()
 
+    # ---- Refreshing only what is seen -----------------------------------------
+    def refresh_when_seen(self) -> None:
+        """The tray's refresh after an edit or a selection. Measuring the
+        parts reads every face of the component (a 43 000-face truck of the
+        library: ~0.7 s on the click that selected it, 28-11), so while the
+        list is not on screen — its tab not shown, its section folded or
+        scrolled out of view — it is only marked stale and measured the
+        first time it is painted again."""
+        win = self.window()
+        if (win is not None and win.isVisible()
+                and (not self.isVisible() or self.visibleRegion().isEmpty())):
+            self._stale = True
+            return
+        self._stale = False
+        self.refresh()
+
+    def paintEvent(self, event) -> None:            # noqa: N802 — Qt override
+        if getattr(self, "_stale", False):
+            self._stale = False
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, self, self.refresh)
+        super().paintEvent(event)
+
     # ---- Model → view --------------------------------------------------------
     def _scene(self):
         return self._window.viewport.scene
@@ -9558,7 +9581,7 @@ class Tray(QDockWidget):
 
     def _after_materials(self) -> None:
         self.components.on_scene_changed()
-        self.parts.refresh()
+        self.parts.refresh_when_seen()
 
 
 class BimTray(QDockWidget):
