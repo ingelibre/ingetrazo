@@ -79,6 +79,7 @@ follow [SemVer](https://semver.org).
 - **Las operaciones más pesadas del motor de topología pasan a Rust:** el arreglo plano, la unión de contornos al reconstruir un plano, la división de contornos y la orientación de los sólidos (qué cara mira hacia fuera). El resultado es idéntico al del motor Python: se comprobó en miles de secuencias de dibujo al azar.
 - **La malla se lee en Rust en los recorridos más pesados:** soldadura, búsquedas de aristas y caras, límites del empuje y planificación de líneas. Varios recorridos que repasaban la malla entera ahora miran solo lo cercano.
 - **Deshacer copia menos:** una línea o un empuje hacen dos copias de la malla en vez de tres o cuatro.
+- **Colocar componentes uno tras otro ya no se vuelve más lento:** el primer movimiento tras cada colocación recalculaba los límites del modelo leyendo uno a uno todos los vértices de cada componente importado. Con 40 muebles de la biblioteca en el dibujo, ese tirón baja de unos 220 ms (hasta 720) a unos 85 ms.
 - Tiempos con el motor Rust en Linux, de la 0.6.3.3 a la 0.6.4:
   - una línea en una rejilla de 900 caras: de 5,4 s a 0,4 s;
   - un círculo en la tapa de un modelo de 10 000 caras: de 19 s a ~1 s;

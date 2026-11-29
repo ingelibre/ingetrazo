@@ -86,3 +86,49 @@ def test_world_box_probe_disables_a_mismatched_or_missing_kernel(monkeypatch):
     assert _native.qt_world_boxes() is None and len(calls) == 1
     monkeypatch.setattr(_native, "native", SimpleNamespace())
     assert _native.qt_world_boxes() is None
+
+
+def test_bounds_reuse_an_untouched_meshs_vertices_and_see_a_moved_one():
+    # The vertex array of a built mesh is kept between edits (40 library
+    # pieces made the first move after each placement stall, 28-11), and a
+    # mesh that changed — through a primitive, or a position written by
+    # hand — is read again.
+    from PySide6.QtGui import QVector3D as V
+    from core.group import Group
+    from core.mesh import Mesh
+    from core.scene import Scene
+    import core.scene as S
+    sc = Scene()
+    m = Mesh()
+    m.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+    other = Mesh()
+    other.add_face([V(5, 5, 0), V(6, 5, 0), V(6, 6, 0)])
+    sc.groups.append(Group(m, name="a"))
+    sc.groups.append(Group(other, name="b"))
+    lo, hi = sc.bounds()
+    assert (hi.x(), hi.y()) == (6, 6)
+    reads = []
+    orig = S._vertex_array
+
+    def counting(mesh, arrays, kept):
+        out = orig(mesh, arrays, kept)
+        reads.append(arrays.get(id(mesh)) is not kept.get(id(mesh)))
+        return out
+    S._vertex_array = counting
+    try:
+        sc.version += 1                       # an edit somewhere else
+        sc.bounds()
+        assert reads == [False, False]        # both arrays reused
+        reads.clear()
+        other.move_vertex(other.vertices[0], V(0, 0, 3))
+        sc.version += 1
+        lo, hi = sc.bounds()
+        assert hi.z() == 3
+        assert reads == [False, True]         # only the moved one re-read
+        reads.clear()
+        other.vertices[1].position = V(9, 5, 0)   # by hand, no serial
+        sc.version += 1
+        lo, hi = sc.bounds()
+        assert hi.x() == 9
+    finally:
+        S._vertex_array = orig

@@ -62,6 +62,41 @@ def _inside(local, d, lo, hi) -> bool:
 _ANNOTATION_KINDS = frozenset({"Dimension", "TextLabel", "Guide", "GeoPoint"})
 
 
+def _samples_agree(vertices, arr) -> bool:
+    """A few vertices still where the array has them — a guard, as the
+    render chunks keep one, against a position written by hand past the
+    mutation serial."""
+    n = len(vertices)
+    if n == 0:
+        return True
+    for i in {0, n // 3, (2 * n) // 3, n - 1}:
+        p = vertices[i].position
+        a = arr[i]
+        if p.x() != a[0] or p.y() != a[1] or p.z() != a[2]:
+            return False
+    return True
+
+
+def _vertex_array(mesh, arrays: dict, kept: dict):
+    """The (n, 3) positions of a built mesh, from ``arrays`` while the mesh
+    has not changed since (its mutation serial and its counts), else read
+    again. What is used goes into ``kept``, so meshes gone from the drawing
+    drop out."""
+    import numpy as np
+    key = id(mesh)
+    sig = (getattr(mesh, "_mut_serial", None), len(mesh.vertices),
+           len(mesh.edges), len(mesh.faces))
+    hit = arrays.get(key)
+    if (hit is not None and hit[0] is mesh and sig[0] is not None
+            and hit[1] == sig and _samples_agree(mesh.vertices, hit[2])):
+        kept[key] = hit
+        return hit[2]
+    arr = np.array([[v.position.x(), v.position.y(), v.position.z()]
+                    for v in mesh.vertices])
+    kept[key] = (mesh, sig, arr)
+    return arr
+
+
 @dataclass
 class Scene:
     #: Runtime document lifetime, never persisted or restored by undo.
@@ -1174,6 +1209,15 @@ class Scene:
         # id is not reused while the box is kept.
         parts = getattr(self, "_bounds_parts", None) or {}
         kept: dict = {}
+        # A built mesh's vertex array is kept too, trusted while its
+        # mutation serial and counts stand — the same O(1) test the render
+        # chunks pass. Without it every edit re-read every vertex of every
+        # imported model one QVector3D at a time: with 40 library pieces in
+        # the drawing (~160 000 vertices) the first move after each
+        # placement stalled for a third of a second, and it grew with each
+        # piece placed (28-11).
+        arrays = getattr(self, "_bounds_arrays", None) or {}
+        kept_arrays: dict = {}
         from core.lazy_mesh import plan_of
         for g, m in self.placements():
             for image in getattr(g, "images", None) or ():
@@ -1190,9 +1234,7 @@ class Scene:
                     arr = plan.pos
                     lazy = True
                 else:
-                    arr = np.array(
-                        [[v.position.x(), v.position.y(), v.position.z()]
-                         for v in g.mesh.vertices])
+                    arr = _vertex_array(g.mesh, arrays, kept_arrays)
                     lazy = False
                 # Its own box, centre and half size, for _inside below.
                 local = None
@@ -1232,6 +1274,7 @@ class Scene:
             maxx = max(maxx, ghi[0]); maxy = max(maxy, ghi[1])
             maxz = max(maxz, ghi[2])
         self._bounds_parts = kept
+        self._bounds_arrays = kept_arrays
         if not seen:
             self._bounds_cache = (self.version, (None, None), content)
             return None, None
