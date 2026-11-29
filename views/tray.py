@@ -4330,6 +4330,9 @@ class StylesPanel(QWidget):
         self._collection.addItem(tr("Style collections"), "")
         self._collection.addItem(tr("Built-in styles"), "builtin")
         self._collection.addItem(tr("My styles"), "user")
+        # Open on the built-in styles: their thumbnails are what most people
+        # come here for. Home still lists both collections.
+        self._collection.setCurrentIndex(self._collection.findData("builtin"))
         self._collection.currentIndexChanged.connect(self._refresh_library)
         nav.addWidget(self._collection, 1)
         layout.addLayout(nav)
