@@ -139,7 +139,8 @@ def wall_side(faces, volume):
     main = groups[best]
     if not sizes[best] > 0.0:
         return None
-    if _is_straight(faces, main, n, p, net, volume):
+    if _is_straight(faces, main, _outward(n, p, gross, volume), p, net,
+                    volume):
         own = [faces[i] for i in main]
         if len(own) == 1:
             return float(gross[main[0]]), float(net[main[0]])
@@ -148,6 +149,20 @@ def wall_side(faces, volume):
     if volume is None:
         return None
     return _turning_wall(faces, n, p, net, volume)
+
+
+def _outward(n, p, gross, volume):
+    """``n`` looking out of a closed set. A mirrored copy's faces come in
+    inside out (the mirror turns their winding), and every depth behind a
+    side read negative: the copy of a wall had no metrado while its
+    original had one (28-11). The turning-wall measure reads the faces'
+    loops along with their normals, which agree either way, so only the
+    straight test takes the turned normals."""
+    if volume is None or not len(n):
+        return n
+    if float(np.einsum("ij,ij->i", n, p - p.mean(axis=0)) @ gross) < 0.0:
+        return -n
+    return n
 
 
 def _is_straight(faces, main, n, p, net, volume) -> bool:

@@ -397,3 +397,37 @@ def test_no_number_reaches_the_csv_the_ifc_or_the_panel(tmp_path):
     assert "Qto_MemberBaseQuantities" in text and "'Length'" not in text
     assert _fmt_metrado(*bim.object_metrado(
         bim.collect_objects(scene)[0])) == "—"
+
+
+def _mirror():
+    m = QMatrix4x4()
+    m.scale(-1, 1, 1)
+    return m
+
+
+def _measure_tagged_faces(cls, mesh, xform):
+    """Faces tagged inside a placed group: they reach the measure in world
+    space as the mesh winds them, a mirror's inside out included (a whole
+    tagged group is wound back on the way)."""
+    scene = Scene()
+    g = Group(mesh, name="G")
+    g.xform = xform
+    bim.tag_faces(list(mesh.faces), cls, "G", 1)
+    scene.groups.append(g)
+    obj = bim.collect_objects(scene)[0]
+    return bim.object_metrado(obj)[0]
+
+
+@pytest.mark.parametrize("name", list(TURNING))
+def test_a_mirrored_copy_measures_like_the_original(name):
+    """A mirror turns the faces inside out: every depth behind a side read
+    negative and the mirrored copy of a wall had no metrado (28-11)."""
+    mesh, area = TURNING[name]
+    assert _measure_tagged_faces("IfcWall", mesh, _mirror()) == \
+        pytest.approx(area, rel=1e-3)
+    assert _measure_tagged_faces(
+        "IfcWall", _prism(_W, 3, cuts=(1.2,)), _mirror()) == \
+        pytest.approx(12.0, abs=1e-5)
+    assert _measure_tagged_faces(
+        "IfcSlab", _box(4, 3, .2), _rot(30, 0, 0, 1) * _mirror()) == \
+        pytest.approx(12.0, abs=1e-5)
