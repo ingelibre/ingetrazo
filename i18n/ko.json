@@ -4712,5 +4712,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "모델 {n}개를 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요: 받은 것은 남습니다.",
  "The whole library is downloaded and works offline.": "라이브러리 전체가 다운로드되어 오프라인으로 작동합니다.",
  "Downloading “{name}”…": "“{name}” 다운로드 중…",
- "Drawing Grid": "작도 그리드"
+ "Drawing Grid": "작도 그리드",
+ "downloads on insert": "삽입할 때 다운로드"
 }

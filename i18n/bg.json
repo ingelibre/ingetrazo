@@ -4715,5 +4715,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} модела не можаха да бъдат изтеглени. Проверете връзката и опитайте отново: изтегленото остава.",
  "The whole library is downloaded and works offline.": "Цялата библиотека е изтеглена и работи без връзка.",
  "Downloading “{name}”…": "Изтегляне на „{name}“…",
- "Drawing Grid": "Мрежа за чертане"
+ "Drawing Grid": "Мрежа за чертане",
+ "downloads on insert": "изтегля се при вмъкване"
 }

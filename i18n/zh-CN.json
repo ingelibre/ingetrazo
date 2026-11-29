@@ -4712,5 +4712,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "有 {n} 个模型无法下载。请检查网络后重试：已下载的保留。",
  "The whole library is downloaded and works offline.": "整个库已下载，可离线使用。",
  "Downloading “{name}”…": "正在下载“{name}”…",
- "Drawing Grid": "绘图网格"
+ "Drawing Grid": "绘图网格",
+ "downloads on insert": "插入时下载"
 }

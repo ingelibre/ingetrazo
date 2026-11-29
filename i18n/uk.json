@@ -4720,5 +4720,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Не вдалося завантажити моделей: {n}. Перевірте з’єднання й спробуйте ще раз: завантажене лишається.",
  "The whole library is downloaded and works offline.": "Всю бібліотеку завантажено, вона працює без інтернету.",
  "Downloading “{name}”…": "Завантаження «{name}»…",
- "Drawing Grid": "Сітка для креслення"
+ "Drawing Grid": "Сітка для креслення",
+ "downloads on insert": "завантажується під час вставлення"
 }

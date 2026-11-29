@@ -4711,5 +4711,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Δεν ήταν δυνατή η λήψη {n} μοντέλων. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά: ό,τι έφτασε μένει.",
  "The whole library is downloaded and works offline.": "Όλη η βιβλιοθήκη έχει ληφθεί και λειτουργεί χωρίς σύνδεση.",
  "Downloading “{name}”…": "Λήψη «{name}»…",
- "Drawing Grid": "Κάναβος σχεδίασης"
+ "Drawing Grid": "Κάναβος σχεδίασης",
+ "downloads on insert": "λήψη κατά την εισαγωγή"
 }

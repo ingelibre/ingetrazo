@@ -4715,5 +4715,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} model tidak dapat diunduh. Periksa koneksi Anda dan coba lagi: yang sudah tiba tetap tersimpan.",
  "The whole library is downloaded and works offline.": "Seluruh pustaka sudah diunduh dan bisa dipakai luring.",
  "Downloading “{name}”…": "Mengunduh “{name}”…",
- "Drawing Grid": "Kisi gambar"
+ "Drawing Grid": "Kisi gambar",
+ "downloads on insert": "diunduh saat disisipkan"
 }

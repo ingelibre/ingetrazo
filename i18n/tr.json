@@ -4711,5 +4711,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} model indirilemedi. Bağlantınızı kontrol edip yeniden deneyin: gelenler kalır.",
  "The whole library is downloaded and works offline.": "Tüm kütüphane indirildi ve çevrimdışı çalışıyor.",
  "Downloading “{name}”…": "“{name}” indiriliyor…",
- "Drawing Grid": "Çizim ızgarası"
+ "Drawing Grid": "Çizim ızgarası",
+ "downloads on insert": "eklerken indirilir"
 }

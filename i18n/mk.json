@@ -4711,5 +4711,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} модели не можеа да се преземат. Проверете ја врската и обидете се повторно: преземеното останува.",
  "The whole library is downloaded and works offline.": "Целата библиотека е преземена и работи без врска.",
  "Downloading “{name}”…": "Се презема „{name}“…",
- "Drawing Grid": "Мрежа за цртање"
+ "Drawing Grid": "Мрежа за цртање",
+ "downloads on insert": "се презема при вметнување"
 }

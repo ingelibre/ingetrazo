@@ -11376,6 +11376,39 @@ class MainWindow(QMainWindow):
         so has to ask (see ``_obj_unit``). The facet seams are softened
         like the bundled starters, so a low-poly piece reads as a real one.
         """
+        from core import library
+        if not library.model_cached(str(entry.get("id", ""))):
+            # Not on disk yet: fetch it off the interface thread and place
+            # it when it lands, so a slow connection never freezes the
+            # window (a search result in the tray can be any model).
+            pending = self.__dict__.setdefault("_library_fetches", {})
+            ident = str(entry.get("id", ""))
+            if ident in pending:
+                return
+            name = entry.get("nombre", ident)
+            self.statusBar().showMessage(
+                tr("Downloading “{name}”…", name=name))
+            job = library.fetch_model_async(entry)
+            timer = QTimer(self)
+            pending[ident] = (job, timer)
+
+            def tick():
+                if not job.finished:
+                    return
+                timer.stop()
+                timer.deleteLater()
+                pending.pop(ident, None)
+                self.statusBar().clearMessage()
+                if job.path is None:
+                    QMessageBox.warning(
+                        self, tr("Component library"),
+                        tr("Could not download “{name}”. Check your "
+                           "connection.", name=name))
+                    return
+                self.insert_library_component(entry)
+            timer.timeout.connect(tick)
+            timer.start(100)
+            return
         self.viewport.end_group_edit()
         self._start_place_shared(
             "library:" + str(entry.get("id", "")),

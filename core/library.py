@@ -128,6 +128,54 @@ def index(refresh: bool = False) -> list:
             if isinstance(e, dict) and valid_id(e.get("id"))]
 
 
+def cached_index() -> list | None:
+    """The index if it is ALREADY on disk, else ``None``. Never touches the
+    network: the tray's search reads it on every keystroke."""
+    p = library_cache() / "index.json"
+    if not p.is_file():
+        return None
+    try:
+        entries = json.loads(p.read_text(encoding="utf-8")).get("modelos", [])
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [e for e in entries
+            if isinstance(e, dict) and valid_id(e.get("id"))]
+
+
+_index_fetch_started = False
+
+
+def warm_index() -> None:
+    """Fetch the index in the background, once per run, so a search that
+    found no index on disk finds it a moment later."""
+    global _index_fetch_started
+    if _index_fetch_started:
+        return
+    _index_fetch_started = True
+    threading.Thread(target=lambda: index(), daemon=True,
+                     name="library-index").start()
+
+
+def search(query: str, limit: int = 60) -> list:
+    """Entries whose name (in either language) contains ``query``, from the
+    index on disk only; ``[]`` while there is none yet."""
+    q = (query or "").strip().casefold()
+    if not q:
+        return []
+    entries = cached_index()
+    if entries is None:
+        warm_index()
+        return []
+    out = []
+    for e in entries:
+        if q in e.get("nombre", "").casefold() \
+                or q in e.get("nombre_en", "").casefold():
+            out.append(e)
+            if len(out) >= limit:
+                break
+    return out
+
+
 def thumbnail(ident: str) -> Path | None:
     """The 128 px preview of a model, downloading it if need be. Blocks —
     see :func:`prefetch_thumbnails` for the browsing path."""

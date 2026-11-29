@@ -150,3 +150,80 @@ def test_the_dialog_offers_the_download_and_inserts_after_fetching(
     dlg2._toggle_bulk()
     _until(lambda: not dlg2._bulk_btn.isEnabled() and dlg2._bulk is None)
     assert library.missing(library.index()) == []
+
+
+def test_the_search_reads_the_index_on_disk_only(served, monkeypatch):
+    # Before the index was ever fetched, a search returns nothing at once
+    # and fetches it in the background; it never waits on the network.
+    monkeypatch.setattr(library, "_index_fetch_started", False)
+    assert library.cached_index() is None
+    assert library.search("m0") == []
+    end = time.monotonic() + 5
+    while library.cached_index() is None and time.monotonic() < end:
+        time.sleep(0.01)
+    assert [e["id"] for e in library.search("M0")][:2] == ["m00", "m01"]
+    assert library.search("   ") == []
+    assert len(library.search("m", limit=5)) == 5
+
+
+def test_the_tray_search_lists_library_models_and_inserts_them(served):
+    from PySide6.QtWidgets import QApplication, QWidget
+    from core import component_categories
+    from views.component_tree import ComponentEntry, ComponentTree
+    from views.tray import ComponentsPanel
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    library.index()                       # the index on disk
+
+    class Win(QWidget):
+        inserted = []
+
+        def insert_library_component(self, entry):
+            self.inserted.append(entry["id"])
+    win = Win()
+    tree = ComponentTree(component_categories.Taxonomy(
+        library.library_cache() / "tax.json"),
+        [ComponentEntry(key="component:x", label="Mesa m07 propia",
+                        tip="", insert=lambda: None)])
+    holder = type("H", (), {})()
+    holder._window = win
+    tree.extra_title = "Biblioteca"
+    tree.extra_search = lambda q: ComponentsPanel._library_matches(holder, q)
+    tree.extra_icon = library.cached_thumbnail
+    tree.search.setText("m07")
+    heads = [tree.tree.topLevelItem(i)
+             for i in range(tree.tree.topLevelItemCount())]
+    lib = [h for h in heads if h.text(0).startswith("Biblioteca")]
+    assert len(lib) == 1 and lib[0].childCount() == 1
+    leaf = lib[0].child(0)
+    assert "m07" in leaf.text(0)
+    tree._on_activated(leaf)
+    assert win.inserted == ["m07"]
+    from views.component_tree import _REF
+    assert tree._starter_for(leaf.data(0, _REF)) is not None
+    tree.search.setText("")
+    assert not [tree.tree.topLevelItem(i) for i in
+                range(tree.tree.topLevelItemCount())
+                if tree.tree.topLevelItem(i).text(0).startswith("Biblioteca")]
+
+
+def test_the_window_downloads_in_the_background_then_places(served,
+                                                           monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from views.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    win = MainWindow()
+    placed = []
+    monkeypatch.setattr(win, "_start_place_shared",
+                        lambda source, build: placed.append(source))
+    try:
+        entry = library.index()[4]
+        assert not library.model_cached("m04")
+        win.insert_library_component(entry)
+        assert placed == []                  # returned at once, not placed yet
+        win.insert_library_component(entry)  # a second click is not a twin
+        _until(lambda: placed == ["library:m04"])
+        assert library.model_cached("m04")
+        win.insert_library_component(entry)  # on disk now: straight away
+        assert placed == ["library:m04", "library:m04"]
+    finally:
+        win.close()

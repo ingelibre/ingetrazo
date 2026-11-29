@@ -4715,5 +4715,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "有 {n} 個模型無法下載。請檢查網路後重試：已下載的保留。",
  "The whole library is downloaded and works offline.": "整個資料庫已下載，可離線使用。",
  "Downloading “{name}”…": "正在下載「{name}」…",
- "Drawing Grid": "繪圖格線"
+ "Drawing Grid": "繪圖格線",
+ "downloads on insert": "插入時下載"
 }

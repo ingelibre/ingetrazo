@@ -4748,5 +4748,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "تعذّر تنزيل {n} نموذجًا. تحقق من الاتصال وحاول مجددًا: ما وصل يبقى.",
  "The whole library is downloaded and works offline.": "تم تنزيل المكتبة كاملة وهي تعمل دون اتصال.",
  "Downloading “{name}”…": "جارٍ تنزيل «{name}»…",
- "Drawing Grid": "شبكة الرسم"
+ "Drawing Grid": "شبكة الرسم",
+ "downloads on insert": "يُنزَّل عند الإدراج"
 }

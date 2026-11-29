@@ -76,5 +76,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} models could not be downloaded. Check your connection and try again: what arrived stays.",
  "The whole library is downloaded and works offline.": "The whole library is downloaded and works offline.",
  "Downloading “{name}”…": "Downloading “{name}”…",
- "Drawing Grid": "Drawing Grid"
+ "Drawing Grid": "Drawing Grid",
+ "downloads on insert": "downloads on insert"
 }

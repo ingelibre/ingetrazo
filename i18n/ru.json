@@ -4712,5 +4712,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Не удалось скачать моделей: {n}. Проверьте подключение и попробуйте снова: скачанное остаётся.",
  "The whole library is downloaded and works offline.": "Вся библиотека скачана и работает без интернета.",
  "Downloading “{name}”…": "Загрузка «{name}»…",
- "Drawing Grid": "Сетка для черчения"
+ "Drawing Grid": "Сетка для черчения",
+ "downloads on insert": "скачивается при вставке"
 }

@@ -4715,5 +4715,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "ดาวน์โหลดไม่ได้ {n} โมเดล ตรวจสอบการเชื่อมต่อแล้วลองใหม่: ส่วนที่ได้มาแล้วยังอยู่",
  "The whole library is downloaded and works offline.": "ดาวน์โหลดคลังทั้งหมดแล้ว ใช้งานแบบออฟไลน์ได้",
  "Downloading “{name}”…": "กำลังดาวน์โหลด “{name}”…",
- "Drawing Grid": "กริดสำหรับวาด"
+ "Drawing Grid": "กริดสำหรับวาด",
+ "downloads on insert": "ดาวน์โหลดเมื่อแทรก"
 }

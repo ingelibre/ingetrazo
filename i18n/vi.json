@@ -4739,5 +4739,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Không tải được {n} mô hình. Hãy kiểm tra kết nối và thử lại: phần đã tải được giữ lại.",
  "The whole library is downloaded and works offline.": "Toàn bộ thư viện đã được tải và dùng được khi ngoại tuyến.",
  "Downloading “{name}”…": "Đang tải “{name}”…",
- "Drawing Grid": "Lưới vẽ"
+ "Drawing Grid": "Lưới vẽ",
+ "downloads on insert": "tải về khi chèn"
 }

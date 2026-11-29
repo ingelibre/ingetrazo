@@ -4712,5 +4712,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "{n} 個のモデルをダウンロードできませんでした。接続を確認して再試行してください：届いた分は残ります。",
  "The whole library is downloaded and works offline.": "ライブラリはすべてダウンロード済みで、オフラインで使えます。",
  "Downloading “{name}”…": "「{name}」をダウンロード中…",
- "Drawing Grid": "作図グリッド"
+ "Drawing Grid": "作図グリッド",
+ "downloads on insert": "挿入時にダウンロード"
 }

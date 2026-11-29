@@ -4711,5 +4711,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "No se pudieron descargar {n} modelos. Revisa tu conexión y vuelve a intentarlo: lo descargado se queda.",
  "The whole library is downloaded and works offline.": "La biblioteca completa está descargada y funciona sin conexión.",
  "Downloading “{name}”…": "Descargando «{name}»…",
- "Drawing Grid": "Cuadrícula de dibujo"
+ "Drawing Grid": "Cuadrícula de dibujo",
+ "downloads on insert": "se descarga al insertarlo"
 }

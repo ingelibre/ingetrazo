@@ -72,7 +72,10 @@ class _DropTree(QTreeWidget):
         from PySide6.QtGui import QDrag
         from views import place_drag
         mime = self.mimeData([item])
-        if item.data(0, _KIND) == "item" and self.starter_for is not None:
+        if item.data(0, _KIND) == "libcat":
+            return                      # the heading is not a thing to move
+        if item.data(0, _KIND) in ("item", "lib") \
+                and self.starter_for is not None:
             starter = self.starter_for(item.data(0, _REF))
             if starter is not None:
                 place_drag.offer(mime, starter)
@@ -111,6 +114,13 @@ class ComponentTree(QWidget):
         self._by_key: dict = {}
         self._expanded: set = self._load_expanded()
         self._building = False
+        #: ``query → [ComponentEntry]``: more matches for the search box from
+        #: outside the tray (the online library, set by the tray). Listed
+        #: under their own heading, only while searching.
+        self.extra_search = None
+        self.extra_title = ""
+        self.extra_icon = None          # key → icon path or None, re-asked
+        self._lib_by_key: dict = {}
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -255,9 +265,64 @@ class ComponentTree(QWidget):
                 return found
 
             build(None, None)
+            self._add_extra(query)
             self._fit()
         finally:
             self._building = False
+
+    def _add_extra(self, query: str) -> None:
+        """The search's matches from outside the tray, as one more heading
+        at the bottom — the online library: type «silla» and its chairs are
+        there too, no dialog to open."""
+        self._lib_by_key = {}
+        if not query or self.extra_search is None:
+            return
+        try:
+            found = list(self.extra_search(query) or ())
+        except Exception:  # noqa: BLE001 — a search aid never breaks the tray
+            found = []
+        if not found:
+            return
+        head = QTreeWidgetItem()
+        head.setData(0, _KIND, "libcat")
+        head.setIcon(0, self._folder_icon())
+        head.setText(0, f"{self.extra_title}  ({len(found)})")
+        head.setFlags(head.flags() & ~Qt.ItemIsDropEnabled)
+        self.tree.addTopLevelItem(head)
+        for e in found:
+            self._lib_by_key[e.key] = e
+            leaf = QTreeWidgetItem()
+            leaf.setData(0, _KIND, "lib")
+            leaf.setData(0, _REF, e.key)
+            leaf.setText(0, e.label)
+            leaf.setToolTip(0, e.tip)
+            if e.icon is not None:
+                leaf.setIcon(0, QIcon(str(e.icon)))
+            leaf.setFlags((leaf.flags() | Qt.ItemIsDragEnabled)
+                          & ~Qt.ItemIsDropEnabled)
+            head.addChild(leaf)
+        head.setExpanded(True)
+
+    def refresh_extra_icons(self) -> int:
+        """Give the online matches the previews that have arrived since;
+        returns how many still have none."""
+        if self.extra_icon is None:
+            return 0
+        left = 0
+        for i in range(self.tree.topLevelItemCount()):
+            head = self.tree.topLevelItem(i)
+            if head.data(0, _KIND) != "libcat":
+                continue
+            for j in range(head.childCount()):
+                leaf = head.child(j)
+                if not leaf.icon(0).isNull():
+                    continue
+                path = self.extra_icon(leaf.data(0, _REF))
+                if path is None:
+                    left += 1
+                else:
+                    leaf.setIcon(0, QIcon(str(path)))
+        return left
 
     def _folder_icon(self) -> QIcon:
         """The platform folder, drawn smaller than the thumbnails and centred
@@ -478,12 +543,13 @@ class ComponentTree(QWidget):
     def _starter_for(self, key: str):
         """What a double click on the row ``key`` runs — what a drag of it
         into the view runs too. ``None`` for a key no longer listed."""
-        entry = self._by_key.get(key)
+        entry = self._by_key.get(key) or self._lib_by_key.get(key)
         return entry.insert if entry is not None else None
 
     def _on_activated(self, item, _col=0) -> None:
-        if item.data(0, _KIND) == "item":
-            entry = self._by_key.get(item.data(0, _REF))
+        if item.data(0, _KIND) in ("item", "lib"):
+            ref = item.data(0, _REF)
+            entry = self._by_key.get(ref) or self._lib_by_key.get(ref)
             if entry is not None:
                 entry.insert()
         else:
@@ -504,7 +570,11 @@ class ComponentTree(QWidget):
     def _on_context_menu(self, pos) -> None:
         item = self.tree.itemAt(pos)
         menu = QMenu(self)
-        if item is None:
+        if item is not None and item.data(0, _KIND) in ("lib", "libcat"):
+            if item.data(0, _KIND) == "libcat":
+                return
+            menu.addAction(tr("Insert"), lambda: self._on_activated(item))
+        elif item is None:
             menu.addAction(tr("New category…"),
                            lambda: self.prompt_new_category(None))
         elif item.data(0, _KIND) == "item":

@@ -4720,5 +4720,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "Nie udało się pobrać {n} modeli. Sprawdź połączenie i spróbuj ponownie: to, co dotarło, zostaje.",
  "The whole library is downloaded and works offline.": "Cała biblioteka jest pobrana i działa offline.",
  "Downloading “{name}”…": "Pobieranie „{name}”…",
- "Drawing Grid": "Siatka rysunkowa"
+ "Drawing Grid": "Siatka rysunkowa",
+ "downloads on insert": "pobierany przy wstawianiu"
 }

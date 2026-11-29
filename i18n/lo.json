@@ -4715,5 +4715,6 @@
  "{n} models could not be downloaded. Check your connection and try again: what arrived stays.": "ດາວໂຫຼດບໍ່ໄດ້ {n} ແບບຈຳລອງ. ກວດການເຊື່ອມຕໍ່ແລ້ວລອງໃໝ່: ສິ່ງທີ່ມາຮອດແລ້ວຍັງຢູ່.",
  "The whole library is downloaded and works offline.": "ດາວໂຫຼດຄັງທັງໝົດແລ້ວ ແລະ ໃຊ້ໄດ້ແບບອອບລາຍ.",
  "Downloading “{name}”…": "ກຳລັງດາວໂຫຼດ “{name}”…",
- "Drawing Grid": "ຕາຂ່າຍແຕ້ມ"
+ "Drawing Grid": "ຕາຂ່າຍແຕ້ມ",
+ "downloads on insert": "ດາວໂຫຼດເມື່ອແຊກ"
 }

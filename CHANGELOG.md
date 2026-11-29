@@ -27,7 +27,7 @@ follow [SemVer](https://semver.org).
 - **Componentes dinámicos:** atributos y fórmulas en un componente; al redibujarse, el hueco que corta sigue su nuevo tamaño — gracias a @canalsecuario-blip (#1617).
 - **Matrices vivas:** una matriz de grupos o componentes recuerda cómo se hizo: el número de copias y la distancia o el ángulo se cambian después en Información de la entidad — gracias a @canalsecuario-blip (#1616).
 - **Nombre de la definición** aparte del nombre de cada copia (#199) — gracias a @canalsecuario-blip (#1593).
-- **Biblioteca de componentes sin conexión:** «Descargar toda la biblioteca…» en Más componentes baja los 1510 modelos (unos 185 MB) en segundo plano; se puede cerrar el diálogo y seguir trabajando, y una descarga cortada continúa donde se quedó. Además, insertar un modelo que aún no está descargado ya no congela la ventana mientras llega.
+- **Biblioteca de componentes sin conexión:** «Descargar toda la biblioteca…» en Más componentes baja los 1510 modelos (unos 185 MB) en segundo plano; se puede cerrar el diálogo y seguir trabajando, y una descarga cortada continúa donde se quedó. Además, buscar en la bandeja de Componentes también encuentra los modelos de la biblioteca en línea, e insertar uno que aún no está descargado ya no congela la ventana mientras llega.
 
 #### Herramientas de dibujo y modelado
 

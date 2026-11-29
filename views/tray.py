@@ -1744,6 +1744,18 @@ class ComponentsPanel(QWidget):
                 component_categories.default_path())
         self.tree = ComponentTree(taxonomy, entries)
         lay.addWidget(self.tree)
+        # The search box also finds models of the online library (from its
+        # index on disk, never waiting on the network): what is downloaded
+        # inserts at once, the rest downloads on the click.
+        self.tree.extra_title = tr("Component library")
+        self.tree.extra_search = self._library_matches
+        from core import library as _library
+        self.tree.extra_icon = _library.cached_thumbnail
+        from PySide6.QtCore import QTimer
+        self._lib_icon_timer = QTimer(self)
+        self._lib_icon_ticks = 0
+        self._lib_icon_timer.timeout.connect(self._lib_icon_tick)
+        self.tree.search.textChanged.connect(self._lib_search_changed)
         # The bundled grid is a handful; the rest of the catalogue lives
         # online and is browsed from here (see core/library.py).
         more = QPushButton(tr("More components…"))
@@ -1807,6 +1819,53 @@ class ComponentsPanel(QWidget):
         from_file.clicked.connect(window._on_components_from_file)
         lay.addWidget(from_file)
         self.refresh_in_model()
+
+
+    def _library_matches(self, query: str) -> list:
+        from core import library
+        from views.component_tree import ComponentEntry
+        from views.library_dialog import LibraryDialog
+        out = []
+        for e in library.search(query):
+            ident = e["id"]
+            name = LibraryDialog._name_of(e)
+            tip = LibraryDialog._cat_label(e.get("categoria", ""))
+            if not library.model_on_disk(ident):
+                tip += " · " + tr("downloads on insert")
+            out.append(ComponentEntry(
+                key="library:" + ident, label=name, tip=tip,
+                icon=library.cached_thumbnail(ident),
+                insert=lambda e=e: self._window.insert_library_component(e)))
+        missing = [e.key.split(":", 1)[1] for e in out if e.icon is None]
+        if missing:
+            library.prefetch_thumbnails(missing)
+        return out
+
+    def _lib_search_changed(self, _text) -> None:
+        self._lib_icon_ticks = 0
+        self._lib_icon_timer.start(300)
+
+    def _lib_icon_tick(self) -> None:
+        """Previews of the online matches, as they arrive. The first search
+        of a run may find no index on disk yet (it is then fetched in the
+        background): once it lands, the search runs again by itself."""
+        from core import library
+        self._lib_icon_ticks += 1
+        if self._lib_icon_ticks > 100:              # 30 s: give up quietly
+            self._lib_icon_timer.stop()
+            return
+        query = self.tree.search.text().strip()
+        if not query:
+            self._lib_icon_timer.stop()
+            return
+        if not self.tree._lib_by_key:
+            if library.cached_index() is not None:
+                self._lib_icon_timer.stop()
+                if library.search(query):
+                    self.tree.refresh()
+            return
+        if self.tree.refresh_extra_icons() == 0:
+            self._lib_icon_timer.stop()
 
     def _components_in_model(self) -> list:
         """``[(name, faces, [groups], template)]`` per distinct prototype,
