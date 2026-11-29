@@ -6,6 +6,14 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.4.1] — 2026-11-29
+
+**Metrados BIM fiables, para IngePresupuestos.** Todo lo de la 0.6.4 (abajo), más el metrado de muros, losas y piezas lineales medido por su forma real.
+
+### Corregido
+
+- **Metrado BIM de muros, losas, vigas, barandas y pilotes:** un muro se medía por su cara más grande, así que una línea que cruzaba sus dos lados convertía 12 m² en 7,20, un muro anular de 33,5 m² daba 2,01 (su tapa), un muro en L de 17 daba 10 y uno curvo de 46 daba 2,3. Ahora se mide un lado del muro por su plano o, donde el muro gira, por su eje, comprobado contra el volumen. Una losa dividida por líneas se mide entera. Vigas, barandas y pilotes se miden a lo largo de su propio eje (una viga de 6 m a 45° medía 4,31). Una forma que no da una medida fiable muestra «—» y dice por qué, en vez de dar un número equivocado, y queda fuera del CSV, del IFC y de `get_takeoff`. Un prisma sencillo mide lo mismo que antes. La copia en espejo de un muro se mide como el original. Son las cantidades que lee IngePresupuestos.
+
 ## [0.6.4] — 2026-11-29
 
 **Motor más rápido.** Las operaciones más pesadas del motor de topología pasan a Rust, con un resultado idéntico al del motor Python, y dibujar y empujar en modelos grandes va varias veces más rápido. Además llegan arrastrar componentes a la vista, componentes dinámicos, matrices vivas, nubes de puntos, selección a lazo, cuadrícula de dibujo, imagen y fondo 360°, exportación a USD e informe del modelo, cinco idiomas nuevos y más de 70 PRs de la comunidad.
