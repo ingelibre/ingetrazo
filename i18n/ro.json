@@ -4719,5 +4719,9 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Show Grid": "Afișează grila",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Desenează celulele terenului ca linii fine cât timp îl editezi; terenul rămâne neted",
+ "{count} selected vertices rise with the push": "{count} vârfuri selectate urcă odată cu împingerea",
+ "{count} selected vertices": "{count} vârfuri selectate"
 }

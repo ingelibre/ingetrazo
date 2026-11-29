@@ -4719,5 +4719,9 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Show Grid": "Прикажи мрежу",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Црта ћелије терена танким линијама док га уређујете; терен остаје гладак",
+ "{count} selected vertices rise with the push": "Изабрана темена ({count}) подижу се са гурањем",
+ "{count} selected vertices": "Изабрано темена: {count}"
 }

@@ -4720,5 +4720,9 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Show Grid": "격자 표시",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "편집하는 동안 지형의 셀을 가는 선으로 그립니다. 지면은 매끄럽게 유지됩니다",
+ "{count} selected vertices rise with the push": "선택한 꼭짓점 {count}개가 밀어 올리기에 따라 올라갑니다",
+ "{count} selected vertices": "선택한 꼭짓점 {count}개"
 }

@@ -4720,5 +4720,9 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Show Grid": "Raster anzeigen",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Zeichnet die Zellen des Geländes als feine Linien, während Sie es bearbeiten; das Gelände bleibt glatt",
+ "{count} selected vertices rise with the push": "{count} ausgewählte Punkte heben sich mit dem Schub",
+ "{count} selected vertices": "{count} ausgewählte Punkte"
 }

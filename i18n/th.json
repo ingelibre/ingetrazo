@@ -4723,5 +4723,9 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Show Grid": "แสดงตาราง",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "วาดช่องของภูมิประเทศเป็นเส้นบางขณะที่คุณแก้ไข พื้นยังคงเรียบ",
+ "{count} selected vertices rise with the push": "จุดยอดที่เลือก {count} จุดยกขึ้นตามแรงดัน",
+ "{count} selected vertices": "จุดยอดที่เลือก {count} จุด"
 }

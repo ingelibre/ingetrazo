@@ -4723,5 +4723,9 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Show Grid": "Tampilkan Kisi",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Menggambar sel medan sebagai garis tipis saat Anda mengeditnya; medan tetap halus",
+ "{count} selected vertices rise with the push": "{count} titik sudut terpilih naik bersama dorongan",
+ "{count} selected vertices": "{count} titik sudut terpilih"
 }

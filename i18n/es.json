@@ -4719,5 +4719,9 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "Show Grid": "Mostrar rejilla",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Dibuja las celdas del terreno como líneas finas mientras lo editas; el terreno sigue liso",
+ "{count} selected vertices rise with the push": "{count} vértices seleccionados suben con el empuje",
+ "{count} selected vertices": "{count} vértices seleccionados"
 }

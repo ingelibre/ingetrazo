@@ -4719,5 +4719,9 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Show Grid": "Прикажи мрежа",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Ги црта ќелиите на теренот со тенки линии додека го уредувате; теренот останува мазен",
+ "{count} selected vertices rise with the push": "Избраните темиња ({count}) се креваат со туркањето",
+ "{count} selected vertices": "Избрани темиња: {count}"
 }

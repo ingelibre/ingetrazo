@@ -4723,5 +4723,9 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Show Grid": "ສະແດງຕາໜ່າງ",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "ແຕ້ມຊ່ອງຂອງພູມີປະເທດເປັນເສັ້ນບາງ ຂະນະທີ່ທ່ານແກ້ໄຂ ພື້ນຍັງລຽບ",
+ "{count} selected vertices rise with the push": "ຈຸດຍອດທີ່ເລືອກ {count} ຈຸດຍົກຂຶ້ນຕາມແຮງດັນ",
+ "{count} selected vertices": "ຈຸດຍອດທີ່ເລືອກ {count} ຈຸດ"
 }

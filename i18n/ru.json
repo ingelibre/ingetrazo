@@ -4720,5 +4720,9 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Show Grid": "Показать сетку",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Рисует ячейки рельефа тонкими линиями, пока вы его редактируете; рельеф остаётся гладким",
+ "{count} selected vertices rise with the push": "Выбранные вершины ({count}) поднимаются вместе с толчком",
+ "{count} selected vertices": "Выбрано вершин: {count}"
 }

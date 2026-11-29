@@ -4722,5 +4722,9 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Show Grid": "Mostra la graella",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Dibuixa les cel·les del terreny com a línies fines mentre l'edites; el terreny continua llis",
+ "{count} selected vertices rise with the push": "{count} vèrtexs seleccionats pugen amb l'empenta",
+ "{count} selected vertices": "{count} vèrtexs seleccionats"
 }

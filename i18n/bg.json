@@ -4723,5 +4723,9 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Show Grid": "Покажи мрежата",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Рисува клетките на терена с тънки линии, докато го редактирате; теренът остава гладък",
+ "{count} selected vertices rise with the push": "Избраните върхове ({count}) се вдигат с тласъка",
+ "{count} selected vertices": "Избрани върхове: {count}"
 }

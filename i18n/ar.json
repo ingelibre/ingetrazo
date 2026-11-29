@@ -4756,5 +4756,9 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Show Grid": "إظهار الشبكة",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "يرسم خلايا التضاريس بخطوط رفيعة أثناء تحريرها؛ تبقى الأرض ناعمة",
+ "{count} selected vertices rise with the push": "ترتفع الرؤوس المحددة ({count}) مع الدفع",
+ "{count} selected vertices": "الرؤوس المحددة: {count}"
 }

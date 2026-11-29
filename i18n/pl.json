@@ -4728,5 +4728,9 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Show Grid": "Pokaż siatkę",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Rysuje komórki terenu cienkimi liniami podczas jego edycji; teren pozostaje gładki",
+ "{count} selected vertices rise with the push": "Zaznaczone wierzchołki ({count}) podnoszą się z pchnięciem",
+ "{count} selected vertices": "Zaznaczone wierzchołki: {count}"
 }

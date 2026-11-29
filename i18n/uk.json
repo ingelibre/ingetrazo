@@ -4728,5 +4728,9 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+ "Show Grid": "Показати сітку",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Малює комірки рельєфу тонкими лініями, поки ви його редагуєте; рельєф лишається гладким",
+ "{count} selected vertices rise with the push": "Вибрані вершини ({count}) піднімаються разом із поштовхом",
+ "{count} selected vertices": "Вибрано вершин: {count}"
 }
