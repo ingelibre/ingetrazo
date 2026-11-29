@@ -4716,5 +4716,6 @@
  "The whole library is downloaded and works offline.": "ดาวน์โหลดคลังทั้งหมดแล้ว ใช้งานแบบออฟไลน์ได้",
  "Downloading “{name}”…": "กำลังดาวน์โหลด “{name}”…",
  "Drawing Grid": "กริดสำหรับวาด",
- "downloads on insert": "ดาวน์โหลดเมื่อแทรก"
+ "downloads on insert": "ดาวน์โหลดเมื่อแทรก",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "เลือกคอมโพเนนต์หรือกลุ่ม แล้วกด แอตทริบิวต์… เพื่อทำให้เป็นแบบไดนามิก หากเป็นแล้ว ตัวเลือกจะแสดงที่นี่"
 }

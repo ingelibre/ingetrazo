@@ -4713,5 +4713,6 @@
  "The whole library is downloaded and works offline.": "라이브러리 전체가 다운로드되어 오프라인으로 작동합니다.",
  "Downloading “{name}”…": "“{name}” 다운로드 중…",
  "Drawing Grid": "작도 그리드",
- "downloads on insert": "삽입할 때 다운로드"
+ "downloads on insert": "삽입할 때 다운로드",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "구성 요소나 그룹을 선택하고 속성…을 눌러 동적으로 만드세요. 이미 동적이면 여기에 옵션이 표시됩니다."
 }

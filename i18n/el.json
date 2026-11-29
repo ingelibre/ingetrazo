@@ -4712,5 +4712,6 @@
  "The whole library is downloaded and works offline.": "Όλη η βιβλιοθήκη έχει ληφθεί και λειτουργεί χωρίς σύνδεση.",
  "Downloading “{name}”…": "Λήψη «{name}»…",
  "Drawing Grid": "Κάναβος σχεδίασης",
- "downloads on insert": "λήψη κατά την εισαγωγή"
+ "downloads on insert": "λήψη κατά την εισαγωγή",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Επιλέξτε ένα στοιχείο ή ομάδα και πατήστε Χαρακτηριστικά… για να γίνει δυναμικό· αν είναι ήδη, οι επιλογές του εμφανίζονται εδώ."
 }

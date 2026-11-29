@@ -9486,9 +9486,11 @@ class Tray(QDockWidget):
         self.setWidget(_scrolled([
             (tr("Entity info"), self.entity_info),
             (tr("Soften Edges"), self.soften),
-            (tr("Component options"), self.component_options),
             (tr("Materials"), self.materials),
             (tr("Components"), self.components),
+            # Beside the components, where they are looked for — above
+            # Materials it went unseen (Marco, 28-11).
+            (tr("Component options"), self.component_options),
             (tr("Parts"), self.parts),
         ]))
 

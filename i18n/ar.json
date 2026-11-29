@@ -4749,5 +4749,6 @@
  "The whole library is downloaded and works offline.": "تم تنزيل المكتبة كاملة وهي تعمل دون اتصال.",
  "Downloading “{name}”…": "جارٍ تنزيل «{name}»…",
  "Drawing Grid": "شبكة الرسم",
- "downloads on insert": "يُنزَّل عند الإدراج"
+ "downloads on insert": "يُنزَّل عند الإدراج",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "حدّد مكوّنًا أو مجموعة واضغط «السمات…» لجعله ديناميكيًا؛ وإن كان ديناميكيًا تظهر خياراته هنا."
 }

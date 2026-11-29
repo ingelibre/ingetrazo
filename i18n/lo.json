@@ -4716,5 +4716,6 @@
  "The whole library is downloaded and works offline.": "ດາວໂຫຼດຄັງທັງໝົດແລ້ວ ແລະ ໃຊ້ໄດ້ແບບອອບລາຍ.",
  "Downloading “{name}”…": "ກຳລັງດາວໂຫຼດ “{name}”…",
  "Drawing Grid": "ຕາຂ່າຍແຕ້ມ",
- "downloads on insert": "ດາວໂຫຼດເມື່ອແຊກ"
+ "downloads on insert": "ດາວໂຫຼດເມື່ອແຊກ",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "ເລືອກອົງປະກອບ ຫຼື ກຸ່ມ ແລ້ວກົດ ຄຸນລັກສະນະ… ເພື່ອເຮັດໃຫ້ເປັນແບບໄດນາມິກ; ຖ້າເປັນແລ້ວ ຕົວເລືອກຈະສະແດງຢູ່ນີ້."
 }

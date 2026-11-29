@@ -4721,5 +4721,6 @@
  "The whole library is downloaded and works offline.": "Cała biblioteka jest pobrana i działa offline.",
  "Downloading “{name}”…": "Pobieranie „{name}”…",
  "Drawing Grid": "Siatka rysunkowa",
- "downloads on insert": "pobierany przy wstawianiu"
+ "downloads on insert": "pobierany przy wstawianiu",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Zaznacz komponent lub grupę i kliknij Atrybuty…, aby uczynić go dynamicznym; jeśli już jest dynamiczny, tu pojawią się jego opcje."
 }

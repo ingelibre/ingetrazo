@@ -4713,5 +4713,6 @@
  "The whole library is downloaded and works offline.": "Вся библиотека скачана и работает без интернета.",
  "Downloading “{name}”…": "Загрузка «{name}»…",
  "Drawing Grid": "Сетка для черчения",
- "downloads on insert": "скачивается при вставке"
+ "downloads on insert": "скачивается при вставке",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Выберите компонент или группу и нажмите «Атрибуты…», чтобы сделать его динамическим; у динамического здесь показываются его параметры."
 }

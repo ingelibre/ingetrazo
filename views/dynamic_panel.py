@@ -172,7 +172,9 @@ class ComponentOptionsPanel(QWidget):
         self.summary.hide()
         if not dyn:
             self._initial_uid, self._initial, self._current = None, {}, {}
-            self.title.setText(tr("Select a dynamic component to see its options."))
+            self.title.setText(tr(
+                "Select a component or group and press Attributes… to make "
+                "it dynamic; a dynamic one shows its options here."))
             return
         try:
             self._fill(group)

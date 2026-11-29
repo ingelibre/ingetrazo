@@ -4713,5 +4713,6 @@
  "The whole library is downloaded and works offline.": "ライブラリはすべてダウンロード済みで、オフラインで使えます。",
  "Downloading “{name}”…": "「{name}」をダウンロード中…",
  "Drawing Grid": "作図グリッド",
- "downloads on insert": "挿入時にダウンロード"
+ "downloads on insert": "挿入時にダウンロード",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "コンポーネントかグループを選び、属性…を押すとダイナミックになります。ダイナミックなものはここにオプションが表示されます。"
 }

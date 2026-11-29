@@ -4716,5 +4716,6 @@
  "The whole library is downloaded and works offline.": "整個資料庫已下載，可離線使用。",
  "Downloading “{name}”…": "正在下載「{name}」…",
  "Drawing Grid": "繪圖格線",
- "downloads on insert": "插入時下載"
+ "downloads on insert": "插入時下載",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "選擇一個元件或群組，然後按「屬性…」使其成為動態元件；已是動態元件的，其選項顯示在這裡。"
 }

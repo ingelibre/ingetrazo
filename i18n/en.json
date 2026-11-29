@@ -77,5 +77,6 @@
  "The whole library is downloaded and works offline.": "The whole library is downloaded and works offline.",
  "Downloading “{name}”…": "Downloading “{name}”…",
  "Drawing Grid": "Drawing Grid",
- "downloads on insert": "downloads on insert"
+ "downloads on insert": "downloads on insert",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here."
 }

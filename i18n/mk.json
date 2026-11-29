@@ -4712,5 +4712,6 @@
  "The whole library is downloaded and works offline.": "Целата библиотека е преземена и работи без врска.",
  "Downloading “{name}”…": "Се презема „{name}“…",
  "Drawing Grid": "Мрежа за цртање",
- "downloads on insert": "се презема при вметнување"
+ "downloads on insert": "се презема при вметнување",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Изберете компонента или група и притиснете „Атрибути…“ за да ја направите динамична; ако веќе е динамична, нејзините опции се тука."
 }

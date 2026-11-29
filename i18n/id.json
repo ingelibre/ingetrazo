@@ -4716,5 +4716,6 @@
  "The whole library is downloaded and works offline.": "Seluruh pustaka sudah diunduh dan bisa dipakai luring.",
  "Downloading “{name}”…": "Mengunduh “{name}”…",
  "Drawing Grid": "Kisi gambar",
- "downloads on insert": "diunduh saat disisipkan"
+ "downloads on insert": "diunduh saat disisipkan",
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Pilih komponen atau grup lalu tekan Atribut… untuk membuatnya dinamis; jika sudah dinamis, opsinya muncul di sini."
 }
