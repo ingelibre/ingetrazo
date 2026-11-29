@@ -4720,5 +4720,22 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
+ "Live Cut": "Coupe vive",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Dessinez une ouverture sur une face d'un solide : elle le traverse et reste modifiable.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Dessinez une ouverture sur une face d'un solide, ou cliquez sur un fantôme pour la modifier.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Solide de coupe sélectionné : déplacez-le, faites-le pivoter ou mettez-le à l'échelle. Cliquez ailleurs ou appuyez sur Échap pour terminer",
+ "Start on a face of a solid group or component": "Commencez sur une face d'un groupe ou composant solide",
+ "Opening": "Ouverture",
+ "Opening made. Click its ghost to move or resize it": "Ouverture créée. Cliquez sur son fantôme pour la déplacer ou la redimensionner",
+ "Edit Cutting Solid": "Modifier le solide de coupe",
+ "Apply Cut": "Appliquer la coupe",
+ "Remove Cut": "Retirer la coupe",
+ "The cut could not be updated": "La coupe n'a pas pu être mise à jour",
+ "A cutting solid cannot cut, or be cut, in turn": "Un solide de coupe ne peut ni couper ni être coupé à son tour",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Modification de « {name} » sans ses coupes — elles reviennent à la sortie (Échap)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Modification du solide de coupe « {name} » — Échap pour quitter",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Découpe le premier solide cliqué dans le second et le masque : le trou le suit quand il est déplacé ou modifié.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Cliquez sur le solide à couper (2). Le premier se masque et continue de couper.",
+ "Cut made. Click its ghost to move or resize the hole": "Coupe effectuée. Cliquez sur son fantôme pour déplacer ou redimensionner le trou"
 }

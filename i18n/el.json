@@ -4719,5 +4719,22 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Live Cut": "Ζωντανή τομή",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Σχεδιάστε ένα άνοιγμα σε μια όψη στερεού: το διαπερνά και παραμένει επεξεργάσιμο.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Σχεδιάστε ένα άνοιγμα σε μια όψη στερεού ή κάντε κλικ σε ένα φάντασμα για να το αλλάξετε.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Επιλέχθηκε το στερεό κοπής: μετακινήστε, περιστρέψτε ή κλιμακώστε το. Κάντε κλικ αλλού ή πατήστε Esc για να τελειώσετε",
+ "Start on a face of a solid group or component": "Ξεκινήστε σε μια όψη στερεής ομάδας ή στοιχείου",
+ "Opening": "Άνοιγμα",
+ "Opening made. Click its ghost to move or resize it": "Το άνοιγμα δημιουργήθηκε. Κάντε κλικ στο φάντασμά του για να το μετακινήσετε ή να αλλάξετε το μέγεθός του",
+ "Edit Cutting Solid": "Επεξεργασία στερεού κοπής",
+ "Apply Cut": "Εφαρμογή τομής",
+ "Remove Cut": "Αφαίρεση τομής",
+ "The cut could not be updated": "Δεν ήταν δυνατή η ενημέρωση της τομής",
+ "A cutting solid cannot cut, or be cut, in turn": "Ένα στερεό κοπής δεν μπορεί να κόψει ούτε να κοπεί με τη σειρά του",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Επεξεργασία του «{name}» χωρίς τις τομές του — επιστρέφουν όταν βγείτε (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Επεξεργασία του στερεού κοπής «{name}» — Esc για έξοδο",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Αφαιρεί το πρώτο στερεό που επιλέξατε από το δεύτερο και το κρύβει: το κενό το ακολουθεί όταν μετακινείται ή αλλάζει.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Κάντε κλικ στο στερεό προς κοπή (2). Το πρώτο κρύβεται και συνεχίζει να κόβει.",
+ "Cut made. Click its ghost to move or resize the hole": "Η τομή έγινε. Κάντε κλικ στο φάντασμά της για να μετακινήσετε το κενό ή να αλλάξετε το μέγεθός του"
 }

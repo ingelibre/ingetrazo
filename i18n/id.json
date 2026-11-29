@@ -4723,5 +4723,22 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Live Cut": "Potongan Langsung",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Gambar bukaan pada sisi solid: tembus ke seberang dan tetap dapat diedit.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Gambar bukaan pada sisi solid, atau klik bayangan untuk mengubahnya.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Solid pemotong dipilih: pindahkan, putar, atau skalakan. Klik di tempat lain atau tekan Esc untuk selesai",
+ "Start on a face of a solid group or component": "Mulai pada sisi grup atau komponen solid",
+ "Opening": "Bukaan",
+ "Opening made. Click its ghost to move or resize it": "Bukaan dibuat. Klik bayangannya untuk memindahkan atau mengubah ukurannya",
+ "Edit Cutting Solid": "Edit Solid Pemotong",
+ "Apply Cut": "Terapkan Potongan",
+ "Remove Cut": "Hapus Potongan",
+ "The cut could not be updated": "Potongan tidak dapat diperbarui",
+ "A cutting solid cannot cut, or be cut, in turn": "Solid pemotong tidak dapat memotong atau dipotong",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Mengedit '{name}' tanpa potongannya — potongan kembali saat keluar (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Mengedit solid pemotong '{name}' — Esc untuk keluar",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Memotong solid pertama yang diklik dari solid kedua lalu menyembunyikannya: lubang mengikutinya saat dipindahkan atau diubah.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Klik solid yang akan dipotong (2). Yang pertama tersembunyi dan terus memotong.",
+ "Cut made. Click its ghost to move or resize the hole": "Potongan dibuat. Klik bayangannya untuk memindahkan atau mengubah ukuran lubang"
 }

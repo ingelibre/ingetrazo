@@ -4720,5 +4720,22 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Live Cut": "라이브 컷",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "솔리드의 면에 개구부를 그리세요. 관통하며 계속 편집할 수 있습니다.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "솔리드의 면에 개구부를 그리거나, 고스트를 클릭해 변경하세요.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "절단 솔리드를 선택했습니다. 이동, 회전 또는 축척하세요. 다른 곳을 클릭하거나 Esc를 눌러 끝냅니다",
+ "Start on a face of a solid group or component": "솔리드 그룹 또는 컴포넌트의 면에서 시작하세요",
+ "Opening": "개구부",
+ "Opening made. Click its ghost to move or resize it": "개구부를 만들었습니다. 고스트를 클릭해 이동하거나 크기를 바꾸세요",
+ "Edit Cutting Solid": "절단 솔리드 편집",
+ "Apply Cut": "절단 적용",
+ "Remove Cut": "절단 제거",
+ "The cut could not be updated": "절단을 업데이트할 수 없습니다",
+ "A cutting solid cannot cut, or be cut, in turn": "절단 솔리드는 자르거나 잘릴 수 없습니다",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "'{name}'을(를) 절단 없이 편집 중 — 나가면 다시 적용됩니다 (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "절단 솔리드 '{name}' 편집 중 — Esc로 나가기",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "처음 클릭한 솔리드를 두 번째 솔리드에서 잘라내고 숨깁니다. 이동하거나 변경하면 구멍이 따라갑니다.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "자를 솔리드를 클릭하세요 (2). 첫 번째 솔리드는 숨겨진 채 계속 자릅니다.",
+ "Cut made. Click its ghost to move or resize the hole": "잘랐습니다. 고스트를 클릭해 구멍을 이동하거나 크기를 바꾸세요"
 }

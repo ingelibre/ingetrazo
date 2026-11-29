@@ -35,6 +35,12 @@ HINTS: dict = {
                         "Click another solid (2): only what they share stays."),
     "solid_split": ("Click a solid group or component (1).",
                     "Click another solid (2): three pieces come out."),
+    "solid_live_cut": ("Click the solid that cuts (1).",
+                       "Click the solid to cut (2). The first one hides and "
+                       "keeps cutting."),
+    "live_opening": ("Draw an opening on a face of a solid, or click a "
+                     "ghost to change it.",
+                     "Click the opposite corner, or type width;height and Enter."),
     "eraser": ("Drag over edges to erase them. Shift = hide, "
                "Ctrl = soften, Ctrl+Shift = make visible."),
     "paint": "Click a face to paint it. Alt = sample the material under the cursor.",

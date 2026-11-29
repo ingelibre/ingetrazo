@@ -4720,5 +4720,22 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Live Cut": "Живой вырез",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Нарисуйте проём на грани тела: он проходит насквозь и остаётся редактируемым.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Нарисуйте проём на грани тела или щёлкните призрак, чтобы изменить его.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Режущее тело выбрано: переместите, поверните или масштабируйте его. Щёлкните в другом месте или нажмите Esc, чтобы закончить",
+ "Start on a face of a solid group or component": "Начните на грани твердотельной группы или компонента",
+ "Opening": "Проём",
+ "Opening made. Click its ghost to move or resize it": "Проём создан. Щёлкните его призрак, чтобы переместить или изменить размер",
+ "Edit Cutting Solid": "Изменить режущее тело",
+ "Apply Cut": "Применить вырез",
+ "Remove Cut": "Убрать вырез",
+ "The cut could not be updated": "Не удалось обновить вырез",
+ "A cutting solid cannot cut, or be cut, in turn": "Режущее тело не может резать или быть вырезанным",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Редактирование «{name}» без вырезов — они вернутся при выходе (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Редактирование режущего тела «{name}» — Esc для выхода",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Вырезает первое выбранное тело из второго и скрывает его: отверстие следует за ним при перемещении или изменении.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Щёлкните тело, которое нужно вырезать (2). Первое скрывается и продолжает резать.",
+ "Cut made. Click its ghost to move or resize the hole": "Вырез сделан. Щёлкните его призрак, чтобы переместить отверстие или изменить его размер"
 }

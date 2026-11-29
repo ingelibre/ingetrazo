@@ -4720,5 +4720,22 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Live Cut": "实时切割",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "在实体的面上绘制开口：开口贯穿实体，并且之后仍可编辑。",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "在实体的面上绘制开口，或单击虚影来修改它。",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "已选择切割实体：移动、旋转或缩放它。单击别处或按 Esc 结束",
+ "Start on a face of a solid group or component": "请从实体组或组件的面上开始",
+ "Opening": "开口",
+ "Opening made. Click its ghost to move or resize it": "开口已创建。单击其虚影可移动或调整大小",
+ "Edit Cutting Solid": "编辑切割实体",
+ "Apply Cut": "应用切割",
+ "Remove Cut": "移除切割",
+ "The cut could not be updated": "无法更新切割",
+ "A cutting solid cannot cut, or be cut, in turn": "切割实体不能切割其他实体，也不能被切割",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "正在编辑“{name}”（不含切割）— 退出时切割恢复 (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "正在编辑切割实体“{name}”— 按 Esc 退出",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "从第二个实体中切除首先单击的实体并将其隐藏：移动或修改它时，孔洞随之变化。",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "单击要切割的实体 (2)。第一个实体隐藏并继续切割。",
+ "Cut made. Click its ghost to move or resize the hole": "切割完成。单击其虚影可移动孔洞或调整大小"
 }

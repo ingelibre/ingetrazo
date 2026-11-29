@@ -4719,5 +4719,22 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Live Cut": "Decupare vie",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Desenați o deschidere pe o față a unui solid: îl traversează și rămâne editabilă.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Desenați o deschidere pe o față a unui solid sau faceți clic pe o fantomă pentru a o modifica.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Solid de tăiere selectat: mutați-l, rotiți-l sau scalați-l. Faceți clic în altă parte sau apăsați Esc pentru a termina",
+ "Start on a face of a solid group or component": "Începeți pe o față a unui grup sau component solid",
+ "Opening": "Deschidere",
+ "Opening made. Click its ghost to move or resize it": "Deschidere făcută. Faceți clic pe fantoma ei pentru a o muta sau redimensiona",
+ "Edit Cutting Solid": "Editează solidul de tăiere",
+ "Apply Cut": "Aplică decuparea",
+ "Remove Cut": "Elimină decuparea",
+ "The cut could not be updated": "Decuparea nu a putut fi actualizată",
+ "A cutting solid cannot cut, or be cut, in turn": "Un solid de tăiere nu poate tăia și nici nu poate fi tăiat la rândul lui",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Editare „{name}” fără decupările sale — revin când ieșiți (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Editare solid de tăiere „{name}” — Esc pentru ieșire",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Scade primul solid pe care ați făcut clic din al doilea și îl ascunde: golul îl urmează când este mutat sau modificat.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Faceți clic pe solidul de tăiat (2). Primul se ascunde și continuă să taie.",
+ "Cut made. Click its ghost to move or resize the hole": "Decupare făcută. Faceți clic pe fantoma ei pentru a muta golul sau a-l redimensiona"
 }

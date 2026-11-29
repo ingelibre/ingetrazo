@@ -4726,5 +4726,22 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Live Cut": "Corte vivo",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Desenhe um vão em uma face de um sólido: ele o atravessa e continua editável.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Desenhe um vão em uma face de um sólido, ou clique em um fantasma para alterá-lo.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Sólido de corte selecionado: mova, gire ou escale-o. Clique em outro lugar ou pressione Esc para terminar",
+ "Start on a face of a solid group or component": "Comece em uma face de um grupo ou componente sólido",
+ "Opening": "Vão",
+ "Opening made. Click its ghost to move or resize it": "Vão criado. Clique no fantasma dele para movê-lo ou redimensioná-lo",
+ "Edit Cutting Solid": "Editar sólido de corte",
+ "Apply Cut": "Aplicar corte",
+ "Remove Cut": "Remover corte",
+ "The cut could not be updated": "Não foi possível atualizar o corte",
+ "A cutting solid cannot cut, or be cut, in turn": "Um sólido de corte não pode cortar nem ser cortado por sua vez",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Editando “{name}” sem seus cortes: eles voltam ao sair (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Editando o sólido de corte “{name}”: Esc para sair",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Recorta o primeiro sólido clicado do segundo e o oculta: o vão o acompanha quando ele é movido ou alterado.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Clique no sólido a cortar (2). O primeiro fica oculto e continua cortando.",
+ "Cut made. Click its ghost to move or resize the hole": "Corte feito. Clique no fantasma dele para mover ou redimensionar o vão"
 }

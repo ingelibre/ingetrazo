@@ -4720,5 +4720,22 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Live Cut": "ライブカット",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "ソリッドの面に開口を描きます。開口は貫通し、後から編集できます。",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "ソリッドの面に開口を描くか、ゴーストをクリックして変更します。",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "カットソリッドを選択しました。移動・回転・尺度で変更できます。他の場所をクリックするか Esc で終了します",
+ "Start on a face of a solid group or component": "ソリッドのグループまたはコンポーネントの面から始めてください",
+ "Opening": "開口",
+ "Opening made. Click its ghost to move or resize it": "開口を作成しました。ゴーストをクリックして移動やサイズ変更ができます",
+ "Edit Cutting Solid": "カットソリッドを編集",
+ "Apply Cut": "カットを適用",
+ "Remove Cut": "カットを解除",
+ "The cut could not be updated": "カットを更新できませんでした",
+ "A cutting solid cannot cut, or be cut, in turn": "カットソリッドは、他を切り取ることも切り取られることもできません",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "「{name}」をカットなしで編集中 — 終了するとカットが戻ります (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "カットソリッド「{name}」を編集中 — Esc で終了",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "最初にクリックしたソリッドを2番目のソリッドから切り取り、非表示にします。移動や変更をすると穴が追従します。",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "切り取るソリッドをクリック (2)。最初のソリッドは非表示になり、切り取りを続けます。",
+ "Cut made. Click its ghost to move or resize the hole": "カットしました。ゴーストをクリックすると穴を移動・サイズ変更できます"
 }

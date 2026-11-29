@@ -30,6 +30,7 @@ _ERRORS = {
     "empty": "The operation leaves nothing",
     "not manifold": "That solid has a flaw the operation cannot read",
     "two solids": "Pick two solids",
+    "cutter in a cut": "A cutting solid cannot cut, or be cut, in turn",
 }
 
 
@@ -75,7 +76,8 @@ class SolidTool(Tool):
                 if callable(back):
                     back("select")
                 return
-        if picked and self.op in (solids.SUBTRACT, solids.TRIM):
+        if picked and self.op in (solids.SUBTRACT, solids.TRIM,
+                                  "live_cut"):
             viewport.flash_status(tr(
                 "Click the solid that cuts, then the one it cuts"), 4000)
         scene.selection.clear()
@@ -203,9 +205,65 @@ class SplitTool(SolidTool):
     op = solids.SPLIT
 
 
+class LiveCutTool(SolidTool):
+    """Subtract that keeps the cutter: hidden, still cutting, and the hole
+    follows it (core/live_cut.py). The cutter can be any closed piece the
+    user made: a box, a cylinder, a whole window frame."""
+    name = "Live Cut"
+    description = (
+        "Cut the first solid clicked out of the second and hide it: the "
+        "hole follows it when it is moved or changed.")
+    op = "live_cut"
+    #: Keeps the ghosts on while active (tools.live_cut_tool).
+    shows_ghosts = True
+
+    def on_activate(self, viewport) -> None:
+        from tools.live_cut_tool import show_ghosts
+        show_ghosts(self, viewport)
+        super().on_activate(viewport)
+
+    def on_deactivate(self, viewport) -> None:
+        from tools.live_cut_tool import hide_ghosts
+        super().on_deactivate(viewport)
+        hide_ghosts(self, viewport)
+
+    def on_click(self, ctx: ToolContext) -> None:
+        # The ghosts are on: a click on one picks that cutter up to change
+        # its hole, the same as with the Opening tool.
+        from core.live_cut import cutter_info
+        from tools.live_cut_tool import select_ghost
+        vp = ctx.viewport
+        g = vp.pick_group(ctx.screen.x(), ctx.screen.y())
+        if self.first is None and g is not None \
+                and cutter_info(g) is not None:
+            select_ghost(vp, g)
+            return
+        super().on_click(ctx)
+
+    def _is_solid(self, scene, group) -> bool:
+        from core.live_cut import cutter_info
+        return (cutter_info(group) is None
+                and super()._is_solid(scene, group))
+
+    def _execute(self, viewport, groups) -> list:
+        from core.live_cut import LiveCutCommand
+        cmd = LiveCutCommand(*groups)
+        try:
+            cmd.prepare()
+        except solids.SolidError as err:
+            viewport.flash_status(tr(_ERRORS.get(str(err), str(err))), 5000)
+            return []
+        viewport.history.execute(cmd)
+        viewport.flash_status(tr(
+            "Cut made. Click its ghost to move or resize the hole"), 6000)
+        viewport.update()
+        return [groups[1]]
+
+
 #: Tool key → class, in the classic order (toolbar and menu).
 SOLID_TOOLS = (
     ("outer_shell", OuterShellTool), ("solid_union", UnionTool),
     ("solid_subtract", SubtractTool), ("solid_trim", TrimTool),
     ("solid_intersect", IntersectTool), ("solid_split", SplitTool),
+    ("solid_live_cut", LiveCutTool),
 )

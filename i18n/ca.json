@@ -4722,5 +4722,22 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Live Cut": "Tall viu",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Dibuixa una obertura en una cara d'un sòlid: el travessa i continua sent editable.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Dibuixa una obertura en una cara d'un sòlid, o fes clic en un fantasma per canviar-la.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Sòlid de tall seleccionat: mou-lo, gira'l o escala'l. Fes clic en un altre lloc o prem Esc per acabar",
+ "Start on a face of a solid group or component": "Comença en una cara d'un grup o component sòlid",
+ "Opening": "Obertura",
+ "Opening made. Click its ghost to move or resize it": "Obertura feta. Fes clic en el seu fantasma per moure-la o canviar-ne la mida",
+ "Edit Cutting Solid": "Edita el sòlid de tall",
+ "Apply Cut": "Aplica el tall",
+ "Remove Cut": "Treu el tall",
+ "The cut could not be updated": "No s'ha pogut actualitzar el tall",
+ "A cutting solid cannot cut, or be cut, in turn": "Un sòlid de tall no pot tallar ni ser tallat al seu torn",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Editant «{name}» sense els seus talls: tornen en sortir (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Editant el sòlid de tall «{name}»: Esc per sortir",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Retalla el primer sòlid clicat del segon i l'amaga: el forat el segueix quan es mou o es modifica.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Fes clic en el sòlid que vols tallar (2). El primer s'amaga i continua tallant.",
+ "Cut made. Click its ghost to move or resize the hole": "Tall fet. Fes clic en el seu fantasma per moure el forat o canviar-ne la mida"
 }

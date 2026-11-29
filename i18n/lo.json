@@ -4723,5 +4723,22 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Live Cut": "ການຕັດສົດ",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "ແຕ້ມຊ່ອງເປີດເທິງໜ້າຂອງວັດຖຸຕັນ: ມັນຈະທະລຸ ແລະ ຍັງແກ້ໄຂໄດ້.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "ແຕ້ມຊ່ອງເປີດເທິງໜ້າຂອງວັດຖຸຕັນ ຫຼື ຄລິກເງົາເພື່ອປ່ຽນມັນ.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "ເລືອກວັດຖຸຕັນທີ່ໃຊ້ຕັດແລ້ວ: ຍ້າຍ, ໝຸນ ຫຼື ປັບຂະໜາດ. ຄລິກບ່ອນອື່ນ ຫຼື ກົດ Esc ເພື່ອສຳເລັດ",
+ "Start on a face of a solid group or component": "ເລີ່ມເທິງໜ້າຂອງກຸ່ມ ຫຼື ອົງປະກອບທີ່ເປັນວັດຖຸຕັນ",
+ "Opening": "ຊ່ອງເປີດ",
+ "Opening made. Click its ghost to move or resize it": "ສ້າງຊ່ອງເປີດແລ້ວ. ຄລິກເງົາຂອງມັນເພື່ອຍ້າຍ ຫຼື ປັບຂະໜາດ",
+ "Edit Cutting Solid": "ແກ້ໄຂວັດຖຸຕັນທີ່ໃຊ້ຕັດ",
+ "Apply Cut": "ນຳໃຊ້ການຕັດ",
+ "Remove Cut": "ເອົາການຕັດອອກ",
+ "The cut could not be updated": "ບໍ່ສາມາດອັບເດດການຕັດໄດ້",
+ "A cutting solid cannot cut, or be cut, in turn": "ວັດຖຸຕັນທີ່ໃຊ້ຕັດບໍ່ສາມາດຕັດ ຫຼື ຖືກຕັດໄດ້",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "ກຳລັງແກ້ໄຂ '{name}' ໂດຍບໍ່ມີການຕັດ — ຈະກັບມາເມື່ອອອກ (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "ກຳລັງແກ້ໄຂວັດຖຸຕັນທີ່ໃຊ້ຕັດ '{name}' — ກົດ Esc ເພື່ອອອກ",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "ຕັດວັດຖຸຕັນທີ່ຄລິກກ່ອນອອກຈາກອັນທີສອງ ແລະ ເຊື່ອງມັນ: ຮູຈະຕິດຕາມເມື່ອຍ້າຍ ຫຼື ປ່ຽນແປງ.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "ຄລິກວັດຖຸຕັນທີ່ຈະຕັດ (2). ອັນທຳອິດຈະເຊື່ອງ ແລະ ຕັດຕໍ່ໄປ.",
+ "Cut made. Click its ghost to move or resize the hole": "ຕັດແລ້ວ. ຄລິກເງົາຂອງມັນເພື່ອຍ້າຍ ຫຼື ປັບຂະໜາດຮູ"
 }

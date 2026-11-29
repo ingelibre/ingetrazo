@@ -4756,5 +4756,22 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Live Cut": "قطع حي",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "ارسم فتحة على وجه مجسم: تخترقه وتبقى قابلة للتعديل.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "ارسم فتحة على وجه مجسم، أو انقر على شبح لتغييرها.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "تم تحديد مجسم القطع: انقله أو دوّره أو غيّر حجمه. انقر في مكان آخر أو اضغط Esc للانتهاء",
+ "Start on a face of a solid group or component": "ابدأ على وجه مجموعة أو مكوّن مصمت",
+ "Opening": "فتحة",
+ "Opening made. Click its ghost to move or resize it": "تم إنشاء الفتحة. انقر على شبحها لنقلها أو تغيير حجمها",
+ "Edit Cutting Solid": "تحرير مجسم القطع",
+ "Apply Cut": "تطبيق القطع",
+ "Remove Cut": "إزالة القطع",
+ "The cut could not be updated": "تعذر تحديث القطع",
+ "A cutting solid cannot cut, or be cut, in turn": "لا يمكن لمجسم القطع أن يقص أو أن يُقص",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "تحرير «{name}» بدون قطوعه — تعود عند الخروج (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "تحرير مجسم القطع «{name}» — Esc للخروج",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "يقص المجسم الأول المنقور من الثاني ويخفيه: يتبعه الثقب عند نقله أو تعديله.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "انقر على المجسم المراد قصه (2). يختفي الأول ويستمر في القص.",
+ "Cut made. Click its ghost to move or resize the hole": "تم القطع. انقر على شبحه لنقل الثقب أو تغيير حجمه"
 }

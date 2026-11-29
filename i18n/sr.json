@@ -4719,5 +4719,22 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Live Cut": "Живи пресек",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Нацртајте отвор на страни тела: пролази кроз њега и остаје измењив.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Нацртајте отвор на страни тела или кликните на дух да бисте га променили.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Изабрано тело за сечење: померите га, ротирајте или скалирајте. Кликните негде другде или притисните Esc за крај",
+ "Start on a face of a solid group or component": "Почните на страни групе или компоненте која је тело",
+ "Opening": "Отвор",
+ "Opening made. Click its ghost to move or resize it": "Отвор је направљен. Кликните на његов дух да бисте га померили или му променили величину",
+ "Edit Cutting Solid": "Уреди тело за сечење",
+ "Apply Cut": "Примени пресек",
+ "Remove Cut": "Уклони пресек",
+ "The cut could not be updated": "Пресек није могао да се ажурира",
+ "A cutting solid cannot cut, or be cut, in turn": "Тело за сечење не може да сече нити да буде исечено",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Уређивање „{name}“ без његових пресека — враћају се када изађете (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Уређивање тела за сечење „{name}“ — Esc за излаз",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Одузима прво кликнуто тело од другог и сакрива га: рупа га прати када се помери или измени.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Кликните на тело које се сече (2). Прво се сакрива и наставља да сече.",
+ "Cut made. Click its ghost to move or resize the hole": "Пресек је направљен. Кликните на његов дух да бисте померили рупу или јој променили величину"
 }

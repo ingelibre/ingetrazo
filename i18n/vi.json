@@ -4747,5 +4747,22 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
+ "Live Cut": "Cắt động",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Vẽ một lỗ mở trên mặt của khối: lỗ xuyên qua và vẫn chỉnh sửa được.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Vẽ một lỗ mở trên mặt của khối, hoặc nhấp vào bóng mờ để thay đổi nó.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Đã chọn khối cắt: di chuyển, xoay hoặc co giãn nó. Nhấp chỗ khác hoặc nhấn Esc để kết thúc",
+ "Start on a face of a solid group or component": "Bắt đầu trên mặt của một nhóm hoặc thành phần khối đặc",
+ "Opening": "Lỗ mở",
+ "Opening made. Click its ghost to move or resize it": "Đã tạo lỗ mở. Nhấp vào bóng mờ của nó để di chuyển hoặc đổi kích thước",
+ "Edit Cutting Solid": "Sửa khối cắt",
+ "Apply Cut": "Áp dụng vết cắt",
+ "Remove Cut": "Bỏ vết cắt",
+ "The cut could not be updated": "Không thể cập nhật vết cắt",
+ "A cutting solid cannot cut, or be cut, in turn": "Khối cắt không thể cắt hoặc bị cắt",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Đang sửa '{name}' không có các vết cắt — chúng trở lại khi thoát (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Đang sửa khối cắt '{name}' — Esc để thoát",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Cắt khối được nhấp đầu tiên khỏi khối thứ hai rồi ẩn nó: lỗ đi theo khi khối được di chuyển hoặc thay đổi.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Nhấp vào khối cần cắt (2). Khối đầu tiên ẩn đi và tiếp tục cắt.",
+ "Cut made. Click its ghost to move or resize the hole": "Đã cắt. Nhấp vào bóng mờ của nó để di chuyển hoặc đổi kích thước lỗ"
 }

@@ -4719,5 +4719,22 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Live Cut": "Ebaki bizia",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Marraztu irekidura bat solido baten aurpegian: zeharkatu egiten du eta editagarria izaten jarraitzen du.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Marraztu irekidura bat solido baten aurpegian, edo egin klik mamu batean aldatzeko.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Ebakitzailea hautatuta: mugitu, biratu edo eskalatu. Egin klik beste nonbait edo sakatu Esc amaitzeko",
+ "Start on a face of a solid group or component": "Hasi talde edo osagai solido baten aurpegian",
+ "Opening": "Irekidura",
+ "Opening made. Click its ghost to move or resize it": "Irekidura eginda. Egin klik bere mamuan mugitzeko edo tamainaz aldatzeko",
+ "Edit Cutting Solid": "Editatu ebaketa-solidoa",
+ "Apply Cut": "Aplikatu ebakia",
+ "Remove Cut": "Kendu ebakia",
+ "The cut could not be updated": "Ezin izan da ebakia eguneratu",
+ "A cutting solid cannot cut, or be cut, in turn": "Ebaketa-solido batek ezin du ebaki, ezta bera ebaki ere",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "«{name}» editatzen bere ebakirik gabe: irtetean itzultzen dira (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "«{name}» ebaketa-solidoa editatzen: Esc irteteko",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Klikatutako lehen solidoa bigarrenetik kentzen du eta ezkutatu egiten du: zuloak jarraitu egiten dio mugitzen edo aldatzen denean.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Egin klik ebaki beharreko solidoan (2). Lehena ezkutatu egiten da eta ebakitzen jarraitzen du.",
+ "Cut made. Click its ghost to move or resize the hole": "Ebakia eginda. Egin klik bere mamuan zuloa mugitzeko edo tamainaz aldatzeko"
 }

@@ -4719,5 +4719,22 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Live Cut": "Canlı Kesim",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Bir katının yüzüne bir açıklık çizin: katıyı boydan boya geçer ve düzenlenebilir kalır.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Bir katının yüzüne bir açıklık çizin veya değiştirmek için bir hayalete tıklayın.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Kesici seçildi: taşıyın, döndürün veya ölçekleyin. Bitirmek için başka bir yere tıklayın ya da Esc'ye basın",
+ "Start on a face of a solid group or component": "Katı bir grubun veya bileşenin yüzünde başlayın",
+ "Opening": "Açıklık",
+ "Opening made. Click its ghost to move or resize it": "Açıklık yapıldı. Taşımak veya boyutunu değiştirmek için hayaletine tıklayın",
+ "Edit Cutting Solid": "Kesici Katıyı Düzenle",
+ "Apply Cut": "Kesimi Uygula",
+ "Remove Cut": "Kesimi Kaldır",
+ "The cut could not be updated": "Kesim güncellenemedi",
+ "A cutting solid cannot cut, or be cut, in turn": "Bir kesici katı başka bir katıyı kesemez, kendisi de kesilemez",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "'{name}' kesimleri olmadan düzenleniyor — çıkınca geri gelirler (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Kesici katı '{name}' düzenleniyor — çıkmak için Esc",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Tıklanan ilk katıyı ikinciden çıkarır ve gizler: taşındığında veya değiştirildiğinde boşluk onu izler.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Kesilecek katıya tıklayın (2). İlki gizlenir ve kesmeye devam eder.",
+ "Cut made. Click its ghost to move or resize the hole": "Kesim yapıldı. Boşluğu taşımak veya boyutunu değiştirmek için hayaletine tıklayın"
 }

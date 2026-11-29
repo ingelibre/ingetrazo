@@ -4728,5 +4728,22 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+ "Live Cut": "Живий виріз",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Намалюйте проріз на грані тіла: він проходить наскрізь і залишається редагованим.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Намалюйте проріз на грані тіла або клацніть привид, щоб змінити його.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Різальне тіло вибрано: перемістіть, оберніть або масштабуйте його. Клацніть деінде або натисніть Esc, щоб завершити",
+ "Start on a face of a solid group or component": "Почніть на грані суцільної групи або компонента",
+ "Opening": "Проріз",
+ "Opening made. Click its ghost to move or resize it": "Проріз створено. Клацніть його привид, щоб перемістити або змінити розмір",
+ "Edit Cutting Solid": "Змінити різальне тіло",
+ "Apply Cut": "Застосувати виріз",
+ "Remove Cut": "Прибрати виріз",
+ "The cut could not be updated": "Не вдалося оновити виріз",
+ "A cutting solid cannot cut, or be cut, in turn": "Різальне тіло не може різати або бути вирізаним",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Редагування «{name}» без вирізів — вони повернуться під час виходу (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Редагування різального тіла «{name}» — Esc для виходу",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Вирізає перше вибране тіло з другого й приховує його: отвір слідує за ним під час переміщення або зміни.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Клацніть тіло, яке потрібно вирізати (2). Перше приховується й продовжує різати.",
+ "Cut made. Click its ghost to move or resize the hole": "Виріз зроблено. Клацніть його привид, щоб перемістити отвір або змінити його розмір"
 }

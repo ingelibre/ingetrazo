@@ -4719,5 +4719,22 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "Live Cut": "Corte vivo",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Dibuja un hueco en una cara de un sólido: lo atraviesa y sigue siendo editable.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Dibuja un hueco en una cara de un sólido, o haz clic en un fantasma para cambiarlo.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Cortador seleccionado: muévelo, gíralo o escálalo. Haz clic en otro sitio o pulsa Esc para terminar",
+ "Start on a face of a solid group or component": "Empieza en una cara de un grupo o componente sólido",
+ "Opening": "Hueco",
+ "Opening made. Click its ghost to move or resize it": "Hueco hecho. Haz clic en su fantasma para moverlo o cambiar su tamaño",
+ "Edit Cutting Solid": "Editar sólido de corte",
+ "Apply Cut": "Aplicar corte",
+ "Remove Cut": "Quitar corte",
+ "The cut could not be updated": "No se pudo actualizar el corte",
+ "A cutting solid cannot cut, or be cut, in turn": "Un sólido de corte no puede cortar ni ser cortado a su vez",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Editando «{name}» sin sus cortes: vuelven al salir (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Editando el sólido de corte «{name}»: Esc para salir",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Recorta el primer sólido pulsado del segundo y lo oculta: el hueco lo sigue cuando se mueve o se modifica.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Haz clic en el sólido a cortar (2). El primero se oculta y sigue cortando.",
+ "Cut made. Click its ghost to move or resize the hole": "Corte hecho. Haz clic en su fantasma para mover el hueco o cambiar su tamaño"
 }

@@ -4720,5 +4720,22 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "Live Cut": "Taglio vivo",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Disegna un'apertura su una faccia di un solido: lo attraversa e resta modificabile.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Disegna un'apertura su una faccia di un solido, o fai clic su un fantasma per cambiarla.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Solido di taglio selezionato: spostalo, ruotalo o scalalo. Fai clic altrove o premi Esc per finire",
+ "Start on a face of a solid group or component": "Inizia su una faccia di un gruppo o componente solido",
+ "Opening": "Apertura",
+ "Opening made. Click its ghost to move or resize it": "Apertura creata. Fai clic sul suo fantasma per spostarla o ridimensionarla",
+ "Edit Cutting Solid": "Modifica solido di taglio",
+ "Apply Cut": "Applica taglio",
+ "Remove Cut": "Rimuovi taglio",
+ "The cut could not be updated": "Impossibile aggiornare il taglio",
+ "A cutting solid cannot cut, or be cut, in turn": "Un solido di taglio non può tagliare né essere tagliato a sua volta",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Modifica di «{name}» senza i suoi tagli: tornano all'uscita (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Modifica del solido di taglio «{name}»: Esc per uscire",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Ritaglia il primo solido cliccato dal secondo e lo nasconde: il foro lo segue quando viene spostato o modificato.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Fai clic sul solido da tagliare (2). Il primo si nasconde e continua a tagliare.",
+ "Cut made. Click its ghost to move or resize the hole": "Taglio eseguito. Fai clic sul suo fantasma per spostare o ridimensionare il foro"
 }

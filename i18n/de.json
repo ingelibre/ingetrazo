@@ -4720,5 +4720,22 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Live Cut": "Live-Schnitt",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Zeichne eine Öffnung auf eine Fläche eines Körpers: Sie geht hindurch und bleibt bearbeitbar.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Zeichne eine Öffnung auf eine Fläche eines Körpers oder klicke auf einen Geist, um sie zu ändern.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Schnittkörper ausgewählt: Verschiebe, drehe oder skaliere ihn. Klicke woanders hin oder drücke Esc, um fertig zu werden",
+ "Start on a face of a solid group or component": "Beginne auf einer Fläche einer festen Gruppe oder Komponente",
+ "Opening": "Öffnung",
+ "Opening made. Click its ghost to move or resize it": "Öffnung erstellt. Klicke auf ihren Geist, um sie zu verschieben oder in der Größe zu ändern",
+ "Edit Cutting Solid": "Schnittkörper bearbeiten",
+ "Apply Cut": "Schnitt anwenden",
+ "Remove Cut": "Schnitt entfernen",
+ "The cut could not be updated": "Der Schnitt konnte nicht aktualisiert werden",
+ "A cutting solid cannot cut, or be cut, in turn": "Ein Schnittkörper kann weder schneiden noch selbst geschnitten werden",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "„{name}“ wird ohne seine Schnitte bearbeitet — sie kehren beim Verlassen zurück (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Schnittkörper „{name}“ wird bearbeitet — Esc zum Verlassen",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Schneidet den zuerst angeklickten Körper aus dem zweiten aus und blendet ihn aus: Das Loch folgt ihm, wenn er verschoben oder geändert wird.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Klicke auf den zu schneidenden Körper (2). Der erste wird ausgeblendet und schneidet weiter.",
+ "Cut made. Click its ghost to move or resize the hole": "Schnitt erstellt. Klicke auf seinen Geist, um das Loch zu verschieben oder in der Größe zu ändern"
 }

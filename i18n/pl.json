@@ -4728,5 +4728,22 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Live Cut": "Cięcie na żywo",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Narysuj otwór na ścianie bryły: przechodzi na wylot i pozostaje edytowalny.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Narysuj otwór na ścianie bryły lub kliknij ducha, aby go zmienić.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Wybrano bryłę tnącą: przesuń, obróć lub przeskaluj ją. Kliknij gdzie indziej lub naciśnij Esc, aby zakończyć",
+ "Start on a face of a solid group or component": "Zacznij na ścianie bryłowej grupy lub komponentu",
+ "Opening": "Otwór",
+ "Opening made. Click its ghost to move or resize it": "Otwór wykonany. Kliknij jego ducha, aby go przesunąć lub zmienić rozmiar",
+ "Edit Cutting Solid": "Edytuj bryłę tnącą",
+ "Apply Cut": "Zastosuj cięcie",
+ "Remove Cut": "Usuń cięcie",
+ "The cut could not be updated": "Nie można zaktualizować cięcia",
+ "A cutting solid cannot cut, or be cut, in turn": "Bryła tnąca nie może ciąć ani być cięta",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Edycja „{name}” bez cięć — wrócą po wyjściu (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Edycja bryły tnącej „{name}” — Esc, aby wyjść",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Wycina pierwszą klikniętą bryłę z drugiej i ukrywa ją: otwór podąża za nią, gdy zostanie przesunięta lub zmieniona.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Kliknij bryłę do wycięcia (2). Pierwsza zostaje ukryta i nadal tnie.",
+ "Cut made. Click its ghost to move or resize the hole": "Cięcie wykonane. Kliknij jego ducha, aby przesunąć otwór lub zmienić jego rozmiar"
 }

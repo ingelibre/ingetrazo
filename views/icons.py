@@ -2788,10 +2788,33 @@ def _solid_split(p, ink):
     _solid_keep(p, ink, a.intersected(b), 200)
 
 
+def _solid_live_cut(p, ink):
+    # Live Cut: Subtract whose cutter stays, as a dashed ghost over the
+    # bite it keeps taking.
+    a, b = _solid_path(_DA), _solid_path(_DB)
+    _solid_keep(p, ink, b.subtracted(a))
+    _solid_gone(p, ink, a)
+
+
+def _live_opening(p, ink):
+    # Opening: a wall with an opening drawn in it, and the box that keeps
+    # cutting it as a dashed ghost standing a little proud of the hole.
+    from PySide6.QtCore import QRectF
+    wall = QPainterPath()
+    wall.addRect(QRectF(6.0, 10.0, 36.0, 28.0))
+    hole = QPainterPath()
+    hole.addRect(QRectF(17.0, 17.0, 14.0, 14.0))
+    _solid_keep(p, ink, wall.subtracted(hole))
+    ghost = QPainterPath()
+    ghost.addRect(QRectF(14.0, 14.0, 20.0, 20.0))
+    _solid_gone(p, ink, ghost)
+
+
 _SOLID_ICONS = {
     "outer_shell": _solid_outer_shell, "solid_union": _solid_union,
     "solid_subtract": _solid_subtract, "solid_trim": _solid_trim,
     "solid_intersect": _solid_intersect, "solid_split": _solid_split,
+    "solid_live_cut": _solid_live_cut,
 }
 
 
@@ -3141,6 +3164,7 @@ _DRAW = {
     **{key: (lambda p, ink, mode=mode: _edge_endpoint(p, ink, mode))
        for mode, key in enumerate(("endpoint_default", "endpoint_round", "endpoint_square", "endpoint_triangle"))},
     **_SOLID_ICONS,
+    "live_opening": _live_opening,
     "select": _select, "lasso": _lasso, "line": _line, "freehand": _freehand,
     "side_collapse": _side_collapse, "plus": _plus,
     "overflow_h": _overflow_h, "overflow_v": _overflow_v,

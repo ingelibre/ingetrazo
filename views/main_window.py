@@ -714,6 +714,8 @@ class MainWindow(QMainWindow):
         from tools.solid_tools import SOLID_TOOLS
         for key, cls in SOLID_TOOLS:
             self._tools[key] = cls()
+        from tools.live_cut_tool import OpeningTool
+        self._tools["live_opening"] = OpeningTool()
         # Right-click ▸ Change Axes (issue #44) — no toolbar button, the
         # usual convention.
         from tools.change_axes import ChangeAxesTool
@@ -1529,7 +1531,7 @@ class MainWindow(QMainWindow):
              ["line", "freehand", "rectangle", "rotated_rect", "circle",
               "polygon", "arc", "arc3", "center_arc", "pie"]),
             # Push/Pull first (Marco, 2026-09-14), then move, rotate, scale, flip…
-            ("modify", tr("Modify"), ["pushpull", "move", "rotate", "scale", "flip", "followme", "offset", "fillet"]),
+            ("modify", tr("Modify"), ["pushpull", "solid_live_cut", "live_opening", "move", "rotate", "scale", "flip", "followme", "offset", "fillet"]),
             ("annotate", tr("Annotate"), ["tape", "protractor", "guide_point", "north", "dimension", "text", "geopath"]),
             ("sections", tr("Sections"), ["section", "section_box"]),
             # The Solid Tools toolbar, in the usual order.
@@ -2585,7 +2587,8 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self._tool_actions["outer_shell"])
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
         for key in ("solid_intersect", "solid_union", "solid_subtract",
-                    "solid_trim", "solid_split"):
+                    "solid_trim", "solid_split", "solid_live_cut",
+                    "live_opening"):
             solids_menu.addAction(self._tool_actions[key])
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
@@ -6565,6 +6568,40 @@ class MainWindow(QMainWindow):
         self.viewport.set_hide_similar_components(on)
         self._sync_component_edit_menu()
 
+    def _add_live_cut_entries(self, menu, group) -> None:
+        """What a live cut's target adds to the right-click (core/live_cut.py).
+        A cut that could not follow its cutter says so here."""
+        from core import live_cut
+        data = live_cut.cut_of(group)
+        if data is None:
+            return
+        menu.addAction(tr("Edit Cutting Solid"),
+                       lambda: self._on_edit_cutter(group))
+        menu.addAction(
+            tr("Apply Cut"),
+            lambda: self._run_live_cut(live_cut.ApplyCutCommand(group)))
+        menu.addAction(
+            tr("Remove Cut"),
+            lambda: self._run_live_cut(live_cut.RemoveCutCommand(group)))
+        if data.get("error"):
+            off = menu.addAction(tr("The cut could not be updated"))
+            off.setEnabled(False)
+
+    def _on_edit_cutter(self, group) -> None:
+        """Show the ghosts and select the target's cutters: from there, the
+        ordinary tools."""
+        from core.live_cut import cutters_of
+        from tools.live_cut_tool import show_ghosts
+        scene = self.viewport.scene
+        show_ghosts(None, self.viewport)    # they go off once let go
+        scene.selection = set(cutters_of(scene, group))
+        scene.version += 1
+        self.viewport.update()
+
+    def _run_live_cut(self, cmd) -> None:
+        self.viewport.history.execute(cmd)
+        self.viewport.update()
+
     def _set_hidden_view(self, attr: str, on: bool) -> None:
         """View ▸ Hidden Objects / Geometry: a scene flag (it travels in the
         document and in scenes), a version bump so the pick index learns
@@ -7299,6 +7336,7 @@ class MainWindow(QMainWindow):
                 from core.group import edit_label
                 menu.addAction(tr(edit_label(one)),
                                lambda: self.viewport.begin_group_edit(one))
+                self._add_live_cut_entries(menu, one)
             text = self._selected_text3d()
             if text is not None:
                 from core.text3d import text_is_pristine
@@ -13702,6 +13740,9 @@ class MainWindow(QMainWindow):
         return self._doc.viewport.scene.content_version != self._saved_content
 
     def _on_scene_version_changed(self, _version: int) -> None:
+        # The live-cut ghosts go off by themselves once nothing needs them.
+        from tools.live_cut_tool import release_ghosts
+        release_ghosts(self.viewport)
         # Something came into the blank project behind the empty area (an
         # import, a paste, an extension, the AI bridge): it is on show.
         if self.__dict__.get("_empty_on") and not self._doc_is_blank():

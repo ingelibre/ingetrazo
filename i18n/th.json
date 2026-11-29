@@ -4723,5 +4723,22 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Live Cut": "การตัดแบบสด",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "วาดช่องเปิดบนหน้าของทรงตัน: ช่องจะทะลุและยังแก้ไขได้",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "วาดช่องเปิดบนหน้าของทรงตัน หรือคลิกเงาเพื่อเปลี่ยน",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "เลือกทรงตันที่ใช้ตัดแล้ว: ย้าย หมุน หรือปรับขนาด คลิกที่อื่นหรือกด Esc เพื่อเสร็จสิ้น",
+ "Start on a face of a solid group or component": "เริ่มบนหน้าของกลุ่มหรือคอมโพเนนต์ที่เป็นทรงตัน",
+ "Opening": "ช่องเปิด",
+ "Opening made. Click its ghost to move or resize it": "สร้างช่องเปิดแล้ว คลิกเงาของมันเพื่อย้ายหรือปรับขนาด",
+ "Edit Cutting Solid": "แก้ไขทรงตันที่ใช้ตัด",
+ "Apply Cut": "ใช้การตัด",
+ "Remove Cut": "เอาการตัดออก",
+ "The cut could not be updated": "ไม่สามารถอัปเดตการตัดได้",
+ "A cutting solid cannot cut, or be cut, in turn": "ทรงตันที่ใช้ตัดไม่สามารถตัดหรือถูกตัดได้",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "กำลังแก้ไข '{name}' โดยไม่มีการตัด — จะกลับมาเมื่อออก (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "กำลังแก้ไขทรงตันที่ใช้ตัด '{name}' — กด Esc เพื่อออก",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "ตัดทรงตันที่คลิกก่อนออกจากทรงตันที่สองแล้วซ่อนไว้: รูจะตามไปเมื่อย้ายหรือแก้ไข",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "คลิกทรงตันที่จะตัด (2) ทรงตันแรกจะซ่อนและตัดต่อไป",
+ "Cut made. Click its ghost to move or resize the hole": "ตัดแล้ว คลิกเงาของมันเพื่อย้ายหรือปรับขนาดรู"
 }

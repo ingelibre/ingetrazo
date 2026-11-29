@@ -4723,5 +4723,22 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Live Cut": "Жив разрез",
+ "Draw an opening on a face of a solid: it goes through, and stays editable.": "Начертайте отвор върху стена на тяло: той минава през него и остава редактируем.",
+ "Draw an opening on a face of a solid, or click a ghost to change it.": "Начертайте отвор върху стена на тяло или щракнете върху призрак, за да го промените.",
+ "Cutter selected: Move, Rotate or Scale it. Click elsewhere or press Esc to finish": "Режещото тяло е избрано: преместете, завъртете или мащабирайте го. Щракнете другаде или натиснете Esc, за да приключите",
+ "Start on a face of a solid group or component": "Започнете върху стена на плътна група или компонент",
+ "Opening": "Отвор",
+ "Opening made. Click its ghost to move or resize it": "Отворът е създаден. Щракнете върху призрака му, за да го преместите или преоразмерите",
+ "Edit Cutting Solid": "Редактиране на режещото тяло",
+ "Apply Cut": "Прилагане на разреза",
+ "Remove Cut": "Премахване на разреза",
+ "The cut could not be updated": "Разрезът не можа да бъде обновен",
+ "A cutting solid cannot cut, or be cut, in turn": "Режещото тяло не може да реже, нито да бъде срязано",
+ "Editing '{name}' without its cuts — they come back when you leave (Esc)": "Редактиране на „{name}“ без разрезите — те се връщат при излизане (Esc)",
+ "Editing the cutting solid '{name}' — Esc to leave": "Редактиране на режещото тяло „{name}“ — Esc за изход",
+ "Cut the first solid clicked out of the second and hide it: the hole follows it when it is moved or changed.": "Изрязва първото щракнато тяло от второто и го скрива: отворът го следва, когато се премести или промени.",
+ "Click the solid to cut (2). The first one hides and keeps cutting.": "Щракнете върху тялото за изрязване (2). Първото се скрива и продължава да реже.",
+ "Cut made. Click its ghost to move or resize the hole": "Разрезът е направен. Щракнете върху призрака му, за да преместите или преоразмерите отвора"
 }
