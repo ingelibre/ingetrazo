@@ -11460,7 +11460,13 @@ class MainWindow(QMainWindow):
 
     def _on_open_library(self) -> None:
         from views.library_dialog import LibraryDialog
-        LibraryDialog(self).exec()
+        dialog = LibraryDialog(self)
+        try:
+            dialog.exec()
+        finally:
+            # Parented to the window, a closed dialog lived on with its
+            # timer: six of them after an afternoon of inserting (29-11).
+            dialog.deleteLater()
 
     def _text3d_dialog(self, params=None):
         """The 3D Text dialog (text, font, bold, italic, height,
