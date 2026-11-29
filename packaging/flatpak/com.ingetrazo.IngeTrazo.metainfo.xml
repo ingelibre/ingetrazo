@@ -75,6 +75,13 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.4.2" date="2026-11-29">
+      <description>
+        <p>Everything in 0.6.4.1, plus a fix for .skp import: tag folders and
+        the opacity of tag colours arrive again with the .skp reader the
+        installers ship.</p>
+      </description>
+    </release>
     <release version="0.6.4.1" date="2026-11-29">
       <description>
         <p>Everything in 0.6.4, plus reliable BIM quantities: walls are measured
