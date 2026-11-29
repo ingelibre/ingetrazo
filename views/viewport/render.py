@@ -44,6 +44,7 @@ from views.viewport._support import (_PERF, _NO_BACK_TINT, _plog, GL_LINES,
                                      _axes_vertices, _axes_vertices_key,
                                      _box_edge_vertices,
                                      shown_guides, _guide_vertices,
+                                     _guide_cache_key,
                                      _baked_bytes, _NO_PAINT)
 
 #: The Viewport class, set by views/viewport/__init__.py once it exists: a
@@ -219,6 +220,9 @@ class RenderMixin:
             self._gl.glVertexAttrib4f(li[3], 0.0, 0.0, 0.0, 1.0)
         # Solid-colour by default; the textured-face pass flips this on.
         self._program.setUniformValue(self._loc_use_tex, 0)
+        # No cut until a model pass asks for one: whatever the last frame
+        # left set (a removed section box's six planes) cuts nothing now.
+        self._set_section_clip(False)
         self._program.setUniformValue(self._loc_stipple, 0)
         self._program.setUniformValue(self._loc_tex, 0)  # sampler → unit 0
         self._program.setUniformValue(self._loc_use_vcolor, 0)
@@ -264,6 +268,11 @@ class RenderMixin:
         # after the DEM terrain so the real capture wins where both exist.
         self._render_photo_mesh()
 
+        # Point clouds (laser scans, photogrammetric clouds): reference
+        # points to trace over, depth-tested against the model and cut by
+        # the section like it.
+        self._render_point_clouds(mvp)
+
         # Imported reference images (a scanned plan, a facade photo). Last of
         # the reference layers and before any model geometry: they are what
         # the user draws ON TOP of.
@@ -277,7 +286,9 @@ class RenderMixin:
             self._draw_image_planes()
         _fmark("ground")
 
-        # No grid — the infinite axes are the spatial reference.
+        # The infinite axes are the spatial reference; the drawing grid
+        # (#780, off by default) goes over the model's static passes, see
+        # _paint_static.
 
         # Persistent edges + faces
         self._sync_edges()
@@ -470,6 +481,13 @@ class RenderMixin:
             self._perf_stat = st
 
     def _paint_static(self, mvp, w, h, style, mode, _fmark, hover) -> None:
+        """The model's static passes, then the drawing grid over them (it
+        belongs to the kept frame, as the ground does)."""
+        self._paint_static_model(mvp, w, h, style, mode, _fmark, hover)
+        self._draw_grid(mvp, style)
+
+    def _paint_static_model(self, mvp, w, h, style, mode, _fmark,
+                            hover) -> None:
         """Composite far geometry, the display ground, then near geometry.
 
         Splitting at Z=0 keeps translucent faces on either side correctly
@@ -1172,15 +1190,8 @@ class RenderMixin:
             eye = self.camera.eye() if self.camera.perspective else None
             # The dashes only change with the camera, the guides or the
             # selection; a hover repaint reuses them and their upload (#816).
-            v3 = lambda v: (None if v is None
-                            else (v.x(), v.y(), v.z()))  # noqa: E731
-            key = (dist, v3(self.camera.target), v3(eye),
-                   tuple((id(g), v3(g.point), v3(getattr(g, "direction",
-                                                         None)),
-                          v3(getattr(g, "origin", None)))
-                         for g in on_screen),
-                   tuple(g in self.scene.selection
-                         for g in on_screen))
+            key = _guide_cache_key(on_screen, self.scene.selection, dist,
+                                   self.camera.target, eye)
             cached = getattr(self, "_guides_cache", None)
             if cached is not None and cached[0] == key:
                 g_spans = cached[1]
@@ -1261,7 +1272,8 @@ class RenderMixin:
         self._set_section_clip(False)
         self._draw_preview_faces()
         self._draw_groups_preview(mvp)
-        self._set_section_clip(True)
+        # The cut stays off: what the frame draws next (the cursor's cues,
+        # the rubber band, the axes) is not model geometry (#1552).
 
     def _frame_cache_key(self, mvp, w, h, style, mode):
         """What the model this frame draws depends on, when a pointer move
@@ -1285,7 +1297,8 @@ class RenderMixin:
                 or getattr(sc, "show_hidden_objects", False)
                 or getattr(sc, "show_hidden_geometry", False)
                 or self._base_map_showing() or self._terrain_showing()
-                or self._photo_showing()):
+                or self._photo_showing()
+                or self._point_clouds_showing()):
             return None
         # A face-me figure is drawn with the static passes, turned to the
         # camera: one riding a Move/Rotate drag would stay in the kept
@@ -1307,8 +1320,10 @@ class RenderMixin:
                 id(sc.edit_group), self._edit_rest_mode,
                 self.edit_rest_fade,
                 getattr(sc, "show_axes", True),
+                repr(getattr(sc, "grid", None)),
                 tuple((id(g), v3(g.point), v3(getattr(g, "direction", None)),
-                       v3(getattr(g, "origin", None)), g in sc.selection)
+                       v3(getattr(g, "origin", None)),
+                       getattr(g, "radius", None), g in sc.selection)
                       for g in (getattr(sc, "guides", None) or ())),
                 len(getattr(self, "_tex_cache", None) or ()),
                 id(getattr(self, "_frame_shadow", None)),
@@ -1459,6 +1474,11 @@ class RenderMixin:
         self._program.setUniformValue(self._loc_fog_eye, self.camera.eye())
         self._program.setUniformValue(self._loc_fog_forward,
                                       self.camera.forward())
+        # A 360° panorama's six faces must agree on how far a point is.
+        radial = getattr(self, "_loc_fog_radial", None)
+        if radial is not None:
+            self._program.setUniformValue(
+                radial, 1 if getattr(self, "_export_panorama", False) else 0)
         self._program.setUniformValue(self._loc_fog_color,
                                       QVector3D(*color))
         self._program.setUniformValue1f(self._loc_fog_start, float(start))
@@ -1668,6 +1688,58 @@ class RenderMixin:
         self._gl.glDepthMask(GL_TRUE)
         self._gl.glEnable(GL_DEPTH_TEST)
         _scene_blend(self._gl)
+
+    def _grid_showing(self) -> bool:
+        """The drawing grid (#780) is drawn: shown in the document, and the
+        view is the model's own — not an export, not a plan style, not over
+        a map, terrain or photo that already is the ground."""
+        from core.grid import grid_of
+        if not grid_of(self.scene)["visible"]:
+            return False
+        return (self._export_size is None and self.plano_style is None
+                and not self._base_map_showing()
+                and not self._terrain_showing() and not self._photo_showing())
+
+    def _draw_grid(self, mvp, style) -> None:
+        """The grid on the Z=0 plane, depth-tested against the model (what
+        stands in front of it hides it) without writing depth itself."""
+        if not self._grid_showing():
+            return
+        from core.grid import grid_of, line_color
+        inverse, valid = mvp.inverted()
+        if not valid:
+            return
+        program = self._frame_program("_grid_program", "style_ground.vert",
+                                      "grid.frag")
+        if program is None:
+            return
+        grid = grid_of(self.scene)
+        base = (style.ground_color if self._style_ground_visible(style)
+                else style.background)
+        program.bind()
+        program.setUniformValue("u_mvp", mvp)
+        program.setUniformValue("u_inverse_mvp", inverse)
+        program.setUniformValue("u_color", QVector3D(
+            *line_color(self.scene, base)))
+        program.setUniformValue1f("u_spacing", float(grid["spacing"]))
+        program.setUniformValue1f("u_major", float(grid["major"]))
+        program.setUniformValue1f("u_alpha", 1.0)
+        quad = array("f", [-1, -1, 0, 1, -1, 0, 1, 1, 0,
+                           -1, -1, 0, 1, 1, 0, -1, 1, 0])
+        self._ground_vbo.bind()
+        self._ground_vbo.allocate(quad.tobytes(), len(quad) * 4)
+        self._ground_vbo.release()
+        self._ground_vao.bind()
+        self._gl.glEnable(GL_DEPTH_TEST)
+        self._gl.glDepthMask(GL_FALSE)
+        self._gl.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+                                     1, GL_ONE_MINUS_SRC_ALPHA)
+        self._gl.glDrawArrays(GL_TRIANGLES, 0, 6)
+        _scene_blend(self._gl)
+        self._gl.glDepthMask(GL_TRUE)
+        self._ground_vao.release()
+        program.release()
+        self._program.bind()
 
     def _draw_style_ground(self, mvp, style) -> None:
         """Composite the optional Z=0 plane over geometry below ground.
@@ -2769,6 +2841,31 @@ class RenderMixin:
         self._sil_table = (key, table, rest)
         return table, rest
 
+    def _can_share_outline_prototype(self):
+        if self.scene.edit_group is not None or getattr(self, "_verts_preview", None):
+            return False
+        from views.viewport import Viewport, _OUTLINE_FRAME_METHODS
+        if type(self) is not Viewport:
+            return False
+        methods = (self._placement_frame, self._proto_base_chunk, self._group_chunk)
+        return all(getattr(bound, "__func__", None) is stock
+                   for bound, stock in zip(methods, _OUTLINE_FRAME_METHODS))
+
+    def _outline_prototype(self, group, bases):
+        """Resolve a current bake once per appearance in this table entry."""
+        owner = group.owner if type(group) is Group else None
+        if type(group) is not Group or (owner is not None and type(owner) is not Group):
+            return None
+        layer = group.layer or (owner.layer if owner is not None else None)
+        if layer is not None and type(layer) is not str:
+            return None
+        paint = group.material or (owner.material if owner is not None else None)
+        key = (id(group.mesh), _material_sig(paint), layer)
+        base = bases.get(key)
+        if base is None and len(bases) < 256:
+            base = bases[key] = self._proto_base_chunk(group.mesh, _paint_of(self, group))
+        return base
+
     def _sil_table_moved(self, table, rest) -> bool:
         """Bring the rows of the silhouette table whose placement's matrix
         changed up to date, in place; ``False`` (nothing touched that
@@ -2777,25 +2874,42 @@ class RenderMixin:
         for g in rest:
             if getattr(g, "xform", None) is not None:
                 return False      # a singular matrix may not be one now
+        share_prototype = False
         todo = []
         for t in table:
+            groups = t["groups"]
+            bases = {} if share_prototype and len(groups) > 1 else None
             xf = t["xf"]
-            for j, g in enumerate(t["groups"]):
+            for j, g in enumerate(groups):
                 d = tuple(g.xform.data())
                 if d != xf[j]:
-                    box, inv = self._placement_frame(g)
+                    if len(todo) == 64:
+                        share_prototype = self._can_share_outline_prototype()
+                        if share_prototype and len(groups) > 1:
+                            bases = {}
+                    base = (self._outline_prototype(g, bases)
+                            if bases is not None and type(g.xform) is QMatrix4x4 else None)
+                    box, inv = (self._placement_frame(g, base, d)
+                                if base is not None else self._placement_frame(g))
                     if inv is None:
                         return False
                     todo.append((t, j, d, box, inv))
         inf = float("inf")
-        for t, j, d, box, inv in todo:
-            t["fwd"][j] = np.array(d, np.float64).reshape(4, 4, order="F")[:3]
-            t["inv"][j] = (np.array(inv.data(), np.float64)
-                           .reshape(4, 4, order="F")[:3])
-            t["lo"][j] = box[0] if box else (-inf, -inf, -inf)
-            t["hi"][j] = box[1] if box else (inf, inf, inf)
-            t["xf"][j] = d
-            t["rev"] += 1
+        # Qt reports column-major matrices. Preserve the table's three rows
+        # while converting a bounded group of matrices at a time.
+        for offset in range(0, len(todo), 1024):
+            rows = todo[offset:offset + 1024]
+            fwd = np.asarray([row[2] for row in rows], np.float64)
+            inv = np.asarray([row[4].data() for row in rows], np.float64)
+            fwd = fwd.reshape(-1, 4, 4).swapaxes(1, 2)[:, :3]
+            inv = inv.reshape(-1, 4, 4).swapaxes(1, 2)[:, :3]
+            for (t, j, d, box, _), forward, inverse in zip(rows, fwd, inv):
+                t["fwd"][j] = forward
+                t["inv"][j] = inverse
+                t["lo"][j] = box[0] if box else (-inf, -inf, -inf)
+                t["hi"][j] = box[1] if box else (inf, inf, inf)
+                t["xf"][j] = d
+                t["rev"] += 1
         return True
 
     def _instanced_silhouettes(self, groups, eye, planes, skip=()):

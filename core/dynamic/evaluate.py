@@ -10,6 +10,8 @@ result is converted back (a formula «4» in a CENTIMETERS component is 4 cm).
 """
 from __future__ import annotations
 
+import math
+
 from . import formula as F
 from .model import INCH, Part
 
@@ -21,14 +23,17 @@ class EvalError(Exception):
 
 
 def _num(v):
+    """``v`` as a float when it reads as a finite number; else a value that
+    is not a float (what it was, or its text for a nan or an inf)."""
     if isinstance(v, bool):
         return 1.0 if v else 0.0
-    if isinstance(v, (int, float)):
-        return float(v)
     try:
-        return float(str(v).strip())
-    except (TypeError, ValueError):
+        n = float(v) if isinstance(v, (int, float)) else float(str(v).strip())
+    except (TypeError, ValueError, OverflowError):
         return v
+    if math.isfinite(n):
+        return n
+    return str(v)
 
 
 class Evaluator:
@@ -144,6 +149,10 @@ class Evaluator:
             v = self.fallback(part, attr)
         except EvalError as exc:
             self.errors.append((part, attr, text, str(exc)))
+            v = self.fallback(part, attr)
+        except Exception as exc:  # noqa: BLE001 - attributes of any type
+            self.errors.append((part, attr, text,
+                                f"{type(exc).__name__}: {exc}"))
             v = self.fallback(part, attr)
         finally:
             self.active.discard(key)

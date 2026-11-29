@@ -53,6 +53,9 @@ reports and the work they carried); they also come first in Help ▸ About.
     lock (#1208, #1220).
     For 0.6.2: Align View (#1374), analytic guide circles (#1031) and the
     planar tools' lock near the horizon (#1171).
+    For 0.6.4: Entity Info edits radii, face and container materials and the
+    Soft, Hidden and Locked flags (#1521), and the report of the corner lost
+    when an offset ring is cut twice (#1723).
 
 ★ Rafael García Rodríguez — "Rafael 3D" (youtube.com/@Rafa3D)
     Draftsman and 3D modelling reviewer.
@@ -145,6 +148,16 @@ dafrobozao <dafrobozao.93@gmail.com>  (github.com/dafrobozao)
     (#1143), Push/Pull on several faces (#1298), the Face Centre snap (#736),
     the 3D text font preview (#1309), centimetres at start and Ctrl+, (#1284,
     #1285).
+    For 0.6.4: components dragged into the view (#1580), dynamic components
+    (#1617), live arrays (#1616), point clouds (#1588), Lasso Select (#1579),
+    the drawing grid (#1573), the 360° image export (#1564) and the panorama
+    backdrop (#1568), USD export (#1614), the model report (#1615), Soften
+    Edges by angle (#1562), Weld Edges (#1605), model variables in
+    calculations (#1558), a typed 0 in Scale (#1557), Flip Edge and Add Detail
+    for terrains (#1581), line types of your own (#1604), the definition name
+    (#1593), Styles as a sidebar tab (#1652), sharper icons (#1591), soft
+    shadows in the Shadows dropdown (#1594), and fixes to section boxes,
+    section cuts and the side tray (#1596, #1634, #1560).
 
 José Castro Basso — FADU–UDELAR, Montevideo  (github.com/castrobasso)
     Architect and teacher of architectural representation. Two-point
@@ -277,6 +290,12 @@ ChangWoo Lee <ultracat.lcw@gmail.com>  (github.com/ultracat)
     down a curved edge (#1346), a line that splits a 1 mm face (#1369), the
     project tabs' height on Mac (#1351), the extension manager's labels
     (#1352) and tests that pass on macOS (#1350, #1353).
+    For 0.6.4: the review of the Korean translation (#1672), .skp hidden
+    objects arriving hidden (#1619), Finder and Quick Look thumbnails (#1649),
+    the trackpad pinch toward the pointer (#1618), dimensions picked by their
+    value text (#1640), the sheet strip on macOS (#1622), a faster Browser
+    build (#1712), the extension manager's single catalog load (#1709) and
+    tests that pass on macOS and in CI (#1636, #1637, #1710, #1711).
 
 nonasige-ui  (github.com/nonasige-ui)
     Japanese translation of the interface.
@@ -332,6 +351,10 @@ APBureauEtude  (github.com/APBureauEtude)
     For 0.6.0: the active layer's pencil in the accent colour (#1018) and
     a clearer view of where you are when editing a group (#947).
     For 0.6.2: snapping to locked groups and components (#1250).
+    For 0.6.4: .skp tag folders, tag colours and colour opacity kept on import
+    (#1660, #1666), high-resolution images shown (#1679), image-only groups
+    edited and resized with the tape (#1677) and the ground reaching the
+    horizon (#1681).
 
 SebWell  (github.com/SebWell)
     The macOS package no longer bundles the Linux dwg2dxf (#515).
@@ -357,6 +380,8 @@ tomlai-git  (github.com/tomlai-git)
     Reports on installation, the extension manager, keyboard shortcuts and
     faceted curved surfaces.
     For 0.6.3.3: the report of Push/Pull deleting drawn lines (#1213).
+    For 0.6.4: the report of the preview of a Push/Pull of several faces
+    (#1571).
 
 arthurarquitetoamb  (github.com/arthurarquitetoamb)
     Feature requests from modelling practice: 3D text, copies along
@@ -378,6 +403,12 @@ tony1233200  (github.com/tony1233200)
     inside groups (#1288), autosave and APPDATA on Windows (#1286), a close
     during the startup open (#1289), the Qt colour picker translated (#1290)
     and the BIM volume of a set of faces (#1264).
+    For 0.6.4: a multi-face push previews its real result (#1655), pushed
+    geometry on the active layer (#1686), a new group's own origin (#1696), a
+    nested group entered directly keeps its place (#1654), snapping to groups
+    on locked layers (#1516), the tape's Ctrl mode (#1688), the depth cue
+    ignoring offscreen edges (#1670), translated IFC class names in the BIM
+    panel (#1601) and a deferred mesh keeping its faces (#1551).
 
 Bogdan Demchenko  (github.com/hamzah1985)
     Extension toolbars back where they were saved after the asynchronous
@@ -417,6 +448,10 @@ BastelBaus  (github.com/BastelBaus)
     PDF from the command line (#1055).
     For 0.6.3.3: a section plane switched off stops clipping the model
     (#1575), and the report of BIM tags that stopped the save (#1527).
+    For 0.6.4: IFC element status (#1706), undo of what a script changed in
+    sheets, scenes and layers (#1543), the MCP server's UTF-8 stdio (#1542),
+    its English handshake and --no_mcp_python (#1683), INGETRAZO_AI_TIMEOUT
+    (#1586) and sheet frames showing the layers of their own scene (#1520).
 
 David  (github.com/Booshdag-io)
     The choice of tool cursor in Preferences: the tool's icon, the classic
@@ -436,6 +471,8 @@ xcd-droid  (github.com/xcd-droid)
 Oleksandr Bolotov (https://github.com/bolotov)
     Ukrainian translation of the interface.
     For 0.6.2: missing Ukrainian strings and fixes (#1295).
+    For 0.6.4: confirming on macOS the preview of a Push/Pull of several faces
+    (#1571).
 
 Amer Alhlhli (https://github.com/Alhlhli)
     Arabic translation of the interface.
@@ -470,6 +507,8 @@ Dugan Caswell  (github.com/consumr)
 
 David Mavrov  (github.com/davidsmavrov-debug)
     The Bulgarian translation (#1185).
+    For 0.6.4: the Greek, Macedonian, Romanian, Serbian and Basque
+    translations (#1526, #1534).
 
 KuoYaMu  (github.com/KuoYaMu)
     The Traditional Chinese translation (#1099).
@@ -500,6 +539,8 @@ Later contributors may add their names below.
 İbrahim Halim Gökbulut  (github.com/h-skycloud)
     Turkish localization, Türkiye BIM display terminology, and reversible
     CAD/BIM/modeling workspace profiles with a getting-started guide.
+    For 0.6.4: large legacy .igz files open without hashing the whole file
+    (#1566).
 
 Luciano Ribeiro  (github.com/calieno)
     Brazil.
@@ -548,10 +589,14 @@ sneffetsd  (github.com/sneffetsd)
 Urkoh00  (github.com/Urkoh00)
     For 0.6.3: IFC export writes the project north, the site location and
     the owning application (#1498).
+    For 0.6.4: IFC export writes one building storey per storey the tags name
+    (#1585).
 
 Steven South  (github.com/Starrigger)
     For 0.6.3.3: the cases of a line drawn across a face that closed its
     openings (#1407, #1613).
+    For 0.6.4: the case of closed shapes drawn on a face filling its openings
+    (#1702).
 
 Gustavo Grassi  (github.com/gusgrassi)
     For 0.6.3.3: the report of styled edges seen through faces (#1569).
@@ -565,3 +610,25 @@ ahladik  (github.com/ahladik)
 jorce-arg  (github.com/jorce-arg)
     For 0.6.3.3: confirming Push/Pull deleting lines on Windows and Linux
     (#1213).
+
+刘学森  (github.com/LeoSasion)
+    For 0.6.4: faster .igz saving, box selection among many instances,
+    silhouettes, hidden lines, wheel zoom and Move (#1620, #1621,
+    #1625–#1633).
+
+Gian Martinez  (github.com/gianmartinez22-pixel)
+    For 0.6.4: edge layers kept across imports and groups (#1589).
+
+anarchitektur  (github.com/anarchitektur)
+    For 0.6.4: the report of sheet frames showing the wrong layers (#1592).
+
+pkosinski1984-collab  (github.com/pkosinski1984-collab)
+    For 0.6.4: the report of section cuts not clipping styled edges (#1602).
+
+Mark Kennedy  (github.com/mrmonkington)
+    For 0.6.4: the report of Push/Pull putting new geometry on Layer 0, not
+    on the active layer (#1675).
+
+Spirou4D  (github.com/Spirou4D)
+    For 0.6.4: the report of groups and components that could not be rotated
+    (#1725).

@@ -10,13 +10,33 @@ from __future__ import annotations
 
 import numpy as np
 
-from core.layers import DEFAULT_LAYER, LINETYPES
+from core.layers import DEFAULT_LAYER, linetype_pattern
 from core.profile_edges import edge_normal_sign, plan_normal_signs
 
 # Per vertex: position, material RGB, normals of two adjacent faces,
 # soft flag, boundary flag, dash count, and up to eight dash lengths.
 EDGE_FLOATS = 23
 AXIS_COLORS = ((0.85, 0.20, 0.20), (0.20, 0.65, 0.25), (0.20, 0.35, 0.90))
+
+
+#: The dash lengths one edge carries to the shader.
+MAX_DASHES = 8
+#: A dot (a dash of 0 mm) as the shader draws it, like the built-in dotted
+#: line's.
+_DOT_MM = 0.5
+
+
+def edge_dashes(linetype, scene) -> tuple:
+    """Line type ``linetype`` as the edges carry it: dash, gap… in paper
+    mm, the document's own line types too (a duplicate of a dashed line
+    drew continuous: only the built-in ones were looked up), a dot given a
+    length that shows and the pattern cut to whole dash-gap pairs that fit
+    (:data:`MAX_DASHES`)."""
+    pattern = [float(v) for v in linetype_pattern(linetype, scene)]
+    pattern = pattern[:MAX_DASHES - MAX_DASHES % 2]
+    pattern = pattern[:len(pattern) - len(pattern) % 2]
+    return tuple(_DOT_MM if i % 2 == 0 and v <= 0.0 else v
+                 for i, v in enumerate(pattern))
 
 
 def needs_edge_renderer(style, scene) -> bool:
@@ -195,7 +215,7 @@ def edge_vertices(mesh, scene, paint=None, inherited_layer=None, average=None) -
         layer = layer_map.get(name)
         if layer is not None:
             keep[i] &= layer.visible
-            pattern = LINETYPES.get(layer.linetype, ())
+            pattern = edge_dashes(layer.linetype, scene)
             data[i, :, 14] = len(pattern)
             # The layer stores millimeters on paper. Four screen pixels per
             # millimeter keeps its pattern legible at every model zoom.

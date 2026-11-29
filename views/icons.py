@@ -113,6 +113,8 @@ def mark_pixmap(width: int = 18, height: int | None = None) -> QPixmap:
 
 
 _PX = 48          # render size (QIcon scales down; big = crisp on HiDPI)
+#: Largest icon a bar can show, in logical px (TOOLBAR_ICON_SIZES).
+_LARGEST_ICON = 40
 #: Margin of the toolbar and menu icons, in render pixels: each drawing is
 #: written by hand in about the middle two thirds of the canvas, and
 #: :func:`tool_icon` scales it up and centres it until its ink stops this
@@ -154,11 +156,15 @@ def _text_ink() -> QColor:
     return QColor(40, 44, 52)
 
 
-def _canvas():
-    pm = QPixmap(_PX, _PX)
+def _canvas(res: int = 1):
+    """A blank icon canvas of _PX × ``res`` pixels, its painter scaled so
+    the drawings keep writing in the 48-space."""
+    pm = QPixmap(_PX * res, _PX * res)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing, True)
+    if res != 1:
+        p.scale(res, res)
     ink = _ink()
     pen = _Pen(ink, 3.0)
     pen.setJoinStyle(Qt.RoundJoin)
@@ -198,6 +204,37 @@ def _select(p, ink):
     path.closeSubpath()
     p.setBrush(QBrush(ink))
     p.drawPath(path)
+
+
+def _lasso(p, ink):
+    # Lasso: an uneven loop drawn round what to take, dashed like the
+    # outline on the screen, and a small arrow at the corner where the
+    # drag began (the accent dot) — selecting, by drawing.
+    path = QPainterPath()
+    path.moveTo(15, 27)
+    path.cubicTo(9, 19, 15, 9, 26, 9)
+    path.cubicTo(37, 9, 42, 16, 39, 23)
+    path.cubicTo(37, 29, 31, 28, 27, 31)
+    path.cubicTo(23, 34, 18, 31, 15, 27)
+    pen = QPen(p.pen())
+    pen.setStyle(Qt.DashLine)
+    p.save()
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(path)
+    p.restore()
+    arrow = QPainterPath()
+    arrow.moveTo(15, 27)
+    arrow.lineTo(15, 41)
+    arrow.lineTo(19, 37)
+    arrow.lineTo(22, 43)
+    arrow.lineTo(24.5, 42)
+    arrow.lineTo(21.5, 36)
+    arrow.lineTo(26, 36)
+    arrow.closeSubpath()
+    p.setBrush(QBrush(ink))
+    p.drawPath(arrow)
+    _dot(p, 15, 27)
 
 
 def _line(p, ink):
@@ -512,6 +549,57 @@ def _section_box_cut(p, ink):
     p.restore()
 
 
+def _section_box_frame(p, ink):
+    # The box's frame as a switch: the frame itself solid, in the ink (it
+    # follows the icon line colour), with the grip of its front face as the
+    # one accent dot — apart from the Section Box tool, all in the accent.
+    pen = _Pen(ink, 2.6)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.save()
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    front = QRectF(8, 18, 22, 22)
+    back = front.translated(10, -10)
+    p.drawLine(back.topLeft(), back.topRight())
+    p.drawLine(back.topRight(), back.bottomRight())
+    p.drawLine(back.bottomRight(), front.bottomRight())
+    for x, y in ((8, 18), (30, 18)):
+        p.drawLine(QPointF(x, y), QPointF(x + 10, y - 10))
+    p.drawRect(front)
+    p.restore()
+    p.save()
+    p.setPen(_Pen(QColor(255, 255, 255), 1.4))
+    p.setBrush(_accent())
+    p.drawEllipse(QPointF(19, 29), 3.6, 3.6)
+    p.restore()
+
+
+def _section_boxes_all(p, ink):
+    # Every box at a glance: two in grey behind, the one that cuts in the
+    # accent in front.
+    def _box(x, y, s, pen):
+        p.save()
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        front = QRectF(x, y, s, s)
+        d = s * 0.4
+        p.drawRect(front)
+        p.drawLine(QPointF(x, y), QPointF(x + d, y - d))
+        p.drawLine(QPointF(x + s, y), QPointF(x + s + d, y - d))
+        p.drawLine(QPointF(x + s, y + s), QPointF(x + s + d, y + s - d))
+        p.drawLine(QPointF(x + d, y - d), QPointF(x + s + d, y - d))
+        p.drawLine(QPointF(x + s + d, y - d), QPointF(x + s + d, y + s - d))
+        p.restore()
+
+    grey = _Pen(QColor(ink.red(), ink.green(), ink.blue(), 170), 2.2,
+                Qt.DashLine)
+    _box(21, 11, 17, grey)
+    accent = _Pen(_accent(), 2.6)
+    accent.setJoinStyle(Qt.RoundJoin)
+    _box(6, 23, 17, accent)
+
+
 def _section_planes(p, ink):
     quad = QPolygonF(_SECTION_FRAME)
     dash = _Pen(QColor(ink.red(), ink.green(), ink.blue(), 110), 1.8,
@@ -634,8 +722,11 @@ def _bridge(p, ink):
 
 def _make_faces(p, ink):
     """Make Faces: the edges of a loop, their corners in the accent, and
-    the face they close filled in between; a + for the new face."""
-    pts = [QPointF(4, 28), QPointF(22, 15), QPointF(40, 28), QPointF(22, 41)]
+    the face they close filled in between; a small + for the new face.
+    The loop fills the box and the + sits in its free corner, so the
+    face reads as large as the shapes of its neighbours (a flat rhombus
+    with the + out in the corner came out the smallest of its bar)."""
+    pts = [QPointF(4, 21), QPointF(26, 10), QPointF(37, 32), QPointF(15, 43)]
     acc = _accent()
     p.save()
     p.setPen(Qt.NoPen)
@@ -654,17 +745,19 @@ def _make_faces(p, ink):
     plus = QPen(ink, 3.0)
     plus.setCapStyle(Qt.RoundCap)
     p.setPen(plus)
-    p.drawLine(QPointF(34, 9), QPointF(44, 9))
-    p.drawLine(QPointF(39, 4), QPointF(39, 14))
+    p.drawLine(QPointF(37, 8), QPointF(45, 8))
+    p.drawLine(QPointF(41, 4), QPointF(41, 12))
     p.restore()
 
 
 def _make_faces_extrude(p, ink):
     """Make Faces and Extrude: Make Faces' loop with its corners in the
     accent, at the bottom, and the solid it rises into: the same outline
-    lifted, joined by its upright edges, and an arrow going up."""
-    lift = 16.0
-    base = [QPointF(4, 36), QPointF(18, 28), QPointF(32, 36), QPointF(18, 44)]
+    lifted, joined by its upright edges, and an arrow going up out of
+    its lid. The block takes the whole box (it was a small cube beside
+    a tall arrow, the smallest of its bar)."""
+    lift = 18.0
+    base = [QPointF(4, 35), QPointF(22, 27), QPointF(40, 35), QPointF(22, 43)]
     top = [QPointF(q.x(), q.y() - lift) for q in base]
     acc = _accent()
     p.save()
@@ -689,9 +782,9 @@ def _make_faces_extrude(p, ink):
     arrow.setCapStyle(Qt.RoundCap)
     arrow.setJoinStyle(Qt.RoundJoin)
     p.setPen(arrow)
-    p.drawLine(QPointF(40, 22), QPointF(40, 5))
-    p.drawPolyline(QPolygonF([QPointF(35, 10), QPointF(40, 5),
-                              QPointF(45, 10)]))
+    p.drawLine(QPointF(22, 17), QPointF(22, 3))
+    p.drawPolyline(QPolygonF([QPointF(17, 8), QPointF(22, 3),
+                              QPointF(27, 8)]))
     p.restore()
 
 
@@ -1174,6 +1267,35 @@ def _four_views(p, ink):
     p.restore()
 
 
+def _grid(p, ink):
+    """The status bar's grid switch (#780): three lines each way on the
+    ground, seen from above, with no frame around them (the four views are
+    panes), and the crossing a point snaps to as the accent dot."""
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    p.setPen(_rpen(ink, 2.4))
+    for v in (12.0, 24.0, 36.0):
+        p.drawLine(QPointF(6, v), QPointF(42, v))
+        p.drawLine(QPointF(v, 6), QPointF(v, 42))
+    p.restore()
+    _dot(p, 24, 24, 4.6)
+
+
+def _inferences(p, ink):
+    """The status bar's inferences switch (#780): an edge with the two
+    markers the cursor meets on it -- the endpoint's square, in the
+    accent, and the midpoint's diamond."""
+    p.drawLine(QPointF(9, 39), QPointF(36, 12))
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    p.setPen(_rpen(_accent(), 3.0))
+    p.drawRect(QRectF(31, 7, 10, 10))
+    p.setPen(_rpen(ink, 2.6))
+    p.drawPolygon(QPolygonF([QPointF(22.5, 18.5), QPointF(29, 25.5),
+                             QPointF(22.5, 32.5), QPointF(16, 25.5)]))
+    p.restore()
+
+
 def _close(p, ink):
     # The cross of a project tab's close button: round, centred, filling
     # most of its square (a small one read as a speck at tab size).
@@ -1402,7 +1524,9 @@ def _proj_perspective(p, ink):
 
 
 def _proj_two_point(p, ink):
-    # the horizon and its two vanishing points
+    # the horizon and its two vanishing points, close to the box: a box
+    # as tall as the other two projections' and a short horizon, or the
+    # long line set the icon's size and the box came out the smallest.
     p.save()
     p.setPen(_rpen(ink, 1.6))
     p.drawLine(QPointF(3, 24), QPointF(45, 24))
@@ -1410,9 +1534,9 @@ def _proj_two_point(p, ink):
     _dot(p, 3.5, 24, r=2.6)
     _dot(p, 44.5, 24, r=2.6)
     _box(p, ink,
-         (QPointF(13, 18), QPointF(13, 30.5)),
-         (QPointF(24, 11), QPointF(24, 38)),
-         (QPointF(35, 18), QPointF(35, 30.5)))
+         (QPointF(9, 16), QPointF(9, 32)),
+         (QPointF(24, 7), QPointF(24, 41)),
+         (QPointF(39, 16), QPointF(39, 32)))
 
 
 def _text(p, ink):
@@ -1557,6 +1681,43 @@ def _terrain_drape(p, ink):
     p.drawPath(path)
     _dot(p, 10, 33, 2.9)
     _dot(p, 38, 29, 2.9)
+
+
+def _terrain_flip(p, ink):
+    """Draw ▸ Terrain ▸ Flip Edge, seen from above: two triangles making a
+    quad, the diagonal they shared dashed and the one they take instead
+    in the accent colour, its ends as accent dots."""
+    quad = [(24, 7), (41, 24), (24, 41), (7, 24)]
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in quad]))
+    _guide(p, ink, quad[0], quad[2])
+    p.save()
+    pen = QPen(p.pen())
+    pen.setColor(_accent())
+    p.setPen(pen)
+    p.drawLine(QPointF(*quad[3]), QPointF(*quad[1]))
+    p.restore()
+    _dot(p, *quad[3], 2.9)
+    _dot(p, *quad[1], 2.9)
+
+
+def _terrain_detail(p, ink):
+    """Draw ▸ Terrain ▸ Add Detail, seen from above: a ground triangle
+    split in four — the middle one, joining the midpoints of its sides,
+    in the accent colour, the midpoints as accent dots."""
+    a, b, c = (6.0, 39.0), (42.0, 39.0), (24.0, 8.0)
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(*a), QPointF(*b), QPointF(*c)]))
+    mids = [((u[0] + w[0]) / 2, (u[1] + w[1]) / 2)
+            for u, w in ((a, b), (b, c), (c, a))]
+    p.save()
+    pen = QPen(p.pen())
+    pen.setColor(_accent())
+    p.setPen(pen)
+    p.drawPolygon(QPolygonF([QPointF(*m) for m in mids]))
+    p.restore()
+    for m in mids:
+        _dot(p, *m, 2.9)
 
 
 def _terrain_contours(p, ink):
@@ -2707,6 +2868,19 @@ def _first_person(p, ink):
 # A tray tab shows only its icon (the name is its tooltip and heads the
 # panel): one plain picture per panel, in the tools' ink and accent.
 
+def _panel_variables(p, ink):
+    # A named measurement: an «x» over a dimension line, whose two ends
+    # are the accent dots — the name stands for that length.
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(18, 10), QPointF(30, 24))
+    p.drawLine(QPointF(30, 10), QPointF(18, 24))
+    p.drawLine(QPointF(9, 34), QPointF(39, 34))
+    p.drawLine(QPointF(9, 29), QPointF(9, 39))
+    p.drawLine(QPointF(39, 29), QPointF(39, 39))
+    _dot(p, 9, 34, 3.4)
+    _dot(p, 39, 34, 3.4)
+
+
 def _panel_properties(p, ink):
     # A sheet of settings: three sliders, their knobs in the accent.
     p.setBrush(Qt.NoBrush)
@@ -2992,7 +3166,7 @@ _DRAW = {
     **{key: (lambda p, ink, mode=mode: _edge_endpoint(p, ink, mode))
        for mode, key in enumerate(("endpoint_default", "endpoint_round", "endpoint_square", "endpoint_triangle"))},
     **_SOLID_ICONS,
-    "select": _select, "line": _line, "freehand": _freehand,
+    "select": _select, "lasso": _lasso, "line": _line, "freehand": _freehand,
     "side_collapse": _side_collapse, "plus": _plus,
     "overflow_h": _overflow_h, "overflow_v": _overflow_v,
     "side_expand": _side_expand,
@@ -3033,11 +3207,15 @@ _DRAW = {
     "guide_point": _guide_point,
     "section": _section, "section_box": _section_box,
     "section_box_cut": _section_box_cut,
+    "section_box_frame": _section_box_frame,
+    "section_boxes_all": _section_boxes_all,
     "terrain_grid": _terrain_grid, "terrain_deform": _terrain_deform,
     "terrain_stamp": _terrain_stamp, "terrain_drape": _terrain_drape,
     "terrain_contours": _terrain_contours, "terrain_points": _terrain_points,
     "terrain_height": _terrain_height,
+    "terrain_detail": _terrain_detail, "terrain_flip": _terrain_flip,
     "styles": _styles_icon, "fog": _fog_icon, "shadows": _shadows_icon,
+    "panel_variables": _panel_variables,
     "panel_properties": _panel_properties, "panel_bim": _panel_bim,
     "panel_terrain": _panel_terrain, "panel_browser": _panel_browser,
     "panel_ai": _panel_ai, "panel_render": _panel_render,
@@ -3067,6 +3245,7 @@ _DRAW = {
     "photo_lines": _photo_lines, "photo_reset": _photo_reset,
     "look_around": _look_around, "first_person": _first_person,
     "four_views": _four_views, "close": _close,
+    "grid": _grid, "inferences": _inferences,
     "zoom_extents": _zoom_extents, "zoom_selection": _zoom_selection,
     "view_iso": _view_iso,
     "proj_parallel": _proj_parallel, "proj_perspective": _proj_perspective,
@@ -3104,12 +3283,14 @@ _fit_cache: dict = {}
 _factor_cache: dict = {}
 
 
-def _render(draw, weight: float, fit=None) -> QPixmap:
+def _render(draw, weight: float, fit=None, res: int = 1) -> QPixmap:
     """One drawing on a fresh canvas; ``fit`` = (scale, dx, dy) to apply
-    first, with the lines thinned by the scale so they keep their weight."""
+    first, with the lines thinned by the scale so they keep their weight.
+    ``res`` multiplies the canvas (see _RESOLUTIONS): the same drawing,
+    more pixels."""
     scale = fit[0] if fit else 1.0
     with _weighted(weight / scale):
-        pm, p, ink = _canvas()
+        pm, p, ink = _canvas(res)
         if fit:
             p.translate(fit[1], fit[2])
             p.scale(scale, scale)
@@ -3194,7 +3375,27 @@ def tool_icon(key: str) -> QIcon:
         return QIcon()
     weight = 1.0 if key in FULL_WEIGHT else ICON_STROKE
     fit = None if key in FULL_WEIGHT else _fit_for(key, draw, weight)
-    return QIcon(_render(draw, weight, fit))
+    icon = QIcon()
+    for res in icon_resolutions():
+        icon.addPixmap(_render(draw, weight, fit, res))
+    return icon
+
+
+def icon_resolutions() -> tuple[int, ...]:
+    """The canvas multiples a tool icon is drawn at: 48 px always, and
+    96 / 144 / 192 px when a connected screen's scale would stretch the
+    48 px drawing — a 40 px icon on a 4K screen at 300 % wants 120
+    device pixels, and stretched to it the 48 px one came out blurred.
+    QIcon picks the smallest that covers the size asked and scales it
+    down; a plain screen pays for one drawing only, as before."""
+    dpr = 1.0
+    app = QApplication.instance()
+    if app is not None:
+        from PySide6.QtGui import QGuiApplication
+        dpr = max([s.devicePixelRatio() for s in QGuiApplication.screens()]
+                  or [1.0])
+    need = min(4, max(1, math.ceil(_LARGEST_ICON * dpr / _PX - 1e-6)))
+    return tuple(range(1, need + 1))
 
 
 def letter_icon(name: str) -> QIcon:
@@ -3265,6 +3466,8 @@ _CURSOR_HOTSPOTS = {
     "terrain_contours": (22, 24),    # a point on a contour level
     "terrain_points": (19, 16),      # a survey point
     "terrain_height": (24, 14),      # the clicked line
+    "terrain_detail": (24, 28.7),    # inside the middle triangle
+    "terrain_flip": (24, 24),        # where the two diagonals cross
     "orbit": (24, 24),              # camera navigation (wheel-drag / modes)
     "pan": (24, 24),
     "zoom": (21, 21),               # the magnifier's lens centre
@@ -3366,7 +3569,7 @@ def tool_cursor(key: str | None, plus: bool = False) -> QCursor | None:
     means this measurement will leave a guide, no plus means it only
     measures. Without it the mode is invisible and you find out after the
     click (issue #29, @pacaeiro)."""
-    if not key or key == "select":
+    if not key or key in ("select", "lasso"):
         return None
     from core import general_settings as _gs
     style = str(_gs.value("cursor_style", "tool")).lower()

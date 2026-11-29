@@ -75,6 +75,28 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.4.1" date="2026-11-29">
+      <description>
+        <p>Everything in 0.6.4, plus reliable BIM quantities: walls are measured
+        on one side or along their axis, slabs whole however lines divide them,
+        beams, railings and piles along their own axis, and a shape with no
+        reliable measure shows none instead of a wrong number. These are the
+        quantities IngePresupuestos reads.</p>
+      </description>
+    </release>
+    <release version="0.6.4" date="2026-11-29">
+      <description>
+        <p>A faster engine: the heaviest operations of the topology engine move
+        to Rust with the same result as the Python engine, so drawing and
+        Push/Pull in large models are several times faster. New: components
+        dragged into the view, dynamic components, live arrays, point clouds
+        (LAS, PLY, XYZ), lasso selection, a drawing grid, 360° image export and
+        360° panorama backdrops, USD export, a model report, IFC storeys and
+        element status, and Basque, Greek, Macedonian, Romanian and Serbian.
+        Engine fixes for offset rings, closed shapes on faces with openings,
+        polygon prisms and Ctrl copies that land on a wall.</p>
+      </description>
+    </release>
     <release version="0.6.3.3" date="2026-11-26">
       <description>
         <p>Fixes: a line drawn across a face no longer closes its openings;

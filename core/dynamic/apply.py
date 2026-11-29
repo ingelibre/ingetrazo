@@ -20,7 +20,7 @@ import re
 
 from .evaluate import _num
 from .model import Part, part_aliases, part_name
-from .redraw import LEN, decompose, live_value, redraw
+from .redraw import LEN, POS, decompose, live_value, redraw
 
 KEY = "skp_dc_import"
 M_PER_IN = 0.0254
@@ -52,9 +52,8 @@ def _q_from_rows(m):
 # ---- the part tree -----------------------------------------------------------
 
 def _merged(group) -> dict:
-    data = (group.ext or {}).get(KEY) or {}
-    attrs = dict(data.get("definition_attributes") or {})
-    attrs.update(data.get("instance_attributes") or {})
+    from .author import merged
+    attrs = merged(group)
     attrs["__hidden__"] = bool(getattr(group, "hidden", False))
     return attrs
 
@@ -78,7 +77,8 @@ def _bounds(group, visible_only: bool, start=None):
         for c in g.children or ():
             if visible_only and getattr(c, "hidden", False):
                 continue
-            cm = c.xform if m is None else m * c.xform
+            # A classic child has no matrix: its mesh is in this frame.
+            cm = m if c.xform is None else c.xform if m is None else m * c.xform
             walk(c, cm)
 
     walk(group, start)
@@ -94,14 +94,14 @@ _IDENTITY = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
 def part_tree(group, parent: Part | None = None, edits: dict | None = None) -> Part:
     """The evaluator's view of ``group``'s tree. ``edits`` ({id(group): key
     changes}, see :mod:`.author`) are applied to the attributes read."""
-    from .author import DELETE
+    from .author import DELETE, dynamic_data
     attrs = _merged(group)
     for k, v in ((edits or {}).get(id(group)) or {}).items():
         if v is DELETE:
             attrs.pop(k, None)
         else:
             attrs[k] = v
-    data = (group.ext or {}).get(KEY) or {}
+    data = dynamic_data(group)
     part = Part(part_name(attrs, group.name), attrs, parent, [], group)
     part.aliases = part_aliases(part.name, group.name)
     # A classic group (no matrix: its mesh in its parent's frame) reads as
@@ -109,14 +109,16 @@ def part_tree(group, parent: Part | None = None, edits: dict | None = None) -> P
     part.xform = (_rows_from_q(group.xform) if group.xform is not None
                   else [row[:] for row in _IDENTITY])
     part.base = _bounds(group, visible_only=bool(group.children))
-    part.definition = data.get("definition") or group.name or ""
+    part.definition = str(data.get("definition") or group.name or "")
     part.children = [part_tree(c, part, edits) for c in (group.children or ())]
     return part
 
 
 def is_dynamic_root(group) -> bool:
-    data = (group.ext or {}).get(KEY)
-    return bool(data and (data.get("definition_attributes") or data.get("instance_attributes")))
+    from .author import dynamic_data
+    data = dynamic_data(group)
+    return any(isinstance(data.get(key), dict) and data[key]
+               for key in ("definition_attributes", "instance_attributes"))
 
 
 def _strip_formulas(part: Part) -> None:
@@ -196,6 +198,31 @@ def resize_root(root: Part, axis: str, value_in: float) -> None:
                   for r in range(4)]
 
 
+def _typed_places(root: Part, edits: dict) -> dict:
+    """A size or a position TYPED as a plain value in the attributes of a
+    part ({id(group): key changes}) places the part there, as the same
+    value typed in the options does: without this the value was stored
+    and the part stayed as it was, a position or a size with no formula
+    being read off the part's placement. Sizes are given to the parts
+    here (see :func:`resize_root`); returns the positions as overrides
+    for the redraw."""
+    from .author import DELETE
+    places = {}
+    for part in root.walk():
+        changes = edits.get(id(part.handle)) or {}
+        for a in LEN + POS:
+            if a not in changes or changes[a] is DELETE or part.formula(a):
+                continue
+            n = _num(changes[a])
+            if not isinstance(n, float):
+                continue
+            if a in LEN:
+                resize_root(part, a, n)
+            else:
+                places[(part, a)] = n
+    return places
+
+
 # ---- back to groups --------------------------------------------------------------
 
 def copy_name(name: str | None, copy: int) -> str | None:
@@ -222,6 +249,46 @@ def _material_attrs(scene, name):
             attrs = getattr(mat, "face_attrs", None)
             return attrs() if callable(attrs) else None
     return None
+
+
+#: What a rebuilt group does not take from the one it replaces: its own
+#: geometry and place in the tree; the uid, which only one group may have.
+_NOT_CARRIED = frozenset(("mesh", "children", "owner", "context", "uid",
+                          "name", "xform", "images"))
+
+
+def _carry(src, dst) -> None:
+    """Every property of ``src`` on ``dst``, whatever slots groups have —
+    but the array's recipe, which names children (:func:`_carry_array`)."""
+    for attr in type(src).__slots__:
+        if attr not in _NOT_CARRIED and attr != "array" and hasattr(src, attr):
+            setattr(dst, attr, _copy.deepcopy(getattr(src, attr)))
+    dst.images = list(getattr(src, "images", None) or ())
+
+
+def _carry_array(src, dst, originals, matrix=None) -> None:
+    """``src``'s live array on ``dst``: its recipe names ``dst``'s children,
+    made from ``originals``, and follows ``matrix``, what moved them in
+    their container's frame."""
+    if not getattr(src, "array", None):
+        return
+    from core.array import rebase_frame, remap_uids
+    # The first group made from a child speaks for it: added copies of it
+    # are not the array's.
+    dst.array = remap_uids(src.array, list(originals)[::-1],
+                           list(dst.children)[::-1])
+    if matrix is not None:
+        rebase_frame(dst, matrix)
+
+
+def _signature(g) -> tuple:
+    """What makes a part of a definition differ from another: its geometry,
+    placement, properties and own parts. Equal ones are the same part."""
+    x = (tuple(round(v, 5) + 0.0 for v in g.xform.data())
+         if g.xform is not None else None)
+    return (id(g.mesh), x, g.name, g.layer, bool(g.hidden), bool(g.locked),
+            bool(g.component), repr(g.material), repr(g.ext),
+            tuple(_signature(c) for c in g.children or ()))
 
 
 def redraw_group(root_group, options: dict | None = None, scene=None, edits=None):
@@ -259,18 +326,34 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                 resize_root(root, k, n)
         else:
             overrides[(root, k)] = v
-    placed, ev = redraw(root, overrides)
+    placed, ev = redraw(root, {**overrides, **_typed_places(root, edits)})
     kept_uid: set = set()
+    own_mesh: dict = {}
 
-    def build(node, is_root=False):
+    def definition_mesh(g, tmpl, stretch):
+        """The mesh of a part with sub-parts. The copies of a component are
+        the ones that share its mesh, and they share their parts: redrawn
+        with other parts it is a definition of its own — one for all its
+        placements that came out alike."""
+        shape = tuple(_signature(c) for c in g.children)
+        if stretch is None:
+            if shape == tuple(_signature(c) for c in tmpl.children or ()):
+                return tmpl.mesh
+            stretch = QMatrix4x4()
+        key = (id(tmpl.mesh), tuple(stretch.data()), shape)
+        if key not in own_mesh:
+            own_mesh[key] = transformed_mesh(tmpl.mesh, stretch)
+        return own_mesh[key]
+
+    def build(node, is_root=False, stretched=(1.0, 1.0, 1.0)):
         tmpl = node.source.handle                       # the group this part was read from
         g = Group(tmpl.mesh, name=copy_name(tmpl.name, node.copy))
-        for attr in ("layer", "ifc", "billboard", "material", "axes", "locked", "text3d"):
-            if hasattr(tmpl, attr):
-                setattr(g, attr, _copy.deepcopy(getattr(tmpl, attr)))
-        g.component = tmpl.component
-        g.images = list(getattr(tmpl, "images", None) or ())
-        g.source = getattr(tmpl, "source", None)
+        _carry(tmpl, g)
+        if g.explode_offset is not None:
+            # Along an axis the redraw sets, the part is back assembled.
+            g.explode_offset = tuple(
+                0.0 if a in node.part.attrs or node.part.formula(a) else v * s
+                for a, v, s in zip(POS, g.explode_offset, stretched))
         if id(tmpl) not in kept_uid:
             # The first placement made from a part keeps its identity: a
             # scene that hides it, or the opening it cut, still finds it.
@@ -285,15 +368,17 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                 g.material = paint
         if node.xform is not None:
             g.xform = _q_from_rows(node.xform)
-        cs = node.content_scale
+        cs, stretch = node.content_scale, None
         if any(abs(v - 1.0) > 1e-9 for v in cs):
             # The part's own faces stretch with its contents (a .skp file bakes
-            # this into the definition; a private copy of the mesh here).
-            s = QMatrix4x4()
-            s.scale(*cs)
-            g.mesh = transformed_mesh(tmpl.mesh, s)
-        ext = _copy.deepcopy(tmpl.ext) if tmpl.ext else {}
+            # this into the definition; see definition_mesh).
+            stretch = QMatrix4x4()
+            stretch.scale(*cs)
+            g.images = [im.transformed(stretch) for im in g.images]
+        ext = g.ext if isinstance(g.ext, dict) else {}
         data = ext.get(KEY)
+        if not isinstance(data, dict):
+            data = None
         changes = edits.get(id(tmpl))
         if changes:
             if data is None:          # a plain part gets its first attribute
@@ -301,7 +386,9 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                 data["instance_attributes"].pop("_lengthunits", None)
             apply_changes(data, changes)
         if data is not None:
-            inst = data.setdefault("instance_attributes", {})
+            if not isinstance(data.get("instance_attributes"), dict):
+                data["instance_attributes"] = {}
+            inst = data["instance_attributes"]
             part = node.part
             for attr in _attrs_to_store(part, ev):
                 inst[attr] = _value_for_store(ev.value(part, attr))
@@ -320,7 +407,11 @@ def redraw_group(root_group, options: dict | None = None, scene=None, edits=None
                     if p is root:
                         inst[a] = _value_for_store(v)
         g.ext = ext or None
-        g.adopt([build(c) for c in node.children])
+        g.adopt([build(c, False, cs) for c in node.children])
+        if g.children or stretch is not None:
+            g.mesh = definition_mesh(g, tmpl, stretch)
+        _carry_array(tmpl, g, [c.source.handle for c in node.children],
+                     stretch)
         if g.xform is None and node.xform is not None:
             g.xform = _q_from_rows(node.xform)
         return g
@@ -346,20 +437,16 @@ def _attrs_to_store(part: Part, ev):
 
 def _clone(g):
     """A new group sharing ``g``'s mesh, with copies of its properties and
-    of its sub-tree (so the swap is one clean undo step)."""
+    of its sub-tree (so the swap is one clean undo step). It REPLACES ``g``,
+    so it keeps its uid: the scenes and openings that name it find it."""
+    from PySide6.QtGui import QMatrix4x4
     from core.group import Group
     n = Group(g.mesh, name=g.name)
-    for attr in ("layer", "ifc", "billboard", "material", "axes", "locked",
-                 "text3d", "hidden", "component", "xform", "ext"):
-        if hasattr(g, attr):
-            v = getattr(g, attr)
-            if attr == "xform" and v is not None:
-                from PySide6.QtGui import QMatrix4x4
-                v = QMatrix4x4(v)
-            else:
-                v = _copy.deepcopy(v) if attr in ("ext", "material", "ifc", "axes") else v
-            setattr(n, attr, v)
+    _carry(g, n)
+    n.uid = g.uid
+    n.xform = QMatrix4x4(g.xform) if g.xform is not None else None
     n.adopt([_clone(c) for c in (g.children or ())])
+    _carry_array(g, n, g.children or ())
     return n
 
 
@@ -386,23 +473,35 @@ def make_dynamic_tree(group, name: str | None = None, units: str = "CENTIMETERS"
                 walk(c, c.xform if m is None else m * c.xform)
 
     walk(group, None)                      # in the group's OWN frame
+    from core.openings import made, wants_opening
+    if wants_opening(group) or made(group) is not None:
+        # It cuts where its own blue axis starts: that plane stays, or the
+        # hole would close.
+        lo[2] = 0.0
     if lo[0] != float("inf") and max(abs(v) for v in lo) > 1e-9:
         # Axes to the lower corner of what it holds (where a .skp
         # component has them), the group staying where it is in the model.
         to_corner, back = QMatrix4x4(), QMatrix4x4()
         to_corner.translate(QVector3D(*lo))
         back.translate(QVector3D(-lo[0], -lo[1], -lo[2]))
-        if group.mesh.vertices:
-            new.mesh = transformed_mesh(group.mesh, back)
+        # Its parts move with it, so its definition is its own from here on.
+        new.mesh = transformed_mesh(group.mesh, back)
+        new.images = [im.transformed(back) for im in new.images]
+        if new.array:
+            from core.array import rebase_frame
+            rebase_frame(new, back)
         for c in new.children or ():
             c.xform = back * c.xform if c.xform is not None else QMatrix4x4(back)
         new.xform = (QMatrix4x4(group.xform) * to_corner) if group.xform is not None else to_corner
         new.axes = None
     ext = dict(new.ext or {})
     data = ext.get(KEY)
-    if data is None:
+    if not isinstance(data, dict):
         data = ext[KEY] = new_dynamic_data(name or group.name or "Component", units)
-    elif name:
-        data.setdefault("instance_attributes", {})["_name"] = name
+    else:
+        if not isinstance(data.get("instance_attributes"), dict):
+            data["instance_attributes"] = {}
+        if name:
+            data["instance_attributes"]["_name"] = name
     new.ext = ext
     return new

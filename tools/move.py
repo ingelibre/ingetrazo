@@ -310,6 +310,15 @@ def gather_images(ctx: ToolContext):
 
 #: How near (px) the cursor must come to a rotation grip to take it.
 GRIP_PX = 9.0
+#: A grip nearer than this (px) to its face's centre on screen is not
+#: offered: the face is too small to turn by its grips without stealing
+#: every click meant to Move it.
+GRIP_MIN_PX = 12.0
+#: A grip reaches at most this fraction of its distance to the face centre.
+GRIP_REACH = 1.0 / 3.0
+#: With an axis locked, a drag shorter than this (px) is no drag: a typed
+#: distance then goes the axis's positive way.
+LOCK_DRAG_PX = 3.0
 #: Where the four grips of a face sit: this fraction of the face's size
 #: from its centre, along each of its two directions.
 GRIP_SPREAD = 0.3
@@ -893,14 +902,43 @@ class MoveTool(Tool):
                 return False  # 2-tuple is a rectangle's W×H, not a move delta
             delta = QVector3D(value[0], value[1], value[2])
         else:
-            if self.hover_point is None:
-                return False
-            direction = self.hover_point - self.grab
+            direction = (self.hover_point - self.grab
+                         if self.hover_point is not None else QVector3D())
+            lock = getattr(viewport, "axis_lock", None)
+            if lock is not None and self._drag_px(viewport) < LOCK_DRAG_PX:
+                # A hand never holds the mouse dead still: a drag of a
+                # pixel or two picked the way at random (minipc 27-11:
+                # «2» went to +X four times and to −X three). Below
+                # LOCK_DRAG_PX it counts as no drag at all.
+                direction = QVector3D()
             if direction.length() < 1e-9:
-                return False
+                # The cursor has not left the grab point, but an arrow key
+                # locked an axis: that axis is the direction, positive way
+                # (minipc 27-11: «with the axis locked and 0 m dragged,
+                # Move ignores the typed distance»). A negative value goes
+                # the other way, as on any axis.
+                lock = getattr(viewport, "axis_lock", None)
+                if lock is None:
+                    return False
+                from core.axes import AXES
+                direction = QVector3D(AXES[lock])
             delta = direction.normalized() * value
         self._commit(viewport, delta)
         return True
+
+    def _drag_px(self, viewport) -> float:
+        """How far (px) the cursor has gone on screen from the grab point;
+        infinite when it cannot be told (no projection), so a real drag is
+        never mistaken for none."""
+        if self.hover_point is None or self.grab is None:
+            return 0.0
+        w2p = getattr(viewport, "_world_to_pixel", None)
+        if w2p is None:
+            return float("inf")
+        a, b = w2p(self.grab), w2p(self.hover_point)
+        if a is None or b is None:
+            return float("inf")
+        return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
     def array_pending(self, viewport) -> bool:
         """Whether a copy was just made, so «3x» / «/3» would lay an array:
@@ -956,7 +994,15 @@ class MoveTool(Tool):
         else:
             deltas = [delta * float(k) for k in range(1, count + 1)]
         viewport.history.undo()
-        cmd = last["build"](deltas)
+        cmd = None
+        if last.get("live"):
+            # Groups only: the array stays live — one container that
+            # remembers the count and the step, editable in Entity Info.
+            from core.array import make_array, move_recipe
+            cmd = make_array(viewport, last["live"],
+                             move_recipe(delta, count, mode))
+        if cmd is None:
+            cmd = last["build"](deltas)
         if cmd is None:
             self._last = None
             return False
@@ -1173,12 +1219,26 @@ class MoveTool(Tool):
 
     def _grip_under(self, w2p, x: float, y: float):
         best, best_d = None, GRIP_PX
-        for i, (pos, _c, _n) in enumerate(self._grips):
+        for i, (pos, centre, _n) in enumerate(self._grips):
             p = w2p(pos)
             if p is None:
                 continue
+            # On a box small on screen the grips sit a few pixels from
+            # their face's centre, and at a fixed GRIP_PX they covered the
+            # whole face: a click meant to Move took a grip and turned the
+            # box (minipc 27-11). A grip reaches at most a third of its
+            # distance to the face centre, which leaves the middle of the
+            # face to Move; one closer than GRIP_MIN_PX to the centre (a
+            # face under ~40 px) is not offered at all.
+            c = w2p(centre)
+            reach = GRIP_PX
+            if c is not None:
+                to_centre = ((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2) ** 0.5
+                if to_centre < GRIP_MIN_PX:
+                    continue
+                reach = min(GRIP_PX, GRIP_REACH * to_centre)
             d = ((p[0] - x) ** 2 + (p[1] - y) ** 2) ** 0.5
-            if d <= best_d:
+            if d <= reach and d <= best_d:
                 best, best_d = i, d
         return best
 
@@ -1215,10 +1275,14 @@ class MoveTool(Tool):
         from PySide6.QtCore import QPointF
         from PySide6.QtGui import QColor, QPen
         red = QColor(220, 40, 40)
-        for i, (pos, _c, _n) in enumerate(self._grips):
+        for i, (pos, centre, _n) in enumerate(self._grips):
             p = viewport._world_to_pixel(pos)
             if p is None:
                 continue
+            c = viewport._world_to_pixel(centre)
+            if c is not None and ((p[0] - c[0]) ** 2
+                                  + (p[1] - c[1]) ** 2) ** 0.5 < GRIP_MIN_PX:
+                continue                     # not offered (_grip_under)
             hot = i == self._hot_grip
             r = 6.0 if hot else 4.0
             painter.setPen(QPen(red, 3.0 if hot else 2.0))
@@ -1356,7 +1420,8 @@ class MoveTool(Tool):
                     cmds.append(AddEdgeCommand(
                         e.a + d, e.b + d,
                         soft=soft or None,
-                        curve=id_map.get(curve)))
+                        curve=id_map.get(curve),
+                        polygon=getattr(e, "polygon", False) or None))
                 if planned:
                     cmds.append(_PlannedWhenRun(planned))
             if not cmds:
@@ -1470,7 +1535,14 @@ class MoveTool(Tool):
                 viewport.history.execute(cmd)
                 # Right after the copy, "3x" / "/3" make an array.
                 self._last = {"cmd": cmd, "build": build,
-                              "delta": QVector3D(delta)}
+                              "delta": QVector3D(delta),
+                              # Groups and nothing else: «3x» makes a
+                              # live array of them (core/array.py).
+                              "live": (list(self._groups)
+                                       if not (self._sel_faces
+                                               or self._sel_edges
+                                               or self._moved_guides)
+                                       else None)}
             self._reset()
             viewport.update()
             return

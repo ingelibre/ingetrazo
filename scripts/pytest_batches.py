@@ -45,8 +45,7 @@ TEST_LIMIT = 600
 
 # Run event-loop-sensitive dialogs and simulated drags in fresh Qt processes,
 # without the windows and timers retained by hundreds of earlier UI tests.
-ISOLATED_UI = {"test_dynamic_authoring_ui.py", "test_extension_manager.py",
-               "test_sheet_pages.py"}
+ISOLATED_UI = {"test_dynamic_authoring_ui.py"}
 
 
 def _run(cmd: list[str], env: dict):

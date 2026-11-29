@@ -7,6 +7,8 @@ windows using QT_QPA_PLATFORM=windows on a Windows development machine.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 from PySide6.QtCore import QObject
@@ -169,6 +171,69 @@ def test_depth_cue_foreground_matches_the_same_profile_width(drawing, width):
     profiles = render(_style(profiles=True, profile_width=width))
     depth = render(_style(depth_cue=True, depth_cue_width=width))
     assert np.array_equal(profiles, depth)
+
+
+def _left_stroke_width(image):
+    """Width of the leftmost ink run on the centre scanline, in pixels."""
+    row = _ink(image)[HEIGHT // 2]
+    first = int(np.flatnonzero(row)[0])
+    run = 0
+    while first + run < WIDTH and row[first + run]:
+        run += 1
+    return run
+
+
+def test_depth_cue_ignores_a_fully_offscreen_edge(drawing):
+    """#1656: an edge outside the viewport must not thin visible strokes.
+
+    Same geometry and camera as the issue's .igz files: two vertical edges
+    in front orthographic view with a 12 px depth cue, plus a third edge
+    outside the frame and behind the camera. Before the fix the foreground
+    stroke dropped from 12 px to about 4 px; the rendered image must now be
+    identical with the extra edge present.
+    """
+    vp, render, _renderer = drawing
+    vp.camera.distance = 7
+    for a, b in (((-1.8, 0, -1), (-1.8, 0, 1)), ((1.8, 3.0, -1), (1.8, 3.0, 1))):
+        vp.scene.mesh.add_edge(V(*a), V(*b))
+    vp.scene.version += 1
+    style = _style(depth_cue=True, depth_cue_width=12)
+    before = render(style)
+    vp.scene.mesh.add_edge(V(50, -27, -1), V(50, -27, 1))
+    vp.scene.version += 1
+    after = render(style)
+    assert _left_stroke_width(before) == pytest.approx(12, abs=2)
+    assert _left_stroke_width(after) == pytest.approx(12, abs=2)
+    assert np.array_equal(before, after)
+
+
+def test_visible_depth_range_clips_segments_to_the_frustum():
+    """The depth interval comes from the drawn part of each segment."""
+    from views.edge_renderer import visible_depth_range
+
+    cam = OrbitCamera()
+    cam.target = V(0, 0, 0)
+    cam.distance = 7
+    cam.yaw = math.radians(-90.0)
+    cam.pitch = 0.0
+    cam.fov_deg = 45.0
+    cam.perspective = False
+    cam.aspect = WIDTH / HEIGHT
+    mvp = np.asarray((cam.projection_matrix() * cam.view_matrix()).data(),
+                     dtype=np.float64).reshape(4, 4).T
+    eye = np.asarray(cam.eye().toTuple())
+    forward = np.asarray(cam.forward().toTuple())
+    visible = np.array([[[-1.8, 0, -1], [-1.8, 0, 1]],
+                        [[1.8, 3, -1], [1.8, 3, 1]]])
+    offscreen = np.array([[[50, -27, -1], [50, -27, 1]]])
+    assert visible_depth_range(visible, mvp, eye, forward) == (7.0, 10.0)
+    assert visible_depth_range(
+        np.concatenate([visible, offscreen]), mvp, eye, forward) == (7.0, 10.0)
+    assert visible_depth_range(offscreen, mvp, eye, forward) is None
+    # A long segment crossing the frame still counts, at its own depth.
+    crossing = np.array([[[-50, -1, 0], [50, -1, 0]]])
+    assert visible_depth_range(
+        np.concatenate([visible, crossing]), mvp, eye, forward) == (6.0, 10.0)
 
 
 def test_negative_extensions_retract_both_ends_without_reversing_short_lines(drawing):
@@ -434,7 +499,7 @@ def test_clipped_ends_get_neither_markers_nor_extended_profile_caps(drawing):
     from PySide6.QtGui import QVector4D
     vp, render, _renderer = drawing
     _line(vp)
-    vp._clip_vec = QVector4D(1, 0, 0, 0)
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0)]
     mask = _ink(render(_style(profiles=True, profile_width=4, profile_cap="round_extended",
                               endpoints=True, endpoint_type="square", endpoint_size=20)))
     assert not mask[:, :WIDTH // 2 - 1].any()
@@ -574,13 +639,32 @@ def test_near_plane_and_section_clipping_leave_no_spurious_lines(drawing):
     vp, render, _renderer = drawing
     _line(vp)
     from PySide6.QtGui import QVector4D
-    vp._clip_vec = QVector4D(1, 0, 0, 0)
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0)]
     image = render(_style(extensions=True, extension_length=20))
     mask = _ink(image)
     assert not mask[:, :WIDTH // 2 - 1].any()
     assert mask[:, WIDTH // 2:].any()
 
 
+def test_every_section_plane_clips_the_styled_edges(drawing):
+    """The active plane and the faces of the section box, not just one."""
+    vp, render, _renderer = drawing
+    _line(vp)
+    from PySide6.QtGui import QVector4D
+    full = np.flatnonzero(_ink(render(_style(extensions=True))).any(axis=0))
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0.5), QVector4D(-1, 0, 0, 0.5)]
+    for kwargs in (dict(extensions=True, extension_length=20),
+                   dict(depth_cue=True),
+                   dict(endpoints=True, endpoint_length=20),
+                   dict(endpoints=True, endpoint_type="round", endpoint_size=20)):
+        ink = np.flatnonzero(_ink(render(_style(**kwargs))).any(axis=0))
+        half = (full[-1] - full[0]) / 4
+        assert ink[0] == pytest.approx(WIDTH / 2 - half, abs=4), kwargs
+        assert ink[-1] == pytest.approx(WIDTH / 2 + half, abs=4), kwargs
+
+
+@pytest.mark.parametrize("perspective", [False, True])
+@pytest.mark.parametrize("dpr", [1, 2])
 def test_regular_styled_edges_stay_behind_a_thin_board(cube_viewport, monkeypatch, perspective, dpr):
     """A dashed layer sends every edge through the styled renderer: the ones
     behind a board must not show through it (#1569)."""
@@ -603,6 +687,27 @@ def test_regular_styled_edges_stay_behind_a_thin_board(cube_viewport, monkeypatc
     y0, y1 = sorted(int((1 - p.y()) * 375) for p in (a, b))
     board = pixels[max(y0, 0):y1, max(x0, 0):x1]
     assert board.size and board.max(axis=2).min() > 200
+
+
+@pytest.mark.parametrize("effect", ["depth_cue", "extensions", "endpoints"])
+def test_styled_edges_above_the_section_plane_stay_hidden(cube_viewport, effect):
+    """The whole frame, against the plain edges of the same cut (#1602)."""
+    from core.section import SectionPlane
+    vp, scene = cube_viewport, cube_viewport.scene
+    scene.show_section_planes = False
+    plane = SectionPlane(V(0, 0, 0), V(0, 0, 1))
+    scene.section_planes.append(plane)
+    scene.set_active_section(plane)
+    scene.version += 1
+
+    def top(**kwargs):
+        scene.display_style = _style(**kwargs)
+        image = vp.render_image(900, 750, overlays=False).convertToFormat(QImage.Format_RGBA8888)
+        pixels = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(
+            (image.height(), image.bytesPerLine() // 4, 4))
+        return np.flatnonzero((pixels[:, :image.width(), :3].max(axis=2) < 30).any(axis=1))[0]
+
+    assert top(**{effect: True}) >= top() - 6
 
 
 def test_soft_edges_only_reappear_at_silhouettes_when_profiles_are_enabled(drawing):
@@ -652,3 +757,87 @@ def test_export_profile_pen_remains_independent_of_the_regular_edge_pen(drawing)
     vp._export_profile_px = 6
     image = render(_style(profiles=True, profile_width=1))
     assert _ink(image)[:, WIDTH // 2].sum() >= 6
+
+
+def test_styled_edges_are_cut_by_every_section_plane(drawing):
+    """A section box cuts with six planes at once: each one must cut."""
+    from PySide6.QtGui import QVector4D
+    vp, render, _renderer = drawing
+    _line(vp)
+    plain_x = np.flatnonzero(_ink(render(_style(profiles=True, profile_width=3))).any(axis=0))
+    # Keep -0.5 <= x <= 0.5: the middle half of the line.
+    vp._clip_vecs = [QVector4D(1, 0, 0, 0.5), QVector4D(-1, 0, 0, 0.5)]
+    cut_x = np.flatnonzero(_ink(render(_style(profiles=True, profile_width=3,
+                                              extensions=True, extension_length=10))).any(axis=0))
+    middle = (plain_x[0] + plain_x[-1]) / 2
+    quarter = (plain_x[-1] - plain_x[0]) / 4
+    # Cut ends get no extension: the stroke stops at both planes.
+    assert cut_x[0] == pytest.approx(middle - quarter, abs=2)
+    assert cut_x[-1] == pytest.approx(middle + quarter, abs=2)
+
+
+@pytest.mark.parametrize("width", [1, 3])
+def test_a_section_plane_hides_the_cut_away_edges_in_the_viewport(cube_viewport, width):
+    """The viewport keeps its cuts in ``_clip_vecs``; styled edges (any
+    profile wider than 1 px) read a ``_clip_vec`` gone since the section box
+    and kept drawing the edges of the part a cut hides."""
+    from core.section import SectionPlane
+    vp = cube_viewport
+    scene = vp.scene
+    mvp = vp.camera.projection_matrix() * vp.camera.view_matrix()
+
+    def project(point):
+        p = mvp.map(point)
+        return np.rint([(p.x() + 1) * 450, (1 - p.y()) * 375]).astype(int)
+
+    def pixels():
+        image = vp.render_image(900, 750, overlays=False).convertToFormat(QImage.Format_RGBA8888)
+        return np.frombuffer(image.constBits(), dtype=np.uint8).reshape(
+            (750, image.bytesPerLine() // 4, 4))[:, :900, :3].copy()
+
+    def darkest(image, x, y):
+        return image[y - 1:y + 2, x - 1:x + 2].max(axis=2).min()
+
+    scene.display_style = _style(profiles=True, profile_width=width, section_fill=False)
+    whole = pixels()
+    # The edges of the face at x = 1, at a quarter, half and three quarters.
+    samples = []
+    for edge in scene.mesh.edges:
+        if edge.a.x() > 0.99 and edge.b.x() > 0.99:
+            for t in (0.25, 0.5, 0.75):
+                x, y = project(edge.a + (edge.b - edge.a) * t)
+                if darkest(whole, x, y) <= 60:       # drawn, without the cut
+                    samples.append((x, y))
+    assert len(samples) >= 3
+    plane = SectionPlane(V(0, 0, 0), V(1, 0, 0), name="A")
+    scene.section_planes.append(plane)
+    scene.set_active_section(plane)
+    scene.version += 1
+    cut = pixels()
+    assert all(darkest(cut, x, y) > 60 for x, y in samples), samples
+
+
+@pytest.mark.parametrize("width", [1, 3])
+def test_switching_a_section_plane_off_brings_the_whole_model_back(cube_viewport, width):
+    """A frame with no cut left the last cut's clip distances (and its
+    plane count) on: the faces stayed cut after the plane was switched off,
+    while styled edges drew the whole model — lines where nothing was."""
+    from core.section import SectionPlane
+    vp = cube_viewport
+    scene = vp.scene
+
+    def pixels():
+        image = vp.render_image(900, 750, overlays=False).convertToFormat(QImage.Format_RGBA8888)
+        return np.frombuffer(image.constBits(), dtype=np.uint8).reshape(
+            (750, image.bytesPerLine() // 4, 4))[:, :900, :3].copy()
+
+    scene.display_style = _style(profiles=True, profile_width=width, section_fill=False)
+    whole = pixels()
+    plane = SectionPlane(V(0, 0, 0), V(1, 0, 0), name="A")
+    scene.section_planes.append(plane)
+    scene.set_active_section(plane)
+    scene.version += 1
+    assert not np.array_equal(pixels(), whole)
+    scene.set_active_section(None)
+    scene.version += 1
+    assert np.array_equal(pixels(), whole)

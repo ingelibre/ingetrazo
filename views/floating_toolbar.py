@@ -28,13 +28,14 @@ from __future__ import annotations
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel,
-                               QSizePolicy, QStyle, QToolBar,
+                               QMainWindow, QSizePolicy, QStyle, QToolBar,
                                QToolButton, QWidget)
 
 from core.i18n import tr
 from views.theme import ChromeStyle
 
 _SHIFT = QEvent.Type(QEvent.registerEventType())
+_SETTLE = QEvent.Type(QEvent.registerEventType())
 _GRAB = "float_title_grab"      # set on the bar while the strip passes a press
 
 
@@ -154,6 +155,10 @@ class _FloatingTitle(QObject):
     def eventFilter(self, obj, e) -> bool:
         # A hidden bar put back in a dock (Restore default toolbars after
         # its × closed it) docks without topLevelChanged: ask again.
+        # A drag that leaves the bar floating ends with the window's
+        # layout frozen (see unfreeze_layout): free it once it is over.
+        if e.type() == QEvent.MouseButtonRelease:
+            QCoreApplication.postEvent(self, QEvent(_SETTLE))
         if (e.type() in (QEvent.Show, QEvent.ParentChange)
                 and bool(self.height) != self.tb.isFloating()):
             self._on_floating(self.tb.isFloating())
@@ -169,6 +174,11 @@ class _FloatingTitle(QObject):
         if e.type() == _SHIFT:
             self._pending = False
             self._shift()
+            return True
+        if e.type() == _SETTLE:
+            win = self.tb.parentWidget()
+            if self.tb.isFloating() and isinstance(win, QMainWindow):
+                unfreeze_layout(win, force=True)
             return True
         return super().event(e)
 
@@ -190,10 +200,55 @@ class _FloatingTitle(QObject):
         self.strip.raise_()
 
 
+def _give_a_name(tb: QToolBar) -> None:
+    """A plugin's bar built without an object name is left out of the
+    window's saved state, so putting that state back (unfreeze_layout)
+    moved it to a row of its own: name it after its title, uniquely."""
+    if tb.objectName():
+        return
+    base = "toolbar_" + "".join(
+        c if c.isalnum() else "_" for c in (tb.windowTitle() or "plugin"))
+    window = tb.parentWidget()
+    taken = ({t.objectName() for t in window.findChildren(QToolBar)}
+             if window is not None else set())
+    name, n = base, 2
+    while name in taken:
+        name, n = "%s_%d" % (base, n), n + 1
+    tb.setObjectName(name)
+
+
 def add_floating_title(tb: QToolBar) -> None:
     """Give ``tb`` the title strip and × for when it floats (once)."""
+    _give_a_name(tb)
     if tb.findChild(_FloatingTitle, "float_title") is None:
         _FloatingTitle(tb)
+
+
+def unfreeze_layout(window: QMainWindow, force: bool = False) -> bool:
+    """Lay ``window`` out again if a toolbar drag left its layout frozen.
+
+    Qt keeps the layout it saved when a drag began after the bar is let
+    go floating (QToolBarPrivate::endDrag restores with KeepSavedState),
+    and while it keeps it QMainWindowLayout::setGeometry does nothing:
+    maximized afterwards, the window kept its old size inside, the rest
+    of the screen left blank, until the bar was docked again (Marco's
+    recording, 28-11). Putting the window's own state back is the one
+    public call that drops what was saved; it changes nothing on screen.
+
+    Without ``force`` it does nothing: the resize watcher passes it when
+    a resize left the layout where it was — the release a Wayland
+    compositor kept from the bar."""
+    if QApplication.mouseButtons() != Qt.NoButton:
+        return False                      # a drag is still under way
+    lay = window.layout()
+    if lay is None:
+        return False
+    if not force:
+        return False
+    window.restoreState(window.saveState())
+    lay.invalidate()
+    lay.activate()
+    return True
 
 
 class _ToolbarWatcher(QObject):
@@ -205,7 +260,28 @@ class _ToolbarWatcher(QObject):
             child = e.child()
             if isinstance(child, QToolBar):
                 add_floating_title(child)
+        elif (e.type() == QEvent.Resize and isinstance(obj, QMainWindow)
+              and obj.layout() is not None and e.size() != e.oldSize()):
+            # The layout runs inside this resize: look once it is done
+            # whether it followed (a frozen one keeps its old geometry).
+            self._before = obj.layout().geometry()
+            if not self._pending:
+                self._pending = True
+                QCoreApplication.postEvent(self, QEvent(_SETTLE))
         return False
+
+    def event(self, e) -> bool:
+        if e.type() == _SETTLE:
+            self._pending = False
+            win = self.parent()
+            if (isinstance(win, QMainWindow) and win.layout() is not None
+                    and self._before is not None
+                    and win.layout().geometry() == self._before
+                    and any(t.isFloating() for t in win.findChildren(QToolBar))):
+                unfreeze_layout(win, force=True)
+            self._before = None
+            return True
+        return super().event(e)
 
 
 def watch_toolbars(window: QWidget) -> None:
@@ -214,5 +290,7 @@ def watch_toolbars(window: QWidget) -> None:
     for tb in window.findChildren(QToolBar):
         add_floating_title(tb)
     watcher = _ToolbarWatcher(window)
+    watcher._before = None
+    watcher._pending = False
     watcher.setObjectName("toolbar_watcher")
     window.installEventFilter(watcher)
