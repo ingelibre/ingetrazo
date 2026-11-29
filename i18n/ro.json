@@ -4713,5 +4713,9 @@
  "Downloading “{name}”…": "Se descarcă „{name}”…",
  "Drawing Grid": "Grilă de desen",
  "downloads on insert": "se descarcă la inserare",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Selectați o componentă sau un grup și apăsați Atribute… pentru a o face dinamică; dacă este deja, opțiunile ei apar aici."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Selectați o componentă sau un grup și apăsați Atribute… pentru a o face dinamică; dacă este deja, opțiunile ei apar aici.",
+ "Furniture": "Mobilier",
+ "Outdoor": "Exterior",
+ "Plants": "Plante",
+ "Uncategorized": "Fără categorie"
 }

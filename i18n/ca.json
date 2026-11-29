@@ -4716,5 +4716,9 @@
  "Downloading “{name}”…": "S’està baixant «{name}»…",
  "Drawing Grid": "Quadrícula de dibuix",
  "downloads on insert": "es baixa en inserir-lo",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Selecciona un component o grup i prem Atributs… per fer-lo dinàmic; si ja ho és, aquí apareixen les seves opcions."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Selecciona un component o grup i prem Atributs… per fer-lo dinàmic; si ja ho és, aquí apareixen les seves opcions.",
+ "Furniture": "Mobiliari",
+ "Outdoor": "Exterior",
+ "Plants": "Plantes",
+ "Uncategorized": "Sense categoria"
 }

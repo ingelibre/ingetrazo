@@ -4713,5 +4713,9 @@
  "Downloading “{name}”…": "Преузимање „{name}“…",
  "Drawing Grid": "Мрежа за цртање",
  "downloads on insert": "преузима се при уметању",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Изаберите компоненту или групу и притисните „Атрибути…“ да је учините динамичном; ако већ јесте, овде су њене опције."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Изаберите компоненту или групу и притисните „Атрибути…“ да је учините динамичном; ако већ јесте, овде су њене опције.",
+ "Furniture": "Намештај",
+ "Outdoor": "Спољашње",
+ "Plants": "Биљке",
+ "Uncategorized": "Без категорије"
 }

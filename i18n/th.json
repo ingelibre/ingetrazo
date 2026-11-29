@@ -4717,5 +4717,9 @@
  "Downloading “{name}”…": "กำลังดาวน์โหลด “{name}”…",
  "Drawing Grid": "กริดสำหรับวาด",
  "downloads on insert": "ดาวน์โหลดเมื่อแทรก",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "เลือกคอมโพเนนต์หรือกลุ่ม แล้วกด แอตทริบิวต์… เพื่อทำให้เป็นแบบไดนามิก หากเป็นแล้ว ตัวเลือกจะแสดงที่นี่"
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "เลือกคอมโพเนนต์หรือกลุ่ม แล้วกด แอตทริบิวต์… เพื่อทำให้เป็นแบบไดนามิก หากเป็นแล้ว ตัวเลือกจะแสดงที่นี่",
+ "Furniture": "เฟอร์นิเจอร์",
+ "Outdoor": "ภายนอก",
+ "Plants": "ต้นไม้",
+ "Uncategorized": "ไม่มีหมวดหมู่"
 }

@@ -4713,5 +4713,9 @@
  "Downloading “{name}”…": "«{name}» deskargatzen…",
  "Drawing Grid": "Marrazketa-sareta",
  "downloads on insert": "txertatzean deskargatzen da",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Hautatu osagai edo talde bat eta sakatu Atributuak… dinamiko bihurtzeko; dagoeneko dinamikoa bada, haren aukerak hemen agertzen dira."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Hautatu osagai edo talde bat eta sakatu Atributuak… dinamiko bihurtzeko; dagoeneko dinamikoa bada, haren aukerak hemen agertzen dira.",
+ "Furniture": "Altzariak",
+ "Outdoor": "Kanpoaldea",
+ "Plants": "Landareak",
+ "Uncategorized": "Kategoriarik gabe"
 }

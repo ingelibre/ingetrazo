@@ -4713,5 +4713,9 @@
  "Downloading “{name}”…": "“{name}” indiriliyor…",
  "Drawing Grid": "Çizim ızgarası",
  "downloads on insert": "eklerken indirilir",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Bir bileşen veya grup seçip dinamik yapmak için Öznitelikler…'e basın; zaten dinamikse seçenekleri burada görünür."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Bir bileşen veya grup seçip dinamik yapmak için Öznitelikler…'e basın; zaten dinamikse seçenekleri burada görünür.",
+ "Furniture": "Mobilya",
+ "Outdoor": "Dış mekân",
+ "Plants": "Bitkiler",
+ "Uncategorized": "Kategorisiz"
 }

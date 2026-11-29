@@ -4741,5 +4741,9 @@
  "Downloading “{name}”…": "Đang tải “{name}”…",
  "Drawing Grid": "Lưới vẽ",
  "downloads on insert": "tải về khi chèn",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Chọn một thành phần hoặc nhóm rồi nhấn Thuộc tính… để biến nó thành động; nếu đã là động, các tùy chọn của nó hiện ở đây."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Chọn một thành phần hoặc nhóm rồi nhấn Thuộc tính… để biến nó thành động; nếu đã là động, các tùy chọn của nó hiện ở đây.",
+ "Furniture": "Nội thất",
+ "Outdoor": "Ngoài trời",
+ "Plants": "Cây cối",
+ "Uncategorized": "Chưa phân loại"
 }

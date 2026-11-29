@@ -4717,5 +4717,9 @@
  "Downloading “{name}”…": "正在下載「{name}」…",
  "Drawing Grid": "繪圖格線",
  "downloads on insert": "插入時下載",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "選擇一個元件或群組，然後按「屬性…」使其成為動態元件；已是動態元件的，其選項顯示在這裡。"
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "選擇一個元件或群組，然後按「屬性…」使其成為動態元件；已是動態元件的，其選項顯示在這裡。",
+ "Furniture": "家具",
+ "Outdoor": "戶外",
+ "Plants": "植物",
+ "Uncategorized": "未分類"
 }

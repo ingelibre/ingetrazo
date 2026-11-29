@@ -4714,5 +4714,9 @@
  "Downloading “{name}”…": "正在下载“{name}”…",
  "Drawing Grid": "绘图网格",
  "downloads on insert": "插入时下载",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "选择一个组件或组，然后点“属性…”使其成为动态组件；已是动态组件的，其选项显示在这里。"
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "选择一个组件或组，然后点“属性…”使其成为动态组件；已是动态组件的，其选项显示在这里。",
+ "Furniture": "家具",
+ "Outdoor": "室外",
+ "Plants": "植物",
+ "Uncategorized": "未分类"
 }

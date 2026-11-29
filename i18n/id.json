@@ -4717,5 +4717,9 @@
  "Downloading “{name}”…": "Mengunduh “{name}”…",
  "Drawing Grid": "Kisi gambar",
  "downloads on insert": "diunduh saat disisipkan",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Pilih komponen atau grup lalu tekan Atribut… untuk membuatnya dinamis; jika sudah dinamis, opsinya muncul di sini."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Pilih komponen atau grup lalu tekan Atribut… untuk membuatnya dinamis; jika sudah dinamis, opsinya muncul di sini.",
+ "Furniture": "Perabot",
+ "Outdoor": "Luar ruangan",
+ "Plants": "Tanaman",
+ "Uncategorized": "Tanpa kategori"
 }

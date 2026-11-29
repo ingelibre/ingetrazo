@@ -4714,5 +4714,9 @@
  "Downloading “{name}”…": "「{name}」をダウンロード中…",
  "Drawing Grid": "作図グリッド",
  "downloads on insert": "挿入時にダウンロード",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "コンポーネントかグループを選び、属性…を押すとダイナミックになります。ダイナミックなものはここにオプションが表示されます。"
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "コンポーネントかグループを選び、属性…を押すとダイナミックになります。ダイナミックなものはここにオプションが表示されます。",
+ "Furniture": "家具",
+ "Outdoor": "屋外",
+ "Plants": "植物",
+ "Uncategorized": "未分類"
 }

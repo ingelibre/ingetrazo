@@ -24,7 +24,8 @@ from PySide6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core.i18n import tr
-from core.component_categories import MAX_DEPTH, Taxonomy, TaxonomyError
+from core.component_categories import (MAX_DEPTH, Taxonomy, TaxonomyError,
+                                       display_name)
 from views import prompts as _prompts
 
 _KIND = Qt.UserRole          # "cat" | "item"
@@ -240,7 +241,7 @@ class ComponentTree(QWidget):
                     below = build(item, node.id)
                     count = len({e.key for e in own} | below)
                     hidden = tax.is_hidden(node.id)
-                    label = f"{node.name}  ({count})"
+                    label = f"{display_name(node.name)}  ({count})"
                     if hidden:
                         label += "  · " + tr("hidden")
                     item.setText(0, label)
@@ -494,9 +495,12 @@ class ComponentTree(QWidget):
         node = self._tax.get(node_id)
         if node is None:
             return
+        shown = display_name(node.name)
         name, ok = _prompts.get_text(self, tr("Rename category"), tr("Name:"),
-                                     text=node.name)
-        if ok:
+                                     text=shown)
+        # Left as shown: a default category keeps its stored name, which
+        # is how its bundled components still find it.
+        if ok and " ".join((name or "").split()) != shown:
             self._guarded(self.rename_category, node_id, name)
 
     def _prompt_delete(self, node_id: str) -> None:
@@ -510,7 +514,7 @@ class ComponentTree(QWidget):
         answer = QMessageBox.question(
             self, tr("Delete category"),
             tr("Delete «%s»%s?\n\nThe components inside are not deleted — "
-               "they move to %s.") % (node.name, extra, up))
+               "they move to %s.") % (display_name(node.name), extra, up))
         if answer == QMessageBox.Yes:
             self._guarded(self.delete_category, node_id)
 
@@ -580,7 +584,8 @@ class ComponentTree(QWidget):
         elif item.data(0, _KIND) == "item":
             key = item.data(0, _REF)
             here = item.parent().data(0, _REF)
-            here_name = self._tax.get(here).name if self._tax.get(here) else ""
+            here_name = (display_name(self._tax.get(here).name)
+                         if self._tax.get(here) else "")
             menu.addAction(tr("Insert"), lambda: self._on_activated(item))
             menu.addSeparator()
             menu.addAction(tr("Also list in another category…"),

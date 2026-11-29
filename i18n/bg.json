@@ -4717,5 +4717,9 @@
  "Downloading “{name}”…": "Изтегляне на „{name}“…",
  "Drawing Grid": "Мрежа за чертане",
  "downloads on insert": "изтегля се при вмъкване",
- "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Изберете компонент или група и натиснете „Атрибути…“, за да го направите динамичен; ако вече е динамичен, опциите му се показват тук."
+ "Select a component or group and press Attributes… to make it dynamic; a dynamic one shows its options here.": "Изберете компонент или група и натиснете „Атрибути…“, за да го направите динамичен; ако вече е динамичен, опциите му се показват тук.",
+ "Furniture": "Мебели",
+ "Outdoor": "Открито",
+ "Plants": "Растения",
+ "Uncategorized": "Без категория"
 }
