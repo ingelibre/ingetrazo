@@ -1466,14 +1466,29 @@ class HideCommand(Command):
                 # selection consumer (move, delete, paint) assumes it can see
                 # what it operates on.
                 scene.selection.discard(e)
-        _dirty_group_chunks(scene)
+        self._dirty(scene)
         scene.version += 1
 
     def undo(self, scene) -> None:
         for e, prev in zip(self._entities, self._prev):
             _set_hidden(e, prev)
-        _dirty_group_chunks(scene)
+        self._dirty(scene)
         scene.version += 1
+
+    def _dirty(self, scene) -> None:
+        """Only a face's or an edge's flag is baked into a group's chunk.
+        An object's ``hidden`` is read per placement, and flagging every
+        mesh for it sent each one through the fingerprint walk: hiding a
+        truck beside a dozen library models took ~0.4 s, showing them
+        all again ~0.5 s (28-11)."""
+        from core.group import Group
+        faces = [e for e in self._entities if hasattr(e, "attrs")]
+        others = [e for e in self._entities
+                  if not hasattr(e, "attrs") and not isinstance(e, Group)]
+        if others:
+            _dirty_group_chunks(scene)          # edges: wherever they are
+        elif faces:
+            _dirty_group_chunks(scene, faces)
 
 
 class HideEdgesCommand(HideCommand):

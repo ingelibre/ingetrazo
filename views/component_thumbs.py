@@ -67,19 +67,44 @@ def _signature(definition) -> tuple:
     the paint of each piece. Cheap, and it changes when the geometry does."""
     sig = []
     for mesh, m, paint in _placements(definition):
-        verts = mesh.vertices
-        step = max(1, len(verts) // _PROBE)
-        s = 0.0
-        for v in verts[::step]:
-            p = v.position
-            s += p.x() + p.y() * 1.000003 + p.z() * 1.000007
-        faces = mesh.faces
-        fstep = max(1, len(faces) // _PROBE)
-        colors = tuple(_paint_key(f.attrs) for f in faces[::fstep])
-        sig.append((id(mesh), len(verts), len(faces), round(s, 6),
-                    hash(colors), _paint_key(paint),
+        s, colors = _probe(mesh)
+        sig.append((id(mesh), len(mesh.vertices), len(mesh.faces), s,
+                    colors, _paint_key(paint),
                     tuple(m.data()) if m is not None else None))
     return tuple(sig)
+
+
+def _probe(mesh) -> tuple:
+    """The sampled coordinate sum and paint of one mesh, kept on it while
+    nothing says it changed: its mutation serial, counts and the dirty
+    marks a repaint leaves (``_attrs_dirty``, then ``_flags_gen`` once a
+    bake has read them) and four sampled vertices. Re-sampled on every change of the scene, the
+    pieces of a dozen library models (~110 000 faces probed) held the
+    window ~0.6 s after a hide or a paint (28-11)."""
+    verts, faces = mesh.vertices, mesh.faces
+    n = len(verts)
+    # A few vertices too: a position set by hand bumps no serial.
+    seen = tuple(verts[i].position.toTuple()
+                 for i in sorted({0, n // 3, 2 * n // 3, n - 1}) if n)
+    key = (getattr(mesh, "_mut_serial", None), n, len(faces),
+           getattr(mesh, "_flags_gen", 0), seen)
+    keep = key[0] is not None and not getattr(mesh, "_attrs_dirty", False)
+    memo = getattr(mesh, "_thumb_probe", None)
+    if keep and memo is not None and memo[0] == key:
+        return memo[1]
+    step = max(1, len(verts) // _PROBE)
+    s = 0.0
+    for v in verts[::step]:
+        p = v.position
+        s += p.x() + p.y() * 1.000003 + p.z() * 1.000007
+    fstep = max(1, len(faces) // _PROBE)
+    out = (round(s, 6), hash(tuple(_paint_key(f.attrs) for f in faces[::fstep])))
+    if keep:
+        try:
+            mesh._thumb_probe = (key, out)
+        except AttributeError:
+            pass
+    return out
 
 
 def _paint_key(attrs):

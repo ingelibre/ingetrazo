@@ -81,6 +81,7 @@ follow [SemVer](https://semver.org).
 - **Deshacer copia menos:** una línea o un empuje hacen dos copias de la malla en vez de tres o cuatro.
 - **Colocar componentes uno tras otro ya no se vuelve más lento:** el primer movimiento tras cada colocación recalculaba los límites del modelo leyendo uno a uno todos los vértices de cada componente importado. Con 40 muebles de la biblioteca en el dibujo, ese tirón baja de unos 220 ms (hasta 720) a unos 85 ms.
 - **Seleccionar un componente pesado ya no congela la ventana:** al hacer clic en un camión de la biblioteca (43 000 caras), la lista de Piezas medía cada cara aunque no estuviera a la vista (~0,8 s). Ahora se mide solo cuando la lista está en pantalla, y el clic baja a ~50 ms. Zoom a selección sobre el mismo camión, de ~140 ms a ~60 ms.
+- **Ocultar, mostrar y pintar con componentes pesados en el modelo:** ocultar un objeto hacía que se revisaran las mallas de todos los componentes, y cada cambio volvía a contar las capas y a muestrear las miniaturas de todos. Con cuatro vehículos y ocho muebles de la biblioteca, ocultar baja de ~360 a ~220 ms, mostrar todo de ~530 a ~215 ms y deshacer un pegado de ~1,1 s a ~0,12 s. Pintar un camión entero con el cubo, de ~3,7 s a ~1,7 s: el sombreado suave de sus curvas ya no se recalcula con cada pintura.
 - Tiempos con el motor Rust en Linux, de la 0.6.3.3 a la 0.6.4:
   - una línea en una rejilla de 900 caras: de 5,4 s a 0,4 s;
   - un círculo en la tapa de un modelo de 10 000 caras: de 19 s a ~1 s;
