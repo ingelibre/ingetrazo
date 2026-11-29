@@ -273,6 +273,8 @@ class LibraryDialog(QDialog):
         self._bulk_bar.setVisible(True)
         self._bulk_btn.setText(tr("Cancel download"))
         self._bulk_btn.setEnabled(True)
+        # A resumed download no longer says the last one stopped.
+        self._status.setText(tr("Downloading the library…"))
         self._bulk_timer.start(250)
 
     def _bulk_tick(self) -> None:
