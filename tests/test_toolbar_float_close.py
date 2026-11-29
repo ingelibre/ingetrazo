@@ -271,6 +271,54 @@ def test_the_drawn_grip_does_not_grow(row):
     assert grip.width() < tb.width() // 2
 
 
+def test_the_window_still_lays_out_after_a_bar_is_torn_off(row):
+    """Qt keeps the layout it saved when the drag began after a bar is
+    let go floating, and while it keeps it the window does not lay out:
+    maximized after tearing a bar off, the model stayed at its old size in
+    a corner, the rest of the screen blank (Marco's recording, 28-11)."""
+    win, tb, _home = row
+    others = {t: t.geometry() for t in win.findChildren(QToolBar)
+              if t is not tb}
+    win.resize(1300, 800)
+    for _ in range(5):
+        _app.processEvents()
+    assert tb.isFloating()
+    assert win.centralWidget().width() == 1300
+    assert win.centralWidget().geometry().bottom() == 799
+    # Nothing else moved; the docked bars keep their row.
+    for t, g in others.items():
+        assert t.geometry().topLeft() == g.topLeft()
+    # And it docks again as before.
+    strip = _strip(tb)
+    grab = strip.mapToGlobal(QPoint(strip.width() // 2, strip.height() // 2))
+    _drag(strip, grab, win.mapToGlobal(_home.topLeft() + QPoint(4, 12)))
+    assert not tb.isFloating()
+
+
+def test_a_frozen_layout_is_freed_on_the_next_resize(row, monkeypatch):
+    """A Wayland compositor may keep the release from the bar: the window
+    frees its layout itself when a resize finds it did not follow."""
+    from views import floating_toolbar
+    win, tb, _home = row
+    # Freeze it the way Qt does, by a drag whose release never came back
+    # to us: the settle hook of the bar is held off for this one.
+    monkeypatch.setattr(floating_toolbar, "unfreeze_layout",
+                        lambda *a, **k: False)
+    strip = _strip(tb)
+    grab = strip.mapToGlobal(QPoint(strip.width() // 2, strip.height() // 2))
+    _drag(strip, grab, grab + QPoint(30, 30))
+    win.resize(1100, 700)
+    for _ in range(5):
+        _app.processEvents()
+    assert win.centralWidget().width() != 1100, "the setup did not freeze"
+    monkeypatch.undo()
+    win.resize(1200, 760)
+    for _ in range(5):
+        _app.processEvents()
+    assert win.centralWidget().width() == 1200
+    assert tb.isFloating()
+
+
 @pytest.fixture
 def settings_file(tmp_path, monkeypatch):
     path = tmp_path / "prefs.ini"

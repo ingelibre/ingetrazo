@@ -118,6 +118,7 @@ follow [SemVer](https://semver.org).
 
 #### Vista y láminas
 
+- **Barras de herramientas flotantes:** al desacoplar una barra y luego maximizar o agrandar la ventana, el contenido se quedaba del tamaño anterior en una esquina hasta volver a acoplar la barra. Ahora la ventana se reorganiza al momento.
 - **El suelo de la vista llega hasta el horizonte,** sin franja blanca bajo el cielo — gracias a @APBureauEtude (#1681).
 - **Cortes de sección:** las aristas con estilo respetan el corte (#1602) — gracias a @pkosinski1984-collab por el reporte y a @canalsecuario-blip (#1634); quitar la caja de sección ya no deja el modelo cortado (#1552) — gracias a @canalsecuario-blip (#1596); y los cortes que la herramienta vuelve a encender se guardan en el estilo.
 - **Las aristas con indicación de profundidad ya no se afinan por una arista que queda fuera de la pantalla** (#1656) — gracias a @tony1233200 (#1670).
