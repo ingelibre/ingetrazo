@@ -4723,5 +4723,11 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz)，僅所選內容…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "將所選內容儲存為獨立的 .igz 檔案，以便開啟或匯入其他模型。",
+ "Save Selection as .igz…": "將所選內容另存為 .igz…",
+ "Save Selection As": "將所選內容另存為",
+ "Selection saved as {name}": "所選內容已另存為 {name}",
+ "Select something to save": "請選擇要儲存的內容"
 }

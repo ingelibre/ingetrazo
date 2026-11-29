@@ -4726,5 +4726,11 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), só a seleção…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Salva o que está selecionado em um arquivo .igz à parte, para abri-lo ou importá-lo em outro modelo.",
+ "Save Selection as .igz…": "Salvar seleção como .igz…",
+ "Save Selection As": "Salvar seleção como",
+ "Selection saved as {name}": "Seleção salva como {name}",
+ "Select something to save": "Selecione algo para salvar"
 }

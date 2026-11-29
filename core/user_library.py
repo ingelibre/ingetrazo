@@ -26,6 +26,7 @@ tray says so. Qt is only used for the settings and the Documents folder.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import re
@@ -327,45 +328,70 @@ def is_inside(path, roots=None) -> bool:
 
 
 # ---- saving a component -------------------------------------------------
-def component_scene(definition, src_scene):
+def component_scene(definition, src_scene, keep_look=False):
     """A document that holds ONE copy of ``definition``'s component, at its
     own axes, with the materials and layers it wears. Its geometry is
     shared with the open document (nothing is copied): it is only read, to
     be written out."""
     from copy import deepcopy
-    from core.group import iter_placements
     from core.kept_components import make_template
-    from core.layers import DEFAULT_LAYER, layer_of
     from core.scene import Scene
     t = make_template(definition)
     t.name = definition.name or t.name
+    if keep_look:
+        # The paint and layer of THIS copy, which a library file leaves out
+        # (they belong to the copy, not to the definition) but a piece of
+        # furniture taken to another model keeps: it arrives as it looked.
+        t.material = deepcopy(definition.material) if getattr(
+            definition, "material", None) else None
+        t.layer = getattr(definition, "layer", None)
     scene = Scene()
     scene.groups = [t]
+    _wear(scene, src_scene)
+    return scene
+
+
+def _wear(scene, src_scene) -> None:
+    """Give ``scene`` the materials and layers of ``src_scene`` that its
+    loose geometry and its groups (at every depth) use — and no others."""
+    from copy import deepcopy
+    from core.group import iter_placements
+    from core.layers import DEFAULT_LAYER, Layer, layer_of
     used_mats: set = set()
     used_layers: list = []
-    for g, _m in iter_placements(t):
-        for ent in [g, *g.mesh.faces, *g.mesh.edges]:
-            n = layer_of(ent)
-            if n != DEFAULT_LAYER and n not in used_layers:
-                used_layers.append(n)
-        mat = getattr(g, "material", None)
+
+    def note(ent):
+        n = layer_of(ent)
+        if n != DEFAULT_LAYER and n not in used_layers:
+            used_layers.append(n)
+
+    def paint(mat):
         if isinstance(mat, dict) and mat.get("mat"):
             used_mats.add(mat["mat"])
-        for f in g.mesh.faces:
+
+    def look(mesh):
+        for f in mesh.faces:
+            note(f)
             a = f.attrs or {}
             if a.get("mat"):
                 used_mats.add(a["mat"])
-            back = a.get("back")
-            if isinstance(back, dict) and back.get("mat"):
-                used_mats.add(back["mat"])
+            paint(a.get("back"))
+        for e in mesh.edges:
+            note(e)
+            paint(getattr(e, "material", None))
+
+    look(scene.mesh)
+    for top in scene.groups:
+        for g, _m in iter_placements(top):
+            note(g)
+            paint(getattr(g, "material", None))
+            look(g.mesh)
     materials = getattr(src_scene, "materials", None) or {}
     scene.materials = {n: m for n, m in materials.items() if n in used_mats}
     src_layers = {ly.name: ly for ly in getattr(src_scene, "layers", ())}
-    from core.layers import Layer
     for n in used_layers:
         ly = src_layers.get(n)
         scene.layers.append(deepcopy(ly) if ly is not None else Layer(n))
-    return scene
 
 
 def save_component(definition, src_scene, path) -> Path:
@@ -379,6 +405,96 @@ def save_component(definition, src_scene, path) -> Path:
     igz.save_scene(component_scene(definition, src_scene), path)
     return path
 
+
+
+# ---- saving a selection (#483) -------------------------------------------
+def selection_component(selection):
+    """The one component ``selection`` is made of (several copies of the
+    same one count as one), or ``None``: that one is saved at its own axes."""
+    from core.group import Group
+    picked = list(selection)
+    comps = [e for e in picked if isinstance(e, Group) and e.is_component()]
+    if not comps or len(comps) != len(picked):
+        return None
+    if len({id(g.mesh) for g in comps}) != 1:
+        return None
+    return comps[0]
+
+
+def selection_scene(selection, src_scene):
+    """A document holding what ``selection`` holds — loose faces and edges,
+    groups and components — with the materials and layers they use. One
+    component keeps its own axes (:func:`component_scene`) and the paint
+    and layer of the copy picked; anything else
+    is moved so the lower corner of its box sits at the origin, which is
+    the point the cursor holds it by when the file is imported. ``None``
+    when nothing in the selection can be saved."""
+    import numpy as np
+    from PySide6.QtGui import QVector3D
+    from core.group import (Group, copy_group, placement_points,
+                            translated_attrs)
+    from core.mesh import Edge, Face
+    from core.scene import Scene
+    one = selection_component(selection)
+    if one is not None:
+        return component_scene(one, src_scene, keep_look=True)
+    picked = list(selection)
+    faces = [e for e in picked if isinstance(e, Face)]
+    face_ids = {id(f) for f in faces}
+    # An edge of a selected face comes with the face; only the others are
+    # added on their own.
+    edges = [e for e in picked if isinstance(e, Edge)
+             and not any(id(f) in face_ids for f in e.faces)]
+    groups = [e for e in picked if isinstance(e, Group)]
+    pts = [[p.x(), p.y(), p.z()] for f in faces
+           for p in [*f.vertices, *(v for h in f.holes for v in h)]]
+    pts += [[p.x(), p.y(), p.z()] for e in edges for p in (e.a, e.b)]
+    arrays = [np.asarray(pts, dtype=float).reshape(-1, 3)]
+    arrays += [placement_points(g) for g in groups]
+    arrays = [a for a in arrays if len(a)]
+    if not arrays:
+        return None
+    lo = np.concatenate(arrays).min(axis=0)
+    delta = QVector3D(-float(lo[0]), -float(lo[1]), -float(lo[2]))
+    scene = Scene()
+    mesh = scene.mesh
+    for f in faces:
+        try:
+            nf = mesh.add_face([v + delta for v in f.vertices],
+                               [[v + delta for v in h] for h in f.holes]
+                               or None)
+        except ValueError:
+            continue
+        if f.attrs:
+            nf.attrs = translated_attrs(copy.deepcopy(f.attrs), delta)
+    for e in edges:
+        try:
+            ne = mesh.add_edge(e.a + delta, e.b + delta)
+        except ValueError:
+            continue
+        for slot in ("soft", "hidden", "curve", "layer", "polygon"):
+            setattr(ne, slot, getattr(e, slot))
+        ne.material = copy.deepcopy(e.material) if e.material else None
+    scene.groups = [copy_group(g, delta) for g in groups]
+    _wear(scene, src_scene)
+    return scene
+
+
+def save_selection(selection, src_scene, path, thumbnail=None) -> Path:
+    """Write ``selection`` to ``path`` as a document of its own (see
+    :func:`selection_scene`), with ``thumbnail`` (PNG bytes) as the
+    picture the file manager shows. Returns the path written;
+    ``ValueError`` when there is nothing to save."""
+    from formats import igz
+    scene = selection_scene(selection, src_scene)
+    if scene is None:
+        raise ValueError("nothing to save")
+    path = Path(path)
+    if path.suffix.lower() != SUFFIX:
+        path = path.with_name(path.name + SUFFIX)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    igz.save_scene(scene, path, thumbnail=thumbnail)
+    return path
 
 # ---- thumbnails ---------------------------------------------------------
 def thumbnail_cache() -> Path:

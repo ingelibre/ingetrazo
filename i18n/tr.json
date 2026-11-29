@@ -4719,5 +4719,11 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), yalnızca seçim…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Seçili olanı ayrı bir .igz dosyasına kaydeder; açmak veya başka bir modele aktarmak için.",
+ "Save Selection as .igz…": "Seçimi .igz Olarak Kaydet…",
+ "Save Selection As": "Seçimi Farklı Kaydet",
+ "Selection saved as {name}": "Seçim {name} olarak kaydedildi",
+ "Select something to save": "Kaydetmek için bir şey seçin"
 }

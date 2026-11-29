@@ -4756,5 +4756,11 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz)، التحديد فقط…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "احفظ المحدد في ملف .igz منفصل، لفتحه أو استيراده إلى نموذج آخر.",
+ "Save Selection as .igz…": "حفظ التحديد كملف .igz…",
+ "Save Selection As": "حفظ التحديد باسم",
+ "Selection saved as {name}": "حُفظ التحديد باسم {name}",
+ "Select something to save": "حدد شيئًا لحفظه"
 }

@@ -4723,5 +4723,11 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), hanya pilihan…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Simpan yang dipilih ke berkas .igz terpisah, untuk dibuka atau diimpor ke model lain.",
+ "Save Selection as .igz…": "Simpan Pilihan sebagai .igz…",
+ "Save Selection As": "Simpan Pilihan Sebagai",
+ "Selection saved as {name}": "Pilihan disimpan sebagai {name}",
+ "Select something to save": "Pilih sesuatu untuk disimpan"
 }

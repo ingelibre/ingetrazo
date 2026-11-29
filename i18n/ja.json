@@ -4720,5 +4720,11 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz)、選択範囲のみ…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "選択したものを別の .igz ファイルに保存し、開いたり別のモデルに読み込んだりできるようにします。",
+ "Save Selection as .igz…": "選択範囲を .igz として保存…",
+ "Save Selection As": "選択範囲を名前を付けて保存",
+ "Selection saved as {name}": "選択範囲を {name} として保存しました",
+ "Select something to save": "保存するものを選択してください"
 }

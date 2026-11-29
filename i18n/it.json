@@ -4720,5 +4720,11 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), solo selezione…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Salva la selezione in un file .igz a parte, per aprirlo o importarlo in un altro modello.",
+ "Save Selection as .igz…": "Salva selezione come .igz…",
+ "Save Selection As": "Salva selezione come",
+ "Selection saved as {name}": "Selezione salvata come {name}",
+ "Select something to save": "Seleziona qualcosa da salvare"
 }

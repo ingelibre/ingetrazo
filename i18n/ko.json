@@ -4720,5 +4720,11 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), 선택 항목만…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "선택한 항목을 별도의 .igz 파일로 저장하여 열거나 다른 모델로 가져올 수 있게 합니다.",
+ "Save Selection as .igz…": "선택 항목을 .igz로 저장…",
+ "Save Selection As": "선택 항목을 다른 이름으로 저장",
+ "Selection saved as {name}": "선택 항목을 {name}(으)로 저장했습니다",
+ "Select something to save": "저장할 항목을 선택하세요"
 }

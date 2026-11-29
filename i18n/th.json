@@ -4723,5 +4723,11 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz) เฉพาะส่วนที่เลือก…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "บันทึกสิ่งที่เลือกเป็นไฟล์ .igz แยก เพื่อเปิดหรือนำเข้าในแบบจำลองอื่น",
+ "Save Selection as .igz…": "บันทึกส่วนที่เลือกเป็น .igz…",
+ "Save Selection As": "บันทึกส่วนที่เลือกเป็น",
+ "Selection saved as {name}": "บันทึกส่วนที่เลือกเป็น {name} แล้ว",
+ "Select something to save": "เลือกบางอย่างเพื่อบันทึก"
 }

@@ -4723,5 +4723,11 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), само селекцията…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Запазва избраното в отделен файл .igz, за да го отворите или импортирате в друг модел.",
+ "Save Selection as .igz…": "Запазване на селекцията като .igz…",
+ "Save Selection As": "Запазване на селекцията като",
+ "Selection saved as {name}": "Селекцията е запазена като {name}",
+ "Select something to save": "Изберете нещо за запазване"
 }

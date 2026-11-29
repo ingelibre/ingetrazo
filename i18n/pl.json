@@ -4728,5 +4728,11 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), tylko zaznaczenie…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Zapisuje zaznaczenie w osobnym pliku .igz, aby je otworzyć lub zaimportować do innego modelu.",
+ "Save Selection as .igz…": "Zapisz zaznaczenie jako .igz…",
+ "Save Selection As": "Zapisz zaznaczenie jako",
+ "Selection saved as {name}": "Zaznaczenie zapisano jako {name}",
+ "Select something to save": "Zaznacz coś do zapisania"
 }

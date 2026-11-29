@@ -4719,5 +4719,11 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), hautapena soilik…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Gorde hautatutakoa .igz fitxategi bereizi batean, ireki edo beste eredu batera inportatzeko.",
+ "Save Selection as .igz…": "Gorde hautapena .igz gisa…",
+ "Save Selection As": "Gorde hautapena honela",
+ "Selection saved as {name}": "Hautapena {name} gisa gorde da",
+ "Select something to save": "Hautatu zerbait gordetzeko"
 }

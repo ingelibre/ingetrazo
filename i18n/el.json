@@ -4719,5 +4719,11 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), μόνο η επιλογή…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Αποθηκεύει την επιλογή σε ξεχωριστό αρχείο .igz, για να το ανοίξετε ή να το εισαγάγετε σε άλλο μοντέλο.",
+ "Save Selection as .igz…": "Αποθήκευση επιλογής ως .igz…",
+ "Save Selection As": "Αποθήκευση επιλογής ως",
+ "Selection saved as {name}": "Η επιλογή αποθηκεύτηκε ως {name}",
+ "Select something to save": "Επιλέξτε κάτι για αποθήκευση"
 }
