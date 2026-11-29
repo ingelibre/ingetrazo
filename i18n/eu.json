@@ -4734,4 +4734,4 @@
  "Component action failed: {error}": "Osagaiaren ekintzak huts egin du: {error}",
  "This part has no click action": "Pieza honek ez du klik-ekintzarik",
  "Click a dynamic component to run its action; Esc cancels the animation.": "Egin klik osagai dinamiko batean ekintza abiarazteko; Esc: animazioa utzi."
-}
+}
