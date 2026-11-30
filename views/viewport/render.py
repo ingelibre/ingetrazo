@@ -1596,7 +1596,13 @@ class RenderMixin:
         # lit tone) — the previous 0.80..1.0 read as "unshaded"/wrong
         # colour next to a reference render of the same building.
         d = abs(QVector3D.dotProduct(normal.normalized(), self._LIGHT))
-        return round((0.62 + 0.38 * d) * 32.0) / 32.0
+        x = (0.62 + 0.38 * d) * 32.0
+        # A NaN or infinite normal (a face so large its Newell terms
+        # overflow float32, #1635) shades as the degenerate one above:
+        # the length test lets NaN through, and round() raised on it.
+        if not math.isfinite(x):
+            return 0.84375
+        return round(x) / 32.0
 
     def _shaded_color(self, base, normal):
         """Multiply ``base`` RGB by a subtle diffuse term from the face normal vs

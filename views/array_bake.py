@@ -315,7 +315,9 @@ def shade_factors(vp, vecs):
     light = np.asarray(vp._LIGHT.toTuple(), dtype=np.float32)
     d = np.abs(_dot_rows(unit, light))
     f = np.rint((0.62 + 0.38 * d.astype(np.float64)) * 32.0) / 32.0
-    return np.where(ln.astype(np.float64) < 1e-9, 0.84375, f)
+    # A NaN or infinite normal shades as a degenerate one (#1635).
+    return np.where((ln.astype(np.float64) < 1e-9) | ~np.isfinite(f),
+                    0.84375, f)
 
 
 def shaded_colors(base, shade):
