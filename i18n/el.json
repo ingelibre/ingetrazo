@@ -4719,5 +4719,14 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Split with Plane": "Διαίρεση με επίπεδο",
+ "Split with This Plane": "Διαίρεση με αυτό το επίπεδο",
+ "Cut plane": "Επίπεδο κοπής",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Τοποθετεί ένα επίπεδο μέσα από τα επιλεγμένα στερεά· τοποθετήστε το και διαιρέστε τα στα δύο κατά μήκος του.",
+ "Select the solids to cut, then pick Split with Plane": "Επιλέξτε τα στερεά προς κοπή και μετά επιλέξτε Διαίρεση με επίπεδο",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Τοποθετήστε το επίπεδο με Μετακίνηση ή Περιστροφή, μετά δεξί κλικ πάνω του ▸ Διαίρεση με αυτό το επίπεδο (ή Enter)",
+ "The plane does not cut any solid": "Το επίπεδο δεν κόβει κανένα στερεό",
+ "That is not a plane — a group holding one flat face": "Αυτό δεν είναι επίπεδο: ομάδα με μία μόνο επίπεδη όψη",
+ "Select solids first: a cut plane goes through them.": "Επιλέξτε πρώτα στερεά: ένα επίπεδο κοπής θα περάσει από αυτά."
 }

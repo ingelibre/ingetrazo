@@ -4720,5 +4720,14 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Split with Plane": "Разрезать плоскостью",
+ "Split with This Plane": "Разрезать этой плоскостью",
+ "Cut plane": "Плоскость разреза",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Проводит плоскость через выбранные тела; расположите её, затем разрежьте их по ней на две части.",
+ "Select the solids to cut, then pick Split with Plane": "Выберите тела для разрезания, затем выберите «Разрезать плоскостью»",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Расположите плоскость инструментами «Переместить» или «Повернуть», затем щёлкните по ней правой кнопкой ▸ «Разрезать этой плоскостью» (или Enter)",
+ "The plane does not cut any solid": "Плоскость не разрезает ни одного тела",
+ "That is not a plane — a group holding one flat face": "Это не плоскость: группа с одной плоской гранью",
+ "Select solids first: a cut plane goes through them.": "Сначала выберите тела: через них пройдёт плоскость разреза."
 }

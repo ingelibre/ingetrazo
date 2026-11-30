@@ -4720,5 +4720,14 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Split with Plane": "平面で分割",
+ "Split with This Plane": "この平面で分割",
+ "Cut plane": "切断平面",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "選択したソリッドを通る平面を置きます。位置を決めてから、その平面で2つに分割します。",
+ "Select the solids to cut, then pick Split with Plane": "切断するソリッドを選択してから、平面で分割を選んでください",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "移動または回転で平面を配置し、右クリック ▸ この平面で分割(または Enter)",
+ "The plane does not cut any solid": "平面はどのソリッドも切断していません",
+ "That is not a plane — a group holding one flat face": "平面ではありません:平らな面を1つだけ持つグループが必要です",
+ "Select solids first: a cut plane goes through them.": "先にソリッドを選択してください:それらを通る切断平面が置かれます。"
 }

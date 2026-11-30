@@ -4720,5 +4720,14 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Split with Plane": "평면으로 분할",
+ "Split with This Plane": "이 평면으로 분할",
+ "Cut plane": "절단 평면",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "선택한 솔리드를 지나는 평면을 놓습니다. 위치를 잡은 다음 그 평면을 따라 둘로 나눕니다.",
+ "Select the solids to cut, then pick Split with Plane": "자를 솔리드를 선택한 다음 평면으로 분할을 고르세요",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "이동 또는 회전으로 평면을 배치한 다음 마우스 오른쪽 클릭 ▸ 이 평면으로 분할 (또는 Enter)",
+ "The plane does not cut any solid": "평면이 어떤 솔리드도 자르지 않습니다",
+ "That is not a plane — a group holding one flat face": "평면이 아닙니다: 평평한 면 하나만 가진 그룹이어야 합니다",
+ "Select solids first: a cut plane goes through them.": "먼저 솔리드를 선택하세요: 절단 평면이 그것들을 지나갑니다."
 }

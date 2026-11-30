@@ -4720,5 +4720,14 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
+ "Split with Plane": "Diviser par un plan",
+ "Split with This Plane": "Diviser par ce plan",
+ "Cut plane": "Plan de découpe",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Place un plan à travers les solides sélectionnés ; positionnez-le, puis coupez-les en deux le long de celui-ci.",
+ "Select the solids to cut, then pick Split with Plane": "Sélectionnez les solides à couper, puis choisissez Diviser par un plan",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Placez le plan avec Déplacer ou Pivoter, puis clic droit dessus ▸ Diviser par ce plan (ou Entrée)",
+ "The plane does not cut any solid": "Le plan ne coupe aucun solide",
+ "That is not a plane — a group holding one flat face": "Ce n'est pas un plan : un groupe contenant une seule face plane",
+ "Select solids first: a cut plane goes through them.": "Sélectionnez d'abord les solides : un plan de découpe les traversera."
 }

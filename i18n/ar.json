@@ -4756,5 +4756,14 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Split with Plane": "تقسيم بمستوى",
+ "Split with This Plane": "تقسيم بهذا المستوى",
+ "Cut plane": "مستوى القطع",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "يضع مستوى عبر المجسمات المحددة؛ ضعه في مكانه ثم قسّمها إلى قطعتين على امتداده.",
+ "Select the solids to cut, then pick Split with Plane": "حدد المجسمات المراد قطعها، ثم اختر تقسيم بمستوى",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "ضع المستوى باستخدام تحريك أو تدوير، ثم انقر بزر الفأرة الأيمن عليه ▸ تقسيم بهذا المستوى (أو Enter)",
+ "The plane does not cut any solid": "المستوى لا يقطع أي مجسم",
+ "That is not a plane — a group holding one flat face": "هذا ليس مستوى: مجموعة تحتوي على وجه مستوٍ واحد",
+ "Select solids first: a cut plane goes through them.": "حدد المجسمات أولاً: سيمر بها مستوى قطع."
 }

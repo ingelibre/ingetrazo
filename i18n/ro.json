@@ -4719,5 +4719,14 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Split with Plane": "Împarte cu un plan",
+ "Split with This Plane": "Împarte cu acest plan",
+ "Cut plane": "Plan de tăiere",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Pune un plan prin solidele selectate; poziționează-l, apoi împarte-le în două de-a lungul lui.",
+ "Select the solids to cut, then pick Split with Plane": "Selectează solidele de tăiat, apoi alege Împarte cu un plan",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Poziționează planul cu Deplasare sau Rotire, apoi clic dreapta pe el ▸ Împarte cu acest plan (sau Enter)",
+ "The plane does not cut any solid": "Planul nu taie niciun solid",
+ "That is not a plane — a group holding one flat face": "Acesta nu este un plan: un grup cu o singură față plană",
+ "Select solids first: a cut plane goes through them.": "Selectează mai întâi solidele: un plan de tăiere va trece prin ele."
 }

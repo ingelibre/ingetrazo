@@ -4723,5 +4723,14 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Split with Plane": "以平面分割",
+ "Split with This Plane": "以此平面分割",
+ "Cut plane": "切割平面",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "放置一個穿過所選實體的平面;擺好位置後,沿它把實體分成兩塊。",
+ "Select the solids to cut, then pick Split with Plane": "先選取要切割的實體,再選擇以平面分割",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "用移動或旋轉放置平面,然後右鍵按一下它 ▸ 以此平面分割(或按 Enter)",
+ "The plane does not cut any solid": "平面沒有切到任何實體",
+ "That is not a plane — a group holding one flat face": "這不是平面:需要只含一個平面的群組",
+ "Select solids first: a cut plane goes through them.": "請先選取實體:切割平面會穿過它們。"
 }

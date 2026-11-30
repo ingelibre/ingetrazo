@@ -4728,5 +4728,14 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Split with Plane": "Podziel płaszczyzną",
+ "Split with This Plane": "Podziel tą płaszczyzną",
+ "Cut plane": "Płaszczyzna cięcia",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Umieszcza płaszczyznę przechodzącą przez zaznaczone bryły; ustaw ją, a potem podziel je wzdłuż niej na dwie części.",
+ "Select the solids to cut, then pick Split with Plane": "Zaznacz bryły do przecięcia, a potem wybierz Podziel płaszczyzną",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Ustaw płaszczyznę narzędziem Przesuń lub Obróć, potem kliknij ją prawym przyciskiem ▸ Podziel tą płaszczyzną (lub Enter)",
+ "The plane does not cut any solid": "Płaszczyzna nie przecina żadnej bryły",
+ "That is not a plane — a group holding one flat face": "To nie jest płaszczyzna: grupa z jedną płaską ścianą",
+ "Select solids first: a cut plane goes through them.": "Najpierw zaznacz bryły: przejdzie przez nie płaszczyzna cięcia."
 }

@@ -4723,5 +4723,14 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Split with Plane": "Разрязване с равнина",
+ "Split with This Plane": "Разрязване с тази равнина",
+ "Cut plane": "Равнина на разрязване",
+ "Put a plane through the selected solids; place it, then split them in two along it.": "Поставя равнина през избраните плътни тела; позиционирайте я, после ги разрежете на две по нея.",
+ "Select the solids to cut, then pick Split with Plane": "Изберете телата за разрязване, после изберете „Разрязване с равнина“",
+ "Place the plane with Move or Rotate, then right-click it ▸ Split with This Plane (or Enter)": "Позиционирайте равнината с „Преместване“ или „Завъртане“, после десен клик върху нея ▸ „Разрязване с тази равнина“ (или Enter)",
+ "The plane does not cut any solid": "Равнината не разрязва нито едно тяло",
+ "That is not a plane — a group holding one flat face": "Това не е равнина: група с една плоска стена",
+ "Select solids first: a cut plane goes through them.": "Първо изберете телата: през тях ще мине равнина на разрязване."
 }
