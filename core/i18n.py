@@ -55,6 +55,12 @@ SYSTEM = "system"
 _catalog: dict[str, str] = {}
 _lang = "en"
 
+#: Translations contributed by extensions, ``{lang: {source: translation}}``
+#: (#507). Kept apart from the app's own :data:`_catalog` so an extension can
+#: translate its own strings but can never rename the app's menus: the app
+#: catalog is always consulted first.
+_extension_catalogs: dict[str, dict[str, str]] = {}
+
 
 #: Catalogues that ship but are not offered yet. Lao (#850) was here until
 #: its marks composed on Windows (views/script_fonts.py, round 0.6.0).
@@ -134,6 +140,28 @@ def current_language() -> str:
     return _lang
 
 
+def set_extension_translations(lang: str, catalog: dict) -> None:
+    """Merge an extension's ``{english: translation}`` map for ``lang`` (#507).
+
+    The extension's strings join the lookup for subsequent :func:`tr` calls
+    WITHOUT overriding the app's own strings: an extension must not be able to
+    rename the app's menus. Passing an empty (or non-dict) catalog removes any
+    strings this extension contributed for ``lang``.
+    """
+    lang = str(lang or "en")
+    clean = {str(k): str(v) for k, v in dict(catalog or {}).items()}
+    if clean:
+        _extension_catalogs.setdefault(lang, {}).update(clean)
+    else:
+        # No strings for this language: drop the extension's contribution.
+        _extension_catalogs.pop(lang, None)
+
+
+def clear_extension_translations() -> None:
+    """Forget every extension-contributed string (test / language reload)."""
+    _extension_catalogs.clear()
+
+
 _reverse: dict[str, str] | None = None
 _reverse_of: dict | None = None
 
@@ -155,7 +183,16 @@ def tr(text: str, /, **kwargs) -> str:
     ``.format`` runs only when keyword arguments are given, so source strings
     that contain literal braces are safe when called without kwargs.
     """
-    out = _catalog.get(text, text)
+    out = _catalog.get(text)
+    if out is None:
+        # Not one of the app's own strings: an extension may have translated
+        # it (#507). The app catalog above always wins, so an extension can
+        # never rename the app's menus.
+        ext = _extension_catalogs.get(_lang)
+        if ext:
+            out = ext.get(text)
+    if out is None:
+        out = text
     if kwargs:
         try:
             out = out.format(**kwargs)

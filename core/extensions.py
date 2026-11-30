@@ -53,6 +53,48 @@ from core.paths import app_root
 log = logging.getLogger("ingetrazo.plugins")
 
 
+def load_extension_translations(plugin_path) -> None:
+    """Merge an extension's ``i18n/<lang>.json`` catalogs into ``tr`` (#507).
+
+    ``plugin_path`` is the extension's module file (or package ``__init__``).
+    A single-file extension ``foo.py`` keeps its catalogs in ``foo/`` beside
+    it; a package keeps them in its own ``i18n/``. Each ``<lang>.json`` is a
+    flat ``{english_source: translation}`` map, exactly like the app's own
+    files, so an extension reuses the same ``tr`` and the same tooling. The
+    app's own strings are never overridden (see
+    :func:`core.i18n.set_extension_translations`). Never raises: a broken
+    catalog must not keep the extension — or the app — from starting.
+    """
+    import json
+
+    from core.i18n import set_extension_translations
+
+    try:
+        base = Path(plugin_path).resolve().parent
+        # A package (folder with __init__) keeps i18n/ inside itself; a
+        # single-file plugin keeps a sibling folder named after the module.
+        if base.name == "__pycache__":
+            base = base.parent
+        candidates = [base / "i18n"]
+        if base.name != "i18n":
+            candidates.append(base / Path(plugin_path).stem / "i18n")
+    except (OSError, TypeError, ValueError):
+        return
+
+    for i18n_dir in candidates:
+        if not i18n_dir.is_dir():
+            continue
+        for path in sorted(i18n_dir.glob("*.json")):
+            lang = path.stem
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                log.warning("extension i18n %s unreadable: %s", path, exc)
+                continue
+            if isinstance(data, dict):
+                set_extension_translations(lang, data)
+
+
 @dataclass
 class LoadedPlugin:
     """One plugin file that imported cleanly and produced tools."""
@@ -257,6 +299,12 @@ def discover_plugins(dirs=None):
                 continue
             if not callable(setup):
                 setup = None
+            # Merge this extension's own i18n/<lang>.json catalogs (#507)
+            # before any setup() runs, so its strings are translated too.
+            try:
+                load_extension_translations(file)
+            except Exception:  # noqa: BLE001 — a bad catalog must not drop it
+                log.exception("plugin %r: bad i18n catalog", stem)
             if tools or setup is not None:
                 plugins.append(LoadedPlugin(stem, file, tools, setup))
                 for t in tools:

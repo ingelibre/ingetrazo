@@ -520,3 +520,15 @@ class ExtensionApp:
     def workspace(self):
         """The workspace shown instead of the model, or None."""
         return self._window.workspace()
+
+    # ---- Translations (#507) ----------------------------------------------
+    def add_translations(self, lang: str, catalog: dict) -> None:
+        """Contribute ``{english_source: translation}`` strings for ``lang``.
+
+        Use this for strings built at run time that no ``i18n/<lang>.json``
+        file can hold. The strings join the lookup for :func:`tr` without ever
+        overriding the app's own strings — an extension cannot rename the
+        app's menus. See :func:`core.i18n.set_extension_translations`.
+        """
+        from core.i18n import set_extension_translations
+        set_extension_translations(lang, catalog)
