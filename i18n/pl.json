@@ -4728,5 +4728,7 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Free orbit: go over the model": "Swobodna orbita: przechodzenie nad modelem",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Kamera może obrócić się całkowicie nad górą i pod spodem; model może znaleźć się do góry nogami. Każdy widok standardowy go prostuje."
 }

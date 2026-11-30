@@ -4719,5 +4719,7 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Free orbit: go over the model": "Serbest yörünge: modelin üstünden geç",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Kamera üstten ve alttan tam tur dönebilir; model baş aşağı kalabilir. Herhangi bir standart görünüm onu düzeltir."
 }

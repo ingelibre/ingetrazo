@@ -4723,5 +4723,7 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Free orbit: go over the model": "自由環繞：越過模型頂部",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "相機可以從上方和下方完整旋轉一圈；模型可能會上下顛倒。任何標準視圖都會將其擺正。"
 }

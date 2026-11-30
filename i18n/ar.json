@@ -4756,5 +4756,7 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Free orbit: go over the model": "مدار حر: المرور فوق النموذج",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "يمكن للكاميرا أن تدور دورة كاملة من الأعلى ومن الأسفل؛ وقد يصبح النموذج مقلوبًا. أي عرض قياسي يعيده معتدلًا."
 }

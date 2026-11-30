@@ -4723,5 +4723,7 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Free orbit: go over the model": "วงโคจรอิสระ: ผ่านเหนือโมเดล",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "กล้องหมุนได้รอบเต็มทั้งด้านบนและด้านล่าง โมเดลอาจกลับหัว มุมมองมาตรฐานใดก็ได้จะตั้งให้ตรงอีกครั้ง"
 }

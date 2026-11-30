@@ -4723,5 +4723,7 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Free orbit: go over the model": "Свободна орбита: през горната страна на модела",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Камерата може да се завърти изцяло отгоре и отдолу; моделът може да се окаже с главата надолу. Всеки стандартен изглед го изправя."
 }

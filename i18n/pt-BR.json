@@ -4726,5 +4726,7 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Free orbit: go over the model": "Órbita livre: passar por cima do modelo",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "A câmera pode dar a volta completa por cima e por baixo; o modelo pode ficar de cabeça para baixo. Qualquer vista padrão o endireita."
 }

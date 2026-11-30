@@ -4720,5 +4720,7 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Free orbit: go over the model": "자유 궤도: 모델 위로 넘어가기",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "카메라가 위와 아래로 완전히 한 바퀴 돌 수 있습니다. 모델이 뒤집힐 수 있습니다. 표준 뷰를 선택하면 바로 세워집니다."
 }

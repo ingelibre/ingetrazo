@@ -4720,5 +4720,7 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Free orbit: go over the model": "Freier Orbit: über das Modell hinweg",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Die Kamera kann ganz über die Oberseite und unter der Unterseite herumdrehen; das Modell kann dabei kopfstehen. Jede Standardansicht richtet es wieder auf."
 }

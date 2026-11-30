@@ -4719,5 +4719,7 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Free orbit: go over the model": "Orbita librea: eredua gainetik igaro",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Kamerak bira osoa eman dezake goitik eta behetik; eredua buruz behera gera daiteke. Edozein ikuspegi estandarrek zuzentzen du."
 }

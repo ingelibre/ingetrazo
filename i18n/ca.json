@@ -4722,5 +4722,7 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Free orbit: go over the model": "Òrbita lliure: passar per damunt del model",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "La càmera pot fer la volta completa per dalt i per baix; el model pot quedar cap per avall. Qualsevol vista estàndard el redreça."
 }
