@@ -766,11 +766,108 @@ class SelectTool(Tool):
     uses_snap = False  # selecting picks geometry; no snap markers
     box_select = True   # supports the rubber-band window / crossing box
 
+    #: A live platform's handle being dragged (tools/terrain_platform.py).
+    _platform_drag = None
+    #: The platform handle under the cursor, ``(kind, index)``.
+    _platform_hover = None
+
     def on_activate(self, viewport) -> None:
-        pass
+        self._platform_drag = None
+        self._platform_hover = None
 
     def on_deactivate(self, viewport) -> None:
         viewport.set_hover(None)
+        self._platform_drag = None
+        self._platform_hover = None
+
+    # ---- A live platform's handles (core/terrain_platform.py) ---------------
+    def _platform_press(self, ctx: ToolContext) -> bool:
+        """A press on a handle of the selected platform starts dragging it."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        if got is None:
+            return False
+        platform, terrain = got
+        from core.terrain_platform import describe
+        desc = describe(platform)
+        if desc is None:
+            return False
+        hit = handles.pick(ctx.viewport, terrain, handles.State(*desc),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._platform_drag = handles.Drag(
+            ctx.viewport, platform, terrain, hit[0], hit[1],
+            ctx.screen.x(), ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _platform_finish(self, viewport) -> None:
+        drag, self._platform_drag = self._platform_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.platform])
+        viewport.update()
+
+    def on_release(self, viewport) -> None:
+        if self._platform_drag is not None:
+            self._platform_finish(viewport)
+
+    def on_cancel(self, viewport) -> None:
+        if self._platform_drag is not None:
+            self._platform_drag = None
+            viewport.update()
+
+    def on_value(self, viewport, value) -> bool:
+        drag = self._platform_drag
+        if drag is None or isinstance(value, tuple):
+            return False
+        if not drag.type_value(float(value)):
+            return False
+        self._platform_finish(viewport)
+        return True
+
+    def draw_overlay(self, viewport, painter) -> None:
+        from tools import terrain_platform as handles
+        drag = self._platform_drag
+        if drag is not None:
+            handles.draw(viewport, painter, drag.terrain, drag.state, drag)
+            return
+        got = handles.selected_platform(viewport)
+        if got is None:
+            return
+        from core.terrain_platform import describe
+        desc = describe(got[0])
+        if desc is not None:
+            handles.draw(viewport, painter, got[1], handles.State(*desc),
+                         hover=self._platform_hover)
+
+    def _platform_hover_at(self, ctx: ToolContext) -> bool:
+        """Track the handle under the cursor; True while one is (the status
+        bar names what it does, and the pick below is skipped)."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        hit = None
+        if got is not None:
+            from core.terrain_platform import describe
+            desc = describe(got[0])
+            if desc is not None:
+                hit = handles.pick(ctx.viewport, got[1],
+                                   handles.State(*desc),
+                                   ctx.screen.x(), ctx.screen.y())
+        if hit != self._platform_hover:
+            self._platform_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(handles.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
 
     def _pick(self, viewport, screen_x: float, screen_y: float):
         """A group (picked as a unit) takes priority; then the edge under the
@@ -853,8 +950,11 @@ class SelectTool(Tool):
         """The viewport asks before a press turns into a rubber band: a
         press on an arrow of the SELECTED section box picks up the Section
         Box tool and starts sliding that face — the arrows are there to be
-        pulled. True if it took the press."""
+        pulled. A press on a handle of the selected live platform starts
+        dragging that handle. True if it took the press."""
         viewport = ctx.viewport
+        if self._platform_press(ctx):
+            return True
         shown = getattr(viewport, "_section_boxes_shown", None)
         if shown is None:
             return False
@@ -1039,6 +1139,13 @@ class SelectTool(Tool):
 
     def on_hover(self, ctx: ToolContext) -> None:
         viewport = ctx.viewport
+        drag = self._platform_drag
+        if drag is not None:
+            drag.hover(viewport, ctx.screen.x(), ctx.screen.y(), ctx.world)
+            viewport.update()
+            return
+        if self._platform_hover_at(ctx):
+            return
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         # A face under the cursor is not marked (#832:
         # «very visually distracting»); edges still light up, thin lines

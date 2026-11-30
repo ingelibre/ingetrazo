@@ -4727,5 +4727,17 @@
  "Show Grid": "แสดงตาราง",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "วาดช่องของภูมิประเทศเป็นเส้นบางขณะที่คุณแก้ไข พื้นยังคงเรียบ",
  "{count} selected vertices rise with the push": "จุดยอดที่เลือก {count} จุดยกขึ้นตามแรงดัน",
- "{count} selected vertices": "จุดยอดที่เลือก {count} จุด"
+ "{count} selected vertices": "จุดยอดที่เลือก {count} จุด",
+ "Platform": "ลานระดับ",
+ "Slope: {percent} %": "ลาด: {percent} %",
+ "Slope {percent} %": "ลาด {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "ตัดลานระดับแนวราบตามรูปของหน้าลงในภูมิประเทศ พร้อมลาดโดยรอบที่ยังแก้ไขได้ พิมพ์ความลาดเป็นเปอร์เซ็นต์ก่อน",
+ "Click the face with the platform's shape. Type the slope in percent first.": "คลิกหน้าที่มีรูปของลานระดับ พิมพ์ความลาดเป็นเปอร์เซ็นต์ก่อน",
+ "Platform stamped: select it to change its height, sides and slopes": "ประทับลานระดับแล้ว: เลือกเพื่อเปลี่ยนความสูง ด้าน และลาด",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "ภูมิประเทศถูกแก้ไขด้วยมือ: ลานระดับของมันอยู่ที่เดิมและแก้ไขไม่ได้อีก",
+ "Drag to move this corner of the platform": "ลากเพื่อย้ายมุมนี้ของลานระดับ",
+ "Drag to add a corner here": "ลากเพื่อเพิ่มมุมตรงนี้",
+ "Drag to push this side out or in, or type the distance": "ลากเพื่อดันด้านนี้ออกหรือเข้า หรือพิมพ์ระยะ",
+ "Drag up or down to raise the platform, or type the rise": "ลากขึ้นหรือลงเพื่อยกลานระดับ หรือพิมพ์ระยะยก",
+ "Drag to change this side's slope, or type the percent": "ลากเพื่อเปลี่ยนลาดของด้านนี้ หรือพิมพ์เปอร์เซ็นต์"
 }

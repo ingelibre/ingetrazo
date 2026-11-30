@@ -4760,5 +4760,17 @@
  "Show Grid": "إظهار الشبكة",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "يرسم خلايا التضاريس بخطوط رفيعة أثناء تحريرها؛ تبقى الأرض ناعمة",
  "{count} selected vertices rise with the push": "ترتفع الرؤوس المحددة ({count}) مع الدفع",
- "{count} selected vertices": "الرؤوس المحددة: {count}"
+ "{count} selected vertices": "الرؤوس المحددة: {count}",
+ "Platform": "منصة",
+ "Slope: {percent} %": "المنحدر: {percent} %",
+ "Slope {percent} %": "المنحدر {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "يقطع في التضاريس منصة أفقية بشكل وجه، يحيط بها منحدر يبقى قابلًا للتحرير. اكتب الميل بالنسبة المئوية أولًا.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "انقر الوجه الذي له شكل المنصة. اكتب الميل بالنسبة المئوية أولًا.",
+ "Platform stamped: select it to change its height, sides and slopes": "طُبعت المنصة: حدّدها لتغيير ارتفاعها وجوانبها ومنحدراتها",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "حُرِّرت التضاريس يدويًا: تبقى منصاتها في مكانها ولم تعد قابلة للتحرير",
+ "Drag to move this corner of the platform": "اسحب لتحريك هذه الزاوية من المنصة",
+ "Drag to add a corner here": "اسحب لإضافة زاوية هنا",
+ "Drag to push this side out or in, or type the distance": "اسحب لدفع هذا الجانب إلى الخارج أو الداخل، أو اكتب المسافة",
+ "Drag up or down to raise the platform, or type the rise": "اسحب لأعلى أو لأسفل لرفع المنصة، أو اكتب مقدار الرفع",
+ "Drag to change this side's slope, or type the percent": "اسحب لتغيير منحدر هذا الجانب، أو اكتب النسبة المئوية"
 }

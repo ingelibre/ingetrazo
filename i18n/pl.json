@@ -4732,5 +4732,17 @@
  "Show Grid": "Pokaż siatkę",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Rysuje komórki terenu cienkimi liniami podczas jego edycji; teren pozostaje gładki",
  "{count} selected vertices rise with the push": "Zaznaczone wierzchołki ({count}) podnoszą się z pchnięciem",
- "{count} selected vertices": "Zaznaczone wierzchołki: {count}"
+ "{count} selected vertices": "Zaznaczone wierzchołki: {count}",
+ "Platform": "Platforma",
+ "Slope: {percent} %": "Skarpa: {percent} %",
+ "Slope {percent} %": "Skarpa {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Wycina w terenie poziomą platformę o kształcie ściany, otoczoną skarpą, którą można dalej edytować. Najpierw wpisz nachylenie w procentach.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Kliknij ścianę o kształcie platformy. Najpierw wpisz nachylenie w procentach.",
+ "Platform stamped: select it to change its height, sides and slopes": "Platforma odciśnięta: zaznacz ją, aby zmienić wysokość, boki i skarpy",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Teren edytowano ręcznie: jego platformy zostają na miejscu i nie można ich już edytować",
+ "Drag to move this corner of the platform": "Przeciągnij, aby przesunąć ten narożnik platformy",
+ "Drag to add a corner here": "Przeciągnij, aby dodać tu narożnik",
+ "Drag to push this side out or in, or type the distance": "Przeciągnij, aby wysunąć lub cofnąć ten bok, albo wpisz odległość",
+ "Drag up or down to raise the platform, or type the rise": "Przeciągnij w górę lub w dół, aby podnieść platformę, albo wpisz wzniesienie",
+ "Drag to change this side's slope, or type the percent": "Przeciągnij, aby zmienić nachylenie skarpy tego boku, albo wpisz procent"
 }

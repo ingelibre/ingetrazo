@@ -4727,5 +4727,17 @@
  "Show Grid": "Tampilkan Kisi",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Menggambar sel medan sebagai garis tipis saat Anda mengeditnya; medan tetap halus",
  "{count} selected vertices rise with the push": "{count} titik sudut terpilih naik bersama dorongan",
- "{count} selected vertices": "{count} titik sudut terpilih"
+ "{count} selected vertices": "{count} titik sudut terpilih",
+ "Platform": "Platform",
+ "Slope: {percent} %": "Lereng: {percent} %",
+ "Slope {percent} %": "Lereng {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Memotong platform datar berbentuk sebuah bidang ke dalam medan, dengan lereng di sekelilingnya yang tetap dapat diedit. Ketik dulu kemiringan dalam persen.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Klik bidang yang berbentuk platform. Ketik dulu kemiringan dalam persen.",
+ "Platform stamped: select it to change its height, sides and slopes": "Platform tercetak: pilih untuk mengubah tinggi, sisi, dan lerengnya",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Medan diedit secara manual: platformnya tetap di tempat dan tidak dapat diedit lagi",
+ "Drag to move this corner of the platform": "Seret untuk memindahkan sudut platform ini",
+ "Drag to add a corner here": "Seret untuk menambah sudut di sini",
+ "Drag to push this side out or in, or type the distance": "Seret untuk mendorong sisi ini keluar atau ke dalam, atau ketik jaraknya",
+ "Drag up or down to raise the platform, or type the rise": "Seret ke atas atau ke bawah untuk menaikkan platform, atau ketik kenaikannya",
+ "Drag to change this side's slope, or type the percent": "Seret untuk mengubah lereng sisi ini, atau ketik persennya"
 }

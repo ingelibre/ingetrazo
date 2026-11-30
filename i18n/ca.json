@@ -4726,5 +4726,17 @@
  "Show Grid": "Mostra la graella",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Dibuixa les cel·les del terreny com a línies fines mentre l'edites; el terreny continua llis",
  "{count} selected vertices rise with the push": "{count} vèrtexs seleccionats pugen amb l'empenta",
- "{count} selected vertices": "{count} vèrtexs seleccionats"
+ "{count} selected vertices": "{count} vèrtexs seleccionats",
+ "Platform": "Plataforma",
+ "Slope: {percent} %": "Talús: {percent} %",
+ "Slope {percent} %": "Talús {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Retalla al terreny una plataforma horitzontal amb la forma d'una cara, amb un talús al voltant que continua sent editable. Tecleja abans el talús en percentatge.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Clic a la cara amb la forma de la plataforma. Tecleja abans el talús en percentatge.",
+ "Platform stamped: select it to change its height, sides and slopes": "Plataforma estampada: selecciona-la per canviar-ne l'alçada, els costats i els talussos",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "El terreny s'ha editat a mà: les seves plataformes es queden on són i ja no són editables",
+ "Drag to move this corner of the platform": "Arrossega per moure aquesta cantonada de la plataforma",
+ "Drag to add a corner here": "Arrossega per afegir una cantonada aquí",
+ "Drag to push this side out or in, or type the distance": "Arrossega per treure o ficar aquest costat, o tecleja la distància",
+ "Drag up or down to raise the platform, or type the rise": "Arrossega amunt o avall per pujar la plataforma, o tecleja la pujada",
+ "Drag to change this side's slope, or type the percent": "Arrossega per canviar el talús d'aquest costat, o tecleja el percentatge"
 }

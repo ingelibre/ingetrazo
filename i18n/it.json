@@ -4724,5 +4724,17 @@
  "Show Grid": "Mostra griglia",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Disegna le celle del terreno come linee sottili mentre lo modifichi; il terreno resta liscio",
  "{count} selected vertices rise with the push": "{count} vertici selezionati salgono con la spinta",
- "{count} selected vertices": "{count} vertici selezionati"
+ "{count} selected vertices": "{count} vertici selezionati",
+ "Platform": "Piattaforma",
+ "Slope: {percent} %": "Scarpata: {percent} %",
+ "Slope {percent} %": "Scarpata {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Ritaglia nel terreno una piattaforma orizzontale con la forma di una faccia, con una scarpata intorno che resta modificabile. Digita prima la pendenza in percentuale.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Clic sulla faccia con la forma della piattaforma. Digita prima la pendenza in percentuale.",
+ "Platform stamped: select it to change its height, sides and slopes": "Piattaforma impressa: selezionala per cambiarne altezza, lati e scarpate",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Il terreno è stato modificato a mano: le sue piattaforme restano dove sono e non sono più modificabili",
+ "Drag to move this corner of the platform": "Trascina per spostare questo angolo della piattaforma",
+ "Drag to add a corner here": "Trascina per aggiungere un angolo qui",
+ "Drag to push this side out or in, or type the distance": "Trascina per spingere questo lato in fuori o in dentro, o digita la distanza",
+ "Drag up or down to raise the platform, or type the rise": "Trascina in su o in giù per alzare la piattaforma, o digita l'alzata",
+ "Drag to change this side's slope, or type the percent": "Trascina per cambiare la pendenza di questo lato, o digita la percentuale"
 }

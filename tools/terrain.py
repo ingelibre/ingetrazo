@@ -69,6 +69,12 @@ _RING_SEGMENTS = 48
 _PREVIEW_LINES = 60
 
 
+def _pct(value: float) -> str:
+    """A slope in percent as the status bar writes it: «33», «12.5»."""
+    text = f"{float(value):.1f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
 def _fmt(length: float) -> str:
     from core.units import fmt_len
     return fmt_len(length)
@@ -487,13 +493,14 @@ class TerrainStampTool(Tool):
 
     name = "Stamp Platform"
     description = ("Cut a level platform the shape of a face into the "
-                   "ground, with a slope round it. Type the slope width "
-                   "first.")
+                   "ground, with a slope round it that stays editable. "
+                   "Type the slope in percent first.")
     vcb_label = "Slope"
     allow_inferences = False
 
-    #: The plan width of the slope round the next platform; kept.
-    slope = 1.0
+    #: The slope round the next platform, in percent (rise over run);
+    #: kept between uses.
+    slope = 33.0
 
     def __init__(self) -> None:
         #: The platform's outline (world points) and the mesh it is in.
@@ -587,27 +594,64 @@ class TerrainStampTool(Tool):
         if isinstance(value, tuple):
             return False
         if self.start_point is None:
-            if value < 0.0:
+            from core.terrain_platform import MAX_SLOPE, MIN_SLOPE
+            if not MIN_SLOPE <= value <= MAX_SLOPE:
                 return False
             self.slope = float(value)
-            viewport.flash_status(tr("Slope: {size}", size=_fmt(value)))
+            viewport.flash_status(tr("Slope: {percent} %",
+                                     percent=_pct(value)))
             self.refresh_hint(viewport)
             return True
         self._commit(viewport, self.level() + float(value))
         return True
 
+    @staticmethod
+    def _terrain_group(viewport, mesh):
+        """The group whose own mesh ``mesh`` is — the terrain the platform
+        goes into, its groups' live platforms nested in it — or ``None``
+        for loose ground or a terrain nested deeper than the context."""
+        scene = viewport.scene
+        open_group = getattr(scene, "edit_group", None)
+        if open_group is not None and mesh is scene.mesh:
+            return open_group
+        for g in getattr(scene, "groups", ()) or ():
+            if g.mesh is mesh and not g.is_component():
+                return g
+        return None
+
     def _commit(self, viewport, height: float) -> None:
+        from core import terrain_platform as tp
+        from core.terrain_mesh import _vertical
         mesh, xform = self._target
-        from core.terrain_mesh import StampCommand
-        cmd = StampCommand(mesh, self.footprint, height, self.slope, xform)
-        viewport.history.execute(cmd)
-        if cmd.result == 0 and viewport.history.last_error is None:
-            viewport.flash_status(tr("The shape is not over this ground."))
+        terrain = self._terrain_group(viewport, mesh)
+        if terrain is not None and _vertical(getattr(terrain, "xform", None)):
+            inv = None
+            if terrain.xform is not None:
+                inv, _ok = terrain.xform.inverted()
+            local = [inv.map(QVector3D(p.x(), p.y(), height))
+                     if inv is not None else QVector3D(p.x(), p.y(), height)
+                     for p in self.footprint]
+            poly = [(p.x(), p.y()) for p in local]
+            level = sum(p.z() for p in local) / len(local)
+            cmd = tp.AddPlatformCommand(terrain, poly, level, self.slope)
+            viewport.history.execute(cmd)
+            if viewport.history.last_error is None and cmd.group is not None:
+                if getattr(viewport.scene, "edit_group", None) is terrain:
+                    viewport.scene.select([cmd.group])
+                viewport.flash_status(tr(
+                    "Platform stamped: select it to change its height, "
+                    "sides and slopes"), 5000)
+        else:
+            cmd = tp.StampPercentCommand(mesh, self.footprint, height,
+                                         self.slope, xform)
+            viewport.history.execute(cmd)
+            if cmd.result == 0 and viewport.history.last_error is None:
+                viewport.flash_status(tr("The shape is not over this ground."))
         self._reset()
         viewport.update()
 
     def status_clause(self) -> str:
-        return tr("Slope {size}", size=_fmt(self.slope))
+        return tr("Slope {percent} %", percent=_pct(self.slope))
 
     def value_label(self):
         if self.start_point is None or self.hover_point is None:

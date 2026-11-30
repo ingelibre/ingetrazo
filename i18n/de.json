@@ -4724,5 +4724,17 @@
  "Show Grid": "Raster anzeigen",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Zeichnet die Zellen des Geländes als feine Linien, während Sie es bearbeiten; das Gelände bleibt glatt",
  "{count} selected vertices rise with the push": "{count} ausgewählte Punkte heben sich mit dem Schub",
- "{count} selected vertices": "{count} ausgewählte Punkte"
+ "{count} selected vertices": "{count} ausgewählte Punkte",
+ "Platform": "Plattform",
+ "Slope: {percent} %": "Böschung: {percent} %",
+ "Slope {percent} %": "Böschung {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Prägt eine waagerechte Plattform in Form einer Fläche ins Gelände, mit einer Böschung ringsum, die bearbeitbar bleibt. Zuerst die Neigung in Prozent eingeben.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Auf die Fläche mit der Form der Plattform klicken. Zuerst die Neigung in Prozent eingeben.",
+ "Platform stamped: select it to change its height, sides and slopes": "Plattform eingeprägt: auswählen, um Höhe, Seiten und Böschungen zu ändern",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Das Gelände wurde von Hand bearbeitet: Seine Plattformen bleiben, wo sie sind, und sind nicht mehr bearbeitbar",
+ "Drag to move this corner of the platform": "Ziehen, um diese Ecke der Plattform zu verschieben",
+ "Drag to add a corner here": "Ziehen, um hier eine Ecke hinzuzufügen",
+ "Drag to push this side out or in, or type the distance": "Ziehen, um diese Seite nach außen oder innen zu schieben, oder den Abstand eingeben",
+ "Drag up or down to raise the platform, or type the rise": "Nach oben oder unten ziehen, um die Plattform anzuheben, oder die Höhe eingeben",
+ "Drag to change this side's slope, or type the percent": "Ziehen, um die Neigung dieser Seite zu ändern, oder den Prozentwert eingeben"
 }

@@ -4723,5 +4723,17 @@
  "Show Grid": "Izgarayı göster",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Araziyi düzenlerken hücrelerini ince çizgilerle çizer; arazi pürüzsüz kalır",
  "{count} selected vertices rise with the push": "Seçili {count} köşe itmeyle birlikte yükselir",
- "{count} selected vertices": "Seçili {count} köşe"
+ "{count} selected vertices": "Seçili {count} köşe",
+ "Platform": "Platform",
+ "Slope: {percent} %": "Şev: %{percent}",
+ "Slope {percent} %": "Şev %{percent}",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Araziye bir yüzün biçiminde yatay bir platform oyar; çevresindeki şev düzenlenebilir kalır. Önce eğimi yüzde olarak yazın.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Platformun biçimindeki yüze tıklayın. Önce eğimi yüzde olarak yazın.",
+ "Platform stamped: select it to change its height, sides and slopes": "Platform oyuldu: yüksekliğini, kenarlarını ve şevlerini değiştirmek için seçin",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Arazi elle düzenlendi: platformları yerinde kalır ve artık düzenlenemez",
+ "Drag to move this corner of the platform": "Platformun bu köşesini taşımak için sürükleyin",
+ "Drag to add a corner here": "Buraya köşe eklemek için sürükleyin",
+ "Drag to push this side out or in, or type the distance": "Bu kenarı dışarı ya da içeri itmek için sürükleyin veya mesafeyi yazın",
+ "Drag up or down to raise the platform, or type the rise": "Platformu yükseltmek için yukarı ya da aşağı sürükleyin veya yükselmeyi yazın",
+ "Drag to change this side's slope, or type the percent": "Bu kenarın şevini değiştirmek için sürükleyin veya yüzdeyi yazın"
 }

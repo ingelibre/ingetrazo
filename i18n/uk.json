@@ -4732,5 +4732,17 @@
  "Show Grid": "Показати сітку",
  "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Малює комірки рельєфу тонкими лініями, поки ви його редагуєте; рельєф лишається гладким",
  "{count} selected vertices rise with the push": "Вибрані вершини ({count}) піднімаються разом із поштовхом",
- "{count} selected vertices": "Вибрано вершин: {count}"
+ "{count} selected vertices": "Вибрано вершин: {count}",
+ "Platform": "Майданчик",
+ "Slope: {percent} %": "Укіс: {percent} %",
+ "Slope {percent} %": "Укіс {percent} %",
+ "Cut a level platform the shape of a face into the ground, with a slope round it that stays editable. Type the slope in percent first.": "Врізає в рельєф горизонтальний майданчик за формою грані з укосом довкола, який можна змінювати й далі. Спершу введіть ухил у відсотках.",
+ "Click the face with the platform's shape. Type the slope in percent first.": "Клацніть грань із формою майданчика. Спершу введіть ухил у відсотках.",
+ "Platform stamped: select it to change its height, sides and slopes": "Майданчик втиснуто: виберіть його, щоб змінити висоту, сторони й укоси",
+ "The terrain was edited by hand: its platforms stay where they are, and are no longer editable": "Рельєф змінено вручну: його майданчики лишаються на місці й більше не редагуються",
+ "Drag to move this corner of the platform": "Перетягніть, щоб посунути цей кут майданчика",
+ "Drag to add a corner here": "Перетягніть, щоб додати тут кут",
+ "Drag to push this side out or in, or type the distance": "Перетягніть, щоб висунути чи всунути цю сторону, або введіть відстань",
+ "Drag up or down to raise the platform, or type the rise": "Перетягніть угору чи вниз, щоб підняти майданчик, або введіть підйом",
+ "Drag to change this side's slope, or type the percent": "Перетягніть, щоб змінити укіс цієї сторони, або введіть відсоток"
 }
