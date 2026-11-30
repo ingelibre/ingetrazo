@@ -4720,5 +4720,14 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "Reload Component": "Ricarica componente",
+ "{name} was not found — choose its file": "{name} non trovato: scegli il suo file",
+ "{name} reloaded from {file} ({n} copies)": "{name} ricaricato da {file} ({n} copie)",
+ "Reload From": "Ricarica da",
+ "Reload · {name}": "Ricarica · {name}",
+ "Reload": "Ricarica",
+ "Reload From…": "Ricarica da…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Rilegge il suo file: tutte le copie prendono la nuova definizione e restano dove sono",
+ "Choose the file to read this component from": "Scegli il file da cui leggere questo componente"
 }

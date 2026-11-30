@@ -4719,5 +4719,14 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Reload Component": "Поново учитај компоненту",
+ "{name} was not found — choose its file": "{name} није пронађен: изаберите његову датотеку",
+ "{name} reloaded from {file} ({n} copies)": "{name} поново учитан из {file} ({n} копија)",
+ "Reload From": "Поново учитај из",
+ "Reload · {name}": "Поново учитај · {name}",
+ "Reload": "Поново учитај",
+ "Reload From…": "Поново учитај из…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Поново чита датотеку: све копије добијају нову дефиницију и остају на месту",
+ "Choose the file to read this component from": "Изаберите датотеку из које се чита ова компонента"
 }

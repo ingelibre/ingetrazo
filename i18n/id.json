@@ -4723,5 +4723,14 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Reload Component": "Muat ulang komponen",
+ "{name} was not found — choose its file": "{name} tidak ditemukan: pilih berkasnya",
+ "{name} reloaded from {file} ({n} copies)": "{name} dimuat ulang dari {file} ({n} salinan)",
+ "Reload From": "Muat ulang dari",
+ "Reload · {name}": "Muat ulang · {name}",
+ "Reload": "Muat ulang",
+ "Reload From…": "Muat ulang dari…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Membaca berkasnya lagi: semua salinan mengambil definisi baru dan tetap di tempatnya",
+ "Choose the file to read this component from": "Pilih berkas untuk membaca komponen ini"
 }

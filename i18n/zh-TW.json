@@ -4723,5 +4723,14 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Reload Component": "重新載入元件",
+ "{name} was not found — choose its file": "找不到 {name}：請選擇它的檔案",
+ "{name} reloaded from {file} ({n} copies)": "已從 {file} 重新載入 {name}（{n} 個副本）",
+ "Reload From": "重新載入自",
+ "Reload · {name}": "重新載入 · {name}",
+ "Reload": "重新載入",
+ "Reload From…": "從其他檔案重新載入…",
+ "Read its file again: every copy takes the new definition and stays where it is": "重新讀取檔案：所有副本採用新定義並留在原位",
+ "Choose the file to read this component from": "選擇讀取此元件的檔案"
 }

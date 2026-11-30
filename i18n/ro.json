@@ -4719,5 +4719,14 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Reload Component": "Reîncarcă componenta",
+ "{name} was not found — choose its file": "{name} nu a fost găsit: alege fișierul",
+ "{name} reloaded from {file} ({n} copies)": "{name} reîncărcat din {file} ({n} copii)",
+ "Reload From": "Reîncarcă din",
+ "Reload · {name}": "Reîncarcă · {name}",
+ "Reload": "Reîncarcă",
+ "Reload From…": "Reîncarcă din…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Citește din nou fișierul: toate copiile primesc definiția nouă și rămân pe loc",
+ "Choose the file to read this component from": "Alege fișierul din care se citește această componentă"
 }

@@ -4719,5 +4719,14 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Reload Component": "Επαναφόρτωση στοιχείου",
+ "{name} was not found — choose its file": "Δεν βρέθηκε το {name}: επιλέξτε το αρχείο του",
+ "{name} reloaded from {file} ({n} copies)": "Το {name} επαναφορτώθηκε από {file} ({n} αντίγραφα)",
+ "Reload From": "Επαναφόρτωση από",
+ "Reload · {name}": "Επαναφόρτωση · {name}",
+ "Reload": "Επαναφόρτωση",
+ "Reload From…": "Επαναφόρτωση από…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Διαβάζει ξανά το αρχείο: όλα τα αντίγραφα παίρνουν τον νέο ορισμό και μένουν στη θέση τους",
+ "Choose the file to read this component from": "Επιλέξτε το αρχείο από το οποίο θα διαβαστεί αυτό το στοιχείο"
 }

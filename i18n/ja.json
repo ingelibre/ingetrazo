@@ -4720,5 +4720,14 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Reload Component": "コンポーネントを再読み込み",
+ "{name} was not found — choose its file": "{name} が見つかりません：ファイルを選んでください",
+ "{name} reloaded from {file} ({n} copies)": "{name} を {file} から再読み込みしました（{n} 個のコピー）",
+ "Reload From": "再読み込み元",
+ "Reload · {name}": "再読み込み · {name}",
+ "Reload": "再読み込み",
+ "Reload From…": "別のファイルから再読み込み…",
+ "Read its file again: every copy takes the new definition and stays where it is": "ファイルを読み直します：すべてのコピーが新しい定義になり、位置はそのままです",
+ "Choose the file to read this component from": "このコンポーネントを読み込むファイルを選択"
 }

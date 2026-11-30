@@ -84,5 +84,14 @@
  "Plants": "Plants",
  "Uncategorized": "Uncategorized",
  "Downloading the library…": "Downloading the library…",
- "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff"
+ "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff",
+ "Reload Component": "Reload Component",
+ "{name} was not found — choose its file": "{name} was not found — choose its file",
+ "{name} reloaded from {file} ({n} copies)": "{name} reloaded from {file} ({n} copies)",
+ "Reload From": "Reload From",
+ "Reload · {name}": "Reload · {name}",
+ "Reload": "Reload",
+ "Reload From…": "Reload From…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Read its file again: every copy takes the new definition and stays where it is",
+ "Choose the file to read this component from": "Choose the file to read this component from"
 }

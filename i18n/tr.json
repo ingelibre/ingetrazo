@@ -4719,5 +4719,14 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Reload Component": "Bileşeni yeniden yükle",
+ "{name} was not found — choose its file": "{name} bulunamadı: dosyasını seçin",
+ "{name} reloaded from {file} ({n} copies)": "{name}, {file} dosyasından yeniden yüklendi ({n} kopya)",
+ "Reload From": "Şuradan yeniden yükle",
+ "Reload · {name}": "Yeniden yükle · {name}",
+ "Reload": "Yeniden yükle",
+ "Reload From…": "Şuradan yeniden yükle…",
+ "Read its file again: every copy takes the new definition and stays where it is": "Dosyasını yeniden okur: tüm kopyalar yeni tanımı alır ve yerinde kalır",
+ "Choose the file to read this component from": "Bu bileşenin okunacağı dosyayı seçin"
 }
