@@ -144,6 +144,8 @@ def test_opening_a_terrain_keeps_the_rest_of_the_frame(win):
     import time
     sc = win.viewport.scene
     vp = win.viewport
+    if getattr(vp, "_gl", None) is None or not vp.isValid():
+        pytest.skip("no OpenGL context on this platform")
     g = _terrain()
     sc.groups.append(g)
     sc.version += 1
