@@ -4521,7 +4521,7 @@ class StylesPanel(QWidget):
             "Unpainted edges use adjacent face materials (their average color when different). "
             "Paint an edge to override; open a group to paint its edges."))
         for key, title in (("same", "All same"), ("material", "By material"),
-                           ("axis", "By axis")):
+                           ("axis", "By axis"), ("layer", "By layer")):
             self._edge_color_mode.addItem(tr(title), key)
         self._edge_color_mode.currentIndexChanged.connect(self._apply_edits)
         color_row.addWidget(self._edge_color_mode, 1)

@@ -10,7 +10,7 @@ from PySide6.QtOpenGL import QOpenGLVertexArrayObject
 
 from core.edge_style import EDGE_FLOATS, AXIS_COLORS, edge_vertices, marker_candidates
 from core.group import effective_material
-from core.layers import DEFAULT_LAYER
+from core.layers import DEFAULT_LAYER, linetype_color
 from core.materials import material_sig
 from core.paths import app_root
 from core.style import PROFILE_CAPS, ENDPOINT_TYPES, xray_enabled
@@ -127,7 +127,8 @@ class EdgeRenderer:
         vao.bind()
         geometry["vbo"].bind()
         for location, offset, size in ((0, 0, 3), (1, 3, 3), (2, 6, 3),
-                                       (3, 9, 3), (4, 12, 3), (5, 15, 4), (6, 19, 4)):
+                                       (3, 9, 3), (4, 12, 3), (5, 15, 4), (6, 19, 4),
+                                       (11, 23, 3), (12, 26, 3)):
             self.program.enableAttributeArray(location)
             self.program.setAttributeBuffer(location, GL_FLOAT, offset * 4,
                                               size, EDGE_FLOATS * 4)
@@ -194,7 +195,13 @@ class EdgeRenderer:
 
     def _sync(self):
         vp, scene = self.viewport, self.viewport.scene
-        layers = tuple((layer.name, layer.visible, layer.linetype) for layer in scene.layers)
+        # A layer's colour and its line type's own colour are baked into
+        # the edge stream (colour by layer, coloured line types): a change
+        # of either rebuilds it.
+        layers = tuple((layer.name, layer.visible, layer.linetype,
+                        tuple(layer.color) if layer.color is not None else None,
+                        linetype_color(layer.linetype, scene))
+                       for layer in scene.layers)
         epoch = vp._placements_epoch()
         key = (id(scene), scene.version, epoch, layers,
                id(scene.edit_group), vp._edit_rest_mode, vp.edit_rest_fade,
@@ -416,7 +423,8 @@ class EdgeRenderer:
             self.integer("u_endpoint_type", ENDPOINT_TYPES.index(style.endpoint_type))
             self.number("u_endpoint_size", style.endpoint_size)
             self.integer("u_dashes", style.dashes)
-            self.integer("u_color_mode", {"same": 0, "material": 1, "axis": 2}[style.edge_color_mode])
+            self.integer("u_color_mode", {"same": 0, "material": 1, "axis": 2,
+                                          "layer": 3}[style.edge_color_mode])
             self.vector("u_color", style.edge_color)
             self.vector("u_background", style.background)
             from core import axes
