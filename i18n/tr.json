@@ -4719,5 +4719,12 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Angular Dimension": "Açısal ölçülendirme",
+ "Dimension the angle between two edges.": "İki kenar arasındaki açıyı ölçülendirir.",
+ "Click an edge, or the vertex of the angle.": "Bir kenara veya açının köşesine tıklayın.",
+ "Click the second edge (or the two arms), then place the arc.": "İkinci kenara (veya iki kola) tıklayın, sonra yayı yerleştirin.",
+ "The two arms are in line: there is no angle.": "İki kol aynı doğru üzerinde: açı yok.",
+ "Click a second edge.": "İkinci bir kenara tıklayın.",
+ "The edges are parallel: there is no angle.": "Kenarlar paralel: açı yok."
 }

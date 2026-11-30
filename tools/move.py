@@ -211,13 +211,15 @@ def gather_dimensions(ctx: ToolContext, groups, verts) -> dict:
     moving_groups = {id(g) for g in groups}
     out: dict = {}
     for d in dims:
-        anchors = [an for an in (d.anchor_a, d.anchor_b) if an is not None]
+        anchors = [an for an in (getattr(d, "anchor_" + w) for w in d._ENDS)
+                   if an is not None]
         riding = [an for an in anchors
                   if id(an.vertex) in moving_verts
                   or any(id(g) in moving_groups for g in an.chain)]
-        if len(anchors) == 2 and len(riding) == 2:
+        held = len(anchors) == len(d._ENDS)
+        if held and len(riding) == len(anchors):
             continue                          # follows its vertices
-        out[d] = "line" if len(anchors) == 2 else "rigid"
+        out[d] = "line" if held else "rigid"
     return out
 
 

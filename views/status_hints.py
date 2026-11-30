@@ -119,6 +119,8 @@ HINTS: dict = {
     "terrain_flip": "Click near an edge between two triangles to flip it.",
     "north": ("Click the centre of the compass.",
               "Click toward north, or type the degrees from the green axis."),
+    "dimension_angular": ("Click an edge, or the vertex of the angle.",
+                          "Click the second edge (or the two arms), then place the arc."),
     "dimension": ("Click the first point of the dimension.",
                   "Click the 2nd point, then place it; past an end = linear."),
     # Two phases, because after the anchor click the tool is doing

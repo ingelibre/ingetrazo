@@ -2337,17 +2337,9 @@ class MoveDimensionsCommand(Command):
     def shift(dim, mode: str, step: QVector3D) -> None:
         """Apply one step — the tool's live preview uses it too."""
         if mode == "line":
-            ab = dim.b - dim.a
-            length = ab.length()
-            if length > 1e-9:
-                d = ab / length
-                step = step - d * QVector3D.dotProduct(step, d)
-            dim.offset = dim.offset + step
+            dim.slide_line(step)
         else:
-            if dim.anchor_a is None:
-                dim.a = dim.a + step
-            if dim.anchor_b is None:
-                dim.b = dim.b + step
+            dim.move_free_ends(lambda p: p + step)
 
     def do(self, scene) -> None:
         for dim, mode in self._modes.items():
@@ -6743,7 +6735,8 @@ class StraightenModelCommand(Command):
                 self._transform_mesh(g.mesh, m, redo)
         self._transform_mesh(scene.mesh, m, redo)
         for d in scene.dimensions:
-            d.a, d.b, d.offset = pt(d.a), pt(d.b), vec(d.offset)
+            d.set_ends([pt(p) for p in d.end_points()])
+            d.offset = vec(d.offset)
         for t in scene.text_labels:
             t.anchor, t.offset = pt(t.anchor), vec(t.offset)
         for gd in scene.guides:

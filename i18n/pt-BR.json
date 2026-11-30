@@ -4726,5 +4726,12 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Angular Dimension": "Cota angular",
+ "Dimension the angle between two edges.": "Cota o ângulo entre duas arestas.",
+ "Click an edge, or the vertex of the angle.": "Clique em uma aresta ou no vértice do ângulo.",
+ "Click the second edge (or the two arms), then place the arc.": "Clique na segunda aresta (ou nos dois braços) e depois posicione o arco.",
+ "The two arms are in line: there is no angle.": "Os dois braços estão alinhados: não há ângulo.",
+ "Click a second edge.": "Clique em uma segunda aresta.",
+ "The edges are parallel: there is no angle.": "As arestas são paralelas: não há ângulo."
 }

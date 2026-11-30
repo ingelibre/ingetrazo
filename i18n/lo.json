@@ -4723,5 +4723,12 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Angular Dimension": "ເສັ້ນບອກມຸມ",
+ "Dimension the angle between two edges.": "ໃສ່ເສັ້ນບອກມຸມລະຫວ່າງສອງເສັ້ນຂອບ.",
+ "Click an edge, or the vertex of the angle.": "ຄລິກໃສ່ເສັ້ນຂອບ ຫຼື ຈຸດຍອດຂອງມຸມ.",
+ "Click the second edge (or the two arms), then place the arc.": "ຄລິກເສັ້ນຂອບທີສອງ (ຫຼື ແຂນທັງສອງ), ແລ້ວວາງເສັ້ນໂຄ້ງ.",
+ "The two arms are in line: there is no angle.": "ແຂນທັງສອງຢູ່ໃນແນວດຽວກັນ: ບໍ່ມີມຸມ.",
+ "Click a second edge.": "ຄລິກເສັ້ນຂອບທີສອງ.",
+ "The edges are parallel: there is no angle.": "ເສັ້ນຂອບຂະໜານກັນ: ບໍ່ມີມຸມ."
 }

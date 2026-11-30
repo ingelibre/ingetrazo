@@ -4720,5 +4720,12 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "Angular Dimension": "Quota angolare",
+ "Dimension the angle between two edges.": "Quota l'angolo tra due spigoli.",
+ "Click an edge, or the vertex of the angle.": "Fai clic su uno spigolo o sul vertice dell'angolo.",
+ "Click the second edge (or the two arms), then place the arc.": "Fai clic sul secondo spigolo (o sui due bracci), poi posiziona l'arco.",
+ "The two arms are in line: there is no angle.": "I due bracci sono allineati: non c'è alcun angolo.",
+ "Click a second edge.": "Fai clic su un secondo spigolo.",
+ "The edges are parallel: there is no angle.": "Gli spigoli sono paralleli: non c'è alcun angolo."
 }

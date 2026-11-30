@@ -4723,5 +4723,12 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Angular Dimension": "Dimensi sudut",
+ "Dimension the angle between two edges.": "Memberi dimensi sudut antara dua tepi.",
+ "Click an edge, or the vertex of the angle.": "Klik sebuah tepi, atau titik sudutnya.",
+ "Click the second edge (or the two arms), then place the arc.": "Klik tepi kedua (atau kedua lengan), lalu tempatkan busurnya.",
+ "The two arms are in line: there is no angle.": "Kedua lengan segaris: tidak ada sudut.",
+ "Click a second edge.": "Klik tepi kedua.",
+ "The edges are parallel: there is no angle.": "Kedua tepi sejajar: tidak ada sudut."
 }

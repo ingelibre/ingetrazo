@@ -65,6 +65,7 @@ from formats import usd as usd_format
 from tools.arc import CenterArcTool, ArcTool, ThreePointArcTool
 from tools.circle import CircleTool, PolygonTool
 from tools.dimension import DimensionTool
+from tools.angle_dimension import AngleDimensionTool
 from tools.eraser import EraserTool
 from tools.geopath import GeoPathTool
 from tools.line import LineTool
@@ -676,6 +677,8 @@ class MainWindow(QMainWindow):
             "texture_position": TexturePositionTool(),
             "paint": PaintTool(),
             "dimension": DimensionTool(),
+            # Tools ▸ Angular Dimension: the angle between two edges.
+            "dimension_angular": AngleDimensionTool(),
             "eraser": EraserTool(),
             "tape": TapeMeasureTool(),
             "protractor": ProtractorTool(),
@@ -1530,7 +1533,7 @@ class MainWindow(QMainWindow):
               "polygon", "arc", "arc3", "center_arc", "pie"]),
             # Push/Pull first (Marco, 2026-09-14), then move, rotate, scale, flip…
             ("modify", tr("Modify"), ["pushpull", "move", "rotate", "scale", "flip", "followme", "offset", "fillet"]),
-            ("annotate", tr("Annotate"), ["tape", "protractor", "guide_point", "north", "dimension", "text", "geopath"]),
+            ("annotate", tr("Annotate"), ["tape", "protractor", "guide_point", "north", "dimension", "dimension_angular", "text", "geopath"]),
             ("sections", tr("Sections"), ["section", "section_box"]),
             # The Solid Tools toolbar, in the usual order.
             ("solids", tr("Solid Tools"),
@@ -2566,7 +2569,7 @@ class MainWindow(QMainWindow):
                      ("move", "rotate", "scale", "flip"),
                      ("pushpull", "followme", "offset", "fillet"),
                      ("tape", "protractor", "guide_point", "north"),
-                     ("dimension", "text"),
+                     ("dimension", "dimension_angular", "text"),
                      ("section", "section_box")):
             for key in keys:
                 tools_menu.addAction(self._tool_actions[key])

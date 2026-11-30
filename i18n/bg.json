@@ -4723,5 +4723,12 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Angular Dimension": "Ъглов размер",
+ "Dimension the angle between two edges.": "Оразмерява ъгъла между два ръба.",
+ "Click an edge, or the vertex of the angle.": "Щракнете върху ръб или върху върха на ъгъла.",
+ "Click the second edge (or the two arms), then place the arc.": "Щракнете върху втория ръб (или двете рамена), след това поставете дъгата.",
+ "The two arms are in line: there is no angle.": "Двете рамена са на една линия: няма ъгъл.",
+ "Click a second edge.": "Щракнете върху втори ръб.",
+ "The edges are parallel: there is no angle.": "Ръбовете са успоредни: няма ъгъл."
 }

@@ -4747,5 +4747,12 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
+ "Angular Dimension": "Kích thước góc",
+ "Dimension the angle between two edges.": "Ghi kích thước góc giữa hai cạnh.",
+ "Click an edge, or the vertex of the angle.": "Nhấp vào một cạnh hoặc vào đỉnh của góc.",
+ "Click the second edge (or the two arms), then place the arc.": "Nhấp vào cạnh thứ hai (hoặc hai cánh), rồi đặt cung.",
+ "The two arms are in line: there is no angle.": "Hai cánh thẳng hàng: không có góc.",
+ "Click a second edge.": "Nhấp vào cạnh thứ hai.",
+ "The edges are parallel: there is no angle.": "Hai cạnh song song: không có góc."
 }
