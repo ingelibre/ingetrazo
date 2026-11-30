@@ -4736,5 +4736,14 @@
  "Drag to add a corner here": "Ziehen, um hier eine Ecke hinzuzufügen",
  "Drag to push this side out or in, or type the distance": "Ziehen, um diese Seite nach außen oder innen zu schieben, oder den Abstand eingeben",
  "Drag up or down to raise the platform, or type the rise": "Nach oben oder unten ziehen, um die Plattform anzuheben, oder die Höhe eingeben",
- "Drag to change this side's slope, or type the percent": "Ziehen, um die Neigung dieser Seite zu ändern, oder den Prozentwert eingeben"
+ "Drag to change this side's slope, or type the percent": "Ziehen, um die Neigung dieser Seite zu ändern, oder den Prozentwert eingeben",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Legt ein Dreiecksraster an, das zu Gelände geformt wird, eben oder unregelmäßig – in einem Rechteck oder als Füllung der ausgewählten Fläche. Zuerst die Zellgröße eingeben.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Erste Ecke klicken, oder das Werkzeug mit einer ausgewählten Fläche wählen, um sie zu füllen. Zuerst Zelle oder Zelle;Relief eingeben.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Gelände in der ausgewählten Form angelegt: Zelle oder Zelle;Relief eingeben, um es neu anzulegen",
+ "Drag to move this corner of the terrain; Delete takes it away": "Ziehen, um diese Ecke des Geländes zu verschieben; Entf entfernt sie",
+ "Drag to add a corner to the terrain here": "Ziehen, um hier eine Ecke zum Gelände hinzuzufügen",
+ "Drag to move this corner of the platform; Delete takes it away": "Ziehen, um diese Ecke der Plattform zu verschieben; Entf entfernt sie",
+ "A platform keeps at least three corners": "Eine Plattform behält mindestens drei Ecken",
+ "A terrain keeps at least three corners": "Ein Gelände behält mindestens drei Ecken",
+ "Delete Corner": "Ecke löschen"
 }

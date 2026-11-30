@@ -4736,5 +4736,14 @@
  "Drag to add a corner here": "ドラッグしてここに角を追加します",
  "Drag to push this side out or in, or type the distance": "ドラッグしてこの辺を外側か内側へ押すか、距離を入力します",
  "Drag up or down to raise the platform, or type the rise": "上下にドラッグして造成面を上げるか、上げ幅を入力します",
- "Drag to change this side's slope, or type the percent": "ドラッグしてこの辺の法面を変えるか、パーセントを入力します"
+ "Drag to change this side's slope, or type the percent": "ドラッグしてこの辺の法面を変えるか、パーセントを入力します",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "地形に整える三角形のグリッドを敷きます。平らにも起伏付きにもでき、長方形の中か、選択した面を埋める形に敷きます。先にセルの大きさを入力します。",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "最初の角をクリックするか、面を選択した状態でツールを選ぶとその面を埋めます。先にセル、またはセル;起伏を入力。",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "選択した形に地形を敷きました: セル、またはセル;起伏を入力すると敷き直します",
+ "Drag to move this corner of the terrain; Delete takes it away": "ドラッグして地形のこの角を移動します。Delete で削除します",
+ "Drag to add a corner to the terrain here": "ドラッグしてここに地形の角を追加します",
+ "Drag to move this corner of the platform; Delete takes it away": "ドラッグして造成面のこの角を移動します。Delete で削除します",
+ "A platform keeps at least three corners": "造成面の角は少なくとも三つ残ります",
+ "A terrain keeps at least three corners": "地形の角は少なくとも三つ残ります",
+ "Delete Corner": "角を削除"
 }

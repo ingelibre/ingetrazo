@@ -4735,5 +4735,14 @@
  "Drag to add a corner here": "Trage pentru a adăuga un colț aici",
  "Drag to push this side out or in, or type the distance": "Trage pentru a împinge această latură în afară sau înăuntru, sau tastează distanța",
  "Drag up or down to raise the platform, or type the rise": "Trage în sus sau în jos pentru a ridica platforma, sau tastează ridicarea",
- "Drag to change this side's slope, or type the percent": "Trage pentru a schimba taluzul acestei laturi, sau tastează procentul"
+ "Drag to change this side's slope, or type the percent": "Trage pentru a schimba taluzul acestei laturi, sau tastează procentul",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Întinde o grilă de triunghiuri de modelat în teren, plană sau neregulată: într-un dreptunghi, sau umplând fața selectată. Introdu mai întâi mărimea celulei.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Fă clic pe primul colț, sau alege unealta cu o față selectată ca s-o umpli. Introdu mai întâi celula sau celula;relief.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Teren întins în forma selectată: introdu celula sau celula;relief ca să-l întinzi din nou",
+ "Drag to move this corner of the terrain; Delete takes it away": "Trage pentru a muta acest colț al terenului; Delete îl elimină",
+ "Drag to add a corner to the terrain here": "Trage pentru a adăuga aici un colț terenului",
+ "Drag to move this corner of the platform; Delete takes it away": "Trage pentru a muta acest colț al platformei; Delete îl elimină",
+ "A platform keeps at least three corners": "O platformă păstrează cel puțin trei colțuri",
+ "A terrain keeps at least three corners": "Un teren păstrează cel puțin trei colțuri",
+ "Delete Corner": "Șterge colțul"
 }

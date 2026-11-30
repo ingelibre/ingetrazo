@@ -4744,5 +4744,14 @@
  "Drag to add a corner here": "Przeciągnij, aby dodać tu narożnik",
  "Drag to push this side out or in, or type the distance": "Przeciągnij, aby wysunąć lub cofnąć ten bok, albo wpisz odległość",
  "Drag up or down to raise the platform, or type the rise": "Przeciągnij w górę lub w dół, aby podnieść platformę, albo wpisz wzniesienie",
- "Drag to change this side's slope, or type the percent": "Przeciągnij, aby zmienić nachylenie skarpy tego boku, albo wpisz procent"
+ "Drag to change this side's slope, or type the percent": "Przeciągnij, aby zmienić nachylenie skarpy tego boku, albo wpisz procent",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Rozkłada siatkę trójkątów do modelowania terenu, płaską lub nieregularną: w prostokącie albo wypełniającą zaznaczoną ścianę. Najpierw wpisz rozmiar komórki.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Kliknij pierwszy narożnik albo wybierz narzędzie z zaznaczoną ścianą, aby ją wypełnić. Najpierw wpisz komórkę lub komórka;rzeźba.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Teren rozłożony w zaznaczonym kształcie: wpisz komórkę lub komórka;rzeźba, aby rozłożyć go ponownie",
+ "Drag to move this corner of the terrain; Delete takes it away": "Przeciągnij, aby przesunąć ten narożnik terenu; Delete go usuwa",
+ "Drag to add a corner to the terrain here": "Przeciągnij, aby dodać tu narożnik terenu",
+ "Drag to move this corner of the platform; Delete takes it away": "Przeciągnij, aby przesunąć ten narożnik platformy; Delete go usuwa",
+ "A platform keeps at least three corners": "Platforma zachowuje co najmniej trzy narożniki",
+ "A terrain keeps at least three corners": "Teren zachowuje co najmniej trzy narożniki",
+ "Delete Corner": "Usuń narożnik"
 }

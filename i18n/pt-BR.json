@@ -4742,5 +4742,14 @@
  "Drag to add a corner here": "Arraste para adicionar um canto aqui",
  "Drag to push this side out or in, or type the distance": "Arraste para levar este lado para fora ou para dentro, ou digite a distância",
  "Drag up or down to raise the platform, or type the rise": "Arraste para cima ou para baixo para subir a plataforma, ou digite a subida",
- "Drag to change this side's slope, or type the percent": "Arraste para mudar o talude deste lado, ou digite a porcentagem"
+ "Drag to change this side's slope, or type the percent": "Arraste para mudar o talude deste lado, ou digite a porcentagem",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Estende uma grade de triângulos para modelar o terreno, plana ou irregular: num retângulo, ou preenchendo a face selecionada. Digite antes o tamanho da célula.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Clique no primeiro canto, ou escolha a ferramenta com uma face selecionada para preenchê-la. Digite antes célula ou célula;relevo.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Terreno estendido na forma selecionada: digite célula ou célula;relevo para estendê-lo de novo",
+ "Drag to move this corner of the terrain; Delete takes it away": "Arraste para mover este canto do terreno; Delete o remove",
+ "Drag to add a corner to the terrain here": "Arraste para adicionar aqui um canto ao terreno",
+ "Drag to move this corner of the platform; Delete takes it away": "Arraste para mover este canto da plataforma; Delete o remove",
+ "A platform keeps at least three corners": "Uma plataforma mantém pelo menos três cantos",
+ "A terrain keeps at least three corners": "Um terreno mantém pelo menos três cantos",
+ "Delete Corner": "Excluir canto"
 }

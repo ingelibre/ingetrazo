@@ -770,15 +770,23 @@ class SelectTool(Tool):
     _platform_drag = None
     #: The platform handle under the cursor, ``(kind, index)``.
     _platform_hover = None
+    #: A terrain outline's corner being dragged (tools/terrain_outline.py),
+    #: and the outline handle under the cursor.
+    _outline_drag = None
+    _outline_hover = None
 
     def on_activate(self, viewport) -> None:
         self._platform_drag = None
         self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
 
     def on_deactivate(self, viewport) -> None:
         viewport.set_hover(None)
         self._platform_drag = None
         self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
 
     # ---- A live platform's handles (core/terrain_platform.py) ---------------
     def _platform_press(self, ctx: ToolContext) -> bool:
@@ -802,6 +810,53 @@ class SelectTool(Tool):
         ctx.viewport.update()
         return True
 
+    def _outline_press(self, ctx: ToolContext) -> bool:
+        """A press on a corner (or a side's middle) of the selected
+        terrain's outline starts dragging it."""
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        if terrain is None:
+            return False
+        from core.terrain_outline import outline as outline_of
+        hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._outline_drag = outline.Drag(ctx.viewport, terrain, hit[0],
+                                          hit[1], ctx.screen.x(),
+                                          ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _outline_finish(self, viewport) -> None:
+        drag, self._outline_drag = self._outline_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.terrain])
+        viewport.update()
+
+    def _outline_hover_at(self, ctx: ToolContext) -> bool:
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        hit = None
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                               ctx.screen.x(), ctx.screen.y())
+        if hit != self._outline_hover:
+            self._outline_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(outline.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
+
     def _platform_finish(self, viewport) -> None:
         drag, self._platform_drag = self._platform_drag, None
         if drag is None:
@@ -815,10 +870,14 @@ class SelectTool(Tool):
     def on_release(self, viewport) -> None:
         if self._platform_drag is not None:
             self._platform_finish(viewport)
+        if self._outline_drag is not None:
+            self._outline_finish(viewport)
 
     def on_cancel(self, viewport) -> None:
-        if self._platform_drag is not None:
+        if (self._platform_drag is not None
+                or self._outline_drag is not None):
             self._platform_drag = None
+            self._outline_drag = None
             viewport.update()
 
     def on_value(self, viewport, value) -> bool:
@@ -832,6 +891,18 @@ class SelectTool(Tool):
 
     def draw_overlay(self, viewport, painter) -> None:
         from tools import terrain_platform as handles
+        from tools import terrain_outline as outline
+        odrag = self._outline_drag
+        if odrag is not None:
+            outline.draw(viewport, painter, odrag.terrain, odrag.poly,
+                         drag=odrag)
+            return
+        terrain = outline.selected_terrain(viewport)
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            outline.draw(viewport, painter, terrain, outline_of(terrain),
+                         hover=self._outline_hover)
+            return
         drag = self._platform_drag
         if drag is not None:
             handles.draw(viewport, painter, drag.terrain, drag.state, drag)
@@ -953,7 +1024,7 @@ class SelectTool(Tool):
         pulled. A press on a handle of the selected live platform starts
         dragging that handle. True if it took the press."""
         viewport = ctx.viewport
-        if self._platform_press(ctx):
+        if self._platform_press(ctx) or self._outline_press(ctx):
             return True
         shown = getattr(viewport, "_section_boxes_shown", None)
         if shown is None:
@@ -1144,7 +1215,12 @@ class SelectTool(Tool):
             drag.hover(viewport, ctx.screen.x(), ctx.screen.y(), ctx.world)
             viewport.update()
             return
-        if self._platform_hover_at(ctx):
+        odrag = self._outline_drag
+        if odrag is not None:
+            odrag.hover(viewport, ctx.screen.x(), ctx.screen.y())
+            viewport.update()
+            return
+        if self._platform_hover_at(ctx) or self._outline_hover_at(ctx):
             return
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         # A face under the cursor is not marked (#832:
@@ -1334,7 +1410,90 @@ class SelectTool(Tool):
         viewport.scene.select(picked, additive=additive, mode=mode)
         viewport.update()
 
+    def claims_key(self, key: int, modifiers) -> bool:
+        """Delete or Backspace over a corner of the selected platform or
+        terrain outline: that corner goes, not the selection."""
+        from tools.terrain_platform import CORNER
+        if key not in (Qt.Key_Delete, Qt.Key_Backspace):
+            return False
+        for hover in (self._platform_hover, self._outline_hover):
+            if hover is not None and hover[0] == CORNER:
+                return True
+        return False
+
+    def _corner_hovered(self) -> bool:
+        from tools.terrain_platform import CORNER
+        return any(h is not None and h[0] == CORNER
+                   for h in (self._platform_hover, self._outline_hover))
+
+    def context_menu(self, viewport, global_pos) -> bool:
+        """Right-click on a corner of the selected platform or terrain
+        outline: its own menu, «Delete Corner». Anywhere else, the usual
+        menu."""
+        if not self._corner_hovered():
+            return False
+        menu = self._corner_menu(viewport)
+        menu.exec(global_pos)
+        return True
+
+    def _corner_menu(self, viewport):
+        from PySide6.QtWidgets import QMenu, QWidget
+        from core.i18n import tr
+        menu = QMenu(viewport) if isinstance(viewport, QWidget) else QMenu()
+        act = menu.addAction(tr("Delete Corner"))
+        act.triggered.connect(lambda: self._remove_hovered_corner(viewport))
+        return menu
+
+    def _remove_hovered_corner(self, viewport) -> bool:
+        """Take away the corner of the selected platform or terrain outline
+        under the cursor; at least three stay."""
+        from core.i18n import tr
+        from tools.terrain_platform import CORNER
+        if self._platform_hover and self._platform_hover[0] == CORNER:
+            from tools import terrain_platform as handles
+            from core.terrain_platform import EditPlatformCommand, describe
+            got = handles.selected_platform(viewport)
+            desc = describe(got[0]) if got is not None else None
+            if desc is None:
+                return False
+            pts, h, sl = desc
+            k = self._platform_hover[1]
+            if len(pts) <= 3:
+                viewport.flash_status(tr("A platform keeps at least three corners"))
+                return True
+            # The two sides either side of the corner become one, with the
+            # slope of the first.
+            pts = pts[:k] + pts[k + 1:]
+            sl = sl[:k] + sl[k + 1:]
+            viewport.history.execute(EditPlatformCommand(got[0], pts, h, sl))
+            self._platform_hover = None
+            viewport.scene.select([got[0]])
+            viewport.update()
+            return True
+        if self._outline_hover and self._outline_hover[0] == CORNER:
+            from tools import terrain_outline as outline
+            from core.terrain_outline import ReshapeTerrainCommand
+            from core.terrain_outline import outline as outline_of
+            terrain = outline.selected_terrain(viewport)
+            if terrain is None:
+                return False
+            poly = outline_of(terrain)
+            k = self._outline_hover[1]
+            if len(poly) <= 3:
+                viewport.flash_status(tr("A terrain keeps at least three corners"))
+                return True
+            viewport.history.execute(ReshapeTerrainCommand(
+                terrain, poly[:k] + poly[k + 1:]))
+            self._outline_hover = None
+            viewport.scene.select([terrain])
+            viewport.update()
+            return True
+        return False
+
     def on_key(self, viewport, key: int, modifiers: Qt.KeyboardModifiers) -> bool:
+        if (key in (Qt.Key_Delete, Qt.Key_Backspace)
+                and self._remove_hovered_corner(viewport)):
+            return True
         if key == Qt.Key_Delete:
             delete_selection_or_hover(viewport)
             return True

@@ -4772,5 +4772,14 @@
  "Drag to add a corner here": "اسحب لإضافة زاوية هنا",
  "Drag to push this side out or in, or type the distance": "اسحب لدفع هذا الجانب إلى الخارج أو الداخل، أو اكتب المسافة",
  "Drag up or down to raise the platform, or type the rise": "اسحب لأعلى أو لأسفل لرفع المنصة، أو اكتب مقدار الرفع",
- "Drag to change this side's slope, or type the percent": "اسحب لتغيير منحدر هذا الجانب، أو اكتب النسبة المئوية"
+ "Drag to change this side's slope, or type the percent": "اسحب لتغيير منحدر هذا الجانب، أو اكتب النسبة المئوية",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "يمدّ شبكة من المثلثات لتشكيلها تضاريس، مستوية أو متعرجة: في مستطيل، أو بملء الوجه المحدد. اكتب حجم الخلية أولًا.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "انقر الزاوية الأولى، أو اختر الأداة ووجه محدد لملئه. اكتب الخلية أو الخلية;التضرّس أولًا.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "مُدّت التضاريس بالشكل المحدد: اكتب الخلية أو الخلية;التضرّس لمدّها من جديد",
+ "Drag to move this corner of the terrain; Delete takes it away": "اسحب لتحريك هذه الزاوية من التضاريس؛ يزيلها Delete",
+ "Drag to add a corner to the terrain here": "اسحب لإضافة زاوية إلى التضاريس هنا",
+ "Drag to move this corner of the platform; Delete takes it away": "اسحب لتحريك هذه الزاوية من المنصة؛ يزيلها Delete",
+ "A platform keeps at least three corners": "تحتفظ المنصة بثلاث زوايا على الأقل",
+ "A terrain keeps at least three corners": "تحتفظ التضاريس بثلاث زوايا على الأقل",
+ "Delete Corner": "حذف الزاوية"
 }

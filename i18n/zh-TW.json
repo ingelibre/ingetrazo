@@ -4739,5 +4739,14 @@
  "Drag to add a corner here": "拖曳以在此處新增一個角",
  "Drag to push this side out or in, or type the distance": "拖曳以將這條邊向外或向內推，或輸入距離",
  "Drag up or down to raise the platform, or type the rise": "上下拖曳以抬高平台，或輸入抬升量",
- "Drag to change this side's slope, or type the percent": "拖曳以修改這條邊的邊坡，或輸入百分比"
+ "Drag to change this side's slope, or type the percent": "拖曳以修改這條邊的邊坡，或輸入百分比",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "鋪設一張三角形網格，用來塑造地形，可平整或起伏：鋪在矩形中，或填滿所選的面。請先輸入單元大小。",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "按一下第一個角點，或在選取一個面時選擇此工具以填滿它。請先輸入單元，或單元;起伏。",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "已依所選形狀鋪設地形：輸入單元或單元;起伏可重新鋪設",
+ "Drag to move this corner of the terrain; Delete takes it away": "拖曳以移動地形的這個角；按 Delete 刪除它",
+ "Drag to add a corner to the terrain here": "拖曳以在此處為地形新增一個角",
+ "Drag to move this corner of the platform; Delete takes it away": "拖曳以移動平台的這個角；按 Delete 刪除它",
+ "A platform keeps at least three corners": "平台至少保留三個角",
+ "A terrain keeps at least three corners": "地形至少保留三個角",
+ "Delete Corner": "刪除角"
 }

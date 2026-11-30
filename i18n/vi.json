@@ -4763,5 +4763,14 @@
  "Drag to add a corner here": "Kéo để thêm một góc ở đây",
  "Drag to push this side out or in, or type the distance": "Kéo để đẩy cạnh này ra hoặc vào, hoặc gõ khoảng cách",
  "Drag up or down to raise the platform, or type the rise": "Kéo lên hoặc xuống để nâng nền phẳng, hoặc gõ độ nâng",
- "Drag to change this side's slope, or type the percent": "Kéo để đổi mái dốc của cạnh này, hoặc gõ phần trăm"
+ "Drag to change this side's slope, or type the percent": "Kéo để đổi mái dốc của cạnh này, hoặc gõ phần trăm",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Trải một lưới tam giác để tạo địa hình, phẳng hoặc gồ ghề: trong một hình chữ nhật, hoặc lấp đầy mặt đang chọn. Nhập kích thước ô trước.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Nhấp góc thứ nhất, hoặc chọn công cụ khi đang chọn một mặt để lấp đầy nó. Nhập ô hoặc ô;độ gồ ghề trước.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Đã trải địa hình theo hình đang chọn: nhập ô hoặc ô;độ gồ ghề để trải lại",
+ "Drag to move this corner of the terrain; Delete takes it away": "Kéo để di chuyển góc này của địa hình; Delete để bỏ nó",
+ "Drag to add a corner to the terrain here": "Kéo để thêm một góc cho địa hình ở đây",
+ "Drag to move this corner of the platform; Delete takes it away": "Kéo để di chuyển góc này của nền phẳng; Delete để bỏ nó",
+ "A platform keeps at least three corners": "Nền phẳng giữ ít nhất ba góc",
+ "A terrain keeps at least three corners": "Địa hình giữ ít nhất ba góc",
+ "Delete Corner": "Xóa góc"
 }

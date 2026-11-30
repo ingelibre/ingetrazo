@@ -4735,5 +4735,14 @@
  "Drag to add a corner here": "Превуците да додате угао овде",
  "Drag to push this side out or in, or type the distance": "Превуците да извучете или увучете ову страницу, или укуцајте растојање",
  "Drag up or down to raise the platform, or type the rise": "Превуците горе или доле да подигнете плато, или укуцајте подизање",
- "Drag to change this side's slope, or type the percent": "Превуците да промените косину ове странице, или укуцајте проценат"
+ "Drag to change this side's slope, or type the percent": "Превуците да промените косину ове странице, или укуцајте проценат",
+ "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Разастире мрежу троуглова за обликовање терена, равну или неравну: у правоугаонику или попуњавајући изабрано лице. Прво унесите величину ћелије.",
+ "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Кликните на први угао или изаберите алатку са изабраним лицем да га попуните. Прво унесите ћелију или ћелија;рељеф.",
+ "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Терен је разастрт у изабраном облику: унесите ћелију или ћелија;рељеф да га поново разастрете",
+ "Drag to move this corner of the terrain; Delete takes it away": "Превуците да померите овај угао терена; Delete га уклања",
+ "Drag to add a corner to the terrain here": "Превуците да овде додате угао терену",
+ "Drag to move this corner of the platform; Delete takes it away": "Превуците да померите овај угао платоа; Delete га уклања",
+ "A platform keeps at least three corners": "Плато задржава најмање три угла",
+ "A terrain keeps at least three corners": "Терен задржава најмање три угла",
+ "Delete Corner": "Обриши угао"
 }
