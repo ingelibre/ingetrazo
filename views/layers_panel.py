@@ -2667,6 +2667,34 @@ class _LayerTree(SideTree):
     #: shortcut.
     DELETE_KEY = True
 
+    def clear(self) -> None:
+        """Empty the tree without deleting its rows on the spot (#1713).
+
+        ``QTreeWidget.clear()`` deletes every row at once, and with an
+        accessibility bridge or an input method watching the tree (Linux
+        sessions set ``QT_ACCESSIBILITY=1``) something may still hold the
+        current or a selected row: the rebuild closed the app inside
+        Qt. The selection and the current row are let go first, the rows
+        are taken out of the tree, and they are deleted on the next turn
+        of the event loop, once whatever watched them has moved on."""
+        sm = self.selectionModel()
+        if sm is not None:
+            sm.clearSelection()
+            sm.clearCurrentIndex()
+        # One by one, from the end: takeTopLevelItem hands each row to
+        # Python, which deletes it (and the rows it holds) when let go;
+        # takeChildren would leave them to nobody.
+        taken = [self.takeTopLevelItem(i)
+                 for i in reversed(range(self.topLevelItemCount()))]
+        if not taken:
+            return
+        retired = getattr(self, "_retired", None)
+        if retired is None:
+            retired = self._retired = []
+        if not retired:
+            QTimer.singleShot(0, self, retired.clear)
+        retired.extend(taken)
+
     def editing(self) -> bool:
         return self.state() == QAbstractItemView.EditingState
 
