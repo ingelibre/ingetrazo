@@ -4720,5 +4720,13 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Hand-drawn": "Handgezeichnet",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Zeichnet die Kanten wie eine Freihandskizze. Die Geometrie bleibt unverändert.",
+ "How far a stroke strays from its edge, in screen pixels.": "Wie weit ein Strich von seiner Kante abweicht, in Bildschirmpixeln.",
+ "Double stroke: go over some edges a second time": "Doppelstrich: manche Kanten ein zweites Mal nachziehen",
+ "Double stroke": "Doppelstrich",
+ "Sketch: loose strokes that bow and run past the corners": "Skizze: lockere Striche, die sich wölben und über die Ecken hinausgehen",
+ "Technical: straight inked lines with a hand-drawn finish": "Technisch: gerade Tuschelinien mit handgezeichnetem Charakter",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Locker: schnelle Striche unterschiedlicher Stärke mit langen, feinen Konstruktionslinien"
 }

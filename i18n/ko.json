@@ -4720,5 +4720,13 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Hand-drawn": "손그림",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "모서리를 손으로 그린 스케치처럼 그립니다. 형상은 바뀌지 않습니다.",
+ "How far a stroke strays from its edge, in screen pixels.": "선이 모서리에서 벗어나는 정도(화면 픽셀).",
+ "Double stroke: go over some edges a second time": "이중 선: 일부 모서리를 한 번 더 그림",
+ "Double stroke": "이중 선",
+ "Sketch: loose strokes that bow and run past the corners": "스케치: 휘어지고 모서리를 지나치는 자유로운 선",
+ "Technical: straight inked lines with a hand-drawn finish": "제도: 손맛이 남은 곧은 잉크 선",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "자유: 굵기가 다른 빠른 선과 길고 옅은 보조선"
 }

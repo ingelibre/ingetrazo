@@ -4719,5 +4719,13 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "Hand-drawn": "Trazo a mano",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Dibuja las aristas como un croquis a mano alzada. La geometría no cambia.",
+ "How far a stroke strays from its edge, in screen pixels.": "Cuánto se aparta el trazo de su arista, en píxeles de pantalla.",
+ "Double stroke: go over some edges a second time": "Doble trazo: repasa algunas aristas una segunda vez",
+ "Double stroke": "Doble trazo",
+ "Sketch: loose strokes that bow and run past the corners": "Boceto: trazos sueltos que se curvan y se pasan en las esquinas",
+ "Technical: straight inked lines with a hand-drawn finish": "Técnico: líneas rectas a tinta con acabado a mano",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Suelto: trazos rápidos de peso variado con líneas de construcción largas y suaves"
 }

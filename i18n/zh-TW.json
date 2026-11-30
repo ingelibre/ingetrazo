@@ -4723,5 +4723,13 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Hand-drawn": "手繪",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "將邊線畫成徒手草圖。幾何不變。",
+ "How far a stroke strays from its edge, in screen pixels.": "筆畫偏離邊線的距離，以螢幕像素計。",
+ "Double stroke: go over some edges a second time": "雙線：部分邊線再描一遍",
+ "Double stroke": "雙線",
+ "Sketch: loose strokes that bow and run past the corners": "草圖：略帶彎曲、在轉角處出頭的隨性筆畫",
+ "Technical: straight inked lines with a hand-drawn finish": "工程圖：帶手繪痕跡的筆直墨線",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "隨意：粗細不一的快速筆畫，帶有又長又淡的輔助線"
 }

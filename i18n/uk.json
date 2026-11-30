@@ -4728,5 +4728,13 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+ "Hand-drawn": "Від руки",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Малює ребра як ескіз від руки. Геометрія не змінюється.",
+ "How far a stroke strays from its edge, in screen pixels.": "Наскільки штрих відходить від ребра, у пікселях екрана.",
+ "Double stroke: go over some edges a second time": "Подвійний штрих: деякі ребра обводяться вдруге",
+ "Double stroke": "Подвійний штрих",
+ "Sketch: loose strokes that bow and run past the corners": "Ескіз: вільні штрихи з вигином і виходом за кути",
+ "Technical: straight inked lines with a hand-drawn finish": "Технічний: прямі лінії тушшю з ручним виконанням",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Вільний: швидкі штрихи різної товщини з довгими тонкими будівельними лініями"
 }

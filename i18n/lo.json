@@ -4723,5 +4723,13 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Hand-drawn": "ລາຍເສັ້ນມື",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "ແຕ້ມຂອບຄືກັບພາບຮ່າງດ້ວຍມື. ຮູບຊົງບໍ່ປ່ຽນ.",
+ "How far a stroke strays from its edge, in screen pixels.": "ໄລຍະທີ່ເສັ້ນຫ່າງຈາກຂອບ, ເປັນພິກເຊລໜ້າຈໍ.",
+ "Double stroke: go over some edges a second time": "ເສັ້ນຄູ່: ລາກທັບບາງຂອບອີກເທື່ອໜຶ່ງ",
+ "Double stroke": "ເສັ້ນຄູ່",
+ "Sketch: loose strokes that bow and run past the corners": "ພາບຮ່າງ: ເສັ້ນອິດສະຫຼະທີ່ໂຄ້ງ ແລະ ເລີຍມຸມອອກໄປ",
+ "Technical: straight inked lines with a hand-drawn finish": "ເຕັກນິກ: ເສັ້ນໝຶກຊື່ທີ່ມີຮອຍແຕ້ມດ້ວຍມື",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "ອິດສະຫຼະ: ເສັ້ນໄວທີ່ມີນ້ຳໜັກຕ່າງກັນ ພ້ອມເສັ້ນຮ່າງຍາວ ແລະ ຈາງ"
 }

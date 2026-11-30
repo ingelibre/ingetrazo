@@ -4723,5 +4723,13 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Hand-drawn": "Goresan tangan",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Menggambar tepi seperti sketsa tangan bebas. Geometri tidak berubah.",
+ "How far a stroke strays from its edge, in screen pixels.": "Seberapa jauh goresan menyimpang dari tepinya, dalam piksel layar.",
+ "Double stroke: go over some edges a second time": "Goresan ganda: menebalkan beberapa tepi untuk kedua kalinya",
+ "Double stroke": "Goresan ganda",
+ "Sketch: loose strokes that bow and run past the corners": "Sketsa: goresan bebas yang melengkung dan melewati sudut",
+ "Technical: straight inked lines with a hand-drawn finish": "Teknis: garis tinta lurus dengan sentuhan tangan",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Lepas: goresan cepat dengan tebal beragam dan garis konstruksi panjang yang samar"
 }

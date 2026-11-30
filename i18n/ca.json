@@ -4722,5 +4722,13 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Hand-drawn": "Traç a mà",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Dibuixa les arestes com un croquis a mà alçada. La geometria no canvia.",
+ "How far a stroke strays from its edge, in screen pixels.": "Quant s'aparta el traç de la seva aresta, en píxels de pantalla.",
+ "Double stroke: go over some edges a second time": "Doble traç: repassa algunes arestes una segona vegada",
+ "Double stroke": "Doble traç",
+ "Sketch: loose strokes that bow and run past the corners": "Croquis: traços solts que es corben i passen de les cantonades",
+ "Technical: straight inked lines with a hand-drawn finish": "Tècnic: línies rectes a tinta amb acabat a mà",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Solt: traços ràpids de pes variat amb línies de construcció llargues i suaus"
 }

@@ -4720,5 +4720,13 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Hand-drawn": "От руки",
+ "Draw the edges as a freehand sketch. Geometry stays unchanged.": "Рисует рёбра как эскиз от руки. Геометрия не меняется.",
+ "How far a stroke strays from its edge, in screen pixels.": "Насколько штрих отходит от ребра, в пикселях экрана.",
+ "Double stroke: go over some edges a second time": "Двойной штрих: некоторые рёбра обводятся второй раз",
+ "Double stroke": "Двойной штрих",
+ "Sketch: loose strokes that bow and run past the corners": "Эскиз: свободные штрихи с изгибом и выходом за углы",
+ "Technical: straight inked lines with a hand-drawn finish": "Технический: прямые линии тушью с ручной отделкой",
+ "Loose: quick strokes of varied weight with long, faint construction lines": "Свободный: быстрые штрихи разной толщины с длинными тонкими построительными линиями"
 }
