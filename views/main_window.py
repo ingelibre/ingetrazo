@@ -1850,8 +1850,68 @@ class MainWindow(QMainWindow):
                 if tip and tip not in act.toolTip():
                     act.setToolTip(f"{act.toolTip()}\n{tip}")
 
+    #: Camera ▸ Oblique Projection (#1257): (object name, label, kind,
+    #: angle). The usual set squares; Camera Settings takes any other.
+    OBLIQUE_PRESETS = (
+        ("oblique_cavalier_45", "Cavalier 45°", "cavalier", 45.0),
+        ("oblique_cabinet_30", "Cabinet 30°", "cabinet", 30.0),
+        ("oblique_cabinet_45", "Cabinet 45°", "cabinet", 45.0),
+        ("oblique_cabinet_60", "Cabinet 60°", "cabinet", 60.0),
+        ("oblique_military_45", "Military 45°", "military", 45.0),
+        ("oblique_military_30", "Military 30°/60°", "military", 30.0),
+    )
+
+    def _build_oblique_menu(self, camera_menu) -> None:
+        """Camera ▸ Oblique Projection: the classic oblique views a click
+        away (#1257); the angle, side and reduction of any of them are in
+        Camera Settings."""
+        from core.camera import Oblique
+        menu = camera_menu.addMenu(tr("Oblique Projection"))
+        menu.menuAction().setObjectName("oblique_projection_menu")
+        menu.menuAction().setStatusTip(tr(
+            "Cavalier, cabinet and military views: parallel, with the depth "
+            "drawn slanted, as by hand with a set square."))
+        self._oblique_menu = menu
+        self._oblique_actions: list[tuple[QAction, object]] = []
+        tips = {
+            "cavalier": "The face turned to you true; the depth slanted and "
+                        "drawn whole.",
+            "cabinet": "The face turned to you true; the depth slanted and "
+                       "drawn at half.",
+            "military": "The plan true and turned; the heights drawn "
+                        "straight up.",
+        }
+        for name, label, kind, angle in self.OBLIQUE_PRESETS:
+            act = QAction(tr(label), self)
+            act.setObjectName(name)
+            act.setCheckable(True)
+            act.setStatusTip(tr(tips[kind]))
+            preset = Oblique(kind, angle)
+            act.triggered.connect(
+                lambda _c=False, o=preset: self._set_oblique(o))
+            menu.addAction(act)
+            self._oblique_actions.append((act, preset))
+        menu.aboutToShow.connect(self._sync_oblique_menu)
+
+    def _sync_oblique_menu(self) -> None:
+        """Tick the preset the active view shows, if it shows one."""
+        cam = self._active_view().camera
+        shown = cam.oblique if cam.is_oblique() else None
+        for act, preset in getattr(self, "_oblique_actions", ()):
+            act.setChecked(shown == preset)
+
+    def _set_oblique(self, oblique) -> None:
+        """An oblique projection in the active view only."""
+        vp = self._active_view()
+        vp.set_oblique(oblique)
+        self._sync_projection_buttons(vp.camera.projection_mode())
+        self._sync_oblique_menu()
+
     def _sync_projection_buttons(self, mode: str) -> None:
-        act = self._projection_actions.get(mode)
+        # An oblique view is a parallel one, drawn slanted: that button
+        # stays down, and a click on it gives the plain parallel view.
+        act = self._projection_actions.get(
+            "parallel" if mode == "oblique" else mode)
         if act is not None and not act.isChecked():
             act.setChecked(True)
 
@@ -2259,6 +2319,7 @@ class MainWindow(QMainWindow):
         # Standard Views bar, so a shortcut given to one is the other's.
         for mode in ("parallel", "perspective", "two_point"):
             camera_menu.addAction(self._projection_actions[mode])
+        self._build_oblique_menu(camera_menu)
 
         # The lens of the 3D view (#826, Alvaro Celis: «lo pongo en 70 para
         # perspectivas más fugadas»). The document's camera and its scenes

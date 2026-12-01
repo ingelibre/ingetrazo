@@ -36,7 +36,7 @@ from views.headless import quiet  # noqa: F401 — re-exported
 #: The standard views ``set_camera`` takes (``OrbitCamera.set_view``).
 STANDARD_VIEWS = ("top", "bottom", "front", "back", "left", "right", "iso")
 #: The projections ``set_camera`` takes (``OrbitCamera.set_projection``).
-PROJECTIONS = ("perspective", "parallel", "two_point")
+PROJECTIONS = ("perspective", "parallel", "two_point", "oblique")
 #: Units of the formats that record none (OBJ, STL, DXF): metres per unit.
 UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "in": 0.0254, "ft": 0.3048}
 #: What ``import_file`` reads, by suffix.
@@ -224,7 +224,8 @@ class BridgeTools:
         vp = self._viewport
         cam = vp.camera
         saved = (QVector3D(cam.target), cam.distance, cam.yaw, cam.pitch,
-                 cam.perspective, cam.two_point, cam.aspect)
+                 cam.perspective, cam.two_point, cam.aspect,
+                 getattr(cam, "oblique", None))
         live = max(vp.width(), 1) / max(vp.height(), 1)
         overlays = view is None and not fit \
             and abs(width / height - live) < 0.01
@@ -234,6 +235,7 @@ class BridgeTools:
                 cam.set_view(view)
                 if view != "iso":           # elevations read best parallel
                     cam.perspective, cam.two_point = False, False
+                    cam.oblique = None
             if fit:
                 lo, hi = vp.scene.bounds()
                 if lo is not None:
@@ -241,7 +243,8 @@ class BridgeTools:
             image = vp.render_image(width, height, overlays=overlays)
         finally:
             (cam.target, cam.distance, cam.yaw, cam.pitch,
-             cam.perspective, cam.two_point, cam.aspect) = saved
+             cam.perspective, cam.two_point, cam.aspect, oblique) = saved
+            cam.oblique = oblique
         if image is None or image.isNull():
             raise RuntimeError("the view did not render (" + NO_GL + ")")
         return image
@@ -380,7 +383,8 @@ class BridgeTools:
                         "shown", None)
         return {"shown": getattr(shown, "name", None), "scenes": [
             {"name": v.name, "folder": v.folder,
-             "projection": ("parallel" if not v.perspective else
+             "projection": (("oblique" if (v.lens or {}).get("oblique")
+                             else "parallel") if not v.perspective else
                             "two_point" if v.two_point else "perspective"),
              "hidden_layers": list(v.hidden_layers)}
             for v in self._viewport.scene.saved_views]}

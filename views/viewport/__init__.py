@@ -126,7 +126,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
     # UTM coordinate under the cursor, for the status bar readout (Track G).
     coordinateChanged = Signal(str)
     # The camera's projection changed ("parallel" / "perspective" /
-    # "two_point"), whoever changed it — the View toolbar's quick buttons
+    # "two_point" / "oblique"), whoever changed it — the View toolbar's quick buttons
     # follow it.
     projectionChanged = Signal(str)
     # A trackpad's smart zoom (two-finger double tap on macOS): the window
@@ -583,8 +583,16 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
         self.update()
 
     def set_projection(self, mode: str) -> None:
-        """Parallel, perspective or two-point (the View toolbar's buttons)."""
+        """Parallel, perspective, two-point (the View toolbar's buttons) or
+        oblique (the last one this view showed)."""
         self.camera.set_projection(mode)
+        self._sync_projection()
+        self.update()
+
+    def set_oblique(self, oblique) -> None:
+        """Show the oblique projection ``oblique`` (``core.camera.Oblique``,
+        Camera ▸ Oblique Projection, #1257)."""
+        self.camera.set_oblique(oblique)
         self._sync_projection()
         self.update()
 
