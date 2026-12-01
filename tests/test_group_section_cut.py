@@ -443,3 +443,37 @@ def test_the_group_cut_fills_the_cut_of_its_own_group_only():
     assert sp.owner == g1.uid and chords is not None
     assert np.allclose(chords[:, :, 2], 1.0)
     assert chords[:, :, 0].max() <= 2.0 + 1e-6      # only group 1's box
+
+
+def test_a_sheet_of_a_scene_gives_the_model_its_group_cuts_back():
+    """A sheet frame bound to a scene applies the scene's group cuts while
+    it renders; the live model gets its own back, and the version moves so
+    what is drawn sees them again."""
+    from core.composition import MarcoVista
+    from core.saved_views import SavedView
+    from views.composer import ComposerWindow
+    from views.main_window import MainWindow
+    win = MainWindow()
+    comp = None
+    try:
+        sc = win.viewport.scene
+        g1, g2 = _two_groups(sc)
+        a, b = _plane(g1.uid), _plane(g2.uid)
+        PlaceSectionPlaneCommand(a).do(sc)
+        PlaceSectionPlaneCommand(b).do(sc)
+        b.active = False
+        sc.saved_views.append(
+            SavedView.capture("Solo A", sc, win.viewport.camera))
+        a.active, b.active = False, True          # the live model: B only
+        comp = ComposerWindow(win)
+        frame = MarcoVista(view_key="scene:Solo A", style="vectorial")
+        v0 = sc.version
+        inside = comp._with_frame_camera(frame, lambda: (a.active, b.active))
+        assert inside == (True, False)
+        assert (a.active, b.active) == (False, True)
+        assert sc.version > v0
+    finally:
+        if comp is not None:
+            comp.close()
+        win._saved_version = win.viewport.scene.version
+        win.close()
