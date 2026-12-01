@@ -921,6 +921,7 @@ class PickingMixin:
         b_gsel: list = []     # per edge: may pick_group land on it
         b_ggroups: list = []
         b_gilayer: list = []  # per group: the nearest container's layer
+        b_gplace: list = []   # per group: the placement its edges are of
         b_gctx: list = []     # per group: the tip's context word
         # Lazy placements (#158) keep their triangles in their own
         # arrays — spans the ray walks as they are — and go after
@@ -1002,6 +1003,7 @@ class PickingMixin:
                 # the top-level object's — is what its hard edges are inked
                 # with on a sheet (#1503).
                 b_gilayer.append(inherited_layer(g))
+                b_gplace.append(g)
                 # "outside" while a group/component is open and this
                 # placement is not part of it (see _snap_context_of).
                 b_gctx.append(_snap_context_of(self, g))
@@ -1013,7 +1015,7 @@ class PickingMixin:
                 "spans": b_spans, "gea": b_gea, "geb": b_geb, "ggi": b_ggi,
                 "gel": b_gel,
                 "gsel": b_gsel, "ggroups": b_ggroups, "gctx": b_gctx,
-                "gilayer": b_gilayer,
+                "gilayer": b_gilayer, "gplace": b_gplace,
                 "gbase": b_gbase,
                 "n_ent": n_ent + count, "n_plist": n_plist + len(b_plist),
                 "n_tri": b_tri_off,
@@ -1070,6 +1072,7 @@ class PickingMixin:
             "gedge_sel": cat("gsel", None) if gea else None,
             "gedge_groups": fixed["ggroups"] + lazy["ggroups"],
             "gedge_ilayer": fixed.get("gilayer", []) + lazy.get("gilayer", []),
+            "gedge_places": fixed.get("gplace", []) + lazy.get("gplace", []),
             "gedge_ctx": fixed.get("gctx", []) + lazy.get("gctx", []),
             # The fixed part's edges lead, and that part outlives many lazy
             # rebuilds: their screen projection is kept across them.
@@ -1471,6 +1474,7 @@ class PickingMixin:
         gedge_layer = None
         gedge_groups: list = []
         gedge_ilayer: list = []
+        gedge_places: list = []
         gedge_ctx: list = []
         if candidatos:
             block = self._pick_block[1] if getattr(self, "_pick_block", None) \
@@ -1482,6 +1486,7 @@ class PickingMixin:
             gedge_sel = block.get("gedge_sel")
             gedge_groups = block.get("gedge_groups", [])
             gedge_ilayer = block.get("gedge_ilayer", [])
+            gedge_places = block.get("gedge_places", [])
             gedge_ctx = block.get("gedge_ctx", [])
             gedge_fixed = block.get("gedge_fixed")
 
@@ -1590,6 +1595,7 @@ class PickingMixin:
             gedge_sel=gedge_sel,
             gedge_groups=gedge_groups,
             gedge_ilayer=gedge_ilayer,
+            gedge_places=gedge_places,
             gedge_ctx=gedge_ctx,
             gedge_fixed=gedge_fixed,
             tri_spans=None,
