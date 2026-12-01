@@ -4723,5 +4723,7 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Section plane placed in «{group}» — it cuts only this group": "ວາງລະນາບຕັດໃນ “{group}” ແລ້ວ — ຕັດສະເພາະກຸ່ມນີ້",
+ "Cuts only «{group}» and what it holds": "ຕັດສະເພາະ “{group}” ແລະ ສິ່ງທີ່ຢູ່ໃນມັນ"
 }

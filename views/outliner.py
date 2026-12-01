@@ -2393,10 +2393,23 @@ class OutlinerPanel(QWidget):
                                       self._sec_items)
                 self._sec_state = {}
                 self._sec_shape = shape
+            # A group's plane (#1776) says whose it is; one whose group is
+            # gone (deleted, until an undo brings it back) is not listed.
+            owners = (scene.groups_by_uid()
+                      if any(getattr(sp, "owner", None) is not None
+                             for sp in planes) else {})
             for sp in planes:
-                self._paint_cut_row(self._sec_items[id(sp)], sp,
-                                    outliner.section_label(sp), fill,
-                                    self._sec_state)
+                item = self._sec_items[id(sp)]
+                label = outliner.section_label(sp)
+                owner = getattr(sp, "owner", None)
+                group = owners.get(owner) if owner is not None else None
+                if group is not None:
+                    label = f"{label} · {group.name}"
+                item.setHidden(owner is not None and group is None)
+                item.setToolTip(COL_NAME, tr(
+                    "Cuts only «{group}» and what it holds",
+                    group=group.name) if group is not None else "")
+                self._paint_cut_row(item, sp, label, fill, self._sec_state)
             # The folder: the global switches, and the count.
             shown = bool(getattr(scene, "show_section_planes", True))
             cuts = bool(getattr(scene, "show_section_cuts", True))

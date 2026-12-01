@@ -4719,5 +4719,7 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Section plane placed in «{group}» — it cuts only this group": "Раван пресека постављена у „{group}“ — сече само ову групу",
+ "Cuts only «{group}» and what it holds": "Сече само „{group}“ и оно што садржи"
 }

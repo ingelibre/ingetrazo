@@ -4719,5 +4719,7 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Section plane placed in «{group}» — it cuts only this group": "Kesit düzlemi “{group}” içine yerleştirildi — yalnızca bu grubu keser",
+ "Cuts only «{group}» and what it holds": "Yalnızca “{group}” ve içindekileri keser"
 }

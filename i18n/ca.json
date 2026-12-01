@@ -4722,5 +4722,7 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Section plane placed in «{group}» — it cuts only this group": "Pla de secció col·locat a «{group}» — només talla aquest grup",
+ "Cuts only «{group}» and what it holds": "Només talla «{group}» i el que conté"
 }

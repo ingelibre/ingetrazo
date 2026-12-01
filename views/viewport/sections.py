@@ -60,12 +60,63 @@ class SectionPlaneMixin:
     def _section_cut_active(self):
         return _active_cut(self.scene)
 
+    def _plane_group_shown(self, sp) -> bool:
+        """A group's plane (#1776) shows while its group is in the model
+        and visible; a plane of the model always does."""
+        owner = getattr(sp, "owner", None)
+        if owner is None:
+            return True
+        from core.section import sync_owned_planes
+        got = sync_owned_planes(self.scene).get(owner)
+        return got is not None and self.scene.entity_visible(got[0])
+
+    def _plane_group_bounds(self, sp):
+        """``(lo, hi)`` QVector3D world box of a group's plane's group and
+        what it holds — from the drawn chunks, before the cut — or ``None``
+        (a plane of the model, or an empty group)."""
+        owner = getattr(sp, "owner", None)
+        if owner is None:
+            return None
+        from views.viewport._support import _content_ver
+        key = (_content_ver(self), owner)
+        memo = getattr(self, "_plane_group_bounds_memo", None)
+        if memo is None:
+            memo = self._plane_group_bounds_memo = {}
+        hit = memo.get(owner)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        from core.purge import iter_groups
+        from core.section import sync_owned_planes
+        got = sync_owned_planes(self.scene).get(owner)
+        box = None
+        if got is not None:
+            inside = {id(g) for g in iter_groups([got[0]])}
+            real = getattr(self, "_proxy_real", None) or {}
+            lo = hi = None
+            for g in self._placements():
+                if id(real.get(id(g), g)) not in inside:
+                    continue
+                ch = self._group_chunk(g)
+                bb = ch.get("raw", ch).get("bbox")
+                if bb is None:
+                    continue
+                if lo is None:
+                    lo, hi = list(bb[0]), list(bb[1])
+                else:
+                    lo = [min(a, b) for a, b in zip(lo, bb[0])]
+                    hi = [max(a, b) for a, b in zip(hi, bb[1])]
+            if lo is not None:
+                box = (QVector3D(*lo), QVector3D(*hi))
+        memo[owner] = (key, box)
+        return box
+
     def section_plane_frame(self, sp) -> list:
         """Four world corners of the plane's drawn frame: the model's bounds
         projected onto the plane, with a margin (the plane object is sized
-        to the model)."""
+        to the model). A group's plane is sized to its group (#1776)."""
         u, v = plane_axes(sp.normal)
-        lo, hi = self.scene.bounds()
+        own = self._plane_group_bounds(sp)
+        lo, hi = own if own is not None else self.scene.bounds()
         if lo is None:
             half_u = half_v = 1.5
             cu = cv = 0.0
@@ -94,6 +145,7 @@ class SectionPlaneMixin:
         for sp in planes:
             if getattr(sp, "hidden", False) \
                     or not self.scene.entity_visible(sp) \
+                    or not self._plane_group_shown(sp) \
                     or self._box_covers_plane(sp):
                 continue                    # its frame is off; a cut stays
             corners = self.section_plane_frame(sp)
@@ -347,6 +399,7 @@ class SectionPlaneMixin:
         for sp in planes:
             if getattr(sp, "hidden", False) \
                     or not self.scene.entity_selectable(sp) \
+                    or not self._plane_group_shown(sp) \
                     or self._box_covers_plane(sp):
                 continue
             corners = self.section_plane_frame(sp)
@@ -658,6 +711,199 @@ class SectionPlaneMixin:
         for i, sp in enumerate(self._clip_planes):
             self._draw_one_section_fill(i, sp, style)
         self._set_section_clip(True)
+
+    # ---- A group's own cut (#1776) ------------------------------------------
+    def _group_cut_chords(self):
+        """``[(plane, chords)]`` for every group's plane cutting now: the
+        chords it takes out of the triangles of the groups it cuts — their
+        WHOLE triangles (the chunks before the clip), so the rings close.
+        Kept while the model and the planes stay as they are."""
+        from core.section import group_cuts
+        cuts = group_cuts(self.scene)
+        if not cuts:
+            return []
+        from views.viewport._support import _content_ver
+        key = (_content_ver(self), tuple(
+            (sp.uid, sp.point.toTuple(), sp.normal.toTuple())
+            for _g, sp in cuts))
+        memo = getattr(self, "_group_cut_chords_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        from core.section_clip import cut_chords_of
+        by_plane: dict = {}
+        for g in self._placements():
+            if (not self.scene.entity_visible(g)
+                    or getattr(g, "billboard", False)):
+                continue
+            planes = self._group_cuts_for(g)
+            if not planes:
+                continue
+            ch = self._group_chunk(g)
+            raw = ch.get("raw", ch)
+            for sp in planes:
+                by_plane.setdefault(id(sp), []).append(raw)
+        out = []
+        for _g, sp in cuts:
+            chords = cut_chords_of(by_plane.get(id(sp), ()), sp)
+            out.append((sp, chords))
+        self._group_cut_chords_memo = (key, out)
+        return out
+
+    def _model_cut_through_cut_groups(self):
+        """``[(i, cut, fill, lines, corners, chords, rows)]``: each cut of
+        the model (``_clip_planes[i]``) through the groups their own planes
+        cut too (core.section_clip.model_cut_of_cut_group) — what the
+        model's fill and lines leave out of those groups, whose drawn
+        triangles end at their own plane."""
+        planes = getattr(self, "_clip_planes", None) or ()
+        if not planes:
+            return []
+        from core.section import group_cuts
+        cuts = group_cuts(self.scene)
+        if not cuts:
+            return []
+        from views.viewport._support import _content_ver
+        key = (_content_ver(self),
+               tuple((sp.point.toTuple(), sp.normal.toTuple())
+                     for sp in planes),
+               tuple((sp.uid, sp.point.toTuple(), sp.normal.toTuple())
+                     for _g, sp in cuts))
+        memo = getattr(self, "_model_cut_groups_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        from core.section_clip import (cut_chords_of, model_cut_of_cut_group,
+                                       plane_rows)
+        sets: dict = {}
+        for g in self._placements():
+            if (not self.scene.entity_visible(g)
+                    or getattr(g, "billboard", False)):
+                continue
+            own = self._group_cuts_for(g)
+            if not own:
+                continue
+            ch = self._group_chunk(g)
+            entry = sets.setdefault(tuple(id(sp) for sp in own), (own, []))
+            entry[1].append(ch.get("raw", ch))
+        out = []
+        for i, cut in enumerate(planes):
+            for own, raws in sets.values():
+                fill, lines, corners = model_cut_of_cut_group(raws, cut, own)
+                if fill is None and lines is None and corners is None:
+                    continue
+                out.append((i, cut, fill, lines, corners,
+                            cut_chords_of(raws, cut), plane_rows(own)))
+        self._model_cut_groups_memo = (key, out)
+        return out
+
+    def _draw_model_cut_fills_of_cut_groups(self, style) -> None:
+        """The model's cut filled through groups their own planes cut."""
+        from core.section import effective_fill, hatch_segments
+        from core.section_clip import clip_segment_array
+        for i, cut, fill, _lines, _c, chords, rows in \
+                self._model_cut_through_cut_groups():
+            if fill is None or not len(fill):
+                continue
+            pattern, fc, spacing = effective_fill(cut, style)
+            if pattern == "none":
+                continue
+            base = (fc if pattern in ("solid", "layers")
+                    else tuple(c + (1.0 - c) * 0.78 for c in fc[:3]))
+            self._set_section_clip(True, skip=i)
+            self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
+            self._gl.glPolygonOffset(2.0, 2.0)
+            self._draw_section_arrays(fill, base, GL_TRIANGLES)
+            self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
+            if pattern in ("hatch", "cross") and chords is not None:
+                lines = hatch_segments(chords, cut.normal, spacing,
+                                       pattern == "cross")
+                if lines is not None and len(lines):
+                    lines, _src = clip_segment_array(lines, rows)
+                    if len(lines):
+                        self._draw_section_arrays(
+                            lines.astype("float32"), fc, GL_LINES)
+        self._set_section_clip(True)
+
+    def _draw_model_cut_edges_of_cut_groups(self) -> None:
+        """The model's thick cut lines through groups their own planes cut,
+        and the line where the two cuts meet in the material."""
+        import numpy as np
+        for i, cut, _fill, lines, corners, _ch, _rows in \
+                self._model_cut_through_cut_groups():
+            n = np.array([cut.normal.x(), cut.normal.y(), cut.normal.z()],
+                         dtype=np.float64)
+            self._set_section_clip(True, skip=i)
+            if lines is not None and len(lines):
+                self._draw_cut_quads(lines, n)
+            if corners is not None and len(corners):
+                self._draw_cut_quads(corners, n)
+        self._set_section_clip(False)
+
+    def _group_cut_fill(self, sp, chords):
+        """The fill triangles of a group's cut, kept with its chords."""
+        memo = getattr(self, "_group_cut_fill_memo", None)
+        if memo is None:
+            memo = self._group_cut_fill_memo = {}
+        hit = memo.get(sp.uid)
+        if hit is not None and hit[0] is chords:
+            return hit[1], hit[2]
+        from core.section import fill_triangles
+        tris = fill_triangles(chords, sp.normal)
+        memo[sp.uid] = (chords, tris, {})
+        return tris, memo[sp.uid][2]
+
+    def _draw_group_cut_fills(self, mode, style) -> None:
+        """The fill of every group's own cut, as the model's cut is filled
+        (solid, hatched or cross-hatched in the plane's colour; «Layers'
+        hatches» fills it solid). The model's cut and box still clip it."""
+        if mode in ("wireframe", "xray") or xray_enabled(style):
+            return
+        self._draw_model_cut_fills_of_cut_groups(style)
+        parts = self._group_cut_chords()
+        if not parts:
+            return
+        from core.section import effective_fill, hatch_segments
+        self._set_section_clip(True)
+        for sp, chords in parts:
+            if chords is None or not len(chords):
+                continue
+            pattern, fc, spacing = effective_fill(sp, style)
+            if pattern == "none":
+                continue
+            tris, hatches = self._group_cut_fill(sp, chords)
+            if tris is None or not len(tris):
+                continue
+            base = (fc if pattern in ("solid", "layers")
+                    else tuple(c + (1.0 - c) * 0.78 for c in fc[:3]))
+            self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
+            self._gl.glPolygonOffset(2.0, 2.0)
+            self._draw_section_arrays(tris, base, GL_TRIANGLES)
+            self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
+            if pattern in ("hatch", "cross"):
+                hkey = (round(spacing, 9), pattern == "cross")
+                if hkey not in hatches:
+                    hatches[hkey] = hatch_segments(chords, sp.normal,
+                                                   spacing, hkey[1])
+                lines = hatches[hkey]
+                if lines is not None and len(lines):
+                    self._draw_section_arrays(lines, fc, GL_LINES)
+        self._set_section_clip(True)
+
+    def _draw_group_cut_edges(self) -> None:
+        """The thick cut lines of every group's own cut, clipped by the
+        model's cut and box as the group's faces are."""
+        self._draw_model_cut_edges_of_cut_groups()
+        parts = self._group_cut_chords()
+        if not parts:
+            return
+        import numpy as np
+        self._set_section_clip(True)
+        for sp, chords in parts:
+            if chords is None or not len(chords):
+                continue
+            n = np.array([sp.normal.x(), sp.normal.y(), sp.normal.z()],
+                         dtype=np.float64)
+            self._draw_cut_quads(chords, n)
+        self._set_section_clip(False)
 
     def _draw_one_section_fill(self, i, sp, style) -> None:
         """The fill of cut ``i`` (``sp``) — see ``_draw_section_fill``."""

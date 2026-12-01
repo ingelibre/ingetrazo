@@ -4723,5 +4723,7 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Section plane placed in «{group}» — it cuts only this group": "Bidang potong ditempatkan di “{group}” — hanya memotong grup ini",
+ "Cuts only «{group}» and what it holds": "Hanya memotong “{group}” dan isinya"
 }

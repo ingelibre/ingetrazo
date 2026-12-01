@@ -4719,5 +4719,7 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "Section plane placed in «{group}» — it cuts only this group": "Plano de sección colocado en «{group}» — solo corta este grupo",
+ "Cuts only «{group}» and what it holds": "Solo corta «{group}» y lo que contiene"
 }

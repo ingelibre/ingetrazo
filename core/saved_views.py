@@ -191,6 +191,14 @@ class SavedView:
                     target = sp
                     break
             scene.set_active_section(target)
+            # Each group's own cut (#1776), when the scene was made with
+            # them in mind; an older scene leaves the groups' cuts alone.
+            group_cuts = self.section.get("group_cuts")
+            if isinstance(group_cuts, list):
+                on = set(group_cuts)
+                for sp in getattr(scene, "section_planes", []):
+                    if getattr(sp, "owner", None) is not None:
+                        sp.active = sp.uid in on
             scene.show_section_planes = bool(
                 self.section.get("planes_shown", True))
             scene.show_section_cuts = bool(
@@ -356,7 +364,21 @@ def section_state(scene) -> dict:
     box = active_box() if callable(active_box) else None
     if box is not None:
         state["box"] = box.uid
+    group_cuts = _group_cut_uids(scene)
+    if group_cuts is not None:
+        state["group_cuts"] = group_cuts
     return state
+
+
+def _group_cut_uids(scene):
+    """The uids of the groups' planes that cut (#1776) — ``None`` when no
+    plane belongs to a group, so a scene of a model without them is
+    written as it always was."""
+    planes = [sp for sp in getattr(scene, "section_planes", None) or ()
+              if getattr(sp, "owner", None) is not None]
+    if not planes:
+        return None
+    return [sp.uid for sp in planes if sp.active]
 
 
 def shown_state(scene) -> tuple:
@@ -374,6 +396,7 @@ def shown_state(scene) -> tuple:
     return (tuple((ly.name, ly.visible) for ly in scene.layers),
             style.to_dict() if style is not None else None,
             getattr(section, "uid", None),
+            tuple(_group_cut_uids(scene) or ()),
             getattr(box, "uid", None),
             getattr(scene, "show_section_planes", None),
             getattr(scene, "show_section_cuts", None),

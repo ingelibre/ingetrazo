@@ -4720,5 +4720,7 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Section plane placed in «{group}» — it cuts only this group": "剖切面已放在“{group}”中 — 只剖切此组",
+ "Cuts only «{group}» and what it holds": "只剖切“{group}”及其内容"
 }

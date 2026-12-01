@@ -4720,5 +4720,7 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Section plane placed in «{group}» — it cuts only this group": "Плоскость сечения размещена в «{group}» — режет только эту группу",
+ "Cuts only «{group}» and what it holds": "Режет только «{group}» и её содержимое"
 }

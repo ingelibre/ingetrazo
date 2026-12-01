@@ -4728,5 +4728,7 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Section plane placed in «{group}» — it cuts only this group": "Płaszczyznę przekroju umieszczono w „{group}” — przecina tylko tę grupę",
+ "Cuts only «{group}» and what it holds": "Przecina tylko „{group}” i jej zawartość"
 }

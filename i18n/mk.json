@@ -4719,5 +4719,7 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Section plane placed in «{group}» — it cuts only this group": "Рамнината на пресекот е поставена во „{group}“ — сече само оваа група",
+ "Cuts only «{group}» and what it holds": "Сече само „{group}“ и она што го содржи"
 }

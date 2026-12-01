@@ -4719,5 +4719,7 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Section plane placed in «{group}» — it cuts only this group": "Το επίπεδο τομής τοποθετήθηκε στο «{group}» — κόβει μόνο αυτή την ομάδα",
+ "Cuts only «{group}» and what it holds": "Κόβει μόνο το «{group}» και ό,τι περιέχει"
 }

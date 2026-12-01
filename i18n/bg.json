@@ -4723,5 +4723,7 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Section plane placed in «{group}» — it cuts only this group": "Равнината на разреза е поставена в „{group}“ — реже само тази група",
+ "Cuts only «{group}» and what it holds": "Реже само „{group}“ и това, което съдържа"
 }

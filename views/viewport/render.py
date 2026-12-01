@@ -841,6 +841,7 @@ class RenderMixin:
         if not style.material_transparency or mode == "hidden_line":
             self._draw_face_material_runs(mode, style)
         self._draw_section_fill(mode, style)
+        self._draw_group_cut_fills(mode, style)    # each group's own (#1776)
         # Ambient occlusion (#954): onto the opaque faces only — the glass
         # below, the billboards, highlights and every edge come after it.
         if (not self._style_ground_visible(style)
@@ -1139,6 +1140,7 @@ class RenderMixin:
             self._hover_edges_vao.release()
         self._set_section_clip(False)
         self._draw_section_cut_edges()   # ON the planes — each by the others
+        self._draw_group_cut_edges()     # each group's own cut (#1776)
 
     def _draw_scaffold(self, mvp, w, h) -> None:
         """The axes, the guides and the dashed box of the group being
