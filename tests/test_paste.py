@@ -589,3 +589,27 @@ def test_a_paste_merged_into_a_face_selects_no_original():
     assert _copy(vp)
     _paste_at(vp, 1, 1)
     assert face not in scene.selection
+
+
+def test_a_prism_pasted_over_the_original_keeps_its_caps_selected():
+    """Minipc round 27-11: a 12-sided prism pasted overlapping the original
+    selected 12 of its 14 faces — the caps were split by the plane merge
+    (#73) and their pieces were left out. Every piece inside the pasted
+    caps is selected now; the original's own remainder is not."""
+    from core.mesh import Face
+    from tests.test_fuzz_engine import _push
+    from tests.test_polygon_prism_hard_1547 import _draw, _ring
+    scene = Scene()
+    hist = History(scene)
+    _draw(scene, hist, _ring(12), polygon=True)
+    assert _push(scene, hist, scene.mesh.faces[0], 1.0)
+    vp = _PreviewVP(scene, hist, None)
+    scene.select(list(scene.mesh.faces) + list(scene.mesh.edges))
+    assert _copy(vp)
+    _paste_at(vp, 0.5, 0)
+    faces = [x for x in scene.selection if isinstance(x, Face)]
+    # 12 sides + the two pieces of each cap inside the pasted outline.
+    assert len(faces) == 16
+    caps = [f for f in faces if abs(f.normal().z()) > 0.99]
+    assert len(caps) == 4
+    assert all(min(v.x() for v in f.vertices) > -0.5 - 1e-6 for f in caps)

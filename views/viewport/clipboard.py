@@ -100,6 +100,10 @@ class ClipboardMixin:
         edge_materials = [copy.deepcopy(edge.material) for edge in edges]
         if any(edge_materials):
             self.clipboard["edge_materials"] = edge_materials
+        # A pasted polygon's prism keeps hard sides too (#1547).
+        edge_polygon = [bool(getattr(edge, "polygon", False)) for edge in edges]
+        if any(edge_polygon):
+            self.clipboard["edge_polygon"] = edge_polygon
         # Also on the system clipboard, so another IngeTrazo window can
         # paste it (issue #76); encoded only if that window asks.
         from formats import clip as clip_transfer

@@ -246,10 +246,18 @@ def is_planar(vertices: list[QVector3D], tolerance: float = _PLANAR_TOLERANCE) -
     # a plane through real vertices, and not a best-fit one, keeps what is
     # refused: a best fit would share a corner lifted 1.5 mm out as
     # ±0.4 mm and call the warped quad flat.
-    pts = [(v.x(), v.y(), v.z()) for v in vertices]
-    ax, ay, az = pts[0]
-    rel = [(x - ax, y - ay, z - az) for x, y, z in pts]
-    ux, uy, uz = max(rel, key=lambda p: p[0] * p[0] + p[1] * p[1] + p[2] * p[2])
+    ax, ay, az = vertices[0].toTuple()
+    if not (math.isfinite(ax) and math.isfinite(ay) and math.isfinite(az)):
+        return False
+    rel = [(0.0, 0.0, 0.0)]
+    ux = uy = uz = farthest2 = 0.0
+    for vertex in vertices[1:]:
+        x, y, z = vertex.toTuple()
+        x, y, z = x - ax, y - ay, z - az
+        rel.append((x, y, z))
+        distance2 = x * x + y * y + z * z
+        if distance2 > farthest2:
+            ux, uy, uz, farthest2 = x, y, z, distance2
     nx = ny = nz = 0.0
     best = 0.0
     for vx, vy, vz in rel:
@@ -258,10 +266,14 @@ def is_planar(vertices: list[QVector3D], tolerance: float = _PLANAR_TOLERANCE) -
         if size > best:
             best, nx, ny, nz = size, cx, cy, cz
     length = math.sqrt(best)
-    if not _spans_a_plane(length, math.sqrt(ux * ux + uy * uy + uz * uz)):
+    if not _spans_a_plane(length, math.sqrt(farthest2)):
         return False                      # every vertex in one line
     nx, ny, nz = nx / length, ny / length, nz / length
-    return all(abs(nx * x + ny * y + nz * z) <= tolerance for x, y, z in rel)
+    for x, y, z in rel:
+        # An unordered distance also fails the tolerance test.
+        if not (abs(nx * x + ny * y + nz * z) <= tolerance):
+            return False
+    return True
 
 
 def segment_intersection(
@@ -624,7 +636,8 @@ def _box_holds(face, px, py, pz, pad) -> bool:
 
 
 def find_containing_face(
-    faces: Iterable[Face], loop: list[QVector3D], exclude: Optional[Face] = None
+    faces: Iterable[Face], loop: list[QVector3D], exclude: Optional[Face] = None,
+    mesh=None,
 ) -> Optional[Face]:
     """Smallest existing face that strictly contains ``loop`` (or ``None``).
 
@@ -641,10 +654,16 @@ def find_containing_face(
     # their plane (every face of the model is asked, at every face drawn).
     px, py, pz = (loop[0].x(), loop[0].y(), loop[0].z()) if loop else (0, 0, 0)
     pad = _PLANAR_TOLERANCE + 1e-6 * max(abs(px), abs(py), abs(pz), 1.0)
-    for face in faces:
+    # With ``mesh`` (whose ``faces`` these are) its mirror does the box
+    # test of every face at once, and says which pass.
+    held = None
+    if loop and mesh is not None and faces is mesh.faces:
+        from core import mesh_mirror
+        held = mesh_mirror.faces_holding(mesh, (px, py, pz), pad)
+    for face in (faces if held is None else held):
         if face is exclude:
             continue
-        if loop and not _box_holds(face, px, py, pz, pad):
+        if held is None and loop and not _box_holds(face, px, py, pz, pad):
             continue
         if loop_inside_face(face, loop, outside_holes=True):
             if best is None or len(face.vertices) < len(best.vertices):
@@ -768,6 +787,114 @@ def _segment_on_face_boundary(a: QVector3D, b: QVector3D, face: Face) -> bool:
     return False
 
 
+class LoopPoints:
+    """The ``points`` of :func:`refine_loop_with_points` for a caller that
+    asks about several loops against the SAME points (a face and each of its
+    holes against every vertex of the mesh): their coordinates are read out
+    of the QVector3D once instead of once per loop — that reading was three
+    quarters of the refining of a plate with 400 openings (28-11). Only for
+    a run of calls during which no point moves; the answers are the same."""
+
+    __slots__ = ("points", "_xyz")
+
+    def __init__(self, points: Iterable[QVector3D]) -> None:
+        self.points = list(points)
+        self._xyz = None
+
+    def __iter__(self):
+        return iter(self.points)
+
+    def __len__(self) -> int:
+        return len(self.points)
+
+    def xyz(self):
+        """``(N, 3)`` float32: the components the QVector3D hold."""
+        if self._xyz is None:
+            self._xyz = _refine_xyz(self.points)
+        return self._xyz
+
+
+def _refine_xyz(pts) -> "np.ndarray":
+    """``(N, 3)`` float32 of QVector3D ``pts`` — exactly what they hold.
+    Raises on anything that is not a 3-component Qt vector."""
+    import numpy as np
+    if not pts:
+        return np.zeros((0, 3), dtype=np.float32)
+    xyz = np.array([p.toTuple() for p in pts], dtype=np.float32)
+    if xyz.shape != (len(pts), 3):
+        raise ValueError("not QVector3D")
+    return xyz
+
+
+_REFINE_KERNEL = "facesplit_refine_loop"
+#: ``(module, hypot-or-None)`` of the last engine module probed.
+_refine_probed = None
+
+
+def _refine_terms_sample():
+    """``(a, b, p)`` float32 rows for :func:`_refine_hypot`: segments and
+    points on, near and off them — at every scale, on a grid (exact ties)
+    and skew."""
+    import numpy as np
+    rng = np.random.default_rng(20261128)
+    k = 1500
+    scale = rng.choice([1e-4, 1e-2, 1.0, 30.0, 1e3, 1e5], size=(k, 1))
+    a = rng.normal(size=(k, 3)) * scale
+    ab = rng.normal(size=(k, 3)) * rng.choice([1e-4, 1e-2, 1.0, 50.0],
+                                              size=(k, 1))
+    ab[::5] = np.round(ab[::5] * 4) / 4
+    ab[1::7, rng.integers(0, 3)] = 0.0
+    a[2::5] = np.round(a[2::5] * 8) / 8
+    ab[::50] = 0.0
+    t = rng.choice([0.0, 1e-5, 1e-4, 0.25, 0.5, 1 / 3, 0.9999, 1.0, 1.7],
+                   size=(k, 1)) + rng.normal(size=(k, 1)) * 1e-5
+    off = rng.normal(size=(k, 3)) * rng.choice(
+        [0.0, 1e-7, 5e-5, 1e-4, 1.01e-4, 1e-2], size=(k, 1))
+    f32 = np.float32
+    a32 = a.astype(f32)
+    b32 = (a + ab).astype(f32)
+    return a32, b32, (a + ab * t + off).astype(f32)
+
+
+def _refine_hypot(mod):
+    """The QVector3D length formula with which engine ``mod`` reproduces,
+    bit for bit, the three numbers :func:`refine_loop_with_points_py` gets
+    out of this Qt for an edge and a point — the length, the parameter and
+    the distance to the foot — on a fixed sample; ``None`` when it does not
+    (another compiler's float32 sums): the refining then stays in Python.
+    Asked of Qt once per engine module."""
+    global _refine_probed
+    if _refine_probed is not None and _refine_probed[0] is mod:
+        return _refine_probed[1]
+    hypot = None
+    try:
+        import numpy as np
+        from core import _native
+        name = _native.qt_hypot()
+        if name is not None and hasattr(mod, "facesplit_refine_terms"):
+            a32, b32, p32 = _refine_terms_sample()
+            want = []
+            for ra, rb, rp in zip(a32.tolist(), b32.tolist(), p32.tolist()):
+                a, b, p = QVector3D(*ra), QVector3D(*rb), QVector3D(*rp)
+                ab = b - a
+                length = ab.length()
+                if length == 0.0:
+                    want.append((length, math.nan, math.nan))
+                    continue
+                t = QVector3D.dotProduct(p - a, ab) / (length * length)
+                want.append((length, t, (p - (a + ab * t)).length()))
+            got = mod.facesplit_refine_terms(a32, b32, p32, name)
+            if (np.asarray(got, dtype=np.float64).tobytes()
+                    == np.array(want, dtype=np.float64).tobytes()):
+                hypot = name
+    except Exception as exc:  # noqa: BLE001 — then Python
+        import logging
+        logging.getLogger(__name__).warning(
+            "refine_loop probe failed, using Python: %s", exc)
+    _refine_probed = (mod, hypot)
+    return hypot
+
+
 def refine_loop_with_points(
     loop: list[QVector3D], points: Iterable[QVector3D], tol: float = _SPLIT_TOLERANCE
 ) -> list[QVector3D]:
@@ -778,7 +905,64 @@ def refine_loop_with_points(
     two faces, but no single one, so it reads as ``free``. Splitting the edge at
     the existing vertices sitting on it makes each sub-segment carried by one
     face, so push/pull classifies (and consumes) it correctly. Returns a new loop
-    with the collinear points inserted in order; the originals are untouched."""
+    with the collinear points inserted in order; the originals are untouched.
+
+    ``points`` may be a :class:`LoopPoints` when several loops are asked
+    against the same points.
+
+    With the Rust engine the float32 arithmetic of every edge against every
+    point is one kernel call (``facesplit_refine_loop``) that answers which
+    points lie on which edge, in order; this function then drops the ones
+    welded to an end of their edge and builds the loop. The kernel abstains
+    on anything not finite: :func:`refine_loop_with_points_py`, the twin,
+    then runs as it always did."""
+    from core import topo_native
+    fn = topo_native.kernel("facesplit", _REFINE_KERNEL)
+    if fn is None:
+        return refine_loop_with_points_py(loop, points, tol)
+    cloud = points if isinstance(points, LoopPoints) else None
+    pts = cloud.points if cloud is not None else list(points)
+    n = len(loop)
+    hits = None
+    if n and pts:
+        from core import _native
+        hypot = _refine_hypot(_native.native)
+        if hypot is not None:
+            try:
+                args = (_refine_xyz([loop[i] for i in range(n)]),
+                        cloud.xyz() if cloud is not None else _refine_xyz(pts),
+                        float(tol), hypot)
+            except Exception:  # noqa: BLE001 — not QVector3D: the twin says
+                args = None
+            if args is not None:
+                hits = topo_native.call("facesplit", _REFINE_KERNEL, *args)
+    if hits is None:
+        return refine_loop_with_points_py(
+            loop, cloud if cloud is not None else pts, tol)
+    if not hits:
+        return [loop[i] for i in range(n)]
+    out: list[QVector3D] = []
+    k, m = 0, len(hits)
+    for i in range(n):
+        a = loop[i]
+        out.append(a)
+        if k < m and hits[k][0] == i:
+            b = loop[(i + 1) % n]
+            while k < m and hits[k][0] == i:
+                p = pts[hits[k][1]]
+                k += 1
+                if same_position(p, a) or same_position(p, b):
+                    continue
+                out.append(QVector3D(p))
+    return out
+
+
+def refine_loop_with_points_py(
+    loop: list[QVector3D], points: Iterable[QVector3D], tol: float = _SPLIT_TOLERANCE
+) -> list[QVector3D]:
+    """:func:`refine_loop_with_points` in Python, QVector3D by QVector3D:
+    the twin the Rust kernel must match bit for bit, and what runs without
+    the engine or when the kernel abstains."""
     import numpy as np
     out: list[QVector3D] = []
     n = len(loop)
@@ -787,8 +971,11 @@ def refine_loop_with_points(
     # tolerance): only those reach the exact test below, in their order. The
     # pushed face's loop against every vertex of a 25 797-face group was
     # ~80 000 same_position calls per push (09-10).
-    xyz = (np.array([(p.x(), p.y(), p.z()) for p in pts], dtype=np.float64)
-           if pts else np.zeros((0, 3)))
+    if isinstance(points, LoopPoints):
+        xyz = points.xyz().astype(np.float64)       # float32 widens exactly
+    else:
+        xyz = (np.array([(p.x(), p.y(), p.z()) for p in pts], dtype=np.float64)
+               if pts else np.zeros((0, 3)))
     for i in range(n):
         a = loop[i]
         b = loop[(i + 1) % n]
@@ -857,7 +1044,10 @@ def classify_push_edge(
     # ~0.1 s a push there (19-11). Same answers, in the same order.
     boxes = memo.get("boxes")
     if boxes is None or boxes[0] is not face:
-        boxes = memo["boxes"] = (face,) + _face_boxes(faces)
+        # ``memo["mesh"]``: the mesh ``faces`` is the list of, when the
+        # caller says (its mirror then has the boxes).
+        boxes = memo["boxes"] = (face,) + _face_boxes(faces,
+                                                      memo.get("mesh"))
         memo["edges"] = {}
         memo["coplanar"] = {}
     _, flist, lo, hi, bare = boxes
@@ -895,12 +1085,26 @@ def classify_push_edge(
     return ("free", None)
 
 
-def corner_boxes(faces):
+def corner_boxes(faces, mesh=None):
     """``(faces, lo, hi, bare)``: the list of ``faces`` and each one's
     outer corners' exact box as (N, 3) arrays — the very min and max of
     its corners — with ``bare`` marking the faces with no corner (their
     rows are zeros). One flat pass, for the box filters that walked every
-    face's corners in Python."""
+    face's corners in Python.
+
+    With ``mesh`` — the mesh whose ``faces`` list this is — the boxes come
+    from its mirror (:mod:`core.mesh_mirror`) when it can give them: the
+    same numbers, without reading a corner here."""
+    if mesh is not None and mesh.faces is faces:
+        from core import mesh_mirror
+        got = mesh_mirror.face_boxes(mesh)
+        if got is not None:
+            return (list(faces),) + tuple(got)
+    return corner_boxes_py(faces)
+
+
+def corner_boxes_py(faces):
+    """The Python twin of :func:`corner_boxes`: every corner read here."""
     import numpy as np
     flist = list(faces)
     cnt = np.fromiter((len(g.loop) for g in flist), dtype=np.int64,
@@ -921,12 +1125,13 @@ def corner_boxes(faces):
     return flist, lo, hi, bare
 
 
-def _face_boxes(faces):
+def _face_boxes(faces, mesh=None):
     """``(faces, lo, hi, bare)`` for :func:`classify_push_edge`: each face's
     corner box grown by 1 mm plus a thousandth of its diagonal, and which
-    faces have no corner (always asked)."""
+    faces have no corner (always asked). ``mesh``: see
+    :func:`corner_boxes`."""
     import numpy as np
-    flist, lo, hi, bare = corner_boxes(faces)
+    flist, lo, hi, bare = corner_boxes(faces, mesh)
     d = hi - lo
     m = (1e-3 + 1e-3 * np.sqrt((d * d).sum(axis=1)))[:, None]
     m[bare] = 0.0
@@ -1024,6 +1229,13 @@ def split_face_by_chord(
                 aug.append(p)
 
     keys = [_key(v) for v in aug]
+    # A face whose outline runs through a vertex twice (a ring cut open by
+    # one line from its hole to its rim: the cut is walked both ways) has
+    # two places the chord could start from, and the first one is not
+    # always the right one: the 10 × 10 corner of an offset ring cut twice
+    # was dropped (#1723). The plane rebuild traces the true pieces.
+    if keys.count(_key(a)) > 1 or keys.count(_key(b)) > 1:
+        return None
     ia = keys.index(_key(a))
     ib = keys.index(_key(b))
     if ia > ib:
@@ -1767,6 +1979,7 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
     preview hit before phase 1 was batched. ONE implementation now serves both.
     """
     import numpy as np
+    from core import mesh_mirror
     from core.mesh import _STITCH_TOL
     tol2 = _STITCH_TOL * _STITCH_TOL
     # Cap on candidate pairs materialised at once, so a model-spanning edge
@@ -1786,13 +1999,20 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
         edges = list(mesh.edges)
         if not verts or not edges:
             break
-        # Flat passes (the lists of rows were ~3× slower; twice a push).
-        vpos = np.fromiter((c for v in verts for c in v.position.toTuple()),
-                           dtype=np.float64,
-                           count=3 * len(verts)).reshape(-1, 3)
-        vslot = {id(v): i for i, v in enumerate(verts)}
-        ends = np.fromiter((vslot[id(v)] for e in edges for v in (e.v0, e.v1)),
-                           dtype=np.int64, count=2 * len(edges)).reshape(-1, 2)
+        # The two tables of the mesh's mirror, or the same two built here
+        # (flat passes: the lists of rows were ~3× slower; twice a push).
+        table = mesh_mirror.edge_table(mesh)
+        if table is not None:
+            vpos, ends = table
+            vslot = None        # only a round that splits asks for it
+        else:
+            vpos = np.fromiter(
+                (c for v in verts for c in v.position.toTuple()),
+                dtype=np.float64, count=3 * len(verts)).reshape(-1, 3)
+            vslot = {id(v): i for i, v in enumerate(verts)}
+            ends = np.fromiter(
+                (vslot[id(v)] for e in edges for v in (e.v0, e.v1)),
+                dtype=np.int64, count=2 * len(edges)).reshape(-1, 2)
         va, vb = vpos[ends[:, 0]], vpos[ends[:, 1]]
         elo, ehi = np.minimum(va, vb), np.maximum(va, vb)
         if seed_lo is None:
@@ -1866,6 +2086,8 @@ def sweep_tjunctions(mesh, seedkeys=None) -> None:
         he = np.concatenate(hit_e)
         hv = np.concatenate(hit_v)
         ht = np.concatenate(hit_t)
+        if vslot is None:
+            vslot = {id(v): i for i, v in enumerate(verts)}
         # Split each edge at ALL the vertices lying on it in this one round,
         # walking from its first end. One split per edge per round made a
         # long edge run past N vertices (a stair stringer's edge beside a
@@ -2075,7 +2297,7 @@ def _strip_triangles(face, moved: set):
 
 
 def fold_nonplanar_faces(mesh, tolerance: float = _PLANAR_TOLERANCE,
-                         moved: set | None = None) -> list:
+                         moved: set | None = None, faces=None) -> list:
     """*Autofold*: split every face a move has warped out of its
     plane into planar pieces along fold edges.
 
@@ -2093,12 +2315,15 @@ def fold_nonplanar_faces(mesh, tolerance: float = _PLANAR_TOLERANCE,
     moved corners run along a curve (an arc's segments), the fold edges of
     its fan are soft, so the cone reads as one smooth surface, as the
     curve's own wall did; the fold between the flat piece and the cone
-    stays a line."""
+    stays a line. ``faces``, when supplied, limits folding to those faces."""
     folded = []
-    for face in list(mesh.faces):
-        pts = list(face.vertices)
-        for hole in face.holes:
-            pts += list(hole)
+    for face in list(mesh.faces if faces is None else faces):
+        holes = face.hole_loops
+        if not holes and len(face.loop) <= 3:
+            continue
+        pts = face.vertices
+        for hole in holes:
+            pts.extend(v.position for v in hole)
         if len(pts) <= 3 or is_planar(pts, tolerance):
             continue
         strip = _strip_triangles(face, moved) if moved else None
@@ -2124,6 +2349,7 @@ def fold_nonplanar_faces(mesh, tolerance: float = _PLANAR_TOLERANCE,
         }
         for piece in pieces:  # every planar piece continues the warped mother
             piece.attrs = dict(face.attrs)
+            piece.interior = face.interior
         merged = True
         while merged:
             merged = False
@@ -2160,6 +2386,7 @@ def fold_nonplanar_faces(mesh, tolerance: float = _PLANAR_TOLERANCE,
                         region = mesh.dissolve_edge(e)
                         if region is not None:
                             region.attrs = dict(face.attrs)
+                            region.interior = face.interior
                             pieces.discard(f)
                             pieces.discard(g)
                             pieces.add(region)

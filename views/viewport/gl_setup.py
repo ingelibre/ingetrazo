@@ -75,6 +75,9 @@ class GLSetupMixin:
 
         self._program = self._compile_program()
         self._style_ground_program = None
+        self._panorama_program = None
+        self._panorama_cache = None
+        self._grid_program = None
         self._watermark_textures = {}
         self._loc_mvp = self._program.uniformLocation("u_mvp")
         self._loc_color = self._program.uniformLocation("u_color")
@@ -84,6 +87,7 @@ class GLSetupMixin:
         self._loc_fog_enable = self._program.uniformLocation("u_fog_enable")
         self._loc_fog_eye = self._program.uniformLocation("u_fog_eye")
         self._loc_fog_forward = self._program.uniformLocation("u_fog_forward")
+        self._loc_fog_radial = self._program.uniformLocation("u_fog_radial")
         self._loc_fog_color = self._program.uniformLocation("u_fog_color")
         self._loc_fog_start = self._program.uniformLocation("u_fog_start")
         self._loc_fog_end = self._program.uniformLocation("u_fog_end")
@@ -398,7 +402,9 @@ class GLSetupMixin:
         layer = getattr(sc, "tile_layer", None)
         survey = getattr(sc, "photo_mesh", None)
         if (layer is not None and getattr(layer, "visible", False)) \
-                or (survey is not None and getattr(survey, "visible", False)):
+                or (survey is not None and getattr(survey, "visible", False)) \
+                or any(getattr(c, "visible", False)
+                       for c in getattr(sc, "point_clouds", None) or ()):
             cam.depth_reach = None
             return
         from core import axes as _axes
@@ -425,8 +431,32 @@ class GLSetupMixin:
 
     #: This picture's background is alpha 0 (``render_image``'s ``transparent``).
     _export_transparent = False
+    #: This picture is one face of a 360° panorama (views.panorama_export):
+    #: the sky and the fog are drawn by direction from the eye, the same in
+    #: all six faces, so the joins between them do not show.
+    _export_panorama = False
 
     # ---- Setup helpers ------------------------------------------------------
+    def _frame_program(self, attr: str, vertex: str, fragment: str):
+        """The shader program kept in ``self.<attr>``, made on first use, or
+        ``None`` when this driver does not take it: reported once and
+        remembered (``False``), so no frame raises or compiles it again."""
+        program = getattr(self, attr, None)
+        if program is None:
+            program = QOpenGLShaderProgram(self)
+            if not (program.addShaderFromSourceFile(
+                        QOpenGLShader.Vertex, str(SHADER_DIR / vertex))
+                    and program.addShaderFromSourceFile(
+                        QOpenGLShader.Fragment, str(SHADER_DIR / fragment))
+                    and program.link()):
+                import logging
+                logging.getLogger(__name__).error(
+                    "Shader %s does not work here, what it draws is left "
+                    "out:\n%s", fragment, program.log())
+                program = False
+            setattr(self, attr, program)
+        return None if program is False else program
+
     def _compile_program(self) -> QOpenGLShaderProgram:
         prog = QOpenGLShaderProgram(self)
         ok_v = prog.addShaderFromSourceFile(
@@ -640,6 +670,8 @@ class GLSetupMixin:
         could meet an old entry — the composer's lesson with frames."""
         self._pick_warm = None               # its threads end on their own
         self._inst_obb = None
+        if not keep_bakes:
+            self._inst_bounds_memo = None
         self._pick_warm_due = False
         edge_renderer = getattr(self, "_edge_renderer", None)
         if edge_renderer is not None and self.context() is not None:
@@ -727,7 +759,8 @@ class GLSetupMixin:
                 "_ghost_vcol_vbo", "_ghost_tex_vao", "_ghost_tex_vbo",
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
-                "_frame_cache_fbo", "_frame_cache", "_edge_renderer")
+                "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
+                "_cloud_program", "_cloud_gpu", "_cloud_failed")
 
     def _forget_context_objects(self) -> None:
         """Forget every lazily made GL object (see ``_LAZY_GL``) and the
@@ -770,6 +803,10 @@ class GLSetupMixin:
         self._forget_frame_records()
         self.makeCurrent()
         try:
+            panorama = getattr(self, "_panorama_cache", None)
+            if panorama is not None and panorama[1] is not None:
+                panorama[1].destroy()
+            self._panorama_cache = None
             watermarks = getattr(self, "_watermark_textures", None)
             if watermarks:
                 for _key, texture in watermarks.values():

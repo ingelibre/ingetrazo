@@ -61,6 +61,15 @@ def _count_questions(monkeypatch) -> list:
     monkeypatch.setattr(
         orient, "_face_side_state",
         lambda face, *a, **k: asked.append(face) or real(face, *a, **k))
+    # With the Rust engine a round's faces are asked in one call.
+    states = orient._side_states
+
+    def counted(faces, *a, **k):
+        out = states(faces, *a, **k)
+        if isinstance(out, list):
+            asked.extend(faces)
+        return out
+    monkeypatch.setattr(orient, "_side_states", counted)
     return asked
 
 

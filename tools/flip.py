@@ -162,7 +162,8 @@ class FlipTool(Tool):
                 cmds.append(AddEdgeCommand(
                     m.map(QVector3D(e.a)), m.map(QVector3D(e.b)),
                     soft=getattr(e, "soft", False) or None,
-                    curve=id_map.get(curve)))
+                    curve=id_map.get(curve),
+                    polygon=getattr(e, "polygon", False) or None))
         else:
             if groups:
                 cmds.append(FlipGroupsCommand(groups, centre, n))

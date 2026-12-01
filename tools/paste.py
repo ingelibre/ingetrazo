@@ -207,13 +207,16 @@ class PasteTool(Tool):
         from core.mesh import Mesh
         id_map: dict[int, int] = {}
         edge_materials = self._clip.get("edge_materials", ())
+        edge_polygon = self._clip.get("edge_polygon", ())
         for index, (a, b, soft, curve) in enumerate(self._clip["edges"]):
             if curve is not None and curve not in id_map:
                 id_map[curve] = Mesh.next_curve_id()
             commands.append(AddEdgeCommand(
                 a + off, b + off, soft=soft or None,
                 curve=id_map.get(curve),
-                material=edge_materials[index] if index < len(edge_materials) else None))
+                material=edge_materials[index] if index < len(edge_materials) else None,
+                polygon=(True if index < len(edge_polygon) and edge_polygon[index]
+                         else None)))
         # Each stamp builds FRESH group copies from the clipboard templates
         # (instances stay siblings of the same prototype).
         from core.section import copy_scoped_sections
@@ -229,12 +232,23 @@ class PasteTool(Tool):
         # The scratch preview ends BEFORE the stamp: the pasted groups enter
         # the consolidated VBOs on the version bump like any other insert.
         self._end_preview(viewport)
+        before = set(map(id, viewport.scene.mesh.faces))
         viewport.history.execute(CompoundCommand(commands))
         picked = list(pasted_groups)
         live = set(map(id, viewport.scene.mesh.faces))
         picked += [c.face for c in commands
                    if isinstance(c, AddFaceCommand)
                    and c.face is not None and id(c.face) in live]
+        # A pasted face that overlapped one on its plane was split by the
+        # plane merge (#73): its pieces are new faces, not the command's.
+        # Select the new pieces lying inside a pasted loop, so a prism
+        # pasted over the original keeps its caps selected (minipc round
+        # 27-11: 12 of 14 faces selected after the paste).
+        picked += _pieces_inside(
+            [f for f in viewport.scene.mesh.faces
+             if id(f) not in before and f not in picked],
+            [([p + off for p in loop], [[p + off for p in h] for h in holes])
+             for loop, holes, *_r in self._clip["faces"]])
         # The copied edges themselves (looked up by position: a copy
         # pasted in place welds onto the original's edges, so the
         # command may own none of them).
@@ -289,6 +303,49 @@ class PasteTool(Tool):
 #: More distinct planes than this in one paste is 3D geometry being moved
 #: about, not a flat drawing laid over another: no merge is attempted.
 _MERGE_PLANES_CAP = 24
+
+
+def _pieces_inside(faces, pasted) -> list:
+    """The ``faces`` whose interior point lies inside one of the ``pasted``
+    (loop, holes) pairs, on its plane and outside its holes."""
+    if not faces or not pasted:
+        return []
+    from core.topology import _interior_point, _point_inside_2d
+    from core.triangulate import _newell, plane_axes
+    regions = []
+    for loop, holes in pasted:
+        if len(loop) < 3:
+            continue
+        n = _newell(loop)
+        if n is None or n.length() < 1e-9:
+            continue
+        n = n.normalized()
+        u, v = plane_axes(n)
+
+        def proj(p, u=u, v=v):
+            return (QVector3D.dotProduct(p, u), QVector3D.dotProduct(p, v))
+        regions.append((n, QVector3D.dotProduct(n, loop[0]),
+                        [proj(p) for p in loop],
+                        [[proj(p) for p in h] for h in holes], proj))
+    out = []
+    for f in faces:
+        pt = _interior_point(f.vertices, f.normal()) if not f.hole_loops else None
+        if pt is None:
+            tris = f.triangulate()
+            if not tris:
+                continue
+            a, b, c = max(tris, key=lambda t: QVector3D.crossProduct(
+                t[1] - t[0], t[2] - t[0]).lengthSquared())
+            pt = (a + b + c) / 3.0
+        for n, d, poly, holes, proj in regions:
+            if abs(QVector3D.dotProduct(n, pt) - d) > 1e-4:
+                continue
+            q = proj(pt)
+            if _point_inside_2d(q, poly) and not any(
+                    _point_inside_2d(q, h) for h in holes):
+                out.append(f)
+                break
+    return out
 
 
 def _plane_merges(scene, loops) -> list:

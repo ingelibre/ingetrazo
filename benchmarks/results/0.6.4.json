@@ -1,0 +1,380 @@
+{
+ "version": "0.6.4",
+ "compared_with": "v0.6.3.3",
+ "date": "2026-11-28",
+ "document": "plaza.igz",
+ "tests": {
+  "fast": "ver suite3",
+  "slow": "807 passed, 1 skipped, 14284 deselected, 1 warnings in 297s (17 batches)"
+ },
+ "viewport": {
+  "head": [
+   {
+    "label": "0.6.4",
+    "commit": "8e1bd379",
+    "open_s": 5.43,
+    "first_paint_s": 0.02,
+    "root": {
+     "paint": {
+      "median_ms": 0.68,
+      "mean_ms": 0.73,
+      "max_ms": 1.36,
+      "n": 30
+     },
+     "orbit_frame": {
+      "median_ms": 5.89,
+      "mean_ms": 6.26,
+      "max_ms": 13.73,
+      "n": 40
+     },
+     "resync_vbos": {
+      "median_ms": 0.62,
+      "mean_ms": 0.87,
+      "max_ms": 5.4,
+      "n": 20
+     },
+     "chunks_rebuild+paint": {
+      "median_ms": 3.02,
+      "mean_ms": 3.02,
+      "max_ms": 5.37,
+      "n": 2
+     },
+     "pick_index_cold": {
+      "median_ms": 3.33,
+      "mean_ms": 66.17,
+      "max_ms": 192.67,
+      "n": 3
+     },
+     "hover_select_x60": {
+      "median_ms": 191.78,
+      "mean_ms": 221.98,
+      "max_ms": 287.59,
+      "n": 3
+     },
+     "hover_line_x60": {
+      "median_ms": 249.65,
+      "mean_ms": 241.5,
+      "max_ms": 258.39,
+      "n": 3
+     }
+    },
+    "container": {
+     "name": null,
+     "children": 0
+    },
+    "scene": {
+     "groups": 1035,
+     "faces_drawn": 35697,
+     "edges": 60072,
+     "dback": 124611
+    }
+   },
+   {
+    "label": "0.6.4",
+    "commit": "8e1bd379",
+    "open_s": 5.31,
+    "first_paint_s": 0.02,
+    "root": {
+     "paint": {
+      "median_ms": 0.57,
+      "mean_ms": 0.58,
+      "max_ms": 0.71,
+      "n": 30
+     },
+     "orbit_frame": {
+      "median_ms": 4.97,
+      "mean_ms": 5.54,
+      "max_ms": 13.08,
+      "n": 40
+     },
+     "resync_vbos": {
+      "median_ms": 0.61,
+      "mean_ms": 0.89,
+      "max_ms": 5.74,
+      "n": 20
+     },
+     "chunks_rebuild+paint": {
+      "median_ms": 2.7,
+      "mean_ms": 2.7,
+      "max_ms": 4.76,
+      "n": 2
+     },
+     "pick_index_cold": {
+      "median_ms": 5.04,
+      "mean_ms": 65.66,
+      "max_ms": 187.86,
+      "n": 3
+     },
+     "hover_select_x60": {
+      "median_ms": 205.32,
+      "mean_ms": 230.97,
+      "max_ms": 287.95,
+      "n": 3
+     },
+     "hover_line_x60": {
+      "median_ms": 205.37,
+      "mean_ms": 215.75,
+      "max_ms": 237.83,
+      "n": 3
+     }
+    },
+    "container": {
+     "name": null,
+     "children": 0
+    },
+    "scene": {
+     "groups": 1035,
+     "faces_drawn": 35697,
+     "edges": 60072,
+     "dback": 124611
+    }
+   }
+  ],
+  "prev": [
+   {
+    "label": "v0.6.3.3",
+    "commit": "531727ff",
+    "open_s": 5.39,
+    "first_paint_s": 0.02,
+    "root": {
+     "paint": {
+      "median_ms": 0.54,
+      "mean_ms": 0.56,
+      "max_ms": 0.95,
+      "n": 30
+     },
+     "orbit_frame": {
+      "median_ms": 4.99,
+      "mean_ms": 5.61,
+      "max_ms": 12.91,
+      "n": 40
+     },
+     "resync_vbos": {
+      "median_ms": 0.59,
+      "mean_ms": 0.82,
+      "max_ms": 5.11,
+      "n": 20
+     },
+     "chunks_rebuild+paint": {
+      "median_ms": 2.7,
+      "mean_ms": 2.7,
+      "max_ms": 4.74,
+      "n": 2
+     },
+     "pick_index_cold": {
+      "median_ms": 2.27,
+      "mean_ms": 61.14,
+      "max_ms": 178.91,
+      "n": 3
+     },
+     "hover_select_x60": {
+      "median_ms": 207.5,
+      "mean_ms": 229.2,
+      "max_ms": 276.41,
+      "n": 3
+     },
+     "hover_line_x60": {
+      "median_ms": 213.05,
+      "mean_ms": 225.66,
+      "max_ms": 252.04,
+      "n": 3
+     }
+    },
+    "container": {
+     "name": null,
+     "children": 0
+    },
+    "scene": {
+     "groups": 1035,
+     "faces_drawn": 35697,
+     "edges": 60072,
+     "dback": 124611
+    }
+   },
+   {
+    "label": "v0.6.3.3",
+    "commit": "531727ff",
+    "open_s": 5.05,
+    "first_paint_s": 0.01,
+    "root": {
+     "paint": {
+      "median_ms": 0.54,
+      "mean_ms": 0.55,
+      "max_ms": 0.83,
+      "n": 30
+     },
+     "orbit_frame": {
+      "median_ms": 4.81,
+      "mean_ms": 5.23,
+      "max_ms": 11.67,
+      "n": 40
+     },
+     "resync_vbos": {
+      "median_ms": 0.56,
+      "mean_ms": 0.8,
+      "max_ms": 4.84,
+      "n": 20
+     },
+     "chunks_rebuild+paint": {
+      "median_ms": 1.96,
+      "mean_ms": 1.96,
+      "max_ms": 3.21,
+      "n": 2
+     },
+     "pick_index_cold": {
+      "median_ms": 6.08,
+      "mean_ms": 67.89,
+      "max_ms": 193.86,
+      "n": 3
+     },
+     "hover_select_x60": {
+      "median_ms": 203.49,
+      "mean_ms": 229.79,
+      "max_ms": 287.13,
+      "n": 3
+     },
+     "hover_line_x60": {
+      "median_ms": 205.58,
+      "mean_ms": 213.29,
+      "max_ms": 230.72,
+      "n": 3
+     }
+    },
+    "container": {
+     "name": null,
+     "children": 0
+    },
+    "scene": {
+     "groups": 1035,
+     "faces_drawn": 35697,
+     "edges": 60072,
+     "dback": 124611
+    }
+   }
+  ]
+ },
+ "startup_memory": {
+  "head": {
+   "commit": "8e1bd379",
+   "startup_s": 2.44,
+   "rss_empty_mb": 329.0,
+   "open_s": [
+    5.01,
+    5.61,
+    5.79,
+    5.42,
+    7.07,
+    5.5
+   ],
+   "rss_after_open_mb": [
+    594.1,
+    651.6,
+    684.2,
+    681.8,
+    676.6,
+    720.3
+   ],
+   "live_after_open": [
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    }
+   ],
+   "leaked_objects": {},
+   "rss_growth_last3_mb": 19.2
+  },
+  "prev": {
+   "commit": "531727ff",
+   "startup_s": 2.13,
+   "rss_empty_mb": 314.2,
+   "open_s": [
+    4.51,
+    5.47,
+    5.33,
+    4.9,
+    5.47,
+    5.52
+   ],
+   "rss_after_open_mb": [
+    575.9,
+    652.7,
+    651.5,
+    653.4,
+    655.0,
+    692.3
+   ],
+   "live_after_open": [
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 6810,
+     "Mesh": 11,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 3,
+     "Mesh": 4,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 3,
+     "Mesh": 4,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 3,
+     "Mesh": 4,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    },
+    {
+     "Face": 3,
+     "Mesh": 4,
+     "QOpenGLVertexArrayObject": 41,
+     "QProgressDialog": 1
+    }
+   ],
+   "leaked_objects": {},
+   "rss_growth_last3_mb": 19.4
+  }
+ }
+}

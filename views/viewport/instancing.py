@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from itertools import compress as _compress
 
-from PySide6.QtGui import QVector2D, QVector3D, QVector4D
+from PySide6.QtGui import QMatrix4x4, QVector2D, QVector3D, QVector4D
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLVertexArrayObject
 from core.group import Group
+from views.viewport.chunks import ChunkCacheMixin
 from core.style import effective_back_color, xray_enabled
 from core.materials import material_sig as _material_sig
 from views.viewport._support import (_NO_INSTANCING, _NO_BACK_TINT, GL_FLOAT,
@@ -19,7 +20,8 @@ from views.viewport._support import (_NO_INSTANCING, _NO_BACK_TINT, GL_FLOAT,
                                      _LEAN_NATIVE_REPLAY, _GlTape,
                                      _callable_proc, _TAPE_FUNCS,
                                      _InstanceBatch, _proto_wrapper,
-                                     _layer_look_sig, _paint_of, _cache_ver,
+                                     _layer_look_sig, _paint_of,
+                                     _paint_style, _cache_ver,
                                      EDIT_REST_FADE)
 
 #: Swaps the 0/1 bytes of a placement split (surroundings <-> subject).
@@ -125,7 +127,7 @@ class InstancingMixin:
                  bool(getattr(sc, "show_hidden_objects", False)),
                  bool(getattr(sc, "show_hidden_geometry", False)),
                  tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
-                 _layer_look_sig(sc, self._view_style()),
+                 _layer_look_sig(sc, _paint_style(self)),
                  len(sc.groups))
         # A vertex drag (``begin_verts_preview``: a face moved inside a big
         # group) freezes the version too, but moves no placement and
@@ -159,7 +161,7 @@ class InstancingMixin:
                        tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                        # Colour by layer and each layer's colour and
                        # transparency change the paint a placement draws in.
-                       _layer_look_sig(sc, self._view_style())]
+                       _layer_look_sig(sc, _paint_style(self))]
 
         loose = sc.mesh
 
@@ -669,15 +671,16 @@ class InstancingMixin:
         was 21 000 baked copies of geometry the instanced pass never uses."""
         return self._placement_frame(g)[0]
 
-    def _placement_frame(self, g):
+    def _placement_frame(self, g, base=None, matrix_data=None):
         """``(world bbox, inverse matrix)`` of an instanced placement,
         cached per placement and keyed on its matrix and its prototype's
         bake: the silhouette pass asks for both for every placement at up
         to 12 Hz, and working them out in Python each time cost ~7 ms a
         pass on the plaza's 1 359 placements (release check, 30-09)."""
-        base = self._proto_base_chunk(g.mesh, _paint_of(self, g))
+        if base is None:
+            base = self._proto_base_chunk(g.mesh, _paint_of(self, g))
         m = g.xform
-        key = (base.get("uid"), tuple(m.data()))
+        key = (base.get("uid"), tuple(m.data()) if matrix_data is None else matrix_data)
         cache = getattr(self, "_placement_frames", None)
         if cache is None:
             cache = self._placement_frames = {}
@@ -694,6 +697,9 @@ class InstancingMixin:
                     min(p.z() for p in pts)),
                    (max(p.x() for p in pts), max(p.y() for p in pts),
                     max(p.z() for p in pts)))
+        return self._cache_placement_frame(g, m, key, box, cache)
+
+    def _cache_placement_frame(self, g, m, key, box, cache):
         inv, ok = m.inverted()
         if len(cache) > 4 * max(64, len(getattr(self, "_inst_pool", (0, ()))[1]
                                          if getattr(self, "_inst_pool", None)
@@ -745,11 +751,12 @@ class InstancingMixin:
         if planes is None:
             keep = np.ones(len(groups), dtype=bool)
         else:
-            # Same p-vertex test as ``_aabb_visible``, all boxes at once —
-            # a plane at a time on the box columns (the (planes, boxes, 3)
-            # array it used to build was most of a frame's gather, #158);
-            # the same products and sums, in the same order.
-            keep = self._instances_in_frustum(lo, hi, planes)
+            # Box arrays are replaced when the placement bounds change.
+            memo = getattr(self, "_inst_bounds_memo", None)
+            if memo is None or memo[0] is not lo or memo[1] is not hi:
+                memo = self._inst_bounds_memo = (lo, hi, self._finite_instance_bounds(lo, hi))
+            bounds = memo[2]
+            keep = self._cull_instance_bounds(bounds, planes)
             keep &= ~self._instances_below_a_pixel(pool)
         if pv:
             keep &= ~self._inst_pool_previewed(pool, pv)
@@ -793,8 +800,8 @@ class InstancingMixin:
                     and int(last[1].sum()) <= self._INST_SUPERSET_MAX * int(keep.sum()) + 64):
                 self._frame_instanced = last[2]
                 return last[2]
-            keep = self._instances_in_frustum(
-                lo, hi, self._widened_planes(planes, self._INST_VIEW_MARGIN))
+            keep = self._cull_instance_bounds(
+                bounds, self._widened_planes(planes, self._INST_VIEW_MARGIN))
             keep &= ~self._instances_below_a_pixel(pool, 0.5)
             if scoped_out is not None:
                 keep &= ~scoped_out
@@ -944,6 +951,80 @@ class InstancingMixin:
                 (id(g) in pv for g in groups), bool, count=len(groups)))
         return memo[2]
 
+    _MOVED_BOX_METHODS = (_placement_bbox, _placement_frame, _proto_base_chunk,
+                          ChunkCacheMixin._group_chunk)
+
+    def _moved_box_kernel(self):
+        from views.viewport import Viewport
+
+        if (type(self) is not Viewport or self.scene.edit_group is not None
+                or getattr(self, "_verts_preview", None)):
+            return None
+        methods = (self._placement_bbox, self._placement_frame,
+                   self._proto_base_chunk, self._group_chunk)
+        if any(getattr(bound, "__func__", None) is not stock
+               for bound, stock in zip(methods, self._MOVED_BOX_METHODS)):
+            return None
+        from core import _native
+        return _native.qt_world_boxes()
+
+    def _moved_box_source(self, group, prepared):
+        if type(group) is not Group or type(group.xform) is not QMatrix4x4:
+            return None
+        owner = group.owner
+        if owner is not None and type(owner) is not Group:
+            return None
+        paint = group.material or (owner.material if owner is not None else None)
+        layer = group.layer or (owner.layer if owner is not None else None)
+        if layer is not None and type(layer) is not str:
+            return None
+        key = (id(group.mesh), _material_sig(paint), layer)
+        if key not in prepared and len(prepared) < 256:
+            base = self._proto_base_chunk(group.mesh, _paint_of(self, group))
+            box = base.get("bbox")
+            # Round to Qt's float32 coordinates before mapping the endpoints.
+            prepared[key] = ((base.get("uid"), QVector3D(*box[0]).toTuple()
+                              + QVector3D(*box[1]).toTuple()) if box else None)
+        return prepared.get(key)
+
+    def _batch_moved_bounds(self, pool, moved, matrices, kernel):
+        import numpy as np
+
+        groups, codes, protos = pool[1], pool[4], pool[5]
+        prepared = {}
+        sources, local = [], []
+        indices = moved.tolist()
+        unknown = (np.nan,) * 6
+        for i in indices:
+            g = groups[i]
+            if (g.xform.determinant() < 0.0) != protos[int(codes[i])][2]:
+                return None
+            source = self._moved_box_source(g, prepared)
+            sources.append(source)
+            local.append(source[1] if source is not None else unknown)
+        boxes, supported = kernel(np.asarray(local, dtype=np.float32), matrices)
+        cache = getattr(self, "_placement_frames", None)
+        if cache is None:
+            cache = self._placement_frames = {}
+        lows, highs = [], []
+        for i, source, row, valid in zip(indices, sources, boxes.tolist(), supported.tolist()):
+            g = groups[i]
+            if valid:
+                m = g.xform
+                key = (source[0], tuple(m.data()))
+                hit = cache.get(id(g))
+                if hit is not None and hit[0] == key:
+                    box = hit[1][0]
+                else:
+                    box = (tuple(row[:3]), tuple(row[3:]))
+                    self._cache_placement_frame(g, m, key, box, cache)
+            else:
+                box = self._placement_bbox(g)
+            low, high = box or ((-np.inf,) * 3, (np.inf,) * 3)
+            lows.append(low)
+            highs.append(high)
+        return lows, highs
+
     def _inst_pool_moved(self, pool, key):
         """The instanced pool ``pool`` brought up to ``key`` when only
         placement matrices changed in between: the rows that moved get
@@ -957,10 +1038,24 @@ class InstancingMixin:
         _k, groups, lo, hi, codes_a, protos, mats, by_code = pool
         if not groups:
             return (key,) + tuple(pool[1:])
+        kernel = self._moved_box_kernel() if len(groups) >= 64 else None
+        if kernel is not None:
+            hist = getattr(self, "_epoch_hist", None) or {}
+            previous, current = hist.get(old[0]), hist.get(key[0])
+            if previous is None or current is None or previous[2:] != current[2:]:
+                return None
+            # Nested proxy matrices are composed by the live placement walk.
+            self._placements()
         now = np.array([g.xform.data() for g in groups],
                        dtype=np.float32).reshape(-1, 16)
         moved = np.flatnonzero((now != mats).any(axis=1))
         lo, hi = lo.copy(), hi.copy()
+        if kernel is not None and len(moved) >= 64:
+            bounds = self._batch_moved_bounds(pool, moved, now[moved], kernel)
+            if bounds is None:
+                return None
+            lo[moved], hi[moved] = bounds
+            return (key, groups, lo, hi, codes_a, protos, now, by_code)
         for i in moved.tolist():
             g = groups[i]
             if (g.xform.determinant() < 0.0) != protos[int(codes_a[i])][2]:
@@ -1003,16 +1098,31 @@ class InstancingMixin:
         multiplied inf by a zero plane component (``invalid value
         encountered in multiply``, issue #952) and let the NaN comparison
         drop the box."""
+        bounds = InstancingMixin._finite_instance_bounds(lo, hi)
+        return InstancingMixin._cull_instance_bounds(bounds, planes, margin)
+
+    @staticmethod
+    def _finite_instance_bounds(lo, hi):
+        """Prepare known box rows once for each version of the pool."""
         import numpy as np
-        lo = np.asarray(lo)
-        hi = np.asarray(hi)
-        keep = np.ones(len(lo), dtype=bool)
-        finite = np.isfinite(lo).all(axis=1) & np.isfinite(hi).all(axis=1)
-        idx = np.flatnonzero(finite)
-        if not len(idx):
+        lo, hi = np.asarray(lo), np.asarray(hi)
+        count = len(lo)
+        if not count:
+            return count, lo, hi, None
+        finite = np.isfinite(lo) & np.isfinite(hi)
+        if finite.all():
+            return count, lo, hi, None
+        idx = np.flatnonzero(finite.all(axis=1))
+        return count, lo[idx], hi[idx], idx
+
+    @staticmethod
+    def _cull_instance_bounds(bounds, planes, margin=0.0):
+        import numpy as np
+        count, lo, hi, idx = bounds
+        keep = np.ones(count, dtype=bool)
+        if not len(lo):
             return keep
-        flo, fhi = lo[idx], hi[idx]
-        fkeep = np.ones(len(idx), dtype=bool)
+        fkeep = keep if idx is None else np.ones(len(idx), dtype=bool)
         # Same p-vertex test as ``_aabb_visible``, all boxes at once — a
         # plane at a time on the box columns (the (planes, boxes, 3) array
         # it used to build was most of a frame's gather, #158); the same
@@ -1021,11 +1131,12 @@ class InstancingMixin:
             nx, ny, nz, d = (float(c) for c in pl)
             if margin:
                 d += margin * (nx * nx + ny * ny + nz * nz) ** 0.5
-            px = fhi[:, 0] if nx >= 0.0 else flo[:, 0]
-            py = fhi[:, 1] if ny >= 0.0 else flo[:, 1]
-            pz = fhi[:, 2] if nz >= 0.0 else flo[:, 2]
+            px = hi[:, 0] if nx >= 0.0 else lo[:, 0]
+            py = hi[:, 1] if ny >= 0.0 else lo[:, 1]
+            pz = hi[:, 2] if nz >= 0.0 else lo[:, 2]
             fkeep &= ((px * nx + py * ny) + pz * nz) + d >= 0.0
-        keep[idx] = fkeep
+        if idx is not None:
+            keep[idx] = fkeep
         return keep
 
     #: An instance whose bounding sphere spans less than this many
