@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import (QColor, QFont, QFontMetrics, QPainter, QPen,
                            QVector3D, QVector4D)
 from core.i18n import tr
-from core.section import ScopedSectionCut, active_scoped_cut, active_scoped_planes
+from core.section import ScopedSectionCut, active_scoped_planes
 from core.style import xray_enabled
 from core.triangulate import plane_axes
 from views.viewport._support import (_active_cut, _MAX_CUT_PLANES,
@@ -408,6 +408,7 @@ class SectionPlaneMixin:
         idx = self._pick_flat(self._pick_index(near="all"))
         from core.section import cut_chords
         segs = tags = None
+        parts = []
         if idx.tri_v0 is not None and len(idx.tri_v0):
             # Each triangle's height along the normal is kept while the
             # model and the normal stay: a plane dragged by its arrow then
@@ -433,20 +434,27 @@ class SectionPlaneMixin:
                 reach = reaches[ident] = PlaneReach(
                     idx.tri_v0, idx.tri_e1, idx.tri_e2, n)
             visible = idx.ent_vis
+            scoped = [(other, ScopedSectionCut(self.scene, other.owner_uid,
+                                              other.point, other.normal, world_pose=True))
+                      for other in active_scoped_planes(self.scene)]
+            if getattr(sp, "owner_uid", None) is not None and not any(
+                    other is sp for other, _ in scoped):
+                scoped.append((sp, ScopedSectionCut(self.scene, sp.owner_uid,
+                                                   sp.point, sp.normal, world_pose=True)))
+
+            def placement(ent):
+                from views.viewport._support import _entity_owner
+                row = idx.ent_place_idx[ent]
+                group = (idx.ent_placements[row] if row >= 0
+                         else _entity_owner(idx.entities, ent))
+                return self.scene.edit_group if group is None and idx.ent_loose[ent] else group
+
             if getattr(sp, "owner_uid", None) is not None:
                 import numpy as np
-                from views.viewport._support import _entity_owner
-
-                scope = active_scoped_cut(self.scene, sp)
+                scope = next(cut for other, cut in scoped if other is sp)
                 visible = np.zeros(len(idx.entities), dtype=bool)
-                if scope is not None and scope.placements:
-                    for ent in np.flatnonzero(idx.ent_vis):
-                        row = idx.ent_place_idx[ent]
-                        placement = (idx.ent_placements[row] if row >= 0
-                                     else _entity_owner(idx.entities, ent))
-                        if placement is None and idx.ent_loose[ent]:
-                            placement = self.scene.edit_group
-                        visible[ent] = scope.applies_to(placement)
+                for ent in np.flatnonzero(idx.ent_vis):
+                    visible[ent] = scope.applies_to(placement(ent))
             segs, rows = cut_chords(idx.tri_v0, idx.tri_e1, idx.tri_e2, n, o,
                                     visible[idx.tri_ent], rows=True,
                                     reach=reach)
@@ -455,8 +463,55 @@ class SectionPlaneMixin:
                 tags = self._cut_layer_tags(
                     idx, idx.tri_ent[rows],
                     key=sc.content_version - sc.section_version)
-        memo[ident] = (key, segs, tags)
+                if scoped:
+                    from collections import defaultdict
+                    buckets = defaultdict(list)
+                    applied = {}
+                    for i, ent in enumerate(idx.tri_ent[rows].tolist()):
+                        if ent not in applied:
+                            group = placement(ent)
+                            applied[ent] = tuple((other, cut) for other, cut in scoped
+                                                 if other is not sp and cut.applies_to(group))
+                        buckets[applied[ent]].append(i)
+                    parts = [(segs[indices], tags[indices], cuts)
+                             for cuts, indices in buckets.items()]
+        memo[ident] = (key, segs, tags, parts)
         return segs
+
+    def _section_cut_parts(self, sp):
+        """Unclipped closed contours grouped by their placement half-spaces."""
+        segs = self._section_cut_segments(sp)
+        if segs is None:
+            return []
+        cached = self._section_cut_cache[self._cut_ident(sp)]
+        return cached[3] or [(segs, cached[2], ())]
+
+    @staticmethod
+    def _clip_section_geometry(values, arity, cuts, skip=None):
+        import numpy as np
+
+        if values is None or not len(values) or not cuts:
+            return values
+        shape = values.shape[1:]
+        raw = values.astype(np.float32).tobytes()
+        for other, cut in cuts:
+            if other is not skip:
+                raw = cut.clip_draw_primitives(raw, 3, arity)
+        return np.frombuffer(raw, dtype=np.float32).reshape((-1, *shape))
+
+    @staticmethod
+    def _join_section_geometry(parts):
+        import numpy as np
+
+        live = [values for values in parts if values is not None and len(values)]
+        if len(live) == 1:
+            return live[0]
+        return np.concatenate(live) if live else None
+
+    def _visible_section_segments(self, sp):
+        return self._join_section_geometry(
+            self._clip_section_geometry(chords, 2, cuts)
+            for chords, _tags, cuts in self._section_cut_parts(sp))
 
     def _section_cut_tags(self, sp=None):
         """The layer of each of ``sp``'s cut segments (the active plane
@@ -542,6 +597,7 @@ class SectionPlaneMixin:
         if cached is not None and (cached[0] is segs or (
                 segs is not None and cached[0] is not None
                 and cached[0].shape == segs.shape
+                and not active_scoped_planes(self.scene)
                 and np.array_equal(cached[0], segs))):
             # A selection click moves the scene version, not the cut.
             memo[ident] = (segs, cached[1], cached[2])
@@ -571,7 +627,9 @@ class SectionPlaneMixin:
             QTimer.singleShot(200, self.update)
             return None
         from core.section import fill_triangles
-        tris = fill_triangles(segs, sp.normal)
+        tris = self._join_section_geometry(
+            self._clip_section_geometry(fill_triangles(chords, sp.normal), 3, cuts)
+            for chords, _tags, cuts in self._section_cut_parts(sp))
         memo[ident] = (segs, tris, {})
         return tris
 
@@ -587,7 +645,6 @@ class SectionPlaneMixin:
         segs = self._section_cut_segments(sp)
         if segs is None:
             return None
-        tags = self._section_cut_tags(sp)
         scene = self.scene
         sign = (id(segs), tuple(color[:3]),
                 repr([ly.to_dict() for ly in scene.layers]),
@@ -600,7 +657,11 @@ class SectionPlaneMixin:
         if kept is not None and kept[0] == sign:
             return kept[1]
         from core.section import layer_fills
-        fills = layer_fills(segs, tags, sp.normal, scene, color)
+        fills = []
+        for chords, tags, cuts in self._section_cut_parts(sp):
+            for tris, rgb, lines, ink in layer_fills(chords, tags, sp.normal, scene, color) or ():
+                fills.append((self._clip_section_geometry(tris, 3, cuts), rgb,
+                              self._clip_section_geometry(lines, 2, cuts), ink))
         memo[ident] = (sign, fills)
         return fills
 
@@ -649,7 +710,8 @@ class SectionPlaneMixin:
         self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
         self._gl.glPolygonOffset(2.0, 2.0)
         for tris, rgb, _lines, _ink in fills:
-            self._draw_section_arrays(tris, rgb, GL_TRIANGLES, sp)
+            if tris is not None and len(tris):
+                self._draw_section_arrays(tris, rgb, GL_TRIANGLES, sp)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
         for _tris, _rgb, lines, ink in fills:
             if lines is not None and len(lines):
@@ -671,8 +733,9 @@ class SectionPlaneMixin:
         key = (round(spacing, 9), bool(cross))
         if key not in hatches:
             from core.section import hatch_segments
-            hatches[key] = hatch_segments(cached[0], sp.normal, spacing,
-                                          cross)
+            hatches[key] = self._join_section_geometry(
+                self._clip_section_geometry(hatch_segments(chords, sp.normal, spacing, cross), 2, cuts)
+                for chords, _tags, cuts in self._section_cut_parts(sp))
         return hatches[key]
 
     def _draw_section_fill(self, mode, style) -> None:
@@ -769,12 +832,12 @@ class SectionPlaneMixin:
                             dtype=np.float64) for sp in planes]
         for i, sp in enumerate(planes):
             self._set_section_clip(True, skip=i)
-            self._draw_cut_quads(self._section_cut_segments(sp), normals[i],
-                                 sp)
+            segs = self._visible_section_segments(sp)
+            self._draw_cut_quads(segs, normals[i], sp)
         for plane in scoped:
             self._set_section_clip(True)
             n = np.asarray(plane.normal.toTuple(), dtype=np.float64)
-            segs = self._section_cut_segments(plane)
+            segs = self._visible_section_segments(plane)
             if segs is not None:
                 raw = self._scoped_cap_bytes(segs, 2, plane)
                 clipped = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2, 3)
@@ -789,6 +852,14 @@ class SectionPlaneMixin:
                 n /= max(float(np.linalg.norm(n)), 1e-9)
                 self._set_section_clip(True, skip=(i, j))
                 self._draw_cut_quads(segs, n)
+        for i, a in enumerate(planes):
+            for b in active_scoped_planes(self.scene):
+                segs = self._cut_corner_segments(a, b)
+                if segs is not None:
+                    self._set_section_clip(True, skip=i)
+                    n = normals[i] + np.asarray(b.normal.toTuple())
+                    n /= max(float(np.linalg.norm(n)), 1e-9)
+                    self._draw_cut_quads(segs, n)
         self._set_section_clip(False)
 
     def _cut_corner_segments(self, a, b):
@@ -807,7 +878,11 @@ class SectionPlaneMixin:
         if cached is not None and cached[0] == key and cached[1] is chords:
             return cached[2]
         from core.section import plane_pair_line
-        segs = plane_pair_line(a, b, chords)
+        scoped = getattr(b, "owner_uid", None) is not None
+        segs = self._join_section_geometry(
+            self._clip_section_geometry(plane_pair_line(a, b, part), 2, cuts, skip=b)
+            for part, _tags, cuts in self._section_cut_parts(a)
+            if not scoped or any(plane is b for plane, _ in cuts))
         memo[slot] = (key, chords, segs)
         return segs
 

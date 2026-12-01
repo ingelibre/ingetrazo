@@ -190,3 +190,157 @@ def test_more_than_seven_active_planes_clip_the_same_placement():
     cut = active_scoped_cut(scene)
     assert len(cut.cuts) == 10
     assert cut.clip_segment(V(), V(0, 0, 10), group) == (V(), V(0, 0, 1))
+
+
+def test_model_and_box_caps_respect_the_group_half_space():
+    from core.section import SectionBox, SectionPlane
+
+    vp = Viewport(None)
+    scene = vp.scene
+    owner, neighbour = Group(), Group()
+    for group, x in ((owner, 0), (neighbour, 4)):
+        points = [V(x + a, b, c) for c in (0, 3) for a, b in
+                  ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for indices in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+                        (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            group.mesh.add_face([points[i] for i in indices])
+    scene.groups.extend((owner, neighbour))
+    scoped = SectionPlane(V(), V(1, 0, 0), active=True)
+    scoped.owner_uid = owner.uid
+    model = SectionPlane(V(0, 0, 2), V(0, 0, 1), active=True)
+    scene.section_planes.extend((scoped, model))
+    box = SectionBox(V(-2, -2, -1), V(6, 2, 1))
+    scene.section_boxes.append(box)
+    top = next(face for face in box.faces() if face.normal == V(0, 0, 1))
+
+    for cut in (model, top):
+        for geometry in (vp._section_fill_tris(cut), vp._visible_section_segments(cut)):
+            assert geometry is not None
+            xs = geometry[..., 0]
+            assert ((xs <= 1e-6) | (xs >= 3 - 1e-6)).all()
+            assert xs.min() == -1 and xs.max() == 5
+        corner = vp._cut_corner_segments(cut, scoped)
+        assert corner is not None
+        assert (abs(corner[..., 0]) < 1e-6).all()
+        assert (abs(corner[..., 2] - cut.point.z()) < 1e-6).all()
+        assert corner[..., 1].min() == -1 and corner[..., 1].max() == 1
+
+    vp._export_size = (900, 680)
+    scoped.normal = V(0, 0, 1)
+    scoped.point = V(0, 0, 1.5)
+    scene.bump_sections()
+    assert (vp._section_fill_tris(model)[..., 0] >= 3).all()
+    assert (vp._visible_section_segments(model)[..., 0] >= 3).all()
+
+
+def test_new_model_cut_keeps_group_cut_and_undo_restores_model_cut():
+    from core.history import PlaceSectionPlaneCommand
+    from core.section import SectionPlane
+
+    vp = Viewport(None)
+    scene = vp.scene
+    owner = Group()
+    scene.groups.append(owner)
+    scoped = SectionPlane(V(), V(0, 0, 1), active=True)
+    scoped.owner_uid = owner.uid
+    first = SectionPlane(V(), V(1, 0, 0), active=True)
+    scene.section_planes.extend((scoped, first))
+    second = SectionPlane(V(), V(0, 1, 0))
+
+    vp.history.execute(PlaceSectionPlaneCommand(second))
+    assert scene.active_sections() == [scoped, second]
+    assert scene.active_section() is second
+    assert vp.history.undo()
+    assert scene.active_sections() == [scoped, first]
+    assert scene.active_section() is first
+
+
+def test_exact_component_scale_carries_cut_through_undo_and_redo():
+    from core.group_scale import scale_command
+    from core.section import SectionPlane
+
+    vp = Viewport(None)
+    scene = vp.scene
+    owner = Group()
+    owner.xform = QMatrix4x4()
+    scene.groups.append(owner)
+    plane = SectionPlane(V(1, 0, 0), V(1, 0, 1), active=True)
+    plane.owner_uid = owner.uid
+    normal = V(plane.normal)
+    scene.section_planes.append(plane)
+
+    vp.history.execute(scale_command(owner, (2, 1, 1), V()))
+    assert plane.point == V(2, 0, 0)
+    assert (plane.normal - V(0.5, 0, 1).normalized()).length() < 1e-6
+    assert vp.history.undo()
+    assert plane.point == V(1, 0, 0)
+    assert (plane.normal - normal).length() < 1e-6
+    assert vp.history.redo()
+    assert plane.point == V(2, 0, 0)
+
+
+def test_relayout_keeps_the_copy_section_attached():
+    from core.array import EditArrayCommand, MakeArrayCommand, move_recipe
+    from core.section import SectionPlane
+
+    vp = Viewport(None)
+    scene = vp.scene
+    owner = Group()
+    owner.xform = QMatrix4x4()
+    owner.mesh.add_edge(V(), V(0, 0, 1))
+    scene.groups.append(owner)
+    make = MakeArrayCommand([owner], move_recipe(V(2, 0, 0), 2, "x"))
+    vp.history.execute(make)
+    array = make.container
+    copy = array.children[1]
+    plane = SectionPlane(V(2, 0, 0), V(1, 0, 0), active=True)
+    plane.owner_uid = copy.uid
+    scene.section_planes.append(plane)
+
+    changes = move_recipe(V(5, 0, 0), 2, "x")
+    vp.history.execute(EditArrayCommand(array, changes))
+    assert plane.owner_uid == array.children[1].uid
+    assert plane.point == V(5, 0, 0)
+    assert vp.history.undo()
+    assert plane.owner_uid == copy.uid
+    assert plane.point == V(2, 0, 0)
+    assert vp.history.redo()
+    assert plane.owner_uid == array.children[1].uid
+    assert plane.point == V(5, 0, 0)
+
+    last = array.children[-1]
+    removed_plane = SectionPlane(V(10, 0, 0), V(1, 0, 0), active=True)
+    removed_plane.owner_uid = last.uid
+    scene.section_planes.append(removed_plane)
+    vp.history.execute(EditArrayCommand(array, {"count": 1}))
+    assert removed_plane not in scene.section_planes
+    assert vp.history.undo()
+    assert removed_plane in scene.section_planes
+    assert removed_plane.owner_uid == last.uid
+    assert removed_plane.point == V(10, 0, 0)
+
+
+def test_exploded_view_carries_the_child_plane():
+    from core.history import ExplodeViewCommand
+    from core.section import SectionPlane
+
+    vp = Viewport(None)
+    scene = vp.scene
+    parent = Group()
+    kids = [Group(), Group()]
+    for group, x in zip(kids, (-2, 2)):
+        group.mesh.add_edge(V(x, 0, 0), V(x, 1, 1))
+    parent.adopt(kids)
+    scene.groups.append(parent)
+    point = V(2, 0, 0)
+    plane = SectionPlane(point, V(1, 0, 0), active=True)
+    plane.owner_uid = kids[1].uid
+    scene.section_planes.append(plane)
+
+    vp.history.execute(ExplodeViewCommand(parent, 1.0))
+    assert plane.point != point
+    assert plane.point == kids[1].xform.map(point)
+    assert vp.history.undo()
+    assert plane.point == point
+    assert vp.history.redo()
+    assert plane.point == kids[1].xform.map(point)

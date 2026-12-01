@@ -550,7 +550,9 @@ class Scene:
 
     def active_section(self):
         """First visible cut, for tools that operate on a single plane."""
-        return next(iter(self.active_sections()), None)
+        active = self.active_sections()
+        return next((sp for sp in active if sp.owner_uid is None),
+                    active[0] if active else None)
 
     def active_section_box(self):
         """The section box cutting the model now, or ``None``."""
@@ -568,7 +570,8 @@ class Scene:
         """Make ``plane`` the ONE active cut (None deactivates all) —
         one active cut per context."""
         for sp in self.section_planes:
-            sp.active = sp is plane
+            if plane is None or sp.owner_uid == plane.owner_uid:
+                sp.active = sp is plane
 
     # ---- Group-edit context (Groups v2) --------------------------------------
     def _ancestor_chain(self, group) -> list:

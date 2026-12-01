@@ -2434,14 +2434,15 @@ class AddGuideCommand(Command):
 
 
 class PlaceSectionPlaneCommand(Command):
-    """Place and activate a plane without changing other cuts."""
+    """Place and activate a plane in its own context."""
 
     def __init__(self, plane) -> None:
         self.plane = plane
 
     def do(self, scene) -> None:
+        self._previous = _section_activation(scene)
         scene.section_planes.append(self.plane)
-        self.plane.active = True
+        scene.set_active_section(self.plane)
         scene.selection.clear()
         scene.selection.add(self.plane)
         scene.bump_sections()
@@ -2450,7 +2451,17 @@ class PlaceSectionPlaneCommand(Command):
         if self.plane in scene.section_planes:
             scene.section_planes.remove(self.plane)
         scene.selection.discard(self.plane)
+        _restore_section_activation(self._previous)
         scene.bump_sections()
+
+
+def _section_activation(scene):
+    return [(plane, plane.active) for plane in scene.section_planes]
+
+
+def _restore_section_activation(state):
+    for plane, active in state:
+        plane.active = active
 
 
 class DeleteSectionPlanesCommand(Command):
@@ -2492,19 +2503,22 @@ class ReverseSectionPlaneCommand(Command):
 
 
 class SetActiveSectionCommand(Command):
-    """Set one plane's cut without changing other planes."""
+    """Set one plane's cut within its own context."""
 
     def __init__(self, plane, active) -> None:
         self.plane = plane
         self.active = bool(active)
-        self._prev = plane.active
 
     def do(self, scene) -> None:
-        self.plane.active = self.active
+        self._prev = _section_activation(scene)
+        if self.active:
+            scene.set_active_section(self.plane)
+        else:
+            self.plane.active = False
         scene.bump_sections()
 
     def undo(self, scene) -> None:
-        self.plane.active = self._prev
+        _restore_section_activation(self._prev)
         scene.bump_sections()
 
 
@@ -2518,15 +2532,19 @@ class SetSectionModeCommand(Command):
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = (self.plane.active, self.plane.hidden)
-        self.plane.active = self.cut
+        self._prev = (_section_activation(scene), self.plane.hidden)
+        if self.cut:
+            scene.set_active_section(self.plane)
+        else:
+            self.plane.active = False
         self.plane.hidden = not self.frame
         if self.plane.hidden:
             scene.selection.discard(self.plane)
         scene.bump_sections()
 
     def undo(self, scene) -> None:
-        self.plane.active, self.plane.hidden = self._prev
+        previous, self.plane.hidden = self._prev
+        _restore_section_activation(previous)
         scene.bump_sections()
 
 
@@ -2834,10 +2852,10 @@ class CreatePlanCommand(Command):
         self._prev_active = False
 
     def do(self, scene) -> None:
-        self._prev_active = self.plane.active
+        self._prev_active = _section_activation(scene)
         if self.add_plane:
             scene.section_planes.append(self.plane)
-        self.plane.active = True
+        scene.set_active_section(self.plane)
         scene.saved_views.append(self.view)
         if self.sheet is not None:
             scene.compositions.append(self.sheet)
@@ -2850,7 +2868,7 @@ class CreatePlanCommand(Command):
             scene.saved_views.remove(self.view)
         if self.add_plane and self.plane in scene.section_planes:
             scene.section_planes.remove(self.plane)
-        self.plane.active = self._prev_active
+        _restore_section_activation(self._prev_active)
         scene.selection.discard(self.plane)
         scene.version += 1
 
@@ -6255,6 +6273,7 @@ class ExplodeGroupCommand(Command):
         self._lifted: list = []   # (child, xform, mesh, material, axes, offset)
         self._lifted_images: list = []
         self._selection = None
+        self._removed_sections = []
 
     def do(self, scene) -> None:
         from core.group import transformed_attrs
@@ -6336,6 +6355,10 @@ class ExplodeGroupCommand(Command):
             image.transformed(P) if P is not None else image.copy()
             for image in (getattr(g, "images", None) or ())]
         scene.image_planes.extend(self._lifted_images)
+        self._removed_sections = [(i, plane) for i, plane in enumerate(scene.section_planes)
+                                  if plane.owner_uid == g.uid]
+        for _, plane in self._removed_sections:
+            scene.section_planes.remove(plane)
         scene.groups.remove(g)
         scene.groups[self.index:self.index] = kids
         scene.selection.discard(g)
@@ -6356,6 +6379,8 @@ class ExplodeGroupCommand(Command):
             c.explode_offset = offset
         scene.mesh.restore_state(self.snapshot)
         scene.groups.insert(self.index, self.group)
+        for i, plane in self._removed_sections:
+            scene.section_planes.insert(i, plane)
         if self._selection is not None:
             scene.selection = set(self._selection)
         scene.version += 1
@@ -6551,13 +6576,25 @@ class ExplodeViewCommand(Command):
 
     def do(self, scene) -> None:
         from core import explode
+        from core.section import reframe_owned_sections, section_owner_frames
+
+        frames = section_owner_frames(scene) if any(
+            sp.owner_uid is not None for sp in scene.section_planes) else None
         self.before = explode.snapshot(self.container)
         explode.apply_explode(self.container, self.factor, self.mode)
+        if frames is not None:
+            reframe_owned_sections(scene, frames)
         scene.version += 1
 
     def undo(self, scene) -> None:
         from core import explode
+        from core.section import reframe_owned_sections, section_owner_frames
+
+        frames = section_owner_frames(scene) if any(
+            sp.owner_uid is not None for sp in scene.section_planes) else None
         explode.restore(self.container, self.before)
+        if frames is not None:
+            reframe_owned_sections(scene, frames)
         scene.version += 1
 
 

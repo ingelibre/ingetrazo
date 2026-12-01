@@ -589,6 +589,38 @@ def carry_scoped_sections(scene, group, matrix):
             plane.normal = normals.mapVector(plane.normal).normalized()
 
 
+def section_owner_frames(scene):
+    """World placement frames for live section owners and array replacements."""
+    from PySide6.QtGui import QMatrix4x4
+    from core.group import iter_placements
+
+    return {group.uid: QMatrix4x4(matrix) if matrix is not None else QMatrix4x4()
+            for top in scene.groups for group, matrix in iter_placements(top)}
+
+
+def reframe_owned_sections(scene, before, replacements=None, *, after=None):
+    """Carry each owned plane once using the actual world frame change."""
+    if after is None:
+        after = section_owner_frames(scene)
+    replacements = replacements or {}
+    for plane in scene.section_planes:
+        owner = plane.owner_uid
+        target = replacements.get(owner, owner)
+        if owner not in before or target not in after:
+            continue
+        if before[owner] != after[target]:
+            inverse, ok = before[owner].inverted()
+            if not ok:
+                continue
+            delta = after[target] * inverse
+            inverse, ok = delta.inverted()
+            if not ok:
+                continue
+            plane.point = delta.map(plane.point)
+            plane.normal = inverse.transposed().mapVector(plane.normal).normalized()
+        plane.owner_uid = target
+
+
 def _active_planes(scene):
     active = getattr(scene, "active_sections", None)
     if active is not None:

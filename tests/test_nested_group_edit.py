@@ -416,7 +416,7 @@ def test_el_corte_del_atenuado_se_apunta_aunque_el_sujeto_dibuje_por_otra_via():
     from views.viewport import Viewport
     fuente = inspect.getsource(Viewport._sync_edges)
     i_corte = fuente.index("self._edit_split_f = gface_start")
-    i_salto = fuente.index("or self._instanced_eligible(g)):", i_corte - 2000)
+    i_salto = fuente.index("or self._draws_instanced(g)):", i_corte - 2000)
     assert i_corte < i_salto, (
         "el corte de caras debe apuntarse ANTES del continue que salta "
         "las colocaciones instanciadas")

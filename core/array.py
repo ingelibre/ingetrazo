@@ -386,6 +386,7 @@ class EditArrayCommand(Command):
         #: The array's frame when the children now out of it left it.
         self._frame = QMatrix4x4()
         self._siblings: list = []       # (copy, its old state, its new one)
+        self._parked_sections = []      # sections on copies absent from this layout
 
     def do(self, scene) -> None:
         g = self.container
@@ -402,7 +403,7 @@ class EditArrayCommand(Command):
             self._new = (kept + copies, rec)
             self._frame = _matrix(g.array.get("frame"))
             self._siblings = self._sibling_states(scene)
-        self._put(*self._new)
+        self._put(scene, *self._new)
         for c in self._old[0]:
             if c not in g.children:
                 scene.selection.discard(c)
@@ -413,7 +414,7 @@ class EditArrayCommand(Command):
         for c in self._new[0]:
             if c not in self._old[0]:
                 scene.selection.discard(c)
-        self._put(*self._old)
+        self._put(scene, *self._old)
         scene.version += 1
 
     def _sibling_states(self, scene) -> list:
@@ -442,15 +443,52 @@ class EditArrayCommand(Command):
                         (kids, remap_uids(self._new[1], self._new[0], kids))))
         return out
 
-    def _put(self, children, rec) -> None:
+    def _put(self, scene, children, rec) -> None:
+        from core.group import iter_placements
+        from core.section import reframe_owned_sections, section_owner_frames
+
         g = self.container
+        scoped = (bool(self._parked_sections)
+                  or any(sp.owner_uid is not None for sp in scene.section_planes))
+        frames = section_owner_frames(scene) if scoped else None
+        replacements = {}
+
+        def remap(container, kids, recipe):
+            before = {child.uid: child for child in container.children}
+            after = {child.uid: child for child in kids}
+            for old, new in zip(container.array.get("copies", ()),
+                                recipe.get("copies", ())):
+                if old not in before or new not in after:
+                    continue
+                for (left, _), (right, _) in zip(iter_placements(before[old]),
+                                                  iter_placements(after[new])):
+                    replacements[left.uid] = right.uid
+
+        if scoped:
+            remap(g, children, rec)
         for sib, old, new in self._siblings:
             kids, its = new if rec is self._new[1] else old
+            if scoped:
+                remap(sib, kids, its)
             sib.children[:] = kids
             sib.array = _copy.deepcopy(its)
         now = _matrix(g.array.get("frame"))
         swap_children(g, children, rec, self._frame)
         self._frame = now
+        if frames is not None:
+            after = section_owner_frames(scene)
+            missing = [(i, plane, frames[plane.owner_uid])
+                       for i, plane in enumerate(scene.section_planes)
+                       if plane.owner_uid in frames
+                       and replacements.get(plane.owner_uid, plane.owner_uid) not in after]
+            for _, plane, _ in missing:
+                scene.section_planes.remove(plane)
+                scene.selection.discard(plane)
+            for i, plane, frame in self._parked_sections:
+                scene.section_planes.insert(i, plane)
+                frames[plane.owner_uid] = frame
+            self._parked_sections = missing
+            reframe_owned_sections(scene, frames, replacements, after=after)
 
 
 def can_edit(group) -> bool:

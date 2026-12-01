@@ -2666,9 +2666,15 @@ class PartsPanel(QWidget):
             self._run_explode(value / 100.0)
             return
         from core import explode
+        from core.section import reframe_owned_sections, section_owner_frames
+
         cont, _snap, centres = self._drag
-        explode.apply_explode(cont, value / 100.0, self._mode(), centres)
         scene = self._scene()
+        frames = section_owner_frames(scene) if any(
+            sp.owner_uid is not None for sp in scene.section_planes) else None
+        explode.apply_explode(cont, value / 100.0, self._mode(), centres)
+        if frames is not None:
+            reframe_owned_sections(scene, frames)
         scene.version += 1
         self._window.viewport.update()
 
@@ -2676,10 +2682,17 @@ class PartsPanel(QWidget):
         if self._drag is None:
             return
         from core import explode
+        from core.section import reframe_owned_sections, section_owner_frames
+
         cont, snap, _centres = self._drag
         self._drag = None
-        explode.restore(cont, snap)      # the preview was not a step…
-        self._run_explode(self._explode_slider.value() / 100.0)  # …this is
+        scene = self._scene()
+        frames = section_owner_frames(scene) if any(
+            sp.owner_uid is not None for sp in scene.section_planes) else None
+        explode.restore(cont, snap)
+        if frames is not None:
+            reframe_owned_sections(scene, frames)
+        self._run_explode(self._explode_slider.value() / 100.0)
 
     def _on_explode_mode(self, _index: int) -> None:
         cont = self._container
