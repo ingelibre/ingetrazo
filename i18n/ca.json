@@ -4722,5 +4722,7 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+  "Always face camera": "Orienta sempre cap a la càmera",
+  "Turn about the component's blue axis as the camera moves.": "Gira al voltant de l’eix blau del component quan es mou la càmera."
 }

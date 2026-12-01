@@ -4747,5 +4747,7 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
+  "Always face camera": "Luôn hướng về máy ảnh",
+  "Turn about the component's blue axis as the camera moves.": "Xoay quanh trục màu xanh lam của thành phần khi máy ảnh di chuyển."
 }

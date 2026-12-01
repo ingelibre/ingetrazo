@@ -4719,5 +4719,7 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+  "Always face camera": "Her zaman kameraya dönük",
+  "Turn about the component's blue axis as the camera moves.": "Kamera hareket ettiğinde bileşenin mavi ekseni etrafında döner."
 }

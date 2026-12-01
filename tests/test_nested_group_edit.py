@@ -21,6 +21,7 @@ from PySide6.QtGui import QMatrix4x4, QVector3D
 from core.group import Group
 from core.mesh import Mesh
 from core.scene import Scene
+from views.viewport.instancing import InstancingMixin
 
 
 def V(x, y, z=0.0):
@@ -205,7 +206,7 @@ def test_un_grupo_normal_sigue_funcionando_igual():
 
 # ---- fase 2: dentro del grupo, sus hijos se pueden tocar -------------------
 
-class _VP:
+class _VP(InstancingMixin):
     """Lo justo del visor para las rutas de colocaciones y contexto."""
 
     def __init__(self, scene):

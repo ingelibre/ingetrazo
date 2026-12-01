@@ -4720,5 +4720,7 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+  "Always face camera": "始终面向摄像机",
+  "Turn about the component's blue axis as the camera moves.": "摄像机移动时，绕组件的蓝色轴旋转。"
 }

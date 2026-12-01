@@ -4720,5 +4720,7 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+  "Always face camera": "Всегда лицом к камере",
+  "Turn about the component's blue axis as the camera moves.": "Вращается вокруг синей оси компонента при движении камеры."
 }

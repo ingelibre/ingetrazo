@@ -4728,5 +4728,7 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+  "Always face camera": "Zawsze w stronę kamery",
+  "Turn about the component's blue axis as the camera moves.": "Obraca komponent wokół jego niebieskiej osi podczas ruchu kamery."
 }

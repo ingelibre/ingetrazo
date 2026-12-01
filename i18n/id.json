@@ -4723,5 +4723,7 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+  "Always face camera": "Selalu menghadap kamera",
+  "Turn about the component's blue axis as the camera moves.": "Berputar pada sumbu biru komponen saat kamera bergerak."
 }

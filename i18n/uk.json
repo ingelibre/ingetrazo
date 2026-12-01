@@ -4728,5 +4728,7 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+  "Always face camera": "Завжди обличчям до камери",
+  "Turn about the component's blue axis as the camera moves.": "Обертається навколо синьої осі компонента під час руху камери."
 }

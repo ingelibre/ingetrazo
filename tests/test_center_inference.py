@@ -19,6 +19,7 @@ from core.history import History
 from core.mesh import Mesh
 from core.scene import Scene
 from core.snap import curve_centers_of_face, fit_circle
+from views.viewport.instancing import InstancingMixin
 
 
 def V(x, y, z=0.0):
@@ -69,7 +70,7 @@ def test_la_cara_de_un_componente_da_el_centro_colocado():
     assert (c - V(10, 20, 3)).length() < 1e-6
 
 
-class _Visor:
+class _Visor(InstancingMixin):
     """Lo justo del visor: una escena, el pick de cara/arista y la
     proyección de planta (x, y) → píxel."""
 

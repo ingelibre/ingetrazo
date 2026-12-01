@@ -4719,5 +4719,7 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+  "Always face camera": "Секогаш свртено кон камерата",
+  "Turn about the component's blue axis as the camera moves.": "Се врти околу сината оска на компонентата кога камерата се движи."
 }

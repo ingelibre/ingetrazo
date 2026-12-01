@@ -13,13 +13,14 @@ from core.history import History, MakeGroupCommand
 from core.layers import Layer, assign_layer
 from core.scene import Scene
 from views.viewport import Viewport
+from views.viewport.instancing import InstancingMixin
 
 
 def V(x, y, z=0.0):
     return QVector3D(float(x), float(y), float(z))
 
 
-class _VP:
+class _VP(InstancingMixin):
     pick_threshold_px = 10.0
 
     def __init__(self, scene):

@@ -4720,5 +4720,7 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+  "Always face camera": "Immer zur Kamera ausrichten",
+  "Turn about the component's blue axis as the camera moves.": "Dreht die Komponente bei Kamerabewegungen um ihre blaue Achse."
 }

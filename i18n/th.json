@@ -4723,5 +4723,7 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+  "Always face camera": "หันเข้าหากล้องเสมอ",
+  "Turn about the component's blue axis as the camera moves.": "หมุนรอบแกนสีน้ำเงินของคอมโพเนนต์เมื่อกล้องเคลื่อนที่"
 }

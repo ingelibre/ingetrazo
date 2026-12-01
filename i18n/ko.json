@@ -4720,5 +4720,7 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+  "Always face camera": "항상 카메라 향하기",
+  "Turn about the component's blue axis as the camera moves.": "카메라가 움직일 때 구성 요소의 파란색 축을 중심으로 회전합니다."
 }
