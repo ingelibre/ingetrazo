@@ -7445,16 +7445,24 @@ class _ScrollAnchor(QObject):
         delta = new_y - old_y
         if not delta:
             return False
+        bar = self._scroll.verticalScrollBar()
+        value = bar.value()
         if self._section is obj:
-            self._target += delta
-        elif self._section is None:
-            value = self._scroll.verticalScrollBar().value()
-            if value > 0 and old_y <= value < old_y + obj.height():
-                # Anchor the section the viewport was showing. Its actual
-                # movement includes any layout gaps and transient resizes.
-                self._section = obj
-                self._target = value + delta
+            target = self._target + delta
+        elif self._section is None and value > 0 and old_y <= value < old_y + obj.height():
+            # The section's displacement includes layout gaps and reflows.
+            target = value + delta
+        else:
+            return False
+        if bar.minimum() <= target <= bar.maximum():
+            # Avoid a frame at the wrong scroll position. Qt may dispatch
+            # this Move while draining other queued layout events.
+            self._target = target
+            self._apply_target()
+        else:
+            if self._target is None:
                 QTimer.singleShot(0, self._apply_target)
+            self._section, self._target = obj, target
         return False
 
 
