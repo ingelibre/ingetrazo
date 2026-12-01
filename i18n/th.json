@@ -4723,5 +4723,8 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "คลิกพื้นผิวเพื่อทาสี Ctrl = ที่เชื่อมกัน, Ctrl+Shift = วัตถุ, Shift = ทั้งโมเดล, Alt = ดูดตัวอย่าง",
+ "Material replaced on {n} faces": "แทนที่วัสดุบน {n} พื้นผิวแล้ว",
+ "Material replaced on 1 face": "แทนที่วัสดุบน 1 พื้นผิวแล้ว"
 }

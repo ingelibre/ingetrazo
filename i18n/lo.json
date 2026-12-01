@@ -4723,5 +4723,8 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "ຄລິກໜ້າພື້ນຜິວເພື່ອທາສີ. Ctrl = ທີ່ເຊື່ອມກັນ, Ctrl+Shift = ວັດຖຸ, Shift = ທັງແບບຈຳລອງ. Alt = ດູດຕົວຢ່າງ.",
+ "Material replaced on {n} faces": "ປ່ຽນວັດສະດຸໃນ {n} ໜ້າແລ້ວ",
+ "Material replaced on 1 face": "ປ່ຽນວັດສະດຸໃນ 1 ໜ້າແລ້ວ"
 }

@@ -4719,5 +4719,8 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Кликнете површина за материјал. Ctrl = поврзани, Ctrl+Shift = објект, Shift = цел модел. Alt = примерок.",
+ "Material replaced on {n} faces": "Материјалот е заменет на {n} површини",
+ "Material replaced on 1 face": "Материјалот е заменет на 1 површина"
 }

@@ -4719,5 +4719,8 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Egin klik aurpegi batean margotzeko. Ctrl = lotuak, Ctrl+Shift = objektua, Shift = eredua. Alt = lagina.",
+ "Material replaced on {n} faces": "Materiala ordeztuta {n} aurpegitan",
+ "Material replaced on 1 face": "Materiala ordeztuta aurpegi batean"
 }

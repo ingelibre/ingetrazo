@@ -186,6 +186,114 @@ def clicked_back_side(viewport, face, group, x: float, y: float) -> bool:
     return QVector3D.dotProduct(normal, direction) > 0.0
 
 
+#: Replace modes (#1199): a modifier on the click replaces the clicked
+#: side's material on every face wearing it, as far as the mode reaches.
+REPLACE_CONNECTED = "connected"     # Ctrl: faces joined to it by edges
+REPLACE_OBJECT = "object"           # Ctrl+Shift: its group, component or loose
+REPLACE_MODEL = "model"             # Shift: the whole model
+
+
+def replace_mode(modifiers) -> str | None:
+    """The replace mode the click's modifiers ask for, or ``None`` for a
+    plain paint."""
+    ctrl = bool(modifiers & Qt.ControlModifier)
+    shift = bool(modifiers & Qt.ShiftModifier)
+    if ctrl and shift:
+        return REPLACE_OBJECT
+    if ctrl:
+        return REPLACE_CONNECTED
+    if shift:
+        return REPLACE_MODEL
+    return None
+
+
+def material_key(attrs) -> tuple:
+    """What makes two faces wear THE SAME material: its name when it has
+    one, else its colour, or its image with size and turn, and its
+    translucency — the rule of the «Recent» row. A face without paint of
+    its own wears the default material."""
+    from core.materials import has_own_material
+    if not has_own_material(attrs):
+        return ("default",)
+    return recent_key({k: attrs.get(k) for k in
+                       ("mat", "color", "texture", "opacity")
+                       if attrs.get(k) is not None})
+
+
+def side_key(face, back: bool) -> tuple:
+    """The material key of one side of ``face``. The back wears its own
+    material, the front's (a two-sided face, ``True``) or the default."""
+    if not back:
+        return material_key(face.attrs)
+    b = face.attrs.get("back")
+    if isinstance(b, dict):
+        return material_key(b)
+    return material_key(face.attrs) if b is True else ("default",)
+
+
+def matching_faces(mesh, key: tuple, back: bool) -> list:
+    """Every face of ``mesh`` whose side wears the material ``key``."""
+    if mesh is None:
+        return []
+    return [f for f in mesh.faces if side_key(f, back) == key]
+
+
+def connected_matching(mesh, face, key: tuple, back: bool) -> list:
+    """The faces reached from ``face`` across shared edges, hard or soft,
+    without leaving the faces whose side wears ``key``."""
+    if mesh is None:
+        return [face]
+    seen = {face}
+    stack = [face]
+    while stack:
+        f = stack.pop()
+        for lp in (f.loop, *f.hole_loops):
+            n = len(lp)
+            for i in range(n):
+                e = mesh.find_edge(lp[i], lp[(i + 1) % n])
+                if e is None:
+                    continue
+                for g in e.faces:
+                    if g not in seen and side_key(g, back) == key:
+                        seen.add(g)
+                        stack.append(g)
+    return list(seen)
+
+
+def editable_groups(scene) -> list:
+    """Every group and component placement of the model, nested ones
+    included, but not the locked ones: their faces stay as they are."""
+    from core.purge import iter_groups
+    return [g for g in iter_groups(scene.groups)
+            if not getattr(g, "locked", False)]
+
+
+def model_meshes(scene) -> list:
+    """The loose geometry and the mesh of every group and component
+    definition that can be edited, each mesh once: a component's copies
+    share their definition, so they all change together."""
+    loose = getattr(scene, "_loose_mesh", None)
+    if getattr(scene, "edit_group", None) is None or loose is None:
+        loose = scene.mesh
+    meshes, seen = [], set()
+    for m in [loose, scene.mesh] + [g.mesh for g in editable_groups(scene)]:
+        if m is not None and id(m) not in seen:
+            seen.add(id(m))
+            meshes.append(m)
+    return meshes
+
+
+def _mesh_of(scene, face, group):
+    """The mesh ``face`` lives in: its group's, or the one being edited."""
+    for m in (getattr(group, "mesh", None), scene.mesh):
+        if m is not None and face in m.faces:
+            return m
+    for g in editable_groups(scene):
+        if face in g.mesh.faces:
+            return g.mesh
+    return scene.mesh
+
+
 class PaintTool(Tool):
     name = "Paint"
     shortcut = "B"
@@ -302,9 +410,13 @@ class PaintTool(Tool):
         # A closed container is painted whole, its faces untouched: a big lazy
         # mesh is not built for that (#1092). A sample or a loose face is real.
         from views.array_bake import reading_only
+        # A replace (#1199) reads the faces themselves, inside a closed
+        # container too: the material is chosen by the face under the cursor.
+        mode = (None if self._sampling(ctx)
+                else replace_mode(ctx.modifiers))
         with reading_only():
             face, group = vp.pick_face_any(ctx.screen.x(), ctx.screen.y())
-        if (self._sampling(ctx) or self._container_under(
+        if (self._sampling(ctx) or mode is not None or self._container_under(
                 vp, group, ctx.screen.x(), ctx.screen.y()) is None):
             face, group = vp.pick_face_any(ctx.screen.x(), ctx.screen.y())
         if self._sampling(ctx) and self._sample_image(ctx, face):
@@ -377,6 +489,10 @@ class PaintTool(Tool):
                 flash(tr("Material sampled — click a face to paint it"))
             return
 
+        if mode is not None:
+            self._replace(ctx, mode, face, group, back_side)
+            return
+
         # A face inside a container clicked from OUTSIDE it paints the
         # container — the group or component instance as a whole
         # (issue #47, @pacaeiro: «it's painting the picked face, instead of
@@ -416,20 +532,63 @@ class PaintTool(Tool):
         sel_faces = [e for e in vp.scene.selection if isinstance(e, Face)]
         faces = (sel_faces if face in sel_faces
                  else vp.scene.mesh.surface_of(face))
+        self._paint_faces(vp, faces, face, back_side)
+
+    def _replace(self, ctx: ToolContext, mode: str, face, group,
+                 back_side: bool) -> None:
+        """Replace the clicked side's material on every face that wears it,
+        as far as ``mode`` reaches (#1199) — in one undo step."""
+        vp = ctx.viewport
+        mesh = _mesh_of(vp.scene, face, group)
+        key = side_key(face, back_side)
+        if mode == REPLACE_MODEL:
+            faces = [f for m in model_meshes(vp.scene)
+                     for f in matching_faces(m, key, back_side)]
+            groups = ([] if back_side else
+                      [g for g in editable_groups(vp.scene)
+                       if getattr(g, "material", None)
+                       and material_key(g.material) == key])
+        elif mode == REPLACE_OBJECT:
+            faces = matching_faces(mesh, key, back_side)
+            groups = []
+        else:
+            faces = connected_matching(mesh, face, key, back_side)
+            groups = []
+        if face not in faces:
+            faces.append(face)
+        extra = []
+        if groups:
+            paint = (None if PaintTool.current_is_default
+                     else self._current_as_material())
+            extra = [SetGroupMaterialCommand(g, paint) for g in groups]
+        self._paint_faces(vp, faces, None, back_side, extra)
+        flash = getattr(vp, "flash_status", None)
+        if callable(flash):
+            n = len(faces)
+            flash(tr("Material replaced on {n} faces", n=n) if n != 1
+                  else tr("Material replaced on 1 face"))
+
+    def _paint_faces(self, vp, faces, face, back_side: bool,
+                     extra=()) -> None:
+        """Paint ``faces`` on the clicked side with the current material, in
+        one undo step with ``extra`` commands. ``face`` is the face clicked
+        on a curved surface the image wraps from, or ``None``: each face on
+        its own (the eyedropper's plane rule)."""
+        extra = list(extra)
         mat = PaintTool.current_material
         if PaintTool.current_is_default:
             # «No material»: the clicked side goes back to the default —
             # nothing written, so a container's paint can dress it again.
             if back_side:
-                cmd = SetFaceBackCommand(faces, None)
+                cmds = [SetFaceBackCommand(faces, None)]
             else:
-                cmd = CompoundCommand([
+                cmds = [
                     SetFaceColorCommand(faces, None),
                     SetFaceTextureCommand(faces, None),
                     SetFaceOpacityCommand(faces, None),
                     SetFaceMaterialTagCommand(faces, None, None),
-                ])
-            vp.history.execute(cmd)
+                ]
+            vp.history.execute(CompoundCommand(cmds + extra))
             vp.update()
             return
         if back_side:
@@ -441,7 +600,7 @@ class PaintTool(Tool):
                     [], mat.name if mat is not None else None, mat),
                 SetFaceBackCommand(faces, [self._back_material_for(f)
                                            for f in faces]),
-            ]))
+            ] + extra))
             self._remember_current(vp)
             vp.update()
             return
@@ -461,7 +620,7 @@ class PaintTool(Tool):
             if cmds is None:
                 cmds = _texture_commands(faces, PaintTool.current_texture,
                                          PaintTool.current_texture_plane)
-            vp.history.execute(CompoundCommand(cmds + [opacity, tag]))
+            vp.history.execute(CompoundCommand(cmds + [opacity, tag] + extra))
         else:
             # Painting a solid colour clears any texture on those faces, in one
             # undoable step.
@@ -470,7 +629,7 @@ class PaintTool(Tool):
                 SetFaceTextureCommand(faces, None),
                 opacity,
                 tag,
-            ]))
+            ] + extra))
         self._remember_current(vp)
         vp.update()
 

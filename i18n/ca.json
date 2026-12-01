@@ -4722,5 +4722,8 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Clic en una cara per pintar-la. Ctrl = connectades, Ctrl+Maj = objecte, Maj = model. Alt = comptagotes.",
+ "Material replaced on {n} faces": "Material substituït en {n} cares",
+ "Material replaced on 1 face": "Material substituït en 1 cara"
 }

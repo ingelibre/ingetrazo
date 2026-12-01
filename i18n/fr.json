@@ -4720,5 +4720,8 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Cliquez sur une face pour la peindre. Ctrl = connectées, Ctrl+Maj = objet, Maj = modèle. Alt = pipette.",
+ "Material replaced on {n} faces": "Matériau remplacé sur {n} faces",
+ "Material replaced on 1 face": "Matériau remplacé sur 1 face"
 }

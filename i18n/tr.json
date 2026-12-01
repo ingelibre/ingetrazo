@@ -4719,5 +4719,8 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Boyamak için bir yüze tıklayın. Ctrl = bağlı, Ctrl+Shift = nesne, Shift = tüm model. Alt = örnek al.",
+ "Material replaced on {n} faces": "Malzeme {n} yüzde değiştirildi",
+ "Material replaced on 1 face": "Malzeme 1 yüzde değiştirildi"
 }

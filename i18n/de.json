@@ -4720,5 +4720,8 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Fläche anklicken zum Färben. Strg = verbundene, Strg+Umschalt = Objekt, Umschalt = Modell. Alt = Pipette.",
+ "Material replaced on {n} faces": "Material auf {n} Flächen ersetzt",
+ "Material replaced on 1 face": "Material auf 1 Fläche ersetzt"
 }

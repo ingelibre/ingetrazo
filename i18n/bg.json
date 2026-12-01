@@ -4723,5 +4723,8 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Щракнете повърхнина, за да я оцветите. Ctrl = свързани, Ctrl+Shift = обект, Shift = модел. Alt = проба.",
+ "Material replaced on {n} faces": "Материалът е заменен в {n} повърхнини",
+ "Material replaced on 1 face": "Материалът е заменен в 1 повърхнина"
 }

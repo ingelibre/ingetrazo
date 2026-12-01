@@ -4720,5 +4720,8 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "面をクリックして塗ります。Ctrl で接続面、Ctrl+Shift でオブジェクト、Shift でモデル全体。Alt で取得。",
+ "Material replaced on {n} faces": "{n} 面のマテリアルを置き換えました",
+ "Material replaced on 1 face": "1 面のマテリアルを置き換えました"
 }

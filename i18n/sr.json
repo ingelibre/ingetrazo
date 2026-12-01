@@ -4719,5 +4719,8 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Кликните површ за материјал. Ctrl = повезане, Ctrl+Shift = објекат, Shift = цео модел. Alt = узорак.",
+ "Material replaced on {n} faces": "Материјал је замењен на {n} површи",
+ "Material replaced on 1 face": "Материјал је замењен на 1 површи"
 }

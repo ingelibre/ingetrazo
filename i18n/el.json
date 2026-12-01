@@ -4719,5 +4719,8 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Κλικ σε έδρα για υλικό. Ctrl = συνδεδεμένες, Ctrl+Shift = αντικείμενο, Shift = μοντέλο. Alt = δείγμα.",
+ "Material replaced on {n} faces": "Το υλικό αντικαταστάθηκε σε {n} έδρες",
+ "Material replaced on 1 face": "Το υλικό αντικαταστάθηκε σε 1 έδρα"
 }

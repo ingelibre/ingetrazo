@@ -4719,5 +4719,8 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Fă clic pe o față pentru a o vopsi. Ctrl = conectate, Ctrl+Shift = obiect, Shift = tot modelul. Alt = preia.",
+ "Material replaced on {n} faces": "Material înlocuit pe {n} fețe",
+ "Material replaced on 1 face": "Material înlocuit pe 1 față"
 }

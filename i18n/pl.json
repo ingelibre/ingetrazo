@@ -4728,5 +4728,8 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Kliknij ścianę, aby ją pomalować. Ctrl = połączone, Ctrl+Shift = obiekt, Shift = cały model. Alt = próbka.",
+ "Material replaced on {n} faces": "Zastąpiono materiał na {n} ścianach",
+ "Material replaced on 1 face": "Zastąpiono materiał na 1 ścianie"
 }

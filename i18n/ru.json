@@ -4720,5 +4720,8 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Кликните грань для заливки. Ctrl = связанные, Ctrl+Shift = объект, Shift = вся модель. Alt = образец.",
+ "Material replaced on {n} faces": "Материал заменён на гранях: {n}",
+ "Material replaced on 1 face": "Материал заменён на 1 грани"
 }
