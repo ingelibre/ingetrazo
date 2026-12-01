@@ -76,6 +76,11 @@ their owning definition or the model root (marked ``vff_recovered``).
 A text whose connection type the reader cannot resolve (e.g. type 4)
 keeps its label position but no anchor.
 
+**Tag folders in VFF files.** The reader returns the flat layer list but
+drops the layer manager's 9B3A folder tree. :func:`resolve_layer_folders`
+recovers it from the parse's retained input, including nested and empty
+folders, tag assignments and inherited hidden state.
+
 All patches are detected by BEHAVIOUR, not by version: once the upstream
 reader carries ``_connection_paths`` the first is left alone, the second
 only touches a face layer that is still a number, the anchor and list
@@ -105,13 +110,14 @@ def apply() -> bool:
     _applied = True
     layers = _keep_layer_table()
     ann = _keep_vff_annotation_inputs()
+    folders = _keep_vff_model_bytes()
     texts = _fix_anchored_texts(L)
     lists = _fix_definition_list_end(L)
     groups = _note_legacy_groups(L)
     kinds = _note_definition_kinds()
     tails = _fix_layer_tail_2019(L)
     return _fix_legacy_dimensions(L) or layers or texts or lists \
-        or groups or kinds or tails or ann
+        or groups or kinds or tails or ann or folders
 
 
 def _note_legacy_groups(L) -> bool:
@@ -215,6 +221,7 @@ def reset_group_definitions() -> None:
     _parse_tables.groups = set()
     _parse_tables.kinds = False
     _parse_tables.vff = None
+    _parse_tables.vff_bytes = None
 
 
 def _keep_layer_table() -> bool:
@@ -252,21 +259,121 @@ def hidden_tags(names) -> frozenset:
     return frozenset(names | {i for i, n in table.items() if n in names})
 
 
+
 def resolve_face_layers(model) -> int:
-    """Turn the face layers that are tag ids into tag names, from the table
-    of the parse that built ``model``. A face on the default tag, or on an
-    id the table does not know, gets no layer. Returns how many changed."""
+    """Turn face and edge layers that are tag ids into tag names,
+    using the table from the parse that built ``model``.
+    Default or unknown tags get no layer. Returns how many changed."""
     table = getattr(_parse_tables, "layers", None) or {}
     changed = 0
-    for defn in (getattr(model, "definitions", None) or {}).values():
-        for face in (getattr(defn, "faces", None) or {}).values():
-            lay = getattr(face, "layer", None)
-            if isinstance(lay, bool) or not isinstance(lay, int):
-                continue
-            name = table.get(lay, "")
-            face.layer = "" if name in _DEFAULT_TAGS else name
-            changed += 1
+
+    # The root is not among the definitions: its loose geometry kept raw ids.
+    defns = list((getattr(model, "definitions", None) or {}).values())
+    root = getattr(model, "root", None)
+    if root is not None and not any(d is root for d in defns):
+        defns.append(root)
+    for defn in defns:
+        for collection in (
+            getattr(defn, "faces", None) or {},
+            getattr(defn, "edges", None) or {},
+        ):
+            for item in collection.values():
+                lay = getattr(item, "layer", None)
+                if isinstance(lay, bool) or not isinstance(lay, int):
+                    continue
+                name = table.get(lay, "")
+                item.layer = "" if name in _DEFAULT_TAGS else name
+                changed += 1
+
     return changed
+
+
+def resolve_layer_folders(model) -> int:
+    """Recover VFF tag folders from the parse's own model bytes.
+
+    The layer manager's 9B3A record holds an unnamed root folder (803E).
+    Each folder has a UTF-8 name (813E), child folders (833E), length-prefixed
+    tag ids (843E), and its hidden byte (823E). These fields were checked
+    against nested, empty, duplicate-named and hidden folders saved by SketchUp.
+    Only the small F801 layer-manager block is read, without rebuilding the
+    model's geometry tree. Call before resolve_vff_annotations frees its input.
+    """
+    inputs = getattr(_parse_tables, "vff", None)
+    data = inputs[0] if inputs else getattr(_parse_tables, "vff_bytes", None)
+    _parse_tables.vff_bytes = None
+    if not data:
+        return 0                     # classic files have no tag folders
+    from openskp import _core
+    from core.layers import unique_name
+
+    headers = _core._flat_headers(data, 0, len(data))
+    if len(headers) == 1 and headers[0][0] == "F401":
+        _, off, size = headers[0]
+        headers = _core._flat_headers(data, off + 6, off + 6 + size)
+    root = None
+    for tag, off, size in headers:
+        if tag != "F801":
+            continue
+        manager = _core._tlv_find(
+            _core._tlv_items(data[off + 6:off + 6 + size]), 0x3A98)
+        folders = _core._tlv_find(_core._tlv_items(manager) or [], 0x3A9B) \
+            if manager is not None else None
+        if folders is not None:
+            root = _core._tlv_find(_core._tlv_items(folders), 0x3E80)
+            break
+    if root is None:
+        return 0
+
+    records, assignments, hidden_tags = [], {}, set()
+    names = set()
+    table = getattr(_parse_tables, "layers", None) or {}
+
+    def visit(raw, parent=None, hidden=False, depth=0):
+        if depth > 64 or len(records) >= 10000:
+            return
+        fields = _core._tlv_items(raw) or []
+        name = (_core._tlv_find(fields, 0x3E81) or b"").decode(
+            "utf8", errors="replace")
+        flag = _core._tlv_find(fields, 0x3E82)
+        hidden = hidden or bool(flag and flag[0] == 1)
+        if name:
+            if name in names:
+                name = unique_name(names, name)
+            names.add(name)
+            record = {"name": name}
+            if parent:
+                record["parent"] = parent
+            records.append(record)
+        else:
+            name = parent             # the unnamed root is not a UI folder
+        ids = _core._tlv_find(fields, 0x3E84) or b""
+        offset = 0
+        while offset < len(ids):
+            size = ids[offset]
+            if not 1 <= size <= 8 or offset + 1 + size > len(ids):
+                break
+            layer = table.get(int.from_bytes(ids[offset + 1:offset + 1 + size],
+                                             "little"))
+            if layer:
+                assignments[layer] = name
+                if hidden:
+                    hidden_tags.add(layer)
+            offset += 1 + size
+        children = _core._tlv_find(fields, 0x3E83) or b""
+        for tag, child in _core._tlv_items(children) or []:
+            if tag == 0x3E80:
+                visit(child, name, hidden, depth + 1)
+
+    visit(root)
+    # Break the recursive closure's cycle: no model bytes wait for cyclic GC.
+    visit = None
+    model.layer_folders = records
+    for layer in getattr(model, "layers", []) or []:
+        if layer.name in assignments:
+            layer.folder = assignments[layer.name]
+        if layer.name in hidden_tags:
+            layer.hidden = True
+    return len(records)
 
 
 def _keep_vff_annotation_inputs() -> bool:
@@ -288,6 +395,31 @@ def _keep_vff_annotation_inputs() -> bool:
 
     _parse_dimensions._keeps_vff = True
     _core._parse_dimensions = _parse_dimensions
+    return True
+
+
+def _keep_vff_model_bytes() -> bool:
+    """Wrap ``openskp._core._assign_vff_annotations`` so the tag folders
+    can be read from the model bytes on readers that no longer go through
+    ``_parse_dimensions`` (openskp 1.6, the one the installers pin): there
+    the folders of an imported ``.skp`` came out empty (CI, 29-11). Only
+    the bytes are kept, for :func:`resolve_layer_folders`; the annotation
+    repair still needs ``_parse_dimensions``' tables and stays off where
+    the reader resolves annotations itself."""
+    try:
+        from openskp import _core
+    except Exception:  # noqa: BLE001
+        return False
+    original = getattr(_core, "_assign_vff_annotations", None)
+    if original is None or getattr(original, "_keeps_bytes", False):
+        return False
+
+    def _assign_vff_annotations(model_dat, *args, **kwargs):
+        _parse_tables.vff_bytes = model_dat
+        return original(model_dat, *args, **kwargs)
+
+    _assign_vff_annotations._keeps_bytes = True
+    _core._assign_vff_annotations = _assign_vff_annotations
     return True
 
 

@@ -112,14 +112,34 @@ def layer_counts(scene, *, photo: bool = True) -> dict[str, int]:
             # group, night of 19-11); the names fold into the default
             # below exactly as layer_of folds them. Anything else asks.
             faces, edges = mesh.faces, mesh.edges
+            # Kept on the mesh while nothing says it changed (its serial,
+            # counts and the marks a layer or paint change leaves): every
+            # change of the scene counted the ~110 000 faces of a dozen
+            # library models again, ~0.35 s after a hide (28-11).
+            key = (getattr(mesh, "_mut_serial", None), len(faces),
+                   len(edges), getattr(mesh, "_flags_gen", 0))
+            keep = (key[0] is not None
+                    and not getattr(mesh, "_attrs_dirty", False)
+                    and mesh is not getattr(scene, "mesh", None))
+            memo = getattr(mesh, "_layer_tally", None)
+            if keep and memo is not None and memo[0] == key:
+                tally.update(memo[1])
+                continue
+            own: Counter = Counter()
             if all(type(f) is _Face for f in faces):
-                tally.update(f.attrs.get("layer") for f in faces)
+                own.update(f.attrs.get("layer") for f in faces)
             else:
-                tally.update(layer_of(f) for f in faces)
+                own.update(layer_of(f) for f in faces)
             if all(type(e) is _Edge for e in edges):
-                tally.update(e.layer for e in edges)
+                own.update(e.layer for e in edges)
             else:
-                tally.update(layer_of(e) for e in edges)
+                own.update(layer_of(e) for e in edges)
+            tally.update(own)
+            if keep:
+                try:
+                    mesh._layer_tally = (key, own)
+                except AttributeError:
+                    pass
             continue
         tally.update(plan.layer)
         src = mesh.__dict__["_deferred_source"]

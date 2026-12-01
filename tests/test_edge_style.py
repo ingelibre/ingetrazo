@@ -202,3 +202,28 @@ def test_edge_controls_apply_live_and_disabled_values_survive_refresh(tmp_path, 
     panel._extensions.setChecked(True)
     assert panel._extension_length.value() == -12
     panel.close()
+
+
+def test_a_line_type_of_the_document_dashes_its_layers_edges():
+    """«Duplicate…» on a dashed line type made one of the document's own,
+    and the layer given it drew continuous in the model: the edges looked
+    their dashes up among the built-in line types only."""
+    from core.edge_style import MAX_DASHES, edge_dashes
+    scene = Scene()
+    scene.line_types = {
+        "Hidden 2": {"label": "Hidden 2", "pattern": [1.5, -0.75]},
+        "Dots": {"label": "Dots", "pattern": [0, -1.0]},
+        "Long": {"label": "Long", "pattern": [3, -1] * 9}}
+    scene.layers.append(Layer("Built-in", linetype="dashed_short"))
+    scene.layers.append(Layer("Own", linetype="lin:Hidden 2"))
+    for y, name in ((0.0, "Built-in"), (1.0, "Own")):
+        scene.mesh.add_edge(QVector3D(0, y, 0), QVector3D(1, y, 0)).layer = name
+    data = edge_vertices(scene.mesh, scene).reshape((-1, 2, 23))
+    assert len(data) == 2
+    for row in data:                       # the copy dashes as its original
+        assert row[0, 14] == 2
+        assert row[0, 15:17] == pytest.approx((6.0, 3.0))
+    assert edge_dashes("lin:Dots", scene) == (0.5, 1.0)   # a dot that shows
+    assert len(edge_dashes("lin:Long", scene)) == MAX_DASHES
+    assert edge_dashes("lin:gone", scene) == ()           # continuous
+    assert edge_dashes("phantom", scene) == (12.0, 1.5, 2.0, 1.5, 2.0, 1.5)

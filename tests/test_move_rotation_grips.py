@@ -236,3 +236,95 @@ def test_a_plain_move_still_moves():
     tool.on_click(_ctx(vp, 0.5, 2.5))
     ys = [c[1] for c in _corners(g)]
     assert min(ys) == pytest.approx(2.0)
+
+
+# ---- Typed distance with an axis locked and no drag (minipc 27-11) ----------
+
+def test_typed_distance_with_a_locked_axis_and_no_drag_moves_along_it():
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))     # grab, cursor not moved since
+    vp.axis_lock = "y"
+    assert tool.on_value(vp, 3.0)
+    ys = [c[1] for c in _corners(g)]
+    assert min(ys) == pytest.approx(3.0)
+    xs = [c[0] for c in _corners(g)]
+    assert min(xs) == pytest.approx(0.0)
+
+
+def test_typed_distance_with_no_drag_and_no_lock_still_does_nothing():
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))
+    vp.axis_lock = None
+    assert not tool.on_value(vp, 3.0)
+
+
+# ---- Small boxes on screen (minipc 27-11) -----------------------------------
+
+class _SmallVp(_Vp):
+    """The same box seen from far: 1 m is 10 px instead of 100."""
+
+    def _world_to_pixel(self, p):
+        return (p.x() * 10.0, -p.y() * 10.0)
+
+
+def test_on_a_box_small_on_screen_the_face_centre_is_left_to_move():
+    scene = Scene()
+    g = _box(scene)
+    vp = _SmallVp(scene, g)
+    tool = MoveTool()
+    tool.on_activate(vp)
+    tool._grips = rotation_grips(_obb(g), V(2, 0.5, 50))
+    w2p = vp._world_to_pixel
+    # Top face centre (2, 0.5) is (20, -5) px: no grip may take a click
+    # there or right beside it.
+    for dx, dy in ((0, 0), (2, 0), (0, 2), (-2, 1)):
+        assert tool._grip_under(w2p, 20 + dx, -5 + dy) is None
+    # The grips along the box's long side are 12 px from the centre and
+    # still take a click right on them.
+    long_x = [i for i, (pos, c, n) in enumerate(tool._grips)
+              if abs(pos.y() - c.y()) < 1e-9 and abs(n.z() - 1) < 1e-9]
+    assert long_x
+    pos = tool._grips[long_x[0]][0]
+    px, py = w2p(pos)
+    assert tool._grip_under(w2p, px, py) == long_x[0]
+
+
+def test_grips_too_near_their_face_centre_are_not_offered():
+    scene = Scene()
+    g = _box(scene, sx=0.5, sy=0.5, sz=0.5)
+    vp = _SmallVp(scene, g)
+    tool = MoveTool()
+    tool.on_activate(vp)
+    tool._grips = rotation_grips(_obb(g), V(0.25, 0.25, 50))
+    w2p = vp._world_to_pixel
+    for pos, _c, _n in tool._grips:
+        px, py = w2p(pos)
+        assert tool._grip_under(w2p, px, py) is None
+
+
+def _xs(g):
+    return [c[0] for c in _corners(g)]
+
+
+def test_a_jitter_of_the_mouse_does_not_pick_the_way_of_a_locked_axis():
+    # The cursor slipped half a pixel to the left of the grab point: the
+    # typed 3 still goes +X, not −X (minipc 27-11, round 2).
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))
+    tool.hover_point = V(0.495, 0.5, 1.0)
+    vp.axis_lock = "x"
+    assert tool.on_value(vp, 3.0)
+    assert min(_xs(g)) == pytest.approx(3.0)
+
+
+def test_a_real_drag_along_a_locked_axis_still_gives_the_way():
+    scene, g, vp, tool = _setup()
+    scene.selection.add(g)
+    tool.on_click(_ctx(vp, 0.5, 0.5))
+    tool.hover_point = V(0.2, 0.5, 1.0)      # 30 px to the left
+    vp.axis_lock = "x"
+    assert tool.on_value(vp, 3.0)
+    assert min(_xs(g)) == pytest.approx(-3.0)

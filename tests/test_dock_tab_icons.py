@@ -324,6 +324,12 @@ def _drag_along(bar, frm, to):
 def test_a_tab_dragged_from_the_end_does_not_keep_the_room_of_the_last(win):
     # The tab that was last stayed wide wherever it was dragged, and the new
     # last one was left with no room to be drawn in.
+    # Wide enough for every tab, Variables among them: a row past the bar's
+    # end scrolls, and the last tab lies under the scroll buttons.
+    win.resizeDocks([win.tray], [480], Qt.Horizontal)
+    _app.processEvents()
+    win._style_dock_tabs()
+    _app.processEvents()
     bar, _i = _bar_of(win, win.tray)
     name = bar.tabText(bar.count() - 1)
     plain = win._real_tab_rect(bar, 0).width()

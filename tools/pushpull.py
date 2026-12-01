@@ -86,6 +86,7 @@ from core.topology import (
     loop_inside_face,
     _segment_on_face_boundary,
     refine_loop_with_points,
+    LoopPoints,
 )
 from tools.base import Tool, ToolContext, ctrl_clause
 from core.units import fmt_len
@@ -272,6 +273,19 @@ def _onto_rim(p: QVector3D, face: Face) -> QVector3D:
         if d < best_d:
             best, best_d = q, d
     return best
+
+
+def _faces_with_key(scene, faces, keys, holes: bool = False):
+    """``faces`` — the faces of ``scene``'s mesh — or, when the mesh's
+    mirror can tell (:mod:`core.mesh_mirror`), only those that can have a
+    corner whose ``_key`` is in ``keys`` (on a hole too with ``holes``), in
+    the same order: for a scan that passes over every other face."""
+    mesh = getattr(scene, "mesh", None)
+    if mesh is None or mesh.faces is not faces:
+        return faces
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, keys, holes)
+    return faces if near is None else near
 
 
 def _corner_dragged(face: Face, rim: set, push_normal: QVector3D) -> bool:
@@ -559,6 +573,20 @@ class _SweepFaces:
         return f"_SweepFaces({self._made()!r})"
 
 
+def _within_segment(seg, outer, tol: float = 1e-5) -> bool:
+    """Whether both ends of ``seg`` lie on the segment ``outer``."""
+    a, b = outer
+    ab = b - a
+    ll = QVector3D.dotProduct(ab, ab)
+    if ll < 1e-18:
+        return False
+    for p in seg:
+        t = QVector3D.dotProduct(p - a, ab) / ll
+        if t < -1e-9 or t > 1 + 1e-9 or (a + ab * t - p).length() > tol:
+            return False
+    return True
+
+
 class PushPullTool(Tool):
     name = "Push / Pull"
     #: P is the usual key for this tool (Marco, 2026-09-10). U, the one
@@ -711,6 +739,7 @@ class PushPullTool(Tool):
         # (the BIM-grade guard); _commit surfaces it in the status bar.
         self._refused: bool = False
         self._topped_out: bool = False
+        self._already_there: bool = False     # a copy landed on what exists (#955)
         # One "too small to commit" hint per drag: a click that does nothing
         # with no word reads as a broken tool, but repeating it on every tiny
         # click is its own annoyance. Cleared in _reset, so each drag gets one.
@@ -868,16 +897,19 @@ class PushPullTool(Tool):
             self.extrusion = QVector3D.dotProduct(
                 projected - grab, self._normal)
         self._clamp_extrusion(viewport)
-        # A clean prism extend/shrink is previewed by MOVING the cap, so the
-        # model itself shows the result and nothing of the old shape is left
-        # standing. Any other attached face is STAGED: the real commit applied
-        # once, then stretched — walls merging and old edges going live, as
-        # the commit will leave them. A free face (nothing to merge with) and
-        # a Ctrl-copy show the sweep as an overlay — see _build_light_faces.
-        # Several faces at once always show the overlay: a prism or staged
-        # preview edits the model under the OTHER faces' feet.
+        self._show_drag_preview(viewport)
+
+    def _show_drag_preview(self, viewport) -> None:
+        """Which live preview a drag frame shows. A clean prism extend/shrink
+        is previewed by MOVING the cap, so the model itself shows the result
+        and nothing of the old shape is left standing. Any other attached
+        face is STAGED: the real commit applied once, then stretched — walls
+        merging and old edges going live, as the commit will leave them. A
+        free face (nothing to merge with) and a Ctrl-copy show the sweep as
+        an overlay — see _build_light_faces. Several faces at once: see
+        _show_many_preview."""
         if self._extra_faces:
-            self._show_light_preview(viewport)
+            self._show_many_preview(viewport)
         elif self._prism_cap and not self._keep_base:
             self._show_prism_preview(viewport)
         elif self._attached and not self._keep_base:
@@ -1239,7 +1271,32 @@ class PushPullTool(Tool):
         edges and reads like real geometry rather than a loose rubber band."""
         if self._light_rings is None:          # still only the sweep
             len(self._light_faces)              # (made with the faces)
-        return sweep_segments(self._light_rings or [], self._CURVE_FACET_COS)
+        return sweep_segments(self._light_rings or [], self._preview_curve_cos())
+
+    def _preview_curve_cos(self) -> float:
+        """The softening threshold the preview applies: the commit's, except
+        for a polygon's base, whose prism keeps hard sides (#1547) — then
+        no riser is soft (no dihedral is above a cosine of 1)."""
+        face = self.base_face
+        if face is None:
+            return self._CURVE_FACET_COS
+        cached = getattr(self, "_poly_cos_cache", None)
+        if cached is not None and cached[0] is face:
+            return cached[1]
+        poly = False
+        for loop in (face.loop, *face.hole_loops):
+            n = len(loop)
+            for i in range(n):
+                a, b = loop[i], loop[(i + 1) % n]
+                e = next((k for k in a.edges if k.other(a) is b), None)
+                if e is not None and getattr(e, "polygon", False):
+                    poly = True
+                    break
+            if poly:
+                break
+        cos = 1.0 if poly else self._CURVE_FACET_COS
+        self._poly_cos_cache = (face, cos)
+        return cos
 
     def preview_faces(self):
         return self._light_faces
@@ -1266,7 +1323,7 @@ class PushPullTool(Tool):
         faces = spec[0]
         arrays = getattr(faces, "arrays", None)
         if arrays is None:
-            arrays = _sweep_arrays(spec[1], self._CURVE_FACET_COS)
+            arrays = _sweep_arrays(spec[1], self._preview_curve_cos())
             if isinstance(faces, _SweepFaces):
                 faces.arrays = arrays
         return faces, arrays
@@ -1371,6 +1428,42 @@ class PushPullTool(Tool):
                     hidden.add(face)
         viewport.set_suppressed_faces(hidden)
         viewport.update()
+
+    def _extras_touch(self) -> bool:
+        """Whether any pushed face shares an EDGE with another pushed face:
+        their sweeps then merge on commit, and the naive overlay shows them
+        apart (#1638). Two faces of separate solids, or opposite ends of
+        one box, never touch — their overlay stays right, and stays cheap."""
+        faces = [self.base_face, *self._extra_faces]
+        seen: dict = {}
+        for i, f in enumerate(faces):
+            if f is None:
+                continue
+            for loop in [f.vertices, *f.holes]:
+                for a, b in zip(loop, loop[1:] + loop[:1]):
+                    key = (id(a), id(b)) if id(a) < id(b) else (id(b), id(a))
+                    if key in seen and seen[key] != i:
+                        return True
+                    seen.setdefault(key, i)
+        return False
+
+    def _extras_touch(self) -> bool:
+        """Whether any pushed face shares an EDGE with another pushed face:
+        their sweeps then merge on commit, and the naive overlay shows them
+        apart (#1638). Two faces of separate solids, or opposite ends of
+        one box, never touch — their overlay stays right, and stays cheap."""
+        faces = [self.base_face, *self._extra_faces]
+        seen: dict = {}
+        for i, f in enumerate(faces):
+            if f is None:
+                continue
+            for loop in [f.vertices, *f.holes]:
+                for a, b in zip(loop, loop[1:] + loop[:1]):
+                    key = (id(a), id(b)) if id(a) < id(b) else (id(b), id(a))
+                    if key in seen and seen[key] != i:
+                        return True
+                    seen.setdefault(key, i)
+        return False
 
     def _extras_attached(self, viewport) -> list:
         """Whether each of ``_extra_faces`` is embedded (every edge shared,
@@ -1608,6 +1701,36 @@ class PushPullTool(Tool):
         viewport.set_suppressed_faces(set())
         viewport.update()
 
+    def _show_many_preview(self, viewport) -> None:
+        """Preview a push of several faces. Inward, the overlay adds a pocket
+        but cannot take away the piece of wall a face on the rim leaves
+        behind (#1571), so the real result is staged — the whole stage each
+        frame: the caps move along different normals and cut one another's
+        walls, so no slide is exact. A slow or big mesh, a refusal, a Ctrl
+        copy and an outward push show the overlay."""
+        mesh = self._target_mesh(viewport.scene)
+        d = self.extrusion
+        # Outward, faces that share an edge merge their sweeps on commit and
+        # the overlay shows them apart (#1638): stage those too, on the
+        # loose mesh (_mutate_many reads the pushed faces off it).
+        outward_merge = (d >= _MIN_EXTRUDE and self._group is None
+                         and self._attached and self._extras_touch())
+        if (self._keep_base or (d > -_MIN_EXTRUDE and not outward_merge)
+                or self._stage_slow
+                or len(mesh.faces) >= self._BIG_STAGE_FACES
+                or not (self._attached
+                        or any(self._extras_attached(viewport)))):
+            self._show_light_preview(viewport)
+            return
+        if self._stage_d is None or abs(d - self._stage_d) > 1e-9:
+            if not self._stage(viewport):
+                self._show_light_preview(viewport)
+                return
+        self._light_faces = []
+        self._light_rings = []
+        viewport.set_suppressed_faces(set())
+        viewport.update()
+
     def _enter_stage(self, viewport, sign: float) -> bool:
         """The cursor is outside the current stage's interval (or nothing is
         staged): park the current stage, then restore the one parked on this
@@ -1676,14 +1799,23 @@ class PushPullTool(Tool):
                 self._preview_selection = set(scene.selection)
             elif self._stage_d is not None:
                 self._restore_clean(viewport)
-            self._mutate(scene)
-            ok = not self._refused and self._resolve_stage(mesh)
+            if self._extra_faces:
+                self._mutate_many(scene)
+                ok = not self._refused
+                if ok:
+                    self._resolve_many_stage(mesh)
+            else:
+                self._mutate(scene)
+                ok = not self._refused and self._resolve_stage(mesh)
         except Exception:
             # The commit is guarded by History.execute's rollback; the stage
             # is not, and a pipeline error must not escape a mouse move.
             ok = False
         # The whole pause the user sat through, snapshot work included.
-        if time.perf_counter() - t0 > self._SLOW_STAGE_S:
+        took = time.perf_counter() - t0
+        if self._extra_faces:          # one stage per frame: a tighter limit
+            self._stage_slow = took > self._SLOW_STAGE_S / 3.0
+        elif took > self._SLOW_STAGE_S:
             self._stage_slow = True
             try:
                 PushPullTool._slow_meshes[mesh] = len(mesh.faces)
@@ -1711,6 +1843,17 @@ class PushPullTool(Tool):
         neighbour's top, a ledge). A stage sitting ON a level is exact only
         at its own distance."""
         snap = self._preview_snapshot
+        if self._extra_faces:
+            # Several faces move along several normals at once: no single
+            # slide rate describes the movers, so the stage is exact only
+            # at its own distance and the next frame stages anew (#1638).
+            # A stage that proved slow still ends staging for the drag.
+            self._stage_lo = self._stage_hi = self.extrusion
+            self._stage_verts = []
+            self._stage_pos = []
+            self._stage_new = ((set(mesh.faces) - set(snap["faces"]))
+                               | (set(mesh.edges) - set(snap["edges"])))
+            return True
         n, anchor, d = self._normal, self._anchor, self.extrusion
         movers = [v for v in mesh.vertices if v not in snap["vpos"]
                   and abs(QVector3D.dotProduct(v.position - anchor, n) - d)
@@ -1763,6 +1906,13 @@ class PushPullTool(Tool):
         self._stage_new = ((set(mesh.faces) - set(snap["faces"]))
                            | (set(mesh.edges) - set(snap["edges"])))
         return True
+
+    def _resolve_many_stage(self, mesh) -> None:
+        """A stage of several faces stands at its own distance only."""
+        snap = self._preview_snapshot
+        self._stage_lo = self._stage_hi = self.extrusion
+        self._stage_new = ((set(mesh.faces) - set(snap["faces"]))
+                           | (set(mesh.edges) - set(snap["edges"])))
 
     @staticmethod
     def _slide_rate(faces, n: QVector3D):
@@ -1860,7 +2010,7 @@ class PushPullTool(Tool):
         snapshots and a restore instead of a pipeline run, and the commit is
         exactly the last frame. None when the pipeline must run: nothing
         staged, Ctrl, outside the interval, a stale snapshot."""
-        if (self._stage_d is None or self._keep_base
+        if (self._stage_d is None or self._keep_base or self._extra_faces
                 or self._drop_stale_stage(viewport)
                 or abs(self.extrusion) < _MIN_EXTRUDE
                 or not self._stage_holds(self.extrusion)):
@@ -1961,31 +2111,22 @@ class PushPullTool(Tool):
              else self.base_face.normal()).normalized()
         anchor = (self._anchor if self._anchor is not None
                   else self.base_face.centroid())
-        base_xy = _project_loop_2d(self.base_face.vertices, n)
-        for g in scene.faces:
-            if g is self.base_face:
-                continue
-            gn = g.normal().normalized()
-            if abs(QVector3D.dotProduct(gn, n)) < 0.999:
-                continue  # not parallel
-            dist = QVector3D.dotProduct(anchor - g.centroid(), n)
-            if dist <= 1e-6:
-                continue  # coplanar or on the outward side
-            # A blocker stands behind the WHOLE base. The wall a door is
-            # drawn on touches the door's own corners: with the door's top
-            # a fraction of a millimetre out of true towards the room, its
-            # centroid read the wall as a blocker 0.04 mm deep and the push
-            # into the wall did nothing (#1076).
-            if min(QVector3D.dotProduct(v - g.centroid(), n)
-                   for v in self.base_face.vertices) <= _STITCH_TOL:
-                continue
-            back_loop = [v - n * dist for v in self.base_face.vertices]
-            if loop_inside_face(g, back_loop):
-                continue  # a through-hole target, not a blocker
-            if not _loops_overlap_2d(base_xy, _project_loop_2d(g.vertices, n)):
-                continue  # laterally elsewhere (another building's wall)
-            if self._limit_in is None or dist < self._limit_in:
-                self._limit_in = dist
+        # A blocker is parallel to the base, behind it and under it: the
+        # mesh's mirror names the faces that can be all three, and only
+        # those are asked (every face of the mesh was: its normal, its
+        # centroid, its projection — ~0.35 s of a push inside a
+        # 10 000-face group, 28-11). The rest fail one of the tests below.
+        from core import mesh_mirror
+        mesh = scene.mesh
+        base_pts = self.base_face.vertices
+        near = (mesh_mirror.faces_parallel(mesh, n, behind=anchor,
+                                           over=base_pts)
+                if mesh.faces is scene.faces else None)
+        self._limit_in = self._blocker_limit(
+            scene.faces if near is None else near, n, anchor)
+        if near is not None and mesh_mirror.checking():
+            mesh_mirror.same("inward limit: blockers", self._limit_in,
+                             self._blocker_limit(scene.faces, n, anchor))
 
         # Immediate lateral exit: a backing wall that leans *away* from the
         # push (−n has a component out of it) overflows at any depth — the
@@ -1997,7 +2138,6 @@ class PushPullTool(Tool):
         # board read as leaning away and its corner could not be cut through
         # (#710) — while the strayed distance is a fraction of a micron.
         direction = -n
-        mesh = scene.mesh
         for loop in [self.base_face.loop] + self.base_face.hole_loops:
             cnt = len(loop)
             for i in range(cnt):
@@ -2047,7 +2187,69 @@ class PushPullTool(Tool):
         pad = 1e-6 + 1e-9 * max(abs(c) for c in su + sw)
         su0, su1 = min(su) - pad, max(su) + pad
         sw0, sw1 = min(sw) - pad, max(sw) + pad
-        for g in scene.faces:
+        window = (origin3, u, w, su0, su1, sw0, sw1)
+        # The same shadow test, asked of the mesh's mirror first: the walk
+        # below then reads the corners of the faces around the base only.
+        near = (mesh_mirror.faces_in_window(mesh, origin3, u, w,
+                                            (su0, su1, sw0, sw1))
+                if mesh.faces is scene.faces else None)
+        lateral = self._lateral_exit(scene.faces if near is None else near,
+                                     n, samples, window)
+        if near is not None and mesh_mirror.checking():
+            mesh_mirror.same("inward limit: lateral exit", lateral,
+                             self._lateral_exit(scene.faces, n, samples,
+                                                window))
+        if lateral is not None:
+            # Unlike a parallel blocker (face lands flush on face and
+            # dissolves), the lateral contact is an edge-on graze — landing
+            # exactly there degenerates the swept walls. Stop a hair short.
+            lateral = max(lateral - 1e-3, 0.0)
+            if self._limit_in is None or lateral < self._limit_in:
+                self._limit_in = lateral
+
+    def _blocker_limit(self, faces, n, anchor):
+        """The nearest parallel blocker behind the base among ``faces``
+        (see :meth:`_compute_inward_limit`), or ``None``. A face that is
+        not parallel to the base, not behind it or not under it changes
+        nothing — which is why the caller may hand in only the faces that
+        can be."""
+        limit = None
+        base_xy = _project_loop_2d(self.base_face.vertices, n)
+        for g in faces:
+            if g is self.base_face:
+                continue
+            gn = g.normal().normalized()
+            if abs(QVector3D.dotProduct(gn, n)) < 0.999:
+                continue  # not parallel
+            dist = QVector3D.dotProduct(anchor - g.centroid(), n)
+            if dist <= 1e-6:
+                continue  # coplanar or on the outward side
+            # A blocker stands behind the WHOLE base. The wall a door is
+            # drawn on touches the door's own corners: with the door's top
+            # a fraction of a millimetre out of true towards the room, its
+            # centroid read the wall as a blocker 0.04 mm deep and the push
+            # into the wall did nothing (#1076).
+            if min(QVector3D.dotProduct(v - g.centroid(), n)
+                   for v in self.base_face.vertices) <= _STITCH_TOL:
+                continue
+            back_loop = [v - n * dist for v in self.base_face.vertices]
+            if loop_inside_face(g, back_loop):
+                continue  # a through-hole target, not a blocker
+            if not _loops_overlap_2d(base_xy, _project_loop_2d(g.vertices, n)):
+                continue  # laterally elsewhere (another building's wall)
+            if limit is None or dist < limit:
+                limit = dist
+        return limit
+
+    def _lateral_exit(self, faces, n, samples, window):
+        """The first crossing, marching inward from ``samples``, of a
+        non-parallel boundary face among ``faces`` whose shadow reaches
+        ``window`` (see :meth:`_compute_inward_limit`), or ``None``. A
+        face whose shadow misses the window changes nothing."""
+        origin3, u, w, su0, su1, sw0, sw1 = window
+        direction = -n
+        lateral = None
+        for g in faces:
             if g is self.base_face or g.interior:
                 continue
             gu = [QVector3D.dotProduct(v.position - origin3, u) for v in g.loop]
@@ -2064,13 +2266,7 @@ class PushPullTool(Tool):
                     if t is not None and t > 1e-4 and (
                             lateral is None or t < lateral):
                         lateral = t
-        if lateral is not None:
-            # Unlike a parallel blocker (face lands flush on face and
-            # dissolves), the lateral contact is an edge-on graze — landing
-            # exactly there degenerates the swept walls. Stop a hair short.
-            lateral = max(lateral - 1e-3, 0.0)
-            if self._limit_in is None or lateral < self._limit_in:
-                self._limit_in = lateral
+        return lateral
 
     def _compute_plane_levels(self, scene) -> None:
         """The levels (along the normal, both sides) of every face parallel to
@@ -2749,7 +2945,7 @@ class PushPullTool(Tool):
         """
         faces = scene.faces
         kinds = []
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         for loop in [self.base_face.vertices] + self.base_face.holes:
             n = len(loop)
             kinds.extend(
@@ -2777,9 +2973,11 @@ class PushPullTool(Tool):
             walls = {id(nb) for _, nb in kinds}
             rim = {_key(p) for loop in [self.base_face.vertices]
                    + self.base_face.holes for p in loop}
+            # Only a face with a corner on the rim can be dragged: the
+            # mesh's mirror names those, the others are not asked.
             prism_cap = not any(
                 _corner_dragged(g, rim, normal)
-                for g in faces
+                for g in _faces_with_key(scene, faces, rim, holes=True)
                 if g is not self.base_face and id(g) not in walls)
         return attached, prism_cap
 
@@ -2804,9 +3002,21 @@ class PushPullTool(Tool):
         self._topped_out = False
         self._multi_missed = 0
         if cmd is None:
+            run = (self._mutate_many if self._extra_faces
+                   else self._mutate_or_top_out)
+
+            def mutate(scene):
+                # The command has just copied the mesh as its undo state:
+                # the guard's copy of that same model is lent, not retaken.
+                target = cmd._target(scene)
+                self._lend_guard(target, cmd.before)
+                try:
+                    run(scene)
+                finally:
+                    self._guard_loan = None
+
             cmd = SnapshotMutation(
-                self._mutate_many if self._extra_faces
-                else self._mutate_or_top_out,
+                mutate,
                 mesh=self._group.mesh if self._group is not None else None)
         viewport.history.execute(cmd)
         # The retype window's payload, captured BEFORE _reset clears the drag
@@ -2820,6 +3030,8 @@ class PushPullTool(Tool):
                 "solid", d=fmt_len(abs(self.extrusion))), 4000)
             PushPullTool.last_distance = self.extrusion
             last = self._retype_state(cmd)
+        elif self._refused and getattr(self, "_already_there", False):
+            pass        # the copy landed on what is already drawn (#955)
         elif self._refused:
             # The guard rolled the push back to keep the solid watertight; tell
             # the user so the no-op isn't silent — long timeout, it's easy to
@@ -2945,7 +3157,11 @@ class PushPullTool(Tool):
                 missed += 1
                 continue
             before = mesh.capture_state()
-            self._mutate_or_top_out(scene)
+            self._lend_guard(mesh, before)
+            try:
+                self._mutate_or_top_out(scene)
+            finally:
+                self._guard_loan = None
             if self._topped_out and not self._refused:
                 mesh.restore_state(before)      # stopped short: same rule
                 self._refused = True
@@ -2960,6 +3176,25 @@ class PushPullTool(Tool):
         self._topped_out = False
         self.extrusion = wanted
         self._multi_missed = 0 if self._refused else missed
+
+    #: ``(mesh, snapshot, serial)``: a copy of ``mesh`` a caller of
+    #: :meth:`_mutate` took an instant ago and still holds — the command's
+    #: undo state, or a multi-face push's per-face one. The guard uses it
+    #: instead of copying the same model again (a commit on a 10 000-face
+    #: mesh spent a fifth of its time on those copies). Lent for ONE use and
+    #: only while the mesh still stands at the serial it was copied at.
+    _guard_loan = None
+
+    def _lend_guard(self, mesh, snapshot) -> None:
+        self._guard_loan = (None if snapshot is None else
+                            (mesh, snapshot, mesh._mut_serial))
+
+    def _take_guard_loan(self, mesh):
+        loan, self._guard_loan = self._guard_loan, None
+        if (loan is None or loan[0] is not mesh
+                or loan[2] != mesh._mut_serial):
+            return None
+        return loan[1]
 
     #: How many halvings the commit tries when the guard refuses the distance
     #: the user dragged to. Each costs a full pipeline run, so this buys a
@@ -2981,8 +3216,9 @@ class PushPullTool(Tool):
         no-op. Bisection finds a closer height than the old sampling did — it
         converges on the true limit rather than on wherever the cursor
         happened to be."""
+        self._already_there = False
         self._mutate(scene)
-        if not self._refused:
+        if not self._refused or self._already_there:
             return
         target = self._target_mesh(scene)
         wanted = self.extrusion
@@ -3041,7 +3277,11 @@ class PushPullTool(Tool):
                         if base_tag is not None or base_paint else None)
         curve_runs = (self._curve_runs(mesh, self.base_face)
                       if self.base_face is not None else [])
-        guard = (mesh.capture_state()
+        # A polygon's prism keeps hard sides (#1547): the positions of the
+        # base's polygon runs, and where the push takes them.
+        poly_keys = self._polygon_keys(curve_runs)
+        loan = self._take_guard_loan(mesh)
+        guard = ((loan if loan is not None else mesh.capture_state())
                  if is_closed(mesh) and not _mesh_is_flat(mesh) else None)
         fp_before = self._mesh_fingerprint(mesh) if guard is not None else None
         self._cracks_before = None
@@ -3067,10 +3307,22 @@ class PushPullTool(Tool):
                 and self._mesh_fingerprint(mesh) == fp_before):
             # The rebuild digested the push back to the starting state (the
             # known holed-face-between-levels class): geometrically a no-op.
-            # Flag it so the commit tells the user instead of failing silently.
-            self._refused = True
-            return
-        self._soften_curve_facets(mesh, before_edges)
+            # A COPY (Ctrl) that lands on a face already there — a box whose
+            # inner face already sits in the wall's plane, the copy pushed to
+            # that wall (#955) — is not a broken push. The reference lands
+            # the copy on it and the two cancel: the partition goes, the box
+            # joins the wall. Before, the commit took "nothing changed" for a
+            # refusal and retried shorter, leaving a 1 cm strip.
+            if self._keep_base and self._dissolve_landed_partition(mesh,
+                                                                   guard):
+                self._already_there = False
+            else:
+                # Flag it so the commit tells the user instead of failing
+                # silently — unless it is a copy, which is just already there.
+                self._refused = True
+                self._already_there = bool(self._keep_base)
+                return
+        self._soften_curve_facets(mesh, before_edges, poly_keys)
         self._tag_moved_curves(mesh, curve_runs)
         if base_tag is not None or base_paint:
             # Only faces carrying at least one vertex this push created — the
@@ -3104,11 +3356,16 @@ class PushPullTool(Tool):
             if n < 2:
                 continue
             ids = []
+            poly: dict = {}
             for i in range(n):
                 e = mesh.find_edge(loop[i], loop[(i + 1) % n])
-                ids.append(getattr(e, "curve", None) if e is not None else None)
+                cid = getattr(e, "curve", None) if e is not None else None
+                ids.append(cid)
+                if cid is not None and getattr(e, "polygon", False):
+                    poly[cid] = True
             if ids[0] is not None and all(c == ids[0] for c in ids):
-                runs.append(([QVector3D(v.position) for v in loop], True))
+                runs.append(([QVector3D(v.position) for v in loop], True,
+                             poly.get(ids[0], False)))
                 continue
             start = next((i for i in range(n) if ids[i] != ids[i - 1]), None)
             if start is None:
@@ -3121,7 +3378,7 @@ class PushPullTool(Tool):
                     while ids[j] == ids[i] and len(pts) <= n:
                         j = (j + 1) % n
                         pts.append(QVector3D(loop[j].position))
-                    runs.append((pts, False))
+                    runs.append((pts, False, poly.get(ids[i], False)))
                 i = (i + 1) % n
         return runs
 
@@ -3133,7 +3390,7 @@ class PushPullTool(Tool):
         if not runs or self._normal is None:
             return
         shift = self._normal * self.extrusion
-        for pts, closed in runs:
+        for pts, closed, polygon in runs:
             moved = [mesh.vertex_at(p + shift) for p in pts]
             if any(v is None for v in moved):
                 continue
@@ -3146,27 +3403,73 @@ class PushPullTool(Tool):
             cid = Mesh.next_curve_id()
             for e in edges:
                 e.curve = cid
+                e.polygon = polygon
+
+    def _dissolve_landed_partition(self, mesh, guard) -> bool:
+        """A copy push came back as the model it started from: its cap fell
+        on a face already there. Remove that face when it is an inner
+        partition — the solid stays closed and sound without it — and say
+        whether it did (#955). Otherwise the mesh is left as it was."""
+        if self._normal is None or not self._cap_positions:
+            return False
+        shift = self._normal.normalized() * self.extrusion
+        keys = {_key(p + shift) for p in self._cap_positions}
+        landed = [f for f in mesh.faces
+                  if not f.hole_loops and len(f.loop) == len(keys)
+                  and {_key(v.position) for v in f.loop} == keys]
+        if len(landed) != 1:
+            return False
+        cracks = _boundary_cracks(mesh)
+        mesh.remove_face(landed[0])
+        if is_closed(mesh) and _boundary_cracks(mesh) <= cracks:
+            return True
+        mesh.restore_state(guard)
+        return False
+
+    def _polygon_keys(self, runs) -> set:
+        """Grid keys of the base's polygon runs and of where the push moves
+        them: a new edge with both ends among them is a polygon prism's
+        side, which stays hard (#1547). Empty for a circle or a plain face —
+        the usual case costs nothing."""
+        keys: set = set()
+        if not runs or self._normal is None:
+            return keys
+        shift = self._normal * self.extrusion
+        for pts, _closed, polygon in runs:
+            if not polygon:
+                continue
+            for p in pts:
+                keys.add(_key(p))
+                keys.add(_key(p + shift))
+        return keys
 
     @staticmethod
     def _mesh_fingerprint(mesh):
         """Cheap canonical state: counts + the sorted vertex grid keys. Enough
         to detect 'the push dissolved itself back to the original solid'."""
-        return (len(mesh.faces), len(mesh.edges),
-                tuple(sorted(_key(v.position) for v in mesh.vertices)))
+        from core import mesh_mirror
+        keys = mesh_mirror.sorted_keys(mesh)
+        if keys is None:
+            keys = tuple(sorted(_key(v.position) for v in mesh.vertices))
+        return (len(mesh.faces), len(mesh.edges), keys)
 
     # The dihedral above which a swept seam reads as a *curve* facet (a
     # cylinder's side) rather than a real corner. cos(31.8°): a 24-side circle
     # (15° steps) softens, a hexagon/octagon (≥45°) keeps its visible edges.
     _CURVE_FACET_COS = 0.85
 
-    def _soften_curve_facets(self, mesh, before_edges) -> None:
+    def _soften_curve_facets(self, mesh, before_edges, poly_keys=()) -> None:
         """Hide the *new* edges between two faces that meet at a shallow dihedral
         — the vertical facet seams of a swept curve — so a pushed circle reads as
         a smooth cylinder while its circle outline (and a polygon's flat sides,
         which meet at a real angle) stay visible. Topology-free: only the render
-        flag changes."""
+        flag changes. A polygon's sides (``poly_keys``, #1547) stay hard:
+        a 12-sided prism meets at 30°, under the threshold, and read as a
+        cylinder."""
         for e in mesh.edges:
             if e in before_edges or e.soft or len(e.faces) != 2:
+                continue
+            if poly_keys and _key(e.a) in poly_keys and _key(e.b) in poly_keys:
                 continue
             d = QVector3D.dotProduct(e.faces[0].normal().normalized(),
                                      e.faces[1].normal().normalized())
@@ -3200,6 +3503,7 @@ class PushPullTool(Tool):
         if (self._prism_cap and not self._keep_base
                 and not self._cap_passes_a_wall_vertex(scene, face, d)):
             normal = self._normal if self._normal is not None else face.normal()
+            drawn = self._drawn_divisions(scene.mesh, normal * d)
             translate_points(scene, {_key(p) for p in self._cap_positions},
                              normal * d)
             seed = list(self._cap_positions) + [p + normal * d
@@ -3214,11 +3518,13 @@ class PushPullTool(Tool):
             # on it: run the same fixpoint plane rebuild as the extrude path
             # over every face the translation touched.
             if not _mesh_is_flat(scene.mesh):
-                fresh = {f for f in scene.mesh.faces
+                fresh = {f for f in _faces_with_key(scene, scene.mesh.faces,
+                                                    seedkeys)
                          if any(_key(v) in seedkeys for v in f.vertices)}
                 self._rebuild_planes_fixpoint(scene.mesh, fresh, seedkeys,
                                               removing=d < 0,
-                                              keep_edges=cap_rim)
+                                              keep_edges=cap_rim,
+                                              drawn=drawn)
             else:
                 # A full collapse flattened the solid. The cap may have landed
                 # on a *subdivided* base (hole-bearing cycles never dedupe as
@@ -3267,7 +3573,7 @@ class PushPullTool(Tool):
         normal = face.normal()
         if QVector3D.dotProduct(normal, pre_normal) < 0:
             d = -d
-        allverts = [v.position for v in scene.mesh.vertices]
+        allverts = LoopPoints(v.position for v in scene.mesh.vertices)
         # Split the base loop at any existing vertex sitting on one of its edges
         # (a T-junction where the host wall ends and an earlier overhang's floor
         # begins) so each sub-edge is carried by one face and classifies right.
@@ -3280,7 +3586,7 @@ class PushPullTool(Tool):
         top_holes = [[v + normal * d for v in h] for h in base_holes]
         count = len(base)
         faces = scene.faces
-        memo: dict = {}
+        memo: dict = {"mesh": getattr(scene, "mesh", None)}
         kinds = [
             classify_push_edge(face, base[i], base[(i + 1) % count], faces,
                                memo)
@@ -3414,6 +3720,39 @@ class PushPullTool(Tool):
                                                          touched[0]))):
                 orient_outward(scene.mesh, only=touched)
 
+    def _drawn_divisions(self, mesh, shift) -> list:
+        """The lines the user drew on the walls the slide stretches: edges
+        that already part two faces of one plane, as position pairs where
+        the slide leaves them. Every face the slide touches is handed to the
+        plane rebuild, whose union would dissolve these as the push's own
+        seams; they are the user's and stay (#1213)."""
+        cap = {_key(p) for p in self._cap_positions}
+        touched = set()
+        from core import mesh_mirror
+        near = mesh_mirror.vertices_near_keys(mesh, cap)
+        for v in (mesh.vertices if near is None else near):
+            if _key(v.position) in cap:
+                for e in v.edges:
+                    touched.update(e.faces)
+        seen, out = set(), []
+        for f in touched:
+            for lp in (f.loop, *f.hole_loops):
+                for v in lp:
+                    for g in v.edges:
+                        if id(g) in seen or len(g.faces) < 2:
+                            continue
+                        seen.add(id(g))
+                        n0 = g.faces[0].normal()
+                        if not all(_faces_coplanar(n0, h.normal())
+                                   for h in g.faces[1:]):
+                            continue
+                        a, b = g.v0.position, g.v1.position
+                        out.append((QVector3D(a + shift if _key(a) in cap
+                                              else a),
+                                    QVector3D(b + shift if _key(b) in cap
+                                              else b)))
+        return out
+
     def _cap_passes_a_wall_vertex(self, scene, face, d: float) -> bool:
         """Whether shrinking the prism cap by ``d`` carries it past a vertex
         partway up one of its walls — the next room's corner sitting on the
@@ -3472,7 +3811,9 @@ class PushPullTool(Tool):
         # of positions and a generator per face were most of this scan.
         keys: dict = {}
         hit = []
-        for f in mesh.faces:
+        from core import mesh_mirror
+        near = mesh_mirror.faces_near_keys(mesh, seedkeys)
+        for f in (mesh.faces if near is None else near):
             for v in f.loop:
                 k = keys.get(id(v))
                 if k is None:
@@ -3486,7 +3827,7 @@ class PushPullTool(Tool):
     def _rebuild_planes_fixpoint(mesh, fresh: set, seedkeys: set,
                                  keep_mode: bool = False,
                                  removing: bool = True,
-                                 keep_edges=()) -> None:
+                                 keep_edges=(), drawn=()) -> None:
         """Deterministic root-fix (path C): recompute each touched plane's
         faces from its edges — the planar arrangement finds every region,
         winding-classification keeps the ones inside the solid and drops
@@ -3514,8 +3855,11 @@ class PushPullTool(Tool):
             for lp in (f.loop, *f.hole_loops):
                 cnt = len(lp)
                 for i in range(cnt):
-                    op_rims.append((QVector3D(lp[i].position),
-                                    QVector3D(lp[(i + 1) % cnt].position)))
+                    seg = (QVector3D(lp[i].position),
+                           QVector3D(lp[(i + 1) % cnt].position))
+                    # A line the user drew there is not the push's seam.
+                    if not any(_within_segment(seg, u) for u in drawn):
+                        op_rims.append(seg)
         # Per-face memos (normal, centroid, triangles) and the packed parity
         # set, shared across every plane and round: faces are never mutated in
         # place inside this loop (rebuilds remove + add), so identity-keyed

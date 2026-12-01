@@ -94,6 +94,25 @@ def test_hide_command_also_hides_faces_and_edges():
     assert edge.hidden
 
 
+def test_hiding_an_object_leaves_the_other_meshes_clean():
+    """An object's hidden flag is read per placement; flagging every mesh
+    for it sent each one through the viewport's fingerprint walk (hiding a
+    truck beside a dozen library models: ~0.4 s, 28-11). A hidden face is
+    baked into its group's chunk, so it still marks its own mesh."""
+    scene = Scene()
+    history = History(scene)
+    a, b = _group("a"), _group("b", x0=3.0)
+    scene.groups += [a, b]
+    for g in (a, b):
+        g.mesh._chunk_dirty = g.mesh._attrs_dirty = False
+    history.execute(HideCommand([a]))
+    history.undo()
+    assert not a.mesh._attrs_dirty and not b.mesh._attrs_dirty
+    # Edges, or anything not an object nor a face: every mesh, as before.
+    history.execute(HideCommand([a.mesh.edges[0]]))
+    assert a.mesh._attrs_dirty and b.mesh._attrs_dirty
+
+
 def test_a_hidden_face_round_trips_through_igz(tmp_path):
     scene = Scene()
     _box(scene.mesh)

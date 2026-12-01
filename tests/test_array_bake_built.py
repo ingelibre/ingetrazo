@@ -187,3 +187,32 @@ def test_copies_of_one_paint_on_many_sides(vp, monkeypatch, tmp_path):
     for paint in PAINTS:
         got = _both(vp, monkeypatch, m, paint)
         assert got["by_texture"] or got["ttex"]
+
+
+def test_a_new_paint_reuses_the_shades_and_a_softened_edge_does_not(
+        vp, monkeypatch):
+    """Painting a container re-shaded every corner of its curved faces in
+    Python (~3 s for a 43 000-face truck of the library, 28-11): the
+    shades are the geometry's and stay on the mesh; only the paint is
+    applied again. Softening an edge changes them, so they are made anew."""
+    from core.history import _dirty_group_chunks
+    m = M.Mesh()
+    _cylinder(m, n=24)
+    calls = []
+    real = array_bake._corner_shades
+    monkeypatch.setattr(array_bake, "_corner_shades",
+                        lambda *a: calls.append(1) or real(*a))
+    _both(vp, monkeypatch, m, None)
+    made = len(calls)
+    assert made > 0
+    # Also the first paint after the mesh came in dirty (a fresh placement).
+    for paint in PAINTS[1:]:
+        _both(vp, monkeypatch, m, paint)
+    # The object bake of _both never calls it; the array bakes reused.
+    assert len(calls) == made
+    hard = next(e for e in m.edges if e.soft)
+    hard.soft = False
+    m._chunk_dirty = m._attrs_dirty = True   # what SoftenEdgesCommand leaves
+    # (no serial bump: the soft edges themselves are in the key)
+    _both(vp, monkeypatch, m, PAINTS[1])
+    assert len(calls) > made

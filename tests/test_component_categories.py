@@ -394,3 +394,22 @@ def test_the_panel_lists_the_bundled_components_in_the_real_window():
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def test_the_default_folders_show_in_the_users_language_but_keep_their_key():
+    # Stored in English (the bundled components find their folder by that
+    # name), shown translated; a name the user wrote is shown as written.
+    from core import i18n
+    from core.component_categories import Taxonomy, display_name
+    old = i18n.current_language()
+    try:
+        i18n.set_language("es")
+        assert display_name("Furniture") == "Mobiliario"
+        assert display_name("Vehicles") == "Vehículos"
+        assert display_name("Mis muebles") == "Mis muebles"
+        tax = Taxonomy(":memory:")
+        assert tax.find(("Furniture", "Living room")) is not None
+        labels = [label for _id, label in tax.choices()]
+        assert "Mobiliario ▸ Salón" in labels
+    finally:
+        i18n.set_language(old)

@@ -420,6 +420,13 @@ class OverlayMixin:
             painter.setPen(mark)
             painter.setBrush(QColor.fromRgbF(r, g, b, 0.30))
             painter.drawPolygon(diamond)
+        elif snap.kind == "grid":
+            # A crossing of the drawing grid (#780): a plus, the shape of
+            # the two grid lines that meet there.
+            for pen in (halo, mark):
+                painter.setPen(pen)
+                painter.drawLine(QPointF(px - 7, py), QPointF(px + 7, py))
+                painter.drawLine(QPointF(px, py - 7), QPointF(px, py + 7))
         elif snap.kind == "on_face":
             painter.setPen(halo)
             painter.drawEllipse(QPointF(px, py), 5.5, 5.5)
@@ -472,7 +479,8 @@ class OverlayMixin:
         group = self.scene.edit_group
         if group is None:
             return None
-        if not group.mesh.vertices and not getattr(group, "children", None):
+        if (not group.mesh.vertices and not getattr(group, "children", None)
+                and not getattr(group, "images", None)):
             return None     # nothing to wrap
         # A CONTAINER's own mesh is usually empty — its geometry is in its
         # children — so testing that mesh alone left you inside a group with

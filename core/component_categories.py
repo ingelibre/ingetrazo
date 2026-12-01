@@ -64,6 +64,25 @@ DEFAULT_PATHS: dict = {
     "component:suv": ("Vehicles",),
 }
 
+#: The names a fresh install starts with, said in the language the program
+#: runs in. They are STORED in English — the bundled components find their
+#: folder by these names (DEFAULT_PATHS) — and only translated on screen;
+#: a category the user named or renamed is shown exactly as written.
+DEFAULT_NAMES = frozenset(
+    [name for name, _subs in DEFAULT_TREE]
+    + [sub for _name, subs in DEFAULT_TREE for sub, _x in subs]
+    + [UNCATEGORIZED])
+
+
+def display_name(name: str) -> str:
+    """``name`` as the tray shows it: a default category in the user's
+    language, anything else as the user wrote it."""
+    if name in DEFAULT_NAMES:
+        from core.i18n import tr
+        return tr(name)
+    return name
+
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS category_node (
     id        TEXT PRIMARY KEY,
@@ -265,7 +284,8 @@ class Taxonomy:
                 if n.id in skip:
                     continue
                 if self.depth(n.id) <= max_depth:
-                    out.append((n.id, " ▸ ".join(self.path(n.id))))
+                    out.append((n.id, " ▸ ".join(
+                        display_name(p) for p in self.path(n.id))))
                 walk(n.id)
         walk(None)
         return out
