@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Type de cote",
+ "Centered": "Centré",
  "Terrain from Scratch": "Terrain à partir de zéro",
  "Deform Terrain": "Déformer le terrain",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Monte ou descend le sol en un point, en douceur jusqu’à un rayon. Tapez d’abord le rayon.",

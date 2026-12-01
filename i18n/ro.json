@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Tip de cotă",
+ "Centered": "Centrat",
  "Add a terrain profile along a traced path (two clicks or drag)": "Adăugați un profil de teren de-a lungul unei căi urmărite (două clicuri sau drag)",
  "Guide point": "Punct de ghidare",
  "IngeTrazo could not read {name} with its built-in .skp reader.\n\nOpen it in the program it came from and export it as COLLADA (.dae) or OBJ, then import that file here.": "Cititorul .skp integrat în IngeTrazo nu a putut deschide {name}.\n\nDeschide fișierul în programul original și exportă-l în format COLLADA (.dae) sau OBJ. Apoi importă aici fișierul exportat.",

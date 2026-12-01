@@ -1,4 +1,6 @@
 {
+ "Dimension type": "نوع البُعد",
+ "Centered": "في الوسط",
  "Terrain from Scratch": "تضاريس من الصفر",
  "Deform Terrain": "تشويه التضاريس",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "يرفع الأرض أو يخفضها عند نقطة، بنعومة حتى نصف قطر. اكتب نصف القطر أولًا.",
