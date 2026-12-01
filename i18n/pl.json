@@ -4728,5 +4728,15 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Orbiting": "Obrót orbitalny",
+ "Panning": "Przesuwanie",
+ "Zooming": "Powiększanie",
+ "Whole view": "Cały widok",
+ "{name} (orbit locked)": "{name} (orbita zablokowana)",
+ "{name} (pan locked)": "{name} (przesuwanie zablokowane)",
+ "{name} (zoom locked)": "{name} (powiększanie zablokowane)",
+ "{name} (orbit and pan locked)": "{name} (orbita i przesuwanie zablokowane)",
+ "{name} (orbit and zoom locked)": "{name} (orbita i powiększanie zablokowane)",
+ "{name} (pan and zoom locked)": "{name} (przesuwanie i powiększanie zablokowane)"
 }

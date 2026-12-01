@@ -4719,5 +4719,15 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Orbiting": "Περιφορά",
+ "Panning": "Μετατόπιση",
+ "Zooming": "Μεγέθυνση",
+ "Whole view": "Όλη η προβολή",
+ "{name} (orbit locked)": "{name} (περιφορά κλειδωμένη)",
+ "{name} (pan locked)": "{name} (μετατόπιση κλειδωμένη)",
+ "{name} (zoom locked)": "{name} (μεγέθυνση κλειδωμένη)",
+ "{name} (orbit and pan locked)": "{name} (περιφορά και μετατόπιση κλειδωμένες)",
+ "{name} (orbit and zoom locked)": "{name} (περιφορά και μεγέθυνση κλειδωμένες)",
+ "{name} (pan and zoom locked)": "{name} (μετατόπιση και μεγέθυνση κλειδωμένες)"
 }

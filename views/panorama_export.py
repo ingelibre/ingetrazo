@@ -103,6 +103,7 @@ def render_faces(viewport, width: int):
     faces = []
     try:
         camera.locked = False
+        camera.lock_parts = frozenset()
         viewport._export_panorama = True
         if not had_watermarks:
             # Drawn on the screen's corners, they would come six times.

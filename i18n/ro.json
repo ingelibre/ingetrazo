@@ -4719,5 +4719,15 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Orbiting": "Rotire orbitală",
+ "Panning": "Translatare",
+ "Zooming": "Mărire",
+ "Whole view": "Toată vederea",
+ "{name} (orbit locked)": "{name} (orbitare blocată)",
+ "{name} (pan locked)": "{name} (translatare blocată)",
+ "{name} (zoom locked)": "{name} (mărire blocată)",
+ "{name} (orbit and pan locked)": "{name} (orbitare și translatare blocate)",
+ "{name} (orbit and zoom locked)": "{name} (orbitare și mărire blocate)",
+ "{name} (pan and zoom locked)": "{name} (translatare și mărire blocate)"
 }

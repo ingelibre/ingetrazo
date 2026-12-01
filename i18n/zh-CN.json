@@ -4720,5 +4720,15 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Orbiting": "环绕旋转",
+ "Panning": "视图平移",
+ "Zooming": "视图缩放",
+ "Whole view": "整个视图",
+ "{name} (orbit locked)": "{name}（环绕已锁定）",
+ "{name} (pan locked)": "{name}（平移已锁定）",
+ "{name} (zoom locked)": "{name}（缩放已锁定）",
+ "{name} (orbit and pan locked)": "{name}（环绕和平移已锁定）",
+ "{name} (orbit and zoom locked)": "{name}（环绕和缩放已锁定）",
+ "{name} (pan and zoom locked)": "{name}（平移和缩放已锁定）"
 }

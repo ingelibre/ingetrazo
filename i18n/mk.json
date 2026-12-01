@@ -4719,5 +4719,15 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Orbiting": "Кружење",
+ "Panning": "Преместување",
+ "Zooming": "Зум",
+ "Whole view": "Целиот приказ",
+ "{name} (orbit locked)": "{name} (кружењето заклучено)",
+ "{name} (pan locked)": "{name} (поместувањето заклучено)",
+ "{name} (zoom locked)": "{name} (зумирањето заклучено)",
+ "{name} (orbit and pan locked)": "{name} (кружење и поместување заклучени)",
+ "{name} (orbit and zoom locked)": "{name} (кружење и зумирање заклучени)",
+ "{name} (pan and zoom locked)": "{name} (поместување и зумирање заклучени)"
 }

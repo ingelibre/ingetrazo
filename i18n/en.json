@@ -84,5 +84,12 @@
  "Plants": "Plants",
  "Uncategorized": "Uncategorized",
  "Downloading the library…": "Downloading the library…",
- "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff"
+ "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff",
+ "Whole view": "Whole view",
+ "{name} (orbit locked)": "{name} (orbit locked)",
+ "{name} (pan locked)": "{name} (pan locked)",
+ "{name} (zoom locked)": "{name} (zoom locked)",
+ "{name} (orbit and pan locked)": "{name} (orbit and pan locked)",
+ "{name} (orbit and zoom locked)": "{name} (orbit and zoom locked)",
+ "{name} (pan and zoom locked)": "{name} (pan and zoom locked)"
 }

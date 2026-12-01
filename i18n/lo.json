@@ -4723,5 +4723,15 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Orbiting": "ໝຸນຮອບ",
+ "Panning": "ເລື່ອນ",
+ "Zooming": "ການຊູມ",
+ "Whole view": "ມຸມມອງທັງໝົດ",
+ "{name} (orbit locked)": "{name} (ລັອກການໝຸນຮອບ)",
+ "{name} (pan locked)": "{name} (ລັອກການເລື່ອນ)",
+ "{name} (zoom locked)": "{name} (ລັອກການຊູມ)",
+ "{name} (orbit and pan locked)": "{name} (ລັອກການໝຸນຮອບ ແລະ ການເລື່ອນ)",
+ "{name} (orbit and zoom locked)": "{name} (ລັອກການໝຸນຮອບ ແລະ ການຊູມ)",
+ "{name} (pan and zoom locked)": "{name} (ລັອກການເລື່ອນ ແລະ ການຊູມ)"
 }

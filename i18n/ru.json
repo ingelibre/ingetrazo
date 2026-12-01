@@ -4720,5 +4720,15 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Orbiting": "Вращение",
+ "Panning": "Сдвиг вида",
+ "Zooming": "Масштабирование вида",
+ "Whole view": "Весь вид",
+ "{name} (orbit locked)": "{name} (вращение заблокировано)",
+ "{name} (pan locked)": "{name} (панорамирование заблокировано)",
+ "{name} (zoom locked)": "{name} (масштаб заблокирован)",
+ "{name} (orbit and pan locked)": "{name} (вращение и панорамирование заблокированы)",
+ "{name} (orbit and zoom locked)": "{name} (вращение и масштаб заблокированы)",
+ "{name} (pan and zoom locked)": "{name} (панорамирование и масштаб заблокированы)"
 }

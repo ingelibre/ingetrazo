@@ -4723,5 +4723,15 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Orbiting": "Орбита",
+ "Panning": "Плъзгане на изгледа",
+ "Zooming": "Мащабиране",
+ "Whole view": "Целият изглед",
+ "{name} (orbit locked)": "{name} (орбитата заключена)",
+ "{name} (pan locked)": "{name} (панорамирането заключено)",
+ "{name} (zoom locked)": "{name} (мащабирането заключено)",
+ "{name} (orbit and pan locked)": "{name} (орбита и панорамиране заключени)",
+ "{name} (orbit and zoom locked)": "{name} (орбита и мащабиране заключени)",
+ "{name} (pan and zoom locked)": "{name} (панорамиране и мащабиране заключени)"
 }

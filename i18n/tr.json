@@ -4719,5 +4719,15 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Orbiting": "Yörünge",
+ "Panning": "Kaydırma",
+ "Zooming": "Yakınlaştırma",
+ "Whole view": "Tüm görünüm",
+ "{name} (orbit locked)": "{name} (yörünge kilitli)",
+ "{name} (pan locked)": "{name} (kaydırma kilitli)",
+ "{name} (zoom locked)": "{name} (yakınlaştırma kilitli)",
+ "{name} (orbit and pan locked)": "{name} (yörünge ve kaydırma kilitli)",
+ "{name} (orbit and zoom locked)": "{name} (yörünge ve yakınlaştırma kilitli)",
+ "{name} (pan and zoom locked)": "{name} (kaydırma ve yakınlaştırma kilitli)"
 }

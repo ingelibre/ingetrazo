@@ -4719,5 +4719,15 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Orbiting": "Окретање",
+ "Panning": "Померање",
+ "Zooming": "Зумирање",
+ "Whole view": "Цео приказ",
+ "{name} (orbit locked)": "{name} (окретање закључано)",
+ "{name} (pan locked)": "{name} (померање закључано)",
+ "{name} (zoom locked)": "{name} (зумирање закључано)",
+ "{name} (orbit and pan locked)": "{name} (окретање и померање закључани)",
+ "{name} (orbit and zoom locked)": "{name} (окретање и зумирање закључани)",
+ "{name} (pan and zoom locked)": "{name} (померање и зумирање закључани)"
 }

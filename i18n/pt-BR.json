@@ -4726,5 +4726,15 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Orbiting": "Órbita",
+ "Panning": "Deslocamento",
+ "Zooming": "Aproximação",
+ "Whole view": "Vista inteira",
+ "{name} (orbit locked)": "{name} (órbita bloqueada)",
+ "{name} (pan locked)": "{name} (deslocamento bloqueado)",
+ "{name} (zoom locked)": "{name} (zoom bloqueado)",
+ "{name} (orbit and pan locked)": "{name} (órbita e deslocamento bloqueados)",
+ "{name} (orbit and zoom locked)": "{name} (órbita e zoom bloqueados)",
+ "{name} (pan and zoom locked)": "{name} (deslocamento e zoom bloqueados)"
 }

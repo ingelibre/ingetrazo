@@ -4723,5 +4723,15 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Orbiting": "Putaran orbit",
+ "Panning": "Penggeseran",
+ "Zooming": "Perbesaran",
+ "Whole view": "Seluruh tampilan",
+ "{name} (orbit locked)": "{name} (orbit terkunci)",
+ "{name} (pan locked)": "{name} (geser terkunci)",
+ "{name} (zoom locked)": "{name} (zoom terkunci)",
+ "{name} (orbit and pan locked)": "{name} (orbit dan geser terkunci)",
+ "{name} (orbit and zoom locked)": "{name} (orbit dan zoom terkunci)",
+ "{name} (pan and zoom locked)": "{name} (geser dan zoom terkunci)"
 }

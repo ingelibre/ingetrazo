@@ -4723,5 +4723,15 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Orbiting": "การหมุนรอบ",
+ "Panning": "การเลื่อน",
+ "Zooming": "การย่อ-ขยาย",
+ "Whole view": "ทั้งมุมมอง",
+ "{name} (orbit locked)": "{name} (ล็อกการหมุน)",
+ "{name} (pan locked)": "{name} (ล็อกการเลื่อน)",
+ "{name} (zoom locked)": "{name} (ล็อกการย่อ-ขยาย)",
+ "{name} (orbit and pan locked)": "{name} (ล็อกการหมุนและการเลื่อน)",
+ "{name} (orbit and zoom locked)": "{name} (ล็อกการหมุนและการย่อ-ขยาย)",
+ "{name} (pan and zoom locked)": "{name} (ล็อกการเลื่อนและการย่อ-ขยาย)"
 }

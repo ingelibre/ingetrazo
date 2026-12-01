@@ -4719,5 +4719,15 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Orbiting": "Orbitatzea",
+ "Panning": "Mugimendua",
+ "Zooming": "Hurbilketa",
+ "Whole view": "Ikuspegi osoa",
+ "{name} (orbit locked)": "{name} (orbita blokeatuta)",
+ "{name} (pan locked)": "{name} (mugimendua blokeatuta)",
+ "{name} (zoom locked)": "{name} (zooma blokeatuta)",
+ "{name} (orbit and pan locked)": "{name} (orbita eta mugimendua blokeatuta)",
+ "{name} (orbit and zoom locked)": "{name} (orbita eta zooma blokeatuta)",
+ "{name} (pan and zoom locked)": "{name} (mugimendua eta zooma blokeatuta)"
 }

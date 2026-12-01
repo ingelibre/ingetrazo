@@ -262,6 +262,12 @@ class InteractionMixin:
         else:
             self._apply_tool_cursor()
 
+    def _orbit_locked(self) -> bool:
+        """Whether this view's orbit is locked (its label ▸ Lock ▸ Orbit,
+        #1772): the wheel drag pans it instead, as a plan is moved round."""
+        part_locked = getattr(self.camera, "part_locked", None)
+        return bool(part_locked("orbit")) if callable(part_locked) else False
+
     def _set_middle_drag_pan_mode(self, shift: bool) -> None:
         """Switch an active MMB drag between orbit and pan.
 
@@ -273,8 +279,10 @@ class InteractionMixin:
             return
         pan = bool(shift) != bool(getattr(self, "_middle_drag_pans", False))
         # A left button held during the drag pans whatever Shift says
-        # (PR #525); its release puts back the mode from before.
-        pan = pan or self._left_pan_restore is not None
+        # (PR #525); its release puts back the mode from before. A view
+        # whose orbit is locked (#1772) pans too: it cannot turn.
+        pan = (pan or self._left_pan_restore is not None
+               or self._orbit_locked())
         if self._pan_mode == pan:
             return
         self._pan_mode = pan
@@ -526,8 +534,9 @@ class InteractionMixin:
             self._last_pos = ev.position().toPoint()
             # Shift swaps the drag between orbit and pan; which one is the
             # bare drag is a preference (Preferences ▸ General).
-            self._pan_mode = (bool(ev.modifiers() & Qt.ShiftModifier)
-                              != self._middle_drag_pans)
+            self._pan_mode = ((bool(ev.modifiers() & Qt.ShiftModifier)
+                               != self._middle_drag_pans)
+                              or self._orbit_locked())
             self._middle_drag_active = True
             self._orbit_pivot = self._orbit_pivot_at(
                 ev.position().x(), ev.position().y())

@@ -4723,5 +4723,15 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Orbiting": "環繞旋轉",
+ "Panning": "視圖平移",
+ "Zooming": "視圖縮放",
+ "Whole view": "整個視圖",
+ "{name} (orbit locked)": "{name}（環繞已鎖定）",
+ "{name} (pan locked)": "{name}（平移已鎖定）",
+ "{name} (zoom locked)": "{name}（縮放已鎖定）",
+ "{name} (orbit and pan locked)": "{name}（環繞和平移已鎖定）",
+ "{name} (orbit and zoom locked)": "{name}（環繞和縮放已鎖定）",
+ "{name} (pan and zoom locked)": "{name}（平移和縮放已鎖定）"
 }

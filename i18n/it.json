@@ -4720,5 +4720,15 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "Orbiting": "Rotazione orbitale",
+ "Panning": "Spostamento",
+ "Zooming": "Ingrandimento",
+ "Whole view": "Tutta la vista",
+ "{name} (orbit locked)": "{name} (orbita bloccata)",
+ "{name} (pan locked)": "{name} (panoramica bloccata)",
+ "{name} (zoom locked)": "{name} (zoom bloccato)",
+ "{name} (orbit and pan locked)": "{name} (orbita e panoramica bloccate)",
+ "{name} (orbit and zoom locked)": "{name} (orbita e zoom bloccati)",
+ "{name} (pan and zoom locked)": "{name} (panoramica e zoom bloccati)"
 }
