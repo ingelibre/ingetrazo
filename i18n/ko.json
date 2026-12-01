@@ -4720,5 +4720,7 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Always Face Camera": "항상 카메라를 향함",
+ "Always Face Camera (has groups inside)": "항상 카메라를 향함 (내부에 그룹 있음)"
 }

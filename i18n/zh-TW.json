@@ -4723,5 +4723,7 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Always Face Camera": "永遠面向相機",
+ "Always Face Camera (has groups inside)": "永遠面向相機（內含群組）"
 }

@@ -1777,6 +1777,7 @@ class InstancingMixin:
                 self._gl.glDrawArrays(GL_LINES, _vs, _vc)
             self._edges_vao.release()
         self._draw_instanced_edges()
+        self._draw_turning_edges()
         self._gl.glDepthFunc(GL_LEQUAL)
         self._gl.glDepthMask(GL_TRUE)
         self._program.setUniformValue(self._loc_stipple, 0)

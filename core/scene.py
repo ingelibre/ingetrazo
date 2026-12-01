@@ -687,14 +687,28 @@ class Scene:
             open_instance_images(self._edit_share)
         if not self._edit_stack:
             self._loose_mesh = anterior
+        # A component that always faces the camera (#1648) stands still while
+        # it is open: its geometry is edited where it really stands, with its
+        # edges, not turned toward the eye away from the edit box and axes.
+        # It turns again on leaving; nothing is saved meanwhile (saving and
+        # exporting close every edit first — see end_group_edit).
+        turning = getattr(group, "billboard", False) == "mesh"
+        if turning:
+            group.billboard = False
         self._edit_stack.append(
             {"group": group, "mesh": anterior, "share": self._edit_share,
-             "frame": frame, "definition": definition})
+             "frame": frame, "definition": definition, "turning": turning})
         self.mesh = group.mesh
         self.edit_group = group
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+
+    def stands_open(self, group) -> bool:
+        """True when ``group`` always faces the camera (#1648) but stands
+        still now because it is open for editing: what a save must write."""
+        return any(lvl["group"] is group and lvl.get("turning")
+                   for lvl in self._edit_stack)
 
     def _refresh_dimension_holds(self) -> None:
         """Read every dimension's endpoints once, either side of an edit
@@ -760,6 +774,8 @@ class Scene:
             return
         self._refresh_dimension_holds()
         nivel = self._edit_stack.pop()
+        if nivel.get("turning"):
+            nivel["group"].billboard = "mesh"
         share = nivel["share"]
         nivel["share"] = None
         self._edit_share = None

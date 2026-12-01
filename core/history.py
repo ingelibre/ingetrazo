@@ -6126,6 +6126,58 @@ class LockCommand(Command):
         scene.version += 1
 
 
+def face_camera_targets(scene, selection) -> tuple[list, bool]:
+    """``(components, possible)`` for «Always Face Camera» (#1648): the
+    selected components with every copy of each (the turn belongs to the
+    component, as its definition does), and whether the option can be
+    given to them. It cannot to a component holding groups of its own: the
+    face-me pass turns the component's own geometry only, and the groups
+    inside would stay still. Image cutouts (a person picture) are left out:
+    they face the camera already, and always."""
+    from core.group import Group
+    from core.openings import siblings
+    out: list = []
+    seen: set = set()
+    for e in selection:
+        if (not isinstance(e, Group) or not e.is_component()
+                or getattr(e, "billboard", False) is True):
+            continue
+        for g in siblings(scene, e):
+            if id(g) not in seen:
+                seen.add(id(g))
+                out.append(g)
+    # Turning it OFF is always possible (an imported face-me may hold groups).
+    possible = bool(out) and (
+        all(getattr(g, "billboard", False) == "mesh" for g in out)
+        or all(not g.children and g.mesh is not None and g.mesh.faces
+               for g in out))
+    return out, possible
+
+
+class FaceCameraCommand(Command):
+    """Turn «Always Face Camera» on or off for components (#1648). On, the
+    component is a mesh face-me: the viewport turns its geometry about the
+    vertical axis through its feet toward the camera every frame, the way
+    an imported face-me figure turns. Previous flags are kept, so a mixed
+    set undoes exactly."""
+
+    def __init__(self, groups, on: bool = True) -> None:
+        self._groups = list(groups)
+        self._on = bool(on)
+        self._prev: list = []
+
+    def do(self, scene) -> None:
+        self._prev = [getattr(g, "billboard", False) for g in self._groups]
+        for g in self._groups:
+            g.billboard = "mesh" if self._on else False
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, prev in zip(self._groups, self._prev):
+            g.billboard = prev
+        scene.version += 1
+
+
 class MakeComponentOfCommand(Command):
     """Make Component over a selection that holds groups (or groups and
     loose geometry): ONE component containing them, each still a group
