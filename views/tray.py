@@ -6272,7 +6272,11 @@ class EntityInfoPanel(QWidget):
         # words grows the panel while it is selected, then it comes back to
         # the tallest set of ROWS seen at this width.
         label = self._label
-        extra = max(0, label.heightForWidth(label.width())
+        # Measure the label at the width used by heightForWidth above.
+        # Its current geometry may still belong to the previous selection.
+        margins = layout.contentsMargins()
+        label_width = max(1, self.width() - margins.left() - margins.right())
+        extra = max(0, label.heightForWidth(label_width)
                     - label.minimumHeight())
         rows = need - extra
         width, tallest = self._steady

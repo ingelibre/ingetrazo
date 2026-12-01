@@ -101,7 +101,12 @@ def test_remove_selected(win):
     vp = win.viewport
     panel.add_variable()
     panel.add_variable()
-    panel.table.selectRow(0)
+    from PySide6.QtCore import QItemSelectionModel
+
+    # Adding a variable opens its editor. Set the intended selection
+    # directly, independent of whether Qt has finished entering edit mode.
+    select = QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows
+    panel.table.selectionModel().select(panel.table.model().index(0, COL_NAME), select)
     panel.remove_selected()
     assert list(vp.scene.variables) == ["variable2"]
 

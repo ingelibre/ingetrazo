@@ -1641,8 +1641,15 @@ def test_on_windows_the_manager_appears_only_once_painted(
         dialog.show()
         dialog.repaint()
         loop = QEventLoop()
-        QTimer.singleShot(50, loop.quit)
+        timer = QTimer()
+        timer.timeout.connect(
+            lambda: loop.quit() if not dialog._waiting_first_paint
+            and dialog.windowOpacity() == 1.0 else None)
+        timer.start(10)
+        QTimer.singleShot(5000, loop.quit)
         loop.exec()
+        timer.stop()
+        assert not dialog._waiting_first_paint
         assert dialog.windowOpacity() == 1.0
     finally:
         dialog.close()
