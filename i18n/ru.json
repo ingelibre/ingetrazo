@@ -4720,5 +4720,13 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+  "Show selection": "Показать выбранное",
+  "Hide selection": "Скрыть выбранное",
+  "Unlock selected objects": "Разблокировать выбранные объекты",
+  "Lock selected objects": "Заблокировать выбранные объекты",
+  "Cast shadows": "Отбрасывать тени",
+  "Don't cast shadows": "Не отбрасывать тени",
+  "Receive shadows": "Принимать тени",
+  "Don't receive shadows": "Не принимать тени"
 }

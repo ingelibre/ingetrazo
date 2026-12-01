@@ -4723,5 +4723,13 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+  "Show selection": "แสดงรายการที่เลือก",
+  "Hide selection": "ซ่อนรายการที่เลือก",
+  "Unlock selected objects": "ปลดล็อกวัตถุที่เลือก",
+  "Lock selected objects": "ล็อกวัตถุที่เลือก",
+  "Cast shadows": "ทอดเงา",
+  "Don't cast shadows": "ไม่ทอดเงา",
+  "Receive shadows": "รับเงา",
+  "Don't receive shadows": "ไม่รับเงา"
 }

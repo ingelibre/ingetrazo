@@ -4722,5 +4722,13 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+  "Show selection": "Mostra la selecció",
+  "Hide selection": "Amaga la selecció",
+  "Unlock selected objects": "Desbloqueja els objectes seleccionats",
+  "Lock selected objects": "Bloqueja els objectes seleccionats",
+  "Cast shadows": "Projecta ombres",
+  "Don't cast shadows": "No projectis ombres",
+  "Receive shadows": "Rep ombres",
+  "Don't receive shadows": "No rebis ombres"
 }

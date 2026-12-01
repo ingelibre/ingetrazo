@@ -4719,5 +4719,13 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+  "Show selection": "Seçimi göster",
+  "Hide selection": "Seçimi gizle",
+  "Unlock selected objects": "Seçilen nesnelerin kilidini aç",
+  "Lock selected objects": "Seçilen nesneleri kilitle",
+  "Cast shadows": "Gölge oluştur",
+  "Don't cast shadows": "Gölge oluşturma",
+  "Receive shadows": "Gölge al",
+  "Don't receive shadows": "Gölge alma"
 }

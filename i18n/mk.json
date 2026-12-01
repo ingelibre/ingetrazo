@@ -4719,5 +4719,13 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+  "Show selection": "Прикажи го изборот",
+  "Hide selection": "Сокриј го изборот",
+  "Unlock selected objects": "Отклучи ги избраните објекти",
+  "Lock selected objects": "Заклучи ги избраните објекти",
+  "Cast shadows": "Фрлај сенки",
+  "Don't cast shadows": "Не фрлај сенки",
+  "Receive shadows": "Примај сенки",
+  "Don't receive shadows": "Не примај сенки"
 }

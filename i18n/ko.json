@@ -4720,5 +4720,13 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+  "Show selection": "선택 항목 표시",
+  "Hide selection": "선택 항목 숨기기",
+  "Unlock selected objects": "선택한 객체 잠금 해제",
+  "Lock selected objects": "선택한 객체 잠그기",
+  "Cast shadows": "그림자 드리우기",
+  "Don't cast shadows": "그림자 드리우지 않기",
+  "Receive shadows": "그림자 받기",
+  "Don't receive shadows": "그림자 받지 않기"
 }

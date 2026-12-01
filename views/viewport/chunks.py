@@ -1040,8 +1040,10 @@ class ChunkCacheMixin:
             start += count
         self._upload_vbo(self._faces_vbo, "faces", all_face_parts, empty=48)
         face_flags.append((start - opaque_and_translucent_end, 0))
-        self._upload_shadow_flags(self._faces_vao, self._face_shadow_flags,
-                                  face_flags)
+        # The auxiliary buffer exists once OpenGL setup has completed.
+        shadow_flags = getattr(self, "_face_shadow_flags", None)
+        if shadow_flags is not None:
+            self._upload_shadow_flags(self._faces_vao, shadow_flags, face_flags)
 
         # Default-back tint buffer: loose head, group chunks, bucketed
         # subject tail — the same shape as the faces buffer, so the fade
@@ -1128,8 +1130,9 @@ class ChunkCacheMixin:
                 run, start, 5, a, path=key[0], shade=key[1], side="back"))
             start += count
         tex_flags.append((start - opaque_and_translucent_end, 0))
-        self._upload_shadow_flags(self._tex_faces_vao, self._tex_shadow_flags,
-                                  tex_flags)
+        tex_shadow_flags = getattr(self, "_tex_shadow_flags", None)
+        if tex_shadow_flags is not None:
+            self._upload_shadow_flags(self._tex_faces_vao, tex_shadow_flags, tex_flags)
         self._tex_faces_count = self._upload_vbo(
             self._tex_faces_vbo, "tex", tex_parts, empty=40) // 20
 

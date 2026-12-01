@@ -4723,5 +4723,13 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+  "Show selection": "顯示選取項目",
+  "Hide selection": "隱藏選取項目",
+  "Unlock selected objects": "解除鎖定選取的物件",
+  "Lock selected objects": "鎖定選取的物件",
+  "Cast shadows": "投射陰影",
+  "Don't cast shadows": "不投射陰影",
+  "Receive shadows": "接收陰影",
+  "Don't receive shadows": "不接收陰影"
 }

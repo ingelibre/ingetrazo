@@ -4723,5 +4723,13 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+  "Show selection": "Показване на избраното",
+  "Hide selection": "Скриване на избраното",
+  "Unlock selected objects": "Отключване на избраните обекти",
+  "Lock selected objects": "Заключване на избраните обекти",
+  "Cast shadows": "Хвърляне на сенки",
+  "Don't cast shadows": "Без хвърляне на сенки",
+  "Receive shadows": "Приемане на сенки",
+  "Don't receive shadows": "Без приемане на сенки"
 }

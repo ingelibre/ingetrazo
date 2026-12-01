@@ -4719,5 +4719,13 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+  "Show selection": "Εμφάνιση επιλογής",
+  "Hide selection": "Απόκρυψη επιλογής",
+  "Unlock selected objects": "Ξεκλείδωμα επιλεγμένων αντικειμένων",
+  "Lock selected objects": "Κλείδωμα επιλεγμένων αντικειμένων",
+  "Cast shadows": "Ρίψη σκιών",
+  "Don't cast shadows": "Χωρίς ρίψη σκιών",
+  "Receive shadows": "Λήψη σκιών",
+  "Don't receive shadows": "Χωρίς λήψη σκιών"
 }

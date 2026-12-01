@@ -4728,5 +4728,13 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+  "Show selection": "Pokaż zaznaczenie",
+  "Hide selection": "Ukryj zaznaczenie",
+  "Unlock selected objects": "Odblokuj zaznaczone obiekty",
+  "Lock selected objects": "Zablokuj zaznaczone obiekty",
+  "Cast shadows": "Rzucaj cienie",
+  "Don't cast shadows": "Nie rzucaj cieni",
+  "Receive shadows": "Przyjmuj cienie",
+  "Don't receive shadows": "Nie przyjmuj cieni"
 }
