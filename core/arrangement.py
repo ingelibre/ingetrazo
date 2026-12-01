@@ -30,6 +30,8 @@ from typing import Optional
 
 from PySide6.QtGui import QVector3D
 
+from core import topo_native
+
 # Position quantisation (~0.1 mm at metre scale) — coincident points within this
 # collapse to one vertex, matching the rest of the engine's welding tolerance.
 _TOL = 1e-4
@@ -178,7 +180,36 @@ def _box_neighbours(segments_2d) -> list:
 def _build_graph(segments_2d):
     """Split all segments at intersections and return ``(coords, adjacency)``:
     ``coords`` maps a vertex key to its (x, y); ``adjacency`` maps a key to the
-    set of neighbour keys (undirected, deduplicated, no self-loops)."""
+    set of neighbour keys (undirected, deduplicated, no self-loops).
+
+    The Rust engine does the arithmetic (``arrange.rs``) and hands back the
+    vertices in the order ``vert()`` met them and the edges in the order they
+    were added; the dicts and sets are filled here from that, so they hold
+    the same keys in the same order as :func:`_build_graph_py`'s."""
+    plan = None
+    if topo_native.kernel("arrange", "arrange_split") is not None:
+        import numpy as np
+        try:
+            flat = np.array(segments_2d, dtype=np.float64).reshape(-1, 4)
+        except (TypeError, ValueError):     # not plain pairs of pairs
+            flat = None
+        if flat is not None and len(flat):
+            plan = topo_native.call("arrange", "arrange_split", flat)
+    if plan is None:
+        return _build_graph_py(segments_2d)
+    keys, pts, edges = plan
+    coords = dict(zip(keys, pts))
+    adj = {k: set() for k in keys}
+    for ia, ib in edges:
+        ka, kb = keys[ia], keys[ib]
+        adj[ka].add(kb)
+        adj[kb].add(ka)
+    return coords, adj
+
+
+def _build_graph_py(segments_2d):
+    """:func:`_build_graph`, all of it in Python (the twin the Rust kernel
+    must match bit for bit, and what runs when it abstains)."""
     n = len(segments_2d)
     split_pts = [list(seg) for seg in segments_2d]  # seed with endpoints
     for i, near in enumerate(_box_neighbours(segments_2d)):
@@ -289,9 +320,38 @@ def _arrange(segments_3d, origin, normal):
     coords, full_adj = _build_graph(segs)
     adj = {k: set(ns) for k, ns in full_adj.items()}  # copy; prune the copy
     _prune_dangling(adj)
-    loops = _trace_faces(coords, adj)
-    faces_xy = _classify(loops, coords)
+    faces_xy = _trace_classify(coords, adj)
     return coords, full_adj, faces_xy, to3d
+
+
+def _trace_classify(coords, adj) -> list:
+    """The faces of the pruned graph ``adj``: ``[(outer, [holes])]`` in plane
+    coordinates. The Rust engine traces and nests them (``arrange.rs``) from
+    the half-edges in the order the sets here iterate, which is what decides
+    where each loop starts and the order of equal-sized faces."""
+    plan = None
+    if adj and topo_native.kernel("arrange", "arrange_trace") is not None:
+        import numpy as np
+        index = {k: i for i, k in enumerate(adj)}
+        try:
+            xy = np.array([coords[k] for k in adj],
+                          dtype=np.float64).reshape(-1, 2)
+            deg = np.fromiter(map(len, adj.values()), dtype=np.int64,
+                              count=len(adj))
+            he_v = np.fromiter((index[m] for ns in adj.values() for m in ns),
+                               dtype=np.int64, count=int(deg.sum()))
+        except (KeyError, TypeError, ValueError):   # Python's to report
+            xy = None
+        if xy is not None:
+            plan = topo_native.call("arrange", "arrange_trace", xy, deg, he_v)
+    if plan is None:
+        return _trace_classify_py(coords, adj)
+    return plan
+
+
+def _trace_classify_py(coords, adj) -> list:
+    """:func:`_trace_classify`, all of it in Python (the Rust kernel's twin)."""
+    return _classify(_trace_faces(coords, adj), coords)
 
 
 def _classify(loops, coords) -> list:

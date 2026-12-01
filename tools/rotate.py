@@ -262,8 +262,21 @@ class RotateTool(ProtractorBase):
             self._axis_drag_armed = True   # a DRAG from here sets the axis
             return
         if self.ref_point is None:
-            if (ctx.world - self.start_point).length() < 1e-6:
+            arm = ctx.world - self.start_point
+            if arm.length() < 1e-6:
                 return
+            axis = QVector3D(self._axis())
+            if axis.length() > 1e-9:
+                axis.normalize()
+                flat = arm - axis * QVector3D.dotProduct(arm, axis)
+                if flat.length() < 1e-6 * max(1.0, arm.length()):
+                    # A reference along the axis gives no angle to turn
+                    # through: every later click was silently ignored
+                    # (#1725).
+                    viewport.flash_status(tr(
+                        "That point lies on the rotation axis: pick one "
+                        "off it, or change the axis with the arrow keys"))
+                    return
             self.ref_point = ctx.world
             return
         self._note_snap(ctx)
@@ -362,7 +375,15 @@ class RotateTool(ProtractorBase):
         else:
             degs = [deg * float(k) for k in range(1, count + 1)]
         viewport.history.undo()
-        cmd = last["build"](degs)
+        cmd = None
+        if last.get("live"):
+            # Groups only: the fan stays live — one container that
+            # remembers the count and the angle, editable in Entity Info.
+            from core.array import make_array, rotate_recipe
+            cmd = make_array(viewport, last["live"], rotate_recipe(
+                last["center"], last["axis"], deg, count, mode))
+        if cmd is None:
+            cmd = last["build"](degs)
         if cmd is None:
             self._last = None
             return False
@@ -662,7 +683,8 @@ class RotateTool(ProtractorBase):
                         cmds.append(AddEdgeCommand(
                             m.map(e.a), m.map(e.b),
                             soft=getattr(e, "soft", False) or None,
-                            curve=id_map.get(key)))
+                            curve=id_map.get(key),
+                            polygon=getattr(e, "polygon", False) or None))
                 if face_batches:
                     cmds.append(_MergeCopiedFaces(face_batches))
             else:
@@ -704,7 +726,16 @@ class RotateTool(ProtractorBase):
                 # and after a COPY «3x» / «/3» fan it into a polar array.
                 self._last = {"cmd": cmd, "build": build, "deg": float(deg),
                               "copy": copy,
-                              "sign": -1.0 if deg < 0 else 1.0}
+                              "sign": -1.0 if deg < 0 else 1.0,
+                              # Groups and nothing else: «3x» makes a
+                              # live polar array of them (core/array.py).
+                              "live": (list(self._groups)
+                                       if copy and not (self._sel_faces
+                                                        or self._sel_edges
+                                                        or self._moved_guides)
+                                       else None),
+                              "center": QVector3D(self.start_point),
+                              "axis": QVector3D(self._axis())}
         self._reset()
         apply = getattr(viewport, "_apply_tool_cursor", None)
         if apply is not None:

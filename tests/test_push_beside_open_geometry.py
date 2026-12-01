@@ -88,6 +88,8 @@ def test_a_misread_flip_through_an_open_mesh_is_taken_back(monkeypatch):
         return "inward" if f is victim else real(f, *a, **k)
 
     monkeypatch.setattr(orient, "_face_side_state", misread)
+    # The misreading is slipped into the Python loop: the pass runs on it.
+    monkeypatch.setenv("INGETRAZO_TOPO", "-orient")
     assert orient.orient_outward(scene.mesh, only=[victim]) == []
     assert victim.loop == loop
     assert victim.attrs == {"color": [200, 10, 10, 255]}

@@ -55,6 +55,28 @@ _AXIS_RGBA = {"x": (*COLOR_AXIS_X, 1.0), "y": (*COLOR_AXIS_Y, 1.0),
 _OFF_AXIS_RGBA = (0.24, 0.27, 0.32, 1.0)
 
 
+
+def _world_normal(viewport, screen, group, normal: QVector3D) -> QVector3D:
+    """A face of a closed group or component keeps its normal in the
+    group's own coordinates: the protractor wants it in the world's (#1725:
+    on a turned or tilted group the disc lay on the wrong plane, and a
+    reference point picked along the axis made the turn impossible). The
+    picked placement carries the composed matrix of nested placements; a
+    viewport without it falls back to the group's own."""
+    xform = None
+    face_any = getattr(viewport, "_face_any", None)
+    if face_any is not None:
+        try:
+            place = face_any(screen.x(), screen.y(), "sel")[2]
+        except Exception:                # noqa: BLE001 — a stand-in viewport
+            place = None
+        xform = getattr(place, "xform", None)
+    if xform is None:
+        xform = getattr(group, "xform", None)
+    if xform is None:
+        return normal
+    return xform.mapVector(normal)
+
 class ProtractorBase(Tool):
     """Shared protractor state + behaviour (see module docstring)."""
 
@@ -242,13 +264,19 @@ class ProtractorBase(Tool):
             return
         pick = getattr(ctx.viewport, "pick_face_any", None)
         face = None
+        normal = None
         if pick is not None:
             # Only its normal is read: a big lazy mesh stays unbuilt (#1092).
             from views.array_bake import reading_only
             with reading_only():
-                face, _group = pick(ctx.screen.x(), ctx.screen.y())
-        if face is not None:
-            self.work_plane = (QVector3D(ctx.world), face.normal().normalized())
+                face, group = pick(ctx.screen.x(), ctx.screen.y())
+                if face is not None:
+                    normal = face.normal()
+                    if group is not None:
+                        normal = _world_normal(ctx.viewport, ctx.screen,
+                                               group, normal)
+        if face is not None and normal.length() > 1e-9:
+            self.work_plane = (QVector3D(ctx.world), normal.normalized())
         else:
             self.work_plane = None         # ground: measure in plan
 

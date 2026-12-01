@@ -65,6 +65,29 @@ def test_export_ifc_cancel_does_not_export(monkeypatch):
         win.close()
 
 
+def test_one_exported_ifc_element_is_said_in_the_singular(tmp_path, monkeypatch):
+    """«1 IFC elements exported»: one element has its own sentence."""
+    import core.bim
+    from formats import ifc as ifc_format
+    from views.filedialogs import file_dialogs
+    from views.main_window import MainWindow
+
+    win = MainWindow()
+    try:
+        out = str(tmp_path / "model.ifc")
+        monkeypatch.setattr(core.bim, "collect_objects", lambda scene: [object()])
+        monkeypatch.setattr(file_dialogs, "getSaveFileName", lambda *a, **k: (out, ""))
+        made = [1, 3]
+        monkeypatch.setattr(ifc_format, "save_ifc", lambda *a, **k: made.pop(0))
+        win._on_export_ifc()
+        assert win.statusBar().currentMessage() == f"1 IFC element exported to {out}"
+        win._on_export_ifc()
+        assert win.statusBar().currentMessage() == f"3 IFC elements exported to {out}"
+    finally:
+        win._confirm_discard = lambda *a, **k: True
+        win.close()
+
+
 def test_export_shows_status_bar_message(tmp_path, monkeypatch):
     from views.filedialogs import file_dialogs
     from views.main_window import MainWindow

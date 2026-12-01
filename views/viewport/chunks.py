@@ -17,6 +17,7 @@ from views.viewport._support import (_PERF, _plog, _chunk_uid, _pv_hole,
                                      _SPAN_VECTOR_MIN, _array_bake,
                                      _proto_wrapper, _fp_winding, _flags_read,
                                      _layer_look_sig, _front_tint, _paint_of,
+                                     _paint_style,
                                      _cache_ver, _content_ver, _placed_maps,
                                      _box_edges, _face_geometry, _curved_faces,
                                      _smooth_vcol)
@@ -402,7 +403,7 @@ class ChunkCacheMixin:
                                  or self._view_style()))
         selected_color = tuple(getattr(self._view_style(), "modeling_colors",
                                        {}).get("selected", ()))
-        layer_look = _layer_look_sig(self.scene)
+        layer_look = _layer_look_sig(self.scene, _paint_style(self))
         if _cache_ver(self) == self._edges_version \
                 and tint == getattr(self, "_edges_front_tint", None) \
                 and selected_color == getattr(self, "_selection_style_color", ()) \

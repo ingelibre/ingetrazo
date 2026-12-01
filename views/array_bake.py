@@ -121,6 +121,7 @@ def light_face(mesh, f) -> LightFace:
         ed.soft = bool(plan.soft[e])
         ed.hidden = bool(plan.hidden[e])
         ed.curve = plan.curve[e]
+        ed.polygon = bool(plan.polygon[e]) if plan.polygon is not None else False
         ed.layer = plan.layer[e]
         va.edges.add(ed)
         vb.edges.add(ed)
@@ -787,31 +788,113 @@ def _round_curved(vp, mesh, faces, plain, ent, fk, f_rgb, tfa, tpa, col_a):
     """The colour rows of the faces on a curved surface (a soft edge joins
     them to another face) shaded corner by corner, as the object bake does
     (``views.viewport._smooth_vcol``, #131): written into ``col_a`` in
-    place, so every bucket the rows go to takes them."""
-    from formats.meshexport import SmoothNormals
-    from views.viewport import _curved_faces, _smooth_vcol
-    curved = _curved_faces(mesh)
-    if not curved:
+    place, so every bucket the rows go to takes them.
+
+    A corner's colour is the face's flat colour or its paint times a shade
+    the geometry alone decides. The shades are worked out once per mesh
+    content (:func:`_curved_shades`) and only the paint is applied here:
+    painting a 43 000-face truck re-shaded every corner of its curved
+    bodywork in Python, ~3 s for each new paint (28-11)."""
+    shades = _curved_shades(vp, mesh, faces, tfa, tpa)
+    if shades is None:
         return
+    rows, flat, shade, face_of = shades
+    sel = plain[face_of]
+    if not sel.any():
+        return
+    rows, flat, shade, face_of = rows[sel], flat[sel], shade[sel], face_of[sel]
+    bases = np.array([e["base"][:3] for e in ent], dtype=np.float64)
+    base = bases[fk[face_of]][:, None, :]
+    rgb = np.where(flat[:, :, None], f_rgb[face_of][:, None, :],
+                   np.minimum(1.0, base * shade[:, :, None]))
+    col_a[rows, :, 3:6] = rgb.astype(np.float32)
+
+
+def _curved_shades(vp, mesh, faces, tfa, tpa):
+    """``(rows, flat, shade, face_of)`` of ``mesh``'s curved faces: for
+    each of their triangles (a row of the corner stream), whether each
+    corner keeps the flat colour and the shade it takes otherwise, and the
+    face it belongs to — or ``None`` when no face is curved. Kept on the
+    mesh while its serial, counts, sampled vertices and soft edges say
+    nothing changed."""
+    from formats.meshexport import SmoothNormals
+    from views.viewport import _curved_faces
+    verts = mesh.vertices
+    n = len(verts)
+    light = vp._LIGHT
+    # Softening is the one change to what shades a corner that bumps no
+    # serial: the soft edges are in the key, by index.
+    soft = 0
+    for i, e in enumerate(mesh.edges):
+        if getattr(e, "soft", False):
+            soft ^= ((i + 1) * 2654435761) & 0xFFFFFFFF
+    key = (getattr(mesh, "_mut_serial", None), n, len(mesh.edges),
+           len(mesh.faces), soft, getattr(mesh, "_winding_rev", 0),
+           len(faces), len(tfa), (light.x(), light.y(), light.z()),
+           tuple(verts[i].position.toTuple()
+                 for i in sorted({0, n // 3, 2 * n // 3, n - 1}) if n))
+    keep = key[0] is not None
+    memo = getattr(mesh, "_curved_shades", None)
+    if keep and memo is not None and memo[0] == key:
+        return memo[1]
+    out = None
+    curved = _curved_faces(mesh)
     index = {id(f): i for i, f in enumerate(faces)}
     ix = sorted(index[id(f)] for f in curved if id(f) in index)
-    ix = [i for i in ix if plain[i]]
-    if not ix:
-        return
-    order = np.argsort(tfa, kind="stable")
-    starts = np.searchsorted(tfa[order], np.asarray(ix), side="left")
-    ends = np.searchsorted(tfa[order], np.asarray(ix), side="right")
-    smoother = SmoothNormals()
-    for i, a, b in zip(ix, starts.tolist(), ends.tolist()):
-        rows = order[a:b]
-        if not len(rows):
-            continue
-        tris = [tuple(tuple(c) for c in tri)
-                for tri in tpa[rows].astype(np.float64).tolist()]
-        base = ent[int(fk[i])]["base"]
-        rgb = tuple(f_rgb[i].tolist())
-        out = _smooth_vcol(faces[i], base, rgb, smoother, tris, vp._LIGHT)
-        col_a[rows] = np.asarray(out, dtype=np.float32).reshape(-1, 3, 6)
+    if ix:
+        order = np.argsort(tfa, kind="stable")
+        starts = np.searchsorted(tfa[order], np.asarray(ix), side="left")
+        ends = np.searchsorted(tfa[order], np.asarray(ix), side="right")
+        smoother = SmoothNormals()
+        all_rows, all_flat, all_shade, all_face = [], [], [], []
+        for i, a, b in zip(ix, starts.tolist(), ends.tolist()):
+            rows = order[a:b]
+            if not len(rows):
+                continue
+            tris = [tuple(tuple(c) for c in tri)
+                    for tri in tpa[rows].astype(np.float64).tolist()]
+            fl, sh = _corner_shades(faces[i], smoother, tris, light)
+            all_rows.append(rows)
+            all_flat.append(fl)
+            all_shade.append(sh)
+            all_face.append(np.full(len(rows), i, dtype=np.int64))
+        if all_rows:
+            out = (np.concatenate(all_rows),
+                   np.concatenate(all_flat).reshape(-1, 3),
+                   np.concatenate(all_shade).reshape(-1, 3),
+                   np.concatenate(all_face))
+    if keep:
+        try:
+            mesh._curved_shades = (key, out)
+        except AttributeError:
+            pass
+    return out
+
+
+def _corner_shades(face, smoother, tris, light):
+    """Per corner of ``tris``: does it keep the flat colour, and its shade
+    otherwise — the geometric half of ``views.viewport._smooth_vcol``,
+    which it must follow step for step."""
+    from PySide6.QtGui import QVector3D
+    corners = smoother.corners(face)
+    flat = smoother.flat(face)
+    at: dict = {}
+    fl: list = []
+    sh: list = []
+    for tri in tris:
+        for p in tri:
+            hit = at.get(p)
+            if hit is None:
+                nrm = corners.get(p)
+                if nrm is None or QVector3D.dotProduct(nrm, flat) > 0.99999:
+                    hit = (True, 1.0)
+                else:
+                    d = abs(QVector3D.dotProduct(nrm, light))
+                    hit = (False, 0.62 + 0.38 * d)
+                at[p] = hit
+            fl.append(hit[0])
+            sh.append(hit[1])
+    return np.asarray(fl, dtype=bool), np.asarray(sh, dtype=np.float64)
 
 
 #: A built mesh is baked from arrays from this many faces on: below, the
