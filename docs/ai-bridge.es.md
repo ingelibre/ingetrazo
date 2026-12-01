@@ -175,12 +175,13 @@ Reglas comunes:
 | `document_info` | `instance_id` y `document_id` del documento (tras `open_document`, los del nuevo), ruta, si tiene cambios sin guardar (`modified`), formato de guardado, láminas, escenas y qué está permitido (`saving_allowed`, `shutdown_allowed`). | `{}` |
 | `get_scene_info` | Lo de `query_model` y `document_info` más las escenas, las láminas (con su número del cajetín), las capas con su visibilidad, la georreferencia y si puede renderizar. Es la primera tras `list_documents`. | `{}` |
 | `get_object_info` | Un grupo o componente por nombre o identificador: caja (mín., máx., tamaño), capa, material, hijos y etiqueta BIM (IFC). | `{"name": "Caseta"}` o `{"id": "3f2a9c0d1e4b5a67"}` |
+| `get_takeoff` | El metrado de los objetos etiquetados en BIM como JSON `inge-takeoff` v1: el GlobalId que escribe la exportación IFC, clase, nombre, tipo, piso, capa, material, cantidades y medida de presupuesto (`metrado`), en unidades SI. Lo que no se puede medir no aparece, y `metrado` es `null`. `classes` y `selection_only` lo acotan. Solo lectura. | `{}` o `{"classes": ["IfcWall"], "selection_only": true}` |
 | `list_layers` | Las capas: nombre, visible, bloqueada, carpeta; y la activa. | `{}` |
 | `set_layer_visibility` | Muestra u oculta capas (un paso de deshacer). | `{"layers": ["Mobiliario"], "visible": false}` |
 | `list_scenes` | Las escenas guardadas y la que se muestra. | `{}` |
 | `show_scene` | Muestra una escena como un clic en su fila: cámara, capas, estilo y objetos ocultos. | `{"name": "Planta"}` |
 | `set_camera` | Vista estándar (`top`, `bottom`, `front`, `back`, `left`, `right`, `iso`) o `eye`/`target` (Z arriba, metros); proyección `perspective`, `parallel` o `two_point`; `fov` en grados; `zoom_extents` encuadra todo. | `{"view": "iso", "zoom_extents": true}` o `{"eye": [20, -15, 8], "target": [0, 0, 1], "projection": "perspective"}` |
-| `select` | Selecciona grupos o componentes por `names` o `ids` (`mode`: `replace`, `add`, `remove` o `toggle`), o vacía la selección con `clear`. | `{"names": ["Banca 1", "Banca 2"]}` o `{"clear": true}` |
+| `select` | Selecciona grupos o componentes por `names` o `ids`, u objetos BIM por su GlobalId IFC con `global_ids`: los que no están en el modelo vuelven en `not_found`, y las caras etiquetadas dentro de un grupo cerrado seleccionan ese grupo, nombrado en `by_group` (`mode`: `replace`, `add`, `remove` o `toggle`), o vacía la selección con `clear`. | `{"names": ["Banca 1", "Banca 2"]}` o `{"clear": true}` |
 | `screenshot` | Renderiza la vista. El agente la mira e itera; con `path` guarda además el PNG (o JPG) ahí. `view` (una vista estándar) y `fit` (encuadrar todo el modelo) apuntan la cámara solo para esta imagen y dejan la vista del usuario como estaba. | `{"width": 1280, "height": 720}` |
 | `export_view` | Renderiza una escena guardada a PNG y el agente la mira; con `path` la guarda ahí. La vista del usuario (cámara, capas, estilo, ocultos) vuelve a como estaba y un documento guardado sigue guardado. | `{"view": "Vista 3D", "path": "/home/ana/obra/vista.png"}` |
 | `render_sheet` | PNG de una lámina, pintado por el compositor como su exportación de imagen. La lámina se indica por nombre, por número del cajetín (`L-02`) o por posición (1 = la primera); `width` en píxeles o `dpi`. | `{"sheet": "L-02", "width": 1600}` |
@@ -188,7 +189,7 @@ Reglas comunes:
 | `open_document` | Abre un documento (`.igz`, `.dae`, `.skp`, `.dxf`, `.dwg`) en lugar del que está al frente. Si ese tiene cambios sin guardar, devuelve un error y no muestra el diálogo «¿guardar cambios?», salvo con `discard_changes`. | `{"path": "/home/ana/obra/plaza.igz"}` |
 | `save_document` | Guarda el documento; con `path` (un `.igz`), lo guarda como ese archivo; `format`: `auto` o `json`. **Solo si el usuario lo permite** (ver abajo). | `{}` o `{"path": "/home/ana/obra/plaza-v2.igz", "format": "json"}` |
 | `import_file` | Importa al documento (un paso de deshacer): `.igz` (como componente), `.dae`, `.glb`/`.gltf`, `.skp`, `.obj`, `.stl`, `.dxf`, `.dwg`. `unit` (`m`, `cm`, `mm`, `in`, `ft`) para OBJ, STL y DXF; `make_faces` para DXF/DWG. | `{"path": "/home/ana/muebles/banca.obj", "unit": "cm"}` |
-| `export_file` | Exporta el modelo según la extensión: `.ifc` (los objetos etiquetados en BIM), `.glb`, `.dae`, `.stl` (`unit`, por defecto mm), `.obj` y `.dxf` (las líneas de la vista). `selection_only` para GLB. Las láminas van con `export_pdf` y las imágenes con `screenshot`, `export_view` y `render_sheet`. | `{"path": "/home/ana/obra/plaza.ifc"}` |
+| `export_file` | Exporta el modelo según la extensión: `.ifc` (los objetos etiquetados en BIM), `.glb`, `.usdz`, `.usda`, `.dae`, `.stl` (`unit`, por defecto mm), `.obj` y `.dxf` (las líneas de la vista). `selection_only` para GLB y USD. Las láminas van con `export_pdf` y las imágenes con `screenshot`, `export_view` y `render_sheet`. | `{"path": "/home/ana/obra/plaza.ifc"}` |
 | `list_materials` | Los materiales del documento: nombre, color, textura, opacidad. | `{}` |
 | `apply_material` | Pinta con un material del documento los objetos nombrados (`names`/`ids`) como un todo, o si no, la selección. Un paso de deshacer. | `{"material": "Ladrillo", "names": ["Muro norte"]}` |
 | `undo` / `redo` | La historia de siempre. | `{}` |
@@ -235,6 +236,7 @@ las mismas opciones y códigos de salida.
 | `--allow-save` | El agente puede usar `save_document`. |
 | `--save-format auto\|json` | Cómo se guarda: `auto` (como siempre) o `json` (ver abajo). |
 | `--allow-shutdown` | El agente puede usar `shutdown`. Solo por línea de comandos. |
+| `--no_mcp_python` | Se niega `run_python`: el agente trabaja solo con las herramientas con nombre. También lo acepta `ingetrazo_mcp.py`, que entonces tampoco lista `run_python` (vale también `--no-mcp-python`). |
 | `--exit-on-stdin-eof` | Termina (código 5) cuando se cierra su entrada estándar: para un proceso padre que podría morir. |
 
 Sin ventana no se hacen copias `.igz.bak` ni copias de recuperación al
@@ -274,6 +276,12 @@ controladores de la máquina. Para tener GL seguro:
   normalmente, minimizarlo y encender el puente desde la pestaña IA.
 - En Windows y macOS, el modo sin ventana usa la pantalla del sistema sin
   mostrar la ventana.
+
+**Llamadas lentas.** Una llamada puede ocupar IngeTrazo 180 segundos; luego
+el agente recibe `timed out on the UI thread`. Exportar las láminas de un
+modelo grande dibujado por software (un contenedor con Mesa llvmpipe) puede
+tardar más: define `INGETRAZO_AI_TIMEOUT` (segundos) para IngeTrazo y para
+el servidor MCP, que espera 30 segundos más que el puente.
 
 ### Un solo comando para el cliente MCP
 

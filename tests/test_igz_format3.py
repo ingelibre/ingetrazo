@@ -162,11 +162,55 @@ def test_faces_sharing_attributes_do_not_share_the_dicts(tmp_path, binary):
     assert texs[1]["sw"] == 1.0                   # …leaves the others alone
 
 
+@pytest.mark.parametrize("vertex_count, traversal, first_use, indices", [
+    (0, [], [], []),
+    (7, [], [], []),
+    (7, [6, 1, 6, 4, 1, 4, 6, 4], [6, 1, 4], [0, 1, 0, 2, 1, 2, 0, 2]),
+    (100, [99, 5, 99, 5, 0], [99, 5, 0], [0, 1, 0, 1, 2]),
+])
+def test_deferred_geometry_indices_keep_first_use_order(vertex_count, traversal,
+                                                        first_use, indices):
+    import numpy as np
+
+    order, index = igz._plan_vertex_indices(np.asarray(traversal, np.int32), vertex_count)
+
+    assert order.tolist() == first_use
+    assert index.dtype == np.int32 and index.tolist() == indices
+
+
 def test_two_saves_are_byte_identical(tmp_path, binary):
     scene = _scene(tmp_path)
     igz.save_scene(scene, tmp_path / "a.igz")
     igz.save_scene(scene, tmp_path / "b.igz")
     assert (tmp_path / "a.igz").read_bytes() == (tmp_path / "b.igz").read_bytes()
+
+
+def test_shared_color_values_keep_number_types_and_edits(tmp_path, binary):
+    scene = Scene()
+    red, zero, blue = 1.0, 0.0, 0.5
+    colors = [[red, zero, blue], [red, zero, blue],
+              [red, -0.0, blue], [1, zero, blue]]
+    faces = []
+    for i, color in enumerate(colors):
+        x = 2 * i
+        face = scene.mesh.add_face([V(x, 0, 0), V(x + 1, 0, 0), V(x, 1, 0)])
+        face.attrs.update(color=color, mat="Ladrillo")
+        faces.append(face)
+
+    path = tmp_path / "colors.igz"
+
+    def saved_colors():
+        igz.save_scene(scene, path)
+        with zipfile.ZipFile(path) as zf:
+            meta = json.loads(zf.read("document.json"))["scene"]["geom"]
+            arrays = igz._geometry_arrays(meta, zf.read(meta["member"]))
+        return (json.dumps([a["color"] for a in meta["face_attrs"]]),
+                arrays["face_attr"].tolist())
+
+    table = "[[1.0, 0.0, 0.5], [1.0, -0.0, 0.5], [1, 0.0, 0.5]]"
+    assert saved_colors() == (table, [0, 0, 1, 2])
+    faces[1].attrs["color"][1] = -0.0
+    assert saved_colors() == (table, [0, 1, 1, 2])
 
 
 def test_a_small_document_is_not_binary(tmp_path):

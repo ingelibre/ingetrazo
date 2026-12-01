@@ -19,9 +19,9 @@ y tomar `programs/dwg2dxf`.
 |---|---|
 | AppImage, .tar.gz, Snap | este `bin/dwg2dxf` (0.14.8580, en git) |
 | Flatpak | el mismo `bin/dwg2dxf`, instalado por la receta (corre sobre el runtime 25.08, glibc 2.42) |
-| Windows | `dwg2dxf.exe` + `libredwg-0.dll` + `libiconv-2.dll` del zip OFICIAL `libredwg-0.14.8597-win64.zip` de las releases de LibreDWG; `build-windows.yml` lo descarga y verifica su sha256 (`7fee5c67…ddfa2`) |
-| macOS | compilado por `release-macos.yml` desde `libredwg-0.14.8597.tar.xz` (sha256 de su `dist.sha256`), `--disable-shared` |
+| Windows | `dwg2dxf.exe` + `libredwg-0.dll` + `libiconv-2.dll` del zip OFICIAL `libredwg-0.15-win64.zip` de las releases de LibreDWG; `build-windows.yml` lo descarga y verifica su sha256 (`d1470a55…e23da`, el de su `dist.sha256`) |
+| macOS | compilado por `release-macos.yml` desde `libredwg-0.15.tar.xz` (sha256 de su `dist.sha256`), `--disable-shared` |
 
-Fuente de las releases: https://github.com/LibreDWG/libredwg/releases/tag/0.14.8597.
+Fuente de las releases: https://github.com/LibreDWG/libredwg/releases/tag/0.15 (la 0.14.8597 se retiró el 2026-11-28, al salir la 0.15).
 Comprobado: el DWG de la plaza de Yanque da el mismo DXF con el binario de
 Linux y con el de Windows (10 084 entidades, 65 capas).

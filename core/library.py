@@ -128,6 +128,54 @@ def index(refresh: bool = False) -> list:
             if isinstance(e, dict) and valid_id(e.get("id"))]
 
 
+def cached_index() -> list | None:
+    """The index if it is ALREADY on disk, else ``None``. Never touches the
+    network: the tray's search reads it on every keystroke."""
+    p = library_cache() / "index.json"
+    if not p.is_file():
+        return None
+    try:
+        entries = json.loads(p.read_text(encoding="utf-8")).get("modelos", [])
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [e for e in entries
+            if isinstance(e, dict) and valid_id(e.get("id"))]
+
+
+_index_fetch_started = False
+
+
+def warm_index() -> None:
+    """Fetch the index in the background, once per run, so a search that
+    found no index on disk finds it a moment later."""
+    global _index_fetch_started
+    if _index_fetch_started:
+        return
+    _index_fetch_started = True
+    threading.Thread(target=lambda: index(), daemon=True,
+                     name="library-index").start()
+
+
+def search(query: str, limit: int = 60) -> list:
+    """Entries whose name (in either language) contains ``query``, from the
+    index on disk only; ``[]`` while there is none yet."""
+    q = (query or "").strip().casefold()
+    if not q:
+        return []
+    entries = cached_index()
+    if entries is None:
+        warm_index()
+        return []
+    out = []
+    for e in entries:
+        if q in e.get("nombre", "").casefold() \
+                or q in e.get("nombre_en", "").casefold():
+            out.append(e)
+            if len(out) >= limit:
+                break
+    return out
+
+
 def thumbnail(ident: str) -> Path | None:
     """The 128 px preview of a model, downloading it if need be. Blocks —
     see :func:`prefetch_thumbnails` for the browsing path."""
@@ -211,8 +259,14 @@ def model_dir(ident: str) -> Path | None:
     z = _cached("modelos/%s.zip" % ident)
     if z is None:
         return None
+    # Unpacked beside it and renamed into place, so a program closed in the
+    # middle (the whole-library download runs in the background) never
+    # leaves a half model that would then count as downloaded.
+    tmp = out.with_name(out.name + ".part-%d" % threading.get_ident())
     try:
-        out.mkdir(parents=True, exist_ok=True)
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=True)
         from core import zip_limits
         with zipfile.ZipFile(z) as zf:
             zip_limits.check(zf, ident)
@@ -220,8 +274,18 @@ def model_dir(ident: str) -> Path | None:
                 # Flat by construction, but never trust an archive's names.
                 name = Path(m).name
                 if name:
-                    (out / name).write_bytes(zf.read(m))
+                    (tmp / name).write_bytes(zf.read(m))
+        if out.is_dir():                    # an empty leftover folder
+            shutil.rmtree(out, ignore_errors=True)
+        try:
+            tmp.replace(out)
+        except OSError:
+            if not (out.is_dir() and any(out.iterdir())):
+                raise                       # not a twin that won the race
+            shutil.rmtree(tmp, ignore_errors=True)
     except (OSError, zipfile.BadZipFile):
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
         return None
     return out
 
@@ -327,3 +391,150 @@ def model_file(entry: dict) -> Path | None:
         return obj
     found = sorted(d.glob("*.obj"))
     return found[0] if found else None
+
+
+# ---- the whole library, for working offline --------------------------------
+#: Roughly what the whole published library weighs (models and previews,
+#: 1510 models in November 2026). Only for telling the user before they
+#: start; the download itself never relies on it.
+APPROX_MB = 185
+
+#: Whole-library downloads run this many at a time. Models are larger than
+#: previews (a few hundred KB, some MB), so fewer sockets than the preview
+#: pool: enough to hide the round trip without starving a slow connection.
+_BULK_WORKERS = 8
+
+
+def model_cached(ident: str) -> bool:
+    """True when the model is ALREADY unpacked on disk. Never touches the
+    network: this is what decides whether inserting it has to wait."""
+    if not valid_id(ident):
+        return False
+    out = library_cache() / "modelos" / ident
+    try:
+        return out.is_dir() and any(out.iterdir())
+    except OSError:
+        return False
+
+
+def model_on_disk(ident: str) -> bool:
+    """True when the model needs no network any more: unpacked, or its zip
+    downloaded (unpacking that is local and quick)."""
+    if model_cached(ident):
+        return True
+    return (library_cache() / "modelos" / ("%s.zip" % ident)).is_file()
+
+
+def missing(entries) -> list:
+    """The ids of ``entries`` whose model or preview is not on disk yet."""
+    out = []
+    for e in entries:
+        ident = e.get("id", "")
+        if not valid_id(ident):
+            continue
+        if not model_on_disk(ident) or cached_thumbnail(ident) is None:
+            out.append(ident)
+    return out
+
+
+class BulkDownload:
+    """Every model and preview of the library into the cache, in the
+    background, so the library works with no connection at all.
+
+    The same files the dialog fetches one at a time, from the same place —
+    nothing new has to be published for it. Models are kept ZIPPED until
+    one is used: unpacked the library is some 600 MB, zipped about a third
+    of that, and unpacking one piece when it is inserted takes no time. What is already cached is
+    skipped, so a download that was cancelled or cut off resumes where it
+    stopped. Poll :attr:`done`, :attr:`failed` and :attr:`finished` from the
+    interface; :meth:`cancel` stops it after the files in flight.
+    """
+
+    def __init__(self, entries) -> None:
+        self.ids = missing(entries)
+        self.total = len(self.ids)
+        self.done = 0
+        self.failed = 0
+        self.finished = self.total == 0
+        self._stop = threading.Event()
+        self._count_lock = threading.Lock()
+        self._thread = None
+
+    def start(self) -> None:
+        if self.finished or self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._run, daemon=True,
+                                        name="library-bulk")
+        self._thread.start()
+
+    def cancel(self) -> None:
+        self._stop.set()
+
+    @property
+    def cancelled(self) -> bool:
+        return self._stop.is_set()
+
+    def _one(self, ident: str) -> None:
+        if self._stop.is_set():
+            return
+        ok = False
+        try:
+            z = (None if model_cached(ident)
+                 else _cached("modelos/%s.zip" % ident))
+            ok = (thumbnail(ident) is not None
+                  and (z is None and model_cached(ident)
+                       or z is not None and zipfile.is_zipfile(z)))
+        except Exception:  # noqa: BLE001 — one bad model never stops the rest
+            ok = False
+        with self._count_lock:
+            self.done += 1
+            if not ok:
+                self.failed += 1
+
+    def _run(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        try:
+            with ThreadPoolExecutor(max_workers=_BULK_WORKERS,
+                                    thread_name_prefix="library-bulk") as ex:
+                for ident in self.ids:
+                    if self._stop.is_set():
+                        break
+                    ex.submit(self._one, ident)
+        finally:
+            self.finished = True
+
+
+#: The whole-library download under way, if any. It belongs to the program,
+#: not to the dialog that started it: closing the dialog to go on working
+#: leaves it running, and opening the dialog again shows its progress.
+active_bulk: "BulkDownload | None" = None
+
+
+def start_bulk(entries) -> "BulkDownload":
+    """Start (or return the running) whole-library download."""
+    global active_bulk
+    if active_bulk is not None and not active_bulk.finished:
+        return active_bulk
+    active_bulk = BulkDownload(entries)
+    active_bulk.start()
+    return active_bulk
+
+
+def fetch_model_async(entry: dict):
+    """Download ``entry``'s model off the interface thread. Returns an
+    object whose ``finished`` turns True when it is done and whose ``path``
+    is then the OBJ, or ``None`` when it could not be had."""
+    class _Job:
+        finished = False
+        path = None
+    job = _Job()
+
+    def run():
+        try:
+            job.path = model_file(entry)
+        except Exception:  # noqa: BLE001
+            job.path = None
+        finally:
+            job.finished = True
+    threading.Thread(target=run, daemon=True, name="library-model").start()
+    return job

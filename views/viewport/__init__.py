@@ -76,6 +76,7 @@ from views.viewport._support import (hand_rested, _HoverEvent, label_clear_of,
                                      _axes_vertices, _box_edge_vertices,
                                      shown_guides, _point_in_screen_hull,
                                      _MIN_CIRCLE_DASHES, _guide_vertices,
+                                     _guide_cache_key,
                                      _ray_triangle, _parse_number,
                                      _parse_length_field, _baked_bytes,
                                      _face_geometry, _curved_faces,
@@ -102,6 +103,7 @@ from views.viewport.billboards import BillboardMixin
 from views.viewport.chunks import ChunkCacheMixin
 from views.viewport.image_planes import ImagePlaneMixin
 from views.viewport.geo import GeoMixin
+from views.viewport.pointclouds import PointCloudMixin
 from views.viewport.shadows import ShadowMixin
 from views.viewport.gl_setup import GLSetupMixin
 
@@ -110,7 +112,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
                OcclusionMixin, ProjectionMixin, GroupEditMixin, ClipboardMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,
-               ShadowMixin, GLSetupMixin, QOpenGLWidget):
+               PointCloudMixin, ShadowMixin, GLSetupMixin, QOpenGLWidget):
     """OpenGL viewport with orbital camera, grid, XYZ axes, tools and snapping."""
 
     valueBufferChanged = Signal(str)
@@ -169,6 +171,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
         "tangent": "Tangent",
         "on_edge": "On edge",
         "on_face": "On face",
+        "grid": "On grid",
         "face_center": "Face center",
         "origin": "Origin",
         "extension": "Extension",
@@ -592,12 +595,18 @@ _support.Viewport = Viewport
 interaction.Viewport = Viewport
 value_input.Viewport = Viewport
 snapping.Viewport = Viewport
+_BOX_GROUP_METHODS = (Viewport._expand_placements, Viewport._group_chunk)
+
 picking.Viewport = Viewport
 projection.Viewport = Viewport
 render.Viewport = Viewport
 chunks.Viewport = Viewport
 geo.Viewport = Viewport
 shadows.Viewport = Viewport
+
+# Stock methods whose inputs are shared during a dense outline update.
+_OUTLINE_FRAME_METHODS = (Viewport._placement_frame, Viewport._proto_base_chunk,
+                          Viewport._group_chunk)
 
 #: Every part of the package; __init__ last, as it holds the least.
 _PARTS = (_support, interaction, value_input, snapping, picking, occlusion, projection, group_edit, clipboard, overlay, sections, render, instancing, billboards, chunks, image_planes, geo, shadows, gl_setup)

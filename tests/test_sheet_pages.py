@@ -69,6 +69,15 @@ def _spin(ms: int = 0) -> None:
     _app.processEvents()
 
 
+def _spin_until(done, ms: int = 5000) -> None:
+    """Events run until ``done()`` holds, or ``ms`` have gone by."""
+    end = time.monotonic() + ms / 1000.0
+    while not done() and time.monotonic() < end:
+        _app.processEvents()
+        time.sleep(0.01)
+    _app.processEvents()
+
+
 def _order(comp) -> list:
     return [c.name for c in comp._scene().compositions]
 
@@ -121,8 +130,11 @@ def test_dragging_a_sheet_tab_reorders_the_sheets_with_undo(composer):
     scene = composer._scene()
     version = scene.version
     before_win = composer._window._saved_version
-    # «A» (tab 1) dragged past «C»: B C A D.
-    _drag_tab(tabs, 1, tabs.tabRect(3).right() - 2)
+    # «A» (tab 1) dragged past «C»: B C A D. Dropped on C's middle: 2 px
+    # inside C's right edge, A's own right edge lands on D's middle, and
+    # whether Qt slides A past D too then depends on the font's tab widths
+    # (it did on the Linux CI runner).
+    _drag_tab(tabs, 1, tabs.tabRect(3).center().x())
     assert _order(composer) == ["B", "C", "A", "D"]
     assert tabs.names() == ["Model", "B", "C", "A", "D"]
     assert composer.comp.name == "A"                  # still the sheet open
@@ -703,7 +715,9 @@ def test_a_page_shows_at_once_and_fills_in_when_its_frames_render(
     panel = _explorer(composer)
     assert panel.page_pixmap(c) is None          # a grey page, for now
     pics = _open_panel(composer).pictures
-    _spin(150)
+    # Painted, filled in, painted again: on a slow runner that takes more
+    # than a fixed 150 ms.
+    _spin_until(lambda: pics.painted_keys.count(id(c)) >= 2)
     assert made == [frame]                       # one small render, no more
     assert pics.filled == 1
     assert id(frame) not in composer.render_cache     # the canvas's untouched

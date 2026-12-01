@@ -243,10 +243,14 @@ def test_a_part_selected_in_the_canvas_scrolls_into_view():
     panel = win.tray.parts
     panel.refresh()
     tree = panel.tree
+    # On screen: the list is measured only while it is seen.
+    win.tray.widget().ensureWidgetVisible(panel)
     _app.processEvents()
     scene.begin_group_edit(cab)
     scene.selection.add(cab.children[19])
     scene.version += 1
+    win.tray.widget().ensureWidgetVisible(panel)
+    _app.processEvents()
     win.tray.on_scene_changed()
     _app.processEvents()
     last = tree.topLevelItem(19)
@@ -378,6 +382,37 @@ def _copies(n=40):
     holder = Group(name="scatter")
     holder.adopt(kids)
     return holder
+
+
+def test_the_list_is_measured_only_while_it_is_seen():
+    """Selecting a component measured its parts even with the list off
+    screen (a 43 000-face truck: ~0.7 s on the click, 28-11). Off screen
+    it is only marked stale, and measured the next time it is painted."""
+    cab = _many_parts()
+    win, scene = _window_with(cab)
+    win.show()
+    panel = win.tray.parts
+    calls = []
+    real = panel.refresh
+    panel.refresh = lambda: (calls.append(1), real())
+    try:
+        win.tray.widget().verticalScrollBar().setValue(0)
+        panel.setVisible(False)
+        _app.processEvents()
+        scene.selection.add(cab)
+        scene.version += 1
+        win.tray.on_scene_changed()
+        _app.processEvents()
+        assert calls == [] and panel._stale
+        panel.setVisible(True)
+        win.tray.widget().ensureWidgetVisible(panel)
+        for _ in range(20):
+            _app.processEvents()
+            if calls:
+                break
+        assert calls, "shown again, the list was not brought up to date"
+    finally:
+        win._saved_version = scene.version
 
 
 def test_copies_of_one_definition_are_read_once(monkeypatch):

@@ -121,3 +121,37 @@ def test_contributor_lines_have_translations():
     assert not missing, (
         f"{len(missing)} contributor lines have no translation entry: "
         f"{missing[:3]}")
+
+
+def test_every_message_of_the_interface_is_in_spanish():
+    """A message written in the code and in no catalogue reads in English
+    in every language with no warning: the Properties panel («Hidden»,
+    «Soft», «Front:»), the extension sources and the guide circle did in
+    a Spanish interface. Spanish is the catalogue the others are checked
+    against, so it must carry every literal ``tr("…")`` of the program."""
+    import ast
+    root = _I18N_DIR.parent
+    spanish = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    missing = {}
+    for folder in ("views", "tools", "plugins", "core", "formats", "georef",
+                   "analysis"):
+        for path in sorted((root / folder).rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Call)
+                        and getattr(node.func, "id", None) == "tr"
+                        and node.args
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                        and node.args[0].value
+                        and node.args[0].value not in spanish):
+                    missing.setdefault(node.args[0].value,
+                                       f"{path.name}:{node.lineno}")
+    assert not missing, f"{len(missing)} not in es.json: {list(missing.items())[:5]}"
+
+
+def test_spanish_says_tag_in_spanish():
+    data = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    odd = [v for v in data.values() if "tagge" in v.lower()]
+    assert not odd, odd[:3]
+    assert data["Workspace"] == "Espacio de trabajo"
