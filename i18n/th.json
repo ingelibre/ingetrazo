@@ -4723,5 +4723,10 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Change…": "เปลี่ยน…",
+ "Change image…": "เปลี่ยนรูปภาพ…",
+ "Change image: {name}": "เปลี่ยนรูปภาพ: {name}",
+ "{file} is not an image": "{file} ไม่ใช่รูปภาพ",
+ "Use another image for this material — same name, on every face that wears it": "ใช้รูปภาพอื่นสำหรับวัสดุนี้ — ชื่อเดิม บนทุกหน้าที่ใช้วัสดุนี้"
 }

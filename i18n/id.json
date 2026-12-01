@@ -4723,5 +4723,10 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Change…": "Ganti…",
+ "Change image…": "Ganti gambar…",
+ "Change image: {name}": "Ganti gambar: {name}",
+ "{file} is not an image": "{file} bukan gambar",
+ "Use another image for this material — same name, on every face that wears it": "Gunakan gambar lain untuk material ini — nama sama, di semua muka yang memakainya"
 }

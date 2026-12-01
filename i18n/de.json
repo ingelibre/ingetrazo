@@ -4720,5 +4720,10 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Change…": "Ändern…",
+ "Change image…": "Bild ändern…",
+ "Change image: {name}": "Bild ändern: {name}",
+ "{file} is not an image": "{file} ist kein Bild",
+ "Use another image for this material — same name, on every face that wears it": "Ein anderes Bild für dieses Material verwenden — gleicher Name, auf allen Flächen, die es tragen"
 }

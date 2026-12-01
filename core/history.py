@@ -2105,6 +2105,58 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
         scene.version += 1
 
 
+class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
+    """Change the IMAGE of a textured registry material, keeping its name,
+    on every face, group, component and edge that wears it (#1771).
+
+    The name is what other things look the material up by — attributes,
+    formulas, a dynamic component — so painting a new texture, which comes
+    in under the file's name, broke them. Each face keeps its own place
+    (``uvw``), tile width, turn and colour; the tile height follows the new
+    image's proportions where it followed the old one's
+    (:func:`core.texture.image_replaced`). Undo is the edit's: the registry
+    entry and every face's and container's paint exactly as they were."""
+
+    def __init__(self, name, path) -> None:
+        super().__init__(name, None)
+        from core.image_plane import image_aspect
+        self._path = str(path)
+        aspect, w, _h = image_aspect(self._path)
+        self._new_aspect = aspect if w else None
+        self._aspects: dict = {}
+        self._tinted: dict = {}
+
+    def _old_aspect(self, tex):
+        base = tex.get("base") or tex.get("path")
+        if base not in self._aspects:
+            from core.image_plane import image_aspect
+            aspect, w, _h = image_aspect(base) if base else (1.0, 0, 0)
+            self._aspects[base] = aspect if w else None
+        return self._aspects[base]
+
+    def edited(self, tex):
+        if not tex:
+            return tex
+        from core.texture import image_replaced, tinted_texture
+        tint = tex.get("tint")
+        plain = {k: v for k, v in tex.items()
+                 if k not in ("tint", "tint_mode")}
+        out = image_replaced(plain, self._path, self._old_aspect(tex),
+                             self._new_aspect)
+        if not tint:
+            return out
+        # One coloured image per colour, however many faces wear it: the
+        # tint is baked by reading and writing the whole picture.
+        mode = int(tex.get("tint_mode", 0) or 0)
+        key = (tuple(tint), mode)
+        if key not in self._tinted:
+            self._tinted[key] = tinted_texture(
+                {"path": self._path}, tint, mode)
+        made = self._tinted[key]
+        return {**out, **{k: made[k] for k in
+                          ("path", "base", "tint", "tint_mode") if k in made}}
+
+
 class PurgeUnusedCommand(Command):
     """"Purge Unused", for layers and/or materials.
 

@@ -4723,5 +4723,10 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Change…": "Промяна…",
+ "Change image…": "Смяна на изображението…",
+ "Change image: {name}": "Смяна на изображението: {name}",
+ "{file} is not an image": "{file} не е изображение",
+ "Use another image for this material — same name, on every face that wears it": "Използване на друго изображение за този материал — същото име, на всички страни, които го носят"
 }

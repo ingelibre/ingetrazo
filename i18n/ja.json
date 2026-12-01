@@ -4720,5 +4720,10 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Change…": "変更…",
+ "Change image…": "画像を変更…",
+ "Change image: {name}": "画像を変更: {name}",
+ "{file} is not an image": "{file} は画像ではありません",
+ "Use another image for this material — same name, on every face that wears it": "このマテリアルに別の画像を使用 — 名前はそのまま、使用中のすべての面に適用"
 }
