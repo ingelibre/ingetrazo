@@ -35,12 +35,23 @@ HINTS: dict = {
                         "Click another solid (2): only what they share stays."),
     "solid_split": ("Click a solid group or component (1).",
                     "Click another solid (2): three pieces come out."),
-    "solid_live_cut": ("Click the solid that cuts (1).",
-                       "Click the solid to cut (2). The first one hides and "
-                       "keeps cutting."),
-    "live_opening": ("Draw an opening on a face of a solid, or click a "
-                     "ghost to change it.",
-                     "Click the opposite corner, or type width;height and Enter."),
+    "solid_live_cut": ("Click the live piece (1).",
+                       "Click the solid it acts on (2). The piece hides and "
+                       "keeps acting."),
+    "solid_live_union": ("Click the live piece (1).",
+                         "Click the solid it acts on (2). The piece hides "
+                         "and keeps acting."),
+    "solid_live_intersect": ("Click the live piece (1).",
+                             "Click the solid it acts on (2). The piece "
+                             "hides and keeps acting."),
+    "live_opening": {
+        "idle": "Draw an opening on a face of a solid, or click an "
+                "opening to edit it.",
+        "started": "Click the opposite corner, or type width;height and "
+                   "Enter.",
+        "over": "Click to edit the object that makes this.",
+        "shape": "Click to turn this shape into an opening.",
+    },
     "eraser": ("Drag over edges to erase them. Shift = hide, "
                "Ctrl = soften, Ctrl+Shift = make visible."),
     "paint": "Click a face to paint it. Alt = sample the material under the cursor.",
@@ -167,6 +178,11 @@ def phase_of(key: str, tool) -> str:
         if getattr(tool, "start_point", None) is not None:
             return "height"
         return "ground" if getattr(tool, "footprint", None) else "idle"
+    if key == "live_opening" and getattr(tool, "start_point", None) is None:
+        if getattr(tool, "hover_shape", None) is not None:
+            return "shape"
+        if getattr(tool, "hover_piece", None) is not None:
+            return "over"
     if key == "fillet":
         return "sizing" if getattr(tool, "sizing", False) else "idle"
     if key in ("move", "rotate") and getattr(tool, "start_point", None) is None:

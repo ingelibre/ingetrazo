@@ -59,11 +59,11 @@ class GroupEditMixin:
         from core import live_cut
         if live_cut.cut_of(group) is not None:
             self.flash_status(tr(
-                "Editing '{name}' without its cuts — they come back when "
-                "you leave (Esc)", name=group.name), 6000)
+                "Editing '{name}' without its live pieces — they come "
+                "back when you leave (Esc)", name=group.name), 6000)
         elif live_cut.cutter_info(group) is not None:
             self.flash_status(tr(
-                "Editing the cutting solid '{name}' — Esc to leave",
+                "Editing the live piece '{name}' — Esc to leave",
                 name=group.name), 6000)
         elif (was_instance and share is not None
                 and getattr(group, "component", True)):

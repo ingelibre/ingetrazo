@@ -1531,13 +1531,19 @@ class MainWindow(QMainWindow):
              ["line", "freehand", "rectangle", "rotated_rect", "circle",
               "polygon", "arc", "arc3", "center_arc", "pie"]),
             # Push/Pull first (Marco, 2026-09-14), then move, rotate, scale, flip…
-            ("modify", tr("Modify"), ["pushpull", "solid_live_cut", "live_opening", "move", "rotate", "scale", "flip", "followme", "offset", "fillet"]),
+            ("modify", tr("Modify"), ["pushpull", "move", "rotate", "scale", "flip", "followme", "offset", "fillet"]),
             ("annotate", tr("Annotate"), ["tape", "protractor", "guide_point", "north", "dimension", "text", "geopath"]),
             ("sections", tr("Sections"), ["section", "section_box"]),
             # The Solid Tools toolbar, in the usual order.
             ("solids", tr("Solid Tools"),
              ["outer_shell", "solid_union", "solid_subtract", "solid_trim",
               "solid_intersect", "solid_split"]),
+            # Live Booleans (core/live_cut.py): one button per operation and
+            # Opening to make them; the buttons after it act on what is
+            # selected or open (_build_live_actions).
+            ("live", tr("Live Booleans"),
+             ["solid_live_union", "solid_live_cut", "solid_live_intersect",
+              "live_opening"]),
             # The Walkthrough toolbar, in the usual order.
             ("walkthrough", tr("Walkthrough"),
              ["position_camera", "walk", "look_around", "first_person"]),
@@ -1554,6 +1560,7 @@ class MainWindow(QMainWindow):
         for oname in TOOLBARS_HIDDEN_BY_DEFAULT:
             self.toolbars[oname].hide()
 
+        self._build_live_actions(self.toolbars["live"])
         # Bridge (issue #614): a one-shot command, not a tool, so a plain
         # button after Fillet; Tools ▸ Bridge is this same action. No key
         # of its own: Repeat (Shift+R) does the next one, and Preferences
@@ -2587,9 +2594,14 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self._tool_actions["outer_shell"])
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
         for key in ("solid_intersect", "solid_union", "solid_subtract",
-                    "solid_trim", "solid_split", "solid_live_cut",
-                    "live_opening"):
+                    "solid_trim", "solid_split"):
             solids_menu.addAction(self._tool_actions[key])
+        solids_menu.addSeparator()
+        for key in ("solid_live_union", "solid_live_cut",
+                    "solid_live_intersect", "live_opening"):
+            solids_menu.addAction(self._tool_actions[key])
+        for act in self._live_actions.values():
+            solids_menu.addAction(act)
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
         tools_menu.addSeparator()
@@ -6568,35 +6580,172 @@ class MainWindow(QMainWindow):
         self.viewport.set_hide_similar_components(on)
         self._sync_component_edit_menu()
 
-    def _add_live_cut_entries(self, menu, group) -> None:
-        """What a live cut's target adds to the right-click (core/live_cut.py).
-        A cut that could not follow its cutter says so here."""
+    # ---- Live Booleans toolbar: what acts on a piece or a result ---------
+    #: key → (label, status tip): the buttons after the tools.
+    _LIVE_ACTIONS = (
+        ("live_edit_piece", "Edit Piece",
+         "Open the selected live piece, or the one being edited, in X-ray"),
+        ("live_take_out", "Take Out of the Live Boolean",
+         "The piece comes back as an ordinary object; the rest stays live"),
+        ("live_apply", "Apply Live Boolean",
+         "Keep the result as plain geometry; its pieces are deleted"),
+        ("live_remove", "Remove Live Boolean",
+         "The object whole again and every piece back as an ordinary object"),
+    )
+
+    def _build_live_actions(self, toolbar) -> None:
+        from views.shortcuts import set_tooltip
+        toolbar.addSeparator()
+        self._live_actions = {}
+        handlers = {"live_edit_piece": self._on_live_edit_piece,
+                    "live_take_out": self._on_live_take_out,
+                    "live_apply": self._on_live_apply,
+                    "live_remove": self._on_live_remove}
+        for key, label, tip in self._LIVE_ACTIONS:
+            act = QAction(tool_icon(key), tr(label), self)
+            act.setStatusTip(tr(tip))
+            set_tooltip(act, tr(label))
+            act.triggered.connect(lambda _=False, fn=handlers[key]: fn())
+            act.setEnabled(False)
+            toolbar.addAction(act)
+            self._icon_actions.append((act, key))
+            self._live_actions[key] = act
+
+    def _live_context(self):
+        """``(piece, target)`` the Live Booleans buttons act on: a piece
+        selected or open for editing (and its object), or an object with
+        live pieces selected (piece ``None``, unless it has only one)."""
         from core import live_cut
+        from core.group import Group
+        scene = self.viewport.scene
+        for node in reversed(getattr(scene, "_edit_stack", ())):
+            t = live_cut.target_of(scene, node["group"])
+            if t is not None:
+                return node["group"], t
+        sel = [g for g in scene.selection if isinstance(g, Group)]
+        if len(sel) != 1:
+            return None, None
+        one = sel[0]
+        t = live_cut.target_of(scene, one)
+        if t is not None:
+            return one, t
+        if live_cut.cut_of(one) is not None:
+            pieces = live_cut.cutters_of(scene, one)
+            return (pieces[0] if len(pieces) == 1 else None), one
+        return None, None
+
+    def _sync_live_actions(self) -> None:
+        acts = getattr(self, "_live_actions", None)
+        if not acts:
+            return
+        piece, target = self._live_context()
+        acts["live_edit_piece"].setEnabled(piece is not None)
+        acts["live_take_out"].setEnabled(piece is not None)
+        acts["live_apply"].setEnabled(target is not None)
+        acts["live_remove"].setEnabled(target is not None)
+
+    def _leave_live_piece(self) -> None:
+        """Out of a piece open for editing, before acting on it."""
+        from core import live_cut
+        vp = self.viewport
+        while any(live_cut.cutter_info(n["group"]) is not None
+                  for n in getattr(vp.scene, "_edit_stack", ())):
+            vp.end_group_edit()
+
+    def _on_live_edit_piece(self) -> None:
+        from tools.live_cut_tool import open_piece
+        piece, _target = self._live_context()
+        if piece is not None and self.viewport.scene.edit_group is not piece:
+            open_piece(self.viewport, piece)
+
+    def _on_live_take_out(self) -> None:
+        from core import live_cut
+        piece, _target = self._live_context()
+        if piece is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.TakeOutPieceCommand(piece))
+
+    def _on_live_apply(self) -> None:
+        from core import live_cut
+        _piece, target = self._live_context()
+        if target is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.ApplyCutCommand(target))
+
+    def _on_live_remove(self) -> None:
+        from core import live_cut
+        _piece, target = self._live_context()
+        if target is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.RemoveCutCommand(target))
+
+    def _add_live_cut_entries(self, menu, group) -> None:
+        """What a live boolean adds to the right-click (core/live_cut.py):
+        on its object, Live Pieces ▸ one entry per piece (edit it, change
+        what it does, take it out), Apply and Remove; on a piece, the same
+        for that piece. A result that could not follow its pieces says so
+        here."""
+        from core import live_cut
+        scene = self.viewport.scene
+        if live_cut.target_of(scene, group) is not None:
+            self._add_piece_entries(menu, group)
+            return
         data = live_cut.cut_of(group)
         if data is None:
             return
-        menu.addAction(tr("Edit Cutting Solid"),
-                       lambda: self._on_edit_cutter(group))
+        names = self._live_op_names()
+        pieces = menu.addMenu(tr("Live Pieces"))
+        for piece in live_cut.cutters_of(scene, group):
+            op = live_cut.op_of(data, piece.uid)
+            sub = pieces.addMenu(f"{piece.name} — {tr(names[op])}")
+            self._add_piece_entries(sub, piece)
         menu.addAction(
-            tr("Apply Cut"),
+            tr("Apply Live Boolean"),
             lambda: self._run_live_cut(live_cut.ApplyCutCommand(group)))
         menu.addAction(
-            tr("Remove Cut"),
+            tr("Remove Live Boolean"),
             lambda: self._run_live_cut(live_cut.RemoveCutCommand(group)))
         if data.get("error"):
-            off = menu.addAction(tr("The cut could not be updated"))
+            off = menu.addAction(tr("The live result could not be updated"))
             off.setEnabled(False)
 
-    def _on_edit_cutter(self, group) -> None:
-        """Show the ghosts and select the target's cutters: from there, the
-        ordinary tools."""
-        from core.live_cut import cutters_of
-        from tools.live_cut_tool import show_ghosts
-        scene = self.viewport.scene
-        show_ghosts(None, self.viewport)    # they go off once let go
-        scene.selection = set(cutters_of(scene, group))
-        scene.version += 1
-        self.viewport.update()
+    @staticmethod
+    def _live_op_names() -> dict:
+        from core import solids
+        return {solids.UNION: "Union", solids.SUBTRACT: "Subtract",
+                solids.INTERSECT: "Intersect"}
+
+    def _add_piece_entries(self, menu, piece) -> None:
+        """One live piece: Edit Piece (opens it, in X-ray), Live Operation ▸
+        and Take Out of the Live Boolean — the way back from one piece,
+        the rest staying."""
+        from core import live_cut
+        from tools.live_cut_tool import open_piece
+        menu.addAction(tr("Edit Piece"),
+                       lambda: open_piece(self.viewport, piece))
+        self._add_piece_op_menu(menu, piece)
+        menu.addAction(
+            tr("Take Out of the Live Boolean"),
+            lambda: self._run_live_cut(live_cut.TakeOutPieceCommand(piece)))
+
+    def _add_piece_op_menu(self, menu, piece) -> None:
+        """Live Operation ▸ Union / Subtract / Intersect, the one the piece
+        does now checked: changing it remakes the result."""
+        from core import live_cut
+        target = live_cut.target_of(self.viewport.scene, piece)
+        now = live_cut.op_of(live_cut.cut_of(target), piece.uid)
+        sub = menu.addMenu(tr("Live Operation"))
+        names = self._live_op_names()
+        for op in live_cut.OPS:
+            act = sub.addAction(tr(names[op]))
+            act.setCheckable(True)
+            act.setChecked(op == now)
+            act.triggered.connect(
+                lambda _=False, op=op: self._run_live_cut(
+                    live_cut.SetPieceOpCommand(piece, op)))
 
     def _run_live_cut(self, cmd) -> None:
         self.viewport.history.execute(cmd)
@@ -13743,6 +13892,7 @@ class MainWindow(QMainWindow):
         # The live-cut ghosts go off by themselves once nothing needs them.
         from tools.live_cut_tool import release_ghosts
         release_ghosts(self.viewport)
+        self._sync_live_actions()
         # Something came into the blank project behind the empty area (an
         # import, a paste, an extension, the AI bridge): it is on show.
         if self.__dict__.get("_empty_on") and not self._doc_is_blank():

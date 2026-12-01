@@ -1,15 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""Live cuts: a hidden solid carves a hole that follows it.
+"""Live booleans: hidden solids that keep adding to, cutting or trimming an
+object, and the result follows them.
 
-Subtract throws its inputs away, so the hole can never change afterwards. A
-live cut keeps them:
+Union, Subtract and Intersect throw their inputs away, so the result can
+never change afterwards. A live boolean keeps them:
 
-* the **target** group draws the result, and remembers its uncut geometry
-  (``group.ext["live_cut"]["base"]``, so it copies and saves with the group);
-* each **cutter** stays an ordinary group, hidden. Camera ▸ Hidden Objects
-  shows it as a ghost and every tool works on it, which is the whole point:
-  Move, Rotate and Scale reshape the hole with nothing new to learn.
+* the **target** group draws the result, and remembers its own geometry
+  untouched (``group.ext["live_cut"]["base"]``, so it copies and saves with
+  the group);
+* each **piece** (a *cutter* in the code, the first kind there was) stays an
+  ordinary group, hidden, and remembers what it does to the target: union,
+  subtract or intersect (``data["ops"]``; a piece with none subtracts). They
+  act in the order they were added. Camera ▸ Hidden Objects shows them as
+  ghosts and every tool works on them, which is the whole point: Move,
+  Rotate and Scale reshape the result with nothing new to learn.
 
 Nothing is stored as a *change*. :func:`sync` looks at where things stand after
 every command, undo and redo and recomputes what no longer matches, so an undo
@@ -23,7 +28,8 @@ Rules :func:`sync` follows:
 
 * the target's matrix changed → its cutters go along, unless they moved the
   same way already (both selected);
-* a cutter moved relative to the target → the hole is computed again;
+* a cutter moved relative to the target, or its operation changed → the
+  result is computed again;
 * the target's mesh is not the result we made → it is a new base: the group
   was edited (:func:`open_base` opened it on its base) or that edit was undone;
 * a cutter that stops being a solid, or would leave nothing → the last good
@@ -47,6 +53,8 @@ from core.mesh import Mesh
 
 CUT = "live_cut"
 CUTTER = "live_cutter"
+#: What a piece can do to its target, in the order the tool offers them.
+OPS = (solids.UNION, solids.SUBTRACT, solids.INTERSECT)
 #: What a target's name becomes in nobody's eyes: the groups built on the way
 #: to a result are thrown away, only their meshes stay.
 _TEMP = "live cut"
@@ -76,6 +84,24 @@ def cutter_info(group) -> dict | None:
     """The record a cutter keeps of its target, or ``None``."""
     ext = getattr(group, "ext", None)
     return ext.get(CUTTER) if isinstance(ext, dict) else None
+
+
+def op_of(data, uid) -> str:
+    """What the piece ``uid`` does to the target of ``data``."""
+    op = (data.get("ops") or {}).get(uid)
+    return op if op in OPS else solids.SUBTRACT
+
+
+def target_of(scene, piece):
+    """The object a live piece acts on, or ``None``."""
+    info = cutter_info(piece)
+    if info is None:
+        return None
+    target = scene.groups_by_uid().get(info.get("target"))
+    data = cut_of(target) if target is not None else None
+    if data is None or piece.uid not in data["cutters"]:
+        return None
+    return target
 
 
 def cutters_of(scene, group) -> list:
@@ -150,7 +176,8 @@ def base_mesh(data) -> Mesh:
 # ---- Computing -------------------------------------------------------------
 
 def _compute(data, cutters, to_local) -> Mesh:
-    """Base minus cutters, as a new mesh in the target's coordinates. Raises
+    """The base with every piece applied in turn (union, subtract or
+    intersect), as a new mesh in the target's coordinates. Raises
     :class:`solids.SolidError` when that cannot be done."""
     base = base_mesh(data)
     if not cutters:
@@ -158,18 +185,29 @@ def _compute(data, cutters, to_local) -> Mesh:
     sources = solids._Sources()
     man = solids._to_manifold(Group(base, name=_TEMP), sources, 0)
     n_base = len(sources.attrs)
+    unseen: list = []            # the attrs of pieces that are not seen
     for i, cutter in enumerate(cutters, 1):
         if not solids.is_solid(cutter):
             raise solids.SolidError("not a solid")
         placed = Group(cutter.mesh, name=_TEMP)
         placed.xform = (to_local * cutter.xform if cutter.xform is not None
                         else QMatrix4x4(to_local))
-        man = man - solids._to_manifold(placed, sources, i)
-    # A hole's sides are the target's material showing, not the cutter's: the
-    # cutter is not there to be seen. Its paint would be a surprise.
+        start = len(sources.attrs)
+        other = solids._to_manifold(placed, sources, i)
+        op = op_of(data, cutter.uid)
+        if op == solids.UNION:
+            man = man + other
+            continue
+        man = (man ^ other) if op == solids.INTERSECT else (man - other)
+        unseen.append(range(start, len(sources.attrs)))
+    # A hole's sides, or what an intersection trims, are the target's
+    # material showing, not the piece's: that piece is not there to be seen
+    # and its paint would be a surprise. What a union adds is the piece
+    # itself, so it keeps its own.
     common = _most_common_attrs(sources.attrs[:n_base])
-    for i in range(n_base, len(sources.attrs)):
-        sources.attrs[i] = dict(common)
+    for span in unseen:
+        for i in span:
+            sources.attrs[i] = dict(common)
     loops = solids._loops_from(man, sources)
     if not loops:
         raise solids.SolidError("empty")
@@ -243,7 +281,10 @@ def _sync_target(target, data, by_uid) -> bool:
     if not ok:
         return moved
     world = {c.uid: _cutter_sig(c) for c in cutters}
-    rel = {c.uid: _cutter_sig(c, to_local) for c in cutters}
+    # The operation is part of what a piece does: changing it alone is a
+    # change to make again.
+    rel = {c.uid: f"{op_of(data, c.uid)}:{_cutter_sig(c, to_local)}"
+           for c in cutters}
     data["world"] = world
     if rel != data["rel"]:
         dirty = True
@@ -261,6 +302,65 @@ def _sync_target(target, data, by_uid) -> bool:
     return True
 
 
+# ---- Which piece made this ---------------------------------------------------
+
+def _on_face(point, ring, tol) -> bool:
+    """Whether ``point`` lies on the flat polygon ``ring`` (within ``tol``)."""
+    from PySide6.QtGui import QVector3D
+    if len(ring) < 3:
+        return False
+    a = ring[0]
+    n = QVector3D()
+    for i in range(len(ring)):          # Newell: any convex or not
+        p, q = ring[i], ring[(i + 1) % len(ring)]
+        n += QVector3D((p.y() - q.y()) * (p.z() + q.z()),
+                       (p.z() - q.z()) * (p.x() + q.x()),
+                       (p.x() - q.x()) * (p.y() + q.y()))
+    if n.lengthSquared() < 1e-18:
+        return False
+    n = n.normalized()
+    if abs(QVector3D.dotProduct(point - a, n)) > tol:
+        return False
+    # In-plane test: the polygon and the point on two axes of the plane.
+    u = (ring[1] - a)
+    u = (u - n * QVector3D.dotProduct(u, n)).normalized()
+    v = QVector3D.crossProduct(n, u)
+    pts = [(QVector3D.dotProduct(p - a, u), QVector3D.dotProduct(p - a, v))
+           for p in ring]
+    x, y = (QVector3D.dotProduct(point - a, u),
+            QVector3D.dotProduct(point - a, v))
+    inside = False
+    for i in range(len(pts)):
+        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % len(pts)]
+        # On an edge counts: the click lands on the line between two faces.
+        ex, ey = x2 - x1, y2 - y1
+        ll = ex * ex + ey * ey
+        if ll > 0:
+            t = max(0.0, min(1.0, ((x - x1) * ex + (y - y1) * ey) / ll))
+            if (x1 + t * ex - x) ** 2 + (y1 + t * ey - y) ** 2 <= tol * tol:
+                return True
+        if (y1 > y) != (y2 > y):
+            if x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+    return inside
+
+
+def piece_at(scene, target, point, tol: float = 1e-3):
+    """The live piece of ``target`` whose surface ``point`` lies on — the
+    side of a hole, what a union added, what an intersection trimmed: every
+    face a piece gives the result lies on that piece. ``None`` when the
+    point is the target's own surface."""
+    if point is None or cut_of(target) is None:
+        return None
+    from core.group import world_mesh
+    for piece in reversed(cutters_of(scene, target)):    # the last on top
+        mesh = world_mesh(piece)
+        for f in mesh.faces:
+            if _on_face(point, list(f.vertices), tol):
+                return piece
+    return None
+
+
 # ---- Group edit ------------------------------------------------------------
 
 def open_base(group) -> None:
@@ -272,6 +372,14 @@ def open_base(group) -> None:
         group.mesh = base_mesh(data)
     if cutter_info(group) is not None:
         group.hidden = False
+
+
+def editing_piece(scene) -> bool:
+    """Whether a live piece is open for editing: the view shows X-ray
+    meanwhile, so the piece is seen through the wall it cuts — the edge of
+    a hole is inside the wall (views/viewport/render.py)."""
+    return any(cutter_info(n["group"]) is not None
+               for n in getattr(scene, "_edit_stack", ()))
 
 
 def close_edit(group) -> None:
@@ -322,23 +430,33 @@ class _CutCommand(Command):
         self._done(scene)
 
 
-class LiveCutCommand(_CutCommand):
-    """``cutter`` starts cutting ``target``, and disappears from view. A
-    target that has a cut already takes one more cutter."""
+#: The plain operation that checks a live one can be made, on copies: Trim
+#: is Subtract that changes nothing.
+_CHECK = {solids.UNION: solids.UNION, solids.SUBTRACT: solids.TRIM,
+          solids.INTERSECT: solids.INTERSECT}
 
-    def __init__(self, cutter, target) -> None:
+
+class LiveCutCommand(_CutCommand):
+    """``cutter`` starts acting on ``target`` (``op``: subtract, union or
+    intersect), and disappears from view. A target that has live pieces
+    already takes one more."""
+
+    def __init__(self, cutter, target, op: str = solids.SUBTRACT) -> None:
         super().__init__()
+        if op not in OPS:
+            raise ValueError(op)
         self.cutter = cutter
         self.target = target
+        self.op = op
 
     def prepare(self) -> None:
-        """Raises :class:`solids.SolidError` if this cut cannot be made, so
-        it reaches the caller (``History.execute`` swallows what ``do``
-        raises). Trim computes it on copies and changes nothing."""
+        """Raises :class:`solids.SolidError` if this cannot be made, so it
+        reaches the caller (``History.execute`` swallows what ``do``
+        raises). The check runs on copies and changes nothing."""
         if cutter_info(self.target) is not None or \
                 cut_of(self.cutter) is not None:
             raise solids.SolidError("cutter in a cut")
-        solids.run(solids.TRIM, [self.cutter, self.target])
+        solids.run(_CHECK[self.op], [self.cutter, self.target])
 
     def do(self, scene) -> None:
         cutter, target = self.cutter, self.target
@@ -365,8 +483,63 @@ class LiveCutCommand(_CutCommand):
         cutter.ext = dict(cutter.ext or {})
         cutter.ext[CUTTER] = {"target": target.uid}
         data["cutters"].append(cutter.uid)
+        data.setdefault("ops", {})[cutter.uid] = self.op
         scene.selection = {target}
         sync(scene)
+        self._done(scene)
+
+
+class SetPieceOpCommand(_CutCommand):
+    """A piece changes what it does to its target: union, subtract or
+    intersect. The result follows at once (``History`` syncs after every
+    command); one that cannot be made keeps the last good result and says
+    why, as a broken piece does."""
+
+    def __init__(self, piece, op: str) -> None:
+        super().__init__()
+        if op not in OPS:
+            raise ValueError(op)
+        self.piece = piece
+        self.op = op
+
+    def do(self, scene) -> None:
+        target = target_of(scene, self.piece)
+        if target is None:
+            from core.history import CommandRejected
+            raise CommandRejected("Not a live piece")
+        self._remember(scene, (target, self.piece))
+        cut_of(target).setdefault("ops", {})[self.piece.uid] = self.op
+        self._done(scene)
+
+
+class TakeOutPieceCommand(_CutCommand):
+    """One piece leaves its live boolean: it comes back as the ordinary,
+    visible object it was, and the result is made again without it. The
+    last piece out leaves the object whole, with no live boolean left."""
+
+    def __init__(self, piece) -> None:
+        super().__init__()
+        self.piece = piece
+
+    def do(self, scene) -> None:
+        target = target_of(scene, self.piece)
+        if target is None:
+            from core.history import CommandRejected
+            raise CommandRejected("Not a live piece")
+        self._remember(scene, (target, self.piece))
+        data = cut_of(target)
+        uid = self.piece.uid
+        data["cutters"] = [u for u in data["cutters"] if u != uid]
+        for key in ("ops", "rel", "world"):
+            (data.get(key) or {}).pop(uid, None)
+        del self.piece.ext[CUTTER]
+        self.piece.hidden = False
+        if not data["cutters"]:
+            target.mesh = base_mesh(data)
+            del target.ext[CUT]
+        else:
+            data["rel"] = {}                # made again on the sync below
+        scene.selection = {self.piece}
         self._done(scene)
 
 

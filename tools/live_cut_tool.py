@@ -2,15 +2,22 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Opening: draw an opening on a face and it goes through the solid.
 
+Any shape works too: drawn on the face of a solid with any tool (Circle,
+Polygon, Lines, Freehand, an extension's), a click on it with this tool
+turns it into an opening (:func:`shape_under`, :meth:`OpeningTool._from_shape`).
+
 The tool is the Rectangle tool on the face of a solid group: the same snaps,
 plane locks and typed «width,height». When the rectangle closes, a box made
 from it goes right through the object and becomes its cutter
 (core/live_cut.py): hidden, still cutting, and the hole follows it.
 
 While the tool is active the cutters already in the model show as ghosts
-(Camera ▸ Hidden Objects), and a click on one selects it: that is how a hole
-is changed, with Move, Scale or Push/Pull. To cut with a piece of any
-shape, Live Cut (tools/solid_tools.py) takes two clicks instead.
+(Camera ▸ Hidden Objects). Over a hole, its jambs or its ghost, the object
+that makes it is outlined, and a click opens it for editing: Push/Pull,
+Move, Scale — the ordinary tools — change the hole as they change the box,
+live, and Esc leaves (:func:`open_piece`). A double click with Select does
+the same (tools/select.py). To cut, add or intersect with a piece of any
+shape, Live Boolean (tools/solid_tools.py) takes two clicks instead.
 """
 from __future__ import annotations
 
@@ -96,21 +103,104 @@ def release_ghosts(viewport, leaving: bool = False) -> None:
     _set_ghosts(viewport, False)
 
 
-def select_ghost(viewport, cutter) -> None:
-    """A click on a ghost: it is selected and Select takes over, so the
-    usual tools change the hole."""
-    viewport.scene.selection = {cutter}
-    viewport.scene.version += 1
+def open_piece(viewport, piece) -> None:
+    """A click on a hole or a ghost: the object that makes it opens for
+    editing, as a double click opens a group, with Select in hand. Every
+    change inside reaches the result at once; Esc leaves, and the piece
+    hides again (core/live_cut.py)."""
+    # Opened first: leaving the live tool turns the ghosts off unless a
+    # piece is being worked on (release_ghosts).
+    viewport.begin_group_edit(piece)
     win = viewport.window() if hasattr(viewport, "window") else None
     back = getattr(win, "_activate_tool", None)
     if callable(back):
         back("select")
-    _say(viewport, tr("Cutter selected: Move, Rotate or Scale it. Click "
-                      "elsewhere or press Esc to finish"), 8000)
     viewport.update()
 
 
-def opening_box(target, corners, normal) -> Mesh | None:
+def piece_under(viewport, screen_x: float, screen_y: float, point):
+    """The live piece a click here would open: its ghost, or the piece
+    whose surface the click lands on in a result (a hole's side, a round
+    face a cylinder made). ``None`` elsewhere."""
+    g = viewport.pick_group(screen_x, screen_y)
+    if g is None:
+        return None
+    if live_cut.cutter_info(g) is not None:
+        return g
+    if live_cut.cut_of(g) is not None:
+        return live_cut.piece_at(viewport.scene, g, point)
+    return None
+
+
+def _solids_cache(viewport) -> list:
+    """The top-level solids a shape may lie on, kept per scene version: the
+    check walks every mesh, and the hover asks on every move."""
+    scene = viewport.scene
+    cache = getattr(viewport, "_opening_solids", None)
+    if cache is not None and cache[0] == scene.version:
+        return cache[1]
+    found = [g for g in scene.groups
+             if isinstance(g, Group) and not g.hidden
+             and live_cut.cutter_info(g) is None and solids.is_solid(g)]
+    viewport._opening_solids = (scene.version, found)
+    return found
+
+
+def shape_target(viewport, face):
+    """The solid ``face`` (a loose flat shape) was drawn on: every corner of
+    it in the plane of one of the solid's faces, and its middle on that
+    face. ``None`` if it lies on none."""
+    if face is None or len(face.vertices) < 3:
+        return None
+    ring = list(face.vertices)
+    mid = sum(ring, QVector3D()) / len(ring)
+    for g in _solids_cache(viewport):
+        for f in world_mesh(g).faces:
+            plane = list(f.vertices)
+            if not live_cut._on_face(mid, plane, 1e-4):
+                continue
+            a = plane[0]
+            n = QVector3D.normal(plane[0], plane[1], plane[2])
+            if all(abs(QVector3D.dotProduct(p - a, n)) < 1e-4 for p in ring):
+                return g
+    return None
+
+
+def shape_under(viewport, screen_x: float, screen_y: float):
+    """``(face, solid)``: a shape drawn on a solid, under the pointer, that a
+    click would turn into an opening; ``None`` elsewhere. Only at the top
+    level of the model, where a shape drawn on a wall from outside lands."""
+    scene = viewport.scene
+    if scene.edit_group is not None:
+        return None
+    pick = getattr(viewport, "pick_face", None)
+    face = pick(screen_x, screen_y) if callable(pick) else None
+    if face is None or face not in scene.mesh.faces:
+        return None
+    target = shape_target(viewport, face)
+    return (face, target) if target is not None else None
+
+
+def _round_shape(mesh, face) -> bool:
+    """Whether the shape's outline is a curve (a circle, an arc), so the
+    opening's sides come out soft."""
+    ring = list(face.loop)
+    for i in range(len(ring)):
+        e = mesh.find_edge(ring[i], ring[(i + 1) % len(ring)])
+        if e is None or getattr(e, "curve", None) is None:
+            return False
+    return True
+
+
+def piece_outline(piece) -> list:
+    """The hard edges of a piece, in the world: what the tools draw over
+    the piece the cursor is on."""
+    mesh = world_mesh(piece)
+    return [(e.a, e.b) for e in mesh.edges
+            if not getattr(e, "soft", False)]
+
+
+def opening_box(target, corners, normal, smooth: bool = False) -> Mesh | None:
     """A closed box on the rectangle ``corners`` that goes right through
     ``target`` along ``normal``, standing a little proud on both sides so the
     cut never leaves a skin. ``None`` when the target is not behind the
@@ -138,6 +228,13 @@ def opening_box(target, corners, normal) -> Mesh | None:
         loops.append([back[i], back[j], front[j], front[i]])
     for loop in loops:
         mesh.add_face(loop).attrs["color"] = list(CUTTER_COLOR)
+    if smooth:
+        # A round shape makes a round box: its sides soft, as a pushed
+        # circle's are.
+        for e in mesh.edges:
+            along = QVector3D.dotProduct(e.b - e.a, n)
+            if abs(along) > 1e-9 and (e.b - e.a).length() - abs(along) < 1e-7:
+                e.soft = True
     return mesh
 
 
@@ -154,6 +251,11 @@ class OpeningTool(RectangleTool):
         super().__init__()
         #: The object the rectangle being drawn will cut.
         self._target = None
+        #: The piece under the cursor, outlined: a click opens it.
+        self.hover_piece = None
+        #: A drawn shape under the cursor, ``(face, solid)``: a click
+        #: turns it into an opening.
+        self.hover_shape = None
 
     # ---- Lifecycle --------------------------------------------------------
     def on_activate(self, viewport) -> None:
@@ -171,15 +273,83 @@ class OpeningTool(RectangleTool):
         super().on_cancel(viewport)
 
     # ---- Input ------------------------------------------------------------
+    def on_hover(self, ctx: ToolContext) -> None:
+        vp = ctx.viewport
+        idle = self.start_point is None
+        x, y = ctx.screen.x(), ctx.screen.y()
+        shape = shape_under(vp, x, y) if idle else None
+        under = (piece_under(vp, x, y, ctx.world)
+                 if idle and shape is None else None)
+        if under is not self.hover_piece or (
+                (shape or (None,))[0] is not (self.hover_shape or (None,))[0]):
+            self.hover_piece = under
+            self.hover_shape = shape
+            self.refresh_hint(vp)
+        super().on_hover(ctx)
+
+    def rubber_band_lines(self):
+        if self.start_point is None and self.hover_shape is not None:
+            ring = list(self.hover_shape[0].vertices)
+            return [(ring[i], ring[(i + 1) % len(ring)])
+                    for i in range(len(ring))]
+        if self.start_point is None and self.hover_piece is not None:
+            return piece_outline(self.hover_piece)
+        return super().rubber_band_lines()
+
+    def _from_shape(self, viewport, face, target) -> None:
+        """The drawn shape becomes an opening: a box on its outline right
+        through the solid, cutting it live; the shape itself goes (it was
+        only the outline). One undo puts the shape back."""
+        from core.history import EraseSelectionCommand
+        mesh = viewport.scene.mesh
+        ring = list(face.vertices)
+        normal = QVector3D.normal(ring[0], ring[1], ring[2])
+        box = opening_box(target, ring, normal,
+                          smooth=_round_shape(mesh, face))
+        if box is None:
+            _say(viewport, tr("The two solids do not overlap"))
+            return
+        loop = list(face.loop)
+        own = []                    # its edges no other face needs
+        for i in range(len(loop)):
+            e = mesh.find_edge(loop[i], loop[(i + 1) % len(loop)])
+            if e is None:
+                continue
+            others = (mesh.faces_at(e.v0) & mesh.faces_at(e.v1)) - {face} \
+                if hasattr(e, "v0") else set()
+            if not others:
+                own.append(e)
+        cutter = Group(box, name=tr("Opening"))
+        cut = live_cut.LiveCutCommand(cutter, target)
+        from tools.solid_tools import _ERRORS
+        try:
+            cut.prepare()
+        except solids.SolidError as err:
+            _say(viewport, tr(_ERRORS.get(str(err), str(err))))
+            return
+        viewport.history.execute(CompoundCommand([
+            EraseSelectionCommand(own, [face]),
+            InsertGroupCommand(cutter), cut]))
+        if viewport.history.last_error is None:
+            _say(viewport, tr("Opening made. Click it to edit it"), 6000)
+        self.hover_shape = None
+        viewport.update()
+
     def on_click(self, ctx: ToolContext) -> None:
         vp = ctx.viewport
         if self.start_point is not None:
             super().on_click(ctx)
             return
-        g = vp.pick_group(ctx.screen.x(), ctx.screen.y())
-        if g is not None and live_cut.cutter_info(g) is not None:
-            select_ghost(vp, g)
+        shape = shape_under(vp, ctx.screen.x(), ctx.screen.y())
+        if shape is not None:
+            self._from_shape(vp, *shape)
             return
+        piece = piece_under(vp, ctx.screen.x(), ctx.screen.y(), ctx.world)
+        if piece is not None:
+            self.hover_piece = None
+            open_piece(vp, piece)
+            return
+        g = vp.pick_group(ctx.screen.x(), ctx.screen.y())
         if g is None or not solids.is_solid(g):
             _say(vp, tr("Start on a face of a solid group or component"))
             return
@@ -212,6 +382,5 @@ class OpeningTool(RectangleTool):
         viewport.history.execute(CompoundCommand(
             [InsertGroupCommand(cutter), cut]))
         if viewport.history.last_error is None:
-            _say(viewport, tr("Opening made. Click its ghost to move or "
-                              "resize it"), 6000)
+            _say(viewport, tr("Opening made. Click it to edit it"), 6000)
         viewport.update()

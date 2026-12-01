@@ -353,14 +353,22 @@ def test_the_right_click_offers_the_cut_and_edit_shows_the_cutter(monkeypatch):
 
         scene.selection = {plain}
         win.show_viewport_context_menu(QPoint(0, 0))
-        assert "Apply Cut" not in [a.text() for a in opened[-1].actions()]
+        assert "Apply Live Boolean" not in [a.text() for a in opened[-1].actions()]
 
         scene.selection = {wall}
         win.show_viewport_context_menu(QPoint(0, 0))
         actions = {a.text(): a for a in opened[-1].actions()}
-        assert {"Edit Cutting Solid", "Apply Cut", "Remove Cut"} <= set(actions)
-        actions["Edit Cutting Solid"].trigger()
-        assert scene.show_hidden_objects and scene.selection == {door}
+        assert {"Live Pieces", "Apply Live Boolean",
+                "Remove Live Boolean"} <= set(actions)
+        (entry,) = actions["Live Pieces"].menu().actions()
+        assert entry.text() == "door — Subtract"
+        acts = {a.text(): a for a in entry.menu().actions()}
+        assert {"Edit Piece", "Live Operation",
+                "Take Out of the Live Boolean"} <= set(acts)
+        acts["Edit Piece"].trigger()
+        assert scene.edit_group is door and not door.hidden
+        win.viewport.end_group_edit()
+        assert door.hidden
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
@@ -465,10 +473,10 @@ def _close(win):
     win.close()
 
 
-def test_the_tool_sits_on_the_modify_toolbar():
+def test_the_tool_sits_on_the_live_booleans_toolbar():
     win, _vp, _wall = _tool_window()
     try:
-        acts = win.toolbars["modify"].actions()
+        acts = win.toolbars["live"].actions()
         assert win._tool_actions["solid_live_cut"] in acts
         assert win._tool_actions["solid_live_cut"] not in \
             win.toolbars["solids"].actions()
@@ -515,8 +523,8 @@ def test_typed_size_makes_the_opening(monkeypatch):
 
 
 @pytest.mark.parametrize("key", ["live_opening", "solid_live_cut"])
-def test_clicking_a_ghost_selects_the_cutter_and_keeps_it_shown(monkeypatch,
-                                                               key):
+def test_clicking_a_ghost_opens_the_cutter_and_keeps_it_shown(monkeypatch,
+                                                             key):
     win, vp, wall = _tool_window()
     try:
         door = _box(1, -1, 1, 2, 1, 2, BLUE, "door")
@@ -526,9 +534,11 @@ def test_clicking_a_ghost_selects_the_cutter_and_keeps_it_shown(monkeypatch,
         monkeypatch.setattr(vp, "pick_group", lambda x, y: door)
         win._activate_tool(key)
         vp.active_tool.on_click(_ctx(vp, V(1.5, -1, 1.5)))
-        assert vp.scene.selection == {door}
+        assert vp.scene.edit_group is door and not door.hidden
         assert vp.active_tool is win._tools["select"]
         assert vp.scene.show_hidden_objects
+        vp.end_group_edit()
+        assert door.hidden
     finally:
         _close(win)
 
@@ -619,7 +629,7 @@ def test_ghosts_go_off_once_the_cutter_is_let_go(monkeypatch):
         vp.active_tool.on_click(_ctx(vp, V(1.5, -1, 1.5)))   # the ghost
         _changed(win)
         assert vp.scene.show_hidden_objects                  # being worked on
-        vp.scene.selection.clear()                           # Esc / elsewhere
+        vp.end_group_edit()                                  # Esc
         _changed(win)
         assert not vp.scene.show_hidden_objects
         assert not win._act_hidden_objects.isChecked()
@@ -635,8 +645,8 @@ def test_ghosts_stay_while_the_cutter_is_open_and_go_after(monkeypatch):
         _cut(vp.scene, vp.history, door, wall)
         monkeypatch.setattr(vp, "pick_group", lambda x, y: door)
         win._activate_tool("solid_live_cut")
-        vp.active_tool.on_click(_ctx(vp, V(1.5, -1, 1.5)))
-        vp.begin_group_edit(door)
+        vp.active_tool.on_click(_ctx(vp, V(1.5, -1, 1.5)))  # opens it
+        assert vp.scene.edit_group is door
         _changed(win)
         assert vp.scene.show_hidden_objects
         vp.end_group_edit()
@@ -658,15 +668,17 @@ def test_ghosts_the_user_turned_on_stay_on():
         _close(win)
 
 
-def test_edit_cutting_solid_ghosts_go_off_once_let_go():
+def test_passing_ghosts_go_off_once_let_go():
+    from tools.live_cut_tool import show_ghosts
     win, vp, wall = _tool_window()
     try:
         door = _box(1, -1, 1, 2, 1, 2, BLUE, "door")
         vp.scene.groups.append(door)
         _cut(vp.scene, vp.history, door, wall)
-        win._on_edit_cutter(wall)                # right-click ▸ Edit Cutting Solid
+        show_ghosts(None, vp)
+        vp.scene.selection = {door}              # a piece being worked on
         _changed(win)
-        assert vp.scene.show_hidden_objects and vp.scene.selection == {door}
+        assert vp.scene.show_hidden_objects
         vp.scene.selection = {wall}              # a click on the wall
         _changed(win)
         assert not vp.scene.show_hidden_objects
@@ -682,7 +694,8 @@ def test_passing_ghosts_are_not_saved_in_the_file_nor_in_scenes(tmp_path):
         door = _box(1, -1, 1, 2, 1, 2, BLUE, "door")
         vp.scene.groups.append(door)
         _cut(vp.scene, vp.history, door, wall)
-        win._on_edit_cutter(wall)
+        from tools.live_cut_tool import show_ghosts
+        show_ghosts(None, vp)
         assert vp.scene.show_hidden_objects
         save_scene(vp.scene, tmp_path / "a.igz")
         back = Scene()
