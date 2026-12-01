@@ -2792,6 +2792,31 @@ class MaterialsPanel(QWidget):
         edit_col = QVBoxLayout(self._edit_body)
         edit_col.setContentsMargins(0, 0, 0, 0)
         edit_col.setSpacing(3)
+        # The image itself (#1771): a material of the model takes another
+        # picture under the SAME name — what attributes, formulas and
+        # dynamic components look it up by. Only for a textured material
+        # already in the model; a library swatch has no faces to change.
+        self._image_row = QWidget()
+        image_row = QHBoxLayout(self._image_row)
+        image_row.setContentsMargins(0, 0, 0, 0)
+        image_row.setSpacing(4)
+        image_row.addWidget(QLabel(tr("Image")))
+        self._image_thumb = QLabel()
+        self._image_thumb.setFixedSize(24, 18)
+        image_row.addWidget(self._image_thumb)
+        self._image_name = QLabel()
+        self._image_name.setMinimumWidth(20)
+        self._image_name.setSizePolicy(QSizePolicy.Ignored,
+                                       QSizePolicy.Preferred)
+        image_row.addWidget(self._image_name, 1)
+        change_btn = QPushButton(tr("Change…"))
+        change_btn.setToolTip(tr(
+            "Use another image for this material — same name, on every "
+            "face that wears it"))
+        change_btn.clicked.connect(self._on_change_active_image)
+        image_row.addWidget(change_btn)
+        self._image_row.setVisible(False)
+        edit_col.addWidget(self._image_row)
         edit_row = QHBoxLayout()
         edit_col.addLayout(edit_row)
         edit_row.setContentsMargins(0, 0, 0, 0)
@@ -3509,6 +3534,10 @@ class MaterialsPanel(QWidget):
             menu.addAction(tr("Rename…"),
                            lambda: QTimer.singleShot(
                                0, lambda: self._ask_rename(name)))
+            if mat.texture:
+                menu.addAction(tr("Change image…"),
+                               lambda: QTimer.singleShot(
+                                   0, lambda: self._change_image(name)))
         if color is not None:
             # The dialog opens once the menu has closed: a modal opened
             # inside the menu's own event loop came back without a colour.
@@ -3742,6 +3771,81 @@ class MaterialsPanel(QWidget):
             self._rot_box.setValue(0.0)
             self._tint = None
         self._refresh_tint_swatch()
+
+    def _refresh_image_row(self, reg) -> None:
+        """The «Image» row shows the picture of a textured material of the
+        model (untinted, the file the user chose), or hides."""
+        row = getattr(self, "_image_row", None)
+        if row is None:
+            return
+        tex = reg.texture if reg is not None else None
+        if not tex:
+            row.setVisible(False)
+            return
+        source = tex.get("base") or tex.get("path") or ""
+        pm = _texture_pixmap(source, size=24) if source else None
+        self._image_thumb.setPixmap(pm.scaled(
+            24, 18, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            if pm is not None else QPixmap())
+        # An image unpacked from an .igz carries its content hash in front
+        # («1f51…-brick.png»): the user knows it by the file's own name.
+        import re
+        self._image_name.setText(
+            re.sub(r"^[0-9a-f]{16}-", "", Path(source).name))
+        self._image_name.setToolTip(source)
+        row.setVisible(True)
+
+    def _on_change_active_image(self) -> None:
+        mat = PaintTool.current_material
+        if mat is not None:
+            self._change_image(mat.name)
+
+    def _change_image(self, name: str) -> bool:
+        """Change the image of the model's textured material *name*, keeping
+        its name, on everything that wears it — one undo step (#1771)."""
+        from core.history import ReplaceMaterialImageCommand
+        from core.texture import is_image_file
+        from tools.paint import rename_recent
+        scene = self._window.viewport.scene
+        reg = scene.materials.get(name)
+        if reg is None or not reg.texture:
+            return False
+        source = reg.texture.get("base") or reg.texture.get("path") or ""
+        start = (str(Path(source).parent) if source and Path(source).parent
+                 .is_dir() else str(_TEX_DIR))
+        path_str, _ = file_dialogs.getOpenFileName(
+            self, tr("Change image: {name}", name=name), start,
+            tr("Images (*.png *.jpg *.jpeg *.bmp);;All (*)"))
+        if not path_str:
+            return False
+        if not is_image_file(path_str):
+            self._window.statusBar().showMessage(tr(
+                "{file} is not an image", file=Path(path_str).name), 4000)
+            return False
+        history = self._window.viewport.history
+        if not history.execute(ReplaceMaterialImageCommand(name, path_str)):
+            reason = history.last_rejected or history.last_error
+            if reason:
+                self._window.statusBar().showMessage(reason, 4000)
+            return False
+        new = scene.materials.get(name) or reg
+        active = PaintTool.current_material
+        if active is not None and active.name == name:
+            PaintTool.current_material = new
+            PaintTool.current_texture = dict(new.texture or {}) or None
+        recent = rename_recent(PaintTool.recent, name, new.face_attrs())
+        if recent != PaintTool.recent:
+            PaintTool.recent = recent
+            self.recent_materials_changed()
+        self._window.viewport.notify_scene_changed()
+        self._window.viewport.update()
+        self.refresh_in_model()
+        self._load_texture_fields()
+        self._refresh_preview()
+        self._window.statusBar().showMessage(
+            tr("Material '{name}' updated on every face that wears it",
+               name=name), 3000)
+        return True
 
     def _refresh_tint_swatch(self) -> None:
         """The colour button wears the tint (or reads "—" when there is
@@ -3978,6 +4082,7 @@ class MaterialsPanel(QWidget):
         """The Paint tool painted with a material: keep it and show it."""
         save_recent_materials(PaintTool.recent)
         self._refresh_recent()
+        self._sync_image_row()
 
     def _refresh_recent(self) -> None:
         while self._recent_grid.count():
@@ -4070,8 +4175,20 @@ class MaterialsPanel(QWidget):
             self._color_btn.setStyleSheet(
                 "QPushButton { padding:0; border:1px solid #555; }")
 
+    def _sync_image_row(self) -> None:
+        """«Image» follows the active material: shown once it is a textured
+        material of the model — after its first paint too."""
+        mat = PaintTool.current_material
+        vp = getattr(self._window, "viewport", None)
+        self._refresh_image_row(
+            vp.scene.materials.get(mat.name)
+            if (mat is not None and vp is not None
+                and not PaintTool.current_is_default
+                and PaintTool.current_texture is not None) else None)
+
     def _refresh_preview(self) -> None:
         self._refresh_name_bar()
+        self._sync_image_row()
         if PaintTool.current_is_default:
             self._preview.setPixmap(_default_pixmap())
             self._preview.setToolTip(tr("Default material (no material)"))

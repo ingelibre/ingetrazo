@@ -4719,5 +4719,10 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Change…": "Αλλαγή…",
+ "Change image…": "Αλλαγή εικόνας…",
+ "Change image: {name}": "Αλλαγή εικόνας: {name}",
+ "{file} is not an image": "Το {file} δεν είναι εικόνα",
+ "Use another image for this material — same name, on every face that wears it": "Χρήση άλλης εικόνας για αυτό το υλικό — ίδιο όνομα, σε όλες τις έδρες που το φέρουν"
 }

@@ -4722,5 +4722,10 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Change…": "Canvia…",
+ "Change image…": "Canvia la imatge…",
+ "Change image: {name}": "Canvia la imatge: {name}",
+ "{file} is not an image": "{file} no és una imatge",
+ "Use another image for this material — same name, on every face that wears it": "Fes servir una altra imatge per a aquest material — mateix nom, a totes les cares que el porten"
 }

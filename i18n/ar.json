@@ -4756,5 +4756,10 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Change…": "تغيير…",
+ "Change image…": "تغيير الصورة…",
+ "Change image: {name}": "تغيير الصورة: {name}",
+ "{file} is not an image": "{file} ليس صورة",
+ "Use another image for this material — same name, on every face that wears it": "استخدام صورة أخرى لهذه المادة — الاسم نفسه، على كل الأوجه التي تحملها"
 }
