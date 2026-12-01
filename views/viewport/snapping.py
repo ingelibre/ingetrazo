@@ -1865,7 +1865,7 @@ class SnappingMixin:
 
     def _build_ctx(self, ev) -> Optional[ToolContext]:
         self._sync_axes()
-        p = ev.position().toPoint()
+        p = ev.position()
         snap = self._snap_at(p.x(), p.y(), ev.modifiers())
         if snap is None:
             return None
