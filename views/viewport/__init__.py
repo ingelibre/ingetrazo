@@ -611,6 +611,11 @@ _OUTLINE_FRAME_METHODS = (Viewport._placement_frame, Viewport._proto_base_chunk,
 #: Every part of the package; __init__ last, as it holds the least.
 _PARTS = (_support, interaction, value_input, snapping, picking, occlusion, projection, group_edit, clipboard, overlay, sections, render, instancing, billboards, chunks, image_planes, geo, shadows, gl_setup)
 
+#: A part's name set from the package, with what each part held before it:
+#: ``{name: [(part, value), ...]}``. Deleting the name from the package
+#: gives these back instead of taking the name out of the parts.
+_SET_FROM_PACKAGE: dict = {}
+
 
 class _ViewportPackage(_vp_types.ModuleType):
     """``views.viewport`` as the one module it was before the split: a name
@@ -626,13 +631,28 @@ class _ViewportPackage(_vp_types.ModuleType):
         own_part = (isinstance(value, _vp_types.ModuleType)
                     and value.__name__ == f"{self.__name__}.{name}")
         if not own_part:
+            if held and name not in vars(self):
+                kept = _SET_FROM_PACKAGE.setdefault(
+                    name, [(p, vars(p)[name]) for p in held])
+                if all(value is old for _p, old in kept):
+                    del _SET_FROM_PACKAGE[name]     # given back by hand
             for part in held:
                 setattr(part, name, value)
         if not held or name in vars(self):
             super().__setattr__(name, value)
 
     def __delattr__(self, name):
+        # pytest 9.2's monkeypatch undoes a name it did not find in the
+        # package's own __dict__ by deleting it. Taking it out of every part
+        # left their code without its own globals (NameError in every later
+        # test of the process); the parts get back what they held instead.
+        # Set twice in one test, the name is deleted twice: the second
+        # finds the parts already given back and leaves them as they are.
         held = [p for p in _PARTS if name in vars(p)]
+        if name not in vars(self) and held:
+            for part, old in _SET_FROM_PACKAGE.pop(name, ()):
+                setattr(part, name, old)
+            return
         for part in held:
             delattr(part, name)
         if not held or name in vars(self):
