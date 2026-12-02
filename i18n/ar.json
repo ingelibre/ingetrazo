@@ -4756,5 +4756,13 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "360° panorama — the one in Styles": "بانوراما 360° — المستخدمة في أنماط العرض",
+ "Light:": "الإضاءة:",
+ "How bright the panorama is in the render; the view does not change": "مدى سطوع البانوراما في التصيير؛ لا يتغير المشهد",
+ "Add the sun of Shadows": "إضافة شمس لوحة الظلال",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "لصور JPG أو PNG التي لا تكاد تعطي ظلالًا؛ أما صورة HDR فعادةً ما تحمل شمسها الخاصة",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "البانوراما نفسها في أنماط العرض: تغييرها أو تدويرها هنا يغيّرها في المشهد أيضًا.",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "مع EEVEE تكون الأرض مستوى رماديًا يخفي النصف السفلي من الصورة؛ ومع Cycles لا تظهر إلا ظلالها.",
+ "Choose a 360° panorama under Ambience first.": "اختر أولًا بانوراما 360° ضمن «أجواء»."
 }

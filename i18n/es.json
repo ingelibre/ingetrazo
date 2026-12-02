@@ -4719,5 +4719,13 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "360° panorama — the one in Styles": "Panorámica 360° — la de Estilos",
+ "Light:": "Luz:",
+ "How bright the panorama is in the render; the view does not change": "Cuánto brilla la panorámica en el render; la vista no cambia",
+ "Add the sun of Shadows": "Añadir el sol de Sombras",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Para un JPG o PNG, que casi no da sombras; una imagen HDR suele traer su propio sol",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "La misma panorámica de Estilos: al cambiarla o girarla aquí, cambia también en la vista.",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "Con EEVEE el suelo es un plano gris que tapa la mitad inferior de la imagen; con Cycles solo se ven sus sombras.",
+ "Choose a 360° panorama under Ambience first.": "Elige antes una panorámica de 360° en Ambiente."
 }

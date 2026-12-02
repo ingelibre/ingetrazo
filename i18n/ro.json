@@ -4719,5 +4719,13 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "360° panorama — the one in Styles": "Panoramă 360° — cea din Stiluri",
+ "Light:": "Lumină:",
+ "How bright the panorama is in the render; the view does not change": "Cât de luminoasă este panorama în randare; vederea nu se schimbă",
+ "Add the sun of Shadows": "Adaugă soarele din Umbre",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Pentru un JPG sau PNG, care aproape nu dă umbre; o imagine HDR vine de obicei cu propriul soare",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Aceeași panoramă ca în Stiluri: dacă o schimbi sau o rotești aici, se schimbă și în vedere.",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "Cu EEVEE solul este un plan gri care ascunde jumătatea de jos a imaginii; cu Cycles se văd doar umbrele.",
+ "Choose a 360° panorama under Ambience first.": "Alege mai întâi o panoramă 360° la Ambianță."
 }

@@ -4719,5 +4719,13 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "360° panorama — the one in Styles": "360° panoramika — Estiloetakoa",
+ "Light:": "Argia:",
+ "How bright the panorama is in the render; the view does not change": "Panoramikak renderrean duen distira; bista ez da aldatzen",
+ "Add the sun of Shadows": "Gehitu Itzalak paneleko eguzkia",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "JPG edo PNG baterako, ia itzalik ematen ez duelako; HDR irudi batek bere eguzkia ekarri ohi du",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Estiloetako panoramika bera: hemen aldatu edo biratzen baduzu, bistan ere aldatzen da.",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "EEVEErekin zorua irudiaren beheko erdia estaltzen duen plano grisa da; Cyclesekin itzalak bakarrik ikusten dira.",
+ "Choose a 360° panorama under Ambience first.": "Aukeratu lehenik 360°-ko panoramika bat Ingurumena atalean."
 }

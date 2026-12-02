@@ -4723,5 +4723,13 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "360° panorama — the one in Styles": "ภาพพาโนรามา 360° — ภาพเดียวกับในสไตล์",
+ "Light:": "แสง:",
+ "How bright the panorama is in the render; the view does not change": "ความสว่างของภาพพาโนรามาในการเรนเดอร์ มุมมองจะไม่เปลี่ยน",
+ "Add the sun of Shadows": "เพิ่มดวงอาทิตย์จากแผงเงา",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "สำหรับ JPG หรือ PNG ซึ่งแทบไม่ให้เงา ส่วนภาพ HDR มักมีดวงอาทิตย์ของตัวเอง",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "ภาพพาโนรามาเดียวกับในสไตล์ เมื่อเปลี่ยนหรือหมุนที่นี่ มุมมองก็จะเปลี่ยนด้วย",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "ใน EEVEE พื้นดินเป็นระนาบสีเทาที่บังครึ่งล่างของภาพ ใน Cycles จะเห็นเฉพาะเงา",
+ "Choose a 360° panorama under Ambience first.": "เลือกภาพพาโนรามา 360° ในส่วนบรรยากาศรอบข้างก่อน"
 }

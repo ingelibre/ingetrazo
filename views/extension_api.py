@@ -158,6 +158,12 @@ class ExtensionApp:
             return
         self.viewport.sceneVersionChanged.connect(lambda _v: fn())
 
+    def on_style_changed(self, fn) -> None:
+        """Call ``fn()`` whenever the display style is set or edited — the
+        Styles window, the View menu, a scene recalled — which is no edit
+        of the model and does not reach :meth:`on_document_changed`."""
+        self._window.__dict__.setdefault("_style_change_hooks", []).append(fn)
+
     def on_document_closed(self, fn) -> None:
         """Call ``fn(scene)`` when a project's tab is closed, with the
         scene that goes — to drop whatever the extension kept for it. The

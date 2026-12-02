@@ -153,6 +153,7 @@ def setup(app):
     app.set_document_data({"levels": [...]})
     app.on_document_changed(refresh)      # edits, undo, New, Open, tab switch
     app.on_document_closed(forget)        # forget(scene): a project tab closed
+    app.on_style_changed(refresh)         # the display style was set or edited
 
     # A tab in the side tray, beside Properties / BIM / Terrain. It goes
     # back where the user left it and is listed in Window ▸ Panels (the

@@ -4747,5 +4747,13 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
+ "360° panorama — the one in Styles": "Ảnh toàn cảnh 360° — ảnh trong Kiểu hiển thị",
+ "Light:": "Ánh sáng:",
+ "How bright the panorama is in the render; the view does not change": "Độ sáng của ảnh toàn cảnh trong bản kết xuất; khung nhìn không đổi",
+ "Add the sun of Shadows": "Thêm mặt trời của Đổ bóng",
+ "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Dành cho JPG hoặc PNG vì gần như không tạo bóng; ảnh HDR thường có sẵn mặt trời",
+ "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Cùng ảnh toàn cảnh với Kiểu hiển thị: đổi hoặc xoay ở đây thì khung nhìn cũng đổi theo.",
+ "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "Với EEVEE, mặt đất là một mặt phẳng xám che nửa dưới của ảnh; với Cycles chỉ thấy bóng đổ.",
+ "Choose a 360° panorama under Ambience first.": "Trước tiên hãy chọn ảnh toàn cảnh 360° trong mục Môi trường xung quanh."
 }
