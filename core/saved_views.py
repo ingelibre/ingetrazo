@@ -26,7 +26,7 @@ class SavedView:
                  two_point: bool = False, hidden_layers=None, style=None, section=None,
                  georef=None, shadows=None, hidden_objects=None,
                  hidden_shown=None, folder=None, lens=None,
-                 photo=None) -> None:
+                 photo=None, extras=None) -> None:
         self.name = name
         #: The folder of the Scenes tab the scene is filed under, or
         #: ``None`` at the top (core.scene_folders, #1158). Only organises
@@ -91,6 +91,11 @@ class SavedView:
         #: or ``None``. Showing the scene shows the photo behind the model
         #: until the camera moves.
         self.photo = photo
+        #: What extensions keep per scene, ``{extension key: dict}``
+        #: (:mod:`core.scene_extras`). A key is only ever replaced by its own
+        #: extension, so the data of one that is not installed survives.
+        self.extras = {k: dict(v) for k, v in (extras or {}).items()
+                       if isinstance(v, dict)}
 
     # ---- Snapshot / recall ---------------------------------------------------
     @classmethod
@@ -101,7 +106,9 @@ class SavedView:
         if style is None:
             style = getattr(scene, "display_style", None)
         t = camera.target
+        from core import scene_extras
         return cls(name, target=(t.x(), t.y(), t.z()),
+                   extras=scene_extras.capture(scene, camera),
                    distance=camera.distance, yaw=camera.yaw,
                    pitch=camera.pitch, fov_deg=camera.fov_deg,
                    perspective=camera.perspective,
@@ -146,6 +153,9 @@ class SavedView:
         fresh.folder = self.folder
         # A photo scene stays one: Update keeps the photo and its lines.
         fresh.photo = self.photo
+        # An extension that is not here keeps what it had; the ones that are
+        # say it afresh.
+        fresh.extras = {**self.extras, **fresh.extras}
         self.__dict__.update(fresh.__dict__)
 
     def apply(self, scene, camera, put_style=None) -> None:
@@ -253,6 +263,8 @@ class SavedView:
             entry["folder"] = self.folder
         if self.photo is not None:
             entry["photo"] = self.photo.to_dict()
+        if self.extras:
+            entry["extras"] = {k: dict(v) for k, v in self.extras.items()}
         return entry
 
     @classmethod
@@ -277,7 +289,9 @@ class SavedView:
                            if isinstance(raw.get("folder"), str) else None),
                    lens=(raw.get("lens")
                          if isinstance(raw.get("lens"), dict) else None),
-                   photo=_photo_from(raw.get("photo")))
+                   photo=_photo_from(raw.get("photo")),
+                   extras=(raw.get("extras")
+                           if isinstance(raw.get("extras"), dict) else None))
 
     # ---- The camera alone (Camera from Photo's undo) -------------------------
     def camera_state(self) -> dict:

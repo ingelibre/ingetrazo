@@ -8240,6 +8240,10 @@ class ScenesPanel(QWidget):
         if callable(enter):
             enter(view if getattr(view, "photo", None) is not None
                   else None)
+        # What extensions keep per scene (Render Studio's look...) comes back
+        # now that the camera and the photo are in place.
+        from core import scene_extras
+        scene_extras.recall(view, scene)
         # A scene that only moves the camera changes nothing the caches
         # keyed on ``scene.version`` hold: bumping it re-synced every edge
         # and profile of the model (120 ms on a 1 M-face building) and
