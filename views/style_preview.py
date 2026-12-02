@@ -148,6 +148,9 @@ def style_preview(style: Style, size: QSize) -> QPixmap:
                     color = _color(AXIS_COLORS[axis])
                 elif style.edge_color_mode == "material" and index in (1, 6, 7, 8):
                     color = _color((0.68, 0.55, 0.39))
+                elif style.edge_color_mode == "layer":
+                    color = _color(((0.80, 0.33, 0.25), (0.27, 0.55, 0.75),
+                                    (0.45, 0.62, 0.30))[index % 3])
                 width = style.profile_width if style.profiles and index in outline else 1.0
                 if style.depth_cue:
                     width = max(width, 1 + (style.depth_cue_width - 1)

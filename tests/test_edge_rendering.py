@@ -841,3 +841,40 @@ def test_switching_a_section_plane_off_brings_the_whole_model_back(cube_viewport
     scene.set_active_section(None)
     scene.version += 1
     assert np.array_equal(pixels(), whole)
+
+
+def _hue(image):
+    """Mean RGB of the drawn (non-white) pixels."""
+    rgb = image[:, :, :3].astype(float)
+    drawn = rgb.min(axis=2) < 200
+    return rgb[drawn].mean(axis=0)
+
+
+def test_a_line_type_with_its_own_colour_inks_its_edges_with_it(drawing):
+    """A membrane drawn as a red dashed line type: red with «Layer line»
+    on, whatever the colour mode; the style's colour with it off."""
+    from core.layers import set_linetype_color
+    vp, render, _renderer = drawing
+    _line(vp)
+    vp.scene.layers.append(Layer("Membrane", linetype="dashed"))
+    set_linetype_color(vp.scene, "dashed", (0.85, 0.1, 0.1))
+    vp.scene.mesh.edges[0].layer = "Membrane"
+    vp.scene.version += 1
+    for mode in ("same", "material", "layer"):
+        red = _hue(render(_style(edge_color_mode=mode, profiles=True, profile_width=3)))
+        assert red[0] > 150 and red[1] < 90 and red[2] < 90, (mode, red)
+    black = _hue(render(_style(dashes=False, profiles=True, profile_width=3)))
+    assert black.max() < 90, black
+
+
+def test_by_layer_colours_each_edge_with_its_layer(drawing):
+    vp, render, _renderer = drawing
+    vp.scene.mesh.add_edge(V(-1, 0, -0.5), V(1, 0, -0.5)).layer = "Walls"
+    vp.scene.mesh.add_edge(V(-1, 0, 0.5), V(1, 0, 0.5))
+    vp.scene.layers.append(Layer("Walls", color=(0.1, 0.6, 0.2)))
+    vp.scene.version += 1
+    image = render(_style(edge_color_mode="layer", profiles=True, profile_width=3))
+    green = _hue(image[HEIGHT // 2:])          # the edge at z = -0.5, below
+    plain = _hue(image[:HEIGHT // 2])          # the default layer's edge
+    assert green[1] > green[0] + 60 and green[1] > green[2] + 60, green
+    assert plain.max() < 90, plain

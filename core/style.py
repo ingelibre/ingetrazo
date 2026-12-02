@@ -31,7 +31,7 @@ from core.modeling_style import load_modeling_colors, load_modeling_visibility
 
 FACE_MODES = ("textures", "shaded", "hidden_line", "monochrome",
               "wireframe")
-EDGE_COLOR_MODES = ("same", "material", "axis")
+EDGE_COLOR_MODES = ("same", "material", "axis", "layer")
 PROFILE_CAPS = ("butt", "round", "square", "round_extended")
 ENDPOINT_TYPES = ("default", "round", "square", "triangle")
 EDGE_WIDTH_RANGE = (1, 20)
