@@ -2858,7 +2858,7 @@ def _expression_result_text(value, plain: bool) -> str:
     return one(value)
 
 
-def _parse_length_field(field: str):
+def _parse_length_field(field: str, unit=None):
     """One typed length in metres: metric or imperial, the usual forms.
 
     ``2`` (the document's unit, issue #33) · ``30cm`` · ``1500mm`` ·
@@ -2867,7 +2867,7 @@ def _parse_length_field(field: str):
     a length. The reading itself lives in ``core.units.parse``, the one
     every length field shares."""
     from core.units import parse_length_field
-    return parse_length_field(field)
+    return parse_length_field(field, unit)
 
 
 class _AltWatch(QObject):

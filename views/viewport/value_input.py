@@ -341,7 +341,8 @@ class ValueInputMixin:
         return False
 
     @staticmethod
-    def _parse_value_buffer(buffer: str, comma_lists: bool = False):
+    def _parse_value_buffer(buffer: str, comma_lists: bool = False,
+                            unit=None):
         """Return a float, a 2-tuple ``(w, h)`` (rectangle dimensions), a
         3-tuple ``(dx, dy, dz)`` (delta), or ``None`` on parse error. Each tool's
         ``on_value`` accepts the arity it understands and ignores the rest.
@@ -364,13 +365,16 @@ class ValueInputMixin:
         **Calculations (#630).** An entry that starts with ``=`` is read as
         arithmetic, one result per ``;`` field: ``=1.25*2+2.45/2``,
         ``=3/2;=1+0,5`` (the ``=`` of the later fields may be left out).
-        Spaces are free inside it and a comma is always a decimal."""
+        Spaces are free inside it and a comma is always a decimal.
+
+        ``unit`` is what a bare number means, the document's unit when
+        None: the sheet composer reads paper millimetres."""
         from core.units import plain_marks
         buffer = plain_marks(buffer)
         if is_expression(buffer):
             nums = []
             for field in _expression_fields(buffer):
-                r = parse_units(field, "length")
+                r = parse_units(field, "length", unit)
                 if not r.ok:
                     return None
                 nums.append(r.value)
@@ -438,7 +442,7 @@ class ValueInputMixin:
         fields = [f for group in buffer.replace(",", ".").split(";")
                   for f in _merge_mixed_numbers(group.split())]
         for p in fields:
-            v = _parse_length_field(p)
+            v = _parse_length_field(p, unit)
             if v is None:
                 return None
             nums.append(v)
