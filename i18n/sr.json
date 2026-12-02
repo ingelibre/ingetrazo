@@ -4719,5 +4719,18 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Material for the render…": "Материјал за рендеровање…",
+ "Material for the render: {name}": "Материјал за рендеровање: {name}",
+ "Finish:": "Завршна обрада:",
+ "Reflection": "Одсјај",
+ "Metallic": "Металност",
+ "Refraction index": "Индекс преламања",
+ "Relief": "Рељеф",
+ "Own light": "Сопствена светлост",
+ "Light colour": "Боја светлости",
+ "The grey mark on each slider is the finish's own value.": "Сива ознака на сваком клизачу је сопствена вредност завршне обраде.",
+ "Reset to the finish": "Врати на завршну обраду",
+ "{finish} (custom)": "{finish} (прилагођено)",
+ "Material for the render of '{name}' updated": "Материјал за рендеровање „{name}“ је ажуриран"
 }

@@ -4720,5 +4720,18 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Material for the render…": "렌더링용 재질…",
+ "Material for the render: {name}": "렌더링용 재질: {name}",
+ "Finish:": "마감:",
+ "Reflection": "반사",
+ "Metallic": "금속성",
+ "Refraction index": "굴절률",
+ "Relief": "요철",
+ "Own light": "자체 발광",
+ "Light colour": "빛의 색",
+ "The grey mark on each slider is the finish's own value.": "각 슬라이더의 회색 표시는 마감 자체의 값입니다.",
+ "Reset to the finish": "마감으로 재설정",
+ "{finish} (custom)": "{finish} (사용자 지정)",
+ "Material for the render of '{name}' updated": "'{name}'의 렌더링용 재질을 업데이트했습니다"
 }

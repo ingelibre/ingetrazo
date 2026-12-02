@@ -17,6 +17,7 @@ Render with Blender script turns into a full Blender material.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Optional
 
@@ -35,15 +36,97 @@ LABELS = {
     "water": "Water",
 }
 
-#: glTF PBR values per finish: (roughness, metallic, transmission, ior).
-PBR = {
-    "matte": (0.9, 0.0, 0.0, 1.5),
-    "satin": (0.45, 0.0, 0.0, 1.5),
-    "gloss": (0.12, 0.0, 0.0, 1.5),
-    "metal": (0.3, 1.0, 0.0, 1.5),
-    "glass": (0.02, 0.0, 1.0, 1.45),
-    "water": (0.03, 0.0, 0.0, 1.33),
+#: What each finish means, channel by channel — the ONE table: the GLB's
+#: standard values, the starting point of «Material for the render» (#194)
+#: and the values the Render with Blender script sets (it keeps its own
+#: copy, as it runs inside Blender: tests/test_material_render.py checks
+#: they agree). ``bump`` is the relief (0–1; the water's ripples),
+#: ``emission`` the strength of the surface's own light and
+#: ``emission_k`` its colour temperature in kelvin.
+BASE = {
+    "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "satin": {"roughness": 0.45, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "gloss": {"roughness": 0.1, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "metal": {"roughness": 0.28, "metallic": 1.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "glass": {"roughness": 0.0, "metallic": 0.0, "transmission": 1.0,
+              "ior": 1.45, "bump": 0.0},
+    "water": {"roughness": 0.02, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.33, "bump": 0.24},
 }
+for _values in BASE.values():
+    _values.update(emission=0.0, emission_k=6500.0)
+
+#: glTF PBR values per finish: (roughness, metallic, transmission, ior).
+PBR = {f: (v["roughness"], v["metallic"], v["transmission"], v["ior"])
+       for f, v in BASE.items()}
+
+#: The channels «Material for the render» adjusts, and their range. A
+#: material stores only the ones it changes (``Material.render``).
+CHANNELS = {
+    "roughness": (0.0, 1.0),
+    "metallic": (0.0, 1.0),
+    "transmission": (0.0, 1.0),
+    "ior": (1.0, 3.0),
+    "bump": (0.0, 1.0),
+    "emission": (0.0, 50.0),
+    "emission_k": (1500.0, 12000.0),
+}
+
+
+def clean(render) -> dict | None:
+    """The adjustments worth keeping: known channels only, numbers inside
+    their range; ``None`` when nothing is left (a file from another
+    version, a hand-edited one)."""
+    if not isinstance(render, dict):
+        return None
+    out = {}
+    for key, (lo, hi) in CHANNELS.items():
+        value = render.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if value != value:                          # NaN
+            continue
+        out[key] = min(hi, max(lo, float(value)))
+    return out or None
+
+
+def effective(finish: str, render=None) -> dict:
+    """Every channel's value: the finish's, then the material's own."""
+    values = dict(BASE.get(finish, BASE["matte"]))
+    values.update(clean(render) or {})
+    return values
+
+
+def kelvin_rgb(kelvin: float) -> tuple:
+    """The colour (RGB 0–1) of a light of ``kelvin`` degrees: a fit of the
+    black-body curve — warm orange at 1500 K, white near 6500 K, blue above."""
+    t = min(40000.0, max(1000.0, float(kelvin))) / 100.0
+    if t <= 66:
+        r = 255.0
+        g = 99.4708025861 * math.log(t) - 161.1195681661
+        b = 0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
+    else:
+        r = 329.698727446 * (t - 60) ** -0.1332047592
+        g = 288.1221695283 * (t - 60) ** -0.0755148492
+        b = 255.0
+    return tuple(round(min(255.0, max(0.0, c)) / 255.0, 4) for c in (r, g, b))
+
+
+def blender_values(render) -> dict | None:
+    """What the GLB's ``extras["ingetrazo_render"]`` carries for Render with
+    Blender: the adjusted channels, and the light's colour already worked
+    out when it has one of its own."""
+    own = clean(render)
+    if not own:
+        return None
+    out = dict(own)
+    if "emission" in own or "emission_k" in own:
+        out["emission_rgb"] = list(kelvin_rgb(own.get("emission_k", 6500.0)))
+    return out
 
 # Keywords, Spanish / English / Portuguese, matched as whole words or word
 # starts in the name and the picture's file name. Order matters: water and

@@ -4723,5 +4723,18 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Material for the render…": "Material untuk render…",
+ "Material for the render: {name}": "Material untuk render: {name}",
+ "Finish:": "Hasil akhir:",
+ "Reflection": "Pantulan",
+ "Metallic": "Metalik",
+ "Refraction index": "Indeks bias",
+ "Relief": "Relief",
+ "Own light": "Cahaya sendiri",
+ "Light colour": "Warna cahaya",
+ "The grey mark on each slider is the finish's own value.": "Tanda abu-abu di setiap penggeser adalah nilai hasil akhir itu sendiri.",
+ "Reset to the finish": "Kembalikan ke hasil akhir",
+ "{finish} (custom)": "{finish} (khusus)",
+ "Material for the render of '{name}' updated": "Material untuk render '{name}' diperbarui"
 }

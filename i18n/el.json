@@ -4719,5 +4719,18 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Material for the render…": "Υλικό για την απόδοση…",
+ "Material for the render: {name}": "Υλικό για την απόδοση: {name}",
+ "Finish:": "Φινίρισμα:",
+ "Reflection": "Αντανάκλαση",
+ "Metallic": "Μεταλλικό",
+ "Refraction index": "Δείκτης διάθλασης",
+ "Relief": "Ανάγλυφο",
+ "Own light": "Δικό του φως",
+ "Light colour": "Χρώμα του φωτός",
+ "The grey mark on each slider is the finish's own value.": "Το γκρι σημάδι σε κάθε ρυθμιστικό είναι η τιμή του ίδιου του φινιρίσματος.",
+ "Reset to the finish": "Επαναφορά στο φινίρισμα",
+ "{finish} (custom)": "{finish} (προσαρμοσμένο)",
+ "Material for the render of '{name}' updated": "Το υλικό για την απόδοση του «{name}» ενημερώθηκε"
 }

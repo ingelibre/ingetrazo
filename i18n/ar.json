@@ -4756,5 +4756,18 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
+ "Material for the render…": "مادة للتصيير…",
+ "Material for the render: {name}": "مادة للتصيير: {name}",
+ "Finish:": "التشطيب:",
+ "Reflection": "الانعكاس",
+ "Metallic": "معدني",
+ "Refraction index": "معامل الانكسار",
+ "Relief": "البروز",
+ "Own light": "ضوء ذاتي",
+ "Light colour": "لون الضوء",
+ "The grey mark on each slider is the finish's own value.": "العلامة الرمادية على كل منزلق هي قيمة التشطيب نفسه.",
+ "Reset to the finish": "إعادة إلى التشطيب",
+ "{finish} (custom)": "{finish} (مخصص)",
+ "Material for the render of '{name}' updated": "تم تحديث مادة التصيير لـ «{name}»"
 }

@@ -4719,5 +4719,18 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Material for the render…": "Material pentru randare…",
+ "Material for the render: {name}": "Material pentru randare: {name}",
+ "Finish:": "Finisaj:",
+ "Reflection": "Reflexie",
+ "Metallic": "Metalic",
+ "Refraction index": "Indice de refracție",
+ "Relief": "Relief",
+ "Own light": "Lumină proprie",
+ "Light colour": "Culoarea luminii",
+ "The grey mark on each slider is the finish's own value.": "Semnul gri de pe fiecare glisor este valoarea proprie a finisajului.",
+ "Reset to the finish": "Revino la finisaj",
+ "{finish} (custom)": "{finish} (personalizat)",
+ "Material for the render of '{name}' updated": "Materialul pentru randare al „{name}” a fost actualizat"
 }

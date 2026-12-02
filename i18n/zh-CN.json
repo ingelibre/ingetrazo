@@ -4720,5 +4720,18 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Material for the render…": "渲染材质…",
+ "Material for the render: {name}": "渲染材质：{name}",
+ "Finish:": "饰面：",
+ "Reflection": "反射",
+ "Metallic": "金属度",
+ "Refraction index": "折射率",
+ "Relief": "凹凸",
+ "Own light": "自发光",
+ "Light colour": "光的颜色",
+ "The grey mark on each slider is the finish's own value.": "每个滑块上的灰色标记是饰面本身的数值。",
+ "Reset to the finish": "恢复为饰面",
+ "{finish} (custom)": "{finish}（自定义）",
+ "Material for the render of '{name}' updated": "已更新“{name}”的渲染材质"
 }

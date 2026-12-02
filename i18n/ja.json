@@ -4720,5 +4720,18 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Material for the render…": "レンダリング用マテリアル…",
+ "Material for the render: {name}": "レンダリング用マテリアル: {name}",
+ "Finish:": "仕上げ:",
+ "Reflection": "反射",
+ "Metallic": "金属度",
+ "Refraction index": "屈折率",
+ "Relief": "凹凸",
+ "Own light": "自己発光",
+ "Light colour": "光の色",
+ "The grey mark on each slider is the finish's own value.": "各スライダーの灰色の印は仕上げ本来の値です。",
+ "Reset to the finish": "仕上げに戻す",
+ "{finish} (custom)": "{finish}（カスタム）",
+ "Material for the render of '{name}' updated": "「{name}」のレンダリング用マテリアルを更新しました"
 }

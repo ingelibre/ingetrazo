@@ -4720,5 +4720,18 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Material for the render…": "Материал для рендера…",
+ "Material for the render: {name}": "Материал для рендера: {name}",
+ "Finish:": "Отделка:",
+ "Reflection": "Отражение",
+ "Metallic": "Металличность",
+ "Refraction index": "Показатель преломления",
+ "Relief": "Рельеф",
+ "Own light": "Собственный свет",
+ "Light colour": "Цвет света",
+ "The grey mark on each slider is the finish's own value.": "Серая метка на каждом ползунке — собственное значение отделки.",
+ "Reset to the finish": "Вернуть к отделке",
+ "{finish} (custom)": "{finish} (изменено)",
+ "Material for the render of '{name}' updated": "Материал для рендера «{name}» обновлён"
 }

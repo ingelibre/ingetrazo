@@ -290,19 +290,31 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
             mat["pbrMetallicRoughness"]["baseColorFactor"] = [r, g, b, 1.0]
         # The finish (core.finish): plain glTF for every program, and the
         # name in extras for Render with Blender's full materials.
+        # «Material for the render» (#194) adjusts it channel by channel:
+        # the standard values carry the result, and extras the adjusted
+        # channels, which the script sets on top of the finish.
         finish = info.get("finish")
         if finish:
-            from core.finish import PBR
-            rough, metal, trans, ior = PBR[finish]
+            from core.finish import blender_values, effective, kelvin_rgb
+            values = effective(finish, info.get("render"))
             pbr = mat["pbrMetallicRoughness"]
-            pbr["roughnessFactor"], pbr["metallicFactor"] = rough, metal
+            pbr["roughnessFactor"] = values["roughness"]
+            pbr["metallicFactor"] = values["metallic"]
             mat["extras"] = {"ingetrazo_finish": finish}
+            own = blender_values(info.get("render"))
+            if own:
+                mat["extras"]["ingetrazo_render"] = own
             ext = {}
-            if trans:
+            if values["transmission"]:
                 ext["KHR_materials_transmission"] = {
-                    "transmissionFactor": trans}
-            if ior != 1.5:
-                ext["KHR_materials_ior"] = {"ior": ior}
+                    "transmissionFactor": values["transmission"]}
+            if values["ior"] != 1.5:
+                ext["KHR_materials_ior"] = {"ior": values["ior"]}
+            if values["emission"] > 0:
+                mat["emissiveFactor"] = list(kelvin_rgb(values["emission_k"]))
+                if values["emission"] != 1.0:
+                    ext["KHR_materials_emissive_strength"] = {
+                        "emissiveStrength": values["emission"]}
             if ext:
                 mat["extensions"] = ext
                 used_ext.update(ext)

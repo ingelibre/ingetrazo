@@ -4722,5 +4722,18 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Material for the render…": "Material per al render…",
+ "Material for the render: {name}": "Material per al render: {name}",
+ "Finish:": "Acabat:",
+ "Reflection": "Reflex",
+ "Metallic": "Metàl·lic",
+ "Refraction index": "Índex de refracció",
+ "Relief": "Relleu",
+ "Own light": "Llum pròpia",
+ "Light colour": "Color de la llum",
+ "The grey mark on each slider is the finish's own value.": "La marca grisa de cada control lliscant és el valor propi de l'acabat.",
+ "Reset to the finish": "Restableix a l'acabat",
+ "{finish} (custom)": "{finish} (personalitzat)",
+ "Material for the render of '{name}' updated": "Material per al render de «{name}» actualitzat"
 }

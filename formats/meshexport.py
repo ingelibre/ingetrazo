@@ -566,14 +566,18 @@ def _add_side(face, attrs, materials, prims, smoother=None, key=None,
 
 def _resolve_finishes(scene, materials) -> None:
     """Each material's finish (core.finish): the one chosen for its named
-    material in the document, or guessed from its name and picture."""
+    material in the document, or guessed from its name and picture — and
+    the adjustments «Material for the render» made to it (#194)."""
     from core.finish import resolve
     registry = getattr(scene, "materials", None) or {}
     for info in materials.values():
         name = info.get("mat")
-        chosen = getattr(registry.get(name), "finish", None) if name else None
+        mat = registry.get(name) if name else None
+        chosen = getattr(mat, "finish", None)
         info["finish"] = resolve(chosen, name, info.get("map"),
                                  info.get("opacity"))
+        # «Material for the render» (#194): its own adjustments, if any.
+        info["render"] = getattr(mat, "render", None) or None
 
 
 def export_names(materials) -> dict:

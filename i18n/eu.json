@@ -4719,5 +4719,18 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Material for the render…": "Errendatzeko materiala…",
+ "Material for the render: {name}": "Errendatzeko materiala: {name}",
+ "Finish:": "Akabera:",
+ "Reflection": "Islapena",
+ "Metallic": "Metalikoa",
+ "Refraction index": "Errefrakzio-indizea",
+ "Relief": "Erliebea",
+ "Own light": "Argi propioa",
+ "Light colour": "Argiaren kolorea",
+ "The grey mark on each slider is the finish's own value.": "Graduatzaile bakoitzeko marka grisa akaberaren balioa da.",
+ "Reset to the finish": "Berrezarri akaberara",
+ "{finish} (custom)": "{finish} (pertsonalizatua)",
+ "Material for the render of '{name}' updated": "«{name}» errendatzeko materiala eguneratuta"
 }

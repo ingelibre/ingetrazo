@@ -4723,5 +4723,18 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Material for the render…": "Материал за рендериране…",
+ "Material for the render: {name}": "Материал за рендериране: {name}",
+ "Finish:": "Покритие:",
+ "Reflection": "Отражение",
+ "Metallic": "Металност",
+ "Refraction index": "Коефициент на пречупване",
+ "Relief": "Релеф",
+ "Own light": "Собствена светлина",
+ "Light colour": "Цвят на светлината",
+ "The grey mark on each slider is the finish's own value.": "Сивата отметка на всеки плъзгач е собствената стойност на покритието.",
+ "Reset to the finish": "Връщане към покритието",
+ "{finish} (custom)": "{finish} (персонализирано)",
+ "Material for the render of '{name}' updated": "Материалът за рендериране на „{name}“ е обновен"
 }

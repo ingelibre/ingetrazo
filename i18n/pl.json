@@ -4728,5 +4728,18 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Material for the render…": "Materiał do renderingu…",
+ "Material for the render: {name}": "Materiał do renderingu: {name}",
+ "Finish:": "Wykończenie:",
+ "Reflection": "Odbicie",
+ "Metallic": "Metaliczność",
+ "Refraction index": "Współczynnik załamania",
+ "Relief": "Relief",
+ "Own light": "Własne światło",
+ "Light colour": "Kolor światła",
+ "The grey mark on each slider is the finish's own value.": "Szary znacznik na każdym suwaku to wartość samego wykończenia.",
+ "Reset to the finish": "Przywróć wykończenie",
+ "{finish} (custom)": "{finish} (własne)",
+ "Material for the render of '{name}' updated": "Zaktualizowano materiał do renderingu „{name}”"
 }

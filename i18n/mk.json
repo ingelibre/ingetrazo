@@ -4719,5 +4719,18 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Material for the render…": "Материјал за рендерирање…",
+ "Material for the render: {name}": "Материјал за рендерирање: {name}",
+ "Finish:": "Завршна обработка:",
+ "Reflection": "Одраз",
+ "Metallic": "Металност",
+ "Refraction index": "Индекс на прекршување",
+ "Relief": "Релјеф",
+ "Own light": "Сопствена светлина",
+ "Light colour": "Боја на светлината",
+ "The grey mark on each slider is the finish's own value.": "Сивата ознака на секој лизгач е сопствената вредност на завршната обработка.",
+ "Reset to the finish": "Врати на завршната обработка",
+ "{finish} (custom)": "{finish} (приспособено)",
+ "Material for the render of '{name}' updated": "Материјалот за рендерирање на „{name}“ е ажуриран"
 }

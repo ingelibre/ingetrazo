@@ -4720,5 +4720,18 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
+ "Material for the render…": "Matériau pour le rendu…",
+ "Material for the render: {name}": "Matériau pour le rendu : {name}",
+ "Finish:": "Finition :",
+ "Reflection": "Réflexion",
+ "Metallic": "Métallique",
+ "Refraction index": "Indice de réfraction",
+ "Relief": "Relief",
+ "Own light": "Lumière propre",
+ "Light colour": "Couleur de la lumière",
+ "The grey mark on each slider is the finish's own value.": "Le repère gris de chaque curseur est la valeur propre de la finition.",
+ "Reset to the finish": "Revenir à la finition",
+ "{finish} (custom)": "{finish} (personnalisé)",
+ "Material for the render of '{name}' updated": "Matériau pour le rendu de « {name} » mis à jour"
 }

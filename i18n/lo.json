@@ -4723,5 +4723,18 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Material for the render…": "ວັດສະດຸສຳລັບການເຣັນເດີ…",
+ "Material for the render: {name}": "ວັດສະດຸສຳລັບການເຣັນເດີ: {name}",
+ "Finish:": "ພື້ນຜິວ:",
+ "Reflection": "ການສະທ້ອນ",
+ "Metallic": "ຄວາມເປັນໂລຫະ",
+ "Refraction index": "ດັດຊະນີການຫັກເຫ",
+ "Relief": "ລວດລາຍນູນ",
+ "Own light": "ແສງໃນຕົວ",
+ "Light colour": "ສີຂອງແສງ",
+ "The grey mark on each slider is the finish's own value.": "ຂີດສີເທົາໃນແຕ່ລະແຖບເລື່ອນແມ່ນຄ່າຂອງພື້ນຜິວເອງ.",
+ "Reset to the finish": "ຄືນຄ່າຕາມພື້ນຜິວ",
+ "{finish} (custom)": "{finish} (ກຳນົດເອງ)",
+ "Material for the render of '{name}' updated": "ອັບເດດວັດສະດຸສຳລັບການເຣັນເດີຂອງ '{name}' ແລ້ວ"
 }

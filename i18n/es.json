@@ -4719,5 +4719,18 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
+ "Material for the render…": "Material para el render…",
+ "Material for the render: {name}": "Material para el render: {name}",
+ "Finish:": "Acabado:",
+ "Reflection": "Reflejo",
+ "Metallic": "Metálico",
+ "Refraction index": "Índice de refracción",
+ "Relief": "Relieve",
+ "Own light": "Luz propia",
+ "Light colour": "Color de la luz",
+ "The grey mark on each slider is the finish's own value.": "La marca gris de cada deslizador es el valor propio del acabado.",
+ "Reset to the finish": "Restablecer al acabado",
+ "{finish} (custom)": "{finish} (personalizado)",
+ "Material for the render of '{name}' updated": "Material para el render de «{name}» actualizado"
 }

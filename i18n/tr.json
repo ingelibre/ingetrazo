@@ -4719,5 +4719,18 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Material for the render…": "İşleme için malzeme…",
+ "Material for the render: {name}": "İşleme için malzeme: {name}",
+ "Finish:": "Yüzey:",
+ "Reflection": "Yansıma",
+ "Metallic": "Metalik",
+ "Refraction index": "Kırılma indisi",
+ "Relief": "Kabartma",
+ "Own light": "Kendi ışığı",
+ "Light colour": "Işık rengi",
+ "The grey mark on each slider is the finish's own value.": "Her kaydırıcıdaki gri işaret, yüzeyin kendi değeridir.",
+ "Reset to the finish": "Yüzeye sıfırla",
+ "{finish} (custom)": "{finish} (özel)",
+ "Material for the render of '{name}' updated": "'{name}' için işleme malzemesi güncellendi"
 }

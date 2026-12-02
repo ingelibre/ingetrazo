@@ -4723,5 +4723,18 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Material for the render…": "วัสดุสำหรับการเรนเดอร์…",
+ "Material for the render: {name}": "วัสดุสำหรับการเรนเดอร์: {name}",
+ "Finish:": "ผิวสำเร็จ:",
+ "Reflection": "การสะท้อน",
+ "Metallic": "ความเป็นโลหะ",
+ "Refraction index": "ดัชนีการหักเห",
+ "Relief": "ลายนูน",
+ "Own light": "แสงในตัว",
+ "Light colour": "สีของแสง",
+ "The grey mark on each slider is the finish's own value.": "ขีดสีเทาบนแถบเลื่อนแต่ละอันคือค่าของผิวสำเร็จเอง",
+ "Reset to the finish": "คืนค่าตามผิวสำเร็จ",
+ "{finish} (custom)": "{finish} (กำหนดเอง)",
+ "Material for the render of '{name}' updated": "อัปเดตวัสดุสำหรับการเรนเดอร์ของ '{name}' แล้ว"
 }

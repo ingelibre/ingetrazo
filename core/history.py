@@ -1882,6 +1882,35 @@ class SetMaterialFinishCommand(Command):
         scene.version += 1
 
 
+class SetMaterialRenderCommand(Command):
+    """«Material for the render» (#194): a named material's finish and its
+    own adjustments (core.finish.CHANNELS) in one undoable step. Like the
+    finish, only the registry entry changes: the viewport draws the same."""
+
+    def __init__(self, name, finish, render) -> None:
+        from core.finish import clean
+        self._name = name
+        self._finish = finish
+        self._render = clean(render)
+        self._old = None
+
+    def do(self, scene) -> None:
+        mat = scene.materials.get(self._name)
+        if mat is None:
+            return
+        self._old = (mat.finish, mat.render)
+        mat.finish = self._finish
+        mat.render = dict(self._render) if self._render else None
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        mat = scene.materials.get(self._name)
+        if mat is None or self._old is None:
+            return
+        mat.finish, mat.render = self._old
+        scene.version += 1
+
+
 class RestampMaterialCommand(Command):
     """Edit a registry material and RESTAMP every face that wears it.
 
@@ -2074,7 +2103,8 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
                                 for g in self._painted_groups(scene)]
             self._new = Material(self._name, color=old.color,
                                  texture=self.edited(old.texture),
-                                 opacity=old.opacity, finish=old.finish)
+                                 opacity=old.opacity, finish=old.finish,
+                                 render=old.render)
         scene.materials[self._name] = self._new
         for f, before in self._old_faces:
             if before["texture"]:

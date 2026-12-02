@@ -4728,5 +4728,18 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+ "Material for the render…": "Матеріал для рендера…",
+ "Material for the render: {name}": "Матеріал для рендера: {name}",
+ "Finish:": "Оздоблення:",
+ "Reflection": "Відбиття",
+ "Metallic": "Металевість",
+ "Refraction index": "Показник заломлення",
+ "Relief": "Рельєф",
+ "Own light": "Власне світло",
+ "Light colour": "Колір світла",
+ "The grey mark on each slider is the finish's own value.": "Сіра позначка на кожному повзунку — власне значення оздоблення.",
+ "Reset to the finish": "Повернути до оздоблення",
+ "{finish} (custom)": "{finish} (змінено)",
+ "Material for the render of '{name}' updated": "Матеріал для рендера «{name}» оновлено"
 }

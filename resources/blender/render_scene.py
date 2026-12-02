@@ -86,13 +86,19 @@ def _set(bsdf, names, value):
     return False
 
 
-def _ripples(mat, bsdf, scale=6.0, strength=0.12):
-    """Small waves for water: noise → bump → the BSDF's normal."""
+def _ripples(mat, bsdf, scale=6.0, strength=0.12, metres=False):
+    """Small waves for water: noise → bump → the BSDF's normal. With
+    ``metres`` the noise is laid out in the object's own metres instead of
+    stretched over its bounding box, so a grain is the same size on a long
+    wall as on a small block."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     noise = nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = scale
     if "Detail" in noise.inputs:
         noise.inputs["Detail"].default_value = 6.0
+    if metres:
+        coords = nodes.new("ShaderNodeTexCoord")
+        links.new(coords.outputs["Object"], noise.inputs["Vector"])
     bump = nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = strength
     if "Distance" in bump.inputs:
@@ -101,51 +107,133 @@ def _ripples(mat, bsdf, scale=6.0, strength=0.12):
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
+#: Each finish's values, as core.finish.BASE has them (this script runs
+#: inside Blender and cannot import IngeTrazo; tests/test_material_render.py
+#: checks the two agree). The rest of a finish — the gloss's coat, the
+#: glass's refraction, the water's ripples — is below in apply_finishes.
+FINISH_VALUES = {
+    "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "satin": {"roughness": 0.45, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "gloss": {"roughness": 0.1, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "metal": {"roughness": 0.28, "metallic": 1.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0},
+    "glass": {"roughness": 0.0, "metallic": 0.0, "transmission": 1.0,
+              "ior": 1.45, "bump": 0.0},
+    "water": {"roughness": 0.02, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.33, "bump": 0.24},
+}
+
+#: A relief of 1 on water is a bump of this strength (its own 0.24 → 0.12).
+BUMP_STRENGTH = 0.5
+#: …and on any other finish, a grain of about 4 cm.
+GRAIN_STRENGTH = 1.0
+GRAIN_SCALE = 25.0
+
+
+def _refraction(mat, bsdf):
+    """Real refraction instead of a see-through alpha."""
+    _set(bsdf, ("Alpha",), 1.0)
+    for attr, value in (("blend_method", "OPAQUE"),
+                        ("use_raytrace_refraction", True),
+                        ("use_screen_refraction", True)):
+        if hasattr(mat, attr):
+            try:
+                setattr(mat, attr, value)
+            except (TypeError, ValueError):
+                pass
+
+
+def _bump_node(mat, bsdf):
+    """The bump feeding the BSDF's normal, if there is one."""
+    sock = bsdf.inputs.get("Normal")
+    for link in (sock.links if sock is not None else ()):
+        if link.from_node.type == "BUMP":
+            return link.from_node
+    return None
+
+
+def _own_values(mat):
+    """The adjustments «Material for the render» made (#194), as a dict."""
+    own = mat.get("ingetrazo_render")
+    if own is None:
+        return {}
+    if hasattr(own, "to_dict"):
+        own = own.to_dict()
+    try:
+        return dict(own)
+    except (TypeError, ValueError):
+        return {}
+
+
+def apply_own_values(mat, bsdf, own):
+    """Set the channels the user adjusted, on top of the finish."""
+    for key, names in (("roughness", ("Roughness",)),
+                       ("metallic", ("Metallic",)),
+                       ("ior", ("IOR",)),
+                       ("transmission", ("Transmission Weight",
+                                         "Transmission"))):
+        if key in own:
+            _set(bsdf, names, float(own[key]))
+    if float(own.get("transmission", 0.0)) > 0.0:
+        _refraction(mat, bsdf)
+    if "bump" in own:
+        relief = float(own["bump"])
+        node = _bump_node(mat, bsdf)
+        if node is not None:
+            node.inputs["Strength"].default_value = relief * BUMP_STRENGTH
+        elif relief > 0.0:
+            # A grain: a rough stone, a hammered glass.
+            _ripples(mat, bsdf, scale=GRAIN_SCALE,
+                     strength=relief * GRAIN_STRENGTH, metres=True)
+    if "emission_rgb" in own or "emission" in own:
+        rgb = list(own.get("emission_rgb") or (1.0, 1.0, 1.0))[:3]
+        _set(bsdf, ("Emission Color", "Emission"), (*rgb, 1.0))
+        _set(bsdf, ("Emission Strength",), float(own.get("emission", 0.0)))
+
+
 def apply_finishes():
     """Turn IngeTrazo's finish (glTF extras, core.finish) into a real
-    material: the importer keeps extras as custom properties."""
+    material: the importer keeps extras as custom properties. The
+    adjustments of «Material for the render» go on top (#194)."""
     counts = {}
     for mat in bpy.data.materials:
         finish = mat.get("ingetrazo_finish")
-        if not finish or not mat.node_tree:
+        own = _own_values(mat)
+        if not (finish or own) or not mat.node_tree:
             continue
         bsdf = next((n for n in mat.node_tree.nodes
                      if n.type == "BSDF_PRINCIPLED"), None)
         if bsdf is None:
             continue
-        counts[finish] = counts.get(finish, 0) + 1
+        if finish:
+            counts[finish] = counts.get(finish, 0) + 1
+        if own:
+            counts["adjusted"] = counts.get("adjusted", 0) + 1
+        base = FINISH_VALUES.get(finish)
         spec = ("Specular IOR Level", "Specular")
+        if base is not None:
+            _set(bsdf, ("Roughness",), base["roughness"])
         if finish == "matte":
-            _set(bsdf, ("Roughness",), 0.9)
             _set(bsdf, spec, 0.3)
-        elif finish == "satin":
-            _set(bsdf, ("Roughness",), 0.45)
         elif finish == "gloss":
-            _set(bsdf, ("Roughness",), 0.1)
             _set(bsdf, ("Coat Weight", "Clearcoat"), 0.5)
             _set(bsdf, ("Coat Roughness", "Clearcoat Roughness"), 0.03)
         elif finish == "metal":
-            _set(bsdf, ("Metallic",), 1.0)
-            _set(bsdf, ("Roughness",), 0.28)
+            _set(bsdf, ("Metallic",), base["metallic"])
         elif finish in ("glass", "water"):
-            glass = finish == "glass"
-            _set(bsdf, ("Roughness",), 0.0 if glass else 0.02)
-            _set(bsdf, ("IOR",), 1.45 if glass else 1.33)
+            _set(bsdf, ("IOR",), base["ior"])
             _set(bsdf, spec, 1.0)
-            if glass:
-                # Real refraction instead of a see-through alpha.
-                _set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
-                _set(bsdf, ("Alpha",), 1.0)
-                for attr, value in (("blend_method", "OPAQUE"),
-                                    ("use_raytrace_refraction", True),
-                                    ("use_screen_refraction", True)):
-                    if hasattr(mat, attr):
-                        try:
-                            setattr(mat, attr, value)
-                        except (TypeError, ValueError):
-                            pass
+            if finish == "glass":
+                _set(bsdf, ("Transmission Weight", "Transmission"),
+                     base["transmission"])
+                _refraction(mat, bsdf)
             else:
-                _ripples(mat, bsdf)
+                _ripples(mat, bsdf, strength=base["bump"] * BUMP_STRENGTH)
+        if own:
+            apply_own_values(mat, bsdf, own)
     if counts:
         say("finishes", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 

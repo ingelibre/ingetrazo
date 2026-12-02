@@ -197,7 +197,7 @@ def build_layer(scene, image_dir: str, only=None):
     ``(text, {file name: bytes})``. ``image_dir`` is the folder the layer
     points its images at (relative to the layer). ``only`` as in
     :func:`formats.gltf.save_glb`."""
-    from core.finish import PBR
+    from core.finish import effective, kelvin_rgb
     from core.texture import image_has_cutout
     from .gltf import _file_hierarchy
 
@@ -290,12 +290,19 @@ def build_layer(scene, image_dir: str, only=None):
         else:
             out(f"color3f inputs:diffuseColor = "
                 f"{_vec(tuple(info['color'])[:3])}")
-        rough, metal, ior = 1.0, 0.0, 1.5
+        rough, metal, ior, glow = 1.0, 0.0, 1.5, None
         if info.get("finish"):
-            rough, metal, _trans, ior = PBR[info["finish"]]
+            values = effective(info["finish"], info.get("render"))
+            rough, metal, ior = (values["roughness"], values["metallic"],
+                                 values["ior"])
+            if values["emission"] > 0:     # its own light (#194)
+                glow = tuple(c * values["emission"]
+                             for c in kelvin_rgb(values["emission_k"]))
         out(f"float inputs:roughness = {_num(rough)}")
         out(f"float inputs:metallic = {_num(metal)}")
         out(f"float inputs:ior = {_num(ior)}")
+        if glow is not None:
+            out(f"color3f inputs:emissiveColor = {_vec(glow)}")
         op = info.get("opacity")
         if op is not None:                    # glass and the like
             out(f"float inputs:opacity = {_num(op)}")

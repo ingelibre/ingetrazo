@@ -393,7 +393,8 @@ class BridgeTools:
             out.append({"name": name,
                         "color": list(m.color) if m.color else None,
                         "texture": bool(m.texture),
-                        "opacity": m.opacity, "finish": m.finish})
+                        "opacity": m.opacity, "finish": m.finish,
+                        "render": dict(m.render) if m.render else None})
         return {"materials": out}
 
     def _camera(self) -> dict:
