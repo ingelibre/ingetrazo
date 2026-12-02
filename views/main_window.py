@@ -6914,6 +6914,29 @@ class MainWindow(QMainWindow):
             act.blockSignals(False)
         self.viewport._apply_tool_cursor()
 
+    def reveal_active_material(self) -> None:
+        """The eyedropper took a material: Properties comes to the front
+        with Materials unfolded at its swatch. A closed Properties opens for
+        a while (show_tray_temporarily); on a clean screen nothing opens."""
+        act = getattr(self, "_act_clean_screen", None)
+        if act is not None and act.isChecked():
+            return
+        dock = self.tray
+        if dock.isHidden():
+            # Folded away with its side, it is not closed: unfold it first.
+            side = (getattr(self, "_act_left_sidebar", None)
+                    if self.dockWidgetArea(dock) == Qt.LeftDockWidgetArea
+                    else getattr(self, "_act_sidebar", None))
+            if side is not None and not side.isChecked():
+                side.setChecked(True)
+        if dock.isHidden():
+            self.show_tray_temporarily(dock)
+        else:
+            if self._floats(dock):
+                self._float_window().show()
+            dock.raise_()
+        dock.materials.reveal_active()
+
     #: More extension entries than this at the top of the right-click menu
     #: and they all go under «Extensions ▸» (Preferences ▸ General ▸
     #: Extension menus: «Group them when there are many»).

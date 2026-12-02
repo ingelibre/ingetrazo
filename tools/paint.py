@@ -369,6 +369,8 @@ class PaintTool(Tool):
             panel = getattr(getattr(win, "tray", None), "materials", None)
             if hasattr(panel, "sync_from_paint"):
                 panel.sync_from_paint()
+            if hasattr(win, "reveal_active_material"):
+                win.reveal_active_material()
             vp.update()
             # Optional, like the other viewport niceties this package uses:
             # the tool has to work against a bare viewport too.
@@ -511,6 +513,8 @@ class PaintTool(Tool):
             panel = getattr(getattr(win, "tray", None), "materials", None)
             if hasattr(panel, "sync_from_paint"):
                 panel.sync_from_paint()
+            if hasattr(win, "reveal_active_material"):
+                win.reveal_active_material()
         else:
             selected = [item for item in vp.scene.selection if isinstance(item, Edge)]
             edges = selected if edge in selected else [edge]
@@ -564,6 +568,8 @@ class PaintTool(Tool):
         panel = getattr(getattr(win, "tray", None), "materials", None)
         if hasattr(panel, "sync_from_paint"):
             panel.sync_from_paint()
+        if hasattr(win, "reveal_active_material"):
+            win.reveal_active_material()
         vp.update()
         flash = getattr(vp, "flash_status", None)
         if callable(flash):
