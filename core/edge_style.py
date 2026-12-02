@@ -39,6 +39,14 @@ def edge_dashes(linetype, scene) -> tuple:
                  for i, v in enumerate(pattern))
 
 
+def shadow_dashes_px(style, scene, scale: float = 1.0) -> tuple:
+    """The style's shadow line type (hatching and outline) as dash, gap…
+    lengths in pixels — four per paper millimetre, as the edges draw a
+    layer's line type — times ``scale``; empty for a continuous line."""
+    pattern = edge_dashes(getattr(style, "shadow_linetype", "continuous"), scene)
+    return tuple(v * 4.0 * scale for v in pattern)
+
+
 def needs_edge_renderer(style, scene) -> bool:
     """Keep the original fast path for an unchanged, solid-color style."""
     return (style.edge_color_mode != "same" or style.depth_cue
