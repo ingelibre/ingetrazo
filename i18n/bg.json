@@ -4723,5 +4723,6 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Keeps the image's proportions. Shift = stretch freely.": "Запазва пропорциите на изображението. Shift = свободно разтягане."
 }
