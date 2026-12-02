@@ -980,11 +980,19 @@ def toc_page_count(n_entries: int, per_page: int) -> int:
 
 def toc_slice(entries: list, toc: IndiceLaminas) -> tuple:
     """``(rows, page, pages)``: the rows element *toc* shows, the page it
-    shows (clamped into range) and how many pages the index takes."""
+    shows and how many pages the index takes.
+
+    A page past the end shows NO rows (it is not clamped to the last
+    page): an element set to page 3 of an index that only fills two
+    stays empty, and starts listing sheets by itself once the document
+    grows enough to need a third page. Clamping repeated the last slice,
+    so two sheets printed the same rows."""
     pages = toc_page_count(len(entries), toc.per_page)
-    page = min(max(1, int(toc.page or 1)), pages)
     if toc.per_page <= 0:
-        return list(entries), page, pages
+        return list(entries), 1, pages
+    page = max(1, int(toc.page or 1))
+    if page > pages:
+        return [], page, pages
     start = (page - 1) * toc.per_page
     return list(entries[start:start + toc.per_page]), page, pages
 

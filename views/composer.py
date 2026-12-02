@@ -1643,12 +1643,23 @@ def paint_leyenda_mm(painter: QPainter, le: Leyenda) -> None:
         y += 5.5
 
 
+def toc_page_empty(ix: IndiceLaminas, rows, page: int, pages: int) -> bool:
+    """A split index's element whose page lies past the end: no rows yet."""
+    return ix.per_page > 0 and page > pages and not rows
+
+
 def paint_indice_mm(painter: QPainter, ix: IndiceLaminas, rows,
                     page: int = 1, pages: int = 1) -> None:
     """A sheet index (issue #1409): the title, then one row per sheet —
     its name, a dotted (or plain) leader and its number at the right
-    edge. Folder rows (tree layout) are bold, without a number."""
+    edge. Folder rows (tree layout) are bold, without a number.
+
+    A split index's element set to a page past the end has nothing to
+    list yet: nothing is drawn — no frame, no title — until the document
+    grows enough to fill that page (see :func:`toc_slice`)."""
     from PySide6.QtGui import QFontMetricsF
+    if toc_page_empty(ix, rows, page, pages):
+        return
     w = ix.w_mm
     h = ix.height_mm(len(rows))
     ink = QColor(30, 36, 44)
@@ -3839,7 +3850,17 @@ class IndiceCanvasItem(_SheetItem):
         super(_SheetItem, self).mouseMoveEvent(event)
 
     def paint(self, painter, option, widget=None) -> None:
-        paint_indice_mm(painter, self.model, *self._rows())
+        rows, page, pages = self._rows()
+        if toc_page_empty(self.model, rows, page, pages):
+            # Nothing prints, but on screen the element must stay visible
+            # and pickable: a faint dashed box, never exported.
+            w, h = self.size_mm()
+            pen = QPen(QColor(150, 158, 168), 0.25, Qt.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(QRectF(0, 0, w, h))
+        else:
+            paint_indice_mm(painter, self.model, rows, page, pages)
         self._paint_selection(painter)
 
 
