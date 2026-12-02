@@ -872,6 +872,10 @@ class MainWindow(QMainWindow):
         geo = st.value("ui/window_geometry")
         if geo:
             self.restoreGeometry(geo)
+        # The very first start (nothing saved yet) fills the screen: a
+        # small window in a corner looks broken. From then on it comes back
+        # as it was closed, maximized or not.
+        self.starts_maximized = not geo
 
         self._setup_autosave()
         self.workspace_profiles.restore_controls()
@@ -4502,6 +4506,9 @@ class MainWindow(QMainWindow):
         if (self._current_path is not None
                 or self.viewport.scene.version != self._saved_version):
             return
+        from core import templates
+        if templates.default_template() is not None:
+            return                  # the template says which units (#221)
         from views.units_start_dialog import offer_at_start
         offer_at_start(self)
 
@@ -5066,6 +5073,14 @@ class MainWindow(QMainWindow):
         new_action.triggered.connect(self._on_new)
         actions.append(new_action)
 
+        # Templates (#221): ready-made ones and the user's own.
+        template_action = QAction(tr("New from Template…"), self)
+        template_action.setStatusTip(tr(
+            "Start a new project from a ready-made template or one of "
+            "yours."))
+        template_action.triggered.connect(self._on_new_from_template)
+        actions.append(template_action)
+
         # A second IngeTrazo beside this one: each window is its own
         # document, and Copy/Paste now crosses between them (issue #76).
         window_action = QAction(tr("New Window"), self)
@@ -5117,6 +5132,13 @@ class MainWindow(QMainWindow):
         self._act_open_location.triggered.connect(
             lambda _c=False: self.open_file_location())
         actions.append(self._act_open_location)
+
+        save_template_action = QAction(tr("Save as Template…"), self)
+        save_template_action.setStatusTip(tr(
+            "Keep the drawing in front as one of your templates: its units, "
+            "layers, materials, styles, scenes and anything drawn in it."))
+        save_template_action.triggered.connect(self._on_save_as_template)
+        actions.append(save_template_action)
 
         actions.append(self._separator())
 
@@ -9532,14 +9554,27 @@ class MainWindow(QMainWindow):
             self.activate_document(doc)
         return doc
 
-    def _start_blank_document(self) -> None:
+    def _start_blank_document(self, template=None) -> None:
         """What a new drawing starts with: the units for new documents,
-        the scale figure, the default view, a clean title."""
+        the scale figure, the default view, a clean title — or what the
+        ready-made ``template`` says instead (#221)."""
+        from core import templates
         self.viewport.inference.reset()
         self._forget_coordinate()
         self._reset_camera_home()
-        self._apply_new_document_units()
-        self._insert_scale_figure()
+        if template is None:
+            self._apply_new_document_units()
+        else:
+            from core import units as _units
+            scene = self.viewport.scene
+            _units.apply_units(scene, templates.units_of(template))
+            templates.apply_builtin(scene, template)
+            cam = self.viewport.camera
+            for k, v in templates.camera_of(template).items():
+                setattr(cam, k, v)
+        self._insert_scale_figure(templates.wants_figure(template))
+        # Still untouched: opening a file there takes its place.
+        self._doc.saved_content = self.viewport.scene.content_version
         self.viewport.notify_scene_changed()
         self._sync_style_menu()
         self._sync_section_menu()
@@ -9572,10 +9607,10 @@ class MainWindow(QMainWindow):
         self.viewport.end_group_edit()
         if self._empty_on:                  # the blank one behind: it
             self._leave_empty_area()
-            self._start_blank_document()
+            self._start_document()
             return
         self._new_document()
-        self._start_blank_document()
+        self._start_document()
 
     def activate_document(self, doc, closing: bool = False) -> None:
         """Bring ``doc``'s tab to the front. The tool in hand is dropped and
@@ -10665,9 +10700,15 @@ class MainWindow(QMainWindow):
             return
         self._leave_empty_area()
         self.viewport.end_group_edit()
+        self._new_in_front()
+        self._start_document()
+        self.settle_heap()
+
+    def _new_in_front(self) -> None:
+        """A blank project in front: a tab of its own, or the untouched
+        untitled one in front started over."""
         if not self._doc_is_blank():
             self._new_document()
-            self._start_blank_document()
             return
         self.viewport.inference.reset()
         # Nothing was drawn there, but an untitled slot may still hold an
@@ -10684,8 +10725,137 @@ class MainWindow(QMainWindow):
         self._current_path = None
         self._import_name = None
         self._saved_version = scene.version
-        self._start_blank_document()
+
+    # ---- Templates (#221) ---------------------------------------------------
+
+    def _start_document(self, template=None, *, use_default: bool = True
+                        ) -> None:
+        """Fill the blank project in front from ``template`` — the default
+        one of Preferences when none is given (``use_default``), a plain
+        new document when there is none. A template of the user's that
+        cannot be read gives a plain one."""
+        from core import templates
+        if template is None and use_default:
+            template = templates.default_template()
+        if template is not None and template.path is not None:
+            if self._open_path_here(template.path, ".igz", as_template=True):
+                return
+            template = None
+        self._start_blank_document(template)
+
+    def new_from_template(self, template) -> None:
+        """A new project from ``template`` (``None``: a plain one)."""
+        if self._workspace is not None and not self.leave_workspace():
+            return
+        self._leave_empty_area()
+        self.viewport.end_group_edit()
+        self._new_in_front()
+        self._start_document(template, use_default=False)
         self.settle_heap()
+
+    def start_from_default_template(self) -> bool:
+        """At startup: the untouched first document starts from the default
+        template, when there is one. True when it did."""
+        from core import templates
+        template = templates.default_template()
+        if template is None or not self._doc_is_blank():
+            return False
+        self._new_in_front()
+        self._start_document(template, use_default=False)
+        return True
+
+    def offer_start_choice(self) -> None:
+        """What IngeTrazo asks when it starts with no file: the templates
+        window (#221), each template bringing its units — or, with that
+        window turned off, the units question as before."""
+        from core import templates
+        if templates.show_at_start() and self._current_path is None \
+                and not self._is_dirty():
+            self.offer_templates_at_start()
+            return
+        self.offer_units_at_start()
+
+    def offer_templates_at_start(self) -> bool:
+        """The templates window at startup, with the recent documents over
+        the templates; the one picked replaces the untouched first
+        document. True when one was picked."""
+        from views.templates_dialog import TemplatesDialog
+        dlg = TemplatesDialog(self, at_start=True)
+        accepted = bool(dlg.exec())
+        chosen, recent = dlg.chosen(), dlg.chosen_file()
+        dlg.deleteLater()
+        if not accepted:
+            return False
+        if recent is not None:
+            # A recent document instead of a template: it takes the place
+            # of the untouched first document.
+            self._open_recent(recent)
+            return True
+        if chosen is None:
+            return False
+        self.new_from_template(chosen)
+        return True
+
+    def _on_new_from_template(self) -> None:
+        """File ▸ New from Template…: the templates, with pictures."""
+        from views.templates_dialog import TemplatesDialog
+        dlg = TemplatesDialog(self)
+        chosen = dlg.chosen() if dlg.exec() else None
+        dlg.deleteLater()
+        if chosen is not None:
+            self.new_from_template(chosen)
+
+    def _on_save_as_template(self) -> None:
+        """File ▸ Save as Template…: the drawing in front, as one of the
+        user's templates. The document itself stays as it was (its name,
+        its unsaved changes)."""
+        if self._workspace is not None:
+            return
+        from views.templates_dialog import SaveTemplateDialog
+        try:
+            from views import document_thumbnail
+            view = document_thumbnail.for_save(self._doc.viewport)
+        except Exception:  # noqa: BLE001 - the choice shows no view then
+            view = None
+        dlg = SaveTemplateDialog(self, view=view)
+        ok = dlg.exec()
+        name, desc, default = dlg.values()
+        picture, image = dlg.picture()
+        dlg.deleteLater()
+        if ok:
+            self.save_as_template(name, desc, default, picture, image)
+
+    def save_as_template(self, name: str, description: str = "",
+                         default: bool = False, picture: str = "",
+                         image=None):
+        """Save the project in front as the user's template ``name``, shown
+        with ``picture`` (see ``core.templates.set_picture``); returns the
+        template, or ``None`` when it could not be written."""
+        from core import templates
+        vp = self._doc.viewport
+        vp.scene.camera_home = self._camera_dict(vp)
+        vp.scene.views_home = self._views_dict(self._doc)
+        try:
+            from views import document_thumbnail
+            view = document_thumbnail.for_save(vp)
+        except Exception:  # noqa: BLE001 - saved without a picture
+            view = None
+        try:
+            saved = templates.save_user_template(vp.scene, name, description,
+                                                 thumbnail=view)
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, tr("Save as Template"), str(exc))
+            return None
+        if picture:
+            try:
+                saved = templates.set_picture(saved, picture, image)
+            except (OSError, ValueError):
+                pass                    # kept with its view
+        if default:
+            templates.set_default(saved.key)
+        self.statusBar().showMessage(
+            tr("Template «{name}» saved.", name=saved.name), 4000)
+        return saved
 
     def _apply_new_document_units(self) -> None:
         """A new, empty document starts in the units chosen for new documents
@@ -10723,10 +10893,8 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _recent_paths() -> list:
-        raw = QSettings().value("recent_files", []) or []
-        if isinstance(raw, str):
-            raw = [raw]
-        return [str(x) for x in raw if str(x).strip()]
+        from core import recent_files
+        return recent_files.paths()
 
     def _remember_recent(self, path) -> None:
         """Put ``path`` at the top of File ▸ Open Recent (native documents
@@ -10830,8 +10998,11 @@ class MainWindow(QMainWindow):
             self._retire_document(created)
         return ok
 
-    def _open_path_here(self, path: Path, suffix: str) -> bool:
-        """Read ``path`` into the project in front (see :meth:`open_path`)."""
+    def _open_path_here(self, path: Path, suffix: str,
+                        as_template: bool = False) -> bool:
+        """Read ``path`` into the project in front (see :meth:`open_path`).
+        ``as_template``: an .igz template — a new, untitled document from
+        it, never the file itself (#221)."""
         if suffix == ".dae":
             return self._import_dae_path(path)
         if suffix == ".skp":
@@ -10845,7 +11016,7 @@ class MainWindow(QMainWindow):
         # the auto-saved copy before loading the file itself.
         from core import autosave
         recovered = False
-        slot = autosave.pending(path)
+        slot = None if as_template else autosave.pending(path)
         if slot is not None:
             answer = QMessageBox.question(
                 self, tr("Recovered drawing"),
@@ -10923,8 +11094,9 @@ class MainWindow(QMainWindow):
         self.viewport.inference.reset()
         self._apply_camera_home()
         self._apply_views_home()
-        self._current_path = path
-        self._remember_recent(path)
+        self._current_path = None if as_template else path
+        if not as_template:
+            self._remember_recent(path)
         self._import_name = None
         self._autosaved_version = None
         # A recovered drawing is NOT the file on disk yet: keep it dirty so
@@ -10976,6 +11148,10 @@ class MainWindow(QMainWindow):
             grid.follow_document()
             if clean:
                 self._saved_version = self.viewport.scene.version
+        if as_template:
+            # Untouched: a file opened now takes its place, and closing it
+            # asks nothing.
+            self._doc.saved_content = self.viewport.scene.content_version
         self.viewport.notify_scene_changed()
         self._update_title()
         self.settle_heap()
@@ -11168,16 +11344,18 @@ class MainWindow(QMainWindow):
         self._update_title()
         return dict(stats, path=str(path), format=fmt)
 
-    def _insert_scale_figure(self) -> None:
+    def _insert_scale_figure(self, want: bool | None = None) -> None:
         """Place the scale figure in a fresh document, the classic way: OFF
         to the left of the origin, so the origin stays visible as the
         drawing reference (user request). 1.70 m
         tall. A plain group — select and Delete removes it. Added outside
         the undo history and without dirtying the document. Left out when
         Preferences say so (#221: parts for a 3D printer start on an empty
-        sheet)."""
+        sheet). ``want``: what a template says instead (``None``: follow
+        Preferences)."""
         from core import scale_figure
-        figure = scale_figure.chosen()
+        figure = (None if want is False
+                  else scale_figure.chosen(force=bool(want)))
         if figure is None:
             # Still a clean new document: nothing to ask about on close.
             self._saved_version = self.viewport.scene.version
