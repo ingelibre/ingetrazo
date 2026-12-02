@@ -10103,7 +10103,12 @@ class ComposerWindow(QMainWindow):
         self.canvas.setSceneRect(-20, -20, pw + 40, ph + 40)
         if hasattr(self, "_view"):
             self._view.update_pan_range()            # the paper may have changed
-        shadow = self.canvas.addRect(2.0, 2.0, pw, ph, QPen(Qt.NoPen),
+            # The view repaints only what the scene marks dirty, and the
+            # items cleared above may lie outside the new, smaller sheet:
+            # going from A3 to A4 left the right half of the A3 sheet
+            # painted until a scroll or a resize (#1741). Repaint it all.
+            self._view.viewport().update()
+        shadow =self.canvas.addRect(2.0, 2.0, pw, ph, QPen(Qt.NoPen),
                                      QBrush(QColor(0, 0, 0, 70)))
         shadow.setZValue(-100003)
         page = self.canvas.addRect(0, 0, pw, ph,
