@@ -217,3 +217,48 @@ def test_scene_remembers_its_shadow_settings(tmp_path):
     igz.load_into(out, p)
     assert [v.shadows["enabled"] for v in out.saved_views] == [True, False]
     assert ShadowSettings.from_dict(out.saved_views[0].shadows).hour == 15
+
+
+def test_scene_extras_round_trip_and_survive_missing_extension():
+    from core import scene_extras
+    seen = []
+    state = {"look": "night"}
+    scene_extras.register("test_ext", lambda sc, cam: dict(state),
+                          lambda data, sc: seen.append(data))
+    try:
+        scene = Scene()
+        view = SavedView.capture("A", scene, OrbitCamera())
+        assert view.extras == {"test_ext": {"look": "night"}}
+        # saved in the document and read back
+        again = SavedView.from_dict(view.to_dict())
+        assert again.extras == {"test_ext": {"look": "night"}}
+        # Update keeps the key's data fresh
+        state["look"] = "day"
+        view.recapture(scene, OrbitCamera())
+        assert view.extras["test_ext"] == {"look": "day"}
+        # recall hands the data back; a scene without any gets None
+        scene_extras.recall(view, scene)
+        scene_extras.recall(SavedView("B"), scene)
+        assert seen == [{"look": "day"}, None]
+    finally:
+        scene_extras.unregister("test_ext")
+    # without the extension the data stays through Update and save
+    view.recapture(scene, OrbitCamera())
+    assert view.extras == {"test_ext": {"look": "day"}}
+    assert SavedView.from_dict(view.to_dict()).extras == view.extras
+    # a scene without extras writes nothing new
+    assert "extras" not in SavedView("C").to_dict()
+
+
+def test_scene_extras_hook_errors_do_not_stop_a_scene():
+    from core import scene_extras
+
+    def boom(*a):
+        raise RuntimeError("x")
+    scene_extras.register("boom", boom, boom)
+    try:
+        view = SavedView.capture("A", Scene(), OrbitCamera())
+        assert view.extras == {}
+        scene_extras.recall(view, Scene())
+    finally:
+        scene_extras.unregister("boom")
