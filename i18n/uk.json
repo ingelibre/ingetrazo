@@ -4728,5 +4728,7 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
+ "Soft shadows: {level}": "М'які тіні: {level}",
+ "Sharp shadows (soft shadows are off)": "Чіткі тіні (м'які тіні вимкнено)"
 }

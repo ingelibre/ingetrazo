@@ -4723,5 +4723,7 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Soft shadows: {level}": "Bayangan lembut: {level}",
+ "Sharp shadows (soft shadows are off)": "Bayangan tajam (bayangan lembut nonaktif)"
 }

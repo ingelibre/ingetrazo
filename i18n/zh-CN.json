@@ -4720,5 +4720,7 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Soft shadows: {level}": "柔和阴影：{level}",
+ "Sharp shadows (soft shadows are off)": "清晰阴影（柔和阴影已关闭）"
 }

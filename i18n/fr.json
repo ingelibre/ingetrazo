@@ -4720,5 +4720,7 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
+ "Soft shadows: {level}": "Ombres douces : {level}",
+ "Sharp shadows (soft shadows are off)": "Ombres nettes (les ombres douces sont désactivées)"
 }

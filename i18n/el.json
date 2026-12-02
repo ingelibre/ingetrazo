@@ -4719,5 +4719,7 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Soft shadows: {level}": "Απαλές σκιές: {level}",
+ "Sharp shadows (soft shadows are off)": "Καθαρές σκιές (οι απαλές σκιές είναι ανενεργές)"
 }

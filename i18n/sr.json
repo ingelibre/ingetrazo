@@ -4719,5 +4719,7 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Soft shadows: {level}": "Меке сенке: {level}",
+ "Sharp shadows (soft shadows are off)": "Оштре сенке (меке сенке су искључене)"
 }

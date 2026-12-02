@@ -4719,5 +4719,7 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Soft shadows: {level}": "Umbre fine: {level}",
+ "Sharp shadows (soft shadows are off)": "Umbre clare (umbrele fine sunt oprite)"
 }

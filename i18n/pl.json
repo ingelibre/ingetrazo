@@ -4728,5 +4728,7 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Soft shadows: {level}": "Miękkie cienie: {level}",
+ "Sharp shadows (soft shadows are off)": "Ostre cienie (miękkie cienie są wyłączone)"
 }

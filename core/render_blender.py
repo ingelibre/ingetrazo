@@ -398,15 +398,36 @@ def clean_lights(raw) -> list:
     return out
 
 
+#: The real sun's disc, in degrees: the crisp shadows of a clear day.
+SUN_DISC = 0.53
+
+
+def sun_angle(soft_spread: float = 0.0) -> float:
+    """The sun's disc in Blender, in degrees, for the viewport's soft sun
+    shadows (#1587). The viewport opens the penumbra by ``soft_spread`` to
+    each side per metre between the caster and the ground; a sun of angle
+    θ opens it by θ in all, so θ = 2 × spread — Slight, Moderate and Strong
+    come out at about 1.4°, 3.4° and 6.9°. Off keeps the real sun."""
+    try:
+        spread = max(0.0, float(soft_spread or 0.0))
+    except (TypeError, ValueError):
+        spread = 0.0
+    return round(max(SUN_DISC, math.degrees(2.0 * spread)), 3)
+
+
 def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               quality: int = 1, width: int = 1600, height: int = 900,
               ground: bool = True, keep_blend: bool = False,
               ambience: str = "day", lights=(),
-              sun_scale: float = 1.0, serve: bool = False) -> Path:
+              sun_scale: float = 1.0, soft_spread: float = 0.0,
+              serve: bool = False) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
-    measured for a clear day). ``serve`` = Blender builds the scene and
+    measured for a clear day). ``soft_spread`` is the viewport's soft sun
+    shadows (views.viewport.SOFT_SHADOW_SPREAD; 0 = off): the sun grows to
+    the disc that softens its shadows as much (:func:`sun_angle`).
+    ``serve`` = Blender builds the scene and
     waits for cameras (:func:`sync_request`) instead of rendering once."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
@@ -436,6 +457,7 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         "exposure": EXPOSURE[ambience],
         "sun": sun_toward(scene) if ambience == "day" else None,
         "sun_strength": 3.0 * max(0.0, min(float(sun_scale), 4.0)),
+        "sun_angle": sun_angle(soft_spread),
         "lights": [lt for lt in clean_lights(list(lights)) if lt["on"]],
         "ground": ground_dict(scene) if ground else None,
     }

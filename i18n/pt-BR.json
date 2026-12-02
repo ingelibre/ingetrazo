@@ -4726,5 +4726,7 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Soft shadows: {level}": "Sombras suaves: {level}",
+ "Sharp shadows (soft shadows are off)": "Sombras nítidas (as sombras suaves estão desligadas)"
 }

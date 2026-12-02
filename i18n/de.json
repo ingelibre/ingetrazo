@@ -4720,5 +4720,7 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Soft shadows: {level}": "Weiche Schatten: {level}",
+ "Sharp shadows (soft shadows are off)": "Scharfe Schatten (weiche Schatten sind aus)"
 }

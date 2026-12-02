@@ -4719,5 +4719,7 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Soft shadows: {level}": "Yumuşak gölgeler: {level}",
+ "Sharp shadows (soft shadows are off)": "Keskin gölgeler (yumuşak gölgeler kapalı)"
 }

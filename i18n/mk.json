@@ -4719,5 +4719,7 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
+ "Soft shadows: {level}": "Меки сенки: {level}",
+ "Sharp shadows (soft shadows are off)": "Остри сенки (меките сенки се исклучени)"
 }
