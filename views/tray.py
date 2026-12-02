@@ -159,6 +159,15 @@ class _Section(QWidget):
         if str(QSettings().value(self._key, "0")) == "1":
             self._btn.setChecked(False)
 
+    def unfold(self) -> None:
+        """Open it because something in it is being shown, not because the
+        user opened it: the next start finds it as they left it."""
+        key, self._key = self._key, None
+        try:
+            self._btn.setChecked(True)
+        finally:
+            self._key = key
+
     def _on_toggle(self, on: bool) -> None:
         self._content.setVisible(on)
         set_arrow(self._btn, Qt.DownArrow if on else Qt.RightArrow)
@@ -704,8 +713,39 @@ def _read_texture_pixmap(path, size) -> QPixmap | None:
                                         Qt.SmoothTransformation))
 
 
+class _SwatchButton(QToolButton):
+    """A material's swatch. The one of the active paint wears a frame: the
+    accent outside and white inside, so it reads on any colour."""
+
+    #: Set by MaterialsPanel: is this what the next click paints?
+    active = False
+    #: What it paints: ``("c", (rgb, opacity), name)`` or
+    #: ``("t", path, name)``; ``None`` outside «In model».
+    paint_key: tuple | None = None
+
+    def set_active(self, on: bool) -> None:
+        if on != self.active:
+            self.active = on
+            self.update()
+
+    def paintEvent(self, ev) -> None:           # noqa: N802 — Qt override
+        super().paintEvent(ev)
+        if not self.active:
+            return
+        from views.theme import accent_color
+        p = QPainter(self)
+        for color, width, inset in ((QColor("white"), 2, 4),
+                                    (accent_color(), 3, 1)):
+            pen = QPen(color, width)
+            pen.setJoinStyle(Qt.MiterJoin)
+            p.setPen(pen)
+            p.drawRect(self.rect().adjusted(inset, inset,
+                                            -inset - 1, -inset - 1))
+        p.end()
+
+
 def _swatch_button(pm: QPixmap, tip: str) -> QToolButton:
-    b = QToolButton()
+    b = _SwatchButton()
     b.setIcon(QIcon(pm))
     b.setIconSize(QSize(_SWATCH, _SWATCH))
     b.setToolTip(tip)
@@ -2736,6 +2776,7 @@ class MaterialsPanel(QWidget):
             tr("Default material (no material) — paint with it to remove "
                "a face's or an object's material"))
         default_btn.clicked.connect(self._apply_default)
+        self._default_btn = default_btn
         root.addLayout(row)
 
         # The active material's NAME and colour, on a line of their own
@@ -3336,10 +3377,11 @@ class MaterialsPanel(QWidget):
             area = area.parent()
         bar = area.verticalScrollBar() if area is not None else None
         keep = bar.value() if bar is not None else None
-        colors: dict = {}
-        textures: dict = {}
-        opacities: dict = {}   # texture path → translucency (glass)
-        names: dict = {}     # swatch key → material name (registry identity)
+        # Keyed by the paint AND the material's name: two materials of the
+        # same colour, or with the same picture, are two swatches.
+        colors: dict = {}      # ((rgb, opacity), name) → rgb
+        textures: dict = {}    # (path, name) → texture
+        opacities: dict = {}   # (path, name) → translucency (glass)
         scene = self._window.viewport.scene
 
         live: dict = {}
@@ -3399,30 +3441,32 @@ class MaterialsPanel(QWidget):
         tally = list(in_use())
         self._worn_by_mesh = live        # the meshes the model still has
         for attrs in tally:
-            mat = attrs.get("mat")
+            mat = attrs.get("mat") or None
             tex = attrs.get("texture")
             if tex and tex.get("path"):
-                textures.setdefault(tex["path"], tex)
+                key = (tex["path"], mat)
+                textures.setdefault(key, tex)
                 if attrs.get("opacity") is not None:
-                    opacities.setdefault(tex["path"], attrs.get("opacity"))
-                if mat:
-                    names.setdefault(("t", tex["path"]), mat)
+                    opacities.setdefault(key, attrs.get("opacity"))
             else:
                 col = attrs.get("color")
                 if col is not None:
                     opacity = _normal_opacity(attrs.get("opacity"))
-                    key = (tuple(col), opacity)
-                    colors[key] = col
-                    if mat:
-                        names.setdefault(("c", key), mat)
+                    colors[((tuple(col), opacity), mat)] = col
+        # Paint with no name shares the swatch of a material that paints
+        # just that.
+        for found in (colors, textures):
+            named = {paint for paint, name in found if name}
+            for key in [k for k in found if not k[1] and k[0] in named]:
+                del found[key]
         # The same swatches as on screen (a Delete, a Paste that brought no
         # new paint): they stay — laying out a hundred buttons again took
         # ~0.2 s on the plant of #158.
-        sig = (tuple((k, tuple(c), names.get(("c", k)))
-                     for k, c in colors.items()),
-               tuple((p, repr(sorted(t.items())), names.get(("t", p)),
-                      opacities.get(p), _file_stamp(p))
-                     for p, t in textures.items()))
+        sig = (tuple((k, tuple(c), name)
+                     for (k, name), c in colors.items()),
+               tuple((p, repr(sorted(t.items())), name,
+                      opacities.get((p, name)), _file_stamp(p))
+                     for (p, name), t in textures.items()))
         if (sig == getattr(self, "_swatch_sig", None)
                 and self._in_model_grid.count() == self._swatch_count):
             return
@@ -3434,14 +3478,14 @@ class MaterialsPanel(QWidget):
                 w.setParent(None)
                 w.deleteLater()
         i = 0
-        for key, col in colors.items():
+        for (key, name), col in colors.items():
             # A named material shows its NAME (the registry identity the
             # .skp import now preserves); an anonymous paint stays "Color".
             _rgb, opacity = key
-            name = names.get(("c", key))
             label = name or tr("Color")
             b = _swatch_button(
                 _color_pixmap(tuple(col), opacity=opacity), label)
+            b.paint_key = ("c", key, name)
             b.clicked.connect(lambda _=False, c=tuple(col), n=name,
                               o=opacity:
                               self._apply_color(c, name=n, opacity=o))
@@ -3455,15 +3499,16 @@ class MaterialsPanel(QWidget):
                     self._swatch_menu(w, n, color=c))
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
-        for path, tex in textures.items():
-            pm = _texture_pixmap(path, opacity=opacities.get(path))
+        for (path, t_name), tex in textures.items():
+            opacity = opacities.get((path, t_name))
+            pm = _texture_pixmap(path, opacity=opacity)
             if pm is None:
                 continue
-            t_name = names.get(("t", path))
             b = _swatch_button(pm, t_name or Path(path).stem)
+            b.paint_key = ("t", path, t_name)
             b.clicked.connect(
                 lambda _=False, t=dict(tex), n=t_name,
-                o=opacities.get(path): self._apply_texture(
+                o=opacity: self._apply_texture(
                     t["path"], t.get("sw", 1.0), name=n, opacity=o))
             if t_name:
                 b.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -3473,11 +3518,78 @@ class MaterialsPanel(QWidget):
             i += 1
         self._swatch_sig = sig
         self._swatch_count = self._in_model_grid.count()
+        self._mark_active()
         if bar is not None and keep is not None:
             from PySide6.QtCore import QTimer
             bar.setValue(keep)
             # …and once more after the layout settles its new height.
             QTimer.singleShot(0, lambda b=bar, v=keep: b.setValue(v))
+
+    # ---- The active paint's swatch ------------------------------------------
+    def _active_swatch(self):
+        """The swatch of what the next click paints: «Default», one of «In
+        model», or ``None`` when the model does not wear it."""
+        if PaintTool.current_is_default:
+            return self._default_btn
+        mat = PaintTool.current_material
+        name = mat.name if mat is not None else None
+        tex = PaintTool.current_texture
+        if tex is not None:
+            paint = ("t", tex.get("path"))
+        else:
+            paint = ("c", (tuple(PaintTool.current_color),
+                           _normal_opacity(PaintTool.current_opacity)))
+        grid = self._in_model_grid
+        swatches = [grid.itemAt(i).widget() for i in range(grid.count())]
+        same = [b for b in swatches if b.paint_key[:2] == paint]
+        if name is None:
+            return same[0] if same else None
+        # A material can be worn in more than one paint (a face recoloured
+        # on its own): the very one first, else any of that name.
+        return next((b for b in same + swatches if b.paint_key[2] == name),
+                    None)
+
+    def _mark_active(self) -> None:
+        """Frame the active paint's swatch, and no other."""
+        active = self._active_swatch()
+        grid = self._in_model_grid
+        for b in [self._default_btn] + [grid.itemAt(i).widget()
+                                        for i in range(grid.count())]:
+            b.set_active(b is active)
+
+    def reveal_active(self) -> None:
+        """Unfold this section and scroll to the active paint's swatch (or
+        to «Active:» when the model does not wear it)."""
+        vp = self._window.viewport
+        cv = vp.scene.content_version
+        if (cv != getattr(self, "_in_model_cv", None)
+                and cv != getattr(getattr(vp, "history", None),
+                                  "paint_cv", None)):
+            # An edit whose refresh is still waiting (Tray.on_scene_changed).
+            self._in_model_stale = False
+            self.refresh_in_model()
+        section = self.parentWidget()
+        while section is not None and not isinstance(section, _Section):
+            section = section.parentWidget()
+        if section is not None:
+            section.unfold()
+        # Once the tray and the section have their new size.
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self, lambda: QTimer.singleShot(
+            0, self, self._scroll_to_active))
+
+    def _scroll_to_active(self) -> None:
+        from PySide6.QtWidgets import QScrollArea
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, QScrollArea):
+            area = area.parentWidget()
+        target = self._active_swatch() or self._preview
+        if area is None or not target.isVisible():
+            return
+        if target.visibleRegion().boundingRect() == target.rect():
+            return                      # all of it on screen: nothing moves
+        area.ensureWidgetVisible(self._preview, 0, 8)
+        area.ensureWidgetVisible(target, 0, 8)
 
     # ---- Apply / add --------------------------------------------------------
     def _apply_color(self, rgb, name: str | None = None,
@@ -4072,6 +4184,7 @@ class MaterialsPanel(QWidget):
 
     def _refresh_preview(self) -> None:
         self._refresh_name_bar()
+        self._mark_active()
         if PaintTool.current_is_default:
             self._preview.setPixmap(_default_pixmap())
             self._preview.setToolTip(tr("Default material (no material)"))
