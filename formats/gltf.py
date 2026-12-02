@@ -169,7 +169,7 @@ def _file_hierarchy(scene, only=None):
     return materials, meshes, roots
 
 
-def save_glb(scene, path, face_me=None, only=None) -> None:
+def save_glb(scene, path, face_me=None, only=None, by_object=False) -> None:
     """Write the scene as a binary glTF (``.glb``) to ``path``.
 
     ``face_me`` turns the face-me figures toward a camera and brings them
@@ -183,15 +183,24 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
     figure stands facing the Front view as a node with its feet and
     heading in extras (#353: they were left out, or came out mirrored
     from inside a group). ``only`` (a set of selected entities) writes
-    just those: loose faces and top-level groups."""
+    just those: loose faces and top-level groups.
+
+    ``by_object`` (with a camera) keeps the objects apart instead of one
+    mesh for the whole model, each numbered in its extras, and writes every
+    material's name there too, because Blender renames what is called the
+    same: what a render needs to colour them one by one."""
     # With a camera the face-me figures travel as nodes of their own, each
     # with its feet and heading in extras: a renderer that moves the camera
     # (Render ▸ sync with the view) turns them instead of re-exporting.
     figures: list = []
+    objects: list = []
     tree = None
     if face_me is not None:
         from formats.meshexport import collect_geometry_split
-        materials_in, prims, figures = collect_geometry_split(scene, face_me)
+        materials_in, prims, figures = collect_geometry_split(
+            scene, face_me, by_object)
+        if by_object:
+            objects, prims = prims, {}
     else:
         materials_in, mesh_prims, tree = _file_hierarchy(scene, only)
         prims = {}
@@ -222,6 +231,8 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
 
     # ---- materials (+ embedded images) --------------------------------------
     keys = list(prims.keys())
+    for _name, own in objects:
+        keys += [k for k in own if k not in keys]
     for fig in figures:
         keys += [k for k in fig["prims"] if k not in keys]
     if tree is not None:
@@ -306,6 +317,8 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
             if ext:
                 mat["extensions"] = ext
                 used_ext.update(ext)
+        if by_object:
+            mat.setdefault("extras", {})["ingetrazo_material"] = names[key]
         op = info.get("opacity")
         if op is not None:                     # glass and the like
             factor = mat["pbrMetallicRoughness"].setdefault(
@@ -425,6 +438,12 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
     if tree is None and primitives:
         meshes.append({"name": "IngeTrazo", "primitives": primitives})
         nodes.append({"mesh": 0, "name": "IngeTrazo"})
+    for name, own in objects:
+        prim_list = _primitives(own)
+        if prim_list:
+            meshes.append({"name": name, "primitives": prim_list})
+            nodes.append({"mesh": len(meshes) - 1, "name": name,
+                          "extras": {"ingetrazo_object": len(nodes)}})
     for i, (fp, fig) in enumerate(figure_meshes if tree is None else (), 1):
         feet = fig["feet"]
         meshes.append({"name": f"Figure {i}", "primitives": fp})

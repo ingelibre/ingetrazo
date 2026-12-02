@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QFrame,
+    QGridLayout,
     QGraphicsPixmapItem,
     QGraphicsScene,
     QGraphicsView,
@@ -67,6 +68,156 @@ _SETTINGS = "render/"
 def _work_dir() -> Path:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     return rb.work_base() / stamp
+
+
+# ---- The passes ---------------------------------------------------------------
+
+def _pass_groups() -> list:
+    """``(title, [(key, name, what it is for)])`` as the panel lists them."""
+    return [
+        (tr("To select"), [
+            ("material_id", tr("Material ID"),
+             tr("A flat colour per material: pick all the glass or all the "
+                "wood with one click of the magic wand")),
+            ("object_id", tr("Object ID"),
+             tr("A flat colour per object: each group or component outside "
+                "any other, with everything in it")),
+            ("cryptomatte", tr("Cryptomatte"),
+             tr("Selects by object or material with soft edges, in programs "
+                "that read it. It is saved as an EXR file")),
+            ("mask", tr("Mask"),
+             tr("The model in white and the sky and the added ground in "
+                "black, to cut it out and change the background")),
+        ]),
+        (tr("Geometry"), [
+            ("depth", tr("Depth"),
+             tr("White near and black far, to add fog or blur")),
+            ("ao", tr("Ambient occlusion"),
+             tr("Shade in joints and corners: multiply it over the image to "
+                "give it depth")),
+            ("normal", tr("Normals"),
+             tr("Which way each surface faces, seen from the camera, to "
+                "light it again")),
+        ]),
+        (tr("Lighting"), [
+            ("reflection", tr("Reflections"),
+             tr("Only the reflections, to turn them up or down")),
+            ("shadow", tr("Shadows"),
+             tr("Black where the light of the sun and the lamps does not "
+                "reach")),
+            ("diffuse", tr("Diffuse light"),
+             tr("The light on matt surfaces, without reflections")),
+            ("direct", tr("Direct light"),
+             tr("The light that arrives straight from the sun, the sky and "
+                "the lamps")),
+            ("indirect", tr("Indirect light"),
+             tr("The light that arrives after bouncing off something else")),
+        ]),
+    ]
+
+
+def _pass_names() -> dict:
+    return {key: name for _t, items in _pass_groups()
+            for key, name, _tip in items}
+
+
+class _BoxGrid(QWidget):
+    """Check boxes in two columns, or one where two would be cut short."""
+
+    def __init__(self, boxes, parent=None) -> None:
+        super().__init__(parent)
+        self._boxes = boxes
+        self._cols = 0
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setColumnStretch(0, 1)
+        self._place(1)
+
+    def _place(self, cols: int) -> None:
+        if cols == self._cols:
+            return
+        self._cols = cols
+        self._grid.setColumnStretch(1, cols - 1)
+        for i, box in enumerate(self._boxes):
+            self._grid.addWidget(box, i // cols, i % cols)
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        widest = max(b.sizeHint().width() for b in self._boxes)
+        need = 2 * widest + self._grid.horizontalSpacing()
+        self._place(2 if self.width() >= need else 1)
+
+
+class PassesSection(FoldSection):
+    """Which passes come with the image. None to begin with; the choice is
+    remembered, also of those the engine chosen now cannot make."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(tr("Passes"), _SETTINGS + "open_passes", parent,
+                         default_open=False)
+        stored = str(QSettings().value(_SETTINGS + "passes", "") or "")
+        chosen = rb.clean_passes(stored.split(","))
+        self._engine = "cycles"
+        self.boxes: dict = {}
+        self._tips: dict = {}
+        lay = QVBoxLayout(self.body)
+        row = QHBoxLayout()
+        self.all_btn = QPushButton(tr("All"))
+        self.all_btn.clicked.connect(lambda: self._check_all(True))
+        self.none_btn = QPushButton(tr("None"))
+        self.none_btn.clicked.connect(lambda: self._check_all(False))
+        _narrow(self.all_btn, self.none_btn)
+        row.addWidget(self.all_btn)
+        row.addWidget(self.none_btn)
+        lay.addLayout(row)
+        for title, items in _pass_groups():
+            head = QLabel(title)
+            font = head.font()
+            font.setBold(True)
+            head.setFont(font)
+            lay.addWidget(head)
+            boxes = []
+            for key, name, tip in items:
+                box = QCheckBox(name)
+                box.setToolTip(tip)
+                box.setChecked(key in chosen)
+                box.toggled.connect(self._changed)
+                _narrow(box)
+                self.boxes[key] = box
+                self._tips[key] = tip
+                boxes.append(box)
+            lay.addWidget(_BoxGrid(boxes))
+        self._show_count()
+
+    def set_engine(self, engine: str) -> None:
+        self._engine = engine
+        can = rb.clean_passes(rb.PASSES, engine)
+        for key, box in self.boxes.items():
+            box.setEnabled(key in can)
+            box.setToolTip(self._tips[key] if key in can else tr(
+                "Only with Cycles: EEVEE does not tell direct light from "
+                "indirect"))
+        self._show_count()
+
+    def wanted(self) -> list:
+        return rb.clean_passes([k for k, b in self.boxes.items()
+                                if b.isChecked()], self._engine)
+
+    def _check_all(self, on: bool) -> None:
+        for box in self.boxes.values():
+            box.blockSignals(True)
+            box.setChecked(on and (box.isEnabled() or box.isChecked()))
+            box.blockSignals(False)
+        self._changed()
+
+    def _changed(self, *_a) -> None:
+        QSettings().setValue(_SETTINGS + "passes", ",".join(
+            k for k, b in self.boxes.items() if b.isChecked()))
+        self._show_count()
+
+    def _show_count(self) -> None:
+        n = len(self.wanted())
+        self.header.setText(tr("Passes") + (f" ({n})" if n else ""))
 
 
 # ---- The document's lights and ambience ---------------------------------------
@@ -152,17 +303,28 @@ class _ZoomView(QGraphicsView):
 
 
 class ImageViewer(QDialog):
-    """A larger look at a render: fit, 100 %, zoom and pan — and, with
-    «Sync with the view», the image that follows the camera."""
+    """A larger look at a render: fit, 100 %, zoom and pan, its passes
+    (``(name, path)``) in a list — and, with «Sync with the view», the image
+    that follows the camera."""
 
     def __init__(self, path: Path, save, parent=None, folder=None,
-                 sync=None) -> None:
+                 sync=None, passes=()) -> None:
         super().__init__(parent)
         self.resize(1200, 800)
         lay = QVBoxLayout(self)
         self.view = _ZoomView(QPixmap(), self)
         lay.addWidget(self.view, 1)
         row = QHBoxLayout()
+        self.pass_box = QComboBox()
+        self.pass_box.setToolTip(tr("What to look at: the image or one of "
+                                    "its passes. «Save image…» saves the one "
+                                    "shown"))
+        for name, where in ((tr("Image"), path), *passes):
+            self.pass_box.addItem(name, str(where))
+        self.pass_box.setVisible(bool(passes))
+        self.pass_box.currentIndexChanged.connect(
+            lambda i: self._show(Path(self.pass_box.itemData(i))))
+        row.addWidget(self.pass_box)
         buttons = [(tr("Fit to window"), self.view.fit),
                    (tr("100 %"), self.view.actual_size),
                    (tr("Save image…"), save)]
@@ -193,8 +355,25 @@ class ImageViewer(QDialog):
         self._shown_size = None
         self.set_image(path)
 
+    def shown(self) -> Path:
+        """The picture on screen."""
+        return self._path
+
     def set_image(self, path: Path, note: str = "") -> None:
-        """Show ``path``; the zoom stays unless the picture changed size."""
+        """Show ``path``, a new image: the passes of the last one go."""
+        if str(path) != self.pass_box.itemData(0):
+            self.pass_box.blockSignals(True)
+            while self.pass_box.count() > 1:
+                self.pass_box.removeItem(1)
+            self.pass_box.setItemData(0, str(path))
+            self.pass_box.setCurrentIndex(0)
+            self.pass_box.blockSignals(False)
+            self.pass_box.setVisible(False)
+        self._show(path, note)
+
+    def _show(self, path: Path, note: str = "") -> None:
+        """The zoom stays unless the picture changed size."""
+        self._path = path
         pix = QPixmap(str(path))
         self.view._item.setPixmap(pix)
         self.view.scene().setSceneRect(self.view._item.boundingRect())
@@ -448,6 +627,8 @@ class RenderPanel(QWidget):
         self._proc: QProcess | None = None
         self._work: Path | None = None
         self._image: Path | None = None
+        self._asked: list = []          # the passes of the last render
+        self._made: list = []           # … and those there are: (name, path)
         self._viewer = None
         self._log: list = []
         self._sync = SyncSession(self)
@@ -532,6 +713,13 @@ class RenderPanel(QWidget):
         _narrow(self._engine, self._quality, self._width, self._ground,
                 self._blend)
         lay.addWidget(sec)
+
+        # -- Passes: the pictures to retouch the image with
+        self._passes = PassesSection()
+        self._engine.currentIndexChanged.connect(
+            lambda _i: self._passes.set_engine(self._engine.currentData()))
+        self._passes.set_engine(self._engine.currentData())
+        lay.addWidget(self._passes)
 
         # -- Ambience
         sec = _Section(tr("Ambience"), "ambience")
@@ -1069,7 +1257,7 @@ class RenderPanel(QWidget):
                 ground=self._ground.isChecked(),
                 keep_blend=self._blend.isChecked(),
                 ambience=st["ambience"], lights=st["lights"],
-                sun_scale=st["sun_scale"])
+                sun_scale=st["sun_scale"], passes=self._passes.wanted())
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
             return
@@ -1086,6 +1274,9 @@ class RenderPanel(QWidget):
         self._proc = proc
         self._log = []
         self._image = None
+        self._asked = self._passes.wanted()
+        self._made = []
+        self._on_passes = False
         self._set_running(True)
         cycles = self._engine.currentData() == "cycles"
         self._status.setText(
@@ -1101,7 +1292,7 @@ class RenderPanel(QWidget):
         self._go.setVisible(not running)
         self._stop.setVisible(running)
         for w in (self._engine, self._quality, self._width, self._ground,
-                  self._blend):
+                  self._blend, self._passes.body):
             w.setEnabled(not running)
 
     def _read(self) -> None:
@@ -1112,7 +1303,13 @@ class RenderPanel(QWidget):
         for line in text.splitlines():
             self._log.append(line)
             frac = rb.progress_of(line)
-            if frac is not None:
+            if line.startswith("INGETRAZO passes "):
+                self._on_passes = True             # each has its own 0–100 %
+                self._bar.setValue(1000)
+                self._status.setText(tr("Making the passes…"))
+            elif self._on_passes:
+                continue
+            elif frac is not None:
                 self._bar.setValue(int(frac * 1000))
                 self._status.setText(tr("Rendering… {p} %",
                                         p=int(frac * 100)))
@@ -1133,8 +1330,17 @@ class RenderPanel(QWidget):
         out = (self._work / "render.png") if self._work else None
         if code == 0 and out is not None and out.is_file():
             self._image = out
-            self._status.setText(tr("Done.") + ' <a href="#show">'
-                                 + tr("Show image") + "</a>")
+            names = _pass_names()
+            self._made = [(names[k], rb.pass_path(self._work, k))
+                          for k in self._asked
+                          if rb.pass_path(self._work, k).is_file()]
+            lost = [names[k] for k in self._asked
+                    if not rb.pass_path(self._work, k).is_file()]
+            self._status.setText(
+                tr("Done.") + ' <a href="#show">' + tr("Show image") + "</a>"
+                + ("<br>" + tr("Blender could not make these passes: "
+                               "{names}.", names=", ".join(lost))
+                   if lost else ""))
             self._open_viewer()
             return
         import html
@@ -1154,7 +1360,7 @@ class RenderPanel(QWidget):
             old.close()
         self._viewer = ImageViewer(self._image, self._save_image,
                                    self.window(), folder=self._open_folder,
-                                   sync=self.set_sync)
+                                   sync=self.set_sync, passes=self._made)
         self._viewer.sync_box.blockSignals(True)
         self._viewer.sync_box.setChecked(self._sync.active)
         self._viewer.sync_box.blockSignals(False)
@@ -1199,6 +1405,7 @@ class RenderPanel(QWidget):
         if not self._sync.active or not Path(path).is_file():
             return
         self._image = Path(path)
+        self._made = []
         self._work = Path(path).parent
         if self._viewer is None:
             self._open_viewer()
@@ -1218,14 +1425,24 @@ class RenderPanel(QWidget):
     def _save_image(self) -> None:
         if self._image is None:
             return
+        source, kind = self._image, tr("PNG image (*.png)")
+        name = "render.png"
+        if self._viewer is not None and self._made:
+            source = self._viewer.shown()
+            name = source.name
+            if source == rb.pass_path(source.parent, "cryptomatte"):
+                # The picture only shows what the EXR holds.
+                source = rb.passes_exr(source.parent)
+                name = "render-cryptomatte.exr"
+                kind = tr("EXR image (*.exr)")
         doc = getattr(self.app.window, "_current_path", None)
-        start = (str(Path(doc).with_name(Path(doc).stem + "-render.png"))
-                 if doc else "render.png")
+        start = (str(Path(doc).with_name(f"{Path(doc).stem}-{name}"))
+                 if doc else name)
         path, _ = QFileDialog.getSaveFileName(
-            self, tr("Save image…"), start, tr("PNG image (*.png)"))
+            self, tr("Save image…"), start, kind)
         if path:
             import shutil
-            shutil.copyfile(self._image, path)
+            shutil.copyfile(source, path)
 
     def _open_folder(self) -> None:
         if self._work is not None:
