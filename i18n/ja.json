@@ -4726,5 +4726,10 @@
  "Change image…": "画像を変更…",
  "Change image: {name}": "画像を変更: {name}",
  "{file} is not an image": "{file} は画像ではありません",
- "Use another image for this material — same name, on every face that wears it": "このマテリアルに別の画像を使用 — 名前はそのまま、使用中のすべての面に適用"
+ "Use another image for this material — same name, on every face that wears it": "このマテリアルに別の画像を使用 — 名前はそのまま、使用中のすべての面に適用",
+ "Images it looked for:": "探した画像:",
+ "file not found": "ファイルが見つかりません",
+ "no permission to read it": "読み取り権限がありません",
+ "not an image it can read": "読み込める画像ではありません",
+ "could not be read": "読み込めませんでした"
 }

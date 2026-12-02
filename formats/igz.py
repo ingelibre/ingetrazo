@@ -184,32 +184,59 @@ def _texture_slots(node):
             yield from _texture_slots(value)
 
 
-def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
+def _unreadable_reason(src) -> str:
+    """Why the image at ``src`` could not be packed, as a stable code the
+    save dialog translates: ``not_found``, ``no_permission``, ``not_image``
+    (the file opens but is no image this build reads) or ``unreadable``."""
+    try:
+        with open(src, "rb"):
+            pass
+    except FileNotFoundError:
+        return "not_found"
+    except PermissionError:
+        return "no_permission"
+    except OSError:
+        return "unreadable"
+    return "not_image"
+
+
+def _missing_report(failed: dict) -> list[dict]:
+    """``failed`` (source path → material name) as the ``missing_files`` the
+    writers return: ``{"path", "reason", "material"}`` per image, by path."""
+    return [{"path": src, "reason": _unreadable_reason(src),
+             "material": failed[src]}
+            for src in sorted(failed)]
+
+
+def _pack_textures(payload, *, blobs=None, resolved=None,
+                   failed=None) -> tuple[dict, int]:
     """Rewrite the payload's texture entries in place for storage inside the
     container: ``"path"`` (a machine-local absolute path) → ``"embed"`` (an
     archive member name). Returns ``({member name: image bytes}, missing)``,
     where *missing* counts images whose file could not be read — those keep
     their ``"path"``, so a document whose cache was wiped saves no worse than
-    before instead of losing the reference outright."""
+    before instead of losing the reference outright. When given, ``failed``
+    collects those paths (path → name of the material that wears it, or "")
+    so the save can say WHICH images stayed out (#1742)."""
     import hashlib
     from core.texture import is_image_file, texture_file_name
 
     blobs = {} if blobs is None else blobs
     resolved = {} if resolved is None else resolved  # source → member ("" = unreadable)
     missing = 0
-    def _member_for(src):
+    def _member_for(src, owner=""):
         nonlocal missing
         member = resolved.get(src)
         if member is None:
-            if not is_image_file(src):
-                resolved[src] = ""
-                missing += 1
-                return ""
             try:
-                data = Path(src).read_bytes()
+                data = Path(src).read_bytes() if is_image_file(src) else None
             except OSError:
+                data = None
+            if data is None:
                 resolved[src] = ""
                 missing += 1
+                if failed is not None:
+                    failed.setdefault(src, owner)
                 return ""
             digest = hashlib.sha1(data).hexdigest()[:16]
             # ``src`` is usually a cached file already named ``<hash>-<name>``:
@@ -227,9 +254,13 @@ def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
         # the next save, an autosave included, wrote the texture without its
         # image.
         tex = parent[key] = dict(parent[key])
+        # A registry material carries its "name"; a painted face, the
+        # name of the material it wears in "mat".
+        owner = parent.get("name") or parent.get("mat")
+        owner = owner if isinstance(owner, str) else ""
         src = tex.get("path")
         if src:
-            member = _member_for(src)
+            member = _member_for(src, owner)
             if member:
                 tex.pop("path", None)
                 tex["embed"] = member
@@ -240,7 +271,7 @@ def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
         # material (or with an untinted face) costs nothing extra.
         base = tex.get("base")
         if base:
-            member = _member_for(base)
+            member = _member_for(base, owner)
             if member:
                 tex.pop("base", None)
                 tex["base_embed"] = member
@@ -827,7 +858,10 @@ def save_scene(scene, path: Path, thumbnail: bytes | None = None,
                progress=None, *, fmt: str = "auto") -> dict:
     """Write ``scene`` to ``path``. Returns ``{"embedded", "missing"}``: how
     many texture images were packed into the document, and how many could not
-    be read (those keep pointing at their original path).
+    be read (those keep pointing at their original path). When some could
+    not, ``"missing_files"`` lists them: ``{"path", "reason", "material"}``
+    each, ``reason`` one of ``not_found``, ``no_permission``, ``not_image``,
+    ``unreadable``.
 
     ``thumbnail``: the PNG bytes of a picture of the model, stored as
     ``thumbnail.png`` (see the module docstring). Anything that is not a
@@ -883,11 +917,14 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     # Accept a Scene or a bare Mesh (the M1 read-compat path feeds a Mesh).
     mesh = scene.mesh if hasattr(scene, "mesh") else scene
     geom = stream if large else None
+    failed: dict = {}    # images that could not be packed (#1742)
 
     def mesh_json(mesh):
         block = _mesh_json(mesh, geom)
         if stream is not None:
-            _, missing = _pack_textures(block, blobs=stream.blobs, resolved=stream.resolved)
+            _, missing = _pack_textures(block, blobs=stream.blobs,
+                                        resolved=stream.resolved,
+                                        failed=failed)
             stream.missing += missing
             try:
                 block = {key: stream.json(value) for key, value in block.items()}
@@ -1213,9 +1250,11 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if progress:
         progress(0.6, "Packing textures…")
     if stream is None:
-        blobs, missing = _pack_textures(payload)
+        blobs, missing = _pack_textures(payload, failed=failed)
     else:
-        blobs, missing = _pack_textures(payload, blobs=stream.blobs, resolved=stream.resolved)
+        blobs, missing = _pack_textures(payload, blobs=stream.blobs,
+                                        resolved=stream.resolved,
+                                        failed=failed)
         missing += stream.missing
     # The photogrammetric survey (Track G, G6) rides inside the document too,
     # for the same reason the textures do: a reference mesh that lives in a
@@ -1235,7 +1274,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
             payload["point_clouds"] = meta
             blobs.update(cloud_blobs)
     if plain:
-        return _write_plain_json(path, payload, blobs, missing)
+        stats = _write_plain_json(path, payload, blobs, missing)
+        if failed:
+            stats["missing_files"] = _missing_report(failed)
+        return stats
     embedded = len(blobs)
     if thumbnail and bytes(thumbnail[:8]) == _PNG_MAGIC:
         blobs[THUMBNAIL_ENTRY] = bytes(thumbnail)
@@ -1267,7 +1309,12 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if progress:
         progress(1.0, "Saved")
     # ``embedded`` counts textures and survey blobs, not the thumbnail.
-    return {"embedded": embedded, "missing": missing}
+    stats = {"embedded": embedded, "missing": missing}
+    if failed:
+        # Which images stayed out, where they were expected and why: the
+        # save dialog names them (#1742).
+        stats["missing_files"] = _missing_report(failed)
+    return stats
 
 
 def _live_element_count(scene) -> int:

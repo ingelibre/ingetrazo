@@ -4762,5 +4762,10 @@
  "Change image…": "تغيير الصورة…",
  "Change image: {name}": "تغيير الصورة: {name}",
  "{file} is not an image": "{file} ليس صورة",
- "Use another image for this material — same name, on every face that wears it": "استخدام صورة أخرى لهذه المادة — الاسم نفسه، على كل الأوجه التي تحملها"
+ "Use another image for this material — same name, on every face that wears it": "استخدام صورة أخرى لهذه المادة — الاسم نفسه، على كل الأوجه التي تحملها",
+ "Images it looked for:": "الصور التي بحث عنها:",
+ "file not found": "الملف غير موجود",
+ "no permission to read it": "لا توجد صلاحية لقراءته",
+ "not an image it can read": "ليست صورة يمكن قراءتها",
+ "could not be read": "تعذرت قراءتها"
 }

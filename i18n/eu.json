@@ -4725,5 +4725,10 @@
  "Change image…": "Aldatu irudia…",
  "Change image: {name}": "Aldatu irudia: {name}",
  "{file} is not an image": "{file} ez da irudi bat",
- "Use another image for this material — same name, on every face that wears it": "Erabili beste irudi bat material honetarako — izen bera, daramaten aurpegi guztietan"
+ "Use another image for this material — same name, on every face that wears it": "Erabili beste irudi bat material honetarako — izen bera, daramaten aurpegi guztietan",
+ "Images it looked for:": "Bilatu dituen irudiak:",
+ "file not found": "ez da fitxategia aurkitu",
+ "no permission to read it": "ez dago irakurtzeko baimenik",
+ "not an image it can read": "ezin duen irudi bat da",
+ "could not be read": "ezin izan da irakurri"
 }

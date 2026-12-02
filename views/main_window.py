@@ -178,6 +178,45 @@ def _obj_parts(temp):
         soften_smooth_edges(kid.mesh, cos_threshold=0.55)
     return group
 
+#: How many unreadable textures the save warning names before it cuts the
+#: list short with «+N more» (#1742).
+_MISSING_TEXTURES_SHOWN = 8
+
+
+def _missing_textures_message(stats: dict) -> str:
+    """The text of the «Saved with missing textures» warning: how many
+    images stayed out of the document and, from the writer's
+    ``missing_files``, WHICH ones — file name, material, why, and the path
+    where it was expected — so the user can bring them back (#1742).
+    Long lists are cut after :data:`_MISSING_TEXTURES_SHOWN`."""
+    from core.texture import texture_file_name
+    missing = int(stats.get("missing", 0))
+    text = tr("{n} texture image(s) could not be read, so they were not "
+              "packed into the document — those faces will lose their "
+              "texture on another computer.", n=missing)
+    files = [f for f in stats.get("missing_files") or []
+             if isinstance(f, dict) and f.get("path")]
+    if not files:
+        return text
+    reasons = {
+        "not_found": tr("file not found"),
+        "no_permission": tr("no permission to read it"),
+        "not_image": tr("not an image it can read"),
+    }
+    lines = [tr("Images it looked for:")]
+    for f in files[:_MISSING_TEXTURES_SHOWN]:
+        path = str(f["path"])
+        name = texture_file_name(Path(path).name) or Path(path).name
+        why = reasons.get(f.get("reason"), tr("could not be read"))
+        material = f.get("material") or ""
+        head = f"{name} ({material})" if material else name
+        lines.append(f"• {head} — {why}\n    {path}")
+    rest = len(files) - _MISSING_TEXTURES_SHOWN
+    if rest > 0:
+        lines.append(tr("+{n} more", n=rest))
+    return text + "\n\n" + "\n".join(lines)
+
+
 #: The shapes of a tab bar that runs top to bottom.
 _VERTICAL_TABS = (QTabBar.RoundedEast, QTabBar.RoundedWest,
                   QTabBar.TriangularEast, QTabBar.TriangularWest)
@@ -11132,9 +11171,7 @@ class MainWindow(QMainWindow):
         if missing:
             QMessageBox.warning(
                 self, tr("Saved with missing textures"),
-                tr("{n} texture image(s) could not be read, so they were not "
-                   "packed into the document — those faces will lose their "
-                   "texture on another computer.", n=missing))
+                _missing_textures_message(stats))
 
     def write_document(self, path: Path, fmt: str | None = None) -> dict:
         """Save the active project to ``path`` with no dialog: the work of

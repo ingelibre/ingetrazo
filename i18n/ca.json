@@ -4728,5 +4728,10 @@
  "Change image…": "Canvia la imatge…",
  "Change image: {name}": "Canvia la imatge: {name}",
  "{file} is not an image": "{file} no és una imatge",
- "Use another image for this material — same name, on every face that wears it": "Fes servir una altra imatge per a aquest material — mateix nom, a totes les cares que el porten"
+ "Use another image for this material — same name, on every face that wears it": "Fes servir una altra imatge per a aquest material — mateix nom, a totes les cares que el porten",
+ "Images it looked for:": "Imatges que ha cercat:",
+ "file not found": "no s'ha trobat el fitxer",
+ "no permission to read it": "sense permís per llegir-lo",
+ "not an image it can read": "no és una imatge que pugui llegir",
+ "could not be read": "no s'ha pogut llegir"
 }
