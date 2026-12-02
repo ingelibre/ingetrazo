@@ -541,10 +541,12 @@ class InstancingMixin:
         if len(cache) > len(seen) and not getattr(self, "_preview_groups",
                                                   None):
             tops = getattr(self, "_placement_tops", None) or {}
+            real = getattr(self, "_proxy_real", None) or {}
             for k in [k for k in cache if k not in seen]:
                 gone = cache.pop(k, None)
                 if gone is not None:
                     tops.pop(id(gone), None)
+                    real.pop(id(gone), None)
         self._placements_memo = (key, out)
         return out
 

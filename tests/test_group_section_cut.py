@@ -401,6 +401,23 @@ def test_a_cut_component_copy_does_not_draw_instanced():
     assert _top(vp._group_chunk(b)) == 1.0          # its sibling: whole
 
 
+def test_a_dropped_placement_leaves_no_group_behind_its_proxy():
+    """The proxies' real groups are kept by ``id()``: one left behind
+    would hand its cut to whatever is born at that address."""
+    vp, _g1, _g2 = _viewport_with_cut()
+    parent = Group(Mesh(), name="Contenedor")
+    parent.children = [Group(_box_mesh(8, 0, 0, 1, 1, 1), name="A"),
+                       Group(_box_mesh(10, 0, 0, 1, 1, 1), name="B")]
+    vp.scene.groups.append(parent)
+    vp.scene.version += 1
+    vp._placements()
+    assert {g.name for g in vp._proxy_real.values()} == {"A", "B"}
+    parent.children.pop()
+    vp.scene.version += 1
+    vp._placements()
+    assert {g.name for g in vp._proxy_real.values()} == {"A"}
+
+
 def test_the_model_cut_through_a_cut_group_is_filled_and_meets_it():
     """Group 2 cut down its middle by its own plane (y = 1, hiding y > 1)
     and the model cut across at z = 1.5: the model's cut through group 2
