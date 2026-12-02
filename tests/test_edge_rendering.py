@@ -316,7 +316,7 @@ def cube_viewport():
     finally:
         vp.close()
         vp.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        QCoreApplication.sendPostedEvents(vp, QEvent.DeferredDelete)
 
 
 @pytest.mark.parametrize("perspective", [False, True])
