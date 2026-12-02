@@ -53,6 +53,9 @@ class Material:
     #: material changes — ``{"roughness": 0.23, "emission": 8.0, …}``
     #: (core.finish.CHANNELS) — or ``None`` = the finish as it is.
     render: Optional[dict] = None
+    #: A textured material's other pictures — relief, roughness, metallic
+    #: and the cut-out — as core.material_maps describes, or ``None``.
+    maps: Optional[dict] = None
 
     def face_attrs(self) -> dict:
         """The attrs this material stamps on a face (its own name included)."""
@@ -78,11 +81,15 @@ class Material:
             entry["finish"] = self.finish
         if self.render:
             entry["render"] = dict(self.render)
+        if self.maps:
+            from copy import deepcopy
+            entry["maps"] = deepcopy(self.maps)
         return entry
 
     @classmethod
     def from_dict(cls, raw: dict) -> "Material":
         from core.finish import clean
+        from core.material_maps import clean as clean_maps
         color = raw.get("color")
         return cls(
             name=raw.get("name", ""),
@@ -91,13 +98,15 @@ class Material:
             opacity=raw.get("opacity"),
             finish=raw.get("finish") or None,
             render=clean(raw.get("render")),
+            maps=clean_maps(raw.get("maps")),
         )
 
     def same_recipe(self, other) -> bool:
         """Whether *other* paints and renders the same (the name aside)."""
         return (other.color == self.color and other.texture == self.texture
                 and other.opacity == self.opacity
-                and (other.render or None) == (self.render or None))
+                and (other.render or None) == (self.render or None)
+                and (other.maps or None) == (self.maps or None))
 
 
 def is_translucent(attrs) -> bool:

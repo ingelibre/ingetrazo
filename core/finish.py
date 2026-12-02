@@ -42,7 +42,10 @@ LABELS = {
 #: copy, as it runs inside Blender: tests/test_material_render.py checks
 #: they agree). ``bump`` is the relief (0–1; the water's ripples),
 #: ``emission`` the strength of the surface's own light and
-#: ``emission_k`` its colour temperature in kelvin.
+#: ``emission_k`` its colour temperature in kelvin. ``coat`` is a layer of
+#: varnish over the surface, ``coat_roughness`` how dull that layer is, and
+#: ``specular`` the strength of a non-metal's reflection (0.5 = what its
+#: refraction index gives).
 BASE = {
     "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
               "ior": 1.5, "bump": 0.0},
@@ -57,8 +60,12 @@ BASE = {
     "water": {"roughness": 0.02, "metallic": 0.0, "transmission": 0.0,
               "ior": 1.33, "bump": 0.24},
 }
-for _values in BASE.values():
-    _values.update(emission=0.0, emission_k=6500.0)
+for _finish, _values in BASE.items():
+    _values.update(emission=0.0, emission_k=6500.0,
+                   coat=0.5 if _finish == "gloss" else 0.0,
+                   coat_roughness=0.03,
+                   specular={"matte": 0.3, "glass": 1.0,
+                             "water": 1.0}.get(_finish, 0.5))
 
 #: glTF PBR values per finish: (roughness, metallic, transmission, ior).
 PBR = {f: (v["roughness"], v["metallic"], v["transmission"], v["ior"])
@@ -74,6 +81,9 @@ CHANNELS = {
     "bump": (0.0, 1.0),
     "emission": (0.0, 50.0),
     "emission_k": (1500.0, 12000.0),
+    "coat": (0.0, 1.0),
+    "coat_roughness": (0.0, 1.0),
+    "specular": (0.0, 1.0),
 }
 
 
@@ -94,9 +104,13 @@ def clean(render) -> dict | None:
     return out or None
 
 
-def effective(finish: str, render=None) -> dict:
-    """Every channel's value: the finish's, then the material's own."""
+def effective(finish: str, render=None, maps=None) -> dict:
+    """Every channel's value: the finish's, then the material's own. With a
+    normal map among ``maps`` (core.material_maps) the relief starts at its
+    full strength instead of the finish's."""
     values = dict(BASE.get(finish, BASE["matte"]))
+    if maps and "normal" in maps:
+        values["bump"] = 1.0
     values.update(clean(render) or {})
     return values
 
@@ -116,11 +130,19 @@ def kelvin_rgb(kelvin: float) -> tuple:
     return tuple(round(min(255.0, max(0.0, c)) / 255.0, 4) for c in (r, g, b))
 
 
-def blender_values(render) -> dict | None:
+#: The channel each map says instead of its slider.
+MAPPED = {"normal": "bump", "roughness": "roughness", "metallic": "metallic"}
+
+
+def blender_values(render, maps=()) -> dict | None:
     """What the GLB's ``extras["ingetrazo_render"]`` carries for Render with
     Blender: the adjusted channels, and the light's colour already worked
-    out when it has one of its own."""
+    out when it has one of its own. A channel that one of ``maps`` says is
+    left out: the GLB already has the map, and its strength."""
     own = clean(render)
+    for kind in maps:
+        if own:
+            own.pop(MAPPED.get(kind), None)
     if not own:
         return None
     out = dict(own)

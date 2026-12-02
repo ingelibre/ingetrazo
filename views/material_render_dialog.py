@@ -5,60 +5,41 @@ light in Render with Blender, beyond the six finishes.
 
 The finish stays the starting point — chosen here or guessed from the name
 — and each slider adjusts one channel of it: reflection (the roughness
-turned round), metallic, transparency with its refraction index, relief
-and the surface's own light with its colour temperature. A grey mark on
-each slider shows the finish's own value, so the user sees how far they
-moved from it. Only the channels the user touched and left away from the
-finish are kept (``Material.render``); «Reset to the finish» drops them.
+turned round), metallic, transparency, relief and the surface's own light;
+and, folded under «Advanced», the varnish and the specular. A row that only
+means something with another one shows under it when it does: the
+refraction index of what is transparent, the colour of what glows. A ball
+previews the result (views.material_preview). A mark on each slider is the
+finish's own value, so the user sees how far they moved from it, and a
+double click goes back to it. Only the channels the user touched and left
+away from the finish are kept (``Material.render``); «Reset to the finish»
+drops them.
+
+A material with a picture takes maps too (core.material_maps): «Load maps…»
+tells them apart by their file names, and each has a card under «Advanced».
+A map says its channel point by point, so its slider rests — but for the
+relief's, which becomes the normal map's strength.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QPen
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
-                               QDoubleSpinBox, QFrame, QGridLayout,
-                               QHBoxLayout, QLabel, QPushButton, QSlider,
-                               QStyle, QStyleOptionSlider, QVBoxLayout)
+import re
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFontMetrics, QImageReader
+from PySide6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox,
+                               QDialog, QDialogButtonBox, QDoubleSpinBox,
+                               QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from core import finish as fin
+from core import material_maps
 from core.i18n import tr
-
-
-class MarkedSlider(QSlider):
-    """A horizontal slider with a grey mark at a reference value."""
-
-    def __init__(self, parent=None) -> None:
-        super().__init__(Qt.Horizontal, parent)
-        self._mark = None
-
-    def set_mark(self, value) -> None:
-        self._mark = None if value is None else int(round(value))
-        self.update()
-
-    def mark(self):
-        return self._mark
-
-    def paintEvent(self, ev) -> None:              # noqa: N802 — Qt override
-        super().paintEvent(ev)
-        if self._mark is None:
-            return
-        opt = QStyleOptionSlider()
-        self.initStyleOption(opt)
-        groove = self.style().subControlRect(
-            QStyle.CC_Slider, opt, QStyle.SC_SliderGroove, self)
-        handle = self.style().subControlRect(
-            QStyle.CC_Slider, opt, QStyle.SC_SliderHandle, self)
-        span = max(1, groove.width() - handle.width())
-        x = groove.x() + handle.width() // 2 + QStyle.sliderPositionFromValue(
-            self.minimum(), self.maximum(), self._mark, span,
-            opt.upsideDown)
-        p = QPainter(self)
-        # From the text's colour: it shows on a light and on a dark theme.
-        color = self.palette().windowText().color()
-        color.setAlpha(170)
-        p.setPen(QPen(color, 2))
-        p.drawLine(x, groove.center().y() - 8, x, groove.center().y() + 8)
-        p.end()
+from core.texture import tinted_texture
+from views.filedialogs import file_dialogs
+from views.material_preview import MaterialPreview
+from views.material_widgets import (FitScroll, FoldBar, MapCard,
+                                    MarkedSlider)
 
 
 # Each row: channel, label, slider scale (stored value × scale = slider
@@ -74,23 +55,120 @@ _ROWS = (
     ("emission_k", "Light colour", 0.01, 0, " K", False),
 )
 
+#: The rows folded under «Advanced».
+_ADVANCED = (
+    ("coat", "Varnish", 100, 0, " %", False),
+    ("coat_roughness", "Varnish roughness", 100, 0, " %", False),
+    ("specular", "Specular", 100, 0, " %", False),
+)
+
+#: A row that only means something while another channel is above zero: it
+#: shows under that one's, a step in.
+_NEEDS = {"ior": "transmission", "emission_k": "emission",
+          "coat_roughness": "coat"}
+
+
+#: What the texture cache puts before a picture's name.
+_DIGEST = re.compile(r"^(?:[0-9a-f]{16}-)+")
+
+#: The maps' cards, in order.
+_MAPS = (("normal", "Normal map"), ("roughness", "Roughness"),
+         ("metallic", "Metallic"), ("opacity", "Opacity"))
+
+_PICTURES = ("Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;"
+             "All files (*)")
+
 
 class MaterialRenderDialog(QDialog):
     """Edits a copy of one material's finish and adjustments; read the
-    result from :meth:`finish` and :meth:`render`."""
+    result from :meth:`finish`, :meth:`render`, :meth:`maps` and
+    :meth:`picture`."""
 
     def __init__(self, name: str, finish, render, guessed: str,
-                 parent=None) -> None:
+                 parent=None, *, color=None, texture=None,
+                 opacity=None, maps=None) -> None:
         super().__init__(parent)
+        texture = texture or {}
+        self._maps = material_maps.clean(maps) or {}
+        # The colour picture as it is now and, with an opacity map, as it
+        # was before the map cut it out. The colour painted over it stays
+        # the material's: it goes on again over whatever is chosen here.
+        self._start = texture.get("base") or texture.get("path")
+        self._picture = self._start
+        self._drawn = texture.get("path")
+        self._tint = (texture.get("tint"), texture.get("tint_mode") or 0)
         self.setWindowTitle(tr("Material for the render: {name}", name=name))
         self._guessed = guessed if guessed in fin.FINISHES else "matte"
         self._own = set((fin.clean(render) or {}))
-        self._values = fin.effective(self._base_finish(finish), render)
+        self._values = fin.effective(self._base_finish(finish), render,
+                                     self._maps)
         self._rows: dict = {}
 
         root = QVBoxLayout(self)
-        top = QHBoxLayout()
-        top.addWidget(QLabel(tr("Finish:")))
+        root.setContentsMargins(14, 14, 14, 12)
+        root.setSpacing(12)
+        columns = QHBoxLayout()
+        columns.setSpacing(18)
+        root.addLayout(columns, 1)
+        columns.addLayout(self._look_column(color, texture, opacity, finish))
+
+        inside = QWidget()
+        rows = QVBoxLayout(inside)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(14)
+        rows.addLayout(self._grid(_ROWS))
+        self.advanced = FoldBar(tr("Advanced"), "material_render/advanced",
+                                self)
+        body = QVBoxLayout(self.advanced.body)
+        body.setContentsMargins(0, 2, 0, 0)
+        body.setSpacing(12)
+        body.addLayout(self._grid(_ADVANCED))
+        self._cards: dict = {}
+        if self._start:
+            self._add_cards(body)
+        if self._maps or any(key in self._own for key, *_ in _ADVANCED):
+            self._open_advanced()
+        self.advanced.header.toggled.connect(
+            lambda _on: QTimer.singleShot(0, self._fit_height))
+        rows.addWidget(self.advanced)
+        rows.addStretch(1)
+        self._rows["emission_k"][0].set_colors(
+            [fin.kelvin_rgb(lo_k) for lo_k in range(
+                int(fin.CHANNELS["emission_k"][0]),
+                int(fin.CHANNELS["emission_k"][1]) + 1, 1000)])
+        self._scroll = FitScroll(inside, self)
+        self._scroll.setMinimumWidth(430)
+        columns.addWidget(self._scroll, 1)
+        self._align_columns()
+
+        line = QFrame()
+        line.setFrameShape(QFrame.HLine)
+        line.setFrameShadow(QFrame.Sunken)
+        root.addWidget(line)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok
+                                   | QDialogButtonBox.Cancel, parent=self)
+        self.reset_button = QPushButton(tr("Reset to the finish"))
+        self.reset_button.clicked.connect(self.reset)
+        buttons.addButton(self.reset_button, QDialogButtonBox.ResetRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        root.addWidget(buttons)
+        if self._maps:
+            self.preview.show_maps(self._maps, self._drawn)
+        self._show_all()
+
+    def _look_column(self, color, texture, opacity, finish) -> QVBoxLayout:
+        """What the material looks like and what it starts from."""
+        side = QVBoxLayout()
+        side.setSpacing(6)
+        self.preview = MaterialPreview(color, texture, opacity, self)
+        self.preview.setAccessibleName(tr("Preview"))
+        self.preview.setToolTip(tr("An approximate preview: the render shows "
+                                   "the exact look."))
+        side.addWidget(self.preview)
+        side.addSpacing(6)
+        label = QLabel(tr("Finish:"))
+        side.addWidget(label)
         self.finish_box = QComboBox(self)
         self.finish_box.addItem(tr("Automatic: {finish}",
                                    finish=tr(fin.LABELS[self._guessed])), None)
@@ -100,19 +178,43 @@ class MaterialRenderDialog(QDialog):
             max(0, self.finish_box.findData(
                 finish if finish in fin.FINISHES else None)))
         self.finish_box.currentIndexChanged.connect(self._on_finish)
-        top.addWidget(self.finish_box, 1)
-        root.addLayout(top)
+        # The box is the ball's width; its list, as wide as its names need.
+        self.finish_box.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.finish_box.view().setMinimumWidth(
+            self.finish_box.view().sizeHintForColumn(0) + 24)
+        label.setBuddy(self.finish_box)
+        self.load_button = QPushButton(tr("Load maps…"))
+        self.load_button.setAutoDefault(False)
+        self.load_button.clicked.connect(self._load_maps)
+        if self._start:
+            self.load_button.setToolTip(tr(
+                "Choose the pictures that came with the texture: their names "
+                "say which map each one is. Choosing one brings the rest of "
+                "its set."))
+        else:
+            self.load_button.setEnabled(False)
+            self.load_button.setToolTip(tr(
+                "Maps need a material with a picture: they are laid as it "
+                "is."))
+        wide = max(self.preview.SIDE, self.load_button.sizeHint().width())
+        for w in (self.finish_box, self.load_button):
+            w.setFixedWidth(wide)
+            side.addWidget(w)
+        side.addStretch(1)
+        return side
 
+    def _grid(self, rows) -> QGridLayout:
+        """One label, slider and number per channel of ``rows``."""
         grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(7)
         grid.setColumnStretch(1, 1)
-        for i, (key, label, scale, decimals, suffix, flip) in enumerate(_ROWS):
-            row = i if i < 5 else i + 1
-            if i == 5:
-                line = QFrame(self)
-                line.setFrameShape(QFrame.HLine)
-                line.setFrameShadow(QFrame.Sunken)
-                grid.addWidget(line, 5, 0, 1, 3)
+        for row, (key, label, scale, decimals, suffix, flip) in \
+                enumerate(rows):
             lab = QLabel(tr(label))
+            if key in _NEEDS:
+                lab.setIndent(14)
             slider = MarkedSlider(self)
             lo, hi = fin.CHANNELS[key]
             if flip:
@@ -129,6 +231,8 @@ class MaterialRenderDialog(QDialog):
             else:
                 spin.setRange(lo, hi)
                 spin.setSingleStep(1.0 / scale)
+            spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
+            spin.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             spin.setAccessibleName(tr(label))
             slider.setAccessibleName(tr(label))
             lab.setBuddy(spin)
@@ -139,23 +243,84 @@ class MaterialRenderDialog(QDialog):
             slider.valueChanged.connect(
                 lambda v, k=key: self._on_slider(k, v))
             spin.valueChanged.connect(lambda v, k=key: self._on_spin(k, v))
-        root.addLayout(grid)
+            slider.reverted.connect(lambda k=key: self.revert(k))
+        return grid
 
-        self.note = QLabel(tr("The grey mark on each slider is the finish's "
-                              "own value."))
-        self.note.setWordWrap(True)
-        self.note.setEnabled(False)
-        root.addWidget(self.note)
+    def _add_cards(self, body: QVBoxLayout) -> None:
+        """One card per map, two abreast, and under them the ways round a
+        normal map and an opacity one may come."""
+        title = QLabel(tr("Maps"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        for i, (kind, label) in enumerate(_MAPS):
+            card = MapCard(tr(label), self)
+            card.clicked.connect(lambda _c=False, k=kind: self._on_map(k))
+            card.removed.connect(lambda k=kind: self.set_maps({k: None}))
+            grid.addWidget(card, i // 2, i % 2)
+            grid.setColumnStretch(i % 2, 1)
+            self._cards[kind] = card
+        self.flip_box = QCheckBox(tr("Inverted relief (DirectX)"))
+        self.flip_box.setToolTip(tr(
+            "Tick it when what should stand out looks sunken."))
+        self.invert_box = QCheckBox(tr("Inverted opacity"))
+        self.invert_box.setToolTip(tr(
+            "Tick it when what should be seen disappears: in this picture "
+            "black is what stays."))
+        self._flips = {"normal": self.flip_box, "opacity": self.invert_box}
+        for i, (kind, box) in enumerate(self._flips.items()):
+            box.toggled.connect(lambda on, k=kind: self._on_flip(k, on))
+            grid.addWidget(box, 2, i)
+        group = QVBoxLayout()
+        group.setSpacing(8)
+        group.addWidget(title)
+        group.addLayout(grid)
+        body.addLayout(group)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok
-                                   | QDialogButtonBox.Cancel, parent=self)
-        self.reset_button = QPushButton(tr("Reset to the finish"))
-        self.reset_button.clicked.connect(self.reset)
-        buttons.addButton(self.reset_button, QDialogButtonBox.ResetRole)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
-        self._show_all()
+    def _align_columns(self) -> None:
+        """The same columns in both grids, wide enough for a bold label."""
+        wide = 0
+        for lab in [row[4] for row in self._rows.values()]:
+            font = lab.font()
+            font.setBold(True)
+            wide = max(wide, QFontMetrics(font).horizontalAdvance(lab.text())
+                       + max(0, lab.indent()))
+        number = max(row[1].sizeHint().width() for row in self._rows.values())
+        for _slider, spin, _scale, _flip, lab in self._rows.values():
+            lab.setMinimumWidth(wide + 4)
+            spin.setFixedWidth(number)
+
+    def _open_advanced(self) -> None:
+        """Open «Advanced» because this material has something set there —
+        without changing what the user left for the others."""
+        header = self.advanced.header
+        header.blockSignals(True)
+        header.setChecked(True)
+        header.blockSignals(False)
+        self.advanced._show(True)
+
+    def _fit_height(self, shrink: bool = True) -> None:
+        """As tall as what is unfolded needs, if the screen has room, and as
+        wide as it was."""
+        # What folds is inside the scroll area, which does not pass it on.
+        self._scroll.widget().layout().activate()
+        self._scroll.updateGeometry()
+        self.layout().activate()
+        room = self.screen().availableGeometry()
+        tall = min(self.sizeHint().height(), room.height() - 48)
+        if not shrink and tall <= self.height():
+            return
+        self.resize(self.width(), tall)
+        # Unfolded near the bottom of the screen: the buttons stay on it.
+        low = self.frameGeometry().bottom() - room.bottom()
+        if self.isVisible() and low > 0:
+            self.move(self.x(), max(room.top(), self.y() - low))
+
+    def showEvent(self, ev) -> None:               # noqa: N802 — Qt override
+        super().showEvent(ev)
+        self._fit_height()
 
     # ---- the model ----------------------------------------------------------
     def _base_finish(self, finish=None) -> str:
@@ -164,7 +329,7 @@ class MaterialRenderDialog(QDialog):
         return finish if finish in fin.FINISHES else self._guessed
 
     def _base(self) -> dict:
-        return fin.effective(self._base_finish())
+        return fin.effective(self._base_finish(), None, self._maps)
 
     def finish(self):
         """The chosen finish, or ``None`` for «Automatic»."""
@@ -177,10 +342,70 @@ class MaterialRenderDialog(QDialog):
                if abs(self._values[k] - base[k]) > 1e-6}
         return fin.clean(out)
 
+    def maps(self) -> dict | None:
+        """The maps chosen, as ``Material.maps`` keeps them."""
+        return material_maps.clean(self._maps)
+
+    def picture(self) -> str | None:
+        """The colour picture the material must wear from now on, when an
+        opacity map was set, changed or removed; ``None`` = the same."""
+        return None if self._picture == self._start else self._picture
+
+    def set_maps(self, new: dict) -> list:
+        """Put ``new`` maps (``None`` removes one) beside the ones there
+        are. Returns the pictures that could not be read, left out."""
+        bad = []
+        for kind, item in new.items():
+            path = ((item or {}).get("texture") or {}).get("path")
+            if item is not None and QImageReader(path).size().isEmpty():
+                bad.append(path)
+                continue
+            if kind == "opacity" and not self._cut_out(item):
+                bad.append(path)
+                continue
+            if item is None:
+                self._maps.pop(kind, None)
+            else:
+                self._maps[kind] = item
+            if fin.MAPPED.get(kind) not in (None, "bump"):
+                self._own.discard(fin.MAPPED[kind])
+        base = self._base()
+        for key in fin.CHANNELS:
+            if key not in self._own:
+                self._values[key] = base[key]
+        self.preview.show_maps(self._maps, self._drawn)
+        self._show_all()
+        return bad
+
+    def _cut_out(self, item) -> bool:
+        """Cut the colour picture out by the opacity map ``item``, or put
+        it back as it was with ``None``."""
+        old = (self._maps.get("opacity") or {}).get("texture") or {}
+        whole = old.get("base") or self._picture
+        done = whole
+        if item is not None:
+            done = material_maps.cut_out(whole, item["texture"]["path"],
+                                         flip=bool(item.get("flip")))
+            if done is None:
+                return False
+            item["texture"]["base"] = whole
+        self._picture = self._drawn = done
+        tint, mode = self._tint
+        if tint is not None:
+            self._drawn = tinted_texture({"path": done}, tint,
+                                         int(mode))["path"]
+        return True
+
     def reset(self) -> None:
         """Every slider back to the finish's own value."""
         self._own.clear()
         self._values = self._base()
+        self._show_all()
+
+    def revert(self, key: str) -> None:
+        """One slider back to the finish's own value."""
+        self._own.discard(key)
+        self._values[key] = self._base()[key]
         self._show_all()
 
     def set_value(self, key: str, value: float) -> None:
@@ -191,6 +416,71 @@ class MaterialRenderDialog(QDialog):
         self._show_all()
 
     # ---- the widgets -----------------------------------------------------------
+    def _folder(self) -> str:
+        """Where the maps most likely are: beside one already chosen, else
+        beside the colour picture."""
+        for path in [material_maps.path_of(self._maps, k)
+                     for k in material_maps.KINDS] + [self._start]:
+            if path and Path(path).parent.is_dir():
+                return str(Path(path).parent)
+        return str(Path.home())
+
+    def _load_maps(self) -> None:
+        paths, _ = file_dialogs.getOpenFileNames(
+            self, tr("Load maps…"), self._folder(), tr(_PICTURES))
+        if not paths:
+            return
+        if len(paths) == 1:
+            paths = material_maps.siblings(paths[0])
+        found = material_maps.from_files(paths)
+        if not found:
+            QMessageBox.information(self, tr("Load maps…"), tr(
+                "The names of these pictures do not say which map each one "
+                "is. Choose them one by one under «Advanced»."))
+        else:
+            self._say_bad(self.set_maps(found))
+        self._open_advanced()
+        QTimer.singleShot(0, self._fit_height)
+
+    def _on_map(self, kind: str) -> None:
+        path, _ = file_dialogs.getOpenFileName(
+            self, tr("Choose texture"), self._folder(), tr(_PICTURES))
+        if not path:
+            return
+        told, flip, _stem = material_maps.recognise(path)
+        channel = ({"roughness": "g", "metallic": "b"}.get(kind)
+                   if told == "orm" else None)
+        self._say_bad(self.set_maps({kind: material_maps.entry(
+            kind, path, flip=flip, channel=channel)}))
+
+    def _say_bad(self, bad: list) -> None:
+        if bad:
+            QMessageBox.warning(self, tr("Load maps…"), tr(
+                "These pictures could not be read: {names}",
+                names=", ".join(Path(p).name for p in bad)))
+
+    def _on_flip(self, kind: str, on: bool) -> None:
+        item = self._maps.get(kind)
+        if item is not None:
+            self._say_bad(self.set_maps({kind: material_maps.entry(
+                kind, item["texture"]["path"], flip=on)}))
+            self._show_maps()            # as it was, if it could not be read
+
+    def _show_maps(self) -> None:
+        for kind, card in self._cards.items():
+            path = material_maps.path_of(self._maps, kind)
+            item = self._maps.get(kind)
+            flip = bool(item and item.get("flip"))
+            card.show_map(item,
+                          _DIGEST.sub("", Path(path).name) if path else "",
+                          negative=flip and kind == "opacity")
+            box = self._flips.get(kind)
+            if box is not None:
+                box.blockSignals(True)
+                box.setChecked(flip)
+                box.blockSignals(False)
+                box.setVisible(item is not None)
+
     def _on_finish(self, _index) -> None:
         base = self._base()
         for key in fin.CHANNELS:
@@ -239,11 +529,31 @@ class MaterialRenderDialog(QDialog):
             font.setBold(moved)
             lab.setFont(font)
         # The refraction index only means something for a surface light
-        # goes through; the light's colour only for one that glows.
-        see_through = self._values["transmission"] > 0.0
-        glows = self._values["emission"] > 0.0
-        for key, on in (("ior", see_through), ("emission_k", glows)):
+        # goes through, the light's colour for one that glows, and the
+        # varnish's roughness for one that has varnish.
+        for key, other in _NEEDS.items():
             slider, spin, _s, _f, lab = self._rows[key]
             for w in (slider, spin, lab):
-                w.setEnabled(on)
+                w.setVisible(self._values[other] > 0.0)
+        # A map says its channel point by point: its slider rests.
+        for key, (slider, spin, _s, _f, lab) in self._rows.items():
+            rests = key in self._maps and key in ("roughness", "metallic")
+            for w in (slider, spin, lab):
+                w.setEnabled(not rests)
+                w.setToolTip(tr("Its map sets this value.") if rests else "")
+            if not rests:
+                slider.setToolTip(tr("The mark is the finish's own value: "
+                                     "double-click to go back to it."))
+        self.advanced.say(
+            [tr(label) for key, label, *_ in _ADVANCED
+             if abs(self._values[key] - base[key]) > 1e-6
+             and self._values.get(_NEEDS.get(key), 1.0) > 0.0]
+            + [tr(label) for kind, label in _MAPS if kind in self._maps])
+        self._show_maps()
+        self.preview.show_values(self._values,
+                                 self._base_finish() == "water")
         self.reset_button.setEnabled(self.render() is not None)
+        # A row that shows up makes the window taller if it must; one that
+        # goes leaves it: nothing jumps under the mouse.
+        if self.isVisible():
+            self._fit_height(shrink=False)

@@ -1882,13 +1882,20 @@ class SetMaterialFinishCommand(Command):
         scene.version += 1
 
 
+_KEEP = object()         # «leave the maps as they are»
+
+
 class SetMaterialRenderCommand(Command):
     """«Material for the render» (#194): a named material's finish and its
-    own adjustments (core.finish.CHANNELS) in one undoable step. Like the
-    finish, only the registry entry changes: the viewport draws the same."""
+    own adjustments (core.finish.CHANNELS) in one undoable step, and its
+    maps (core.material_maps) when given. Like the finish, only the registry
+    entry changes: the viewport draws the same — a change of the opacity
+    map, which is drawn, goes through :class:`SetMaterialMapsCommand`."""
 
-    def __init__(self, name, finish, render) -> None:
+    def __init__(self, name, finish, render, maps=_KEEP) -> None:
         from core.finish import clean
+        from core.material_maps import clean as clean_maps
+        self._maps = maps if maps is _KEEP else clean_maps(maps)
         self._name = name
         self._finish = finish
         self._render = clean(render)
@@ -1898,7 +1905,9 @@ class SetMaterialRenderCommand(Command):
         mat = scene.materials.get(self._name)
         if mat is None:
             return
-        self._old = (mat.finish, mat.render)
+        self._old = (mat.finish, mat.render, mat.maps)
+        if self._maps is not _KEEP:
+            mat.maps = self._maps
         mat.finish = self._finish
         mat.render = dict(self._render) if self._render else None
         scene.version += 1
@@ -1907,7 +1916,7 @@ class SetMaterialRenderCommand(Command):
         mat = scene.materials.get(self._name)
         if mat is None or self._old is None:
             return
-        mat.finish, mat.render = self._old
+        mat.finish, mat.render, mat.maps = self._old
         scene.version += 1
 
 
@@ -2089,8 +2098,11 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
             return untinted_texture(out)
         return tinted_texture(out, self._tint, self._tint_mode)
 
+    def _edited_material(self, old):
+        from dataclasses import replace
+        return replace(old, texture=self.edited(old.texture))
+
     def do(self, scene) -> None:
-        from core.materials import Material
         old = scene.materials.get(self._name)
         if old is None or not old.texture:
             return
@@ -2101,10 +2113,7 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
                 for f in self._targets(scene)]
             self._old_groups = [(g, g.material)
                                 for g in self._painted_groups(scene)]
-            self._new = Material(self._name, color=old.color,
-                                 texture=self.edited(old.texture),
-                                 opacity=old.opacity, finish=old.finish,
-                                 render=old.render)
+            self._new = self._edited_material(old)
         scene.materials[self._name] = self._new
         for f, before in self._old_faces:
             if before["texture"]:
@@ -2133,6 +2142,45 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
         self._count_meshes(scene)
         _dirty_group_chunks(scene)
         scene.version += 1
+
+
+class SetMaterialMapsCommand(EditTexturedMaterialCommand):
+    """«Material for the render» when its opacity map changes: the colour
+    picture becomes ``image`` (core.material_maps.cut_out's, or the original
+    when the map goes) on every face, group and component that wears the
+    material, beside the finish, the adjustments and the maps. Each face's
+    own size, place and colour stay."""
+
+    def __init__(self, name, image, finish, render, maps) -> None:
+        from core.finish import clean
+        from core.material_maps import clean as clean_maps
+        super().__init__(name, None)
+        self._image = str(image)
+        self._look = {"finish": finish, "render": clean(render),
+                      "maps": clean_maps(maps)}
+        self._tinted: dict = {}        # a colour → its picture, made once
+
+    def edited(self, tex):
+        if not tex:
+            return tex
+        from core.texture import tinted_texture, untinted_texture
+        out = untinted_texture(tex)
+        out["path"] = self._image
+        tint = tex.get("tint")
+        if tint is None:
+            return out
+        mode = int(tex.get("tint_mode") or 0)
+        key = (tuple(tint), mode)
+        if key not in self._tinted:
+            done = tinted_texture({"path": self._image}, tint, mode)
+            self._tinted[key] = {k: done[k] for k in
+                                 ("path", "base", "tint", "tint_mode")
+                                 if k in done}
+        return {**out, **self._tinted[key]}
+
+    def _edited_material(self, old):
+        from dataclasses import replace
+        return replace(old, texture=self.edited(old.texture), **self._look)
 
 
 class PurgeUnusedCommand(Command):

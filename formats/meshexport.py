@@ -578,6 +578,11 @@ def _resolve_finishes(scene, materials) -> None:
                                  info.get("opacity"))
         # «Material for the render» (#194): its own adjustments, if any.
         info["render"] = getattr(mat, "render", None) or None
+        # Its maps are laid as its picture is: without one there is no place
+        # for them. The opacity map is already in the picture.
+        maps = getattr(mat, "maps", None) if info.get("map") else None
+        info["maps"] = {k: v for k, v in (maps or {}).items()
+                        if k != "opacity"} or None
 
 
 def export_names(materials) -> dict:

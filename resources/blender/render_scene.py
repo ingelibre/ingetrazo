@@ -113,18 +113,29 @@ def _ripples(mat, bsdf, scale=6.0, strength=0.12, metres=False):
 #: glass's refraction, the water's ripples — is below in apply_finishes.
 FINISH_VALUES = {
     "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
-              "ior": 1.5, "bump": 0.0},
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.3},
     "satin": {"roughness": 0.45, "metallic": 0.0, "transmission": 0.0,
-              "ior": 1.5, "bump": 0.0},
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.5},
     "gloss": {"roughness": 0.1, "metallic": 0.0, "transmission": 0.0,
-              "ior": 1.5, "bump": 0.0},
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.5, "coat_roughness": 0.03, "specular": 0.5},
     "metal": {"roughness": 0.28, "metallic": 1.0, "transmission": 0.0,
-              "ior": 1.5, "bump": 0.0},
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.5},
     "glass": {"roughness": 0.0, "metallic": 0.0, "transmission": 1.0,
-              "ior": 1.45, "bump": 0.0},
+              "ior": 1.45, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 1.0},
     "water": {"roughness": 0.02, "metallic": 0.0, "transmission": 0.0,
-              "ior": 1.33, "bump": 0.24},
+              "ior": 1.33, "bump": 0.24,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 1.0},
 }
+
+#: Inputs renamed in Blender 4.0: the new name first.
+COAT = ("Coat Weight", "Clearcoat")
+COAT_ROUGHNESS = ("Coat Roughness", "Clearcoat Roughness")
+SPECULAR = ("Specular IOR Level", "Specular")
 
 #: A relief of 1 on water is a bump of this strength (its own 0.24 → 0.12).
 BUMP_STRENGTH = 0.5
@@ -168,15 +179,33 @@ def _own_values(mat):
         return {}
 
 
+def _mapped(mat):
+    """The channels this material's maps say (core.material_maps): the GLB
+    brought their pictures, and a fixed value would take them out."""
+    try:
+        return {str(k) for k in mat.get("ingetrazo_maps") or ()}
+    except TypeError:
+        return set()
+
+
 def apply_own_values(mat, bsdf, own):
     """Set the channels the user adjusted, on top of the finish."""
     for key, names in (("roughness", ("Roughness",)),
                        ("metallic", ("Metallic",)),
                        ("ior", ("IOR",)),
                        ("transmission", ("Transmission Weight",
-                                         "Transmission"))):
+                                         "Transmission")),
+                       ("coat", COAT),
+                       ("coat_roughness", COAT_ROUGHNESS),
+                       ("specular", SPECULAR)):
         if key in own:
             _set(bsdf, names, float(own[key]))
+    if "coat" in own and "coat_roughness" not in own:
+        _set(bsdf, COAT_ROUGHNESS, 0.03)
+    if "specular" in own:
+        # The GLB says what goes above 0.5 as a tint, for other programs;
+        # the level above already has it.
+        _set(bsdf, ("Specular Tint",), (1.0, 1.0, 1.0, 1.0))
     if float(own.get("transmission", 0.0)) > 0.0:
         _refraction(mat, bsdf)
     if "bump" in own:
@@ -213,24 +242,28 @@ def apply_finishes():
         if own:
             counts["adjusted"] = counts.get("adjusted", 0) + 1
         base = FINISH_VALUES.get(finish)
-        spec = ("Specular IOR Level", "Specular")
-        if base is not None:
+        spec = SPECULAR
+        maps = _mapped(mat)
+        if maps:
+            counts["maps"] = counts.get("maps", 0) + 1
+        if base is not None and "roughness" not in maps:
             _set(bsdf, ("Roughness",), base["roughness"])
         if finish == "matte":
-            _set(bsdf, spec, 0.3)
+            _set(bsdf, spec, base["specular"])
         elif finish == "gloss":
-            _set(bsdf, ("Coat Weight", "Clearcoat"), 0.5)
-            _set(bsdf, ("Coat Roughness", "Clearcoat Roughness"), 0.03)
+            _set(bsdf, COAT, base["coat"])
+            _set(bsdf, COAT_ROUGHNESS, base["coat_roughness"])
         elif finish == "metal":
-            _set(bsdf, ("Metallic",), base["metallic"])
+            if "metallic" not in maps:
+                _set(bsdf, ("Metallic",), base["metallic"])
         elif finish in ("glass", "water"):
             _set(bsdf, ("IOR",), base["ior"])
-            _set(bsdf, spec, 1.0)
+            _set(bsdf, spec, base["specular"])
             if finish == "glass":
                 _set(bsdf, ("Transmission Weight", "Transmission"),
                      base["transmission"])
                 _refraction(mat, bsdf)
-            else:
+            elif "normal" not in maps:
                 _ripples(mat, bsdf, strength=base["bump"] * BUMP_STRENGTH)
         if own:
             apply_own_values(mat, bsdf, own)

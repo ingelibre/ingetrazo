@@ -222,6 +222,34 @@ def test_the_glb_carries_the_adjusted_values(tmp_path):
     assert "KHR_materials_emissive_strength" in js["extensionsUsed"]
 
 
+def test_the_files_carry_the_varnish_and_the_specular(tmp_path):
+    scene = _scene_with([
+        ("Roble", {"color": (0.6, 0.4, 0.2)},
+         {"finish": "satin", "render": {"coat": 0.8, "specular": 0.25}}),
+        ("Laca", {"color": (0.1, 0.1, 0.1)},
+         {"finish": "satin", "render": {"specular": 0.9}}),
+        ("Azulejo", {"color": (0.9, 0.9, 0.9)}, {"finish": "gloss"}),
+    ])
+    out = tmp_path / "m.glb"
+    save_glb(scene, out)
+    js = _glb_json(out)
+    mats = {m["name"]: m for m in js["materials"]}
+    oak = mats["Roble"]["extensions"]
+    assert oak["KHR_materials_clearcoat"] == {
+        "clearcoatFactor": 0.8, "clearcoatRoughnessFactor": 0.03}
+    # glTF's 1 is our 0.5; more than that goes in the colour factor.
+    assert oak["KHR_materials_specular"] == {"specularFactor": 0.5}
+    assert mats["Laca"]["extensions"]["KHR_materials_specular"] == {
+        "specularFactor": 1.0, "specularColorFactor": [1.8] * 3}
+    # Nobody adjusted the gloss: no new extension for it.
+    assert "extensions" not in mats["Azulejo"]
+    assert {"KHR_materials_clearcoat", "KHR_materials_specular"} \
+        <= set(js["extensionsUsed"])
+    text, _images = usd.build_layer(scene, "textures")
+    assert text.count("float inputs:clearcoat = 0.8") == 1
+    assert text.count("float inputs:clearcoatRoughness = 0.03") == 1
+
+
 def test_the_usd_carries_them_too():
     scene = _scene_with([
         ("Pantalla", {"color": (1, 1, 1)},
@@ -278,7 +306,8 @@ class _Mat(dict):
         self.bsdf = _Node("BSDF_PRINCIPLED", (
             "Roughness", "Metallic", "IOR", "Transmission Weight", "Alpha",
             "Specular IOR Level", "Coat Weight", "Coat Roughness",
-            "Emission Color", "Emission Strength", "Normal"))
+            "Emission Color", "Emission Strength", "Normal",
+            "Specular Tint"))
         self.node_tree = _Tree(self.bsdf)
         self.blend_method = "BLEND"
 
@@ -339,7 +368,113 @@ def test_blender_sets_the_adjustments_after_the_finish(script):
         == (1.0, 0.28)
 
 
+def test_blender_sets_the_varnish_and_the_specular(script):
+    mod, bpy = script
+    oak = _Mat({"ingetrazo_finish": "satin",
+                "ingetrazo_render": {"coat": 0.8, "coat_roughness": 0.2}})
+    lacquer = _Mat({"ingetrazo_finish": "gloss",
+                    "ingetrazo_render": {"coat": 0.0, "specular": 0.9}})
+    plaster = _Mat({"ingetrazo_finish": "matte"})
+    bpy.data.materials = [oak, lacquer, plaster]
+    # What the importer reads from the GLB's colour factor above 0.5.
+    lacquer.bsdf.inputs["Specular Tint"].default_value = (1.8, 1.8, 1.8, 1.0)
+    mod.apply_finishes()
+    inp = oak.bsdf.inputs
+    assert (inp["Coat Weight"].default_value,
+            inp["Coat Roughness"].default_value) == (0.8, 0.2)
+    inp = lacquer.bsdf.inputs
+    assert inp["Coat Weight"].default_value == 0.0      # the gloss's, gone
+    assert inp["Specular IOR Level"].default_value == 0.9
+    assert inp["Specular Tint"].default_value == (1.0, 1.0, 1.0, 1.0)
+    assert plaster.bsdf.inputs["Specular IOR Level"].default_value == 0.3
+
+
+# ---- the preview ball ----------------------------------------------------------------
+def _ball(finish, render=None, **look):
+    from views.material_preview import ball
+    look.setdefault("color", (0.75, 0.18, 0.14))
+    return ball(64, fin.effective(finish, render), **look).astype(int)
+
+
+@pytest.mark.parametrize("render", [
+    {"roughness": 0.05}, {"metallic": 1.0}, {"transmission": 1.0},
+    {"bump": 1.0}, {"emission": 5.0}, {"coat": 1.0}, {"specular": 1.0}])
+def test_every_slider_shows_on_the_ball(render):
+    plain, moved = _ball("satin"), _ball("satin", render)
+    assert abs(plain - moved).max() > 10
+    # Only the ball changes: the wall behind it stays.
+    assert (plain[0] == moved[0]).all() and (plain[-1] == moved[-1]).all()
+
+
+def test_the_channels_that_need_another_show_with_it():
+    for other, key, value in (("transmission", "ior", 1.05),
+                              ("emission", "emission_k", 2000.0),
+                              ("coat", "coat_roughness", 0.6)):
+        one = _ball("satin", {other: 1.0})
+        two = _ball("satin", {other: 1.0, key: value})
+        assert abs(one - two).max() > 10, key
+
+
+def test_the_ball_wears_the_materials_own_look(tmp_path):
+    from PySide6.QtGui import QColor, QImage
+    from views.material_preview import load_picture
+    red = _ball("matte")[32, 32]
+    assert red[0] > red[1] + 60 and red[0] > red[2] + 60
+    # A lamp keeps its colour however bright it is.
+    lamp = _ball("matte", {"emission": 50.0, "emission_k": 2000.0})[32, 32]
+    assert lamp[0] > lamp[2] + 60
+    # A picture, with its see-through half and its real size.
+    img = QImage(8, 8, QImage.Format_RGBA8888)
+    img.fill(QColor(20, 160, 40))
+    for y in range(8):
+        for x in range(4):
+            img.setPixelColor(x, y, QColor(0, 0, 0, 0))
+    path = tmp_path / "hoja.png"
+    assert img.save(str(path))
+    picture = load_picture(path)
+    # Cut out, it is drawn whole on a card: the solid half is the right one.
+    card = _ball("matte", picture=picture, tile=(4.0, 4.0, 0.0))
+    assert card[32, 48][1] > card[32, 48][0] + 40
+    assert len({tuple(p) for p in card[32, 10:30]}) <= 3       # just the wall
+    # A solid one goes round the ball at its real size.
+    solid = picture.copy()
+    solid[..., 3] = 1.0
+    big = _ball("matte", picture=solid, tile=(4.0, 4.0, 0.0))
+    small = _ball("matte", picture=solid, tile=(0.2, 0.2, 0.0))
+    assert abs(big - small).max() > 60
+    assert load_picture(tmp_path / "no-esta.png") is None
+    assert load_picture(None) is None
+
+
+def test_the_dialog_redraws_the_ball():
+    from views.material_render_dialog import MaterialRenderDialog
+    dlg = MaterialRenderDialog("Laca", None, None, "satin",
+                               color=(0.1, 0.2, 0.8))
+    before = dlg.preview.image().copy()
+    middle = before.pixelColor(before.width() // 2, before.height() // 2)
+    assert middle.blue() > middle.red() + 40
+    dlg.set_value("coat", 1.0)
+    assert dlg.preview.image() != before
+    dlg.reset()
+    assert dlg.preview.image() == before
+
+
 # ---- the dialog and the menu -------------------------------------------------------
+def test_the_ball_is_quick_while_a_slider_moves_and_sharp_at_rest():
+    from PySide6.QtTest import QTest
+    from views.material_preview import MaterialPreview
+    ball = MaterialPreview((0.6, 0.3, 0.2))
+    ball.show()
+    try:
+        values = fin.effective("gloss")
+        ball.show_values(values)
+        assert ball._shown().width() == ball.QUICK
+        QTest.qWait(ball.REST * 3)
+        assert ball._shown().width() >= ball.SIDE
+    finally:
+        ball.close()
+
+
 def test_the_dialog_keeps_only_what_differs_from_the_finish():
     from views.material_render_dialog import MaterialRenderDialog
     dlg = MaterialRenderDialog("Mármol", None, None, "gloss")
@@ -354,9 +489,9 @@ def test_the_dialog_keeps_only_what_differs_from_the_finish():
     assert slider.mark() != slider.value()
     assert dlg.reset_button.isEnabled()
     # The refraction index wakes up with some transparency.
-    assert not dlg._rows["ior"][1].isEnabled()
+    assert dlg._rows["ior"][1].isHidden()
     dlg.set_value("transmission", 0.5)
-    assert dlg._rows["ior"][1].isEnabled()
+    assert not dlg._rows["ior"][1].isHidden()
     # Another finish keeps what was adjusted; the rest follows the finish.
     dlg.finish_box.setCurrentIndex(dlg.finish_box.findData("metal"))
     assert dlg.finish() == "metal"
@@ -366,6 +501,75 @@ def test_the_dialog_keeps_only_what_differs_from_the_finish():
     dlg.reset()
     assert dlg.render() is None
     assert dlg._values["roughness"] == 0.28
+
+
+def test_a_dependent_row_shows_only_when_it_means_something():
+    from views.material_render_dialog import MaterialRenderDialog
+    dlg = MaterialRenderDialog("Vidrio", None, None, "matte")
+    for key, other, off in (("ior", "transmission", 0.0),
+                            ("emission_k", "emission", 0.0),
+                            ("coat_roughness", "coat", 0.0)):
+        row = [dlg._rows[key][i] for i in (0, 1, 4)]
+        assert all(w.isHidden() for w in row)
+        dlg.set_value(other, 0.5)
+        assert not any(w.isHidden() for w in row)
+        dlg.set_value(other, off)
+        assert all(w.isHidden() for w in row)
+
+
+def test_a_double_click_goes_back_to_the_finish():
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from views.material_render_dialog import MaterialRenderDialog
+    dlg = MaterialRenderDialog("Laca", "gloss", {"roughness": 0.6,
+                                                 "metallic": 0.5}, "gloss")
+    slider = dlg._rows["roughness"][0]
+    assert slider.value() != slider.mark()
+    QTest.mouseDClick(slider, Qt.LeftButton)
+    assert slider.value() == slider.mark()
+    assert dlg.render() == {"metallic": 0.5}              # only that one
+
+
+def test_the_folded_bar_says_what_is_set_inside():
+    from core.i18n import tr
+    from views.material_render_dialog import MaterialRenderDialog
+    dlg = MaterialRenderDialog("Roble", "satin", {"coat": 0.8}, "satin")
+    assert dlg.advanced.summary.whole() == tr("Varnish")
+    assert dlg.advanced.summary.isHidden()                # it is in sight
+    dlg.advanced._show(False)
+    assert not dlg.advanced.summary.isHidden()
+    dlg.reset()
+    assert dlg.advanced.summary.whole() == ""
+
+
+def test_advanced_is_folded_unless_the_material_uses_it():
+    from PySide6.QtCore import QSettings
+    from views.material_render_dialog import MaterialRenderDialog
+    key = "material_render/advanced"
+    QSettings().remove(key)
+    try:
+        dlg = MaterialRenderDialog("Roble", "satin", {"roughness": 0.2},
+                                   "satin")
+        assert not dlg.advanced.header.isChecked()
+        assert dlg.advanced.body.isHidden()
+        # The sliders of a bare finish rest on their marks, folded or not.
+        assert all(s.mark() == s.value() for k, (s, *_) in dlg._rows.items()
+                   if k != "roughness")
+        dlg = MaterialRenderDialog("Roble", "satin", {"coat": 0.8}, "satin")
+        assert dlg.advanced.header.isChecked()
+        assert not dlg.advanced.body.isHidden()
+        # Opened for this material only: the next one is folded again.
+        assert QSettings().value(key) is None
+        assert not dlg._rows["coat_roughness"][1].isHidden()
+        dlg.set_value("coat", 0.0)
+        assert dlg._rows["coat_roughness"][1].isHidden()
+        # Opened by the user, it stays open.
+        dlg = MaterialRenderDialog("Roble", "satin", None, "satin")
+        dlg.advanced.set_open(True)
+        dlg = MaterialRenderDialog("Cal", "matte", None, "matte")
+        assert dlg.advanced.header.isChecked()
+    finally:
+        QSettings().remove(key)
 
 
 def test_a_value_back_at_the_finish_is_not_kept():
