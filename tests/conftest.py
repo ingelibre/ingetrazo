@@ -135,7 +135,19 @@ def pytest_unconfigure(config):
     pytest's own."""
     sys.stdout.flush()
     sys.stderr.flush()
-    os._exit(_exit_status[0])
+    status = _exit_status[0]
+    if sys.platform == "win32":
+        # The Windows CRT exit still runs DLL detach handlers, where Qt can
+        # crash even though all results have already been written.
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        kernel.TerminateProcess.restype = wintypes.BOOL
+        kernel.TerminateProcess(kernel.GetCurrentProcess(), status)
+    os._exit(status)
 
 
 @pytest.fixture(autouse=True, scope="session")

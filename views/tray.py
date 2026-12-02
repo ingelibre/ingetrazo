@@ -6272,7 +6272,11 @@ class EntityInfoPanel(QWidget):
         # words grows the panel while it is selected, then it comes back to
         # the tallest set of ROWS seen at this width.
         label = self._label
-        extra = max(0, label.heightForWidth(label.width())
+        # Measure the label at the width used by heightForWidth above.
+        # Its current geometry may still belong to the previous selection.
+        margins = layout.contentsMargins()
+        label_width = max(1, self.width() - margins.left() - margins.right())
+        extra = max(0, label.heightForWidth(label_width)
                     - label.minimumHeight())
         rows = need - extra
         width, tallest = self._steady
@@ -7417,35 +7421,48 @@ class _ScrollAnchor(QObject):
     below it — the materials library you had scrolled to — slid down by
     that much (Marco, 23-09: «la lista sigue saltando… cuando selecciono un
     componente se llena Info de entidad»). Browsers call it scroll
-    anchoring: a section that grows or shrinks above the top of the view
-    moves the scroll bar by the same amount."""
+    anchoring: move the scroll bar by the displacement of the section at
+    the top of the view."""
 
     def __init__(self, scroll: QScrollArea) -> None:
         super().__init__(scroll)
         self._scroll = scroll
         self._target = None
+        self._section = None
 
     def _apply_target(self) -> None:
         target, self._target = self._target, None
+        self._section = None
         if target is not None:
             self._scroll.verticalScrollBar().setValue(target)
 
     def eventFilter(self, obj, event) -> bool:
         from PySide6.QtCore import QEvent, QTimer
-        if event.type() == QEvent.Resize:
-            delta = event.size().height() - event.oldSize().height()
-            bar = self._scroll.verticalScrollBar()
-            # Only a section wholly ABOVE the view: the one you are looking
-            # at also resizes for a moment as the layout settles, and moving
-            # for it too doubled the correction.
-            if (delta and event.oldSize().height() > 0
-                    and obj.y() + event.oldSize().height() <= bar.value()):
-                # After the layout has taken the new height, or the bar's
-                # range would clamp the move.
-                if self._target is None:
-                    self._target = bar.value()
-                    QTimer.singleShot(0, self._apply_target)
-                self._target += delta
+
+        if event.type() != QEvent.Move:
+            return False
+        old_y, new_y = event.oldPos().y(), event.pos().y()
+        delta = new_y - old_y
+        if not delta:
+            return False
+        bar = self._scroll.verticalScrollBar()
+        value = bar.value()
+        if self._section is obj:
+            target = self._target + delta
+        elif self._section is None and value > 0 and old_y <= value < old_y + obj.height():
+            # The section's displacement includes layout gaps and reflows.
+            target = value + delta
+        else:
+            return False
+        if bar.minimum() <= target <= bar.maximum():
+            # Avoid a frame at the wrong scroll position. Qt may dispatch
+            # this Move while draining other queued layout events.
+            self._target = target
+            self._apply_target()
+        else:
+            if self._target is None:
+                QTimer.singleShot(0, self._apply_target)
+            self._section, self._target = obj, target
         return False
 
 
