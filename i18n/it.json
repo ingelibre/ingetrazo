@@ -4720,5 +4720,6 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
+ "Keeps the image's proportions. Shift = stretch freely.": "Mantiene le proporzioni dell'immagine. Maiusc = deforma liberamente."
 }
