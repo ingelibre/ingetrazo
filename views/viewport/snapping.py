@@ -1747,7 +1747,7 @@ class SnappingMixin:
         from PySide6.QtGui import QGuiApplication
 
         modifiers = QGuiApplication.keyboardModifiers()
-        p = self._last_mouse_pos.toPoint()
+        p = self._last_mouse_pos
         snap = self._snap_at(p.x(), p.y(), modifiers)
         if snap is None:
             return                              # the ray casts no world point
@@ -1865,7 +1865,7 @@ class SnappingMixin:
 
     def _build_ctx(self, ev) -> Optional[ToolContext]:
         self._sync_axes()
-        p = ev.position().toPoint()
+        p = ev.position()
         snap = self._snap_at(p.x(), p.y(), ev.modifiers())
         if snap is None:
             return None
