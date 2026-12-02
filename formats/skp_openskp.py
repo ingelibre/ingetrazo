@@ -1160,14 +1160,24 @@ def _ident(ins, chain=(), hidden_above=False):
     return ids, bool(hidden_above or getattr(ins, "hidden", False))
 
 
-def _loose_edge_segments(defn, xform, out) -> None:
-    """Append loose edges and explicitly tagged face-bound edges."""
+def _loose_edge_segments(defn, xform, out, tagged=False) -> None:
+    """Append the transformed endpoint pairs ``(a, b)`` of ``defn``'s LOOSE
+    edges — lines that bound no face — to ``out``. Hidden edges stay out,
+    and so do the lines on a tag the file hides (``_hidden_tags``).
+
+    ``tagged=True`` (IngeTrazo's own importer) also appends the face-bound
+    edges that carry a tag of their own, and an edge with a tag comes as
+    ``(a, b, layer)``. Without it the result is plain pairs of loose lines,
+    as before 0.6.4: extensions read the file with this helper and unpack
+    ``a, b`` (#1780: «Parametric components from .skp» imported nothing).
+    Cached on the definition like the soft edges."""
     import numpy as np
 
     arr = getattr(defn, "_loose_arr", None)
     layers = getattr(defn, "_loose_layers", None)
+    bound = getattr(defn, "_loose_bound", None)
 
-    if arr is None or layers is None:
+    if arr is None or layers is None or bound is None:
         hidden_tags = _hidden_tags
         used = set()
         for face in getattr(defn, "faces", {}).values():
@@ -1176,6 +1186,7 @@ def _loose_edge_segments(defn, xform, out) -> None:
 
         pairs = []
         layers = []
+        bound = []
 
         for eid, e in getattr(defn, "edges", {}).items():
             if getattr(e, "hidden", False):
@@ -1197,6 +1208,7 @@ def _loose_edge_segments(defn, xform, out) -> None:
             pairs.append((va.x, va.y, va.z))
             pairs.append((vb.x, vb.y, vb.z))
             layers.append(layer or None)
+            bound.append(eid in used)
 
         arr = np.asarray(pairs, dtype=np.float64).reshape(-1, 3) * _INCH
 
@@ -1205,16 +1217,20 @@ def _loose_edge_segments(defn, xform, out) -> None:
             defn, "_loose_layers", layers,
             len(layers) * 8
         )
+        _remember_geometry(defn, "_loose_bound", bound, len(bound) * 8)
 
     if not len(arr):
         return
 
     wl = _world_points(arr, xform)
     for i in range(0, len(wl), 2):
+        k = i // 2
+        if not tagged and k < len(bound) and bound[k]:
+            continue                    # a face's edge: only for tagged=True
         a = wl[i]
         b = wl[i + 1]
         segment = ((a[0], a[1], a[2]), (b[0], b[1], b[2]))
-        layer = layers[i // 2] if i // 2 < len(layers) else None
+        layer = layers[k] if tagged and k < len(layers) else None
         out.append(segment + (layer,) if layer else segment)
 
 
@@ -1271,7 +1287,7 @@ def _collect(defn, xform, by_id, attr_map, out, depth, stack,
     if edges_out is not None:
         _soft_edge_segments(defn, xform, edges_out)
     if loose_out is not None:
-        _loose_edge_segments(defn, xform, loose_out)
+        _loose_edge_segments(defn, xform, loose_out, tagged=True)
     if release is not None:
         release(defn)
         # No raw face/flattening locals need to survive child recursion.
@@ -1903,7 +1919,7 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 if entry is not None:
                     loose.append(entry)
         lines: list = []
-        _loose_edge_segments(r, ident, lines)
+        _loose_edge_segments(r, ident, lines, tagged=True)
         if loose or lines:
             loose_edges = SoftSegments()
             _soft_edge_segments(r, ident, loose_edges)

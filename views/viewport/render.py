@@ -333,7 +333,8 @@ class RenderMixin:
             # constant big enough to silence grazing faces peeled every
             # shadow off its base instead.
             self._program.setUniformValue1f(
-                self._loc_shadow_bias, self._shadow_biases(self._shadow_vp)[2])
+                self._loc_shadow_bias, self._shadow_biases(
+                    self._shadow_vp, self._frame_shadow.width())[2])
             self._set_soft_shadow_uniforms()
             sun = getattr(self, "_frame_sun", None) or (0.0, 0.0, 1.0)
             self._program.setUniformValue(

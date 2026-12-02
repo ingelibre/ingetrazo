@@ -83,20 +83,37 @@ class ShadowMixin:
     #: columns, the figure's away from its feet (Marco, 16-11, sheet L-08).
     _SHADOW_BIAS_TUNED = (0.0004, 0.01, 0.0006)
     _SHADOW_BIAS_MAX_M = (0.015, 0.50, 0.02)
+    #: The same margins in TEXELS of the map they are used with. Tuned on
+    #: the whole-model map (2 048 texels across 2r, 3r deep), they were
+    #: 1.2, 31 and 1.8 of its texels; the export's 8 192 map and the view's
+    #: fitted one (#958) have finer texels but kept those depth margins in
+    #: metres, so on a small model the shadow began several millimetres off
+    #: its base, a box of 5 cm seemed to float (user report,
+    #: 01-12). Capped at the same count of their own texels instead.
+    #: (tuned × 3r / (2r / 2 048) = tuned × 3 072: the whole-model view map
+    #: keeps exactly the tuned values.)
+    _SHADOW_BIAS_TEXELS = (0.0004 * 3072.0, 0.01 * 3072.0, 0.0006 * 3072.0)
 
     @classmethod
-    def _shadow_biases(cls, light_vp) -> tuple[float, float, float]:
+    def _shadow_biases(cls, light_vp, size=None) -> tuple[float, float, float]:
         """``(caster constant, caster slope cap, receiver constant)`` in the
         map's depth units for ``light_vp``: the tuned values, capped at
-        :attr:`_SHADOW_BIAS_MAX_M` metres of its depth range."""
+        :attr:`_SHADOW_BIAS_MAX_M` metres of its depth range and, given
+        the map's side in texels (``size``), at
+        :attr:`_SHADOW_BIAS_TEXELS` of its texels."""
         tuned = cls._SHADOW_BIAS_TUNED
         if light_vp is None:
             return tuned
-        depth = cls._shadow_footprint(light_vp)[1]
+        across, depth = cls._shadow_footprint(light_vp)
         if not depth > 0.0:
             return tuned
-        return tuple(min(t, m / depth)
-                     for t, m in zip(tuned, cls._SHADOW_BIAS_MAX_M))
+        out = tuple(min(t, m / depth)
+                    for t, m in zip(tuned, cls._SHADOW_BIAS_MAX_M))
+        if size and across > 0.0:
+            texel = across / float(size)
+            out = tuple(min(b, k * texel / depth)
+                        for b, k in zip(out, cls._SHADOW_BIAS_TEXELS))
+        return out
 
     @staticmethod
     def _shadow_footprint(light_vp) -> tuple[float, float]:
@@ -138,8 +155,10 @@ class ShadowMixin:
         loz = min(lo.z(), 0.0)
         cz = (loz + hi.z()) / 2.0
         # Half-diagonal of the dominant extent (≤ 0.87×max side), with
-        # margin so rims never clip against the map's edge.
-        r = max(hi.x() - lo.x(), hi.y() - lo.y(), hi.z() - loz, 2.0) * 0.87
+        # margin so rims never clip against the map's edge. No 2 m floor
+        # any more: a model smaller than that got the margins and texels
+        # of a 2 m one, and its shadows floated off it (user report, 01-12).
+        r = max(hi.x() - lo.x(), hi.y() - lo.y(), hi.z() - loz, 0.05) * 0.87
         r *= 1.25
         center = QVector3D(cx, cy, cz)
         eye = center + QVector3D(d[0], d[1], d[2]) * (r * 2.0)
@@ -428,7 +447,7 @@ class ShadowMixin:
         prog.bind()
         prog.setUniformValue(self._loc_d_mvp, light_vp)
         prog.setUniformValue(self._loc_d_use_tex, 0)
-        const, slope_max, _recv = self._shadow_biases(light_vp)
+        const, slope_max, _recv = self._shadow_biases(light_vp, size)
         prog.setUniformValue1f(self._loc_d_bias_const, const)
         prog.setUniformValue1f(self._loc_d_bias_slope_max, slope_max)
         clips = getattr(self, "_clip_vecs", None) or []
@@ -685,7 +704,7 @@ class ShadowMixin:
         of slack. A few centimetres on a small model; under a metre on a
         plaza's whole-model map, where a texel is 20 cm anyway."""
         across, depth = cls._shadow_footprint(light_vp)
-        recv = cls._shadow_biases(light_vp)[2] * depth
+        recv = cls._shadow_biases(light_vp, size)[2] * depth
         elev = max(abs(sun[2]), 1e-3)
         cot = (max(1.0 - elev * elev, 0.0) ** 0.5) / elev
         slope = min(8.0 * depth, cot * across) * 1.5 / size
