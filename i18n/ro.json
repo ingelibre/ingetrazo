@@ -4725,5 +4725,10 @@
  "Change image…": "Schimbă imaginea…",
  "Change image: {name}": "Schimbă imaginea: {name}",
  "{file} is not an image": "{file} nu este o imagine",
- "Use another image for this material — same name, on every face that wears it": "Folosește altă imagine pentru acest material — același nume, pe toate fețele care îl poartă"
+ "Use another image for this material — same name, on every face that wears it": "Folosește altă imagine pentru acest material — același nume, pe toate fețele care îl poartă",
+ "Images it looked for:": "Imagini căutate:",
+ "file not found": "fișierul nu a fost găsit",
+ "no permission to read it": "fără permisiune de citire",
+ "not an image it can read": "nu este o imagine pe care o poate citi",
+ "could not be read": "nu a putut fi citit"
 }

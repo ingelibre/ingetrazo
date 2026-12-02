@@ -4729,5 +4729,10 @@
  "Change image…": "เปลี่ยนรูปภาพ…",
  "Change image: {name}": "เปลี่ยนรูปภาพ: {name}",
  "{file} is not an image": "{file} ไม่ใช่รูปภาพ",
- "Use another image for this material — same name, on every face that wears it": "ใช้รูปภาพอื่นสำหรับวัสดุนี้ — ชื่อเดิม บนทุกหน้าที่ใช้วัสดุนี้"
+ "Use another image for this material — same name, on every face that wears it": "ใช้รูปภาพอื่นสำหรับวัสดุนี้ — ชื่อเดิม บนทุกหน้าที่ใช้วัสดุนี้",
+ "Images it looked for:": "ภาพที่ค้นหา:",
+ "file not found": "ไม่พบไฟล์",
+ "no permission to read it": "ไม่มีสิทธิ์อ่าน",
+ "not an image it can read": "ไม่ใช่ภาพที่อ่านได้",
+ "could not be read": "อ่านไม่ได้"
 }

@@ -4726,5 +4726,10 @@
  "Change image…": "이미지 변경…",
  "Change image: {name}": "이미지 변경: {name}",
  "{file} is not an image": "{file}은(는) 이미지가 아닙니다",
- "Use another image for this material — same name, on every face that wears it": "이 재질에 다른 이미지 사용 — 이름은 그대로, 사용 중인 모든 면에 적용"
+ "Use another image for this material — same name, on every face that wears it": "이 재질에 다른 이미지 사용 — 이름은 그대로, 사용 중인 모든 면에 적용",
+ "Images it looked for:": "찾은 이미지:",
+ "file not found": "파일을 찾을 수 없음",
+ "no permission to read it": "읽기 권한 없음",
+ "not an image it can read": "읽을 수 있는 이미지가 아님",
+ "could not be read": "읽을 수 없음"
 }

@@ -4726,5 +4726,10 @@
  "Change image…": "Cambia immagine…",
  "Change image: {name}": "Cambia immagine: {name}",
  "{file} is not an image": "{file} non è un'immagine",
- "Use another image for this material — same name, on every face that wears it": "Usa un'altra immagine per questo materiale — stesso nome, su tutte le facce che lo usano"
+ "Use another image for this material — same name, on every face that wears it": "Usa un'altra immagine per questo materiale — stesso nome, su tutte le facce che lo usano",
+ "Images it looked for:": "Immagini cercate:",
+ "file not found": "file non trovato",
+ "no permission to read it": "nessun permesso di lettura",
+ "not an image it can read": "non è un'immagine leggibile",
+ "could not be read": "impossibile leggerla"
 }

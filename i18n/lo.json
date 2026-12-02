@@ -4729,5 +4729,10 @@
  "Change image…": "ປ່ຽນຮູບພາບ…",
  "Change image: {name}": "ປ່ຽນຮູບພາບ: {name}",
  "{file} is not an image": "{file} ບໍ່ແມ່ນຮູບພາບ",
- "Use another image for this material — same name, on every face that wears it": "ໃຊ້ຮູບພາບອື່ນສຳລັບວັດສະດຸນີ້ — ຊື່ເດີມ, ຢູ່ທຸກໜ້າທີ່ໃຊ້ມັນ"
+ "Use another image for this material — same name, on every face that wears it": "ໃຊ້ຮູບພາບອື່ນສຳລັບວັດສະດຸນີ້ — ຊື່ເດີມ, ຢູ່ທຸກໜ້າທີ່ໃຊ້ມັນ",
+ "Images it looked for:": "ຮູບທີ່ຊອກຫາ:",
+ "file not found": "ບໍ່ພົບໄຟລ໌",
+ "no permission to read it": "ບໍ່ມີສິດອ່ານ",
+ "not an image it can read": "ບໍ່ແມ່ນຮູບທີ່ອ່ານໄດ້",
+ "could not be read": "ອ່ານບໍ່ໄດ້"
 }

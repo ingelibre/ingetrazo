@@ -338,8 +338,10 @@ TOOLS += [
                         "one the IFC export writes), class, name, type, "
                         "storey, layer, material, quantities and budget "
                         "measure in SI units (m, m2, m3, kg, und). What "
-                        "cannot be measured is absent. Optionally only some "
-                        "IFC classes, or only the selection."),
+                        "cannot be measured is absent. \"dirty\": true "
+                        "when the model has unsaved changes (the takeoff "
+                        "reads it live). Optionally only some IFC classes, "
+                        "or only the selection."),
         "inputSchema": {
             "type": "object",
             "properties": {

@@ -4725,5 +4725,10 @@
  "Change image…": "Αλλαγή εικόνας…",
  "Change image: {name}": "Αλλαγή εικόνας: {name}",
  "{file} is not an image": "Το {file} δεν είναι εικόνα",
- "Use another image for this material — same name, on every face that wears it": "Χρήση άλλης εικόνας για αυτό το υλικό — ίδιο όνομα, σε όλες τις έδρες που το φέρουν"
+ "Use another image for this material — same name, on every face that wears it": "Χρήση άλλης εικόνας για αυτό το υλικό — ίδιο όνομα, σε όλες τις έδρες που το φέρουν",
+ "Images it looked for:": "Εικόνες που αναζήτησε:",
+ "file not found": "το αρχείο δεν βρέθηκε",
+ "no permission to read it": "δεν υπάρχει άδεια ανάγνωσης",
+ "not an image it can read": "δεν είναι εικόνα που μπορεί να διαβάσει",
+ "could not be read": "δεν ήταν δυνατή η ανάγνωση"
 }

@@ -4725,5 +4725,10 @@
  "Change image…": "Промени слику…",
  "Change image: {name}": "Промени слику: {name}",
  "{file} is not an image": "{file} није слика",
- "Use another image for this material — same name, on every face that wears it": "Користи другу слику за овај материјал — исто име, на свим странама које га носе"
+ "Use another image for this material — same name, on every face that wears it": "Користи другу слику за овај материјал — исто име, на свим странама које га носе",
+ "Images it looked for:": "Слике које је тражио:",
+ "file not found": "датотека није пронађена",
+ "no permission to read it": "нема дозволу за читање",
+ "not an image it can read": "није слика коју може да прочита",
+ "could not be read": "није могуће прочитати"
 }

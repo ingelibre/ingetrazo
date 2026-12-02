@@ -4734,5 +4734,10 @@
  "Change image…": "Замінити зображення…",
  "Change image: {name}": "Замінити зображення: {name}",
  "{file} is not an image": "{file} не є зображенням",
- "Use another image for this material — same name, on every face that wears it": "Використати інше зображення для цього матеріалу — та сама назва, на всіх гранях, де він є"
+ "Use another image for this material — same name, on every face that wears it": "Використати інше зображення для цього матеріалу — та сама назва, на всіх гранях, де він є",
+ "Images it looked for:": "Зображення, які шукали:",
+ "file not found": "файл не знайдено",
+ "no permission to read it": "немає дозволу на читання",
+ "not an image it can read": "це не зображення, яке можна прочитати",
+ "could not be read": "не вдалося прочитати"
 }

@@ -4726,5 +4726,10 @@
  "Change image…": "更改图像…",
  "Change image: {name}": "更改图像：{name}",
  "{file} is not an image": "{file} 不是图像",
- "Use another image for this material — same name, on every face that wears it": "为此材质使用另一张图像 — 名称不变，应用到所有使用它的面"
+ "Use another image for this material — same name, on every face that wears it": "为此材质使用另一张图像 — 名称不变，应用到所有使用它的面",
+ "Images it looked for:": "查找的图像：",
+ "file not found": "找不到文件",
+ "no permission to read it": "没有读取权限",
+ "not an image it can read": "不是可读取的图像",
+ "could not be read": "无法读取"
 }

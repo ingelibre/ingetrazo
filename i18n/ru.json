@@ -4726,5 +4726,10 @@
  "Change image…": "Заменить изображение…",
  "Change image: {name}": "Заменить изображение: {name}",
  "{file} is not an image": "{file} не является изображением",
- "Use another image for this material — same name, on every face that wears it": "Использовать другое изображение для этого материала — то же имя, на всех гранях, где он есть"
+ "Use another image for this material — same name, on every face that wears it": "Использовать другое изображение для этого материала — то же имя, на всех гранях, где он есть",
+ "Images it looked for:": "Искомые изображения:",
+ "file not found": "файл не найден",
+ "no permission to read it": "нет прав на чтение",
+ "not an image it can read": "это не изображение, которое можно прочитать",
+ "could not be read": "не удалось прочитать"
 }

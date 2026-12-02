@@ -358,13 +358,19 @@ class BridgeTools:
                           selection_only: bool = False) -> dict:
         """The quantity takeoff of the BIM-tagged objects as «inge-takeoff»
         JSON (core.takeoff): the GlobalIds and quantities File ▸ Export ▸
-        IFC writes. ``classes`` and ``selection_only`` narrow it."""
+        IFC writes. ``classes`` and ``selection_only`` narrow it.
+
+        ``dirty`` says whether the model has changes not saved yet: the
+        takeoff reads the model live, so an IFC exported from the file on
+        disk may not match it — a budget can warn about that."""
         from core.takeoff import takeoff
         if isinstance(classes, str):
             classes = [classes]
-        return takeoff(self._viewport.scene,
+        data = takeoff(self._viewport.scene,
                        self._tool_list_documents()["documents"][0]["name"],
                        classes, bool(selection_only), self._takeoff_objects())
+        data["dirty"] = bool(self._window()._is_dirty())
+        return data
 
     def _tool_list_layers(self) -> dict:
         from core.layers import active_layer
