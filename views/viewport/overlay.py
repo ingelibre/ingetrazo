@@ -266,10 +266,34 @@ class OverlayMixin:
             self._draw_linear_mode_label(painter)
 
         # Rubber-band selection box.
+        self._draw_locked_group_selection(painter)
         self._draw_selection_box(painter)
         self._draw_zoom_box(painter)
 
         painter.end()
+
+    def _draw_locked_group_selection(self, painter: QPainter) -> None:
+        group = self.locked_group_selection
+        if group is None or self._export_size is not None:
+            return
+        if group.billboard:
+            quad = self._billboard_quad(group)
+            if quad is None:
+                return
+            corners = quad[0]
+            segments = ((0, 1), (1, 2), (2, 3), (3, 0))
+        else:
+            from core.group import oriented_box_corners
+            corners = oriented_box_corners(*self._group_obb(group))
+            segments = ((i, i | bit) for i in range(8) for bit in (1, 2, 4)
+                        if i & bit == 0)
+        points = [self._world_to_pixel(point) for point in corners]
+        painter.save()
+        painter.setPen(QPen(QColor("#e03030"), 2))
+        for i, j in segments:
+            if points[i] is not None and points[j] is not None:
+                painter.drawLine(QPointF(*points[i]), QPointF(*points[j]))
+        painter.restore()
 
     def _draw_linear_mode_label(self, painter: QPainter) -> None:
         # The mirror image of the bug above: these had the Spanish written

@@ -485,16 +485,20 @@ class InteractionMixin:
         # Where the menu was opened, for entries that act at the cursor
         # (Texture ▸ Position puts its pins on the tile under it).
         self._context_pixel = (x, y)
+        locked_group = self.pick_locked_group(x, y)
+        if locked_group is not None:
+            self.select_locked_group(locked_group)
+            win.show_viewport_context_menu(ev.globalPos(), locked_group=locked_group)
+            return
+        if self.locked_group_selection is not None:
+            self.select_locked_group(None)
         picked = self._context_pick(x, y)
         # A locked image under the cursor is offered even when the click
         # landed on geometry drawn over it (the plaza on its orthomosaic):
         # the menu is the only way back to Unlock / Delete for it.
         under = self.pick_locked_image_plane(x, y)
-        # A locked group the same way: it can no longer be selected, and
-        # its Unlock lives here (#782).
         win.show_viewport_context_menu(
-            ev.globalPos(), locked_image=under if under is not picked else None,
-            locked_group=self.pick_locked_group(x, y))
+            ev.globalPos(), locked_image=under if under is not picked else None)
 
     def mousePressEvent(self, ev) -> None:
         # A new gesture starts with the inferences back on: the Alt
@@ -1364,6 +1368,9 @@ class InteractionMixin:
             return
         if self._value_buffer:
             self._set_value_buffer("")
+            return
+        if self.locked_group_selection is not None:
+            self.select_locked_group(None)
             return
         if self.release_constraints():
             return
