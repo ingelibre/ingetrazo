@@ -11,7 +11,11 @@ Destroying them per test was tried (08-10) and turned up Qt/Python
 lifetime crashes file by file; batches bound the memory without changing
 what the tests do. A batch that crashes counts as a failure, by name.
 
-    scripts/pytest_batches.py [-m 'not slow'] [--batches 6] [tests]
+    scripts/pytest_batches.py [-m 'not slow'] [--batches 6] [--shard K/N] [tests]
+
+``--shard K/N`` runs only the K-th of N interleaved shares of the batches
+(K from 1), so N runners in a CI matrix split the suite between them; the
+batches themselves are the same as without it.
 """
 from __future__ import annotations
 
@@ -86,6 +90,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("-m", dest="marker", default=None)
     ap.add_argument("--batches", type=int, default=6)
+    ap.add_argument("--shard", default=None,
+                    help="K/N: run only the K-th of N shares of the batches")
     ap.add_argument("path", nargs="?", default="tests")
     args = ap.parse_args()
 
@@ -103,6 +109,15 @@ def main() -> int:
     n = max(1, min(args.batches, len(files)))
     chunks = [[f] for f in themed]
     chunks += [files[i::n] for i in range(n)]   # interleaved: even weights
+    if args.shard:
+        k, of = (int(x) for x in args.shard.split("/"))
+        if not 1 <= k <= of:
+            ap.error(f"--shard {args.shard}: K must be between 1 and N")
+        # The big batches spread first, the one-file themed ones after them,
+        # so each shard gets its even share of the heavy ones.
+        big = chunks[len(themed):]
+        small = chunks[:len(themed)]
+        chunks = big[k - 1::of] + small[(k - 1 + len(big)) % of::of]
     n = len(chunks)
     totals: dict[str, int] = {}
     crashed = []

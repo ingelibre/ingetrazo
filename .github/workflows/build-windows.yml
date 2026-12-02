@@ -97,7 +97,7 @@ jobs:
         shell: cmd
         run: |
           call installer\thumbnail\build.cmd || exit /b 1
-          pip install pytest || exit /b 1
+          pip install "pytest>=8.0,<9.2" || exit /b 1
           set QT_QPA_PLATFORM=offscreen
           python -m pytest tests/test_igz_thumbnail_handler.py -q || exit /b 1
 
