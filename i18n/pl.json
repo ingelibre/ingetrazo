@@ -4728,5 +4728,11 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Save in:": "Zapisz w:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Każdy ukończony render jest zapisywany w wybranym folderze, bez zastępowania wcześniejszych",
+ "Stop saving in this folder (nothing in it is deleted)": "Przestań zapisywać w tym folderze (nic z niego nie zostanie usunięte)",
+ "Folder for the renders": "Folder na rendery",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Nie udało się zapisać obrazu w {folder} ({e}). Jest w folderze tymczasowym: naciśnij «Otwórz folder».",
+ "Saved as {name}.": "Zapisano jako {name}."
 }

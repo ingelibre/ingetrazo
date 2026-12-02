@@ -4723,5 +4723,11 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
+ "Save in:": "儲存到:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "每次完成的算圖都會儲存到您選擇的資料夾,不會取代先前的影像",
+ "Stop saving in this folder (nothing in it is deleted)": "不再儲存到此資料夾(不會刪除其中的任何內容)",
+ "Folder for the renders": "算圖影像資料夾",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "無法將影像儲存到 {folder}({e})。影像在暫存資料夾中:請按「開啟資料夾」。",
+ "Saved as {name}.": "已儲存為 {name}。"
 }

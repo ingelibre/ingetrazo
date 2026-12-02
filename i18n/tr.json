@@ -4719,5 +4719,11 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
+ "Save in:": "Kayıt yeri:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Tamamlanan her render, öncekilerin yerine geçmeden seçtiğiniz klasöre kaydedilir",
+ "Stop saving in this folder (nothing in it is deleted)": "Bu klasöre kaydetmeyi bırak (içindeki hiçbir şey silinmez)",
+ "Folder for the renders": "Renderlar için klasör",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Görsel {folder} klasörüne kaydedilemedi ({e}). Geçici klasörde duruyor: «Klasörü aç» düğmesine basın.",
+ "Saved as {name}.": "{name} olarak kaydedildi."
 }

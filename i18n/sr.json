@@ -4719,5 +4719,11 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
+ "Save in:": "Сачувај у:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Сваки завршени рендер се чува у изабраној фасцикли, без замене претходних",
+ "Stop saving in this folder (nothing in it is deleted)": "Престани да чуваш у овој фасцикли (ништа се из ње не брише)",
+ "Folder for the renders": "Фасцикла за рендере",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Слика није могла да се сачува у {folder} ({e}). Налази се у привременој фасцикли: притисните «Отвори фасциклу».",
+ "Saved as {name}.": "Сачувано као {name}."
 }

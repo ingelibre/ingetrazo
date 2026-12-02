@@ -4747,5 +4747,11 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
+ "Save in:": "Lưu vào:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Mỗi bản kết xuất hoàn tất được lưu vào thư mục bạn chọn, không thay thế các bản trước",
+ "Stop saving in this folder (nothing in it is deleted)": "Ngừng lưu vào thư mục này (không xóa gì trong đó)",
+ "Folder for the renders": "Thư mục cho các bản kết xuất",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Không thể lưu hình ảnh vào {folder} ({e}). Hình ảnh nằm trong thư mục tạm: nhấn «Mở thư mục».",
+ "Saved as {name}.": "Đã lưu thành {name}."
 }

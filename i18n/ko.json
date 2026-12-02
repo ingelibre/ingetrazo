@@ -4720,5 +4720,11 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Save in:": "저장 위치:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "완료된 렌더링은 이전 파일을 덮어쓰지 않고 선택한 폴더에 저장됩니다",
+ "Stop saving in this folder (nothing in it is deleted)": "이 폴더에 저장하지 않기 (폴더의 내용은 삭제되지 않음)",
+ "Folder for the renders": "렌더링 저장 폴더",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "이미지를 {folder}에 저장할 수 없습니다 ({e}). 이미지는 임시 폴더에 있습니다. «폴더 열기»를 누르세요.",
+ "Saved as {name}.": "{name}(으)로 저장했습니다."
 }

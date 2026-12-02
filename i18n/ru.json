@@ -4720,5 +4720,11 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
+ "Save in:": "Сохранять в:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Каждый готовый рендер сохраняется в выбранной папке, не заменяя предыдущие",
+ "Stop saving in this folder (nothing in it is deleted)": "Больше не сохранять в эту папку (из неё ничего не удаляется)",
+ "Folder for the renders": "Папка для рендеров",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Не удалось сохранить изображение в {folder} ({e}). Оно находится во временной папке: нажмите «Открыть папку».",
+ "Saved as {name}.": "Сохранено как {name}."
 }

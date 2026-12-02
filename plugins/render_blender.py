@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import (QObject, QPointF, QProcess, QProcessEnvironment,
-                            QTimer, Signal,
+                            QSize, QTimer, Signal,
                             QSettings, Qt)
 from PySide6.QtGui import (QColor, QFont, QPainter, QPen,
                            QPixmap, QVector3D)
@@ -57,8 +57,10 @@ from PySide6.QtWidgets import (
 )
 
 from core import render_blender as rb
-from core.desktop_open import open_url
+from core.desktop_open import open_url, reveal_in_folder
 from core.i18n import tr
+from views.filedialogs import file_dialogs
+from views.icons import tool_icon
 from views.fold_section import FoldSection, narrow, wrapping_form
 
 _SETTINGS = "render/"
@@ -438,6 +440,62 @@ _narrow = narrow
 _form = wrapping_form
 
 
+class _FolderButton(QPushButton):
+    """Shows a folder by its name, shortened to the room there is; the
+    tooltip has the whole path."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._name = ""
+
+    def set_folder(self, folder: Path | None) -> None:
+        if folder is None:
+            self._name = tr("Choose…")
+            self.setToolTip(tr("Every finished render is saved in the folder "
+                               "you choose, without replacing earlier ones"))
+        else:
+            self._name = folder.name or str(folder)      # a drive has no name
+            self.setToolTip(str(folder))
+        self._elide()
+
+    def _elide(self) -> None:
+        text = self.fontMetrics().elidedText(
+            self._name, Qt.ElideMiddle, max(self.width() - 16, 24))
+        self.setText(text.replace("&", "&&"))
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        self._elide()
+
+
+class _StatusArea(QScrollArea):
+    """How the render went, as tall as its text up to a limit: Blender's
+    last lines after a failure scroll instead of pushing the panel away."""
+
+    TALLEST = 110
+
+    def __init__(self, label: QLabel) -> None:
+        super().__init__()
+        self.setFrameShape(QFrame.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # A scroll area asks to grow, and the part it sits in would with it.
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setWidget(label)
+        self.fit()
+
+    def fit(self) -> None:
+        label = self.widget()
+        self.setVisible(bool(label.text()))
+        tall = label.heightForWidth(max(self.viewport().width(), 40))
+        self.setFixedHeight(max(1, min(tall, self.TALLEST)))
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        if ev.size().width() != ev.oldSize().width():
+            self.fit()
+
+
 class RenderPanel(QWidget):
     """Blender, image settings, ambience, lights and the render itself —
     top to bottom, sized for the side tray."""
@@ -455,6 +513,14 @@ class RenderPanel(QWidget):
         self._sync.state.connect(self._sync_state)
         QApplication.instance().aboutToQuit.connect(self._sync.stop)
         self._picking = None            # what the next click is for
+        # The user's folder for the finished renders (None = only the
+        # temporary one), the last image saved in it, and where the last
+        # one it did not take still is.
+        folder = str(QSettings().value(_SETTINGS + "folder", "") or "")
+        self._folder: Path | None = Path(folder) if folder else None
+        self._kept: Path | None = None
+        self._unkept: Path | None = None
+        self._keep_name = "render"
         self._saved = str(QSettings().value(rb.SETTINGS_KEY, "") or "")
         self._found = rb.find_blender(self._saved or None)
 
@@ -465,7 +531,7 @@ class RenderPanel(QWidget):
         scroll.setFrameShape(QFrame.NoFrame)
         # Never wider than the tray: the controls shrink instead (#181).
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        outer.addWidget(scroll)
+        outer.addWidget(scroll, 1)
         body = QWidget()
         body.setMinimumWidth(0)
         scroll.setWidget(body)
@@ -678,40 +744,72 @@ class RenderPanel(QWidget):
         ll.addWidget(hint)
         lay.addWidget(sec)
 
-        # -- Render: the button, the progress and a word on how it went.
-        # The finished image opens in its own window, which has Save and
-        # Open folder (Marco: those belong with the image, not the tray);
-        # the status line keeps a link back to it.
-        sec = _Section(tr("Render"), "render")
-        rl = QVBoxLayout(sec.body)
+        lay.addStretch(1)
+
+        # -- Render: the button, the progress and a word on how it went,
+        # below the scrolling settings and so always in sight — it is what
+        # the panel is for. The finished image opens in its own window,
+        # which has Save and Open folder (Marco: those belong with the
+        # image, not the tray); the status line keeps a link back to it.
+        # What the tray has is where the NEXT renders go, chosen before the
+        # first one, with a small button to look there.
+        foot = QFrame()
+        rl = QVBoxLayout(foot)
+        rl.setContentsMargins(8, 6, 8, 8)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("Save in:")))
+        self._folder_btn = _FolderButton()
+        self._folder_btn.clicked.connect(self._pick_folder)
+        row.addWidget(self._folder_btn, 1)
+        self._folder_open = QToolButton()
+        self._folder_open.setIcon(tool_icon("folder_open"))
+        self._folder_open.setProperty("icon_key", "folder_open")
+        self._folder_open.setIconSize(QSize(18, 18))
+        self._folder_open.setToolTip(tr("Open folder"))
+        self._folder_open.setAccessibleName(tr("Open folder"))
+        self._folder_open.clicked.connect(self._open_folder)
+        row.addWidget(self._folder_open)
+        self._folder_clear = QToolButton()
+        self._folder_clear.setText("×")
+        self._folder_clear.setToolTip(tr(
+            "Stop saving in this folder (nothing in it is deleted)"))
+        self._folder_clear.clicked.connect(lambda: self._set_folder(None))
+        row.addWidget(self._folder_clear)
+        rl.addLayout(row)
+        self._show_folder()
         self._go = QPushButton(tr("Render"))
+        self._go.setMinimumHeight(36)
+        font = self._go.font()
+        font.setBold(True)
+        self._go.setFont(font)
         self._go.clicked.connect(self._start)
         self._stop = QPushButton(tr("Cancel render"))
+        self._stop.setMinimumHeight(self._go.minimumHeight())
         self._stop.clicked.connect(self._cancel)
         self._stop.setVisible(False)
-        _narrow(self._go, self._stop)
         rl.addWidget(self._go)
         rl.addWidget(self._stop)
+        self._bar = QProgressBar()
+        self._bar.setRange(0, 1000)
+        self._bar.setVisible(False)
+        rl.addWidget(self._bar)
         self._sync_box = QCheckBox(tr("Sync with the view"))
         self._sync_box.setToolTip(tr(
             "Stop moving in the model and a quick draft of what you see is "
             "rendered in the image window by itself; «Render» still makes "
             "the final image"))
         self._sync_box.toggled.connect(self.set_sync)
-        _narrow(self._sync_box)
         rl.addWidget(self._sync_box)
-        self._bar = QProgressBar()
-        self._bar.setRange(0, 1000)
-        self._bar.setVisible(False)
-        rl.addWidget(self._bar)
         self._status = QLabel()
         self._status.setWordWrap(True)
         self._status.setTextFormat(Qt.RichText)
+        self._status.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         self._status.linkActivated.connect(lambda _l: self._open_viewer())
-        _narrow(self._status)
-        rl.addWidget(self._status)
-        lay.addWidget(sec)
-        lay.addStretch(1)
+        _narrow(self._folder_btn, self._go, self._stop, self._sync_box,
+                self._status)
+        self._status_area = _StatusArea(self._status)
+        rl.addWidget(self._status_area)
+        outer.addWidget(foot)
 
         self._update_height()
         self._update_where()
@@ -772,7 +870,7 @@ class RenderPanel(QWidget):
     def _search_again(self) -> None:
         self._found = rb.find_blender(self._saved or None)
         self._update_where()
-        self._status.setText(tr("Blender found.") if self._found else tr(
+        self._say(tr("Blender found.") if self._found else tr(
             "Still no Blender. When it is installed, press Search again."))
 
     def _pick_blender(self) -> None:
@@ -809,6 +907,50 @@ class RenderPanel(QWidget):
                     else "0")
         st.setValue(_SETTINGS + "blend", "1" if self._blend.isChecked()
                     else "0")
+
+    def _say(self, text: str) -> None:
+        self._status.setText(text)
+        self._status_area.fit()
+
+    # ---- Where the renders go --------------------------------------------
+    def _show_folder(self) -> None:
+        self._folder_btn.set_folder(self._folder)
+        self._folder_clear.setVisible(self._folder is not None)
+
+    def _pick_folder(self) -> None:
+        path = file_dialogs.getExistingDirectory(
+            self, tr("Folder for the renders"),
+            str(self._folder) if self._folder is not None else "")
+        if path:
+            self._set_folder(Path(path))
+
+    def _set_folder(self, folder: Path | None) -> None:
+        self._folder = folder
+        self._kept = None
+        self._unkept = None
+        QSettings().setValue(_SETTINGS + "folder",
+                             str(folder) if folder is not None else "")
+        self._show_folder()
+
+    def _render_name(self) -> str:
+        doc = getattr(self.app.window, "_current_path", None)
+        return Path(doc).stem + "-render" if doc else "render"
+
+    def _keep(self) -> str:
+        """Save the finished render in the user's folder; what to say."""
+        self._kept = None
+        self._unkept = None
+        if self._folder is None:
+            return tr("Done.")
+        try:
+            self._kept = rb.keep_render(self._work, self._folder,
+                                        self._keep_name)
+        except OSError as exc:
+            self._unkept = self._work
+            return tr("The image could not be saved in {folder} ({e}). It is "
+                      "in the temporary folder: press «Open folder».",
+                      folder=self._folder, e=exc.strerror or exc)
+        return tr("Saved as {name}.", name=self._kept.name)
 
     # ---- Ambience ------------------------------------------------------------
     def _on_ambience(self, _i) -> None:
@@ -1059,6 +1201,7 @@ class RenderPanel(QWidget):
         self._remember_settings()
         st = _state(self.app)
         self._work = _work_dir()
+        self._keep_name = self._render_name()
         try:
             job = rb.write_job(
                 self.app.scene, self.app.viewport.camera, self._work,
@@ -1088,7 +1231,7 @@ class RenderPanel(QWidget):
         self._image = None
         self._set_running(True)
         cycles = self._engine.currentData() == "cycles"
-        self._status.setText(
+        self._say(
             tr("Blender is preparing the scene…") + (
                 "<br>" + tr("The first Cycles render on a graphics card can "
                           "take a few minutes while Blender prepares it; "
@@ -1101,7 +1244,7 @@ class RenderPanel(QWidget):
         self._go.setVisible(not running)
         self._stop.setVisible(running)
         for w in (self._engine, self._quality, self._width, self._ground,
-                  self._blend):
+                  self._blend, self._folder_btn, self._folder_clear):
             w.setEnabled(not running)
 
     def _read(self) -> None:
@@ -1114,32 +1257,31 @@ class RenderPanel(QWidget):
             frac = rb.progress_of(line)
             if frac is not None:
                 self._bar.setValue(int(frac * 1000))
-                self._status.setText(tr("Rendering… {p} %",
-                                        p=int(frac * 100)))
+                self._say(tr("Rendering… {p} %", p=int(frac * 100)))
             elif "Loading render kernels" in line or "Compiling" in line:
-                self._status.setText(tr("Blender is preparing the graphics "
-                                        "card (only the first time)…"))
+                self._say(tr("Blender is preparing the graphics "
+                             "card (only the first time)…"))
         self._log = self._log[-400:]
 
     def _failed_to_start(self, error) -> None:
         if error == QProcess.FailedToStart:
             self._proc = None
             self._set_running(False)
-            self._status.setText(tr("Blender could not be started."))
+            self._say(tr("Blender could not be started."))
 
     def _finished(self, code: int, _status) -> None:
         self._proc = None
         self._set_running(False)
         out = (self._work / "render.png") if self._work else None
+        import html
         if code == 0 and out is not None and out.is_file():
             self._image = out
-            self._status.setText(tr("Done.") + ' <a href="#show">'
-                                 + tr("Show image") + "</a>")
+            self._say(html.escape(self._keep()) + ' <a href="#show">'
+                      + tr("Show image") + "</a>")
             self._open_viewer()
             return
-        import html
         tail = "\n".join(line for line in self._log[-12:] if line.strip())
-        self._status.setText(html.escape(
+        self._say(html.escape(
             tr("Blender stopped without an image.")
             + ("\n\n" + tail if tail else "")).replace("\n", "<br>"))
 
@@ -1209,7 +1351,7 @@ class RenderPanel(QWidget):
         if self._viewer is not None:
             self._viewer.set_note(text)
         if self._proc is None:
-            self._status.setText(text)
+            self._say(text)
 
     def _cancel(self) -> None:
         if self._proc is not None:
@@ -1228,8 +1370,20 @@ class RenderPanel(QWidget):
             shutil.copyfile(self._image, path)
 
     def _open_folder(self) -> None:
-        if self._work is not None:
-            open_url(self._work)
+        """The user's folder, with the last render picked out; without one
+        (or when it did not take the image), the temporary folder."""
+        if self._folder is not None and self._unkept is None:
+            if self._kept is not None and self._kept.is_file():
+                reveal_in_folder(self._kept)
+                return
+            if self._folder.is_dir():
+                open_url(self._folder)
+                return
+        folder = self._unkept or self._work
+        if folder is None or not folder.is_dir():
+            folder = rb.work_base()
+            folder.mkdir(parents=True, exist_ok=True)
+        open_url(folder)
 
 
 # ---- The lights over the viewport ------------------------------------------------

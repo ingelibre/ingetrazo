@@ -4722,5 +4722,11 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Save in:": "Desa a:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Cada render acabat es desa a la carpeta que triïs, sense reemplaçar els anteriors",
+ "Stop saving in this folder (nothing in it is deleted)": "Deixa de desar en aquesta carpeta (no se n'esborra res)",
+ "Folder for the renders": "Carpeta per als renders",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "No s'ha pogut desar la imatge a {folder} ({e}). És a la carpeta temporal: prem «Obre la carpeta».",
+ "Saved as {name}.": "Desat com a {name}."
 }

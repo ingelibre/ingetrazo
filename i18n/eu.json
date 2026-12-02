@@ -4719,5 +4719,11 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Save in:": "Gorde hemen:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Amaitutako errendatze bakoitza aukeratzen duzun karpetan gordetzen da, aurrekoak ordeztu gabe",
+ "Stop saving in this folder (nothing in it is deleted)": "Utzi karpeta honetan gordetzeari (ez da bertako ezer ezabatzen)",
+ "Folder for the renders": "Errendatzeetarako karpeta",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Ezin izan da irudia {folder} karpetan gorde ({e}). Aldi baterako karpetan dago: sakatu «Ireki karpeta».",
+ "Saved as {name}.": "Honela gorde da: {name}."
 }

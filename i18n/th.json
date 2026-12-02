@@ -4723,5 +4723,11 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Save in:": "บันทึกใน:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "ภาพเรนเดอร์ที่เสร็จแล้วทุกภาพจะบันทึกในโฟลเดอร์ที่คุณเลือก โดยไม่แทนที่ภาพก่อนหน้า",
+ "Stop saving in this folder (nothing in it is deleted)": "หยุดบันทึกในโฟลเดอร์นี้ (ไม่มีการลบสิ่งใดในโฟลเดอร์)",
+ "Folder for the renders": "โฟลเดอร์สำหรับภาพเรนเดอร์",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "ไม่สามารถบันทึกภาพใน {folder} ({e}) ภาพอยู่ในโฟลเดอร์ชั่วคราว: กด «เปิดโฟลเดอร์»",
+ "Saved as {name}.": "บันทึกเป็น {name} แล้ว"
 }

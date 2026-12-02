@@ -4720,5 +4720,11 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+ "Save in:": "Speichern in:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Jedes fertige Rendering wird im gewählten Ordner gespeichert, ohne frühere zu ersetzen",
+ "Stop saving in this folder (nothing in it is deleted)": "Nicht mehr in diesem Ordner speichern (darin wird nichts gelöscht)",
+ "Folder for the renders": "Ordner für die Renderings",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Das Bild konnte nicht in {folder} gespeichert werden ({e}). Es liegt im temporären Ordner: Klicken Sie auf «Ordner öffnen».",
+ "Saved as {name}.": "Gespeichert als {name}."
 }

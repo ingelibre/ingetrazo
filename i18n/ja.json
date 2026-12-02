@@ -4720,5 +4720,11 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
+ "Save in:": "保存先:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "完成したレンダリングは、以前のものを置き換えずに、選択したフォルダーに保存されます",
+ "Stop saving in this folder (nothing in it is deleted)": "このフォルダーへの保存をやめる (中身は削除されません)",
+ "Folder for the renders": "レンダリングの保存先フォルダー",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "画像を {folder} に保存できませんでした ({e})。画像は一時フォルダーにあります。「フォルダーを開く」を押してください。",
+ "Saved as {name}.": "{name} として保存しました。"
 }

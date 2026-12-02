@@ -4726,5 +4726,11 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Save in:": "Salvar em:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Cada render concluído é salvo na pasta que você escolher, sem substituir os anteriores",
+ "Stop saving in this folder (nothing in it is deleted)": "Parar de salvar nesta pasta (nada nela é excluído)",
+ "Folder for the renders": "Pasta para os renders",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Não foi possível salvar a imagem em {folder} ({e}). Ela está na pasta temporária: clique em «Abrir pasta».",
+ "Saved as {name}.": "Salvo como {name}."
 }
