@@ -56,6 +56,7 @@ from views.icons import toolbar_icon_px
 PT_TO_MM = 25.4 / 72.0
 _HANDLE_MM = 3.0          # corner resize handle, in paper mm
 _SNAP_MM = 2.0
+_MIN_W_MM, _MIN_H_MM = 10.0, 6.0   # the least a corner drag leaves
 
 #: Standard views offered as frame sources (label key → camera.set_view key).
 _STD_VIEWS = (
@@ -3542,6 +3543,17 @@ class _SheetItem(QGraphicsItem):
                 and abs(pos.x() - w) <= _HANDLE_MM
                 and abs(pos.y() - h) <= _HANDLE_MM)
 
+    def _free_size(self, pos: QPointF) -> tuple[float, float]:
+        """The size a corner dragged to ``pos`` gives, each axis snapped on
+        its own."""
+        w = max(_MIN_W_MM, pos.x())
+        h = max(_MIN_H_MM, pos.y())
+        targets_x = self.composer.snap_targets_x(exclude=self)
+        targets_y = self.composer.snap_targets_y(exclude=self)
+        w = snap_mm(self.pos().x() + w, targets_x, _SNAP_MM) - self.pos().x()
+        h = snap_mm(self.pos().y() + h, targets_y, _SNAP_MM) - self.pos().y()
+        return w, h
+
     def _set_drag_cache(self, on: bool) -> None:
         """Put every frame being dragged into its FAST mode, and take it
         out again when the mouse comes up.
@@ -3588,12 +3600,7 @@ class _SheetItem(QGraphicsItem):
 
     def mouseMoveEvent(self, event) -> None:
         if self._resizing:
-            w = max(10.0, event.pos().x())
-            h = max(6.0, event.pos().y())
-            targets_x = self.composer.snap_targets_x(exclude=self)
-            targets_y = self.composer.snap_targets_y(exclude=self)
-            w = snap_mm(self.pos().x() + w, targets_x, _SNAP_MM) - self.pos().x()
-            h = snap_mm(self.pos().y() + h, targets_y, _SNAP_MM) - self.pos().y()
+            w, h = self._free_size(event.pos())
             self.prepareGeometryChange()
             self.model.w_mm = w
             if hasattr(self.model, "h_mm"):
@@ -3782,6 +3789,70 @@ class TextItem(_SheetItem):
 class ImageItem(_SheetItem):
     #: An image dropped over a view has to sit ON something (Rafael, 40:50).
     SNAPS_TO_DRAWING = True
+
+    #: Where the corner was last dragged to, so Shift can act without a move.
+    _resize_pos: Optional[QPointF] = None
+
+    def mousePressEvent(self, event) -> None:
+        self._resize_pos = None
+        super().mousePressEvent(event)
+        if self._resizing:
+            self.composer.show_image_resize_hint(True)
+
+    def mouseReleaseEvent(self, event) -> None:
+        super().mouseReleaseEvent(event)
+        self.composer.show_image_resize_hint(False)
+
+    def mouseMoveEvent(self, event) -> None:
+        if not self._resizing:
+            super().mouseMoveEvent(event)
+            return
+        self._resize_pos = QPointF(event.pos())
+        self._resize_to(self._resize_pos,
+                        bool(event.modifiers() & Qt.ShiftModifier))
+
+    def resize_shift_changed(self, down: bool) -> None:
+        """Shift went down or up in the middle of a resize: show the other
+        mode where the cursor already is."""
+        if self._resizing and self._resize_pos is not None:
+            self._resize_to(self._resize_pos, down)
+
+    def _resize_to(self, pos: QPointF, free: bool) -> None:
+        """Drag the corner to ``pos``: in proportion, or ``free`` (Shift) to
+        stretch each axis on its own (#448)."""
+        size = None if free else self._proportional_size(pos)
+        if size is None:
+            size = self._free_size(pos)
+        self.prepareGeometryChange()
+        self.model.w_mm, self.model.h_mm = size
+        self.composer.on_item_geometry(self)
+        self.update()
+
+    def _proportional_size(self, pos: QPointF) -> Optional[tuple[float, float]]:
+        """The box the drag began with, scaled to follow the cursor along its
+        diagonal. One edge snaps (the nearer to its target) and the other
+        follows. The box, not the picture, gives the proportion: an image
+        stretched on purpose stays so, and Cover and Contain keep theirs.
+        ``None`` when there is no proportion to keep."""
+        before = self._press_state or {}
+        w0, h0 = before.get("w_mm", 0.0), before.get("h_mm", 0.0)
+        if w0 <= 0.0 or h0 <= 0.0:
+            return None
+        # A box already under the minimum is not made to jump up to it.
+        least = min(1.0, max(_MIN_W_MM / w0, _MIN_H_MM / h0))
+        scale = max(least, (pos.x() * w0 + pos.y() * h0) / (w0 * w0 + h0 * h0))
+        snapped = []
+        for origin, full, targets in (
+                (self.pos().x(), w0, self.composer.snap_targets_x(exclude=self)),
+                (self.pos().y(), h0, self.composer.snap_targets_y(exclude=self))):
+            edge = origin + full * scale
+            hit = snap_mm(edge, targets, _SNAP_MM)
+            hit_scale = (hit - origin) / full
+            if (hit != edge or edge in targets) and hit_scale >= least:
+                snapped.append((abs(hit - edge), hit_scale))
+        if snapped:
+            scale = min(snapped)[1]
+        return w0 * scale, h0 * scale
 
     def paint(self, painter, option, widget=None) -> None:
         paint_image_mm(painter, self.model,
@@ -6194,7 +6265,13 @@ class ComposerCanvasView(QGraphicsView):
 
     def _shift_changed(self, down: bool) -> None:
         """Shift went down or up while a segment is being drawn: redraw
-        the rubber band locked (or freed) where the cursor already is."""
+        the rubber band locked (or freed) where the cursor already is. An
+        image being resized is freed (or put back in proportion) too."""
+        scene = self.scene()
+        grabber = scene.mouseGrabberItem() if scene is not None else None
+        if isinstance(grabber, ImageItem):
+            grabber.resize_shift_changed(down)
+            return
         busy = (self._ortho_anchor() is not None or bool(self._chain_pts)
                 or self._second_pt is not None)
         if self._last_raw is not None and busy:
@@ -10429,6 +10506,7 @@ class ComposerWindow(QMainWindow):
         if set_cache is not None:
             set_cache(False)
         grabber.ungrabMouse()
+        self.show_image_resize_hint(False)
         self._drag_snapshot = None
         return True
 
@@ -10545,6 +10623,17 @@ class ComposerWindow(QMainWindow):
             self.fw_spin.setValue(item.model.w_mm)
             self.fh_spin.setValue(item.model.h_mm)
             self._updating = False
+
+    def show_image_resize_hint(self, on: bool) -> None:
+        """Say what Shift does while an image's corner is dragged, and take
+        it back — unless another message has come up since."""
+        hint = tr("Keeps the image's proportions. Shift = stretch freely.")
+        bar = self.statusBar()
+        if on:
+            # Timed, so that clearing it brings the standing text back.
+            bar.showMessage(hint, 60000)
+        elif bar.currentMessage() == hint:
+            bar.clearMessage()
 
     def on_item_moved(self, item: _SheetItem) -> None:
         """A finished move: the picture travels with the frame (paint_frame_mm
