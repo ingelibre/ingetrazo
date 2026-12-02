@@ -4268,17 +4268,34 @@ class OutlinerPanel(QWidget):
     def isolate_groups(self, keep) -> None:
         """``isolate`` for the groups given — the row's target keeps just
         its own group in view, without touching the selection."""
-        from core.history import HideCommand
+        from core.history import CompoundCommand, HideCommand
         keep = [g for g in keep if g is not None]
         if not keep:
             return
-        hide = outliner.isolate_hides(self._scene().groups, keep)
-        if hide:
-            self._window.viewport.history.execute(HideCommand(hide,
-                                                              hidden=True))
+        groups = self._scene().groups
+        before = self._isolated_now()
+        # A group the current isolation hid, or one holding it, comes back
+        # into view: the isolation moves to it instead of leaving nothing
+        # on screen (#1735). One hidden by hand stays as the user left it.
+        up = outliner.parents(groups)
+        hid = {id(g) for g in before}
+        show, seen = [], set()
+        for g in keep:
+            while g is not None and id(g) not in seen:
+                seen.add(id(g))
+                if g.hidden and id(g) in hid:
+                    show.append(g)
+                g = up.get(id(g))
+        hide = outliner.isolate_hides(groups, keep)
+        steps = ([HideCommand(show, hidden=False)] if show else []) \
+            + ([HideCommand(hide, hidden=True)] if hide else [])
+        if steps:
+            self._window.viewport.history.execute(
+                steps[0] if len(steps) == 1 else CompoundCommand(steps))
             # Remembered, to give back exactly these when leaving it (an
             # isolation inside an isolation adds to it).
-            before = self._isolated_now()
+            shown = {id(g) for g in show}
+            before = [g for g in before if id(g) not in shown]
             self._isolated = before + [g for g in hide if g not in before]
             self._kept = list(keep)
             self._window.viewport.update()
