@@ -781,3 +781,225 @@ def test_the_svg_dialog_flips_the_guides_on_its_preview(win, tmp_path):
     assert dlg.guides_turn[FLIP_H].isEnabled()
     assert not dlg.guides_turn[TURN_90].isEnabled()
     dlg.reject()
+
+
+# ---- Camera ▸ Camera Settings -----------------------------------------------
+@pytest.fixture
+def settings(win):
+    dlg = win._show_camera_settings()
+    yield dlg
+    dlg.close()
+
+
+def _pick(dlg, key):
+    dlg.guides.setCurrentIndex(dlg.guides.findData(key))
+
+
+def test_the_camera_settings_offer_every_guide(win, settings):
+    from views.composition_guides import GUIDES
+    assert [settings.guides.itemData(i)
+            for i in range(settings.guides.count())] == list(GUIDES)
+    assert settings.guides.currentData() == "none"
+    for key in GUIDES[1:]:
+        _pick(settings, key)
+        assert win.viewport.camera.composition_guide == key
+    _pick(settings, "none")
+    assert win.viewport.camera.composition_guide is None
+    # The menus' switch brings back the last one picked here.
+    win.viewport.toggle_composition_guide(True)
+    assert win.viewport.camera.composition_guide == GUIDES[-1]
+
+
+def test_the_camera_settings_turn_only_the_guides_with_a_side(win, settings):
+    from views.composition_guides import FLIP_H, FLIP_V, TURN_90
+    cam, turns = win.viewport.camera, settings.guides_turn
+
+    def enabled():
+        return {p for p, b in turns.items() if b.isEnabled()}
+    assert enabled() == set()
+    _pick(settings, "thirds")
+    assert enabled() == set()
+    _pick(settings, "golden_triangle")
+    assert enabled() == {FLIP_H, FLIP_V}
+    _pick(settings, "spiral")
+    assert enabled() == {FLIP_H, FLIP_V, TURN_90}
+    turns[FLIP_H].click()
+    turns[TURN_90].click()
+    assert cam.composition_turn == FLIP_H | TURN_90
+    assert turns[FLIP_H].isChecked() and not turns[FLIP_V].isChecked()
+    # Pressed shows at a glance, and the button keeps its size.
+    on, off = (turns[p].grab().toImage() for p in (FLIP_H, FLIP_V))
+    assert on.size() == off.size()
+    assert on.pixelColor(4, 4) != off.pixelColor(4, 4)
+    turns[FLIP_H].click()                           # again: undone
+    assert cam.composition_turn == TURN_90
+    assert not turns[FLIP_H].isChecked()
+
+
+def test_the_camera_settings_follow_the_menus(win, settings):
+    from views.composition_guides import FLIP_V
+    win.viewport.set_composition_guide("spiral")
+    win.viewport.set_composition_turn(FLIP_V)
+    settings.refresh()                              # its timer does this
+    assert settings.guides.currentData() == "spiral"
+    assert settings.guides_turn[FLIP_V].isChecked()
+    win.viewport.set_composition_guide(None)
+    settings.refresh()
+    assert settings.guides.currentData() == "none"
+    assert not any(b.isChecked() for b in settings.guides_turn.values())
+
+
+def test_a_guide_picked_for_a_scene_is_kept_in_it(win):
+    from core.camera import OrbitCamera
+    from views.composition_guides import FLIP_H
+    _scene(win, "Uno")
+    _scene(win, "Dos", "front")
+    uno, dos = win.viewport.scene.saved_views
+    win.edit_scene_camera(uno)
+    dlg = win._camera_settings
+    before = win.viewport.scene.version
+    _pick(dlg, "spiral")
+    dlg.guides_turn[FLIP_H].click()
+    assert dlg.editing_scene() is uno               # still that scene
+    assert win.viewport.scene.version > before      # something to save
+    cam = OrbitCamera()
+    uno.apply_camera(cam)
+    assert (cam.composition_guide, cam.composition_turn) == ("spiral", FLIP_H)
+    dos.apply_camera(cam)
+    assert cam.composition_guide is None
+    dlg.close()
+
+
+def test_scene_transitions_do_not_end_the_editing(win, monkeypatch):
+    """With transitions on, a shown window glided to the scene, and the
+    camera moving ended the editing: nothing was kept in the scene."""
+    _scene(win, "Uno")
+    _scene(win, "Dos", "front")
+    uno = win.viewport.scene.saved_views[0]
+    assert win.viewport.scene.animation.glide_seconds() > 0.0
+    monkeypatch.setattr(win.viewport, "isVisible", lambda: True)
+    win.edit_scene_camera(uno)
+    assert not win.scene_player.is_active()
+    dlg = win._camera_settings
+    dlg.refresh()
+    assert dlg.editing_scene() is uno
+    _pick(dlg, "spiral")
+    assert uno.lens["composition_guide"] == "spiral"
+    dlg.close()
+
+
+def test_the_frame_and_reset_lens_keep_the_guide_picked(win, settings):
+    _pick(settings, "golden")
+    settings.frame.setCurrentIndex(1)
+    assert win.viewport.camera.frame_aspect is not None
+    assert settings.guides.currentData() == "golden"
+    settings.reset.click()
+    assert win.viewport.camera.frame_aspect is None
+    assert win.viewport.camera.composition_guide == "golden"
+
+
+# ---- the colour of the lines ------------------------------------------------
+@pytest.fixture
+def colour():
+    """The guides' colour as a first run has it, and put back after."""
+    import views.composition_guides as cg
+    from core import general_settings
+
+    def forget():
+        general_settings.set_value(cg._COLOUR_KEY, cg.DEFAULT_COLOUR)
+        cg._colour = None
+    forget()
+    yield cg
+    forget()
+
+
+def _line_colour(x=100, y=20):
+    """What the thirds' first upright line is painted in."""
+    return _ink("thirds").pixelColor(x, y)
+
+
+def test_the_guides_are_cyan_until_another_colour_is_chosen(colour):
+    assert colour.guide_colour().name() == colour.DEFAULT_COLOUR == "#00c8ff"
+    c = _line_colour()
+    assert c.blue() > 180 and c.green() > 130 and c.red() < 60
+
+
+def test_the_colour_is_remembered_and_a_bad_one_is_not(colour):
+    colour.set_guide_colour("#ff7a1a")
+    c = _line_colour()
+    assert c.red() > 180 and c.blue() < 90
+    colour._colour = None                        # the next time it starts
+    assert colour.guide_colour().name() == "#ff7a1a"
+    colour.set_guide_colour("not a colour")
+    assert colour.guide_colour().name() == "#ff7a1a"
+    from core import general_settings
+    general_settings.set_value(colour._COLOUR_KEY, "rubbish")
+    colour._colour = None
+    assert colour.guide_colour().name() == colour.DEFAULT_COLOUR
+
+
+def test_the_edge_sets_the_line_off(colour):
+    from PySide6.QtGui import QColor
+    for name, code in colour.GUIDE_COLOURS:
+        edge = colour.edge_colour(QColor(code))
+        assert edge.lightness() == (255 if name == "Black" else 0), name
+
+
+def test_the_upright_and_level_lines_look_the_same(colour):
+    # 301 × 200: thirds fall between two pixels, each in its own way.
+    img = _ink("thirds", w=301, h=200)
+
+    def strongest(points):
+        return max(img.pixelColor(x, y).blue() for x, y in points)
+    up = strongest([(x, 20) for x in range(90, 110)])
+    level = strongest([(20, y) for y in range(57, 77)])
+    assert abs(up - level) <= 12
+
+
+def test_the_swatch_changes_the_colour_of_every_view(win, settings, colour,
+                                                     monkeypatch):
+    from core.saved_views import SavedView
+    settings._show_colour()
+    acts = settings.colour_actions
+    assert list(acts) == [code for _n, code in colour.GUIDE_COLOURS]
+    assert [c for c, a in acts.items() if a.isChecked()] == ["#00c8ff"]
+    painted = []
+    monkeypatch.setattr(win, "shown_viewports", lambda: [win.viewport, other])
+
+    class other:                                  # a second view
+        update = staticmethod(lambda: painted.append(True))
+    version, lens = win.viewport.scene.version, win.viewport.camera.lens_dict()
+    acts["#ff2fb3"].trigger()
+    assert colour.guide_colour().name() == "#ff2fb3"
+    assert [c for c, a in acts.items() if a.isChecked()] == ["#ff2fb3"]
+    assert painted
+    # The program's, not the document's: nothing to save.
+    assert win.viewport.scene.version == version
+    assert win.viewport.camera.lens_dict() == lens
+    saved = SavedView.capture("X", win.viewport.scene, win.viewport.camera)
+    assert "ff2fb3" not in json.dumps(saved.to_dict())
+
+
+def test_any_other_colour_can_be_picked(win, settings, colour, monkeypatch):
+    import views.color_dialog as dialog
+    from PySide6.QtGui import QColor
+    monkeypatch.setattr(dialog, "get_color", lambda *_a: QColor("#123456"))
+    settings.other_colour.trigger()
+    assert colour.guide_colour().name() == "#123456"
+    assert not any(a.isChecked() for a in settings.colour_actions.values())
+    monkeypatch.setattr(dialog, "get_color", lambda *_a: QColor())
+    settings.other_colour.trigger()                # cancelled
+    assert colour.guide_colour().name() == "#123456"
+
+
+def test_the_camera_settings_tip_is_in_every_language():
+    root = pathlib.Path(__file__).resolve().parent.parent / "i18n"
+    keys = ("Lines over the view to frame the picture by, as a camera's "
+            "viewfinder shows them. They are not exported.",
+            "Colour of the composition guides", "White", "Orange", "Yellow",
+            "Cyan", "Magenta", "Black")
+    for path in root.glob("*.json"):
+        if path.stem != "en":
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for key in keys:
+                assert data.get(key), (path.stem, key)

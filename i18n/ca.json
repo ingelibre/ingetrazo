@@ -4722,5 +4722,10 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Línies sobre la vista per enquadrar la imatge, com les que mostra el visor d'una càmera. No s'exporten.",
+ "Colour of the composition guides": "Color de les guies de composició",
+ "Orange": "Taronja",
+ "Cyan": "Cian",
+ "Magenta": "Magenta"
 }

@@ -4719,5 +4719,10 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Bistaren gaineko lerroak irudia enkoadratzeko, kameraren bisorean agertzen direnak bezalakoak. Ez dira esportatzen.",
+ "Colour of the composition guides": "Konposizio-giden kolorea",
+ "Orange": "Laranja",
+ "Cyan": "Ziana",
+ "Magenta": "Magenta"
 }

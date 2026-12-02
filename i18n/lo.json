@@ -4723,5 +4723,10 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "ເສັ້ນເທິງມຸມມອງເພື່ອຈັດກອບຮູບພາບ ຄືກັບຊ່ອງເບິ່ງຂອງກ້ອງ. ບໍ່ຖືກສົ່ງອອກ.",
+ "Colour of the composition guides": "ສີຂອງເສັ້ນນຳທາງການຈັດອົງປະກອບ",
+ "Orange": "ສີສົ້ມ",
+ "Cyan": "ສີຟ້າອົມຂຽວ",
+ "Magenta": "ສີບານເຢັນ"
 }

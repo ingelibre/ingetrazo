@@ -4719,5 +4719,10 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Linii peste vedere după care să încadrezi imaginea, ca în vizorul unui aparat foto. Nu se exportă.",
+ "Colour of the composition guides": "Culoarea ghidurilor de compoziție",
+ "Orange": "Portocaliu",
+ "Cyan": "Cyan",
+ "Magenta": "Magenta"
 }

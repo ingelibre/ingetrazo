@@ -9305,7 +9305,9 @@ class MainWindow(QMainWindow):
         the scene."""
         if view is None:
             return
-        self.tray.scenes.show_view(view)
+        # At once, with no glide: the camera still moving would read as the
+        # view moved by other means, which ends the editing of the scene.
+        self.tray.scenes.show_view(view, animate=False)
         row = getattr(self, "_scene_tabs", None)
         if row is not None:
             row.mark_view(view)

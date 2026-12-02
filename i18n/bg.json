@@ -4723,5 +4723,10 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Линии върху изгледа за кадриране на картината, както ги показва визьорът на фотоапарат. Не се експортират.",
+ "Colour of the composition guides": "Цвят на помощните линии за композиция",
+ "Orange": "Оранжево",
+ "Cyan": "Циан",
+ "Magenta": "Магента"
 }

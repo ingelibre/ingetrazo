@@ -4720,5 +4720,10 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "카메라 뷰파인더처럼 이미지를 구도에 맞추기 위한 뷰 위의 선. 내보내지 않습니다.",
+ "Colour of the composition guides": "구도 가이드 색상",
+ "Orange": "주황",
+ "Cyan": "시안",
+ "Magenta": "마젠타"
 }

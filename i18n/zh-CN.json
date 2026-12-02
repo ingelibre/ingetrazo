@@ -4720,5 +4720,10 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "视图上的线条，像相机取景器那样帮助构图。不会导出。",
+ "Colour of the composition guides": "构图参考线的颜色",
+ "Orange": "橙色",
+ "Cyan": "青色",
+ "Magenta": "品红色"
 }

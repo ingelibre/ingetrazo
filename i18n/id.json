@@ -4723,5 +4723,10 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Garis di atas tampilan untuk membingkai gambar, seperti pada jendela bidik kamera. Tidak diekspor.",
+ "Colour of the composition guides": "Warna panduan komposisi",
+ "Orange": "Oranye",
+ "Cyan": "Sian",
+ "Magenta": "Magenta"
 }

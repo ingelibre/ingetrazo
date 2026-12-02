@@ -4728,5 +4728,10 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Linie na widoku do kadrowania obrazu, jak w wizjerze aparatu. Nie są eksportowane.",
+ "Colour of the composition guides": "Kolor linii kompozycji",
+ "Orange": "Pomarańczowy",
+ "Cyan": "Cyjan",
+ "Magenta": "Magenta"
 }

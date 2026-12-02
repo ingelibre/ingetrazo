@@ -4719,5 +4719,10 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Γραμμές πάνω από την προβολή για το καδράρισμα της εικόνας, όπως τις δείχνει το σκόπευτρο μιας κάμερας. Δεν εξάγονται.",
+ "Colour of the composition guides": "Χρώμα των οδηγών σύνθεσης",
+ "Orange": "Πορτοκαλί",
+ "Cyan": "Κυανό",
+ "Magenta": "Ματζέντα"
 }

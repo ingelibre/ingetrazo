@@ -4726,5 +4726,10 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Linhas sobre a vista para enquadrar a imagem, como as do visor de uma câmera. Não são exportadas.",
+ "Colour of the composition guides": "Cor das guias de composição",
+ "Orange": "Laranja",
+ "Cyan": "Ciano",
+ "Magenta": "Magenta"
 }

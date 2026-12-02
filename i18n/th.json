@@ -4723,5 +4723,10 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "เส้นบนมุมมองเพื่อจัดกรอบภาพ เหมือนช่องมองภาพของกล้อง ไม่ถูกส่งออก",
+ "Colour of the composition guides": "สีของเส้นช่วยจัดองค์ประกอบ",
+ "Orange": "ส้ม",
+ "Cyan": "ฟ้าอมเขียว",
+ "Magenta": "บานเย็น"
 }
