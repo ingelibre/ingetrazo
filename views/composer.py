@@ -5560,6 +5560,8 @@ class ComposerCanvasView(QGraphicsView):
         pos = self._constrain(pos, mods)
         self.composer.update_cursor_label(pos.x(), pos.y())
         mode = self.composer.tool_mode
+        if self._drag_start is not None and not self._typed:
+            self._show_live_size()
         if mode in self._RUN_TOOLS and self._chain_pts:
             self._chain_axis = self._run_axis(pos, mods)
         elif mode in self._STRAIGHT_TOOLS and (mods & Qt.ShiftModifier):
@@ -6243,9 +6245,129 @@ class ComposerCanvasView(QGraphicsView):
         self._band_vp = None
         self._band_zoom = False
 
+    # ---- typed sizes ---------------------------------------------------------
+    #: What has been typed for a shape's size (the value box).
+    _typed = ""
+
+    def _typed_target(self):
+        """The kind of shape a typed size goes to: the one being drawn, or
+        the one just drawn (``last`` True). ``(None, False)`` when none."""
+        composer = self.composer
+        mode = getattr(composer, "tool_mode", "select")
+        shapes = getattr(composer, "SHAPE_TOOLS", ())
+        if self._drag_start is not None and mode in shapes:
+            return mode, False
+        finder = getattr(composer, "last_drawn_shape", None)
+        last = finder() if finder is not None else None
+        if last is not None:
+            return last[0].kind, True
+        return None, False
+
+    def _set_typed(self, text: str, kind=None) -> None:
+        self._typed = text
+        show = getattr(self.composer, "show_typed_size", None)
+        if show is None:
+            return
+        if kind is None:
+            kind, _last = self._typed_target()
+        if text:
+            show(kind, text, typing=True)
+        elif kind is not None and self._drag_start is not None \
+                and self._last_raw is not None:
+            self._show_live_size()
+        else:
+            show(None)
+
+    def _typed_key(self, event) -> bool:
+        """A key for the value box: digits, separators, units, Enter,
+        Backspace and Esc. False when it is not for it."""
+        kind, last = self._typed_target()
+        if kind is None:
+            if self._typed:
+                self._set_typed("")
+            return False
+        key, text, buf = event.key(), event.text(), self._typed
+        if key in (Qt.Key_Return, Qt.Key_Enter):
+            if not buf:
+                return False
+            self._apply_typed(kind, last, event.modifiers())
+            return True
+        if key == Qt.Key_Backspace and buf:
+            self._set_typed(buf[:-1], kind)
+            return True
+        if key == Qt.Key_Escape and buf:
+            self._set_typed("", kind)
+            return True
+        from views.viewport._support import _is_chord
+        if _is_chord(event.modifiers()) or len(text) != 1:
+            return False
+        has_digit = any(c.isdigit() for c in buf)
+        if (text.isdigit() or text in ".,;=-+*/()"
+                or (has_digit and (text.isalpha() or text in " '\""))):
+            self._set_typed(buf + text, kind)
+            return True
+        return False
+
+    def _apply_typed(self, kind, last, mods) -> None:
+        """Enter: the typed size gives the shape its far point."""
+        from views.viewport.value_input import ValueInputMixin
+        line = kind in self.composer.LINE_TOOLS
+        value = ValueInputMixin._parse_value_buffer(
+            self._typed, comma_lists=not line, unit="mm")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = (value,) if line else (value, value)
+        ok = (isinstance(value, tuple) and len(value) == (1 if line else 2)
+              and all(isinstance(v, (int, float)) and abs(v) > 1e-9
+                      for v in value))
+        if not ok:
+            self.composer.statusBar().showMessage(
+                tr("Type one value") if line else tr("Type a value"), 4000)
+            return
+        sizes = [v * 1000.0 for v in value]          # metres → paper mm
+        if last:
+            _item, start, end = self.composer.last_drawn_shape()
+            toward = QPointF(*end)
+            start = QPointF(*start)
+        else:
+            start = self._drag_start
+            toward, _ = self._snapped(self._last_raw or start)
+            toward = self._constrain(toward, mods)
+        dx, dy = toward.x() - start.x(), toward.y() - start.y()
+        if line:
+            length = math.hypot(dx, dy)
+            ux, uy = (dx / length, dy / length) if length > 1e-9 else (1.0, 0.0)
+            end = QPointF(start.x() + ux * sizes[0], start.y() + uy * sizes[0])
+        else:
+            sx = -1.0 if dx < 0 else 1.0
+            sy = -1.0 if dy < 0 else 1.0
+            end = QPointF(start.x() + sx * sizes[0], start.y() + sy * sizes[1])
+        self._set_typed("", kind)
+        if last:
+            self.composer.resize_last_drawn((end.x(), end.y()))
+        else:
+            self._finish_placement(end)
+        self._set_typed("")
+
+    def _show_live_size(self) -> None:
+        """The value box while a shape is drawn: its size so far."""
+        mode = self.composer.tool_mode
+        start = self._drag_start
+        show = getattr(self.composer, "show_typed_size", None)
+        if show is None or start is None or self._typed \
+                or mode not in getattr(self.composer, "SHAPE_TOOLS", ()):
+            return
+        pos, _ = self._snapped(self._last_raw)
+        dx, dy = pos.x() - start.x(), pos.y() - start.y()
+        if mode in self.composer.LINE_TOOLS:
+            show(mode, f"{math.hypot(dx, dy):.1f} mm")
+        else:
+            show(mode, f"{abs(dx):.1f}; {abs(dy):.1f} mm")
+
     def cancel_placement(self) -> None:
         """Drop an in-progress two-point placement (Esc / tool switch); a
         chain in progress is FINISHED, not dropped — its cotas are placed."""
+        if self._typed or getattr(self.composer, "show_typed_size", None):
+            self._set_typed("")
         if self._chain_pts or self._chain_cotas:
             self.finish_chain()
         self._drag_start = None
@@ -6316,6 +6438,9 @@ class ComposerCanvasView(QGraphicsView):
                     getattr(self.composer, slot)()
                     event.accept()
                     return
+            if self._typed_key(event):
+                event.accept()
+                return
         if (event.key() == Qt.Key_Escape
                 and getattr(self.composer, "cancel_drag", None) is not None
                 and self.composer.cancel_drag()):
@@ -6915,6 +7040,16 @@ class ComposerWindow(QMainWindow):
         self.auto_check.setChecked(self._auto_render)
         self.auto_check.toggled.connect(self._set_auto_render)
         self.statusBar().addPermanentWidget(self.auto_check)
+        # The value box (#…): a shape's size while it is drawn, or what is
+        # typed for it -- the 3D view's measurements box, on the sheet.
+        self._vcb_name = QLabel("")
+        theme_style(self._vcb_name, "color:{muted}; padding:0 4px;")
+        self._vcb_value = QLabel("")
+        self._vcb_value.setMinimumWidth(110)
+        self._vcb_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.statusBar().addPermanentWidget(self._vcb_name)
+        self.statusBar().addPermanentWidget(self._vcb_value)
+        self.show_typed_size(None)
         self._pos_label = QLabel("")
         self.statusBar().addPermanentWidget(self._pos_label)
         # QGIS-style zoom combo: fit modes + presets, editable percentage.
@@ -7287,32 +7422,99 @@ class ComposerWindow(QMainWindow):
             item = PerfilTerreno(x_mm=x, y_mm=y, w_mm=max(w, 80.0),
                                  h_mm=max(h, 40.0),
                                  path_index=self._perfil_default_path(paths))
-        elif mode in ("linea", "flecha", "terreno", "rect", "elipse",
-                      "poligono"):
-            kind = mode
-            invert = (x1 < x0) != (y1 < y0)
-            if kind in ("linea", "flecha", "terreno"):
-                # a line's box legitimately degenerates to zero in one
-                # axis — clamping tilted every snapped horizontal by 2 mm
-                item = FormaItem(kind=kind, x_mm=x, y_mm=y,
-                                 w_mm=w, h_mm=h, invert=invert)
-                if kind == "terreno":
-                    # a ground line reads as ground: a heavier pen and the
-                    # sheet's remembered look
-                    item.stroke_mm = 0.5
-                    for k, v in (getattr(self, "_last_ground_style", None)
-                                 or {}).items():
-                        setattr(item, k, v)
-            else:
-                item = FormaItem(kind=kind, x_mm=x, y_mm=y,
-                                 w_mm=max(w, 2.0), h_mm=max(h, 2.0))
+        elif mode in self.SHAPE_TOOLS:
+            item = FormaItem(kind=mode,
+                             **self._shape_box(mode, x0, y0, x1, y1))
+            if mode == "terreno":
+                # a ground line reads as ground: a heavier pen and the
+                # sheet's remembered look
+                item.stroke_mm = 0.5
+                for k, v in (getattr(self, "_last_ground_style", None)
+                             or {}).items():
+                    setattr(item, k, v)
         elif mode == "cota":
             item = self._new_cota((x0, y0), (x1, y1), sep_mm, anchors, axis)
         if item is not None:
             item.z = self._next_z()         # new items land on top (QGIS)
             self._pending_sel = item
-            self.history.execute(AddItemCommand(self.comp, item))
+            cmd = AddItemCommand(self.comp, item)
+            self.history.execute(cmd)
+            if mode in self.SHAPE_TOOLS:
+                self._last_drawn = (item, (x0, y0), (x1, y1), cmd)
         self._after_place()
+
+    #: The drawing shapes. Lines run corner to corner of their box.
+    SHAPE_TOOLS = ("linea", "flecha", "terreno", "rect", "elipse",
+                   "poligono")
+    LINE_TOOLS = ("linea", "flecha", "terreno")
+
+    @classmethod
+    def _shape_box(cls, kind, x0, y0, x1, y1) -> dict:
+        """The box of a shape drawn from (x0, y0) to (x1, y1)."""
+        x, y, w, h = min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)
+        if kind in cls.LINE_TOOLS:
+            # a line's box legitimately degenerates to zero in one
+            # axis — clamping tilted every snapped horizontal by 2 mm
+            return {"x_mm": x, "y_mm": y, "w_mm": w, "h_mm": h,
+                    "invert": (x1 < x0) != (y1 < y0)}
+        return {"x_mm": x, "y_mm": y, "w_mm": max(w, 2.0),
+                "h_mm": max(h, 2.0)}
+
+    # ---- typed sizes (the value box) ---------------------------------------
+    _VCB_IDLE_STYLE = (
+        "color:#0F141B; background:#FFFFFF; border:1px solid #9aa3ad;"
+        "border-radius:3px; padding:2px 8px;")
+    _VCB_ACTIVE_STYLE = (
+        "color:#0F141B; background:#FFF3C4; border:1px solid #E0A800;"
+        "border-radius:3px; padding:2px 8px;")
+
+    def show_typed_size(self, kind, text: str = "",
+                        typing: bool = False) -> None:
+        """The value box: hidden when ``kind`` is None, else «Length» or
+        «Dimensions» and ``text`` (what is typed, highlighted)."""
+        name, value = getattr(self, "_vcb_name", None), \
+            getattr(self, "_vcb_value", None)
+        if name is None or value is None:
+            return
+        shown = kind is not None
+        name.setVisible(shown)
+        value.setVisible(shown)
+        if not shown:
+            return
+        name.setText(tr("Length") if kind in self.LINE_TOOLS
+                     else tr("Dimensions"))
+        value.setText(text)
+        value.setStyleSheet(self._VCB_ACTIVE_STYLE if typing
+                            else self._VCB_IDLE_STYLE)
+
+    def last_drawn_shape(self):
+        """``(item, start, end)`` of the shape just drawn while a typed
+        size may still change it: nothing done since, and it is the one
+        item selected. Else None."""
+        last = getattr(self, "_last_drawn", None)
+        if last is None or self.tool_mode != "select":
+            return None
+        item, start, end, cmd = last
+        top = self.history._undo[-1] if self.history._undo else None
+        selected = [it.model for it in self.canvas.selectedItems()
+                    if isinstance(it, _SheetItem)]
+        if top is not cmd or selected != [item] or item not in self.comp.shapes:
+            return None
+        return item, start, end
+
+    def resize_last_drawn(self, end) -> None:
+        """Give the shape just drawn the new far point ``end``: its first
+        point stays. One undo step."""
+        item, start, _end, _cmd = self._last_drawn
+        after = self._shape_box(item.kind, start[0], start[1], end[0], end[1])
+        before = {k: getattr(item, k) for k in after}
+        cmd = EditItemCommand(item, after, before)
+        self._pending_sel = item
+        self.history.execute(cmd)
+        self._mark_dirty()
+        self._rebuild_canvas()
+        self._reselect([item])
+        self._last_drawn = (item, start, tuple(end), cmd)
 
     def _new_cota(self, a, b, sep_mm: float, anchors=None,
                   axis: str = "") -> CotaItem:
