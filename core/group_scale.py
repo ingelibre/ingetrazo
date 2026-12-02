@@ -66,6 +66,10 @@ def _exact_command(group, center, factor, axes):
         def undo(self, scene) -> None:
             g = self.group
             if g.xform is not None and self._saved is not None:
+                from core.section import carry_scoped_sections
+                inverse, invertible = g.xform.inverted()
+                if invertible:
+                    carry_scoped_sections(scene, g, self._saved * inverse)
                 g.xform = QMatrix4x4(self._saved)
                 scene.version += 1
                 return

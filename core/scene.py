@@ -543,13 +543,16 @@ class Scene:
         return {g.uid: g for g in iter_groups(self.groups)}
 
     # ---- Sections (section planes) -------------------------------------------
+    def active_sections(self):
+        """Every active plane on a visible layer, in document order."""
+        return [sp for sp in self.section_planes
+                if sp.active and self._layer_state(sp)[0]]
+
     def active_section(self):
-        """The section plane currently cutting the model, or ``None``."""
-        for sp in self.section_planes:
-            if sp.active:
-                # A plane on a hidden layer cuts nothing (#316).
-                return sp if self._layer_state(sp)[0] else None
-        return None
+        """First visible cut, for tools that operate on a single plane."""
+        active = self.active_sections()
+        return next((sp for sp in active if sp.owner_uid is None),
+                    active[0] if active else None)
 
     def active_section_box(self):
         """The section box cutting the model now, or ``None``."""
@@ -567,7 +570,8 @@ class Scene:
         """Make ``plane`` the ONE active cut (None deactivates all) —
         one active cut per context."""
         for sp in self.section_planes:
-            sp.active = sp is plane
+            if plane is None or sp.owner_uid == plane.owner_uid:
+                sp.active = sp is plane
 
     # ---- Group-edit context (Groups v2) --------------------------------------
     def _ancestor_chain(self, group) -> list:
