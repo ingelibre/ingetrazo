@@ -4720,5 +4720,10 @@
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
  "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
- "Keeps the image's proportions. Shift = stretch freely.": "Задржава пропорције слике. Shift = слободно развлачење."
+ "Keeps the image's proportions. Shift = stretch freely.": "Задржава пропорције слике. Shift = слободно развлачење.",
+ "Change…": "Промени…",
+ "Change image…": "Промени слику…",
+ "Change image: {name}": "Промени слику: {name}",
+ "{file} is not an image": "{file} није слика",
+ "Use another image for this material — same name, on every face that wears it": "Користи другу слику за овај материјал — исто име, на свим странама које га носе"
 }

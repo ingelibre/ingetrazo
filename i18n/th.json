@@ -4724,5 +4724,10 @@
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
  "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Keeps the image's proportions. Shift = stretch freely.": "รักษาสัดส่วนของรูปภาพ Shift = ยืดอย่างอิสระ"
+ "Keeps the image's proportions. Shift = stretch freely.": "รักษาสัดส่วนของรูปภาพ Shift = ยืดอย่างอิสระ",
+ "Change…": "เปลี่ยน…",
+ "Change image…": "เปลี่ยนรูปภาพ…",
+ "Change image: {name}": "เปลี่ยนรูปภาพ: {name}",
+ "{file} is not an image": "{file} ไม่ใช่รูปภาพ",
+ "Use another image for this material — same name, on every face that wears it": "ใช้รูปภาพอื่นสำหรับวัสดุนี้ — ชื่อเดิม บนทุกหน้าที่ใช้วัสดุนี้"
 }

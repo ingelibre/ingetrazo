@@ -4721,5 +4721,10 @@
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
  "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
- "Keeps the image's proportions. Shift = stretch freely.": "Пропорции изображения сохраняются. Shift = растянуть свободно."
+ "Keeps the image's proportions. Shift = stretch freely.": "Пропорции изображения сохраняются. Shift = растянуть свободно.",
+ "Change…": "Сменить…",
+ "Change image…": "Заменить изображение…",
+ "Change image: {name}": "Заменить изображение: {name}",
+ "{file} is not an image": "{file} не является изображением",
+ "Use another image for this material — same name, on every face that wears it": "Использовать другое изображение для этого материала — то же имя, на всех гранях, где он есть"
 }

@@ -4729,5 +4729,10 @@
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
  "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
- "Keeps the image's proportions. Shift = stretch freely.": "Zachowuje proporcje obrazu. Shift = rozciągnij swobodnie."
+ "Keeps the image's proportions. Shift = stretch freely.": "Zachowuje proporcje obrazu. Shift = rozciągnij swobodnie.",
+ "Change…": "Zmień…",
+ "Change image…": "Zmień obraz…",
+ "Change image: {name}": "Zmień obraz: {name}",
+ "{file} is not an image": "{file} nie jest obrazem",
+ "Use another image for this material — same name, on every face that wears it": "Użyj innego obrazu dla tego materiału — ta sama nazwa, na wszystkich ścianach, które go noszą"
 }

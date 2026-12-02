@@ -4720,5 +4720,10 @@
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
  "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
- "Keeps the image's proportions. Shift = stretch freely.": "Păstrează proporțiile imaginii. Shift = întinde liber."
+ "Keeps the image's proportions. Shift = stretch freely.": "Păstrează proporțiile imaginii. Shift = întinde liber.",
+ "Change…": "Schimbă…",
+ "Change image…": "Schimbă imaginea…",
+ "Change image: {name}": "Schimbă imaginea: {name}",
+ "{file} is not an image": "{file} nu este o imagine",
+ "Use another image for this material — same name, on every face that wears it": "Folosește altă imagine pentru acest material — același nume, pe toate fețele care îl poartă"
 }

@@ -4724,5 +4724,10 @@
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
  "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
- "Keeps the image's proportions. Shift = stretch freely.": "保持影像比例。Shift = 自由拉伸。"
+ "Keeps the image's proportions. Shift = stretch freely.": "保持影像比例。Shift = 自由拉伸。",
+ "Change…": "變更…",
+ "Change image…": "變更影像…",
+ "Change image: {name}": "變更影像：{name}",
+ "{file} is not an image": "{file} 不是影像",
+ "Use another image for this material — same name, on every face that wears it": "為此材質使用另一張影像 — 名稱不變，套用到所有使用它的面"
 }

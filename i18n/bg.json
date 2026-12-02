@@ -4724,5 +4724,10 @@
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
  "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
- "Keeps the image's proportions. Shift = stretch freely.": "Запазва пропорциите на изображението. Shift = свободно разтягане."
+ "Keeps the image's proportions. Shift = stretch freely.": "Запазва пропорциите на изображението. Shift = свободно разтягане.",
+ "Change…": "Промяна…",
+ "Change image…": "Смяна на изображението…",
+ "Change image: {name}": "Смяна на изображението: {name}",
+ "{file} is not an image": "{file} не е изображение",
+ "Use another image for this material — same name, on every face that wears it": "Използване на друго изображение за този материал — същото име, на всички страни, които го носят"
 }

@@ -4724,5 +4724,10 @@
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
  "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "Keeps the image's proportions. Shift = stretch freely.": "ຮັກສາສັດສ່ວນຂອງຮູບ. Shift = ດຶງຍືດຢ່າງອິດສະຫຼະ."
+ "Keeps the image's proportions. Shift = stretch freely.": "ຮັກສາສັດສ່ວນຂອງຮູບ. Shift = ດຶງຍືດຢ່າງອິດສະຫຼະ.",
+ "Change…": "ປ່ຽນ…",
+ "Change image…": "ປ່ຽນຮູບພາບ…",
+ "Change image: {name}": "ປ່ຽນຮູບພາບ: {name}",
+ "{file} is not an image": "{file} ບໍ່ແມ່ນຮູບພາບ",
+ "Use another image for this material — same name, on every face that wears it": "ໃຊ້ຮູບພາບອື່ນສຳລັບວັດສະດຸນີ້ — ຊື່ເດີມ, ຢູ່ທຸກໜ້າທີ່ໃຊ້ມັນ"
 }
