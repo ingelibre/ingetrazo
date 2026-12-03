@@ -11497,7 +11497,7 @@ class ComposerWindow(QMainWindow):
         """Zoom Extents: centre the whole model in the frame at the
         largest common scale that still fits it."""
         import numpy as np
-        from core.hlr import _to_cam, camera_basis
+        from core.hlr import _to_cam, drawing_basis
         frame = item.model
         scene = self._scene()
         lo, hi = scene.bounds()
@@ -11512,7 +11512,7 @@ class ComposerWindow(QMainWindow):
 
         def run():
             cam = self._window.viewport.camera
-            eye, right, up, fwd = camera_basis(cam)
+            eye, right, up, fwd = drawing_basis(cam)
             return _to_cam(corners, eye, right, up, fwd)
         c = self._with_frame_camera(frame, run)
         ext_w = float(c[:, 0].max() - c[:, 0].min())
@@ -11720,12 +11720,12 @@ class ComposerWindow(QMainWindow):
         import math
         import numpy as np
         from core.composition import frame_page_projector
-        from core.hlr import _to_cam, camera_basis
+        from core.hlr import _to_cam, drawing_basis
 
         def run():
             vp = self._window.viewport
             scene = vp.scene
-            eye, right, up, fwd = camera_basis(vp.camera)
+            eye, right, up, fwd = drawing_basis(vp.camera)
             # One projector for every overlay: the scale for a parallel
             # frame, the depth divide for a perspective one.
             to_page = frame_page_projector(frame, vp.camera)
@@ -14410,7 +14410,7 @@ class ComposerWindow(QMainWindow):
             self.circle_cache[id(frame)] = []
             return []
         from core.composition import frame_page_projector
-        from core.hlr import _to_cam, camera_basis
+        from core.hlr import _to_cam, camera_basis, drawing_basis
         circles = self._scene_circles()
 
         def run():
@@ -14425,9 +14425,10 @@ class ComposerWindow(QMainWindow):
                 c3 = np.array([c.x(), c.y(), c.z()], dtype=np.float64)
                 # the centre and a point one radius away ALONG THE VIEW's
                 # right, which lies in the face's plane: their distance on
-                # paper is the radius at the frame's scale
+                # paper is the radius at the frame's scale (placed as the
+                # frame draws them: an oblique view slides both alike)
                 pts = _to_cam(np.stack([c3, c3 + right * r]),
-                              eye, right, up, fwd)
+                              *drawing_basis(vp.camera))
                 px, py = local(pts[0][0], pts[0][1], pts[0][2])
                 qx, qy = local(pts[1][0], pts[1][1], pts[1][2])
                 out.append((frame.x_mm + float(px), frame.y_mm + float(py),
@@ -14507,7 +14508,7 @@ class ComposerWindow(QMainWindow):
             return cached[1]
 
         from core.composition import frame_page_projector
-        from core.hlr import KIND_HIDDEN, _to_cam, camera_basis, hlr_drawing
+        from core.hlr import KIND_HIDDEN, _to_cam, drawing_basis, hlr_drawing
 
         live_sig = self._visibility_sig()       # taken OUTSIDE the frame
 
@@ -14580,7 +14581,7 @@ class ComposerWindow(QMainWindow):
                                 np.asarray(soft, dtype=np.float64)])
             if not len(E):
                 return np.empty((0, 2)), np.empty((0, 3))
-            eye, right, up, fwd = camera_basis(vp.camera)
+            eye, right, up, fwd = drawing_basis(vp.camera)
             a3 = _to_cam(E[:, 0, :], eye, right, up, fwd)
             b3 = _to_cam(E[:, 1, :], eye, right, up, fwd)
             to_page = page_mapper()
@@ -14627,7 +14628,7 @@ class ComposerWindow(QMainWindow):
             return cached[1]
 
         from core.composition import frame_page_projector
-        from core.hlr import _to_cam, camera_basis, hlr_view
+        from core.hlr import _to_cam, drawing_basis, hlr_view
 
         live_sig = self._visibility_sig()       # taken OUTSIDE the frame
         empty = (np.empty((0, 4)), np.empty((0, 2, 3)), None)
@@ -14655,7 +14656,7 @@ class ComposerWindow(QMainWindow):
                                         np.asarray(soft, dtype=np.float64)])
                 if not len(world):
                     return empty
-                eye, right, up, fwd = camera_basis(vp.camera)
+                eye, right, up, fwd = drawing_basis(vp.camera)
                 a = _to_cam(world[:, 0, :], eye, right, up, fwd)
                 b = _to_cam(world[:, 1, :], eye, right, up, fwd)
                 depth = None
@@ -14679,11 +14680,11 @@ class ComposerWindow(QMainWindow):
         *frame*'s camera — the inverse trip of a snap hit."""
         import numpy as np
         from core.composition import frame_page_projector
-        from core.hlr import _to_cam, camera_basis
+        from core.hlr import _to_cam, drawing_basis
 
         def run():
             vp = self._window.viewport
-            eye, right, up, fwd = camera_basis(vp.camera)
+            eye, right, up, fwd = drawing_basis(vp.camera)
             cam = _to_cam(np.asarray(world_pts, dtype=np.float64),
                           eye, right, up, fwd)
             to_page = frame_page_projector(frame, vp.camera)

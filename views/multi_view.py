@@ -54,6 +54,7 @@ VIEWS = (
 PROJECTIONS = (
     ("parallel", "Parallel Projection"), ("perspective", "Perspective"),
     ("two_point", "Two-Point Perspective"),
+    ("oblique", "Oblique Projection"),
 )
 
 #: The view each cell starts in, by cell (row-major).
