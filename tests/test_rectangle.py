@@ -10,6 +10,7 @@ Headless: ``QVector3D`` values + a stub viewport.
 """
 from __future__ import annotations
 
+import pytest
 from PySide6.QtGui import QVector3D
 
 from core.history import History
@@ -241,6 +242,84 @@ def test_from_the_centre_shows_no_square_cue_when_it_is_not_square():
     text, _ = t.value_label()
     assert text == "4.00 × 3.00 m"
     assert "Cuadrado" not in text
+
+
+@pytest.mark.parametrize("kind", [
+    "endpoint", "midpoint", "intersection", "on_edge", "origin", "center",
+])
+@pytest.mark.parametrize("from_center", [False, True])
+def test_point_snap_takes_priority_over_square_suggestion(kind, from_center):
+    from PySide6.QtCore import QPointF, Qt
+    from core.snap import SnapResult
+    from tools.base import ToolContext
+
+    vp = _Stub()
+    t = RectangleTool()
+    t.on_activate(vp)
+    t.start_point = V(0, 0)
+    t._from_center = from_center
+    point = V(0.6, 0.61)
+    snap = SnapResult(point, kind, context="group")
+    ctx = ToolContext(viewport=vp, world=point, screen=QPointF(),
+                      modifiers=Qt.NoModifier, snap=snap)
+    t.snap_kind = kind  # The viewport supplies the snap kind before each event.
+    t.on_hover(ctx)
+    assert len(t.rubber_band_lines()) == 4
+    assert "Cuadrado" not in t.value_label()[0]
+    t.on_click(ctx)
+    x0, y0 = (-0.6, -0.61) if from_center else (0, 0)
+    assert _corner_keys(vp.scene.faces[0]) == {
+        (x0, y0, 0), (0.6, y0, 0), (0.6, 0.61, 0), (x0, 0.61, 0)}
+
+
+@pytest.mark.parametrize("lock", ["shift", "arrow"])
+@pytest.mark.parametrize("from_center", [False, True])
+def test_square_lock_takes_priority_over_point_snap(lock, from_center):
+    from PySide6.QtCore import QPointF, Qt
+    from core.snap import SnapResult
+    from tools.base import ToolContext
+
+    vp = _Stub()
+    t = RectangleTool()
+    t.on_activate(vp)
+    t.start_point = V(0, 0)
+    t._from_center = from_center
+    modifiers = Qt.ShiftModifier if lock == "shift" else Qt.NoModifier
+
+    def hover(point, kind):
+        snap = SnapResult(point, kind)
+        ctx = ToolContext(viewport=vp, world=point, screen=QPointF(),
+                          modifiers=modifiers, snap=snap)
+        t.snap_kind = kind
+        t.on_hover(ctx)
+        return ctx
+
+    hover(V(0.6, 0.61), "on_face")
+    if lock == "arrow":
+        assert t.on_key(vp, Qt.Key_Down, Qt.NoModifier)
+    assert t._square_locked()
+    ctx = hover(V(0.4, 0.61), "endpoint")
+    assert len(t.rubber_band_lines()) == 5
+    assert "Cuadrado" in t.value_label()[0]
+    t.on_click(ctx)
+    x0 = -0.61 if from_center else 0
+    assert _corner_keys(vp.scene.faces[0]) == {
+        (x0, x0, 0), (0.61, x0, 0), (0.61, 0.61, 0), (x0, 0.61, 0)}
+
+
+def test_square_magnet_remains_active_on_a_face_and_exact_point_snap():
+    t = RectangleTool()
+    t.start_point = V(0, 0)
+    t.hover_point = V(0.6, 0.61)
+    t.snap_kind = "on_face"
+    _, far = t._span(t.hover_point)
+    assert abs(far.x() - 0.61) < 1e-6
+    assert len(t.rubber_band_lines()) == 5
+
+    t.snap_kind = "endpoint"
+    t.hover_point = V(0.61, 0.61)
+    assert len(t.rubber_band_lines()) == 5
+    assert "Cuadrado" in t.value_label()[0]
 
 
 def test_committing_a_square_from_the_centre_builds_real_square_corners():
