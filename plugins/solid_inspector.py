@@ -874,15 +874,15 @@ class SolidInspectorPanel(QWidget):
         fix.addWidget(self._repair_all_btn, 1)
         layout.addLayout(fix)
 
-        # IngeTrazo's blue marks the buttons that change the model.
+        # The icon's shaded blue marks the buttons that change the model.
         # (A template: theme_style fills {muted} again on every theme change.)
         theme_style(self,
             "QPushButton {{ padding: 5px 10px; }}"
-            "QPushButton#primary {{ background: rgb(42, 93, 143);"
-            " color: white; border: 1px solid rgb(42, 93, 143);"
+            "QPushButton#primary {{ background: rgb(29, 111, 230);"
+            " color: white; border: 1px solid rgb(29, 111, 230);"
             " border-radius: 4px; padding: 5px 10px; font-weight: bold; }}"
-            "QPushButton#primary:hover {{ background: rgb(55, 112, 168); }}"
-            "QPushButton#primary:pressed {{ background: rgb(33, 74, 114); }}"
+            "QPushButton#primary:hover {{ background: rgb(59, 147, 245); }}"
+            "QPushButton#primary:pressed {{ background: rgb(10, 63, 173); }}"
             "QPushButton#primary:disabled {{ background: palette(midlight);"
             " border: 1px solid palette(mid); color: {muted}; }}")
         self._show_label()

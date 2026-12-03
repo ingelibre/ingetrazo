@@ -45,20 +45,25 @@ STUDIO = "studio"
 THEMES = (SYSTEM, LIGHT, DARK, SLATE, SOLARIZED, CAMPBELL, SAND, STUDIO)
 _KEY = "theme"          # a General setting: core.general_settings (#266)
 
-# The one accent both themes share — selection and the IngeTrazo blue.
-_HIGHLIGHT = QColor(42, 93, 143)
+# The one accent both themes share — selection in lists and menus.
+# The application icon's shaded face, #1d6fe6.
+_HIGHLIGHT = QColor(29, 111, 230)
 
 # ---- accent colour of the icons and toolbars --------------------------------
-# Preferences ▸ General ▸ Accent colour (#393, Peter Mican by e-mail; Marco
-# 12-10: «the orange suits Ubuntu, maybe not other systems»). It paints the
-# icons' dots and handles, the hover of the toolbar buttons and the
-# docking hints. The 3D view's selection stays orange: it is how a user
-# recognises what is selected. Orange stays the default, so nobody sees a
-# change until they choose one.
-ORANGE, SYSTEM_ACCENT = "orange", "system"
+# Preferences ▸ General ▸ Accent colour (#393). It paints the icons' dots
+# and handles, the hover of the toolbar buttons and the docking hints.
+# The default is the lime of the application icon's top face
+# (resources/icons/ingetrazo.svg). The 3D view's selection stays orange:
+# it is how a user recognises what is selected.
+LIME, ORANGE, SYSTEM_ACCENT = "lime", "orange", "system"
+# Taken from the application icon: lime top, lit blue side, shaded blue side.
+_ICON_LIME = (123, 201, 46)        # #7bc92e
+_ICON_BLUE = (59, 147, 245)        # #3b93f5
+_ICON_BLUE_DEEP = (29, 111, 230)   # #1d6fe6
 ACCENTS = (
+    (LIME, "IngeTrazo lime", _ICON_LIME),
+    ("blue", "Blue", _ICON_BLUE),
     (ORANGE, "IngeTrazo orange", (243, 115, 41)),
-    ("blue", "Blue", (53, 132, 228)),
     ("green", "Green", (46, 160, 67)),
     ("red", "Red", (224, 27, 36)),
     ("purple", "Purple", (145, 65, 172)),
@@ -76,15 +81,15 @@ _system_accent: QColor | None = None
 
 def saved_accent() -> str:
     from core import general_settings
-    name = str(general_settings.value(_ACCENT_KEY, ORANGE) or ORANGE)
-    return name if any(name == key for key, _l, _c in ACCENTS) else ORANGE
+    name = str(general_settings.value(_ACCENT_KEY, LIME) or LIME)
+    return name if any(name == key for key, _l, _c in ACCENTS) else LIME
 
 
 def save_accent(name: str) -> None:
     from core import general_settings
     general_settings.set_value(
         _ACCENT_KEY,
-        name if any(name == key for key, _l, _c in ACCENTS) else ORANGE)
+        name if any(name == key for key, _l, _c in ACCENTS) else LIME)
 
 
 def accent_color(name: str | None = None) -> QColor:
@@ -151,7 +156,7 @@ def dark_palette() -> QPalette:
     p.setColor(QPalette.ToolTipText, QColor(0xf0, 0xf3, 0xf7))
     p.setColor(QPalette.Highlight, _HIGHLIGHT)
     p.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-    p.setColor(QPalette.Link, QColor(96, 166, 226))
+    p.setColor(QPalette.Link, QColor(*_ICON_BLUE))
     # The shades Fusion draws bevels and frames with — pinned so the look
     # does not move with the platform theme.
     p.setColor(QPalette.Light, QColor(0x34, 0x3a, 0x44))
@@ -189,7 +194,7 @@ def light_palette() -> QPalette:
     p.setColor(QPalette.ToolTipText, text)
     p.setColor(QPalette.Highlight, _HIGHLIGHT)
     p.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-    p.setColor(QPalette.Link, QColor(26, 110, 190))
+    p.setColor(QPalette.Link, QColor(*_ICON_BLUE_DEEP))
     p.setColor(QPalette.Light, QColor(0xf8, 0xf8, 0xf9))
     p.setColor(QPalette.Midlight, QColor(0xda, 0xdc, 0xe0))
     p.setColor(QPalette.Mid, QColor(0xcc, 0xcf, 0xd4))
@@ -312,7 +317,7 @@ def sheet_palette(mode: str) -> QPalette:
     p.setColor(QPalette.ToolTipText, c["bright"])
     p.setColor(QPalette.Highlight, QColor(extra.get("highlight", _HIGHLIGHT)))
     p.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-    p.setColor(QPalette.Link, QColor(extra.get("link", "#60a6e2")))
+    p.setColor(QPalette.Link, QColor(extra.get("link", "#3b93f5")))
     p.setColor(QPalette.Light, c["border"])
     p.setColor(QPalette.Midlight, c["border"])
     p.setColor(QPalette.Mid, c["raised"])
@@ -441,8 +446,9 @@ ICON_INK_CHOICES = (
     ("light_grey", "Light grey", (184, 188, 194)),
     ("dark_grey", "Dark grey", (85, 89, 95)),
     ("black", "Black", (24, 26, 30)),
+    ("lime", "IngeTrazo lime", _ICON_LIME),
     ("orange", "IngeTrazo orange", (243, 115, 41)),
-    ("blue", "Blue", (53, 132, 228)),
+    ("blue", "Blue", _ICON_BLUE),
     ("green", "Green", (46, 160, 67)),
     ("red", "Red", (224, 27, 36)),
     ("purple", "Purple", (145, 65, 172)),

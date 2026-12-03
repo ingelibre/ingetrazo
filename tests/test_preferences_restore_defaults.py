@@ -139,7 +139,7 @@ def test_restore_puts_every_control_back_to_its_default(settings_file):
     assert dlg._ext_menus.currentData() == "auto"
     assert dlg._rest.currentData() == "fade"
     assert dlg._theme.currentData() == "dark"
-    assert dlg._accent.currentData() == "orange"
+    assert dlg._accent.currentData() == "lime"
     assert dlg._obj_unit.currentData() == "m"
     assert dlg._dxf_unit.currentData() == "mm"
     assert dlg._coord.currentData() == "geo"

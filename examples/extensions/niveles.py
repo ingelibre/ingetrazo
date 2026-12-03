@@ -34,7 +34,7 @@ from core.i18n import current_language
 
 #: Guides and snapping only when the view looks sideways: |pitch| below this.
 MAX_PITCH_DEG = 15.0
-COLOR = (0.95, 0.45, 0.16)                    # IngeTrazo's accent
+COLOR = (123 / 255, 201 / 255, 46 / 255)       # the icon's top face
 
 # An extension brings its own words — the core catalogues stay the core's.
 _TEXTS = {

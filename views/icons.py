@@ -174,8 +174,8 @@ def _canvas(res: int = 1):
 
 
 def _accent() -> QColor:
-    """Endpoint dots / handles: IngeTrazo orange unless Preferences ▸
-    General ▸ Accent colour says otherwise (views.theme)."""
+    """Endpoint dots / handles: the accent in Preferences ▸ General
+    (views.theme). The default is the icon's lime."""
     from views.theme import accent_color
     return accent_color()
 

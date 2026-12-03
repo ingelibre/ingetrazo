@@ -1069,13 +1069,13 @@ class PreferencesDialog(QDialog):
         from core.platform_choice import AUTO
         from tools.walkthrough import DEFAULT_LOOK_SENSITIVITY
         from views.icons import default_toolbar_icon_px
-        from views.theme import DARK, ORANGE
+        from views.theme import DARK, LIME
 
         def pick(combo, data):
             combo.setCurrentIndex(max(0, combo.findData(data)))
 
         pick(self._theme, DARK)
-        pick(self._accent, ORANGE)
+        pick(self._accent, LIME)
         from views.theme import AUTO_ICON_INK
         pick(self._icon_ink, AUTO_ICON_INK)
         pick(self._rest, "fade")

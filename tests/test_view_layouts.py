@@ -1255,7 +1255,8 @@ def test_every_view_shows_its_label_the_same_way(win):
 @pytest.mark.parametrize("rgb, black", [
     ((245, 245, 245), True), ((184, 188, 194), True),     # White, Light grey
     ((255, 255, 255), True), ((220, 220, 220), True),
-    ((243, 115, 41), False), ((53, 132, 228), False),     # orange, blue
+    ((123, 201, 46), True),                                # IngeTrazo lime
+    ((243, 115, 41), False), ((59, 147, 245), False),     # orange, icon blue
     ((46, 160, 67), False), ((224, 27, 36), False),
     ((145, 65, 172), False), ((229, 165, 10), False),
     ((42, 93, 143), False), ((0, 0, 0), False),
@@ -1268,7 +1269,8 @@ def test_text_on_a_light_background_is_black(rgb, black):
 
 
 @pytest.mark.parametrize("accent, text", [
-    ("white", "#000000"), ("light_grey", "#000000"), ("orange", "#ffffff")])
+    ("white", "#000000"), ("light_grey", "#000000"),
+    ("lime", "#000000"), ("orange", "#ffffff")])
 def test_the_active_label_writes_black_on_a_light_accent(win, monkeypatch,
                                                          accent, text):
     from views import theme

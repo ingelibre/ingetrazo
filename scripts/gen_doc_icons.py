@@ -39,15 +39,17 @@ MIME_DIR = ICONS / "mimetypes"
 SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]     # what we pack into the .ico
 
-# fmt key → (freedesktop mime icon name, label on the sheet, accent colour)
+# fmt key → (freedesktop mime icon name, label, bar colour, label colour).
+# The three bars are the application icon's own colours: shaded blue, lime,
+# deep blue. Lime needs dark ink; white on #7bc92e does not read.
 FORMATS = {
-    "igz": ("application-x-ingetrazo",         "IGZ", "#2f7fe6"),
-    "dae": ("model-vnd.collada+xml",           "DAE", "#1f9e6e"),
-    "skp": ("application-vnd.sketchup.skp",     "SKP", "#e0872a"),
+    "igz": ("application-x-ingetrazo",         "IGZ", "#1d6fe6", "#ffffff"),
+    "dae": ("model-vnd.collada+xml",           "DAE", "#7bc92e", "#1a2208"),
+    "skp": ("application-vnd.sketchup.skp",     "SKP", "#0a3fad", "#ffffff"),
 }
 
 
-def _sheet_svg(label: str, accent: str) -> str:
+def _sheet_svg(label: str, accent: str, ink: str = "#ffffff") -> str:
     """The document sheet (everything except the raster cube badge)."""
     return f"""<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
@@ -71,7 +73,7 @@ def _sheet_svg(label: str, accent: str) -> str:
   <rect x="76" y="86" width="108" height="34" rx="7" fill="{accent}"/>
   <text x="130" y="111" text-anchor="middle"
         font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold"
-        font-size="24" letter-spacing="2" fill="#ffffff">{label}</text>
+        font-size="24" letter-spacing="2" fill="{ink}">{label}</text>
 
   <!-- Faint table rows (the modelling/data motif) -->
   <g fill="#d9dbdf">
@@ -110,9 +112,9 @@ def build() -> None:
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        for fmt, (mime, label, accent) in FORMATS.items():
+        for fmt, (mime, label, accent, ink) in FORMATS.items():
             svg = tmp / f"{fmt}.svg"
-            svg.write_text(_sheet_svg(label, accent), encoding="utf-8")
+            svg.write_text(_sheet_svg(label, accent, ink), encoding="utf-8")
 
             # 1) Render the sheet at 512, then composite the cube badge into the
             #    lower-right corner (badge ≈ 40% of the canvas).

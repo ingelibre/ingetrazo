@@ -166,11 +166,11 @@ def test_a_sheet_set_by_someone_else_is_left_alone(app):
 def test_the_sheet_follows_the_accent(app):
     theme.save_accent("blue")
     theme.apply_theme(app, theme.SLATE)
-    assert "53, 132, 228" in app.styleSheet()
+    assert "59, 147, 245" in app.styleSheet()
     theme.save_accent("green")
     theme.apply_accent(app)
     assert "46, 160, 67" in app.styleSheet()
-    assert "53, 132, 228" not in app.styleSheet()
+    assert "59, 147, 245" not in app.styleSheet()
 
 
 def test_the_sheet_template_is_fully_filled():
@@ -234,7 +234,7 @@ def test_the_active_tool_is_not_painted_in_the_accent():
     theme.save_accent("blue")
     sheet = theme.slate_sheet()
     body = _rule(sheet, "QToolBar QToolButton:checked")
-    assert "53, 132, 228" not in body
+    assert "59, 147, 245" not in body
     assert "border-color: " + theme.SLATE_COLOURS["active"] in body
     assert "background: transparent" in body
 
