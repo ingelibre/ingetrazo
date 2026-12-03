@@ -3314,6 +3314,11 @@
  "A layer made after the scenes were saved does not turn up in them.": "保存场景后新建的图层不会出现在这些场景中。",
  "Export layer template…": "导出图层模板…",
  "Import layer template…": "导入图层模板…",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "视图上的线条，像相机取景器那样帮助构图。不会导出。",
+ "Colour of the composition guides": "构图参考线的颜色",
+ "Orange": "橙色",
+ "Cyan": "青色",
+ "Magenta": "品红色",
  "Layer template saved": "图层模板已保存",
  "{added} layers added, {updated} updated": "已添加 {added} 个图层，已更新 {updated} 个",
  "{n} scenes updated": "已更新 {n} 个场景",
@@ -4720,10 +4725,5 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "视图上的线条，像相机取景器那样帮助构图。不会导出。",
- "Colour of the composition guides": "构图参考线的颜色",
- "Orange": "橙色",
- "Cyan": "青色",
- "Magenta": "品红色"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
 }

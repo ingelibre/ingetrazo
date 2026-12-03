@@ -3314,6 +3314,11 @@
  "{n} projects have unsaved changes:\n\n{names}\n\nSave them before quitting?": "Има незачувани промени во {n} проекти:\n\n{names}\n\nДа се зачуваат пред излегување?",
  "Save All": "Зачувај сè",
  "Start a new, empty project in a tab of its own.": "Започнете нов, празен проект во сопствено јазиче.",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Линии над погледот за кадрирање на сликата, како што ги покажува визирот на камерата. Не се извезуваат.",
+ "Colour of the composition guides": "Боја на композициските водилки",
+ "Orange": "Портокалова",
+ "Cyan": "Цијан",
+ "Magenta": "Магента",
  "Open an IngeTrazo document (.igz) in a tab of its own.": "Отворете документ на IngeTrazo (.igz) во сопствено јазиче.",
  "Close Project": "Затвори проект",
  "Close the project in front, offering to save it; the others stay open.": "Затворете го проектот што е напред, со понуда да се зачува; другите остануваат отворени.",
@@ -4719,10 +4724,5 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Линии над погледот за кадрирање на сликата, како што ги покажува визирот на камерата. Не се извезуваат.",
- "Colour of the composition guides": "Боја на композициските водилки",
- "Orange": "Портокалова",
- "Cyan": "Цијан",
- "Magenta": "Магента"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
 }

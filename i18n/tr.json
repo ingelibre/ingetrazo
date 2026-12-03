@@ -3314,6 +3314,11 @@
  "{n} projects have unsaved changes:\n\n{names}\n\nSave them before quitting?": "{n} projede kaydedilmemiş değişiklikler var:\n\n{names}\n\nÇıkmadan önce kaydedilsin mi?",
  "Save All": "Tümünü Kaydet",
  "Start a new, empty project in a tab of its own.": "Kendi sekmesinde yeni, boş bir proje başlat.",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Fotoğraf makinesi vizöründeki gibi görüntüyü kadrajlamak için görünüm üzerine yerleştirilen çizgiler. Dışa aktarılmazlar.",
+ "Colour of the composition guides": "Kompozisyon kılavuzlarının rengi",
+ "Orange": "Turuncu",
+ "Cyan": "Camgöbeği",
+ "Magenta": "Macenta",
  "Open an IngeTrazo document (.igz) in a tab of its own.": "Bir IngeTrazo belgesini (.igz) kendi sekmesinde aç.",
  "Close Project": "Projeyi kapat",
  "Close the project in front, offering to save it; the others stay open.": "Öndeki projeyi kapatır; kaydetmeyi önerir. Diğer projeler açık kalır.",
@@ -4719,10 +4724,5 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Fotoğraf makinesi vizöründeki gibi görüntüyü kadrajlamak için görünüm üzerine yerleştirilen çizgiler. Dışa aktarılmazlar.",
- "Colour of the composition guides": "Kompozisyon kılavuzlarının rengi",
- "Orange": "Turuncu",
- "Cyan": "Camgöbeği",
- "Magenta": "Macenta"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
 }

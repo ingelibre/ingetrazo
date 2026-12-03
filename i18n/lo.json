@@ -3316,6 +3316,11 @@
  "Automatic colour": "ສີອັດຕະໂນມັດ",
  "Back to the layers' visibility, lock and active layer before the last change.": "ກັບຄືນການສະແດງຜົນ, ການລັອກ ແລະ ຊັ້ນວຽກທີ່ກຳລັງໃຊ້ງານ ກ່ອນການປ່ຽນແປງຄັ້ງຫຼ້າສຸດ.",
  "Border (two dashes, dot)": "ເສັ້ນຂອບເຂດ (ສອງຂີດ, ຈຸດ)",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "ເສັ້ນເທິງມຸມມອງເພື່ອຈັດກອບຮູບພາບ ຄືກັບຊ່ອງເບິ່ງຂອງກ້ອງ. ບໍ່ຖືກສົ່ງອອກ.",
+ "Colour of the composition guides": "ສີຂອງເສັ້ນນຳທາງການຈັດອົງປະກອບ",
+ "Orange": "ສີສົ້ມ",
+ "Cyan": "ສີຟ້າອົມຂຽວ",
+ "Magenta": "ສີບານເຢັນ",
  "Centre line (long dash, dot)": "ເສັ້ນແກນ (ຂີດຍາວ, ຈຸດ)",
  "Click to pick the layer's colour": "ຄລິກເພື່ອເລືອກສີຂອງຊັ້ນວຽກ",
  "Colour by layer shows in the shaded, textured and X-ray styles.": "ສີຕາມຊັ້ນວຽກ ຈະສະແດງໃນຮູບແບບແຮເງົາ, ມີພື້ນຜິວ ແລະ X-ray.",
@@ -4723,10 +4728,5 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "ເສັ້ນເທິງມຸມມອງເພື່ອຈັດກອບຮູບພາບ ຄືກັບຊ່ອງເບິ່ງຂອງກ້ອງ. ບໍ່ຖືກສົ່ງອອກ.",
- "Colour of the composition guides": "ສີຂອງເສັ້ນນຳທາງການຈັດອົງປະກອບ",
- "Orange": "ສີສົ້ມ",
- "Cyan": "ສີຟ້າອົມຂຽວ",
- "Magenta": "ສີບານເຢັນ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
 }

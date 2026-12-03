@@ -3314,6 +3314,11 @@
  "A layer made after the scenes were saved does not turn up in them.": "Слой, созданный после сохранения сцен, в них не появляется.",
  "Export layer template…": "Экспорт шаблона слоёв…",
  "Import layer template…": "Импорт шаблона слоёв…",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Линии поверх вида для кадрирования изображения, как в видоискателе камеры. Не экспортируются.",
+ "Colour of the composition guides": "Цвет направляющих композиции",
+ "Orange": "Оранжевый",
+ "Cyan": "Голубой",
+ "Magenta": "Пурпурный",
  "Layer template saved": "Шаблон слоёв сохранён",
  "{added} layers added, {updated} updated": "Добавлено слоёв: {added}, обновлено: {updated}",
  "{n} scenes updated": "Обновлено сцен: {n}",
@@ -4720,10 +4725,5 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Линии поверх вида для кадрирования изображения, как в видоискателе камеры. Не экспортируются.",
- "Colour of the composition guides": "Цвет направляющих композиции",
- "Orange": "Оранжевый",
- "Cyan": "Голубой",
- "Magenta": "Пурпурный"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
 }

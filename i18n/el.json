@@ -3314,6 +3314,11 @@
  "{n} projects have unsaved changes:\n\n{names}\n\nSave them before quitting?": "Υπάρχουν μη αποθηκευμένες αλλαγές σε {n} έργα:\n\n{names}\n\nΝα αποθηκευτούν πριν από την έξοδο;",
  "Save All": "Αποθήκευση όλων",
  "Start a new, empty project in a tab of its own.": "Ξεκινήστε ένα νέο, κενό έργο σε δική του καρτέλα.",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Γραμμές πάνω από την προβολή για το καδράρισμα της εικόνας, όπως τις δείχνει το σκόπευτρο μιας κάμερας. Δεν εξάγονται.",
+ "Colour of the composition guides": "Χρώμα των οδηγών σύνθεσης",
+ "Orange": "Πορτοκαλί",
+ "Cyan": "Κυανό",
+ "Magenta": "Ματζέντα",
  "Open an IngeTrazo document (.igz) in a tab of its own.": "Ανοίξτε ένα έγγραφο IngeTrazo (.igz) σε μια δική του καρτέλα.",
  "Close Project": "Κλείσιμο έργου",
  "Close the project in front, offering to save it; the others stay open.": "Κλείστε το έργο που είναι μπροστά, με πρόταση αποθήκευσης· τα άλλα μένουν ανοιχτά.",
@@ -4719,10 +4724,5 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Γραμμές πάνω από την προβολή για το καδράρισμα της εικόνας, όπως τις δείχνει το σκόπευτρο μιας κάμερας. Δεν εξάγονται.",
- "Colour of the composition guides": "Χρώμα των οδηγών σύνθεσης",
- "Orange": "Πορτοκαλί",
- "Cyan": "Κυανό",
- "Magenta": "Ματζέντα"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
 }

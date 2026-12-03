@@ -3314,6 +3314,11 @@
  "{n} projects have unsaved changes:\n\n{names}\n\nSave them before quitting?": "Proiecte cu modificări nesalvate: {n}.\n\n{names}\n\nLe salvezi înainte de a ieși?",
  "Save All": "Salvează tot",
  "Start a new, empty project in a tab of its own.": "Începe un proiect nou, gol într-o filă proprie.",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Linii peste vedere după care să încadrezi imaginea, ca în vizorul unui aparat foto. Nu se exportă.",
+ "Colour of the composition guides": "Culoarea ghidurilor de compoziție",
+ "Orange": "Portocaliu",
+ "Cyan": "Cyan",
+ "Magenta": "Magenta",
  "Open an IngeTrazo document (.igz) in a tab of its own.": "Deschide un document IngeTrazo (.igz) într-o filă proprie.",
  "Close Project": "Închide proiectul",
  "Close the project in front, offering to save it; the others stay open.": "Închide proiectul din față, oferind salvarea lui; celelalte rămân deschise.",
@@ -4719,10 +4724,5 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Linii peste vedere după care să încadrezi imaginea, ca în vizorul unui aparat foto. Nu se exportă.",
- "Colour of the composition guides": "Culoarea ghidurilor de compoziție",
- "Orange": "Portocaliu",
- "Cyan": "Cyan",
- "Magenta": "Magenta"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
 }

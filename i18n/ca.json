@@ -3316,6 +3316,11 @@
  "Rename (F2): several selected rows at once — a name and a number, find and replace, a prefix or a suffix; one row in place; nothing selected: every row the filter shows": "Canvia el nom (F2): diverses files seleccionades alhora — nom i número, cerca i substitueix, prefix o sufix; una fila a la seva cel·la; sense selecció: totes les files que mostra el filtre",
  "Click a swatch to apply it": "Clic en una mostra per aplicar-la",
  "Bridge": "Pont",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Línies sobre la vista per enquadrar la imatge, com les que mostra el visor d'una càmera. No s'exporten.",
+ "Colour of the composition guides": "Color de les guies de composició",
+ "Orange": "Taronja",
+ "Cyan": "Cian",
+ "Magenta": "Magenta",
  "Join two faces, a face and a line, or two lines with the faces between them.": "Uneix dues cares, una cara i una línia, o dues línies amb les cares que van entre elles.",
  "Bridge: {n} faces added": "Pont: {n} cares afegides",
  "Select two faces, a face and a line, or two lines to bridge": "Selecciona dues cares, una cara i una línia, o dues línies per unir-les amb un pont",
@@ -4722,10 +4727,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Línies sobre la vista per enquadrar la imatge, com les que mostra el visor d'una càmera. No s'exporten.",
- "Colour of the composition guides": "Color de les guies de composició",
- "Orange": "Taronja",
- "Cyan": "Cian",
- "Magenta": "Magenta"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
 }

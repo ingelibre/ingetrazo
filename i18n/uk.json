@@ -3320,6 +3320,11 @@
  "{n} scenes updated": "Сцен оновлено: {n}",
  "Show all layers": "Показати всі шари",
  "Select content": "Виділити вміст",
+ "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Лінії поверх вигляду для кадрування зображення, як у видошукачі камери. Не експортуються.",
+ "Colour of the composition guides": "Колір напрямних композиції",
+ "Orange": "Помаранчевий",
+ "Cyan": "Блакитний",
+ "Magenta": "Пурпуровий",
  "Line type": "Тип лінії",
  "Line weight": "Товщина лінії",
  "Transparency": "Прозорість",
@@ -4728,10 +4733,5 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
- "Lines over the view to frame the picture by, as a camera's viewfinder shows them. They are not exported.": "Лінії поверх вигляду для кадрування зображення, як у видошукачі камери. Не експортуються.",
- "Colour of the composition guides": "Колір напрямних композиції",
- "Orange": "Помаранчевий",
- "Cyan": "Блакитний",
- "Magenta": "Пурпуровий"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
 }
