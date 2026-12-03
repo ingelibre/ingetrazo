@@ -2448,6 +2448,8 @@
  "Which way the parts move away from the assembly's centre": "Cap a on s'allunyen les parts del centre del conjunt",
  "Reassemble": "Torna a muntar",
  "Put every part back where it sits assembled (a part you moved by hand keeps that move)": "Torna cada part al seu lloc en el conjunt (una part moguda a mà conserva aquest moviment)",
+ "Section plane placed in «{group}» — it cuts only this group": "Pla de secció col·locat a «{group}» — només talla aquest grup",
+ "Cuts only «{group}» and what it holds": "Només talla «{group}» i el que conté",
  "How far apart: 100% puts every part twice as far from the centre as it sits assembled": "Quant se separen: 100 % posa cada part al doble de distància del centre que en el conjunt",
  "All parts visible": "Totes les parts visibles",
  "Rename…": "Canvia el nom…",

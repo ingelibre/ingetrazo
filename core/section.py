@@ -117,10 +117,18 @@ def next_symbol(planes) -> str:
 class SectionPlane:
     """Origin + unit normal (+ name/symbol). ``active`` = the cutting one;
     ``hidden`` = its frame is not drawn (nor picked) — the cut, if it is
-    the active one, stays. Hidden and inactive is a plane switched off."""
+    the active one, stays. Hidden and inactive is a plane switched off.
+
+    ``owner`` = the uid of the group the plane belongs to (#1776), or
+    ``None`` for a plane of the model. A group's plane cuts that group and
+    what it holds, and nothing else; each group has its own active cut, as
+    the model has. Its point and normal are world coordinates like any
+    plane's, and it travels with its group: ``anchor`` is the group's world
+    frame the plane was last placed against (see :func:`sync_owned_planes`).
+    """
 
     __slots__ = ("point", "normal", "name", "symbol", "active", "uid",
-                 "hidden", "fill", "layer")
+                 "hidden", "fill", "layer", "owner", "anchor")
 
     def __init__(self, point: QVector3D, normal: QVector3D,
                  name: str = "", symbol: str = "",
@@ -144,6 +152,11 @@ class SectionPlane:
         #: plane away and switches its cut off; a scene that hides it does
         #: the same (#316).
         self.layer = None
+        #: The group this plane cuts alone (its uid), or ``None``: the model.
+        self.owner = None
+        #: The owner's world frame (16 floats, column-major) the plane was
+        #: last placed against — ``None`` until it is first seen.
+        self.anchor = None
         #: Stable identity for scenes (.igz SavedView references) — survives
         #: reordering and deletion of OTHER planes.
         self.uid = _take_uid(uid)
@@ -167,7 +180,7 @@ class SectionPlane:
             entry["name"] = self.name
         if self.symbol:
             entry["symbol"] = self.symbol
-        if self.active:
+        if self.active and self.owner is None:
             entry["active"] = True
         if self.hidden:
             entry["hidden"] = True          # older readers ignore it
@@ -175,6 +188,15 @@ class SectionPlane:
             entry["layer"] = self.layer   # older readers ignore it
         if self.fill:
             entry["fill"] = fill_to_dict(self.fill)
+        if self.owner is not None:
+            # A group's plane. Its active state is not ``active``: an older
+            # reader would take it for the model's cut and cut everything
+            # with it; it reads the plane as an inactive plane of the model.
+            entry["owner"] = self.owner
+            if self.active:
+                entry["owner_active"] = True
+            if self.anchor is not None:
+                entry["anchor"] = list(self.anchor)
         return entry
 
     @classmethod
@@ -186,6 +208,17 @@ class SectionPlane:
         if isinstance(raw.get("layer"), str) and raw["layer"]:
             sp.layer = raw["layer"]
         sp.fill = fill_from_dict(raw.get("fill"))
+        owner = raw.get("owner")
+        if (isinstance(owner, (str, int)) and not isinstance(owner, bool)
+                and owner != ""):
+            sp.owner = owner
+            sp.active = bool(raw.get("owner_active", False))
+            anchor = raw.get("anchor")
+            if isinstance(anchor, (list, tuple)) and len(anchor) == 16:
+                try:
+                    sp.anchor = tuple(float(v) for v in anchor)
+                except (TypeError, ValueError):
+                    sp.anchor = None
         return sp
 
     def __repr__(self) -> str:  # pragma: no cover — debug aid
@@ -465,6 +498,159 @@ def cut_planes(scene) -> list:
     if box is not None:
         planes.extend(box.faces())
     return planes
+
+
+# ---- A group's own section planes (#1776) ----------------------------------
+
+_IDENTITY_KEY = (1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+
+
+def _matrix_key(m) -> tuple:
+    """A world frame as 16 plain floats (column-major), the identity for
+    ``None`` — what a plane's ``anchor`` keeps."""
+    if m is None:
+        return _IDENTITY_KEY
+    return tuple(round(float(v), 12) for v in m.data())
+
+
+def _matrix_of(key):
+    from PySide6.QtGui import QMatrix4x4
+    m = QMatrix4x4(*key)          # row-major arguments …
+    return m.transposed()         # … the key is column-major
+
+
+def transform_plane(sp, m) -> None:
+    """Carry ``sp`` by the world transform ``m``: its point mapped, its
+    normal turned the way the plane turns — square to the mapped plane and
+    on the side the mapped normal points to (a mirror keeps the hidden side
+    hidden, a scale keeps the normal a unit)."""
+    from core.triangulate import plane_axes
+    n = QVector3D(sp.normal)
+    u, v = plane_axes(n)
+    sp.point = m.map(QVector3D(sp.point))
+    mu, mv, mn = m.mapVector(u), m.mapVector(v), m.mapVector(n)
+    out = QVector3D.crossProduct(mu, mv)
+    if out.length() < 1e-12:
+        return
+    if QVector3D.dotProduct(out, mn) < 0.0:
+        out = -out
+    sp.normal = out.normalized()
+
+
+def owner_frames(scene) -> dict:
+    """``{uid: (group, world frame or None)}`` for every group of the tree
+    — the frame a group's planes travel with: the chain of placements
+    above it, its own matrix and its own axes. Kept per scene version, and
+    only walked when some plane belongs to a group."""
+    from core.group import iter_placements
+    key = (getattr(scene, "version", 0), id(scene.groups), len(scene.groups))
+    memo = getattr(scene, "_owner_frames_memo", None)
+    if memo is not None and memo[0] == key:
+        return memo[1]
+    out: dict = {}
+    for top in scene.groups:
+        for g, m in iter_placements(top):
+            axes = getattr(g, "axes", None)
+            if m is None:
+                frame = axes
+            else:
+                frame = m if axes is None else m * axes
+            out[g.uid] = (g, frame)
+    try:
+        scene._owner_frames_memo = (key, out)
+    except AttributeError:
+        pass
+    return out
+
+
+def owned_planes(scene) -> list:
+    """The section planes that belong to a group."""
+    return [sp for sp in getattr(scene, "section_planes", None) or ()
+            if getattr(sp, "owner", None) is not None]
+
+
+def sync_owned_planes(scene) -> dict:
+    """Bring every group's plane along with its group: what the group's
+    frame moved, turned, scaled or mirrored since the plane was last seen
+    is done to the plane too, so Move, Rotate, Scale, Flip, an undo of any
+    of them — anything that carries a group's axes or matrix — carries its
+    planes. Returns :func:`owner_frames` (``{}`` without such planes).
+
+    A group open for editing keeps its planes where they are: opening a
+    component swaps its matrix for a world copy of its geometry, which is
+    no move. A plane seen for the first time (just placed, just read from a
+    file) takes its group's frame as it stands."""
+    planes = owned_planes(scene)
+    if not planes:
+        return {}
+    frames = owner_frames(scene)
+    open_ids = {id(level["group"])
+                for level in getattr(scene, "_edit_stack", None) or ()}
+    for sp in planes:
+        got = frames.get(sp.owner)
+        if got is None:
+            continue
+        group, frame = got
+        if id(group) in open_ids:
+            continue
+        key = _matrix_key(frame)
+        if sp.anchor is None:
+            sp.anchor = key
+            continue
+        if key == tuple(sp.anchor):
+            continue
+        before, ok = _matrix_of(sp.anchor).inverted()
+        if ok:
+            now = _matrix_of(key)
+            transform_plane(sp, now * before)
+        sp.anchor = key
+    return frames
+
+
+def group_cuts(scene) -> list:
+    """``[(group, plane)]``: every group's active plane cutting now — on a
+    visible layer, with its group in the model, and Section Cuts on."""
+    if not getattr(scene, "show_section_cuts", True):
+        return []
+    frames = sync_owned_planes(scene)
+    if not frames:
+        return []
+    layer_state = getattr(scene, "_layer_state", None)
+    out = []
+    for sp in getattr(scene, "section_planes", None) or ():
+        if sp.owner is None or not sp.active:
+            continue
+        got = frames.get(sp.owner)
+        if got is None:
+            continue
+        if callable(layer_state) and not layer_state(sp)[0]:
+            continue
+        out.append((got[0], sp))
+    return out
+
+
+def cuts_by_group(scene) -> dict:
+    """``{id(group): (plane, …)}``: the group cuts each group of the tree
+    is cut by — its own active plane and those of every group around it
+    (a cut takes what the group holds along). Groups no cut reaches are
+    left out."""
+    from core.purge import iter_groups
+    out: dict = {}
+    for group, sp in group_cuts(scene):
+        for g in iter_groups([group]):
+            out[id(g)] = out.get(id(g), ()) + (sp,)
+    return out
+
+
+def group_cut_signature(scene) -> tuple:
+    """What the group cuts are now — which planes cut which groups, where
+    — for the caches of whatever draws or picks them."""
+    return tuple((group.uid, sp.uid,
+                  round(sp.point.x(), 7), round(sp.point.y(), 7),
+                  round(sp.point.z(), 7), round(sp.normal.x(), 9),
+                  round(sp.normal.y(), 9), round(sp.normal.z(), 9))
+                 for group, sp in group_cuts(scene))
 
 
 # ---- The cut, as geometry --------------------------------------------------
