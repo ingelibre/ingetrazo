@@ -2102,6 +2102,11 @@
  "Time of day for this frame's sun, without moving the model's. Mid-morning or mid-afternoon rakes the light across the façades; noon flattens them. 0 = the model's own hour.": "Waktu dalam sehari untuk matahari bingkai ini, tanpa mengubah waktu milik model. Pertengahan pagi atau pertengahan sore menyapukan cahaya miring ke fasad; tengah hari meratakannya. 0 = jam milik model.",
  "Exported {name} — but a view would not render on {sheets}": "{name} diekspor — tetapi sebuah tampilan tidak dapat dirender pada {sheets}",
  "With contributions from": "Dengan kontribusi dari",
+ "Change…": "Ganti…",
+ "Change image…": "Ganti gambar…",
+ "Change image: {name}": "Ganti gambar: {name}",
+ "{file} is not an image": "{file} bukan gambar",
+ "Use another image for this material — same name, on every face that wears it": "Gunakan gambar lain untuk material ini — nama sama, di semua muka yang memakainya",
  "draftsman; pull requests and issue reports": "juru gambar; pull request dan laporan masalah",
  "draftsman; reviews and drafting standards": "juru gambar; ulasan dan standar menggambar",
  "all on": "semua aktif",
@@ -4723,10 +4728,5 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
- "Change…": "Ganti…",
- "Change image…": "Ganti gambar…",
- "Change image: {name}": "Ganti gambar: {name}",
- "{file} is not an image": "{file} bukan gambar",
- "Use another image for this material — same name, on every face that wears it": "Gunakan gambar lain untuk material ini — nama sama, di semua muka yang memakainya"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
 }

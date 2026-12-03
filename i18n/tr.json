@@ -2100,6 +2100,11 @@
  "That is not a solid — a group or component closed all round, with nothing nested inside": "Bu bir katı değil — her yönden kapalı, içinde iç içe öğe olmayan bir grup veya bileşen olmalıdır.",
  "The two solids do not overlap": "İki katı kesişmiyor.",
  "The operation leaves nothing": "İşlemden geriye hiçbir şey kalmıyor.",
+ "Change…": "Değiştir…",
+ "Change image…": "Görüntüyü değiştir…",
+ "Change image: {name}": "Görüntüyü değiştir: {name}",
+ "{file} is not an image": "{file} bir görüntü değil",
+ "Use another image for this material — same name, on every face that wears it": "Bu malzeme için başka bir görüntü kullan — aynı ad, onu taşıyan tüm yüzlerde",
  "That solid has a flaw the operation cannot read": "Bu katıda işlemin okuyamadığı bir geometri kusuru var.",
  "Pick two solids": "İki katı seçin.",
  "Solid Group": "Katı Grup",
@@ -4719,10 +4724,5 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
- "Change…": "Değiştir…",
- "Change image…": "Görüntüyü değiştir…",
- "Change image: {name}": "Görüntüyü değiştir: {name}",
- "{file} is not an image": "{file} bir görüntü değil",
- "Use another image for this material — same name, on every face that wears it": "Bu malzeme için başka bir görüntü kullan — aynı ad, onu taşıyan tüm yüzlerde"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
 }

@@ -2102,6 +2102,11 @@
  "Other clients take the same block in their own file:": "client ອື່ນໆກໍໃຊ້ບລັອກດຽວກັນນີ້ໃນໄຟລ໌ຂອງຕົນເອງ:",
  "Move a copy: on": "ຍ້າຍພ້ອມສຳເນົາ: ເປີດ",
  "Move a copy: off": "ຍ້າຍພ້ອມສຳເນົາ: ປິດ",
+ "Change…": "ປ່ຽນ…",
+ "Change image…": "ປ່ຽນຮູບພາບ…",
+ "Change image: {name}": "ປ່ຽນຮູບພາບ: {name}",
+ "{file} is not an image": "{file} ບໍ່ແມ່ນຮູບພາບ",
+ "Use another image for this material — same name, on every face that wears it": "ໃຊ້ຮູບພາບອື່ນສຳລັບວັດສະດຸນີ້ — ຊື່ເດີມ, ຢູ່ທຸກໜ້າທີ່ໃຊ້ມັນ",
  "{n} copies": "{n} ສຳເນົາ",
  "Protractor axis set along the drag": "ແກນໄມ້ວັດມຸມຖືກຕັ້ງຕາມທິດທາງການລາກ",
  "perspective": "ທັດສະນີຍະພາບ",
@@ -4723,10 +4728,5 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "Change…": "ປ່ຽນ…",
- "Change image…": "ປ່ຽນຮູບພາບ…",
- "Change image: {name}": "ປ່ຽນຮູບພາບ: {name}",
- "{file} is not an image": "{file} ບໍ່ແມ່ນຮູບພາບ",
- "Use another image for this material — same name, on every face that wears it": "ໃຊ້ຮູບພາບອື່ນສຳລັບວັດສະດຸນີ້ — ຊື່ເດີມ, ຢູ່ທຸກໜ້າທີ່ໃຊ້ມັນ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
 }

@@ -2102,6 +2102,11 @@
  "Drag to orbit. Shift = pan. Wheel = zoom. The middle button orbits from any tool.": "拖曳以環繞。Shift = 平移。滾輪 = 縮放。中鍵可在任何工具下環繞。",
  "The provider is busy ({why}) — retry {n} of {total} in {wait} s…": "供應商目前忙碌（{why}）— {wait} 秒後進行第 {n}/{total} 次重試…",
  "The AI bridge is listening on 127.0.0.1:{port}. Connect ANY MCP client — MCP is an open standard: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Antigravity CLI, Codex CLI…": "AI 橋接正在 127.0.0.1:{port} 上接聽。可連接任何 MCP 用戶端 — MCP 是開放標準：Claude Code、Claude Desktop、Cursor、VS Code、Windsurf、Antigravity CLI、Codex CLI…",
+ "Change…": "變更…",
+ "Change image…": "變更影像…",
+ "Change image: {name}": "變更影像：{name}",
+ "{file} is not an image": "{file} 不是影像",
+ "Use another image for this material — same name, on every face that wears it": "為此材質使用另一張影像 — 名稱不變，套用到所有使用它的面",
  "Other clients take the same block in their own file:": "其他用戶端可在各自的檔案中使用同一段內容：",
  "Move a copy: on": "移動並複製：開",
  "Move a copy: off": "移動並複製：關",
@@ -4723,10 +4728,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
- "Change…": "變更…",
- "Change image…": "變更影像…",
- "Change image: {name}": "變更影像：{name}",
- "{file} is not an image": "{file} 不是影像",
- "Use another image for this material — same name, on every face that wears it": "為此材質使用另一張影像 — 名稱不變，套用到所有使用它的面"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
 }

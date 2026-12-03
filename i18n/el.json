@@ -2100,6 +2100,11 @@
  "That is not a solid — a group or component closed all round, with nothing nested inside": "Αυτό δεν είναι στερεό — ομάδα ή εξάρτημα κλειστό από όλες τις πλευρές, χωρίς τίποτα ένθετο μέσα του",
  "The two solids do not overlap": "Τα δύο στερεά δεν επικαλύπτονται",
  "The operation leaves nothing": "Η πράξη δεν αφήνει γεωμετρία",
+ "Change…": "Αλλαγή…",
+ "Change image…": "Αλλαγή εικόνας…",
+ "Change image: {name}": "Αλλαγή εικόνας: {name}",
+ "{file} is not an image": "Το {file} δεν είναι εικόνα",
+ "Use another image for this material — same name, on every face that wears it": "Χρήση άλλης εικόνας για αυτό το υλικό — ίδιο όνομα, σε όλες τις έδρες που το φέρουν",
  "That solid has a flaw the operation cannot read": "Ένα γεωμετρικό σφάλμα του στερεού εμποδίζει την πράξη",
  "Pick two solids": "Επιλέξτε δύο στερεά",
  "Solid Group": "Στερεά ομάδα",
@@ -4719,10 +4724,5 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
- "Change…": "Αλλαγή…",
- "Change image…": "Αλλαγή εικόνας…",
- "Change image: {name}": "Αλλαγή εικόνας: {name}",
- "{file} is not an image": "Το {file} δεν είναι εικόνα",
- "Use another image for this material — same name, on every face that wears it": "Χρήση άλλης εικόνας για αυτό το υλικό — ίδιο όνομα, σε όλες τις έδρες που το φέρουν"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
 }

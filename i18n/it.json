@@ -2100,6 +2100,11 @@
  "model's hour": "ora del modello",
  "Time of day for this frame's sun, without moving the model's. Mid-morning or mid-afternoon rakes the light across the façades; noon flattens them. 0 = the model's own hour.": "Ora del giorno per il sole di questa cornice, senza spostare quella del modello. Metà mattina o metà pomeriggio fanno strisciare la luce sulle facciate; mezzogiorno le appiattisce. 0 = l'ora propria del modello.",
  "Exported {name} — but a view would not render on {sheets}": "Esportato {name} — ma una vista non è stata renderizzata su {sheets}",
+ "Change…": "Cambia…",
+ "Change image…": "Cambia immagine…",
+ "Change image: {name}": "Cambia immagine: {name}",
+ "{file} is not an image": "{file} non è un'immagine",
+ "Use another image for this material — same name, on every face that wears it": "Usa un'altra immagine per questo materiale — stesso nome, su tutte le facce che lo usano",
  "With contributions from": "Con contributi di",
  "draftsman; pull requests and issue reports": "disegnatore tecnico; pull request e segnalazioni di problemi",
  "draftsman; reviews and drafting standards": "disegnatore tecnico; revisioni e norme di disegno",
@@ -4720,10 +4725,5 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
- "Change…": "Cambia…",
- "Change image…": "Cambia immagine…",
- "Change image: {name}": "Cambia immagine: {name}",
- "{file} is not an image": "{file} non è un'immagine",
- "Use another image for this material — same name, on every face that wears it": "Usa un'altra immagine per questo materiale — stesso nome, su tutte le facce che lo usano"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
 }

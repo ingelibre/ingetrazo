@@ -2100,6 +2100,11 @@
  "Field of view, like a lens: 35° is a long lens that keeps the lines calm, 60–75° is the wide angle that takes a whole courtyard in from inside it.": "レンズのような視野角です。35°は線の変形が少ない望遠、60–75°は中庭の内側から全体を見渡せる広角です。",
  "As the model": "モデルに従う",
  "Sun on": "日照オン",
+ "Change…": "変更…",
+ "Change image…": "画像を変更…",
+ "Change image: {name}": "画像を変更: {name}",
+ "{file} is not an image": "{file} は画像ではありません",
+ "Use another image for this material — same name, on every face that wears it": "このマテリアルに別の画像を使用 — 名前はそのまま、使用中のすべての面に適用",
  "Sun off": "日照オフ",
  "Sun shadows in THIS frame. «As the model» follows the shadow settings the model (or the frame's scene) carries; the other two decide for this frame alone, so the field 3D can stand in the sun next to a plan that does not.": "この枠の日影です。「モデルに従う」はモデルまたは枠のシーンの日影設定を使用します。他の2つはこの枠だけに適用されるため、日照のある 3D ビューと日影のない平面図を並べられます。",
  "Sun hour": "日照の時刻",
@@ -4720,10 +4725,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
- "Change…": "変更…",
- "Change image…": "画像を変更…",
- "Change image: {name}": "画像を変更: {name}",
- "{file} is not an image": "{file} は画像ではありません",
- "Use another image for this material — same name, on every face that wears it": "このマテリアルに別の画像を使用 — 名前はそのまま、使用中のすべての面に適用"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
 }

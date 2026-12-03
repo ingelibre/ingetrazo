@@ -2100,6 +2100,11 @@
  "The AI bridge is listening on 127.0.0.1:{port}. Connect ANY MCP client — MCP is an open standard: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Antigravity CLI, Codex CLI…": "AI 브리지가 127.0.0.1:{port}에서 대기 중입니다. 어떤 MCP 클라이언트든 연결하세요 — MCP는 개방형 표준입니다: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Antigravity CLI, Codex CLI…",
  "Other clients take the same block in their own file:": "다른 클라이언트는 각자의 파일에 같은 블록을 넣으면 됩니다:",
  "Move a copy: on": "사본 이동: 켬",
+ "Change…": "변경…",
+ "Change image…": "이미지 변경…",
+ "Change image: {name}": "이미지 변경: {name}",
+ "{file} is not an image": "{file}은(는) 이미지가 아닙니다",
+ "Use another image for this material — same name, on every face that wears it": "이 재질에 다른 이미지 사용 — 이름은 그대로, 사용 중인 모든 면에 적용",
  "Move a copy: off": "사본 이동: 끔",
  "{n} copies": "사본 {n}개",
  "Protractor axis set along the drag": "드래그 방향으로 각도기 축 설정됨",
@@ -4720,10 +4725,5 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
- "Change…": "변경…",
- "Change image…": "이미지 변경…",
- "Change image: {name}": "이미지 변경: {name}",
- "{file} is not an image": "{file}은(는) 이미지가 아닙니다",
- "Use another image for this material — same name, on every face that wears it": "이 재질에 다른 이미지 사용 — 이름은 그대로, 사용 중인 모든 면에 적용"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
 }

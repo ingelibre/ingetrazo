@@ -2112,6 +2112,11 @@
  "Field of view": "Trường nhìn",
  "Field of view, like a lens: 35° is a long lens that keeps the lines calm, 60–75° is the wide angle that takes a whole courtyard in from inside it.": "Trường nhìn, giống như một thấu kính: 35° là một thấu kính dài giúp giữ cho các đường thẳng phẳng lặng, 60–75° là góc rộng bao trọn cả một khoảng sân từ bên trong nó.",
  "As the model": "Theo mô hình",
+ "Change…": "Thay đổi…",
+ "Change image…": "Thay ảnh…",
+ "Change image: {name}": "Thay ảnh: {name}",
+ "{file} is not an image": "{file} không phải là ảnh",
+ "Use another image for this material — same name, on every face that wears it": "Dùng ảnh khác cho vật liệu này — giữ nguyên tên, trên mọi mặt đang dùng nó",
  "Sun on": "Chủ nhật sáng",
  "Sun off": "Tắt nắng",
  "Sun shadows in THIS frame. «As the model» follows the shadow settings the model (or the frame's scene) carries; the other two decide for this frame alone, so the field 3D can stand in the sun next to a plan that does not.": "Bóng đổ mặt trời trong khung nhìn NÀY. «Theo mô hình» áp dụng cài đặt bóng đổ từ mô hình (hoặc Scene của khung nhìn); hai tùy chọn còn lại áp dụng riêng cho khung nhìn này, cho phép khung nhìn 3D hiển thị bóng đổ cạnh bản vẽ mặt bằng 2D không bóng đổ.",
@@ -4747,10 +4752,5 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
- "Change…": "Thay đổi…",
- "Change image…": "Thay ảnh…",
- "Change image: {name}": "Thay ảnh: {name}",
- "{file} is not an image": "{file} không phải là ảnh",
- "Use another image for this material — same name, on every face that wears it": "Dùng ảnh khác cho vật liệu này — giữ nguyên tên, trên mọi mặt đang dùng nó"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
 }
