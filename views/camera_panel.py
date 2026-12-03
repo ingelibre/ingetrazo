@@ -7,12 +7,13 @@ where it is and takes it to an exact place: the eye and the point it looks
 at as coordinates, the lens as a focal length (35 mm format) or an angle,
 the roll, the frame shift that keeps a tall facade's verticals parallel,
 the clipping distances that look through a wall, and the frame of the
-picture (16:9, 4:3…).
+picture (16:9, 4:3…) with the composition guides over it.
 
 Two levels: the BASIC settings are what most pictures need — projection,
-lens, vertical shift and frame; «Advanced options» opens the rest — the
-eye and target by coordinates, the angle in degrees, roll, horizontal
-shift and clipping. The window remembers which one was left open.
+lens, vertical shift, frame and guides; «Advanced options» opens the
+rest — the eye and target by coordinates, the angle in degrees, roll,
+horizontal shift and clipping. The window remembers which one was left
+open.
 
 It stays open beside the model (a non-modal dialog): what you type changes the
 view at once, and what the mouse does to the view shows in the fields —
@@ -28,15 +29,19 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QVector3D
+from PySide6.QtGui import QActionGroup, QColor, QVector3D
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
-                               QFormLayout, QHBoxLayout, QLabel,
-                               QPushButton, QScrollArea, QStyle, QVBoxLayout,
-                               QWidget)
+                               QFormLayout, QHBoxLayout, QLabel, QMenu,
+                               QPushButton, QScrollArea, QStyle, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from core.camera import (FOV_RANGE, MAX_SHIFT, SENSOR_RANGE_MM, SENSORS,
                          focal_from_fov)
 from core.i18n import tr
+from views.composition_guides import (FLIP_H, FLIP_V, GUIDE_COLOURS, GUIDES,
+                                      TURN_90, guide_colour, guide_names,
+                                      set_guide_colour, turn_names,
+                                      turn_parts)
 from views.length_field import LengthSpinBox
 
 #: Lenses offered by name, in millimetres of the 35 mm format.
@@ -211,6 +216,36 @@ class CameraSettingsDialog(QDialog):
             "The shape of the picture, drawn over the view: what lies "
             "outside it is shaded."))
         form.addRow(tr("Frame:"), self.frame)
+        # The composition guides over the picture: the ones the scene and
+        # view menus offer. The golden triangle and spiral have a side: a
+        # button per part of their orientation.
+        self.guides = QComboBox()
+        names = guide_names()
+        for key in GUIDES:
+            self.guides.addItem(names[key], key)
+        self.guides.setToolTip(tr(
+            "Lines over the view to frame the picture by, as a camera's "
+            "viewfinder shows them. They are not exported."))
+        self.guides_colour = self._colour_button()
+        self.guides_turn = {}
+        for part, (name, tip) in turn_names().items():
+            b = QToolButton()
+            b.setText({FLIP_H: "⇆", FLIP_V: "⇅", TURN_90: "↻"}[part])
+            b.setCheckable(True)
+            b.setToolTip(f"<b>{name}</b><br>{tip}")
+            b.setAccessibleName(name)
+            # Pressed in the accent colour: the style's own pressed look
+            # hardly shows on the dark themes.
+            b.setStyleSheet(
+                "QToolButton:checked { background: palette(highlight); "
+                "color: palette(highlighted-text); border-radius: 3px; }")
+            b.clicked.connect(lambda _c=False, p=part: self._on_turn(p))
+            self.guides_turn[part] = b
+        guides_row = _row(self.guides, self.guides_colour,
+                          *self.guides_turn.values())
+        guides_row.layout().setStretch(0, 1)
+        guides_row.layout().setSpacing(2)
+        form.addRow(tr("Guides:"), guides_row)
         body.addWidget(basic)
 
         # ---- Advanced: every setting ----------------------------------------
@@ -283,6 +318,7 @@ class CameraSettingsDialog(QDialog):
         for box in (self.near_on, self.far_on):
             box.toggled.connect(self._on_lens)
         self.frame.currentIndexChanged.connect(self._on_lens)
+        self.guides.currentIndexChanged.connect(self._on_guides)
         self.reset.clicked.connect(self._on_reset)
         close.clicked.connect(self.close)
 
@@ -556,6 +592,13 @@ class CameraSettingsDialog(QDialog):
                         and abs(a - cam.frame_aspect) < 1e-6:
                     i = k
             self.frame.setCurrentIndex(i)
+            key = cam.composition_guide or "none"
+            self.guides.setCurrentIndex(self.guides.findData(key))
+            parts = turn_parts(key)
+            for part, b in self.guides_turn.items():
+                b.setEnabled(part in parts)
+                b.setChecked(part in parts
+                             and bool(cam.composition_turn & part))
         finally:
             self._syncing = False
 
@@ -640,7 +683,7 @@ class CameraSettingsDialog(QDialog):
                "shift_y": self.shift_y.value() / 100.0,
                "roll_deg": self.roll.value(),
                "frame_aspect": self.frame.currentData(),
-               # Not one of these fields: the guide over the view stays.
+               # The guide has its own handlers: it stays as it is.
                "composition_guide": cam.composition_guide,
                "composition_turn": cam.composition_turn,
                # The two-point slide has no box here: it stays as it is.
@@ -652,6 +695,79 @@ class CameraSettingsDialog(QDialog):
             raw["clip_far"] = self.far.value()
         cam.apply_lens(raw)
         self._repaint()
+
+    def _on_guides(self, _i=None) -> None:
+        vp = self._viewport()
+        if self._syncing or vp is None:
+            return
+        vp.set_composition_guide(self.guides.currentData())
+        self._repaint()
+
+    def _on_turn(self, part: int) -> None:
+        """A flip, or the spiral's 90° turn, of the guide shown."""
+        vp = self._viewport()
+        if vp is None:
+            return
+        vp.flip_composition_guide(part)
+        self._repaint()
+
+    # ---- The guides' colour: the program's, not the camera's ----------------
+    def _colour_button(self) -> QToolButton:
+        """A swatch of the guides' colour; a click lists the others."""
+        from views.layers_panel import swatch_icon
+        name = tr("Colour of the composition guides")
+        b = QToolButton()
+        b.setToolTip(name)
+        b.setAccessibleName(name)
+        b.setPopupMode(QToolButton.InstantPopup)
+        b.setStyleSheet("QToolButton::menu-indicator { image: none; }")
+        menu = QMenu(b)
+        group = QActionGroup(menu)
+        self.colour_actions = {}
+        for label, code in GUIDE_COLOURS:
+            act = menu.addAction(swatch_icon(QColor(code).getRgbF()),
+                                 tr(label))
+            act.setCheckable(True)
+            group.addAction(act)
+            act.triggered.connect(
+                lambda _c=False, c=code: self.set_colour(c))
+            self.colour_actions[code] = act
+        group.setExclusionPolicy(
+            QActionGroup.ExclusionPolicy.ExclusiveOptional)
+        menu.addSeparator()
+        self.other_colour = menu.addAction(tr("Other colour…"))
+        self.other_colour.triggered.connect(
+            lambda _c=False: self._pick_colour())
+        b.setMenu(menu)
+        menu.aboutToShow.connect(self._show_colour)
+        self.guides_colour = b
+        self._show_colour()
+        return b
+
+    def _show_colour(self) -> None:
+        """The swatch and the list's tick: the colour in use."""
+        from views.layers_panel import swatch_icon
+        colour = guide_colour()
+        self.guides_colour.setIcon(swatch_icon(colour.getRgbF()))
+        for code, act in self.colour_actions.items():
+            act.setChecked(code == colour.name())
+
+    def set_colour(self, colour) -> None:
+        """The guides of every view in ``colour``, from now on. The
+        document and its scenes do not change."""
+        set_guide_colour(colour)
+        self._show_colour()
+        views = getattr(self._window, "shown_viewports", None)
+        for vp in (views() if views is not None else [self._viewport()]):
+            if vp is not None:
+                vp.update()
+
+    def _pick_colour(self) -> None:
+        from views.color_dialog import get_color
+        colour = get_color(guide_colour(), self,
+                           tr("Colour of the composition guides"))
+        if colour.isValid():
+            self.set_colour(colour)
 
     def _on_reset(self) -> None:
         cam = self._camera()
