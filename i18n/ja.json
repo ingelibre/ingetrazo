@@ -4758,5 +4758,8 @@
  "Cloth": "布",
  "Floor": "床",
  "Room": "部屋",
- "A cut-out picture is shown whole, on a card.": "切り抜き画像はカードに全体を表示します。"
+ "A cut-out picture is shown whole, on a card.": "切り抜き画像はカードに全体を表示します。",
+ "Edge rounding": "エッジの丸み",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "レンダリングで、鋭いエッジがこの半径で丸く見えます。モデルは変わりません。角で確認できます。",
+ "Corner": "角"
 }

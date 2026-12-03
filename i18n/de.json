@@ -4758,5 +4758,8 @@
  "Cloth": "Tuch",
  "Floor": "Boden",
  "Room": "Zimmer",
- "A cut-out picture is shown whole, on a card.": "Ein freigestelltes Bild wird ganz gezeigt, auf einer Karte."
+ "A cut-out picture is shown whole, on a card.": "Ein freigestelltes Bild wird ganz gezeigt, auf einer Karte.",
+ "Edge rounding": "Kantenrundung",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Harte Kanten wirken im Rendering mit diesem Radius gerundet. Das Modell ändert sich nicht. Die Ecke zeigt es.",
+ "Corner": "Ecke"
 }

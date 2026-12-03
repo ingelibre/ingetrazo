@@ -4758,5 +4758,8 @@
  "Cloth": "Tissu",
  "Floor": "Sol",
  "Room": "Pièce",
- "A cut-out picture is shown whole, on a card.": "Une image détourée est montrée entière, sur une carte."
+ "A cut-out picture is shown whole, on a card.": "Une image détourée est montrée entière, sur une carte.",
+ "Edge rounding": "Arrondi des arêtes",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Les arêtes vives paraissent arrondies de ce rayon dans le rendu. Le modèle ne change pas. Le coin le montre.",
+ "Corner": "Coin"
 }

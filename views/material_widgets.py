@@ -132,8 +132,8 @@ class ShapePicker(QWidget):
     picked = Signal(str)
 
     #: Each shape of the preview (views.preview_shapes) and its name.
-    SHAPES = (("ball", "Ball"), ("cube", "Cube"), ("cloth", "Cloth"),
-              ("floor", "Floor"), ("room", "Room"))
+    SHAPES = (("ball", "Ball"), ("cube", "Cube"), ("corner", "Corner"),
+              ("cloth", "Cloth"), ("floor", "Floor"), ("room", "Room"))
 
     def __init__(self, width: int, parent=None) -> None:
         super().__init__(parent)

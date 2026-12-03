@@ -45,7 +45,8 @@ LABELS = {
 #: ``emission_k`` its colour temperature in kelvin. ``coat`` is a layer of
 #: varnish over the surface, ``coat_roughness`` how dull that layer is, and
 #: ``specular`` the strength of a non-metal's reflection (0.5 = what its
-#: refraction index gives).
+#: refraction index gives). ``edge_radius`` rounds the look of the hard
+#: edges, in metres: the model stays as it is.
 BASE = {
     "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
               "ior": 1.5, "bump": 0.0},
@@ -65,7 +66,8 @@ for _finish, _values in BASE.items():
                    coat=0.5 if _finish == "gloss" else 0.0,
                    coat_roughness=0.03,
                    specular={"matte": 0.3, "glass": 1.0,
-                             "water": 1.0}.get(_finish, 0.5))
+                             "water": 1.0}.get(_finish, 0.5),
+                   edge_radius=0.0)
 
 #: glTF PBR values per finish: (roughness, metallic, transmission, ior).
 PBR = {f: (v["roughness"], v["metallic"], v["transmission"], v["ior"])
@@ -84,6 +86,7 @@ CHANNELS = {
     "coat": (0.0, 1.0),
     "coat_roughness": (0.0, 1.0),
     "specular": (0.0, 1.0),
+    "edge_radius": (0.0, 0.05),
 }
 
 

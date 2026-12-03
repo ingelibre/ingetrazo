@@ -4766,5 +4766,8 @@
  "Cloth": "Tkanina",
  "Floor": "Podłoga",
  "Room": "Pokój",
- "A cut-out picture is shown whole, on a card.": "Wycięty obraz jest pokazywany w całości, na karcie."
+ "A cut-out picture is shown whole, on a card.": "Wycięty obraz jest pokazywany w całości, na karcie.",
+ "Edge rounding": "Zaokrąglenie krawędzi",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Ostre krawędzie wyglądają w renderze na zaokrąglone tym promieniem. Model się nie zmienia. Widać to na narożniku.",
+ "Corner": "Narożnik"
 }

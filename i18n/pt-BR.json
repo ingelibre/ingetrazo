@@ -4764,5 +4764,8 @@
  "Cloth": "Tecido",
  "Floor": "Piso",
  "Room": "Cômodo",
- "A cut-out picture is shown whole, on a card.": "Uma imagem recortada é mostrada inteira, em um cartão."
+ "A cut-out picture is shown whole, on a card.": "Uma imagem recortada é mostrada inteira, em um cartão.",
+ "Edge rounding": "Arredondamento de arestas",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "As arestas vivas aparecem arredondadas com este raio no render. O modelo não muda. O canto mostra isso.",
+ "Corner": "Canto"
 }

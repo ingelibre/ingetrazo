@@ -4758,5 +4758,8 @@
  "Cloth": "布料",
  "Floor": "地板",
  "Room": "房间",
- "A cut-out picture is shown whole, on a card.": "镂空图片会完整显示在一张卡片上。"
+ "A cut-out picture is shown whole, on a card.": "镂空图片会完整显示在一张卡片上。",
+ "Edge rounding": "边缘圆角",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "渲染时，锐利的边缘会按此半径显得圆润。模型不会改变。可在边角上查看。",
+ "Corner": "边角"
 }

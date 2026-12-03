@@ -4785,5 +4785,8 @@
  "Cloth": "Vải",
  "Floor": "Sàn",
  "Room": "Căn phòng",
- "A cut-out picture is shown whole, on a card.": "Hình đã cắt nền được hiển thị nguyên vẹn trên một tấm thẻ."
+ "A cut-out picture is shown whole, on a card.": "Hình đã cắt nền được hiển thị nguyên vẹn trên một tấm thẻ.",
+ "Edge rounding": "Bo tròn cạnh",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Các cạnh sắc trông được bo tròn theo bán kính này khi kết xuất. Mô hình không thay đổi. Góc cho thấy điều đó.",
+ "Corner": "Góc"
 }

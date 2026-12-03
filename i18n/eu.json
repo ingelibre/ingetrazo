@@ -4757,5 +4757,8 @@
  "Cloth": "Oihala",
  "Floor": "Zorua",
  "Room": "Gela",
- "A cut-out picture is shown whole, on a card.": "Irudi moztua osorik erakusten da, txartel batean."
+ "A cut-out picture is shown whole, on a card.": "Irudi moztua osorik erakusten da, txartel batean.",
+ "Edge rounding": "Ertzen biribiltzea",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Ertz zorrotzak erradio honekin biribilduta ikusten dira renderrean. Eredua ez da aldatzen. Izkinan ikusten da.",
+ "Corner": "Izkina"
 }

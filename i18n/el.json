@@ -4757,5 +4757,8 @@
  "Cloth": "Ύφασμα",
  "Floor": "Δάπεδο",
  "Room": "Δωμάτιο",
- "A cut-out picture is shown whole, on a card.": "Μια εικόνα με περίγραμμα εμφανίζεται ολόκληρη, πάνω σε κάρτα."
+ "A cut-out picture is shown whole, on a card.": "Μια εικόνα με περίγραμμα εμφανίζεται ολόκληρη, πάνω σε κάρτα.",
+ "Edge rounding": "Στρογγύλεμα ακμών",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Οι αιχμηρές ακμές φαίνονται στρογγυλεμένες με αυτή την ακτίνα στην απόδοση. Το μοντέλο δεν αλλάζει. Φαίνεται στη γωνία.",
+ "Corner": "Γωνία"
 }

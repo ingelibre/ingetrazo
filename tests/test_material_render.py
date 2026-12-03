@@ -274,6 +274,9 @@ class _Node:
         self.type = kind
         self.inputs = {n: _Socket() for n in names}
         self.outputs = {n: _Socket() for n in ("Fac", "Normal", "Object")}
+        if kind == "VECT_MATH":
+            self.inputs = [_Socket(), _Socket()]
+            self.outputs = [_Socket()]
 
 
 class _Tree:
@@ -282,8 +285,10 @@ class _Tree:
         self.links = types.SimpleNamespace(new=self._link)
 
     def _link(self, out, inp):
-        owner = next(n for n in self.nodes if out in n.outputs.values())
-        inp.links.append(types.SimpleNamespace(from_node=owner))
+        owner = next(n for n in self.nodes if out in (
+            n.outputs if isinstance(n.outputs, list) else n.outputs.values()))
+        inp.links[:] = [types.SimpleNamespace(from_node=owner,
+                                              from_socket=out)]
 
 
 class _Nodes(list):
@@ -292,10 +297,13 @@ class _Nodes(list):
 
     def new(self, kind):
         node = _Node({"ShaderNodeBump": "BUMP",
-                      "ShaderNodeTexCoord": "TEX_COORD"}.get(kind,
-                                                             "TEX_NOISE"),
+                      "ShaderNodeTexCoord": "TEX_COORD",
+                      "ShaderNodeBevel": "BEVEL",
+                      "ShaderNodeNewGeometry": "NEW_GEOMETRY",
+                      "ShaderNodeVectorMath": "VECT_MATH"}.get(kind,
+                                                               "TEX_NOISE"),
                      ("Strength", "Distance", "Height", "Scale", "Detail",
-                      "Vector"))
+                      "Vector", "Radius", "Normal"))
         self.append(node)
         return node
 
@@ -307,7 +315,8 @@ class _Mat(dict):
             "Roughness", "Metallic", "IOR", "Transmission Weight", "Alpha",
             "Specular IOR Level", "Coat Weight", "Coat Roughness",
             "Emission Color", "Emission Strength", "Normal",
-            "Specular Tint"))
+            "Specular Tint", "Coat Normal"))
+        self.use_backface_culling = False
         self.node_tree = _Tree(self.bsdf)
         self.blend_method = "BLEND"
 
@@ -387,6 +396,84 @@ def test_blender_sets_the_varnish_and_the_specular(script):
     assert inp["Specular IOR Level"].default_value == 0.9
     assert inp["Specular Tint"].default_value == (1.0, 1.0, 1.0, 1.0)
     assert plaster.bsdf.inputs["Specular IOR Level"].default_value == 0.3
+
+
+def test_cycles_rounds_the_edges_with_a_node(script):
+    mod, bpy = script
+    oak, stone, tile, plain, sides = mats = [_Mat(
+        {"ingetrazo_finish": "satin", "ingetrazo_render": own}) for own in (
+        {"edge_radius": 0.01}, {"edge_radius": 0.02, "bump": 0.5},
+        {"edge_radius": 0.005}, {"coat": 0.5}, {"edge_radius": 0.01})]
+    relief = _Node("NORMAL_MAP", ())
+    tile.node_tree.nodes.append(relief)
+    tile.node_tree.links.new(relief.outputs["Normal"],
+                             tile.bsdf.inputs["Normal"])
+    sides.use_backface_culling = True         # beveled for real instead
+    bpy.data.materials = mats
+
+    def feeds(sock):
+        return sock.links[0].from_node if sock.links else None
+    mod.apply_finishes("cycles")
+    bevel = feeds(oak.bsdf.inputs["Normal"])
+    assert bevel.type == "BEVEL"
+    assert bevel.inputs["Radius"].default_value == 0.01
+    assert feeds(oak.bsdf.inputs["Coat Normal"]) is bevel
+    # Under the grain, and added to what a map turns.
+    grain = feeds(stone.bsdf.inputs["Normal"])
+    assert grain.type == "BUMP"
+    assert feeds(grain.inputs["Normal"]).type == "BEVEL"
+    steps, node = [], feeds(tile.bsdf.inputs["Normal"])
+    while node.type == "VECT_MATH":
+        steps.append(node)
+        node = feeds(node.inputs[0])
+    assert [s.operation for s in steps] == ["NORMALIZE", "ADD", "SUBTRACT"]
+    assert node is relief
+    assert feeds(steps[1].inputs[1]).type == "BEVEL"
+    assert feeds(steps[2].inputs[1]).type == "NEW_GEOMETRY"
+    for mat in (plain, sides):
+        assert feeds(mat.bsdf.inputs["Normal"]) is None
+    # The other engine has no such node: its edges are beveled.
+    bpy.data.materials = [_Mat(dict(oak))]
+    mod.apply_finishes("eevee")
+    assert feeds(bpy.data.materials[0].bsdf.inputs["Normal"]) is None
+
+
+def test_the_faces_to_bevel(script):
+    mod, _bpy = script
+    oak, plain, red, blue = (_Mat({"ingetrazo_render": own}) for own in (
+        {"edge_radius": 0.01}, {}, {"edge_radius": 0.02}, {}))
+    red.use_backface_culling = blue.use_backface_culling = True
+    corners = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 0, 2), (1, 0, 2),
+               (1, 1, 2)]
+    mesh = types.SimpleNamespace(
+        materials=[oak, plain, red, blue],
+        vertices=[types.SimpleNamespace(co=c) for c in corners],
+        polygons=[types.SimpleNamespace(index=i, material_index=m, vertices=v)
+                  for i, (m, v) in enumerate((
+                      (0, (0, 1, 2)), (1, (0, 1, 2)), (2, (0, 1, 2)),
+                      (3, (2, 1, 0)), (3, (3, 4, 5))))])
+    # A face painted on both sides: the one behind goes with the front's.
+    assert mod._face_radii(mesh, "eevee") == [0.01, 0.0, 0.02, 0.02, 0.0]
+    assert mod._face_radii(mesh, "cycles") == [0.0, 0.0, 0.02, 0.02, 0.0]
+    mesh.materials = [plain, plain, blue, None]
+    assert mod._face_radii(mesh, "eevee") == []
+
+
+def test_the_edge_rounding_is_kept_and_travels(tmp_path):
+    scene = _scene_with([
+        ("Encimera", {"color": (0.8, 0.8, 0.8)},
+         {"finish": "gloss", "render": {"edge_radius": 0.02}})])
+    path = tmp_path / "doc.igz"
+    igz.save_scene(scene, path)
+    again = Scene()
+    igz.load_into(again, path)
+    assert again.materials["Encimera"].render == {"edge_radius": 0.02}
+    out = tmp_path / "m.glb"
+    save_glb(scene, out)
+    mat = _glb_json(out)["materials"][0]
+    assert mat["extras"]["ingetrazo_render"] == {"edge_radius": 0.02}
+    assert "extensions" not in mat            # nothing for other programs
+    assert all(v["edge_radius"] == 0.0 for v in fin.BASE.values())
 
 
 # ---- the preview ball ----------------------------------------------------------------
@@ -526,6 +613,8 @@ def test_a_double_click_goes_back_to_the_finish():
     slider = dlg._rows["roughness"][0]
     assert slider.value() != slider.mark()
     QTest.mouseDClick(slider, Qt.LeftButton)
+    # Qt leaves the button down, and Sync waits for it in the next file.
+    QTest.mouseRelease(slider, Qt.LeftButton)
     assert slider.value() == slider.mark()
     assert dlg.render() == {"metallic": 0.5}              # only that one
 

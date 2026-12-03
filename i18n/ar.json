@@ -4794,5 +4794,8 @@
  "Cloth": "قماش",
  "Floor": "أرضية",
  "Room": "غرفة",
- "A cut-out picture is shown whole, on a card.": "تُعرض الصورة المقصوصة كاملة على بطاقة."
+ "A cut-out picture is shown whole, on a card.": "تُعرض الصورة المقصوصة كاملة على بطاقة.",
+ "Edge rounding": "تدوير الحواف",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "تبدو الحواف الحادة مدوّرة بنصف القطر هذا في التصيير. لا يتغير النموذج. يظهر ذلك على الزاوية.",
+ "Corner": "زاوية"
 }

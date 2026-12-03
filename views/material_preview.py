@@ -5,11 +5,11 @@ material answers light, drawn in a few milliseconds as its sliders move.
 
 It is not a render. The material goes on a ball of a metre across in a small
 made-up studio — a window, a lamp, a horizon and a chequered wall behind —
-or on one of the shapes of ``views.preview_shapes``: a cube, a cloth, a
-floor, a room. Each pixel adds up what the render's material has: the colour
-or the picture at its real size, the reflection of what is around blurred by
-the roughness, the metal's tint, the varnish on top, the refraction, the
-grain of the relief, the surface's own light and the maps
+or on one of the shapes of ``views.preview_shapes``: a cube, its corner, a
+cloth, a floor, a room. Each pixel adds up what the render's material has:
+the colour or the picture at its real size, the reflection of what is around
+blurred by the roughness, the metal's tint, the varnish on top, the
+refraction, the grain of the relief, the surface's own light and the maps
 (core.material_maps). numpy only: no OpenGL context, no Blender.
 """
 from __future__ import annotations
@@ -250,6 +250,8 @@ def shade(on, values: dict, color=None, picture=None,
         alpha = np.ones(many)
 
     n = smooth_n = on.n
+    if values["edge_radius"] > 0.0:
+        n = smooth_n = on.rounded(values["edge_radius"])
     if "normal" in maps:
         slope, amount = on.sample(maps["normal"], tile), values["bump"]
         wide, high = on.frame(math.radians(float(tile[2] or 0.0)))
@@ -322,6 +324,8 @@ class MaterialPreview(QWidget):
     #: full once it rests this many milliseconds.
     QUICK = 112
     REST = 160
+    #: How long the close look at an edge stays after the last change.
+    CLOSE = 2000
 
     def __init__(self, color=None, texture=None, opacity=None,
                  parent=None) -> None:
@@ -342,6 +346,10 @@ class MaterialPreview(QWidget):
         self._rest.setSingleShot(True)
         self._rest.setInterval(self.REST)
         self._rest.timeout.connect(self.update)
+        self._near = QTimer(self)
+        self._near.setSingleShot(True)
+        self._near.setInterval(self.CLOSE)
+        self._near.timeout.connect(self.step_back)
 
     def show_maps(self, maps, picture) -> None:
         """Lay other ``maps``, over the picture at ``picture``."""
@@ -362,10 +370,34 @@ class MaterialPreview(QWidget):
         """Show the material on ``shape``: "ball" or one of
         ``preview_shapes.SHAPES``."""
         shape = shape if shape in preview_shapes.SHAPES else "ball"
-        if shape == self._shape:
+        if shape == self._shape and not self._near.isActive():
             return
+        self._near.stop()
         self._shape = shape
         self._redraw()
+
+    def look_close(self, held=lambda: False) -> None:
+        """Show the corner of a cube for a moment, and while ``held`` says
+        so, whatever the shape: an edge's rounding is millimetres, a pixel
+        or two on the whole cube."""
+        if self.cut_out() or self._shape == "corner":
+            return
+        self._held = held
+        was = self._near.isActive()
+        self._near.start()
+        if not was:
+            self._redraw()
+
+    def step_back(self) -> None:
+        """Back to the whole shape, once nothing is held."""
+        if self._held():
+            self._near.start()
+        else:
+            self._redraw()
+
+    def drawn_shape(self) -> str:
+        """The shape on view now: the chosen one, or the close look."""
+        return "corner" if self._near.isActive() else self._shape
 
     def _redraw(self) -> None:
         self._image = self._quick = None
@@ -390,11 +422,12 @@ class MaterialPreview(QWidget):
         return self._image
 
     def _draw(self, side: int) -> QImage:
-        if self._shape == "ball" or self.cut_out():
+        shape = self.drawn_shape()
+        if shape == "ball" or self.cut_out():
             data = ball(side, self._values, ripples=self._ripples,
                         **self._look)
         else:
-            data = shade(preview_shapes.surface(self._shape, side),
+            data = shade(preview_shapes.surface(shape, side),
                          self._values, ripples=self._ripples, **self._look)
         return QImage(data.tobytes(), side, side, side * 3,
                       QImage.Format_RGB888).copy()

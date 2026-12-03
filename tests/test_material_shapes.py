@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """What «Material for the render» previews a material on: the ball, a cube,
-a cloth, a floor and a room (views.preview_shapes)."""
+its corner, a cloth, a floor and a room (views.preview_shapes)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -17,7 +17,7 @@ if QApplication.instance() is None:
 from core import finish as fin  # noqa: E402
 
 SIDE = 72
-SHAPES = ("cube", "cloth", "floor", "room")
+SHAPES = ("cube", "corner", "cloth", "floor", "room")
 RED = (0.75, 0.18, 0.14)
 
 
@@ -68,7 +68,8 @@ def test_the_ball_is_the_one_it_was():
 def test_every_slider_shows_on_every_shape(shape, render):
     plain, moved = _on(shape), _on(shape, render=render)
     assert abs(plain - moved).max() > 10
-    assert abs(plain - moved)[0].max() == 0       # what is around it stays
+    if shape != "corner":                         # it fills the picture
+        assert abs(plain - moved)[0].max() == 0   # what is around it stays
 
 
 @pytest.mark.parametrize("shape", SHAPES)
@@ -109,7 +110,8 @@ def test_each_map_shows_on_every_shape(shape, kind):
     flat = _on(shape, "gloss", **look)
     with_map = _on(shape, "gloss", {"bump": 1.0} if kind == "normal" else None,
                    maps={kind: data}, **look)
-    assert abs(flat - with_map).max() > 10
+    # From so close, flat faces have little to reflect.
+    assert abs(flat - with_map).max() > (5 if shape == "corner" else 10)
 
 
 def test_a_picture_stands_upright_on_the_front():
@@ -134,6 +136,20 @@ def test_the_cloth_comes_with_the_program():
     assert abs(threads.mean() * (len(x) - 1) - CLOTH_SIDE) < 0.1
     spec = Path(app_root() / "ingetrazo.spec").read_text(encoding="utf-8")
     assert "resources/preview/*.npz" in spec
+
+
+def test_the_edge_rounding_shows_on_the_cube_only():
+    for shape in ("ball", *SHAPES):
+        hard, round_ = (_on(shape, "gloss", {"edge_radius": r})
+                        for r in (0.0, 0.02))
+        moved = abs(hard - round_).max(-1) > 10
+        assert moved.any() == (shape in ("cube", "corner")), shape
+        assert moved.mean() < 0.25
+    # From close by, each millimetre more is wider.
+    plain = _on("corner", "metal")
+    wide = [(abs(plain - _on("corner", "metal", {"edge_radius": r})).max(-1)
+             > 10).sum() for r in (0.002, 0.01, 0.03, 0.05)]
+    assert wide == sorted(wide) and wide[0] > 0 and wide[-1] > 2 * wide[1]
 
 
 # ---- the window ----------------------------------------------------------------
@@ -209,6 +225,45 @@ def test_a_cut_out_picture_keeps_its_card(tmp_path):
     assert tip and tip != _dialog().shapes._buttons["cube"].toolTip()
     assert _dialog().preview.shape() == "room"
     assert _dialog().shapes.isEnabled()
+
+
+def test_the_edge_rounding_is_seen_from_close_by_for_a_moment():
+    from PySide6.QtTest import QTest
+    dlg = _dialog()
+    dlg.shapes._buttons["floor"].click()
+    slider, spin, *_ = dlg._rows["edge_radius"]
+    spin.setValue(12.5)
+    assert dlg.render() == {"coat": 0.6, "edge_radius": 0.0125}
+    assert (slider.value(), slider.maximum()) == (25, 100)
+    assert spin.maximum() == 50.0 and spin.suffix() == " mm"
+    assert dlg.preview.drawn_shape() == "corner"
+    assert dlg.preview.shape() == "floor"
+    near = dlg.preview.image().copy()
+    slider.setValue(80)
+    assert spin.value() == 40.0
+    assert dlg.preview.image() != near
+    # It goes back on its own, or when a shape is chosen: the same one too.
+    dlg.preview._near.setInterval(20)
+    slider.setValue(81)
+    QTest.qWait(120)
+    assert dlg.preview.drawn_shape() == "floor"
+    slider.setSliderDown(True)
+    slider.setValue(82)
+    QTest.qWait(120)
+    assert dlg.preview.drawn_shape() == "corner"      # still held
+    slider.setSliderDown(False)
+    QTest.qWait(120)
+    assert dlg.preview.drawn_shape() == "floor"
+    slider.setValue(83)
+    dlg.shapes._buttons["floor"].click()
+    assert dlg.preview.drawn_shape() == "floor"
+    dlg.revert("edge_radius")
+    assert dlg.render() == {"coat": 0.6}
+    # Chosen, the corner stays.
+    dlg.shapes._buttons["corner"].click()
+    slider.setValue(30)
+    QTest.qWait(120)
+    assert dlg.preview.drawn_shape() == dlg.preview.shape() == "corner"
 
 
 def test_the_window_did_not_grow_wider():

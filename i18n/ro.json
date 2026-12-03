@@ -4757,5 +4757,8 @@
  "Cloth": "Pânză",
  "Floor": "Pardoseală",
  "Room": "Cameră",
- "A cut-out picture is shown whole, on a card.": "O imagine decupată este afișată întreagă, pe un cartonaș."
+ "A cut-out picture is shown whole, on a card.": "O imagine decupată este afișată întreagă, pe un cartonaș.",
+ "Edge rounding": "Rotunjirea muchiilor",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Muchiile vii apar rotunjite cu această rază în randare. Modelul nu se schimbă. Se vede pe colț.",
+ "Corner": "Colț"
 }

@@ -2994,6 +2994,15 @@ def _shape_cube(p, ink):
     p.drawLine(QPointF(24, 23), QPointF(24, 41))
 
 
+def _shape_corner(p, ink):
+    # The cube from so close that only a corner of it fits.
+    p.setBrush(Qt.NoBrush)
+    p.drawRoundedRect(QRectF(8, 8, 32, 32), 5, 5)
+    _accent_line(p)
+    p.drawPolyline([QPointF(8, 15), QPointF(24, 24), QPointF(40, 15)])
+    p.drawLine(QPointF(24, 24), QPointF(24, 40))
+
+
 def _shape_cloth(p, ink):
     # A square cloth on a ball: two of its corners hang, and the ball shows
     # between them.
@@ -3257,8 +3266,8 @@ _DRAW = {
     "panel_terrain": _panel_terrain, "panel_browser": _panel_browser,
     "panel_ai": _panel_ai, "panel_render": _panel_render,
     "shape_ball": _shape_ball, "shape_cube": _shape_cube,
-    "shape_cloth": _shape_cloth, "shape_floor": _shape_floor,
-    "shape_room": _shape_room,
+    "shape_corner": _shape_corner, "shape_cloth": _shape_cloth,
+    "shape_floor": _shape_floor, "shape_room": _shape_room,
     "panel_solid_inspector": _panel_solid_inspector,
     "panel_levels": _panel_levels, "panel_options": _panel_options,
     "layers_panel": _layers_panel, "layers_make_active": _layers_make_active,

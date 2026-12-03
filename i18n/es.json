@@ -4757,5 +4757,8 @@
  "Cloth": "Tela",
  "Floor": "Suelo",
  "Room": "Habitación",
- "A cut-out picture is shown whole, on a card.": "Una imagen recortada se muestra entera, en una tarjeta."
+ "A cut-out picture is shown whole, on a card.": "Una imagen recortada se muestra entera, en una tarjeta.",
+ "Edge rounding": "Redondeo de aristas",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Las aristas vivas se ven redondeadas con este radio en el render. El modelo no cambia. Se ve en la esquina.",
+ "Corner": "Esquina"
 }

@@ -4758,5 +4758,8 @@
  "Cloth": "천",
  "Floor": "바닥",
  "Room": "방",
- "A cut-out picture is shown whole, on a card.": "오려낸 이미지는 카드에 전체가 표시됩니다."
+ "A cut-out picture is shown whole, on a card.": "오려낸 이미지는 카드에 전체가 표시됩니다.",
+ "Edge rounding": "모서리 둥글림",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "렌더링에서 날카로운 모서리가 이 반지름만큼 둥글게 보입니다. 모델은 바뀌지 않습니다. 꼭짓점에서 볼 수 있습니다.",
+ "Corner": "꼭짓점"
 }

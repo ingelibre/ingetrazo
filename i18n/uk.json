@@ -4766,5 +4766,8 @@
  "Cloth": "Тканина",
  "Floor": "Підлога",
  "Room": "Кімната",
- "A cut-out picture is shown whole, on a card.": "Вирізане зображення показується повністю, на картці."
+ "A cut-out picture is shown whole, on a card.": "Вирізане зображення показується повністю, на картці.",
+ "Edge rounding": "Заокруглення ребер",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Гострі ребра виглядають у рендері заокругленими з цим радіусом. Модель не змінюється. Це видно на куті.",
+ "Corner": "Кут"
 }

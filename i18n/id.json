@@ -4761,5 +4761,8 @@
  "Cloth": "Kain",
  "Floor": "Lantai",
  "Room": "Ruangan",
- "A cut-out picture is shown whole, on a card.": "Gambar yang dipotong ditampilkan utuh, pada sebuah kartu."
+ "A cut-out picture is shown whole, on a card.": "Gambar yang dipotong ditampilkan utuh, pada sebuah kartu.",
+ "Edge rounding": "Pembulatan tepi",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Tepi tajam tampak membulat dengan radius ini pada render. Model tidak berubah. Sudut memperlihatkannya.",
+ "Corner": "Sudut"
 }

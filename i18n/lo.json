@@ -4761,5 +4761,8 @@
  "Cloth": "ຜ້າ",
  "Floor": "ພື້ນ",
  "Room": "ຫ້ອງ",
- "A cut-out picture is shown whole, on a card.": "ຮູບທີ່ຕັດຂອບແລ້ວຈະສະແດງທັງໝົດຢູ່ເທິງບັດ."
+ "A cut-out picture is shown whole, on a card.": "ຮູບທີ່ຕັດຂອບແລ້ວຈະສະແດງທັງໝົດຢູ່ເທິງບັດ.",
+ "Edge rounding": "ຄວາມມົນຂອງຂອບ",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "ຂອບແຫຼມຈະເບິ່ງມົນຕາມລັດສະໝີນີ້ໃນການເຣນເດີ. ໂມເດວບໍ່ປ່ຽນ. ເບິ່ງໄດ້ທີ່ມຸມ.",
+ "Corner": "ມຸມ"
 }

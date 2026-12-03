@@ -4760,5 +4760,8 @@
  "Cloth": "Tela",
  "Floor": "Terra",
  "Room": "Habitació",
- "A cut-out picture is shown whole, on a card.": "Una imatge retallada es mostra sencera, sobre una targeta."
+ "A cut-out picture is shown whole, on a card.": "Una imatge retallada es mostra sencera, sobre una targeta.",
+ "Edge rounding": "Arrodoniment d'arestes",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Les arestes vives es veuen arrodonides amb aquest radi al render. El model no canvia. Es veu a la cantonada.",
+ "Corner": "Cantonada"
 }

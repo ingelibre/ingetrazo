@@ -4761,5 +4761,8 @@
  "Cloth": "ผ้า",
  "Floor": "พื้น",
  "Room": "ห้อง",
- "A cut-out picture is shown whole, on a card.": "ภาพที่ตัดขอบแล้วจะแสดงทั้งภาพบนการ์ด"
+ "A cut-out picture is shown whole, on a card.": "ภาพที่ตัดขอบแล้วจะแสดงทั้งภาพบนการ์ด",
+ "Edge rounding": "ความมนของขอบ",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "ขอบคมจะดูมนตามรัศมีนี้ในภาพเรนเดอร์ โมเดลไม่เปลี่ยน ดูได้ที่มุม",
+ "Corner": "มุม"
 }

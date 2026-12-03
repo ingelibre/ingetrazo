@@ -6,17 +6,17 @@ light in Render with Blender, beyond the six finishes.
 The finish stays the starting point — chosen here or guessed from the name
 — and each slider adjusts one channel of it: reflection (the roughness
 turned round), metallic, transparency, relief and the surface's own light;
-and, folded under «Advanced», the varnish and the specular. A row that only
-means something with another one shows under it when it does: the
-refraction index of what is transparent, the colour of what glows. A ball
-previews the result (views.material_preview). A mark on each slider is the
-finish's own value, so the user sees how far they moved from it, and a
-double click goes back to it. Only the channels the user touched and left
-away from the finish are kept (``Material.render``); «Reset to the finish»
-drops them.
+and, folded under «Advanced», the varnish, the specular and the rounding of
+the edges. A row that only means something with another one shows under it
+when it does: the refraction index of what is transparent, the colour of what
+glows. A ball previews the result (views.material_preview). A mark on each
+slider is the finish's own value, so the user sees how far they moved from it,
+and a double click goes back to it. Only the channels the user touched and
+left away from the finish are kept (``Material.render``); «Reset to the
+finish» drops them.
 
-The ball can be a cube, a cloth, a floor or a room instead (views.
-preview_shapes): what is best to judge this material on. The choice is the
+The ball can be a cube, its corner, a cloth, a floor or a room instead
+(views.preview_shapes): what is best to judge this material on. The choice is the
 user's, not the material's: the next one opens on the same shape.
 
 A material with a picture takes maps too (core.material_maps): «Load maps…»
@@ -64,7 +64,11 @@ _ADVANCED = (
     ("coat", "Varnish", 100, 0, " %", False),
     ("coat_roughness", "Varnish roughness", 100, 0, " %", False),
     ("specular", "Specular", 100, 0, " %", False),
+    ("edge_radius", "Edge rounding", 2000, 1, " mm", False),
 )
+
+#: How many of a suffix's units one of the stored value is.
+_UNITS = {" %": 100.0, " mm": 1000.0}
 
 #: A row that only means something while another channel is above zero: it
 #: shows under that one's, a step in.
@@ -248,12 +252,9 @@ class MaterialRenderDialog(QDialog):
             spin = QDoubleSpinBox(self)
             spin.setDecimals(decimals)
             spin.setSuffix(suffix)
-            if suffix == " %":
-                spin.setRange(0.0, 100.0)
-                spin.setSingleStep(1.0)
-            else:
-                spin.setRange(lo, hi)
-                spin.setSingleStep(1.0 / scale)
+            unit = _UNITS.get(suffix, 1.0)
+            spin.setRange(lo * unit, hi * unit)
+            spin.setSingleStep(1.0 if suffix in _UNITS else 1.0 / scale)
             spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
             spin.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             spin.setAccessibleName(tr(label))
@@ -437,6 +438,8 @@ class MaterialRenderDialog(QDialog):
         lo, hi = fin.CHANNELS[key]
         self._values[key] = min(hi, max(lo, float(value)))
         self._own.add(key)
+        if key == "edge_radius":
+            self.preview.look_close(self._rows[key][0].isSliderDown)
         self._show_all()
 
     # ---- the widgets -----------------------------------------------------------
@@ -520,17 +523,13 @@ class MaterialRenderDialog(QDialog):
 
     def _on_spin(self, key: str, shown: float) -> None:
         _slider, spin, _scale, flip, _lab = self._rows[key]
-        if spin.suffix() == " %":
-            value = 1.0 - shown / 100.0 if flip else shown / 100.0
-        else:
-            value = shown
-        self.set_value(key, value)
+        value = shown / _UNITS.get(spin.suffix(), 1.0)
+        self.set_value(key, 1.0 - value if flip else value)
 
     def _shown(self, key: str, value: float) -> float:
         _slider, spin, _scale, flip, _lab = self._rows[key]
-        if spin.suffix() == " %":
-            return (1.0 - value if flip else value) * 100.0
-        return value
+        return (1.0 - value if flip else value) * _UNITS.get(
+            spin.suffix(), 1.0)
 
     def _pos(self, key: str, value: float) -> int:
         _slider, _spin, scale, flip, _lab = self._rows[key]
@@ -568,6 +567,10 @@ class MaterialRenderDialog(QDialog):
             if not rests:
                 slider.setToolTip(tr("The mark is the finish's own value: "
                                      "double-click to go back to it."))
+        for w in self._rows["edge_radius"][1], self._rows["edge_radius"][4]:
+            w.setToolTip(tr(
+                "Hard edges look rounded by this radius in the render. The "
+                "model does not change. The corner shows it."))
         self.advanced.say(
             [tr(label) for key, label, *_ in _ADVANCED
              if abs(self._values[key] - base[key]) > 1e-6

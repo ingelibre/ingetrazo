@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """What «Material for the render» can preview a material on, besides the
-ball: a cube, a cloth, a floor and a room.
+ball: a cube, its corner, a cloth, a floor and a room.
 
 A shape says, once per size, what there is at each pixel it covers — the
 point, its normal, the way to the eye, where a picture falls and the light
@@ -66,6 +66,10 @@ class Surface:
     def mirror(self, way, rough):
         """What is seen along ``way``, blurred as ``rough`` does."""
         raise NotImplementedError
+
+    def rounded(self, _metres):
+        """The normals with the hard edges rounded, where there are any."""
+        return self.n
 
     def frame(self, turn):
         """The ways a picture turned ``turn`` grows along and up."""
@@ -312,11 +316,13 @@ class _Cube(_Piece):
     HALF = 0.5
     TURN = math.radians(34.0)
     BACK = -1.6                                     # the wall behind
+    #: The eye, what it looks at and how wide, in degrees.
+    EYE, AT, WIDE = (0.0, 1.55, 3.6), (0.0, 0.44, 0.0), 27.0
 
     def __init__(self, side) -> None:
         c, s = math.cos(self.TURN), math.sin(self.TURN)
         self.turn = np.array(((c, 0, -s), (0, 1, 0), (s, 0, c)), dtype=F)
-        look = _look(side, (0.0, 1.55, 3.6), (0.0, 0.44, 0.0), 27.0)
+        look = _look(side, self.EYE, self.AT, self.WIDE)
         half, cells = self.HALF, 13
         a, b = (q.ravel() for q in np.meshgrid(
             np.linspace(-half, half, cells), np.linspace(-half, half, cells)))
@@ -341,6 +347,15 @@ class _Cube(_Piece):
         super().__init__(side, look, np.concatenate(tri), x, n, uv, across,
                          sky, zero.repeat(len(faces)) + 1.0)
         self.scene = self._stage(side, look)
+        self._local = (self.p - F((0.0, half, 0.0))) @ self.turn.T.astype(F)
+
+    def rounded(self, metres):
+        # A pixel that holds the whole edge sees only some of it.
+        wide = np.maximum(F(metres), 0.75 * self.foot)[:, None]
+        over = np.maximum(np.abs(self._local) - (self.HALF - wide), 0.0)
+        out = unit((over * np.sign(self._local)) @ self.turn.astype(F)
+                   + self.n * F(1e-6))
+        return unit(self.n + (out - self.n) * np.minimum(1.0, metres / wide))
 
     def _stage(self, side, look):
         """The studio's chequered floor and wall, with the cube's shadow."""
@@ -388,7 +403,11 @@ class _Cube(_Piece):
         x, z = self.p[:, 0] + way[:, 0] * t, self.p[:, 2] + way[:, 2] * t
         even = (np.floor(x * 3.0) + np.floor(z * 3.0)) % 2
         keep = np.clip(1.0 - 2.2 * rough, 0, 1) * np.clip(1.3 - t / 4.0, 0, 1)
-        floor = (0.36 + (even - 0.5) * 0.16 * keep)             * (0.4 + 0.6 * smooth(0.0, 0.35, t))
+        # Where the surface bends, the squares are too thin to be seen.
+        bent = 1.0 - (unit(way + self.eye) * self.n).sum(1)
+        keep = keep * np.clip(1.0 - bent * 40.0, 0.0, 1.0)
+        floor = ((0.36 + (even - 0.5) * 0.16 * keep)
+                 * (0.4 + 0.6 * smooth(0.0, 0.35, t)))
         edge = 0.02 + rough * 0.5
         below = smooth(-edge, edge, -way[:, 1])
         level = np.sqrt(way[:, 0] ** 2 + way[:, 2] ** 2 + 1e-6)
@@ -404,6 +423,17 @@ class _Cube(_Piece):
 
 def cube(side) -> Surface:
     return _Cube(side)
+
+
+class _Corner(_Cube):
+    """The cube's nearest corner from close by: a foot of it, to see a
+    rounding of millimetres."""
+
+    EYE, AT, WIDE = (0.0, 1.62, 1.62), (-0.14, 0.965, 0.66), 14.0
+
+
+def corner(side):
+    return _Corner(side)
 
 
 # ---- the cloth ---------------------------------------------------------------
@@ -639,7 +669,7 @@ class _Room(Surface):
         paint[(axis != 1) & (p[:, 1] < 0.09)] = 0.82
         self._light = self._lights(p, n, np.zeros(len(p), bool))
         scene = paint * self.diffuse(n)[:, None]
-        left, (_x, y, z) = (axis == 0) & (p[:, 0] < 0.0), p.T
+        left, (y, z) = (axis == 0) & (p[:, 0] < 0.0), p.T[1:]
         scene[left & (y > self.SILL - 0.06) & (y < self.HEAD + 0.06)
               & (z > self.FAR - 0.06) & (z < self.NEAR + 0.06)] = 0.62
         pane = (self._window(y, z, 0.012) * left
@@ -728,10 +758,11 @@ def room(side) -> Surface:
 
 
 #: The shapes besides the ball, by the name the settings keep.
-SHAPES = {"cube": cube, "cloth": cloth, "floor": floor, "room": room}
+SHAPES = {"cube": cube, "corner": corner, "cloth": cloth, "floor": floor,
+          "room": room}
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=8)
 def surface(shape: str, side: int) -> Surface:
     """``shape`` drawn ``side`` pixels wide, kept for the next time."""
     return SHAPES[shape](side)

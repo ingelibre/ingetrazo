@@ -4757,5 +4757,8 @@
  "Cloth": "Платно",
  "Floor": "Под",
  "Room": "Соба",
- "A cut-out picture is shown whole, on a card.": "Исечената слика се прикажува цела, на картичка."
+ "A cut-out picture is shown whole, on a card.": "Исечената слика се прикажува цела, на картичка.",
+ "Edge rounding": "Заоблување на рабовите",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Острите рабови изгледаат заоблени со овој радиус во рендерот. Моделот не се менува. Се гледа на аголот.",
+ "Corner": "Агол"
 }

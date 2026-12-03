@@ -4757,5 +4757,8 @@
  "Cloth": "Kumaş",
  "Floor": "Zemin",
  "Room": "Oda",
- "A cut-out picture is shown whole, on a card.": "Kesilmiş bir resim, bir kart üzerinde bütün olarak gösterilir."
+ "A cut-out picture is shown whole, on a card.": "Kesilmiş bir resim, bir kart üzerinde bütün olarak gösterilir.",
+ "Edge rounding": "Kenar yuvarlama",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Keskin kenarlar render'da bu yarıçapla yuvarlatılmış görünür. Model değişmez. Köşede görülür.",
+ "Corner": "Köşe"
 }

@@ -4758,5 +4758,8 @@
  "Cloth": "Telo",
  "Floor": "Pavimento",
  "Room": "Stanza",
- "A cut-out picture is shown whole, on a card.": "Un'immagine ritagliata è mostrata intera, su un cartoncino."
+ "A cut-out picture is shown whole, on a card.": "Un'immagine ritagliata è mostrata intera, su un cartoncino.",
+ "Edge rounding": "Arrotondamento spigoli",
+ "Hard edges look rounded by this radius in the render. The model does not change. The corner shows it.": "Gli spigoli vivi appaiono arrotondati con questo raggio nel render. Il modello non cambia. Si vede sull'angolo.",
+ "Corner": "Angolo"
 }
