@@ -750,3 +750,34 @@ def untinted_texture(tex: dict) -> dict:
     if base:
         entry["path"] = base
     return entry
+
+
+#: How close (relative) a tile's height/width must be to its image's own
+#: proportions to count as "following the image" when the image changes.
+_ASPECT_TOLERANCE = 0.01
+
+
+def image_replaced(tex: dict, path, old_aspect=None,
+                   new_aspect=None) -> dict:
+    """The entry *tex* drawing the image at *path* instead (#1771).
+
+    Everything that says WHERE and HOW the image lies stays: the tile width,
+    the turn, a placement by hand (``uvw``) and the colour — re-tinted from
+    the new image, so a coloured brick stays that colour. The tile height
+    follows the new image's proportions only when it followed the old
+    one's (*old_aspect*/*new_aspect* are height/width); a height the user
+    set apart from the picture is theirs and stays. Without both aspects
+    the size is left alone."""
+    if not tex:
+        return tex
+    entry = untinted_texture(tex)
+    entry["path"] = str(path)
+    sw = float(entry.get("sw", 1.0))
+    sh = float(entry.get("sh", 1.0))
+    if (old_aspect and new_aspect and abs(sw) > 1e-9
+            and abs(sh / sw - old_aspect) <= _ASPECT_TOLERANCE * old_aspect):
+        entry["sh"] = sw * new_aspect
+    tint = tex.get("tint")
+    if tint:
+        return tinted_texture(entry, tint, int(tex.get("tint_mode", 0) or 0))
+    return entry
