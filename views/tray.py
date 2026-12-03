@@ -6361,7 +6361,9 @@ class EntityInfoPanel(QWidget):
         grid.addWidget(self._t3d_text, 0, 1)
         grid.addWidget(captions[1], 1, 0)
         grid.addWidget(self._t3d_font, 1, 1)
-        grid.addLayout(style_row, 2, 1)
+        # Under the captions too: beside them, two long words (Russian) made
+        # the panel wider than its 245 px.
+        grid.addLayout(style_row, 2, 0, 1, 2)
         grid.addWidget(captions[2], 3, 0)
         grid.addWidget(self._t3d_height, 3, 1)
         grid.addWidget(captions[3], 4, 0)
