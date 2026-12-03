@@ -1580,6 +1580,8 @@
  "Yellow and gray squares": "Κίτρινα και γκρι τετράγωνα",
  "Yellow carpet": "Κίτρινο χαλί",
  "Yellow classic": "Κλασικό κίτρινο",
+ "Free orbit: go over the model": "Ελεύθερη τροχιά: πέρασμα πάνω από το μοντέλο",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Η κάμερα μπορεί να κάνει πλήρη περιστροφή από πάνω και από κάτω· το μοντέλο μπορεί να βρεθεί ανάποδα. Οποιαδήποτε τυπική όψη το ισιώνει.",
  "Yellow lemon and white tiles": "Κίτρινα λεμόνια και λευκά πλακάκια",
  "Yellow lemon tiles": "Κίτρινα πλακάκια με λεμόνι",
  "Yellow medium carpeting": "Κίτρινο χαλί μεσαίου πάχους",
@@ -4719,7 +4721,5 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
- "Free orbit: go over the model": "Ελεύθερη τροχιά: πέρασμα πάνω από το μοντέλο",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Η κάμερα μπορεί να κάνει πλήρη περιστροφή από πάνω και από κάτω· το μοντέλο μπορεί να βρεθεί ανάποδα. Οποιαδήποτε τυπική όψη το ισιώνει."
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
 }

@@ -1580,6 +1580,8 @@
  "Yellow and gray squares": "Pătrate galbene și gri",
  "Yellow carpet": "Covor galben",
  "Yellow classic": "Galben clasic",
+ "Free orbit: go over the model": "Orbită liberă: trecere peste model",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Camera poate face turul complet pe deasupra și pe dedesubt; modelul poate ajunge cu susul în jos. Orice vedere standard îl îndreaptă.",
  "Yellow lemon and white tiles": "Plăci cu lămâi galbene și plăci albe",
  "Yellow lemon tiles": "Plăci cu lămâi galbene",
  "Yellow medium carpeting": "Mochetă galbenă medie",
@@ -4719,7 +4721,5 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
- "Free orbit: go over the model": "Orbită liberă: trecere peste model",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Camera poate face turul complet pe deasupra și pe dedesubt; modelul poate ajunge cu susul în jos. Orice vedere standard îl îndreaptă."
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
 }

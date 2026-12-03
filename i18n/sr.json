@@ -1580,6 +1580,8 @@
  "Yellow and gray squares": "Жути и сиви квадрати",
  "Yellow carpet": "Жути тепих",
  "Yellow classic": "Жута класична",
+ "Free orbit: go over the model": "Слободна орбита: преко врха модела",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Камера може да се окрене скроз преко врха и испод дна; модел може да заврши наопачке. Сваки стандардни поглед га исправља.",
  "Yellow lemon and white tiles": "Плочице са жутим лимуновима и беле плочице",
  "Yellow lemon tiles": "Плочице са жутим лимуновима",
  "Yellow medium carpeting": "Жути тепих средње дебљине",
@@ -4719,7 +4721,5 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
- "Free orbit: go over the model": "Слободна орбита: преко врха модела",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Камера може да се окрене скроз преко врха и испод дна; модел може да заврши наопачке. Сваки стандардни поглед га исправља."
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
 }

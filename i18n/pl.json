@@ -1583,6 +1583,8 @@
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "Tekst (wypełniane są za Ciebie {proyecto}, {escala}, {fecha}…):",
  "Templates…": "Szablony…",
  "Save this sheet as a template, start a new sheet from one, or pick the template every new sheet uses.": "Zapisz ten arkusz jako szablon, rozpocznij nowy arkusz od jednego lub wybierz szablon, którego będzie używać każdy nowy arkusz.",
+ "Free orbit: go over the model": "Swobodna orbita: przechodzenie nad modelem",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Kamera może obrócić się całkowicie nad górą i pod spodem; model może znaleźć się do góry nogami. Każdy widok standardowy go prostuje.",
  "Dynamic fields for texts and the title block: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}": "Pola dynamiczne dla tekstów i tabelki rysunkowej: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}",
  "Dynamic fields: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {nombre} {hoja} {total}": "Pola dynamiczne: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {nombre} {hoja} {total}",
  "Save this sheet as a template…": "Zapisz ten arkusz jako szablon…",
@@ -4728,7 +4730,5 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
- "Free orbit: go over the model": "Swobodna orbita: przechodzenie nad modelem",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Kamera może obrócić się całkowicie nad górą i pod spodem; model może znaleźć się do góry nogami. Każdy widok standardowy go prostuje."
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
 }

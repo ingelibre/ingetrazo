@@ -1592,6 +1592,8 @@
  "Update the selected scene from the current view": "قم بتحديث المشهد المحدد من العرض الحالي",
  "Update the view to render": "تحديث المشهد للتصيير",
  "Update view": "تحديث العرض",
+ "Free orbit: go over the model": "مدار حر: المرور فوق النموذج",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "يمكن للكاميرا أن تدور دورة كاملة من الأعلى ومن الأسفل؛ وقد يصبح النموذج مقلوبًا. أي عرض قياسي يعيده معتدلًا.",
  "Auto-render": "العرض التلقائي",
  "Re-render the views by themselves when the model changes. Vector views keep their badge and wait for Update.": "إعادة عرض طرق العرض بنفسها عندما يتغير النموذج. تحتفظ عروض المتجهات بشارتها وتنتظر التحديث.",
  "Outdated": "عفا عليها الزمن",
@@ -4756,7 +4758,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "Free orbit: go over the model": "مدار حر: المرور فوق النموذج",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "يمكن للكاميرا أن تدور دورة كاملة من الأعلى ومن الأسفل؛ وقد يصبح النموذج مقلوبًا. أي عرض قياسي يعيده معتدلًا."
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

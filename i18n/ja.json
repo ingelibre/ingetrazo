@@ -1580,6 +1580,8 @@
  "Default template for new sheets": "新しいシートの既定テンプレート",
  "(none — an empty sheet)": "（なし — 空のシート）",
  "Open the templates folder": "テンプレートのフォルダーを開く",
+ "Free orbit: go over the model": "フリーオービット：モデルの上を越える",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "カメラが上側と下側を越えて一回転できます。モデルが逆さまになることがあります。標準ビューを選ぶと元の向きに戻ります。",
  "Save template": "テンプレートを保存",
  "Template name:": "テンプレート名:",
  "Template saved: {name}": "テンプレートを保存しました: {name}",
@@ -4720,7 +4722,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
- "Free orbit: go over the model": "フリーオービット：モデルの上を越える",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "カメラが上側と下側を越えて一回転できます。モデルが逆さまになることがあります。標準ビューを選ぶと元の向きに戻ります。"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
 }

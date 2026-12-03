@@ -1580,6 +1580,8 @@
  "Sheet border": "Рамка листа",
  "Add a label with a leader (click the point, then where the text goes)": "Добавить метку-выноску (кликните точку, затем место для текста)",
  "Add a scale label": "Добавить метку масштаба",
+ "Free orbit: go over the model": "Свободная орбита: через верх модели",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Камера может полностью поворачиваться через верх и низ; модель может оказаться вверх ногами. Любой стандартный вид возвращает её в нормальное положение.",
  "A text block bound to this frame: it reads the frame's scale ({escala}), moves with the frame, and you can drag it anywhere and double-click to edit it.": "Текстовый блок, привязанный к рамке: считывает масштаб рамки ({escala}), двигается вместе с ней, его можно перетаскивать и редактировать двойным кликом.",
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "Редактирование текста: кликните снаружи или Ctrl+Enter для завершения, Esc для отмены.",
  "Arrow head": "Головка стрелки",
@@ -4720,7 +4722,5 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
- "Free orbit: go over the model": "Свободная орбита: через верх модели",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Камера может полностью поворачиваться через верх и низ; модель может оказаться вверх ногами. Любой стандартный вид возвращает её в нормальное положение."
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
 }

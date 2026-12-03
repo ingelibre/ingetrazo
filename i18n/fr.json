@@ -1580,6 +1580,8 @@
  "Add a scale label": "Ajouter une étiquette d'échelle",
  "A text block bound to this frame: it reads the frame's scale ({escala}), moves with the frame, and you can drag it anywhere and double-click to edit it.": "Un bloc de texte lié à ce cadre : il lit l'échelle du cadre ({escala}), se déplace avec lui, et vous pouvez le faire glisser n'importe où et double-cliquer pour le modifier.",
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "Édition du texte : cliquez à l'extérieur ou Ctrl+Entrée pour terminer, Échap pour annuler.",
+ "Free orbit: go over the model": "Orbite libre : passer par-dessus le modèle",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "La caméra peut faire le tour complet par le haut et par le bas ; le modèle peut se retrouver à l'envers. N'importe quelle vue standard le redresse.",
  "Arrow head": "Pointe de flèche",
  "Dot at the text": "Point sur le texte",
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "Texte ({proyecto}, {escala}, {fecha}… sont renseignés automatiquement) :",
@@ -4720,7 +4722,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
- "Free orbit: go over the model": "Orbite libre : passer par-dessus le modèle",
- "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "La caméra peut faire le tour complet par le haut et par le bas ; le modèle peut se retrouver à l'envers. N'importe quelle vue standard le redresse."
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
 }
