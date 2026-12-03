@@ -28,11 +28,13 @@ def folder(tmp_path, monkeypatch):
     templates.set_show_at_start(True)
     st = QSettings()
     st.remove(templates.PINNED_KEY)
-    st.remove(templates.SHOW_RECENT_KEY)
+    for key in (*templates.GROUP_KEYS.values(), templates.RECENT_VIEW_KEY):
+        st.remove(key)
     st.setValue(scale_figure.KEY_ON, "1")
     yield where
     st.remove(templates.PINNED_KEY)
-    st.remove(templates.SHOW_RECENT_KEY)
+    for key in (*templates.GROUP_KEYS.values(), templates.RECENT_VIEW_KEY):
+        st.remove(key)
     templates.set_default(None)
     templates.set_show_at_start(True)
     st.setValue(scale_figure.KEY_ON, "1")
@@ -604,7 +606,7 @@ def test_the_start_window_shows_the_recent_files_still_there(recent):
     dlg = TemplatesDialog(at_start=True)
     assert dlg.windowTitle() != TemplatesDialog().windowTitle()
     assert _texts(dlg.recent_list) == ["Obra A", "Obra B"]
-    assert dlg.recent_list.isVisibleTo(dlg) and dlg.recent_box.isChecked()
+    assert dlg.recent_list.isVisibleTo(dlg)
     assert dlg.chosen() is not None, "a template is still picked first"
     dlg.recent_list.setCurrentRow(1)
     assert dlg.chosen() is None and dlg.chosen_file() == recent[1]
@@ -619,7 +621,7 @@ def test_file_new_from_template_has_no_recent_row(recent):
     dlg = TemplatesDialog()
     assert dlg.recent_list.count() == 0
     assert not dlg.recent_list.isVisibleTo(dlg)
-    assert not dlg.recent_box.isVisibleTo(dlg)
+    assert not dlg.recent_heading.isVisibleTo(dlg)
     dlg.deleteLater()
 
 
@@ -637,21 +639,162 @@ def test_a_recent_file_comes_off_the_list_and_stays_on_disk(recent):
     dlg.deleteLater()
 
 
-def test_the_recent_row_can_be_hidden_for_the_next_starts(recent):
+def _ticks(menu):
+    return {a.text(): a for a in menu.actions() if a.isCheckable()}
+
+
+def test_each_group_is_turned_on_and_off_from_the_wheel(recent):
     from views.templates_dialog import TemplatesDialog
     dlg = TemplatesDialog(at_start=True)
     dlg.recent_list.setCurrentRow(0)
-    dlg.recent_box.setChecked(False)
+    menu = dlg.options_menu()
+    ticks = _ticks(menu)
+    assert [ticks[n].isChecked() for n in
+            ("Ready-made", "Your templates", "Recent files")] == [True] * 3
+    ticks["Recent files"].trigger()
     assert not dlg.recent_list.isVisibleTo(dlg)
-    assert dlg.chosen_file() is None and dlg.chosen() is not None
-    assert not templates.show_recent()
+    assert not dlg.recent_heading.isVisibleTo(dlg)
+    assert dlg.chosen_file() is None and dlg.chosen() is not None, \
+        "what went out of sight is not what Create starts from"
+    assert not ticks["List"].isEnabled(), "nothing to list"
+    ticks["Ready-made"].trigger()
+    assert not dlg.builtin_list.isVisibleTo(dlg)
+    assert not ticks["Your templates"].isEnabled(), "the last one stays"
+    dlg.show_group("user", False)
+    assert dlg.shown_groups() == ["user"]
     dlg.deleteLater()
+
     again = TemplatesDialog(at_start=True)
-    assert not again.recent_box.isChecked()
-    assert not again.recent_list.isVisibleTo(again)
-    again.recent_box.setChecked(True)
-    assert again.recent_list.isVisibleTo(again) and templates.show_recent()
+    assert again.shown_groups() == ["user"], "kept for the next start"
+    assert again.chosen() is None and not again.create_button.isEnabled()
+    again.show_group("recent", True)
+    assert again.recent_list.isVisibleTo(again)
+    assert again.chosen_file() == recent[0], "the first one in sight"
+    assert again.create_button.isEnabled()
     again.deleteLater()
+
+
+def test_the_wheel_is_on_the_first_heading_shown(recent):
+    from views.templates_dialog import TemplatesDialog
+    dlg = TemplatesDialog(at_start=True)
+    for hide, heading in ((None, dlg.builtin_heading),
+                          ("builtin", dlg.user_heading),
+                          ("user", dlg.recent_heading)):
+        if hide:
+            dlg.show_group(hide, False)
+        assert dlg.options_button.parent() is heading
+        assert dlg.options_button.isVisibleTo(dlg)
+    dlg.show_group("builtin", True)
+    assert dlg.options_button.parent() is dlg.builtin_heading
+    dlg.deleteLater()
+
+
+def test_the_groups_left_take_the_room_of_the_hidden_ones(recent):
+    from core.scene import Scene
+    from views.templates_dialog import TemplatesDialog
+    templates.save_user_template(Scene(), "Mía")
+    dlg = TemplatesDialog(at_start=True)
+    dlg.show()
+    QApplication.processEvents()
+    height, full = dlg.recent_list.height(), dlg.height()
+    dlg.show_group("user", False)
+    QApplication.processEvents()
+    assert dlg.height() == full
+    assert dlg.recent_list.height() > height + 100
+    dlg.show_group("recent", False)
+    QApplication.processEvents()
+    assert dlg.height() < full, "one row of ready-made ones: no empty room"
+    dlg.show_group("recent", True)
+    dlg.show_group("user", True)
+    QApplication.processEvents()
+    for lst in (dlg.builtin_list, dlg.user_list, dlg.recent_list):
+        assert lst.height() >= lst.gridSize().height(), "a whole row again"
+    dlg.close()
+    dlg.deleteLater()
+
+
+def test_the_wheels_menu_stays_open_while_groups_are_clicked(recent):
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from views.templates_dialog import TemplatesDialog
+    dlg = TemplatesDialog(at_start=True)
+    dlg.show()
+    QApplication.processEvents()
+    seen = []
+
+    def click_two():
+        menu = QApplication.activePopupWidget()
+        try:
+            for name in ("Ready-made", "Your templates"):
+                QTest.mouseClick(menu, Qt.LeftButton, Qt.NoModifier,
+                                 menu.actionGeometry(
+                                     _ticks(menu)[name]).center())
+                seen.append((menu.isVisible(), dlg.shown_groups()))
+        finally:
+            menu.close()
+
+    QTimer.singleShot(200, click_two)
+    QTest.mouseClick(dlg.options_button, Qt.LeftButton)
+    assert seen == [(True, ["user", "recent"]), (True, ["recent"])]
+    assert dlg.options_button.isVisible()
+    dlg.close()
+    dlg.deleteLater()
+
+
+def test_a_tick_on_the_default_box_survives_the_wheel(recent):
+    from views.templates_dialog import TemplatesDialog
+    dlg = TemplatesDialog(at_start=True)
+    dlg.default_box.setChecked(True)
+    dlg.show_group("recent", False)
+    assert dlg.default_box.isChecked()
+    dlg.deleteLater()
+
+
+def test_recent_files_by_name_or_as_thumbnails(recent):
+    from PySide6.QtWidgets import QListWidget
+    from views.templates_dialog import _PIX, TemplatesDialog
+    dlg = TemplatesDialog(at_start=True)
+    assert dlg.recent_list.viewMode() == QListWidget.IconMode
+    dlg.recent_list.setCurrentRow(1)
+    _ticks(dlg.options_menu())["List"].trigger()
+    dlg.show()
+    QApplication.processEvents()
+    lst = dlg.recent_list
+    assert lst.viewMode() == QListWidget.ListMode
+    assert _texts(lst) == ["Obra A", "Obra B"]
+    assert dlg.chosen_file() == recent[1], "still the one picked"
+    a, b = (lst.visualItemRect(lst.item(i)) for i in (0, 1))
+    assert b.top() >= a.bottom() and a.width() > lst.viewport().width() * 0.9
+    assert not dlg.grab().isNull()
+    dlg.close()
+    dlg.deleteLater()
+
+    again = TemplatesDialog(at_start=True)
+    assert again.recent_list.viewMode() == QListWidget.ListMode, "kept"
+    _ticks(again.options_menu())["Thumbnails"].trigger()
+    assert again.recent_list.viewMode() == QListWidget.IconMode
+    assert again.recent_list.item(0).data(_PIX) is not None
+    assert again.recent_list.isWrapping()
+    again.deleteLater()
+
+
+def test_only_the_recent_files_and_none_left(recent):
+    from views.templates_dialog import TemplatesDialog
+    for g in ("builtin", "user"):
+        templates.set_show_group(g, False)
+    dlg = TemplatesDialog(at_start=True)
+    assert dlg.chosen_file() == recent[0]
+    dlg.clear_recent()
+    assert dlg.recent_note.isVisibleTo(dlg)
+    assert dlg.options_button.isVisibleTo(dlg), "the way back"
+    assert dlg.chosen_file() is None and not dlg.create_button.isEnabled()
+    dlg.deleteLater()
+
+    menu = TemplatesDialog()
+    assert menu.shown_groups() == ["builtin", "user"], \
+        "File ▸ New from Template… has templates to pick from"
+    assert "List" not in _ticks(menu.options_menu())
+    menu.deleteLater()
 
 
 def test_a_recent_file_picked_at_start_opens_in_place_of_the_blank_one(

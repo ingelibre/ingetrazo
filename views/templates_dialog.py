@@ -8,9 +8,10 @@ as cards: a double click (or Create) starts a new project from one,
 Template…» adds one from any ``.igz`` (brought from another computer, say),
 and a right click on one of the user's pins it first in the list, renames
 it, saves a copy of it elsewhere, removes it or shows its folder. When
-IngeTrazo starts, the documents opened last come first, in a row of their
-own that folds away and from which any of them can be taken off. A
-template of the user's shows its saved view, one of sixteen drawings or an
+IngeTrazo starts, the documents opened last come too, as cards or listed
+by name, and any of them can be taken off. The wheel at the top right
+chooses which of the three groups are shown; the ones left take the room
+of the ones hidden. A template of the user's shows its saved view, one of sixteen drawings or an
 image of the user's (:class:`PicturePicker`, when it is saved and from its
 right-click menu).
 :class:`SaveTemplateDialog` asks the name and description of a new one.
@@ -23,7 +24,7 @@ from pathlib import Path
 
 from PySide6.QtCore import (QDateTime, QLocale, QPointF, QRectF, QSize, Qt,
                             QUrl)
-from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontMetrics,
+from PySide6.QtGui import (QActionGroup, QColor, QDesktopServices, QFont, QFontMetrics,
                            QGuiApplication, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog,
@@ -36,6 +37,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog,
 
 from core import recent_files, templates
 from core.i18n import tr
+from views.icons import tool_icon
+from views.side_tree import StayOpenMenu
+
+#: Qt's own «no limit» for a widget's size (PySide does not export it).
+QWIDGETSIZE_MAX = 16777215
 
 #: The size of a template's picture in the dialog (logical pixels).
 PICTURE = QSize(140, 92)
@@ -46,6 +52,10 @@ CARD = QSize(PICTURE.width() + 26, PICTURE.height() + 70)
 #: The recent files: smaller cards (the templates are the main pick).
 SMALL_PICTURE = QSize(112, 74)
 SMALL_CARD = QSize(SMALL_PICTURE.width() + 24, SMALL_PICTURE.height() + 62)
+#: The recent files listed by name: the height of a line, and the lines
+#: always in sight.
+LINE_HEIGHT = 30
+LINES_SHOWN = 4
 #: The least a scrolling row of cards keeps: one whole row, names and all;
 #: more rows are a scroll away.
 SHORT_ROW = CARD.height() + 4
@@ -651,6 +661,57 @@ class _CardDelegate(QStyledItemDelegate):
         p.drawText(box, Qt.AlignCenter, text)
 
 
+class _LineDelegate(QStyledItemDelegate):
+    """A recent file as one line: its name, the folder it is in and when
+    it was last saved."""
+
+    def sizeHint(self, option, index):  # noqa: N802 - Qt override
+        return QSize(0, LINE_HEIGHT)
+
+    def paint(self, p: QPainter, option, index) -> None:
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing)
+        text = option.palette.text().color()
+        line = QRectF(option.rect).adjusted(4, 1, -4, -1)
+        if option.state & QStyle.State_Selected:
+            accent = _accent()
+            fill = QColor(accent)
+            fill.setAlpha(46)
+            p.setPen(QPen(accent, 1.5))
+            p.setBrush(fill)
+            p.drawRoundedRect(line.adjusted(1, 1, -1, -1), 6, 6)
+        elif option.state & QStyle.State_MouseOver:
+            fill = QColor(text)
+            fill.setAlpha(20)
+            p.setPen(Qt.NoPen)
+            p.setBrush(fill)
+            p.drawRoundedRect(line, 6, 6)
+        line.adjust(10, 0, -10, 0)
+
+        def put(left, width, words, font, color, side=Qt.AlignLeft,
+                cut=Qt.ElideRight):
+            p.setFont(font)
+            p.setPen(color)
+            p.drawText(QRectF(left, line.top(), width, line.height()),
+                       side | Qt.AlignVCenter | Qt.TextSingleLine,
+                       QFontMetrics(font).elidedText(words, cut, int(width)))
+
+        quiet = QColor(text)
+        quiet.setAlpha(150)
+        bold = QFont(option.font)
+        bold.setWeight(QFont.DemiBold)
+        when = index.data(_SUB) or ""
+        date = QFontMetrics(option.font).horizontalAdvance(when) + 4
+        names = (line.width() - date) * 0.42
+        put(line.left(), names, index.data(Qt.DisplayRole) or "", bold, text)
+        put(line.left() + names + 14, line.width() - date - names - 28,
+            str(Path(index.data(Qt.UserRole)).parent), option.font, quiet,
+            cut=Qt.ElideMiddle)
+        put(line.right() - date, date, when, option.font, quiet,
+            Qt.AlignRight)
+        p.restore()
+
+
 #: The rows of cards: no background of their own, and a thin, quiet
 #: scroll bar (just a rounded handle) when the cards need more room.
 _LIST_STYLE = (
@@ -673,33 +734,45 @@ class _Pictures(QListWidget):
     def __init__(self, parent=None, picture: QSize = PICTURE,
                  card: QSize = CARD) -> None:
         super().__init__(parent)
-        self.setViewMode(QListWidget.IconMode)
+        self._card = card
+        self._cards = _CardDelegate(self, picture, card)
+        self._lines = _LineDelegate(self)
         self.setIconSize(picture)
-        self.setGridSize(card)
         self.setResizeMode(QListWidget.Adjust)
-        self.setMovement(QListWidget.Static)
-        self.setWrapping(True)
         self.setUniformItemSizes(True)
         self.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.setItemDelegate(_CardDelegate(self, picture, card))
+        self.show_lines(False)
         self.setFrameShape(QFrame.NoFrame)
         self.setMouseTracking(True)
         self.viewport().setAttribute(Qt.WA_Hover)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setStyleSheet(_LIST_STYLE)
         self.viewport().setAutoFillBackground(False)
-        # Cards that do not fit go on the rows below: the row grows down
-        # and scrolls up and down, never sideways.
-        self.setFlow(QListWidget.LeftToRight)
+        # Up and down, never sideways.
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.verticalScrollBar().setSingleStep(24)
 
-    def fit_one_row(self) -> None:
-        """As tall as one row of cards: the ready-made ones are few, and
-        the room left goes to the user's own."""
-        self.setFixedHeight(self.gridSize().height() + 4)
+    def show_lines(self, on: bool) -> None:
+        """One line for each, by name, instead of cards."""
+        # The view mode comes first: it resets the flow and the wrapping.
+        self.setViewMode(QListWidget.ListMode if on else QListWidget.IconMode)
+        self.setMovement(QListWidget.Static)
+        # Cards that do not fit go on the rows below.
+        self.setFlow(QListWidget.TopToBottom if on
+                     else QListWidget.LeftToRight)
+        self.setWrapping(not on)
+        self.setGridSize(QSize() if on else self._card)
+        self.setItemDelegate(self._lines if on else self._cards)
+        self.setMinimumHeight((LINE_HEIGHT * LINES_SHOWN if on
+                               else self._card.height()) + 4)
+
+    def keep_one_row(self, on: bool) -> None:
+        """As tall as one row of cards and no more (the ready-made ones
+        are few, and the room left goes to the others), or free to grow."""
+        self.setMaximumHeight(self._card.height() + 4 if on
+                              else QWIDGETSIZE_MAX)
 
 
 def _link(text: str, tip: str = "") -> QPushButton:
@@ -746,11 +819,12 @@ class TemplatesDialog(QDialog):
         self.setWindowTitle(tr("Start a Project") if at_start
                             else tr("New from Template"))
         self._at_start = at_start
+        self._current = None            # a template, or a recent document
         self._folder = folder
         cols = len(templates.BUILTIN)
         # Compact by default; the rows of your templates and the recent
         # files scroll, and the window grows when dragged from its edge.
-        self.setMinimumSize(cols * CARD.width() + 64, 500)
+        self.setMinimumWidth(cols * CARD.width() + 64)
         self.setSizeGripEnabled(True)
         avail = (self.screen().availableGeometry().height()
                  if self.screen() is not None else 900)
@@ -759,12 +833,22 @@ class TemplatesDialog(QDialog):
         root.setContentsMargins(22, 16, 22, 16)
         root.setSpacing(4)
 
-        root.addWidget(self._header(self._title(tr("Ready-made"))))
+        # What the window shows: the wheel sits at the right of whichever
+        # heading comes first (see _update_groups).
+        self.options_button = QToolButton(self)
+        self.options_button.setIcon(tool_icon("panel_options"))
+        self.options_button.setIconSize(QSize(20, 20))
+        self.options_button.setAutoRaise(True)
+        self.options_button.setCursor(Qt.PointingHandCursor)
+        self.options_button.setToolTip(tr("Options"))
+        self.options_button.setAccessibleName(tr("Options"))
+        self.options_button.clicked.connect(self._open_options)
+
+        self.builtin_heading = self._header(self._title(tr("Ready-made")))
+        root.addWidget(self.builtin_heading)
         self.builtin_list = _Pictures(self)
-        self.builtin_list.fit_one_row()
         root.addWidget(self.builtin_list)
 
-        root.addSpacing(6)
         self.load_button = _link(tr("Load a Template…"), tr(
             "Add a template from a .igz file: one brought from another "
             "computer, or any document of yours."))
@@ -774,13 +858,13 @@ class TemplatesDialog(QDialog):
         self.folder_button.clicked.connect(self._open_folder)
         self.user_count = QLabel()
         self.user_count.setStyleSheet("color: palette(placeholder-text);")
-        root.addWidget(self._header(self._title(tr("Your templates")),
-                                    self.load_button, self.folder_button,
-                                    count=self.user_count))
+        self.user_heading = self._header(self._title(tr("Your templates")),
+                                         self.load_button, self.folder_button,
+                                         count=self.user_count)
+        root.addWidget(self.user_heading)
         self.user_list = _Pictures(self)
         self.user_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.user_list.customContextMenuRequested.connect(self._user_menu)
-        self.user_list.setMinimumHeight(SHORT_ROW)
         root.addWidget(self.user_list, 1)
         self.empty_note = QLabel(tr(
             "None yet. Draw what every project of yours starts with (units, "
@@ -795,35 +879,25 @@ class TemplatesDialog(QDialog):
             " padding: 18px 40px; margin: 4px; }")
         root.addWidget(self.empty_note, 1)
 
-        root.addSpacing(6)
         # The documents opened last: only when IngeTrazo starts, under the
         # templates (going back to yesterday's work is also a usual pick).
-        # The heading folds the row away, and keeps it so for the next
-        # starts.
-        self.recent_box = QToolButton()
-        self.recent_box.setText(tr("Recent files"))
-        self.recent_box.setCheckable(True)
-        self.recent_box.setChecked(templates.show_recent())
-        self.recent_box.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.recent_box.setAutoRaise(True)
-        self.recent_box.setFont(_title_font(self))
-        self.recent_box.setCursor(Qt.PointingHandCursor)
-        self.recent_box.setStyleSheet(
-            "QToolButton { border: none; padding: 2px 4px 2px 0; }")
-        self.recent_box.toggled.connect(self._show_recent_toggled)
         self.recent_clear = _link(tr("Clear list"))
         self.recent_clear.clicked.connect(self.clear_recent)
-        self.recent_heading = self._header(self.recent_box, self.recent_clear)
+        self.recent_heading = self._header(self._title(tr("Recent files")),
+                                           self.recent_clear)
         root.addWidget(self.recent_heading)
         self.recent_list = _Pictures(self, SMALL_PICTURE, SMALL_CARD)
-        self.recent_list.setMinimumHeight(SMALL_CARD.height() + 4)
         self.recent_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.recent_list.customContextMenuRequested.connect(
             self._recent_menu)
         # Shares the room left with Your templates; more cards than fit
         # go on rows below, reached by scrolling down.
         root.addWidget(self.recent_list, 1)
-
+        # Only when the recent files are the one group shown.
+        self.recent_note = QLabel(tr("(no recent documents)"))
+        self.recent_note.setAlignment(Qt.AlignCenter)
+        self.recent_note.setStyleSheet("color: palette(placeholder-text);")
+        root.addWidget(self.recent_note, 1)
 
         # What is picked, and whether File ▸ New starts from it.
         line = QFrame()
@@ -879,15 +953,11 @@ class TemplatesDialog(QDialog):
             lst.currentItemChanged.connect(
                 lambda cur, _prev, lst=lst: self._picked(lst, cur))
             lst.itemDoubleClicked.connect(lambda _i: self.accept())
+        self.resize(cols * CARD.width() + 96, 0)
         self.refresh()
-        # Just as tall as one whole row of each group needs (it grows when
-        # dragged from its edge): no empty room by default.
-        self.resize(cols * CARD.width() + 96,
-                    min(int(self._avail * 0.9),
-                        self.layout().minimumSize().height()))
 
     def _lists(self):
-        return (self.recent_list, self.builtin_list, self.user_list)
+        return (self.builtin_list, self.user_list, self.recent_list)
 
     def _title(self, text: str) -> QLabel:
         label = QLabel(text)
@@ -910,20 +980,150 @@ class TemplatesDialog(QDialog):
             row.addWidget(a)
         return box
 
+    # ---- What is shown: the wheel -----------------------------------------
+
+    def _groups(self) -> list[str]:
+        """The groups this window can show: the recent files only when
+        IngeTrazo starts."""
+        return [g for g in templates.GROUP_KEYS
+                if g != "recent" or self._at_start]
+
+    def shown_groups(self) -> list[str]:
+        """The groups shown: never none (File ▸ New from Template… with
+        only the recent files on shows the templates all the same)."""
+        groups = self._groups()
+        return [g for g in groups if templates.show_group(g)] or groups
+
+    def show_group(self, group: str, on: bool) -> None:
+        """Show ``group`` or hide it, now and the next times; the last one
+        left stays."""
+        shown = set(self.shown_groups())
+        (shown.add if on else shown.discard)(group)
+        if not shown:
+            return
+        for g in self._groups():
+            templates.set_show_group(g, g in shown)
+        self._update_groups()
+        # What was picked stays as it is, unless it went out of sight.
+        if not any(lst.currentItem() is not None and not lst.isHidden()
+                   for lst in self._lists()):
+            self._pick()
+
+    def show_recent_as_list(self, on: bool) -> None:
+        templates.set_recent_as_list(on)
+        self.refresh(self._current)
+
+    def options_menu(self) -> StayOpenMenu:
+        """The wheel's menu: a tick for each group, and how the recent
+        files look. It stays open while they are ticked."""
+        menu = StayOpenMenu(self)
+        names = {"builtin": tr("Ready-made"), "user": tr("Your templates"),
+                 "recent": tr("Recent files")}
+        ticks = {}
+        menu.addSection(tr("Show"))
+        for g in self._groups():
+            ticks[g] = menu.addAction(names[g])
+            ticks[g].setCheckable(True)
+        looks = []
+        if self._at_start:
+            menu.addSection(names["recent"])
+            group = QActionGroup(menu)
+            for text, as_list in ((tr("Thumbnails"), False),
+                                  (tr("List"), True)):
+                act = menu.addAction(text)
+                act.setCheckable(True)
+                act.setChecked(templates.recent_as_list() == as_list)
+                group.addAction(act)
+                act.triggered.connect(
+                    lambda _on, v=as_list: self.show_recent_as_list(v))
+                looks.append(act)
+
+        def update() -> None:
+            shown = self.shown_groups()
+            for g, act in ticks.items():
+                act.setChecked(g in shown)
+                act.setEnabled(shown != [g])        # the last one stays
+            for act in looks:
+                act.setEnabled("recent" in shown)
+
+        def ticked(g: str, on: bool) -> None:
+            self.show_group(g, on)
+            update()
+
+        for g, act in ticks.items():
+            act.triggered.connect(lambda on, g=g: ticked(g, on))
+        update()
+        return menu
+
+    def _open_options(self) -> None:
+        menu = self.options_menu()
+        button = self.options_button
+        corner = button.mapToGlobal(button.rect().bottomRight())
+        corner.setX(corner.x() - menu.sizeHint().width())
+        menu.exec(corner)
+        menu.deleteLater()
+
+    def _update_groups(self) -> None:
+        """Show the groups that are on, the wheel on the first heading,
+        and give the ones left the room of the others."""
+        shown = self.shown_groups()
+        mine = self.user_list.count() > 0
+        recent = self.recent_list.count() > 0
+        only_recent = shown == ["recent"]
+        headings = (
+            (self.builtin_heading, "builtin" in shown),
+            (self.user_heading, "user" in shown),
+            (self.recent_heading, "recent" in shown
+             and (recent or only_recent)))
+        self.builtin_list.setVisible("builtin" in shown)
+        self.user_list.setVisible("user" in shown and mine)
+        self.empty_note.setVisible("user" in shown and not mine)
+        self.recent_list.setVisible("recent" in shown and recent)
+        self.recent_note.setVisible(only_recent and not recent)
+        self.recent_clear.setVisible(recent)
+        first = True
+        for heading, on in headings:
+            heading.setVisible(on)
+            if on:
+                heading.layout().setContentsMargins(0, 0 if first else 6,
+                                                    0, 2)
+                if first and self.options_button.parent() is not heading:
+                    heading.layout().addWidget(self.options_button)
+                    self.options_button.show()
+                first = False
+
+        # The ready-made ones keep to one row unless nothing else is there.
+        alone = not any(on for _h, on in headings[1:])
+        self.builtin_list.keep_one_row(not alone)
+        self.layout().setStretchFactor(self.builtin_list, int(alone))
+        # Just as tall as one whole row of each group needs: no empty room
+        # by default (it grows when dragged from its edge, and stays so).
+        self.layout().activate()
+        need = min(int(self._avail * 0.9),
+                   self.layout().minimumSize().height())
+        if not alone:
+            need = max(need, 500)
+        self.setMinimumHeight(min(need, 500))
+        if alone or self.height() < need:
+            self.resize(self.width(), need)
+
     # ---- Filling --------------------------------------------------------
 
-    def refresh(self, select: str | None = None) -> None:
-        """Fill the rows again; pick ``select`` (a key), else the default
-        template, else the first ready-made one."""
+    def refresh(self, select=None) -> None:
+        """Fill the rows again; pick ``select`` (a template or its key, or
+        a recent document), else what :meth:`_pick` falls back to."""
         default = templates.default_key()
         for lst in self._lists():
             lst.blockSignals(True)
             lst.clear()
         locale = QLocale()
+        as_list = templates.recent_as_list()
+        self.recent_list.show_lines(as_list)
         for path in self._recent_files():
             item = QListWidgetItem(path.stem)
             item.setData(Qt.UserRole, path)
-            item.setData(_PIX, file_picture(path, SMALL_PICTURE))
+            if not as_list:
+                item.setData(_PIX, file_picture(path, SMALL_PICTURE))
             try:
                 when = QDateTime.fromSecsSinceEpoch(int(path.stat().st_mtime))
                 item.setData(_SUB, locale.toString(when, QLocale.ShortFormat))
@@ -931,7 +1131,6 @@ class TemplatesDialog(QDialog):
                 pass
             item.setToolTip(str(path))
             self.recent_list.addItem(item)
-        self._update_recent_row()
         from core.units import PROFILE_LABELS
         for t in templates.BUILTIN:
             self._add(self.builtin_list, t, builtin_picture(t), default,
@@ -943,13 +1142,11 @@ class TemplatesDialog(QDialog):
                              t.description.splitlines()[0]
                              if t.description else "")
             item.setData(_PINNED, t.key in pinned)
-        self.empty_note.setVisible(not mine)
-        self.user_list.setVisible(bool(mine))
         self.user_count.setText(str(len(mine)) if mine else "")
         for lst in self._lists():
             lst.blockSignals(False)
-        if not self.select_key(select or default):
-            self.select_key(templates.BUILTIN[0].key)
+        self._update_groups()
+        self._pick(select)
 
     def _add(self, lst, template, picture, default: str, sub: str = ""):
         item = QListWidgetItem(shown_name(template))
@@ -964,33 +1161,50 @@ class TemplatesDialog(QDialog):
     def _recent_files(self) -> list:
         return recent_files.existing() if self._at_start else []
 
-    def _update_recent_row(self) -> None:
-        have = self._at_start and self.recent_list.count() > 0
-        open_ = have and self.recent_box.isChecked()
-        self.recent_heading.setVisible(have)
-        self.recent_list.setVisible(open_)
-        self.recent_clear.setVisible(open_)
-        self.recent_box.setArrowType(Qt.DownArrow if open_
-                                     else Qt.RightArrow)
-        self.recent_box.setToolTip(tr("Hide recent files") if open_
-                                   else tr("Show recent files"))
+    def _pick(self, what=None) -> None:
+        """Pick ``what`` if it is in sight, else the default template, else
+        the first one of the first group shown."""
+        if isinstance(what, Path):
+            for i in range(self.recent_list.count()):
+                item = self.recent_list.item(i)
+                if (item.data(Qt.UserRole) == what
+                        and not self.recent_list.isHidden()):
+                    self._go_to(self.recent_list, item)
+                    return
+        elif what is not None and self.select_key(
+                what if isinstance(what, str) else what.key):
+            return
+        if self.select_key(templates.default_key()):
+            return
+        for lst in self._lists():
+            if not lst.isHidden() and lst.count():
+                self._go_to(lst, lst.item(0))
+                return
+        # Nothing in sight to start from.
+        for lst in self._lists():
+            lst.setCurrentItem(None)
+        self._current = None
+        self.picked_name.clear()
+        self.description.clear()
+        self.default_box.setChecked(False)
+        self.default_box.setEnabled(False)
+        self.create_button.setEnabled(False)
 
-    def _show_recent_toggled(self, on: bool) -> None:
-        templates.set_show_recent(on)
-        if not on and self.chosen_file() is not None:
-            self.select_key(templates.default_key()) or self.select_key(
-                templates.BUILTIN[0].key)
-        self._update_recent_row()
+    def _go_to(self, lst, item) -> None:
+        lst.setCurrentItem(item)
+        self._picked(lst, item)
+        # The keyboard starts there too: a row taking the focus on show
+        # would pick its first picture instead.
+        lst.setFocus()
 
     def select_key(self, key: str) -> bool:
+        """Pick the template ``key``, if its group is shown."""
         for lst in (self.builtin_list, self.user_list):
             for i in range(lst.count()):
                 item = lst.item(i)
-                if item.data(Qt.UserRole).key == key:
-                    lst.setCurrentItem(item)
-                    # The keyboard starts there too: a row taking the focus
-                    # on show would pick its first picture instead.
-                    lst.setFocus()
+                if (item.data(Qt.UserRole).key == key
+                        and not lst.isHidden()):
+                    self._go_to(lst, item)
                     return True
         return False
 
@@ -1005,6 +1219,7 @@ class TemplatesDialog(QDialog):
             other.setCurrentItem(None)
             other.blockSignals(False)
         self._current = item.data(Qt.UserRole)
+        self.create_button.setEnabled(True)
         self.picked_name.setText(item.text())
         if isinstance(self._current, Path):
             # A recent document: it opens as it is, no template about it.
@@ -1024,12 +1239,12 @@ class TemplatesDialog(QDialog):
     def chosen(self):
         """The template picked, or ``None`` (none, or a recent document:
         see :meth:`chosen_file`)."""
-        current = getattr(self, "_current", None)
+        current = self._current
         return None if isinstance(current, Path) else current
 
     def chosen_file(self):
         """The recent document picked instead of a template, or ``None``."""
-        current = getattr(self, "_current", None)
+        current = self._current
         return current if isinstance(current, Path) else None
 
     def done(self, result: int) -> None:
@@ -1083,23 +1298,20 @@ class TemplatesDialog(QDialog):
                        lambda: self.forget_recent(path))
         menu.addAction(tr("Clear list"), self.clear_recent)
         menu.addSeparator()
-        menu.addAction(tr("Hide recent files"),
-                       lambda: self.recent_box.setChecked(False))
+        hide = menu.addAction(tr("Hide recent files"),
+                              lambda: self.show_group("recent", False))
+        hide.setEnabled(self.shown_groups() != ["recent"])
         menu.exec(self.recent_list.viewport().mapToGlobal(pos))
 
     def forget_recent(self, path) -> None:
         """Take ``path`` off the recent files (the document stays where
         it is)."""
         recent_files.forget(path)
-        self.refresh(self._key_picked())
+        self.refresh(self._current)
 
     def clear_recent(self) -> None:
         recent_files.clear()
-        self.refresh(self._key_picked())
-
-    def _key_picked(self):
-        t = self.chosen()
-        return t.key if t is not None else None
+        self.refresh(self._current)
 
     def pin(self, template, pinned: bool = True) -> None:
         """Pin ``template`` first among the user's, or unpin it."""

@@ -45,8 +45,13 @@ from pathlib import Path
 DEFAULT_KEY = "templates/default"
 #: QSettings key: "0" once the user asked not to see the templates at start.
 SHOW_AT_START_KEY = "templates/show_at_start"
-#: QSettings key: "0" once the user hid the recent files in that window.
-SHOW_RECENT_KEY = "templates/show_recent"
+#: The groups of that window, and the QSettings key of each: "0" once the
+#: user hid it.
+GROUP_KEYS = {"builtin": "templates/show_builtin",
+              "user": "templates/show_user",
+              "recent": "templates/show_recent"}
+#: QSettings key: "list" to see the recent files by name, else as cards.
+RECENT_VIEW_KEY = "templates/recent_view"
 #: QSettings key: the keys of the user's templates pinned first, as JSON.
 PINNED_KEY = "templates/pinned"
 
@@ -282,18 +287,32 @@ def set_pinned(template: Template, pinned: bool, settings=None) -> None:
     st.sync()
 
 
-def show_recent(settings=None) -> bool:
-    """Whether the window shown at startup lists the recent documents (on
-    until the user hides them)."""
+def show_group(group: str, settings=None) -> bool:
+    """Whether the templates window shows ``group`` (one of
+    :data:`GROUP_KEYS`; on until the user hides it)."""
     from PySide6.QtCore import QSettings
     st = settings if settings is not None else QSettings()
-    return str(st.value(SHOW_RECENT_KEY, "1")) != "0"
+    return str(st.value(GROUP_KEYS[group], "1")) != "0"
 
 
-def set_show_recent(show: bool, settings=None) -> None:
+def set_show_group(group: str, show: bool, settings=None) -> None:
     from PySide6.QtCore import QSettings
     st = settings if settings is not None else QSettings()
-    st.setValue(SHOW_RECENT_KEY, "1" if show else "0")
+    st.setValue(GROUP_KEYS[group], "1" if show else "0")
+    st.sync()
+
+
+def recent_as_list(settings=None) -> bool:
+    """Whether the recent files are listed by name instead of as cards."""
+    from PySide6.QtCore import QSettings
+    st = settings if settings is not None else QSettings()
+    return str(st.value(RECENT_VIEW_KEY, "")) == "list"
+
+
+def set_recent_as_list(on: bool, settings=None) -> None:
+    from PySide6.QtCore import QSettings
+    st = settings if settings is not None else QSettings()
+    st.setValue(RECENT_VIEW_KEY, "list" if on else "cards")
     st.sync()
 
 
