@@ -3145,6 +3145,8 @@
  "Red": "Vermelho",
  "Purple": "Roxo",
  "Yellow": "Amarelo",
+ "Soft shadows: {level}": "Sombras suaves: {level}",
+ "Sharp shadows (soft shadows are off)": "Sombras nítidas (as sombras suaves estão desligadas)",
  "Colour of the details of the icons and of the toolbar buttons under the mouse. «Same as the system» uses the desktop's accent colour. The selection in the 3D view stays orange. Applies at once.": "Cor dos detalhes dos ícones e dos botões das barras sob o mouse. «Igual ao sistema» usa a cor de destaque da área de trabalho. A seleção na vista 3D continua laranja. Aplica-se na hora.",
  "Export STL": "Exportar STL",
  "Unit of the STL file (3D printing programs expect millimetres)": "Unidade do arquivo STL (os programas de impressão 3D esperam milímetros)",

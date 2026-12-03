@@ -3141,6 +3141,8 @@
  "Colour of the details of the icons and of the toolbar buttons under the mouse. «Same as the system» uses the desktop's accent colour. The selection in the 3D view stays orange. Applies at once.": "Couleur des détails des icônes et des boutons des barres sous la souris. « Identique au système » utilise la couleur d'accent du bureau. La sélection dans la vue 3D reste orange. S'applique immédiatement.",
  "Export STL": "Exporter en STL",
  "Unit of the STL file (3D printing programs expect millimetres)": "Unité du fichier STL (les logiciels d'impression 3D attendent des millimètres)",
+ "Soft shadows: {level}": "Ombres douces : {level}",
+ "Sharp shadows (soft shadows are off)": "Ombres nettes (les ombres douces sont désactivées)",
  "Engine": "Moteur",
  "Scale figure:": "Silhouette d’échelle :",
  "My own picture…": "Ma propre image…",

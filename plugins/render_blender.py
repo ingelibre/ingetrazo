@@ -69,6 +69,22 @@ def _work_dir() -> Path:
     return rb.work_base() / stamp
 
 
+def _soft_shadows(app) -> tuple:
+    """``(level, spread)`` of the soft sun shadows the view draws (#1587;
+    Shadows panel and Preferences ▸ General): a setting of this computer,
+    0 = off. The render softens the sun's shadows as much."""
+    from views.viewport import SOFT_SHADOW_SPREAD
+    level = getattr(getattr(app, "viewport", None), "_soft_shadows", None)
+    if level is None:
+        from views.viewport._support import _load_soft_shadows
+        level = _load_soft_shadows()
+    return level, SOFT_SHADOW_SPREAD.get(level, 0.0)
+
+
+#: The names of the soft shadow levels, as the Shadows panel shows them.
+_SOFT_NAMES = {1: "Slight", 2: "Moderate", 3: "Strong"}
+
+
 # ---- The document's lights and ambience ---------------------------------------
 
 def _state(app) -> dict:
@@ -348,7 +364,8 @@ class SyncSession(QObject):
                 engine=panel._engine.currentData(), quality=0,
                 width=rb.SYNC_WIDTH, height=self._height(),
                 ground=panel._ground.isChecked(), ambience=st["ambience"],
-                lights=st["lights"], sun_scale=st["sun_scale"], serve=True)
+                lights=st["lights"], sun_scale=st["sun_scale"],
+                soft_spread=_soft_shadows(panel.app)[1], serve=True)
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             self.state.emit(str(exc))
             self._timer.stop()
@@ -798,7 +815,7 @@ class RenderPanel(QWidget):
     def showEvent(self, ev) -> None:
         super().showEvent(ev)
         self._update_height()          # the view may have been resized
-        self._update_sun()
+        self._update_sun()             # …and its soft shadows changed
 
     def _remember_settings(self) -> None:
         st = QSettings()
@@ -860,9 +877,13 @@ class RenderPanel(QWidget):
             self._sun.setText(tr("Night at the date and time of the Shadows "
                                  "panel: sky light only."))
         elif sh is not None:
+            level, _spread = _soft_shadows(self.app)
+            soft = (tr("Soft shadows: {level}",
+                       level=tr(_SOFT_NAMES[level])) if level in _SOFT_NAMES
+                    else tr("Sharp shadows (soft shadows are off)"))
             self._sun.setText(tr(
                 "{d:02d}/{m:02d} at {h:02d}:{mi:02d}, from the Shadows panel.",
-                d=sh.day, m=sh.month, h=sh.hour, mi=sh.minute))
+                d=sh.day, m=sh.month, h=sh.hour, mi=sh.minute) + "\n" + soft)
 
     # ---- Lights --------------------------------------------------------------
     def selected_index(self):
@@ -1069,7 +1090,8 @@ class RenderPanel(QWidget):
                 ground=self._ground.isChecked(),
                 keep_blend=self._blend.isChecked(),
                 ambience=st["ambience"], lights=st["lights"],
-                sun_scale=st["sun_scale"])
+                sun_scale=st["sun_scale"],
+                soft_spread=_soft_shadows(self.app)[1])
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
             return
@@ -1193,7 +1215,8 @@ class RenderPanel(QWidget):
         the image settings."""
         scene = self.app.scene
         return (id(scene), scene.content_version, self._engine.currentData(),
-                self._ground.isChecked(), round(self._aspect(), 3))
+                self._ground.isChecked(), round(self._aspect(), 3),
+                _soft_shadows(self.app)[0])
 
     def _synced(self, path: Path) -> None:
         if not self._sync.active or not Path(path).is_file():

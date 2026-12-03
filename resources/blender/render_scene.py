@@ -216,12 +216,18 @@ def face_figures(figures, cam_cfg):
                             @ Matrix.Translation(-feet) @ base)
 
 
-def add_sun(scene, direction, strength):
-    """``direction`` points FROM the scene TOWARD the sun (core.sun)."""
+def add_sun(scene, direction, strength, angle=0.53):
+    """``direction`` points FROM the scene TOWARD the sun (core.sun);
+    ``angle`` is its disc in degrees: the real sun's 0.53°, or bigger for
+    the viewport's soft sun shadows (core.render_blender.sun_angle)."""
     d = Vector(direction).normalized()
     light = bpy.data.lights.new("IngeTrazo sun", type="SUN")
     light.energy = strength
-    light.angle = math.radians(0.53)           # the real sun's disc
+    light.angle = math.radians(angle)
+    if angle > 0.53 and hasattr(light, "use_shadow_jitter"):
+        # EEVEE (4.2 on) draws a crisp shadow map whatever the sun's size
+        # unless each sample moves the light over its disc. Cycles ignores it.
+        light.use_shadow_jitter = True
     sun = bpy.data.objects.new("IngeTrazo sun", light)
     scene.collection.objects.link(sun)
     # A sun light shines along its local -Z: point +Z at the sun.
@@ -396,7 +402,8 @@ def main():
         set_plain_world(scene, (0.62, 0.66, 0.70), 1.0, "overcast")
     else:
         if sun_dir is not None:
-            add_sun(scene, sun_dir, float(job.get("sun_strength", 4.0)))
+            add_sun(scene, sun_dir, float(job.get("sun_strength", 4.0)),
+                    float(job.get("sun_angle", 0.53)))
         set_world(scene, sun_dir)
     add_lights(scene, job.get("lights") or [])
     ground = job.get("ground")

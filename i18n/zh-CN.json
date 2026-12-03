@@ -3141,6 +3141,8 @@
  "Unit of the STL file (3D printing programs expect millimetres)": "STL 文件的单位（3D 打印软件默认使用毫米）",
  "Engine": "引擎",
  "Scale figure:": "比例人物：",
+ "Soft shadows: {level}": "柔和阴影：{level}",
+ "Sharp shadows (soft shadows are off)": "清晰阴影（柔和阴影已关闭）",
  "My own picture…": "我自己的图片…",
  "Choose picture…": "选择图片…",
  "The height this person stands": "此人的身高",
