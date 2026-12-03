@@ -1580,6 +1580,8 @@
  "Add a label with a leader (click the point, then where the text goes)": "添加带导线的标签（点击点，然后点击文本位置）",
  "Add a scale label": "添加比例尺标签",
  "A text block bound to this frame: it reads the frame's scale ({escala}), moves with the frame, and you can drag it anywhere and double-click to edit it.": "一个绑定到此框架的文本块：它读取框架的比例尺 ({escala})，随框架移动，您可以将其拖到任何地方并双击编辑它。",
+ "Free orbit: go over the model": "自由环绕：越过模型顶部",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "相机可以从上方和下方完整旋转一圈；模型可能会上下颠倒。任意标准视图都会将其摆正。",
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "编辑文本：点击外部或 Ctrl+Enter 完成，Esc 取消。",
  "Arrow head": "箭头头",
  "Dot at the text": "文本点",

@@ -1582,6 +1582,8 @@
  "Arrow head": "Ponta de seta",
  "Dot at the text": "Ponto no texto",
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "Texto ({proyecto}, {escala}, {fecha}… são preenchidos para você):",
+ "Free orbit: go over the model": "Órbita livre: passar por cima do modelo",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "A câmera pode dar a volta completa por cima e por baixo; o modelo pode ficar de cabeça para baixo. Qualquer vista padrão o endireita.",
  "Templates…": "Modelos…",
  "Save this sheet as a template, start a new sheet from one, or pick the template every new sheet uses.": "Salve esta folha como um modelo, inicie uma nova folha a partir de um, ou escolha o modelo que cada nova folha usa.",
  "Dynamic fields for texts and the title block: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}": "Campos dinâmicos para textos e bloco de título: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}",

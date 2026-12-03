@@ -326,6 +326,15 @@ class PreferencesDialog(QDialog):
                                       != "0")
         form.addRow("", self._invert_orbit)
 
+        self._free_orbit = QCheckBox(tr("Free orbit: go over the model"))
+        self._free_orbit.setToolTip(tr(
+            "The camera can turn all the way over the top and under the "
+            "bottom; the model may end up upside down. Any standard view "
+            "puts it upright again."))
+        self._free_orbit.setChecked(str(st.value("nav/free_orbit", "0"))
+                                    != "0")
+        form.addRow("", self._free_orbit)
+
         self._middle_pans = QCheckBox(tr(
             "Middle-button drag pans (Shift + drag orbits)"))
         self._middle_pans.setChecked(
@@ -1093,6 +1102,7 @@ class PreferencesDialog(QDialog):
         pick(self._figure, sf.DEFAULT_PICK)
         self._invert.setChecked(False)
         self._invert_orbit.setChecked(False)
+        self._free_orbit.setChecked(False)
         self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
         pick(self._cursor_style, "tool")
         pick(self._msaa, 4)
@@ -1285,6 +1295,11 @@ class PreferencesDialog(QDialog):
                     "1" if self._invert_orbit.isChecked() else "0")
         for v in viewports:
             v._invert_orbit_y = self._invert_orbit.isChecked()
+
+        st.setValue("nav/free_orbit",
+                    "1" if self._free_orbit.isChecked() else "0")
+        for v in viewports:
+            v._free_orbit = self._free_orbit.isChecked()
 
         st.setValue("nav/middle_drag_pans",
                     "1" if self._middle_pans.isChecked() else "0")
