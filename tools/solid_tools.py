@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Solid Tools: Outer Shell, Union, Subtract, Trim, Intersect,
-Split (the operations live in :mod:`core.solids`).
+Split (the operations live in :mod:`core.solids`), and Split with Plane
+(:mod:`core.cut_plane`, #888).
 
 Two ways in:
 
@@ -30,6 +31,8 @@ _ERRORS = {
     "empty": "The operation leaves nothing",
     "not manifold": "That solid has a flaw the operation cannot read",
     "two solids": "Pick two solids",
+    "no cut": "The plane does not cut any solid",
+    "not a plane": "That is not a plane — a group holding one flat face",
 }
 
 
@@ -203,9 +206,110 @@ class SplitTool(SolidTool):
     op = solids.SPLIT
 
 
+def _owner_of(scene, group):
+    from core.history import group_owner_list
+    return group_owner_list(scene, group) or scene.groups
+
+
+def split_with_plane(viewport, plane, targets=None) -> list:
+    """Cut the solids ``plane`` goes through (or ``targets``) in two along
+    it, the plane going away — one undo step (:mod:`core.cut_plane`).
+    Returns the pieces; on failure says why and returns ``[]``."""
+    from core import cut_plane
+    scene = viewport.scene
+    if cut_plane.plane_of(plane) is None:
+        viewport.flash_status(tr(_ERRORS["not a plane"]), 5000)
+        return []
+    if not targets:
+        targets = cut_plane.crossed_solids(plane, _owner_of(scene, plane))
+    if not targets:
+        viewport.flash_status(tr(_ERRORS["no cut"]), 5000)
+        return []
+    cmd = cut_plane.SplitWithPlaneCommand(plane, targets)
+    try:
+        cmd.prepare()
+    except solids.SolidError as err:
+        viewport.flash_status(tr(_ERRORS.get(str(err), str(err))), 5000)
+        return []
+    viewport.history.execute(cmd)
+    viewport.update()
+    return cmd.created
+
+
+def selected_cut_plane(scene):
+    """The cut plane in the selection to split with: a generated one, or
+    a single selected group holding one flat face; else ``None``."""
+    from core import cut_plane
+    from core.group import Group
+    picked = [g for g in scene.selection if isinstance(g, Group)]
+    marked = [g for g in picked if cut_plane.is_cut_plane(g)]
+    if marked:
+        return marked[0]
+    if len(picked) == 1 and cut_plane.plane_of(picked[0]) is not None:
+        return picked[0]
+    return None
+
+
+class SplitPlaneTool(Tool):
+    """Split with Plane (#888). Picked with solids selected, it puts a cut
+    plane through them and hands over to Move to place it; picked with a
+    cut plane selected, it splits along it (as right-click ▸ Split with
+    This Plane and Enter do). Either way it goes back to Select or Move:
+    the tool itself takes no clicks."""
+
+    name = "Split with Plane"
+    description = ("Put a plane through the selected solids; place it, "
+                   "then split them in two along it.")
+    uses_snap = False
+
+    def on_activate(self, viewport) -> None:
+        from core import cut_plane
+        from core.group import Group
+        from core.history import InsertGroupCommand
+        scene = viewport.scene
+        win = viewport.window() if hasattr(viewport, "window") else None
+        back = getattr(win, "_activate_tool", None)
+        plane = selected_cut_plane(scene)
+        if plane is not None:
+            others = [g for g in scene.selection if isinstance(g, Group)
+                      and g is not plane and solids.is_solid(g)]
+            split_with_plane(viewport, plane, others or None)
+            if callable(back):
+                back("select")
+            return
+        picked = [g for g in scene.selection if isinstance(g, Group)]
+        solid = [g for g in picked if solids.is_solid(g)]
+        if not solid:
+            viewport.flash_status(tr(_ERRORS["not a solid"]) if picked else tr(
+                "Select the solids to cut, then pick Split with Plane"), 5000)
+            if callable(back):
+                back("select")
+            return
+        made = cut_plane.make_cut_plane(solid)
+        ctx = getattr(scene, "edit_group", None)
+        if ctx is not None and getattr(ctx, "xform", None) is not None:
+            # The solids' geometry is in the open container's space;
+            # InsertGroupCommand expects the world.
+            from core.group import transformed_mesh
+            made.mesh = transformed_mesh(made.mesh, ctx.xform)
+        viewport.history.execute(InsertGroupCommand(made))
+        scene.selection = {made}
+        scene.version += 1
+        viewport.flash_status(tr(
+            "Place the plane with Move or Rotate, then right-click it ▸ "
+            "Split with This Plane (or Enter)"), 8000)
+        viewport.update()
+        if callable(back):
+            back("move")
+
+    def on_deactivate(self, viewport) -> None:
+        pass
+
+
 #: Tool key → class, in the classic order (toolbar and menu).
 SOLID_TOOLS = (
     ("outer_shell", OuterShellTool), ("solid_union", UnionTool),
     ("solid_subtract", SubtractTool), ("solid_trim", TrimTool),
     ("solid_intersect", IntersectTool), ("solid_split", SplitTool),
+    ("solid_split_plane", SplitPlaneTool),
 )

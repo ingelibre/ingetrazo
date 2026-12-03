@@ -1252,6 +1252,18 @@ class SelectTool(Tool):
                 if callable(activate):
                     activate("section_box")
                     return True
+            # A cut plane selected (#888): Enter splits along it.
+            from core.cut_plane import is_cut_plane
+            from core.group import Group
+            if any(isinstance(g, Group) and is_cut_plane(g)
+                   for g in viewport.scene.selection):
+                from tools.solid_tools import selected_cut_plane
+                plane = selected_cut_plane(viewport.scene)
+                window = viewport.window() if hasattr(viewport, "window")                     else None
+                split = getattr(window, "split_with_plane", None)
+                if plane is not None and callable(split):
+                    split(plane)
+                    return True
         return False
 
     def on_lasso_select(self, viewport, points, crossing: bool,

@@ -1535,7 +1535,7 @@ class MainWindow(QMainWindow):
             # The Solid Tools toolbar, in the usual order.
             ("solids", tr("Solid Tools"),
              ["outer_shell", "solid_union", "solid_subtract", "solid_trim",
-              "solid_intersect", "solid_split"]),
+              "solid_intersect", "solid_split", "solid_split_plane"]),
             # The Walkthrough toolbar, in the usual order.
             ("walkthrough", tr("Walkthrough"),
              ["position_camera", "walk", "look_around", "first_person"]),
@@ -2585,7 +2585,7 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self._tool_actions["outer_shell"])
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
         for key in ("solid_intersect", "solid_union", "solid_subtract",
-                    "solid_trim", "solid_split"):
+                    "solid_trim", "solid_split", "solid_split_plane"):
             solids_menu.addAction(self._tool_actions[key])
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
@@ -5570,6 +5570,17 @@ class MainWindow(QMainWindow):
             tr("{name} is not available here.", name=tr(name)), 3000)
         return False
 
+    def split_with_plane(self, plane) -> list:
+        """Right-click ▸ Split with This Plane (#888): cut the solids the
+        plane goes through — only the selected ones when solids are
+        selected with it — and take the plane away."""
+        from core.group import Group
+        from core.solids import is_solid
+        from tools.solid_tools import split_with_plane
+        others = [g for g in self.viewport.scene.selection
+                  if isinstance(g, Group) and g is not plane and is_solid(g)]
+        return split_with_plane(self.viewport, plane, others or None)
+
     def _activate_tool(self, key: str) -> None:
         if not self._tool_allowed(key, self._tools[key].name):
             return
@@ -7390,9 +7401,24 @@ class MainWindow(QMainWindow):
                 keys = ["solid_intersect", "solid_union"]
                 if len(solid) == 2:
                     keys.append("solid_split")
+                keys.append("solid_split_plane")
                 for key in keys:
                     sm.addAction(tool_icon(key), tr(self._tools[key].name),
                                  lambda k=key: self._activate_tool(k))
+            # Split with Plane (#888): on a cut plane, the split itself;
+            # on anything else, the tool that puts one through it (it says
+            # so when nothing selected is a solid).
+            from tools.solid_tools import selected_cut_plane
+            plane = selected_cut_plane(self.viewport.scene)
+            if plane is not None:
+                menu.addAction(tool_icon("solid_split_plane"),
+                               tr("Split with This Plane"),
+                               lambda p=plane: self.split_with_plane(p))
+            elif not (len(solid) >= 2 and len(solid) == len(groups)):
+                menu.addAction(tool_icon("solid_split_plane"),
+                               tr("Split with Plane"),
+                               lambda: self._activate_tool(
+                                   "solid_split_plane"))
         if any(isinstance(e, Face) for e in sel) or has_group:
             self._fill_intersect_menu(menu.addMenu(tr("Intersect Faces")))
         if has_mesh or has_group:
