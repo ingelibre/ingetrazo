@@ -1060,6 +1060,7 @@
  "Live objects: scene, mesh, viewport, window, selection, groups, layers. Changes are undoable (Ctrl+Z).": "Objectes vius: scene, mesh, viewport, window, selection, groups, layers. Els canvis es desfan amb Ctrl+Z.",
  "Living room": "Sala d'estar",
  "Loading terrain…": "Carregant el terreny…",
+ "The letters of this 3D text — Enter lays them out again": "Les lletres d'aquest text 3D — Retorn les torna a disposar",
  "Local models — install from <a href='{url}'>{url}</a>": "Models locals — instal·la'ls des de <a href='{url}'>{url}</a>",
  "Locate me": "Localitza'm",
  "Locate me failed: {msg}": "Ha fallat la localització: {msg}",

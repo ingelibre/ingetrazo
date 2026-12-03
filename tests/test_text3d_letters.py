@@ -319,9 +319,10 @@ def test_a_fresh_text_is_pristine_and_stays_so_through_igz(tmp_path):
     assert text_is_pristine(scene2.groups[0])
 
 
-def test_a_letter_pushed_painted_erased_or_moved_makes_the_text_plain():
+def test_a_letter_pushed_erased_or_moved_makes_the_text_plain():
     """Marco, 2026-09-18: once a letter is edited by hand, «Edit 3D Text…»
-    must stop regenerating — it would throw the hand work away."""
+    must stop regenerating — it would throw the hand work away. Paint is
+    not such an edit (#731): it is carried over the regeneration."""
     from core.text3d import text_is_pristine
 
     g = make_text_group(text_params("Ab", "Sans"))
@@ -330,7 +331,7 @@ def test_a_letter_pushed_painted_erased_or_moved_makes_the_text_plain():
 
     g = make_text_group(text_params("Ab", "Sans"))
     g.children[1].mesh.faces[0].attrs["color"] = [1.0, 0.0, 0.0]   # painted
-    assert not text_is_pristine(g)
+    assert text_is_pristine(g)
 
     g = make_text_group(text_params("Ab", "Sans"))
     g.children.pop()                                   # a letter erased
