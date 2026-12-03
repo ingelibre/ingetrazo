@@ -5925,6 +5925,82 @@ class MainWindow(QMainWindow):
             return
         self.replace_selection_with(choices[labels.index(label)][1])
 
+    # ---- Reload a component from its file -----------------------------
+    def reload_source(self, definition):
+        """The .igz ``definition``'s component would be reloaded from, or
+        ``None`` (see :func:`core.insert.source_file`)."""
+        from core.insert import source_file
+        return source_file(definition, self._current_path)
+
+    def reload_component(self, definition, path=None) -> int:
+        """Reload: read ``definition``'s file again and give every copy
+        of the component the new definition, each staying where it is, as
+        one undo step. ``path`` reads that file instead, and the copies
+        remember it (Reload From…). With no file found, the file dialog
+        opens. Returns how many copies changed."""
+        from core.history import ReloadComponentCommand
+        from core.insert import (load_definition, placements_of,
+                                 source_name, source_path)
+        title = tr("Reload Component")
+        if path is None:
+            path = self.reload_source(definition)
+            if path is None:
+                name = source_name(definition)
+                if name:
+                    self.statusBar().showMessage(tr(
+                        "{name} was not found — choose its file",
+                        name=name), 6000)
+                return self.reload_component_from(definition)
+        path = Path(path)
+        if (self._current_path is not None and path.exists()
+                and path.resolve() == Path(self._current_path).resolve()):
+            QMessageBox.warning(self, title,
+                                tr("That is the document you are editing."))
+            return 0
+        scene = self.viewport.scene
+        try:
+            source = load_definition(scene, path)
+        except Exception as exc:  # noqa: BLE001 - any unreadable file
+            QMessageBox.warning(self, title,
+                                tr("Could not read {p}: {e}", p=path, e=exc))
+            return 0
+        if source is None:
+            QMessageBox.warning(self, title, tr(
+                "“{name}” has no geometry.", name=path.name))
+            return 0
+        self.viewport.end_group_edit()
+        cmd = ReloadComponentCommand(placements_of(scene, definition.mesh),
+                                     source, source_path(path))
+        if not cmd.targets:
+            return 0
+        self.viewport.history.execute(cmd)
+        self.viewport.notify_scene_changed()
+        self.viewport.update()
+        from core.group import definition_name
+        self.statusBar().showMessage(tr(
+            "{name} reloaded from {file} ({n} copies)",
+            name=definition_name(cmd.targets[0]) or path.stem,
+            file=path.name, n=len(cmd.targets)), 6000)
+        return len(cmd.targets)
+
+    def reload_component_from(self, definition) -> int:
+        """Reload From…: choose the .igz to read ``definition``'s
+        component from; it becomes the file every copy reloads from."""
+        from core import user_library as lib
+        found = self.reload_source(definition)
+        if found is not None:
+            start = found
+        else:
+            start = lib.last_folder()
+            if start is None or not start.is_dir():
+                start = lib.folders()[0]
+        path_str, _ = file_dialogs.getOpenFileName(
+            self, tr("Reload From"), str(start), IGZ_FILE_FILTER)
+        if not path_str:
+            return 0
+        lib.remember_folder(Path(path_str).parent)
+        return self.reload_component(definition, Path(path_str))
+
     def keep_component(self, definition, keep: bool = True) -> None:
         """Keep in File on or off for ``definition``'s component (an
         instance or a kept template), undoable."""
@@ -6075,7 +6151,7 @@ class MainWindow(QMainWindow):
         draw from. Its materials and layers come along by name, as Insert
         does. Returns how many; nothing changes for a file without one."""
         from core.history import AddKeptComponentsCommand
-        from core.insert import ensure_layers, merge_materials
+        from core.insert import ensure_layers, merge_materials, source_path
         from core.kept_components import definitions_of
         from core.scene import Scene as _Scene
         from formats import igz as _igz
@@ -6089,8 +6165,9 @@ class MainWindow(QMainWindow):
             merge_materials(getattr(temp, "materials", {}) or {},
                             scene.materials, t)
             ensure_layers(scene, t)
-            # Loaded from an external file: a model resize keeps its size.
-            t.source = Path(path).name
+            # Loaded from an external file: a model resize keeps its size,
+            # and Reload reads it again.
+            t.source = source_path(path)
         self.viewport.history.execute(AddKeptComponentsCommand(templates))
         self.viewport.notify_scene_changed()
         return len(templates)
@@ -7339,6 +7416,18 @@ class MainWindow(QMainWindow):
                 if self._replacement_choices(sel):
                     menu.addAction(tr("Replace Component…"),
                                    self._on_replace_component)
+                one_def = self.selected_component_definition()
+                if one_def is not None:
+                    # Reload: read its file again; every copy stays put.
+                    found = self.reload_source(one_def)
+                    menu.addAction(
+                        tr("Reload · {name}", name=found.name)
+                        if found is not None else tr("Reload"),
+                        lambda d=one_def: self.reload_component(d))
+                    menu.addAction(
+                        tr("Reload From…"),
+                        lambda d=one_def: self.reload_component_from(d))
+                    menu.addSeparator()
                 from core.kept_components import kept_template
                 comps = [e for e in sel
                          if isinstance(e, Group) and e.is_component()]
@@ -12072,8 +12161,16 @@ class MainWindow(QMainWindow):
                                             path.stem)
         if comp is None:
             return None
-        # Loaded from an external file: a model resize keeps its size.
-        comp.source = path.name
+        if comp.xform is None:
+            # A file of loose geometry arrives as a component too, at the
+            # file's axes, so its copies share it and Reload can renew it.
+            from PySide6.QtGui import QMatrix4x4
+            comp.xform = QMatrix4x4()
+            comp.component = True
+        # Loaded from an external file: a model resize keeps its size, and
+        # Reload reads it again (the whole path, see core.insert).
+        from core.insert import source_path
+        comp.source = source_path(path)
         # The file's origin is the handle (the component axes): the
         # arch's footings, drawn below z=0, go below grade in the plaza too.
         origin = QVector3D(0.0, 0.0, 0.0)
