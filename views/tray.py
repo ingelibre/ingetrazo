@@ -3528,9 +3528,11 @@ class MaterialsPanel(QWidget):
         from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QMenu
         from core import finish as fin
+        from views.popup_room import keep_inside
         scene = self._window.viewport.scene
         mat = scene.materials.get(name)
         menu = QMenu(button)
+        keep_inside(menu, self)
         if mat is not None:
             from PySide6.QtCore import QTimer
             menu.addAction(tr("Rename…"),
@@ -3552,6 +3554,7 @@ class MaterialsPanel(QWidget):
             menu.addAction(tr("Add to My materials"),
                            lambda: self._add_to_my_materials(name))
             sub = menu.addMenu(tr("Finish for the render"))
+            keep_inside(sub, self, menu)
             pic = (mat.texture or {}).get("path")
             guessed = fin.guess(name, pic and Path(pic).name, mat.opacity)
 
@@ -3566,13 +3569,18 @@ class MaterialsPanel(QWidget):
             auto.setChecked(mat.finish not in fin.FINISHES)
             auto.triggered.connect(lambda: self._set_finish(name, None))
             sub.addSeparator()
-            for key in fin.FINISHES:
-                act = sub.addAction(shown(tr(fin.LABELS[key]),
-                                          mat.finish == key))
-                act.setCheckable(True)
-                act.setChecked(mat.finish == key)
-                act.triggered.connect(
-                    lambda _c=False, k=key: self._set_finish(name, k))
+            sub.setToolTipsVisible(True)
+            for i, (_title, group) in enumerate(fin.GROUPS):
+                if i:
+                    sub.addSeparator()
+                for key in group:
+                    act = sub.addAction(shown(tr(fin.LABELS[key]),
+                                              mat.finish == key))
+                    act.setToolTip(tr(fin.HINTS[key]))
+                    act.setCheckable(True)
+                    act.setChecked(mat.finish == key)
+                    act.triggered.connect(
+                        lambda _c=False, k=key: self._set_finish(name, k))
             # Beyond the six finishes: reflection, metallic, transparency,
             # relief and its own light, slider by slider (#194).
             menu.addAction(tr("Material for the render…"),

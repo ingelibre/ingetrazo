@@ -197,7 +197,7 @@ def build_layer(scene, image_dir: str, only=None):
     ``(text, {file name: bytes})``. ``image_dir`` is the folder the layer
     points its images at (relative to the layer). ``only`` as in
     :func:`formats.gltf.save_glb`."""
-    from core.finish import effective, kelvin_rgb
+    from core.finish import effective, kelvin_rgb, told
     from core.material_maps import metallic_roughness, normal_map
     from core.texture import image_has_cutout
     from .gltf import _file_hierarchy
@@ -322,7 +322,13 @@ def build_layer(scene, image_dir: str, only=None):
             if values["emission"] > 0:     # its own light (#194)
                 glow = tuple(c * values["emission"]
                              for c in kelvin_rgb(values["emission_k"]))
-            own = info.get("render") or {}
+                if values["own_light"] >= 0.5:         # in its own colour
+                    paint = info.get("plain") or info.get("color")
+                    glow = (f"{mpath}/Image.outputs:rgb"
+                            if image and not info.get("plain") else
+                            tuple(c * values["emission"]
+                                  for c in tuple(paint or (1, 1, 1))[:3]))
+            own = told(info["finish"], info.get("render"))
             if "coat" in own or "coat_roughness" in own:
                 coat = values["coat"], values["coat_roughness"]
         for name, value, channel in (("roughness", rough, "g"),
@@ -339,7 +345,9 @@ def build_layer(scene, image_dir: str, only=None):
         if coat is not None:                  # the varnish
             out(f"float inputs:clearcoat = {_num(coat[0])}")
             out(f"float inputs:clearcoatRoughness = {_num(coat[1])}")
-        if glow is not None:
+        if isinstance(glow, str):             # a screen: its picture
+            out(f"color3f inputs:emissiveColor.connect = <{glow}>")
+        elif glow is not None:
             out(f"color3f inputs:emissiveColor = {_vec(glow)}")
         op = info.get("opacity")
         if op is not None:                    # glass and the like

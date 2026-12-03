@@ -512,11 +512,13 @@ def test_the_dialog_fits_a_small_screen(leaf, monkeypatch):
     import types
     from PySide6.QtCore import QRect
     dlg = _dialog(leaf, maps=mm.from_files([leaf["normal"]]))
+    room = [2000]
+    monkeypatch.setattr(dlg, "screen", lambda: types.SimpleNamespace(
+        availableGeometry=lambda: QRect(0, 0, 1280, room[0])))
     dlg._fit_height()
     tall = dlg.sizeHint().height()
     assert dlg.height() == tall
-    monkeypatch.setattr(dlg, "screen", lambda: types.SimpleNamespace(
-        availableGeometry=lambda: QRect(0, 0, 1280, tall - 60)))
+    room[0] = tall - 60
     dlg._fit_height()
     assert dlg.height() == tall - 60 - 48
 
@@ -527,6 +529,9 @@ def test_every_material_has_the_maps_folded_at_the_end(leaf):
     for dlg in (_dialog(leaf), _plain_dialog()):
         assert list(dlg._cards) == list(mm.KINDS)
         assert dlg.load_button.isEnabled()
+        assert dlg.maps_bar.header.text() == tr("Maps")
+        # The button says what it does not load: the base colour.
+        assert "albedo" in dlg.load_button.toolTip()
         body = dlg.advanced.body.layout()
         assert body.itemAt(body.count() - 1).widget() is dlg.maps_bar
         assert dlg.maps_bar.body.isHidden()

@@ -310,7 +310,8 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
         # channels, which the script sets on top of the finish.
         finish = info.get("finish")
         if finish:
-            from core.finish import blender_values, effective, kelvin_rgb
+            from core.finish import (blender_values, effective, kelvin_rgb,
+                                     told)
             from core.material_maps import metallic_roughness, normal_map
             maps = info.get("maps") or {}
             rough_metal = metallic_roughness(maps)
@@ -343,9 +344,9 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
                     "transmissionFactor": values["transmission"]}
             if values["ior"] != 1.5:
                 ext["KHR_materials_ior"] = {"ior": values["ior"]}
-            # The varnish and the specular only when the user set them: a
-            # material nobody adjusted goes out as it always did.
-            adjusted = own or {}
+            # The varnish and the specular only when the user, or one of the
+            # newer finishes, set them: the rest goes out as it always did.
+            adjusted = told(finish, info.get("render"))
             if "coat" in adjusted or "coat_roughness" in adjusted:
                 ext["KHR_materials_clearcoat"] = {
                     "clearcoatFactor": values["coat"],
@@ -359,8 +360,18 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
                 if level > 1.0:
                     ext["KHR_materials_specular"]["specularColorFactor"] = [
                         level] * 3
+            if values["sheen"] > 0:
+                ext["KHR_materials_sheen"] = {
+                    "sheenColorFactor": [values["sheen"]] * 3,
+                    "sheenRoughnessFactor": values["sheen_roughness"]}
             if values["emission"] > 0:
                 mat["emissiveFactor"] = list(kelvin_rgb(values["emission_k"]))
+                if values["own_light"] >= 0.5:
+                    # In its own colour: a neon; or picture: a screen.
+                    mat["emissiveFactor"] = list(
+                        pbr.get("baseColorFactor", [1.0] * 4)[:3])
+                    if "baseColorTexture" in pbr:
+                        mat["emissiveTexture"] = dict(pbr["baseColorTexture"])
                 if values["emission"] != 1.0:
                     ext["KHR_materials_emissive_strength"] = {
                         "emissiveStrength": values["emission"]}

@@ -9,7 +9,8 @@ or on one of the shapes of ``views.preview_shapes``: a cube, its corner, a
 cloth, a floor, a room. Each pixel adds up what the render's material has:
 the colour or the picture at its real size, the reflection of what is around
 blurred by the roughness, the metal's tint, the varnish on top, the
-refraction, the grain of the relief, the surface's own light and the maps
+refraction, the grain of the relief, a cloth's sheen, the light through a
+leaf, a metal's brushing, the surface's own light and the maps
 (core.material_maps). numpy only: no OpenGL context, no Blender.
 """
 from __future__ import annotations
@@ -195,6 +196,7 @@ class _Ball(Surface):
         self.cover = cover[on]
         self.eye = np.broadcast_to(_EYE, self.n.shape)
         self.p = self.n * 0.5
+        self.u, self.v = self.p[:, 0], self.p[:, 1]
         self.across = unit(np.stack(
             [self.n[:, 2], np.zeros(len(self.n)), -self.n[:, 0]], axis=1))
 
@@ -221,22 +223,66 @@ class _Ball(Surface):
 
 def ball(side: int, values: dict, color=None, picture=None,
          tile=(1.0, 1.0, 0.0), opacity=None, ripples: bool = False,
-         maps=None):
+         maps=None, grain: float = fin.GRAIN):
     """The material on the ball; the rest, as in :func:`shade`."""
     return shade(_Ball(side, picture, tile), values, color, picture, tile,
-                 opacity, ripples, maps)
+                 opacity, ripples, maps, grain)
+
+
+#: What each finish is shown on in the gallery: its colour, the typical one.
+SAMPLES = {
+    "matte": (0.83, 0.80, 0.74), "satin": (0.42, 0.56, 0.60),
+    "gloss": (0.72, 0.16, 0.12), "varnished": (0.62, 0.38, 0.20),
+    "glow": (1.0, 0.25, 0.50), "metal": (0.76, 0.76, 0.78),
+    "brushed": (0.76, 0.76, 0.78), "mirror": (0.95, 0.95, 0.96),
+    "metallic_paint": (0.62, 0.05, 0.06), "glass": (0.90, 0.97, 0.96),
+    "window": (0.88, 0.96, 0.95), "frosted": (0.93, 0.98, 0.98),
+    "water": (0.16, 0.42, 0.50), "fabric": (0.30, 0.46, 0.58),
+    "velvet": (0.48, 0.07, 0.17), "leather": (0.45, 0.24, 0.13),
+    "curtain": (0.92, 0.88, 0.78), "leaves": (0.30, 0.52, 0.14),
+}
+_thumbs: dict = {}
+
+
+def thumbnail(finish: str, side: int) -> QImage:
+    """What ``finish`` looks like, ``side`` pixels across; drawn once."""
+    key = finish, side
+    if key not in _thumbs:
+        big = side * 2                         # finer than drawn that small
+        data = ball(big, fin.effective(finish), SAMPLES[finish],
+                    ripples=finish == "water",
+                    grain=fin.FINE_GRAIN.get(finish, fin.GRAIN))
+        _thumbs[key] = QImage(
+            data.tobytes(), big, big, big * 3, QImage.Format_RGB888).scaled(
+            side, side, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    return _thumbs[key]
+
+
+def _brushed_mirror(on, n, rough, amount):
+    """The reflection stretched across the scratches, and the scratches."""
+    _wide, high = on.frame(0.0)
+    out = 0.0
+    for lean, weight in ((-1.0, 0.15), (-0.5, 0.22), (0.0, 0.26),
+                         (0.5, 0.22), (1.0, 0.15)):
+        m = unit(n + high * (lean * 0.45 * amount))
+        up = (m * on.eye).sum(1)[:, None]
+        out = out + weight * on.mirror(2.0 * up * m - on.eye, rough)
+    lines = _noise(np.stack([on.u * 2.5, on.v * 130.0,
+                             np.zeros(len(n))], axis=1)) - 0.5
+    seen = np.clip(1.3 - on.foot * 80.0, 0.0, 1.0)     # none from afar
+    return out * (1.0 + 0.45 * amount * lines * seen)[:, None]
 
 
 def shade(on, values: dict, color=None, picture=None,
           tile=(1.0, 1.0, 0.0), opacity=None, ripples: bool = False,
-          maps=None):
+          maps=None, grain: float = fin.GRAIN):
     """The material on the surface ``on`` (preview_shapes.Surface), as a
     side × side × 3 array of bytes.
 
     ``values`` are :func:`core.finish.effective`'s; ``color`` is RGB 0–1 and
     ``picture`` comes from :func:`load_picture`, laid every ``tile`` (width
     and height in metres, turn in degrees). ``ripples`` draws the relief as
-    water's waves instead of a grain. ``maps`` comes from :func:`load_maps`,
+    water's waves instead of a grain, ``grain`` of them to the metre. ``maps`` comes from :func:`load_maps`,
     laid as the picture is."""
     maps = maps or {}
     many = len(on.n)
@@ -260,7 +306,7 @@ def shade(on, values: dict, color=None, picture=None,
                  + n * np.maximum(0.05, slope[:, 2:3]))
     elif values["bump"] > 0.0:
         # So many to the metre, and none where a pixel would hold several.
-        scale, amount = (8.0, 1.6) if ripples else (25.0, 0.9)
+        scale, amount = (8.0, 1.6) if ripples else (grain, 0.9)
         amount = values["bump"] * amount * np.clip(1.2 - on.foot * scale,
                                                    0.0, 1.0)
         n = _ruffled(n, on.p * scale, np.reshape(amount, (-1, 1)))
@@ -275,9 +321,15 @@ def shade(on, values: dict, color=None, picture=None,
 
     # ---- what comes back from inside: the paint, or what shows through
     body = base * on.diffuse(n)[:, None]
+    if values["translucency"] > 0.0:
+        # The light behind it, the other side of the studio.
+        glow = base * (0.65 + 0.5 * on.diffuse(-n)[:, None])
+        body += (glow - body) * values["translucency"]
     if values["transmission"] > 0.0:
-        body = (body * (1.0 - through)
-                + on.behind(n, rough, ior) * base * through)
+        # Through a thin sheet everything shows straight.
+        seen = (on.behind(on.n, rough * 0.0, 1.0) if values["thin"] >= 0.5
+                else on.behind(n, rough, ior))
+        body = body * (1.0 - through) + seen * base * through
 
     # ---- what bounces off the surface
     f0 = min(1.0, 2.0 * values["specular"]
@@ -285,15 +337,24 @@ def shade(on, values: dict, color=None, picture=None,
     f0 = f0 * (1.0 - metal) + base * metal
     strength = f0 + (np.maximum(1.0 - rough[:, None], f0) - f0) \
         * (1.0 - facing) ** 5
-    out = (body * (1.0 - metal) * (1.0 - strength)
-           + on.mirror(2.0 * facing * n - on.eye, rough) * strength)
+    shine = (on.mirror(2.0 * facing * n - on.eye, rough)
+             if values["brushed"] <= 0.0 else
+             _brushed_mirror(on, n, rough, values["brushed"]))
+    out = body * (1.0 - metal) * (1.0 - strength) + shine * strength
+    if values["sheen"] > 0.0:
+        # A cloth's fuzz catches the light at its rim.
+        rim = (1.0 - facing) ** (5.0 - 3.5 * values["sheen_roughness"])
+        fuzz = values["sheen"] * 0.75 * rim
+        out = out * (1.0 - fuzz) + fuzz * (
+            0.25 + 0.75 * on.diffuse(n)[:, None])
 
     # ---- its own light, and the varnish over everything
     if values["emission"] > 0.0:
         # Held back as it grows, so a bright lamp still shows its colour.
         power = values["emission"] / (1.0 + values["emission"])
-        out = out * (1.0 - power) + power * 1.1 * _to_linear(
-            fin.kelvin_rgb(values["emission_k"]))
+        light = (base if values["own_light"] >= 0.5
+                 else _to_linear(fin.kelvin_rgb(values["emission_k"])))
+        out = out * (1.0 - power) + power * 1.1 * light
     if values["coat"] > 0.0:
         top = np.clip((smooth_n * on.eye).sum(1), 0.0, 1.0)[:, None]
         film = values["coat"] * (0.04 + 0.96 * (1.0 - top) ** 5)
@@ -339,6 +400,7 @@ class MaterialPreview(QWidget):
                      texture.get("rot"))}
         self._values = fin.effective("matte")
         self._ripples = False
+        self._grain = fin.GRAIN
         self._shape = "ball"
         self._image = None
         self._quick = None
@@ -411,10 +473,13 @@ class MaterialPreview(QWidget):
     def sizeHint(self) -> QSize:                   # noqa: N802 — Qt override
         return QSize(self.SIDE, self.SIDE)
 
-    def show_values(self, values: dict, ripples: bool = False) -> None:
-        if values == self._values and ripples == self._ripples:
+    def show_values(self, values: dict, ripples: bool = False,
+                    grain: float = fin.GRAIN) -> None:
+        if (values, ripples, grain) == (self._values, self._ripples,
+                                        self._grain):
             return
         self._values, self._ripples = dict(values), ripples
+        self._grain = grain
         self._redraw()
 
     def image(self) -> QImage:
@@ -428,10 +493,11 @@ class MaterialPreview(QWidget):
         shape = self.drawn_shape()
         if shape == "ball" or self.cut_out():
             data = ball(side, self._values, ripples=self._ripples,
-                        **self._look)
+                        grain=self._grain, **self._look)
         else:
             data = shade(preview_shapes.surface(shape, side),
-                         self._values, ripples=self._ripples, **self._look)
+                         self._values, ripples=self._ripples,
+                         grain=self._grain, **self._look)
         return QImage(data.tobytes(), side, side, side * 3,
                       QImage.Format_RGB888).copy()
 

@@ -313,6 +313,30 @@ FINISH_VALUES = {
               "coat": 0.0, "coat_roughness": 0.03, "specular": 1.0},
 }
 
+#: The finishes made only of the channels «Material for the render» has:
+#: what each sets, as if the user had adjusted it (core.finish too).
+MORE_FINISHES = {
+    "varnished": {"roughness": 0.45, "coat": 0.9, "coat_roughness": 0.04,
+                  "specular": 0.5},
+    "glow": {"roughness": 0.9, "emission": 2.0, "own_light": 1.0},
+    "brushed": {"roughness": 0.28, "metallic": 1.0, "brushed": 0.8},
+    "mirror": {"roughness": 0.0, "metallic": 1.0},
+    "metallic_paint": {"roughness": 0.38, "metallic": 0.75, "coat": 1.0,
+                       "coat_roughness": 0.02},
+    "window": {"roughness": 0.0, "transmission": 1.0, "ior": 1.5,
+               "thin": 1.0},
+    "frosted": {"roughness": 0.35, "transmission": 1.0, "ior": 1.45},
+    "fabric": {"roughness": 0.9, "specular": 0.2, "sheen": 0.45,
+               "sheen_roughness": 0.5, "bump": 0.35},
+    "velvet": {"roughness": 1.0, "specular": 0.1, "sheen": 1.0,
+               "sheen_roughness": 0.3},
+    "leather": {"roughness": 0.42, "bump": 0.3},
+    "curtain": {"roughness": 0.9, "specular": 0.1, "translucency": 0.55},
+    "leaves": {"roughness": 0.45, "specular": 0.4, "translucency": 0.4},
+}
+#: The channel each map says: the GLB brought it (core.finish.MAPPED).
+MAPPED = {"normal": "bump", "roughness": "roughness", "metallic": "metallic"}
+
 #: Inputs renamed in Blender 4.0: the new name first.
 COAT = ("Coat Weight", "Clearcoat")
 COAT_ROUGHNESS = ("Coat Roughness", "Clearcoat Roughness")
@@ -323,6 +347,8 @@ BUMP_STRENGTH = 0.5
 #: …and on any other finish, a grain of about 4 cm.
 GRAIN_STRENGTH = 1.0
 GRAIN_SCALE = 25.0
+#: …but a weave or a hide is finer.
+FINE_GRAIN = {"fabric": 90.0, "leather": 90.0}
 
 
 def _refraction(mat, bsdf):
@@ -369,8 +395,191 @@ def _mapped(mat):
         return set()
 
 
-def apply_own_values(mat, bsdf, own):
+def _output(mat):
+    """The material's output, with the surface plugged in it; or ``None``."""
+    for node in mat.node_tree.nodes:
+        if node.type == "OUTPUT_MATERIAL" and node.inputs["Surface"].links:
+            return node
+    return None
+
+
+def _copy(links, source, target):
+    """Feed ``target`` what ``source`` gets: its picture, or its value."""
+    if source.links:
+        links.new(source.links[0].from_socket, target)
+    else:
+        target.default_value = source.default_value
+
+
+def own_light(mat, bsdf):
+    """The surface shines in its own colour, a neon, or picture, a screen."""
+    sock = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+    if sock is not None:
+        _copy(mat.node_tree.links, bsdf.inputs["Base Color"], sock)
+
+
+def brushed_metal(mat, bsdf, amount, engine):
+    """Fine scratches along the object's width, or its depth on the faces
+    that look along the width: a relief of long streaks and, in Cycles, the
+    reflection stretched across them (EEVEE cannot: deeper streaks)."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+
+    def calc(op, *values):
+        node = nodes.new("ShaderNodeVectorMath")
+        node.operation = op
+        for sock, value in zip(node.inputs, values):
+            if hasattr(value, "links"):
+                links.new(value, sock)
+            else:
+                sock.default_value = value
+        return node
+    coords = nodes.new("ShaderNodeTexCoord")
+    # 1 in x on a face that looks along x, else 0: which way to brush it.
+    side = calc("DOT_PRODUCT", calc("ABSOLUTE", coords.outputs["Normal"])
+                .outputs[0], (1.0, 0.0, 0.0)).outputs["Value"]
+    pick = nodes.new("ShaderNodeMath")
+    pick.operation = "GREATER_THAN"
+    pick.inputs[1].default_value = 0.71
+    links.new(side, pick.inputs[0])
+
+    def either(one, two):
+        """``two`` on those faces and ``one`` on the rest."""
+        step = calc("SCALE", calc("SUBTRACT", two, one).outputs[0])
+        links.new(pick.outputs[0], step.inputs["Scale"])
+        return calc("ADD", one, step.outputs[0]).outputs[0]
+    turned = nodes.new("ShaderNodeMapping")       # x ↔ y
+    turned.inputs["Rotation"].default_value = (0.0, 0.0, math.pi / 2)
+    links.new(coords.outputs["Object"], turned.inputs["Vector"])
+    place = calc("MULTIPLY", either(coords.outputs["Object"],
+                                    turned.outputs["Vector"]),
+                 (3.0, 400.0, 400.0)).outputs[0]
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.0
+    links.new(place, noise.inputs["Vector"])
+    streaks = nodes.new("ShaderNodeBump")
+    streaks.inputs["Strength"].default_value = amount * (
+        0.25 if engine == "cycles" else 0.9)
+    streaks.inputs["Distance"].default_value = 0.002
+    links.new(noise.outputs[0], streaks.inputs["Height"])
+    sock = bsdf.inputs["Normal"]
+    if sock.links:                                # over a map, or a grain
+        links.new(sock.links[0].from_socket, streaks.inputs["Normal"])
+    links.new(streaks.outputs["Normal"], sock)
+    _set(bsdf, ("Anisotropic",), amount)
+    _set(bsdf, ("Anisotropic Rotation",), 0.25)           # across them
+    if "Tangent" in bsdf.inputs:
+        along = nodes.new("ShaderNodeVectorTransform")
+        along.vector_type = "VECTOR"
+        along.convert_from, along.convert_to = "OBJECT", "WORLD"
+        links.new(either((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                  along.inputs[0])
+        links.new(along.outputs[0], bsdf.inputs["Tangent"])
+
+
+def see_through(mat, bsdf, amount):
+    """Part of the light that falls behind a thin surface shines through it:
+    a leaf, a curtain. What the picture cuts out stays cut out."""
+    out = _output(mat)
+    if out is None:
+        return
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    back = nodes.new("ShaderNodeBsdfTranslucent")
+    _copy(links, bsdf.inputs["Base Color"], back.inputs["Color"])
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = amount
+    links.new(out.inputs["Surface"].links[0].from_socket, mix.inputs[1])
+    links.new(back.outputs[0], mix.inputs[2])
+    last = mix.outputs[0]
+    alpha = bsdf.inputs["Alpha"]
+    if alpha.links or alpha.default_value < 1.0:
+        hole = nodes.new("ShaderNodeBsdfTransparent")
+        cut = nodes.new("ShaderNodeMixShader")
+        _copy(links, alpha, cut.inputs[0])
+        links.new(hole.outputs[0], cut.inputs[1])
+        links.new(last, cut.inputs[2])
+        last = cut.outputs[0]
+    links.new(last, out.inputs["Surface"])
+    # With nothing plugged in, EEVEE guesses a solid's thickness from the
+    # shadows and little light gets out: a leaf has none.
+    if "Thickness" in out.inputs:
+        none = nodes.new("ShaderNodeValue")
+        none.outputs[0].default_value = 0.0
+        links.new(none.outputs[0], out.inputs["Thickness"])
+
+
+def thin_sheet(mat, bsdf, amount):
+    """A transparent sheet: what is behind shows straight through, tinted,
+    under the reflection — and so does the sun, which a solid glass keeps
+    out of a room."""
+    out = _output(mat)
+    if out is None:
+        return
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    # An opacity is how strong the tint is: 30 % of blue is a pale blue.
+    alpha = bsdf.inputs["Alpha"]
+    keep = 1.0 if alpha.links else float(alpha.default_value)
+    tint = nodes.new("ShaderNodeVectorMath")
+    tint.operation = "MULTIPLY_ADD"
+    base = bsdf.inputs["Base Color"]
+    if base.links:
+        links.new(base.links[0].from_socket, tint.inputs[0])
+    else:
+        tint.inputs[0].default_value = tuple(base.default_value)[:3]
+    tint.inputs[1].default_value = (keep,) * 3
+    tint.inputs[2].default_value = (1.0 - keep,) * 3
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    links.new(tint.outputs[0], clear.inputs["Color"])
+    shine = nodes.new("ShaderNodeBsdfGlossy")
+    _copy(links, bsdf.inputs["Roughness"], shine.inputs["Roughness"])
+    # From behind the Fresnel node turns the index round, as if the light
+    # were inside: turned round already, both sides reflect the same.
+    ior = float(bsdf.inputs["IOR"].default_value)
+    index = nodes.new("ShaderNodeMapRange")
+    index.inputs["To Min"].default_value = ior
+    index.inputs["To Max"].default_value = 1.0 / max(ior, 1.0)
+    links.new(nodes.new("ShaderNodeNewGeometry").outputs["Backfacing"],
+              index.inputs["Value"])
+    edge = nodes.new("ShaderNodeFresnel")
+    links.new(index.outputs[0], edge.inputs["IOR"])
+    # The sun's way through is the clear part only.
+    lit = nodes.new("ShaderNodeMath")
+    lit.operation = "SUBTRACT"
+    lit.inputs[0].default_value = 1.0
+    links.new(nodes.new("ShaderNodeLightPath").outputs["Is Shadow Ray"],
+              lit.inputs[1])
+    share = nodes.new("ShaderNodeMath")
+    share.operation = "MULTIPLY"
+    links.new(edge.outputs[0], share.inputs[0])
+    links.new(lit.outputs[0], share.inputs[1])
+    sheet = nodes.new("ShaderNodeMixShader")
+    links.new(share.outputs[0], sheet.inputs[0])
+    links.new(clear.outputs[0], sheet.inputs[1])
+    links.new(shine.outputs[0], sheet.inputs[2])
+    # Half transparent: half of it is the paint, as it was.
+    _set(bsdf, ("Transmission Weight", "Transmission"), 0.0)
+    _set(bsdf, ("Alpha",), 1.0)
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs[0].default_value = amount
+    links.new(out.inputs["Surface"].links[0].from_socket, mix.inputs[1])
+    links.new(sheet.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], out.inputs["Surface"])
+    for attr, value in (("blend_method", "BLEND"),
+                        ("shadow_method", "HASHED"),
+                        ("surface_render_method", "BLENDED"),
+                        ("use_transparent_shadow", True)):
+        if hasattr(mat, attr):
+            try:
+                setattr(mat, attr, value)
+            except (TypeError, ValueError):
+                pass
+
+
+def apply_own_values(mat, bsdf, own, finish=None, engine="eevee"):
     """Set the channels the user adjusted, on top of the finish."""
+    own = dict(own)
+    through = float(own.get("transmission",
+                            1.0 if finish == "glass" else 0.0))
+    thin = through > 0.0 and float(own.get("thin", 0.0)) >= 0.5
     for key, names in (("roughness", ("Roughness",)),
                        ("metallic", ("Metallic",)),
                        ("ior", ("IOR",)),
@@ -378,7 +587,9 @@ def apply_own_values(mat, bsdf, own):
                                          "Transmission")),
                        ("coat", COAT),
                        ("coat_roughness", COAT_ROUGHNESS),
-                       ("specular", SPECULAR)):
+                       ("specular", SPECULAR),
+                       ("sheen", ("Sheen Weight", "Sheen")),
+                       ("sheen_roughness", ("Sheen Roughness",))):
         if key in own:
             _set(bsdf, names, float(own[key]))
     if "coat" in own and "coat_roughness" not in own:
@@ -387,7 +598,10 @@ def apply_own_values(mat, bsdf, own):
         # The GLB says what goes above 0.5 as a tint, for other programs;
         # the level above already has it.
         _set(bsdf, ("Specular Tint",), (1.0, 1.0, 1.0, 1.0))
-    if float(own.get("transmission", 0.0)) > 0.0:
+    if "sheen" in own:
+        # A white fuzz: the weight above already says how much.
+        _set(bsdf, ("Sheen Tint",), (1.0, 1.0, 1.0, 1.0))
+    if through > 0.0 and "transmission" in own and not thin:
         _refraction(mat, bsdf)
     if "bump" in own:
         relief = float(own["bump"])
@@ -396,12 +610,20 @@ def apply_own_values(mat, bsdf, own):
             node.inputs["Strength"].default_value = relief * BUMP_STRENGTH
         elif relief > 0.0:
             # A grain: a rough stone, a hammered glass.
-            _ripples(mat, bsdf, scale=GRAIN_SCALE,
+            _ripples(mat, bsdf, scale=FINE_GRAIN.get(finish, GRAIN_SCALE),
                      strength=relief * GRAIN_STRENGTH, metres=True)
     if "emission_rgb" in own or "emission" in own:
         rgb = list(own.get("emission_rgb") or (1.0, 1.0, 1.0))[:3]
         _set(bsdf, ("Emission Color", "Emission"), (*rgb, 1.0))
         _set(bsdf, ("Emission Strength",), float(own.get("emission", 0.0)))
+    if float(own.get("own_light", 0.0)) >= 0.5:
+        own_light(mat, bsdf)
+    if float(own.get("brushed", 0.0)) > 0.0:
+        brushed_metal(mat, bsdf, float(own["brushed"]), engine)
+    if thin:
+        thin_sheet(mat, bsdf, through)
+    if float(own.get("translucency", 0.0)) > 0.0:
+        see_through(mat, bsdf, float(own["translucency"]))
 
 
 def round_shading(mat, bsdf, radius):
@@ -473,11 +695,16 @@ def apply_finishes(engine="eevee"):
             if finish == "glass":
                 _set(bsdf, ("Transmission Weight", "Transmission"),
                      base["transmission"])
-                _refraction(mat, bsdf)
+                if float(own.get("thin", 0.0)) < 0.5:
+                    _refraction(mat, bsdf)
             elif "normal" not in maps:
                 _ripples(mat, bsdf, strength=base["bump"] * BUMP_STRENGTH)
+        more = MORE_FINISHES.get(finish)
+        if more:
+            said = {MAPPED.get(kind) for kind in maps}
+            own = {**{k: v for k, v in more.items() if k not in said}, **own}
         if own:
-            apply_own_values(mat, bsdf, own)
+            apply_own_values(mat, bsdf, own, finish, engine)
         if (engine == "cycles" and _edge_radius(mat) > 0.0
                 and not mat.use_backface_culling):
             round_shading(mat, bsdf, _edge_radius(mat))

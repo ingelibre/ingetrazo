@@ -73,7 +73,7 @@ def test_the_blender_script_has_the_same_finishes():
                  and getattr(node.targets[0], "id", "") == "FINISH_VALUES")
     for finish, values in table.items():
         assert values == {k: fin.BASE[finish][k] for k in values}, finish
-    assert set(table) == set(fin.FINISHES)
+    assert set(table) == set(fin.GUESSED)
 
 
 # ---- the document ----------------------------------------------------------------
@@ -622,7 +622,7 @@ def test_a_double_click_goes_back_to_the_finish():
 def test_the_folded_bar_says_what_is_set_inside():
     from core.i18n import tr
     from views.material_render_dialog import MaterialRenderDialog
-    dlg = MaterialRenderDialog("Roble", "satin", {"coat": 0.8}, "satin")
+    dlg = MaterialRenderDialog("Roble", "matte", {"coat": 0.8}, "matte")
     assert dlg.advanced.summary.whole() == tr("Varnish")
     assert dlg.advanced.summary.isHidden()                # it is in sight
     dlg.advanced._show(False)
@@ -637,14 +637,14 @@ def test_advanced_is_folded_unless_the_material_uses_it():
     key = "material_render/advanced"
     QSettings().remove(key)
     try:
-        dlg = MaterialRenderDialog("Roble", "satin", {"roughness": 0.2},
-                                   "satin")
+        dlg = MaterialRenderDialog("Roble", "matte", {"roughness": 0.2},
+                                   "matte")
         assert not dlg.advanced.header.isChecked()
         assert dlg.advanced.body.isHidden()
         # The sliders of a bare finish rest on their marks, folded or not.
         assert all(s.mark() == s.value() for k, (s, *_) in dlg._rows.items()
                    if k != "roughness")
-        dlg = MaterialRenderDialog("Roble", "satin", {"coat": 0.8}, "satin")
+        dlg = MaterialRenderDialog("Roble", "matte", {"coat": 0.8}, "matte")
         assert dlg.advanced.header.isChecked()
         assert not dlg.advanced.body.isHidden()
         # Opened for this material only: the next one is folded again.
@@ -653,7 +653,7 @@ def test_advanced_is_folded_unless_the_material_uses_it():
         dlg.set_value("coat", 0.0)
         assert dlg._rows["coat_roughness"][1].isHidden()
         # Opened by the user, it stays open.
-        dlg = MaterialRenderDialog("Roble", "satin", None, "satin")
+        dlg = MaterialRenderDialog("Roble", "matte", None, "matte")
         dlg.advanced.set_open(True)
         dlg = MaterialRenderDialog("Cal", "matte", None, "matte")
         assert dlg.advanced.header.isChecked()

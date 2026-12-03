@@ -1,25 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """The pieces «Material for the render…» is made of: a slider that shows how
-far its value is from a reference, a row of shapes to preview it on, a card
-per map, the folding «Advanced» bar and a scroll area as tall as what it
-holds. Every colour comes from the
-palette, so they follow each theme."""
+far its value is from a reference, a row of shapes to preview it on, the
+gallery of finishes, a card per map, the folding «Advanced» bar and a scroll
+area as tall as what it holds. Every colour comes from the palette, so they
+follow each theme."""
 from __future__ import annotations
 
 from copy import deepcopy
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import (QColor, QLinearGradient, QPainter, QPainterPath,
-                           QPalette, QPen)
-from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QHBoxLayout, QLabel,
-                               QScrollArea, QSizePolicy, QSlider, QStyle,
-                               QStyleOptionSlider, QToolButton, QWidget)
+from PySide6.QtCore import (QEvent, QPointF, QRect, QRectF, QSize, Qt,
+                            Signal)
+from PySide6.QtGui import (QColor, QIcon, QLinearGradient, QPainter,
+                           QPainterPath, QPalette, QPen, QPixmap)
+from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox,
+                               QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QPushButton, QScrollArea, QSizePolicy, QSlider,
+                               QStyle, QStyleOptionSlider, QToolButton,
+                               QVBoxLayout, QWidget)
 
+from core import finish as fin
 from core import material_maps
 from core.i18n import tr
 from views.fold_section import FoldSection
 from views.icons import tool_icon
+from views.material_preview import thumbnail
 
 
 def _ink(widget: QWidget, alpha: int) -> QColor:
@@ -174,6 +179,215 @@ class ShapePicker(QWidget):
         self.setEnabled(on)
         for key, name in self.SHAPES:
             self._buttons[key].setToolTip(tr(name) if on else why)
+
+
+class _Sample(QToolButton):
+    """One finish in the gallery: what it looks like and its name."""
+
+    SIDE = 60
+    WIDE = 82
+
+    def __init__(self, text: str, finish: str, parent=None) -> None:
+        super().__init__(parent)
+        self.finish = finish
+        self.setText(text)
+        self.setToolTip(tr(fin.HINTS[finish]))
+        self.setAccessibleName(text)
+        self.setAccessibleDescription(tr(fin.HINTS[finish]))
+        self.setCheckable(True)
+        self.setAttribute(Qt.WA_Hover)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+
+    def _flow(self, wide: int) -> tuple:
+        """How its name is laid in ``wide`` and how tall it comes out. Only a
+        word that does not fit by itself is broken."""
+        for wrap in (Qt.TextWordWrap, Qt.TextWrapAnywhere):
+            flags = int(Qt.AlignHCenter | Qt.AlignTop | wrap)
+            size = self.fontMetrics().boundingRect(
+                QRect(0, 0, wide, 1000), flags, self.text())
+            if size.width() <= wide:
+                break
+        return flags, size.height()
+
+    def sizeHint(self) -> QSize:                   # noqa: N802 — Qt override
+        return QSize(self.WIDE, self.SIDE + 12 + self._flow(self.WIDE)[1])
+
+    def minimumSizeHint(self) -> QSize:            # noqa: N802 — Qt override
+        return self.sizeHint()
+
+    def paintEvent(self, _ev) -> None:             # noqa: N802 — Qt override
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing
+                         | QPainter.SmoothPixmapTransform)
+        frame = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        if self.underMouse() or self.hasFocus():
+            p.setPen(Qt.NoPen)
+            p.setBrush(_ink(self, 22))
+            p.drawRoundedRect(frame, 7, 7)
+        if self.isChecked() or self.hasFocus():
+            p.setPen(QPen(_accent(self), 2 if self.isChecked() else 1))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(frame, 7, 7)
+        box = QRectF((self.width() - self.SIDE) / 2.0, 6, self.SIDE,
+                     self.SIDE)
+        path = QPainterPath()
+        path.addRoundedRect(box, 6, 6)
+        p.save()
+        p.setClipPath(path)
+        p.drawImage(box, thumbnail(
+            self.finish, round(self.SIDE * self.devicePixelRatioF())))
+        p.restore()
+        p.setPen(self.palette().windowText().color())
+        p.drawText(QRectF(0, box.bottom() + 2, self.width(),
+                          self.height() - box.bottom() - 3),
+                   self._flow(self.width())[0], self.text())
+        p.end()
+
+
+class FinishGallery(QWidget):
+    """The finishes in groups, each as it looks. It takes the place of the
+    sliders and stays while several are tried on the preview; the arrows go
+    round them."""
+
+    picked = Signal(object)
+    closed = Signal()
+
+    def __init__(self, guessed: str, parent=None) -> None:
+        super().__init__(parent)
+        col = QVBoxLayout(self)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(6)
+        top = QHBoxLayout()
+        col.addLayout(top)
+        self.auto = QPushButton(tr("Automatic: {finish}",
+                                   finish=tr(fin.LABELS[guessed])))
+        self.auto.setToolTip(tr("Automatic (from the name)"))
+        self.auto.setCheckable(True)
+        self.auto.setAutoDefault(False)
+        self.auto.clicked.connect(lambda: self._pick(None))
+        top.addWidget(self.auto, 1)
+        self.cross = QToolButton()
+        self.cross.setText("✕")
+        self.cross.setAutoRaise(True)
+        self.cross.setToolTip(tr("Close"))
+        self.cross.setAccessibleName(tr("Close"))
+        self.cross.clicked.connect(self.closed)
+        top.addWidget(self.cross)
+        inside = QWidget()
+        grid = QGridLayout(inside)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(0)
+        grid.setVerticalSpacing(3)
+        self.samples: dict = {}
+        self._rows = [[self.auto]]
+        wide = max(len(group) for _title, group in fin.GROUPS)
+        for title, group in fin.GROUPS:
+            lab = QLabel(tr(title))
+            font = lab.font()
+            font.setBold(True)
+            lab.setFont(font)
+            row = grid.rowCount()
+            grid.addWidget(lab, row, 0, 1, wide)
+            for i, key in enumerate(group):
+                one = _Sample(tr(fin.LABELS[key]), key)
+                one.clicked.connect(lambda _c=False, k=key: self._pick(k))
+                grid.addWidget(one, row + 1, i)
+                self.samples[key] = one
+            self._rows.append([self.samples[k] for k in group])
+        for i in range(wide):
+            grid.setColumnStretch(i, 1)
+        grid.setRowStretch(grid.rowCount(), 1)
+        self._scroll = FitScroll(inside, self)
+        col.addWidget(self._scroll, 1)
+        for row in self._rows:
+            for one in row:
+                one.installEventFilter(self)
+
+    def choose(self, finish) -> None:
+        """Mark the finish the material wears; ``None``, the automatic."""
+        for key, one in self.samples.items():
+            one.setChecked(key == finish)
+        self.auto.setChecked(finish is None)
+        self._finish = finish
+
+    def take_focus(self) -> None:
+        one = self.samples.get(self._finish) or self.auto
+        one.setFocus(Qt.PopupFocusReason)
+        if one is not self.auto:
+            self._scroll.ensureWidgetVisible(one)
+
+    def _pick(self, finish) -> None:
+        self.choose(finish)            # a second click does not unmark it
+        self.picked.emit(finish)
+
+    def eventFilter(self, here, ev) -> bool:       # noqa: N802 — Qt override
+        """The arrows go round, Enter takes one and closes."""
+        if ev.type() != QEvent.KeyPress:
+            return False
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+            here.click()
+            self.closed.emit()
+            return True
+        step = {Qt.Key_Left: (0, -1), Qt.Key_Right: (0, 1),
+                Qt.Key_Up: (-1, 0), Qt.Key_Down: (1, 0)}.get(ev.key())
+        if step is None:
+            return False
+        if self.isRightToLeft():
+            step = (step[0], -step[1])
+        r, c = next((r, c) for r, row in enumerate(self._rows)
+                    for c, w in enumerate(row) if w is here)
+        r = max(0, min(len(self._rows) - 1, r + step[0]))
+        c = max(0, min(len(self._rows[r]) - 1, c + step[1]))
+        self._rows[r][c].setFocus(Qt.TabFocusReason)
+        if r:
+            self._scroll.ensureWidgetVisible(self._rows[r][c])
+        return True
+
+
+class FinishBox(QComboBox):
+    """The finish of a material: instead of a list, it asks for the gallery,
+    and asks again to put it away."""
+
+    ICON = 18
+    asked = Signal()
+
+    def __init__(self, guessed: str, parent=None) -> None:
+        super().__init__(parent)
+        self.setIconSize(QSize(self.ICON, self.ICON))
+        self._open = False
+        self.addItem(self._icon(guessed),
+                     tr("Automatic: {finish}",
+                        finish=tr(fin.LABELS[guessed])), None)
+        for key in fin.FINISHES:
+            self.addItem(self._icon(key), tr(fin.LABELS[key]), key)
+
+    def _icon(self, finish: str) -> QIcon:
+        ratio = self.devicePixelRatioF()
+        pix = QPixmap.fromImage(thumbnail(finish, round(self.ICON * ratio)))
+        pix.setDevicePixelRatio(ratio)
+        return QIcon(pix)
+
+    def choose(self, finish) -> None:
+        self.setCurrentIndex(0 if finish is None else self.findData(finish))
+
+    def show_open(self, on: bool) -> None:
+        """Outlined while its gallery is there."""
+        self._open = on
+        self.update()
+
+    def showPopup(self) -> None:                   # noqa: N802 — Qt override
+        self.asked.emit()
+
+    def paintEvent(self, ev) -> None:              # noqa: N802 — Qt override
+        super().paintEvent(ev)
+        if self._open:
+            p = QPainter(self)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(QPen(_accent(self), 2))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1),
+                              3, 3)
+            p.end()
 
 
 class ElidedLabel(QLabel):
