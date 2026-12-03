@@ -1076,6 +1076,11 @@ class MainWindow(QMainWindow):
         self.layout().activate()
         avail = screen.availableGeometry()
         frame_w = self.frameGeometry().width() - self.width()
+        # Whether a row does not fit even squeezed, which is what keeps the
+        # window wider than the screen. A factory bar moved to the next row
+        # only to be seen whole is no reason to resize the window: the side
+        # tray paid for it with its width.
+        held_wide = False
         wrapped = False
         for area in (Qt.TopToolBarArea, Qt.BottomToolBarArea,
                      Qt.LeftToolBarArea, Qt.RightToolBarArea):
@@ -1098,6 +1103,10 @@ class MainWindow(QMainWindow):
                     rows.append((line, []))
                 rows[-1][1].append(tb)
             rows = [r for _line, r in rows]
+            if not vertical:
+                held_wide = held_wide or any(
+                    sum(tb.minimumSizeHint().width() for tb in row) > limit
+                    for row in rows)
             for i, row in enumerate(rows):
                 used = 0
                 for j, tb in enumerate(row):
@@ -1121,7 +1130,8 @@ class MainWindow(QMainWindow):
                         break
         if wrapped:
             self.layout().activate()
-            if not self.isMaximized() and not self.isFullScreen() \
+            if held_wide and not self.isMaximized() \
+                    and not self.isFullScreen() \
                     and self.frameGeometry().width() > avail.width():
                 self.resize(avail.width() - frame_w, self.height())
 
