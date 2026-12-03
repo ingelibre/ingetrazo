@@ -7,7 +7,8 @@ import math
 import time as _time_mod
 from PySide6.QtGui import QFont, QFontMetrics, QVector3D, QVector4D
 from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
-                                     _plog, _active_cut, _snap_context_of,
+                                     _plog, _active_cut, _open_group_cut,
+                                     _snap_context_of,
                                      _inst_proto_of, _PickWarm,
                                      _pick_warm_take, _entity_owner,
                                      _split_chunk_spans, _ray_aabb,
@@ -920,6 +921,7 @@ class PickingMixin:
         b_gsel: list = []     # per edge: may pick_group land on it
         b_ggroups: list = []
         b_gilayer: list = []  # per group: the nearest container's layer
+        b_gplace: list = []   # per group: the placement its edges are of
         b_gctx: list = []     # per group: the tip's context word
         # Lazy placements (#158) keep their triangles in their own
         # arrays — spans the ray walks as they are — and go after
@@ -1001,6 +1003,7 @@ class PickingMixin:
                 # the top-level object's — is what its hard edges are inked
                 # with on a sheet (#1503).
                 b_gilayer.append(inherited_layer(g))
+                b_gplace.append(g)
                 # "outside" while a group/component is open and this
                 # placement is not part of it (see _snap_context_of).
                 b_gctx.append(_snap_context_of(self, g))
@@ -1012,7 +1015,7 @@ class PickingMixin:
                 "spans": b_spans, "gea": b_gea, "geb": b_geb, "ggi": b_ggi,
                 "gel": b_gel,
                 "gsel": b_gsel, "ggroups": b_ggroups, "gctx": b_gctx,
-                "gilayer": b_gilayer,
+                "gilayer": b_gilayer, "gplace": b_gplace,
                 "gbase": b_gbase,
                 "n_ent": n_ent + count, "n_plist": n_plist + len(b_plist),
                 "n_tri": b_tri_off,
@@ -1069,6 +1072,7 @@ class PickingMixin:
             "gedge_sel": cat("gsel", None) if gea else None,
             "gedge_groups": fixed["ggroups"] + lazy["ggroups"],
             "gedge_ilayer": fixed.get("gilayer", []) + lazy.get("gilayer", []),
+            "gedge_places": fixed.get("gplace", []) + lazy.get("gplace", []),
             "gedge_ctx": fixed.get("gctx", []) + lazy.get("gctx", []),
             # The fixed part's edges lead, and that part outlives many lazy
             # rebuilds: their screen projection is kept across them.
@@ -1470,6 +1474,7 @@ class PickingMixin:
         gedge_layer = None
         gedge_groups: list = []
         gedge_ilayer: list = []
+        gedge_places: list = []
         gedge_ctx: list = []
         if candidatos:
             block = self._pick_block[1] if getattr(self, "_pick_block", None) \
@@ -1481,6 +1486,7 @@ class PickingMixin:
             gedge_sel = block.get("gedge_sel")
             gedge_groups = block.get("gedge_groups", [])
             gedge_ilayer = block.get("gedge_ilayer", [])
+            gedge_places = block.get("gedge_places", [])
             gedge_ctx = block.get("gedge_ctx", [])
             gedge_fixed = block.get("gedge_fixed")
 
@@ -1589,6 +1595,7 @@ class PickingMixin:
             gedge_sel=gedge_sel,
             gedge_groups=gedge_groups,
             gedge_ilayer=gedge_ilayer,
+            gedge_places=gedge_places,
             gedge_ctx=gedge_ctx,
             gedge_fixed=gedge_fixed,
             tri_spans=None,
@@ -2189,6 +2196,33 @@ class PickingMixin:
                 pts = o + d * hits.t[:, None]
                 hidden = sp.hidden(pts)
             hits.t = np.where(hidden, np.inf, hits.t)
+        Viewport._drop_past_group_cut(self, hits, origin, direction)
+
+    def _drop_past_group_cut(self, hits, origin, direction) -> None:
+        """Inside a group its own faces are picked as loose geometry, not
+        from its (clipped) chunk: the hits on them past the group's own
+        cut (#1776) are dropped here, in place. Closed groups need nothing
+        — their chunks are cut already."""
+        oc = _open_group_cut(self.scene)
+        if oc is None or hits is None or not len(hits.t):
+            return
+        import numpy as np
+        loose = getattr(hits, "loose", None)
+        live = np.isfinite(hits.t)
+        if loose is not None and len(loose) == len(hits.t):
+            live &= np.asarray(loose, dtype=bool)
+        rows = np.nonzero(live)[0]
+        if not len(rows):
+            return
+        o = np.array([origin.x(), origin.y(), origin.z()])
+        d = np.array([direction.x(), direction.y(), direction.z()])
+        pts = o + d * hits.t[rows][:, None]
+        t = np.array(hits.t, dtype=np.float64, copy=True)
+        for k in rows[oc.hidden(pts)].tolist():
+            _face, owner = hits.ent(int(k))
+            if owner is None:                  # the open group's own face
+                t[k] = np.inf
+        hits.t = t
 
     def edge_point_under_cursor(self, edge, screen_x: float, screen_y: float):
         """The world point of ``edge`` nearest the cursor (closest point of
@@ -2258,6 +2292,14 @@ class PickingMixin:
         sp = _active_cut(self.scene)
         if sp is not None:
             ok &= ~(sp.hidden(idx.edge_a) & sp.hidden(idx.edge_b))
+        oc = _open_group_cut(self.scene)
+        if oc is not None:
+            # The open group's own edges come first (#1776); the rest of
+            # the model's loose edges after them are not its geometry.
+            n = min(len(getattr(self.scene, "edges", ()) or ()), len(ok))
+            if n:
+                ok[:n] &= ~(oc.hidden(idx.edge_a[:n])
+                            & oc.hidden(idx.edge_b[:n]))
         if not ok.any():
             return None
         # core.edge_grid's pass is this one's arithmetic (native past

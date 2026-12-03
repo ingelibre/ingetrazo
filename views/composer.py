@@ -14175,6 +14175,10 @@ class ComposerWindow(QMainWindow):
             else None,
             getattr(scene, "show_section_planes", True),
             getattr(scene, "show_section_cuts", True))
+        # And each group's own cut (#1776): a scene switches them too.
+        keep_group_cuts = [(sp, sp.active) for sp in
+                           getattr(scene, "section_planes", None) or ()
+                           if getattr(sp, "owner", None) is not None]
         # The section box too: a scene brings its own (or none) to cut,
         # and the one cutting live must come back.
         live_box = (scene.active_section_box()
@@ -14225,6 +14229,13 @@ class ComposerWindow(QMainWindow):
                         getattr(scene, "show_hidden_geometry", False)))
                 if hidden_moved and hasattr(scene, "bump_view"):
                     self._own_view_bump(scene)
+            # The scene's group cuts (#1776) change what is drawn the same
+            # way: the caches must see them, and the live ones after.
+            group_cuts_in = any(sp.active != was
+                                for sp, was in keep_group_cuts)
+            if (group_cuts_in and not hidden_moved
+                    and hasattr(scene, "bump_view")):
+                self._own_view_bump(scene)
             # A layer set not to print stays out of every sheet, whatever
             # the frame's scene shows (the visibility comes back below).
             # A scene's picture in the Scenes tab is the screen, where
@@ -14249,6 +14260,10 @@ class ComposerWindow(QMainWindow):
                 scene.set_active_section(keep_section[0])
                 scene.show_section_planes = keep_section[1]
                 scene.show_section_cuts = keep_section[2]
+            group_cuts_moved = False
+            for sp, was in keep_group_cuts:
+                group_cuts_moved |= sp.active != was
+                sp.active = was
             if hasattr(scene, "set_active_section_box"):
                 scene.set_active_section_box(live_box)
             if hasattr(scene, "display_style"):
@@ -14264,6 +14279,11 @@ class ComposerWindow(QMainWindow):
                  scene.show_hidden_geometry) = keep_hidden_shown
                 if hidden_moved and hasattr(scene, "bump_view"):
                     self._own_view_bump(scene)
+            if (group_cuts_moved and not hidden_moved
+                    and hasattr(scene, "bump_view")):
+                # The cuts drawn key on the version: the live ones must
+                # be seen again.
+                self._own_view_bump(scene)
             # And back: the live view draws its own layers' glass again.
             _resync_visibility(vp)
             # The live view gets its camera and objects back — redrawn now

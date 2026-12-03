@@ -2461,6 +2461,8 @@
  "Also keep the .blend file": "Đồng thời giữ tệp .blend",
  "To retouch the scene in Blender afterwards": "Để chỉnh sửa lại cảnh trong Blender sau đó",
  "The height follows the view's proportions": "Chiều cao tuân theo tỷ lệ của khung nhìn",
+ "Section plane placed in «{group}» — it cuts only this group": "Đã đặt mặt phẳng cắt trong “{group}” — chỉ cắt nhóm này",
+ "Cuts only «{group}» and what it holds": "Chỉ cắt “{group}” và những gì bên trong",
  "Show all panels": "Hiển thị tất cả các bảng",
  "AI": "Trợ lý AI",
  "AI Assistant — connection": "Trợ lý AI - kết nối",

@@ -2435,14 +2435,16 @@ class AddGuideCommand(Command):
 
 class PlaceSectionPlaneCommand(Command):
     """Place a section plane. The new plane immediately becomes
-    the ACTIVE cut of the context; undo restores the previous one."""
+    the ACTIVE cut of the context — the model's, or its group's when it
+    belongs to one (#1776); undo restores the previous one."""
 
     def __init__(self, plane) -> None:
         self.plane = plane
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        owner = getattr(self.plane, "owner", None)
+        self._prev_active = scene.active_section(owner)
         scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
         scene.selection.clear()
@@ -2455,7 +2457,8 @@ class PlaceSectionPlaneCommand(Command):
         scene.selection.discard(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.bump_sections()
 
 
@@ -2501,19 +2504,24 @@ class SetActiveSectionCommand(Command):
     """Make ``plane`` the active cut (or ``None`` to deactivate) — the
     Active Cut toggle / double-click."""
 
-    def __init__(self, plane) -> None:
+    def __init__(self, plane, owner=None) -> None:
         self.plane = plane
+        #: Whose cut: the plane's context, or — deactivating, ``plane``
+        #: ``None`` — the model's unless a group's uid is given (#1776).
+        self.owner = (getattr(plane, "owner", None) if plane is not None
+                      else owner)
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = scene.active_section()
-        scene.set_active_section(self.plane)
+        self._prev = scene.active_section(self.owner)
+        scene.set_active_section(self.plane, owner=self.owner)
         scene.bump_sections()
 
     def undo(self, scene) -> None:
         prev = self._prev
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=self.owner)
         scene.bump_sections()
 
 
@@ -2529,12 +2537,13 @@ class SetSectionModeCommand(Command):
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = (scene.active_section(),
+        owner = getattr(self.plane, "owner", None)
+        self._prev = (scene.active_section(owner),
                       bool(getattr(self.plane, "hidden", False)))
         if self.cut:
             scene.set_active_section(self.plane)
         elif self.plane.active:
-            scene.set_active_section(None)
+            scene.set_active_section(None, owner=owner)
         self.plane.hidden = not self.frame
         if self.plane.hidden:
             scene.selection.discard(self.plane)
@@ -2543,7 +2552,8 @@ class SetSectionModeCommand(Command):
     def undo(self, scene) -> None:
         active, hidden = self._prev
         scene.set_active_section(
-            active if active in scene.section_planes else None)
+            active if active in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         self.plane.hidden = hidden
         scene.bump_sections()
 
@@ -2852,7 +2862,8 @@ class CreatePlanCommand(Command):
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        self._prev_active = scene.active_section(
+            getattr(self.plane, "owner", None))
         if self.add_plane:
             scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
@@ -2870,7 +2881,8 @@ class CreatePlanCommand(Command):
             scene.section_planes.remove(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.selection.discard(self.plane)
         scene.version += 1
 

@@ -2447,6 +2447,8 @@
  "Open the guide to writing plugins for IngeTrazo.": "IngeTrazo eklentisi yazma kılavuzunu aç.",
  "Place a copy of the selected items a little below and to the right.": "Seçili öğelerin bir kopyasını biraz aşağıya ve sağa yerleştir.",
  "Place a dimension that shows the distance between two points.": "İki nokta arasındaki uzaklığı gösteren ölçü yerleştir.",
+ "Section plane placed in «{group}» — it cuts only this group": "Kesit düzlemi “{group}” içine yerleştirildi — yalnızca bu grubu keser",
+ "Cuts only «{group}» and what it holds": "Yalnızca “{group}” ve içindekileri keser",
  "Place a picture in the model to trace over.": "Model üzerine çizim yapılabilecek bir görsel yerleştir.",
  "Place a plane that cuts the model open to show its inside.": "Modelin içini göstermek üzere kesit düzlemi yerleştir.",
  "Place a text with a leader pointing at the model; it suggests the length, area or coordinates of what you click.": "Modele işaret eden kılavuz çizgili metin yerleştir; tıklanan yerin uzunluğunu, alanını veya koordinatlarını önerir.",

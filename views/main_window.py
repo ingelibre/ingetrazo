@@ -6653,7 +6653,8 @@ class MainWindow(QMainWindow):
             return
         plane = planes[0]
         self.viewport.history.execute(
-            SetActiveSectionCommand(None if plane.active else plane))
+            SetActiveSectionCommand(None if plane.active else plane,
+                                    owner=getattr(plane, "owner", None)))
         self.viewport.update()
 
     def _on_align_view_to_section(self) -> None:

@@ -2447,6 +2447,8 @@
  "Open the guide to writing plugins for IngeTrazo.": "Отворете го водичот за пишување приклучоци за IngeTrazo.",
  "Place a copy of the selected items a little below and to the right.": "Поставете копија од избраните елементи малку подолу и десно.",
  "Place a dimension that shows the distance between two points.": "Поставете кота што го покажува растојанието меѓу две точки.",
+ "Section plane placed in «{group}» — it cuts only this group": "Рамнината на пресекот е поставена во „{group}“ — сече само оваа група",
+ "Cuts only «{group}» and what it holds": "Сече само „{group}“ и она што го содржи",
  "Place a picture in the model to trace over.": "Поставете слика во моделот за прецртување.",
  "Place a plane that cuts the model open to show its inside.": "Поставува пресечна рамнина за приказ на внатрешноста на моделот.",
  "Place a text with a leader pointing at the model; it suggests the length, area or coordinates of what you click.": "Поставете текст со водечка линија што покажува кон моделот; предлага должина, површина или координати на она што ќе го кликнете.",
