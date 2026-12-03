@@ -292,11 +292,55 @@ def ground_dict(scene) -> Optional[dict]:
 # ---- Ambience and lights --------------------------------------------------------
 
 #: Day = the sun of the Shadows panel; night = no sun, a dark sky and the
-#: user's lights; overcast = no sun, a bright even sky, soft shadows.
-AMBIENCES = ("day", "night", "overcast")
+#: user's lights; overcast = no sun, a bright even sky, soft shadows;
+#: panorama = the 360° picture of the style lights the scene and is its sky.
+AMBIENCES = ("day", "night", "overcast", "panorama")
 #: Exposure per ambience: a daylit scene washes out under AgX at 0, a night
 #: lit by lamps does not.
-EXPOSURE = {"day": -0.6, "night": 0.0, "overcast": -0.3}
+EXPOSURE = {"day": -0.6, "night": 0.0, "overcast": -0.3, "panorama": 0.0}
+
+#: How far the panorama's light can be turned down and up (1 = as it is).
+PANORAMA_LIGHT_RANGE = (0.1, 3.0)
+
+
+def style_panorama(scene) -> str:
+    """The path of the style's 360° picture, or "" when it has none or the
+    file is gone."""
+    path = getattr(getattr(scene, "display_style", None), "panorama", "")
+    return path if path and Path(path).is_file() else ""
+
+
+def panorama_dict(scene, light: float = 1.0) -> Optional[dict]:
+    """The style's 360° picture in the terms of the Blender script: turned
+    as in the view, and as bright as the exposure set in Styles (which is
+    for HDR pictures only, there as here) times ``light``."""
+    from core.panorama_backdrop import is_hdr_file
+    path = style_panorama(scene)
+    if not path:
+        return None
+    style = scene.display_style
+    lo, hi = PANORAMA_LIGHT_RANGE
+    strength = max(lo, min(hi, float(light)))
+    if is_hdr_file(path):
+        strength *= 2.0 ** float(style.panorama_exposure)
+    return {"path": path, "rotation": float(style.panorama_rotation),
+            "strength": strength}
+
+
+def _bring(path: str, work: Path) -> str:
+    """The picture next to the job, a folder Blender is sure to see (see
+    :func:`command`) and where a kept .blend finds it again. A hard link
+    when the disk allows: an HDR can be 100 MB, once per render."""
+    from core.panorama_backdrop import is_hdr_file
+    suffix = ".hdr" if is_hdr_file(path) else Path(path).suffix.lower()
+    there = work / ("panorama" + suffix)
+    there.unlink(missing_ok=True)
+    try:
+        os.link(path, there)
+    except OSError:
+        shutil.copyfile(path, there)
+    return str(there)
+
 
 LIGHT_KINDS = ("point", "spot")
 #: A light's colour is its temperature, from a candle to a blue sky.
@@ -420,13 +464,16 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               ground: bool = True, keep_blend: bool = False,
               ambience: str = "day", lights=(),
               sun_scale: float = 1.0, soft_spread: float = 0.0,
+              panorama_light: float = 1.0, panorama_sun: bool = False,
               serve: bool = False) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
     measured for a clear day). ``soft_spread`` is the viewport's soft sun
     shadows (views.viewport.SOFT_SHADOW_SPREAD; 0 = off): the sun grows to
-    the disc that softens its shadows as much (:func:`sun_angle`).
+    the disc that softens its shadows as much (:func:`sun_angle`). With the
+    ``panorama`` ambience, ``panorama_light`` does the same as ``sun_scale``
+    for the picture and ``panorama_sun`` adds the day's sun to it.
     ``serve`` = Blender builds the scene and
     waits for cameras (:func:`sync_request`) instead of rendering once."""
     from formats.gltf import save_glb
@@ -445,6 +492,16 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         return camera.eye() - camera.target
 
     save_glb(scene, glb, face_me=toward)
+    panorama = (panorama_dict(scene, panorama_light)
+                if ambience == "panorama" else None)
+    if panorama is not None:
+        panorama["path"] = _bring(panorama["path"], work)
+    sunny = ambience == "day" or (ambience == "panorama" and panorama_sun)
+    floor = ground_dict(scene) if ground else None
+    if floor is not None and panorama is not None and engine == "cycles":
+        # Only the shadows show, over the picture's own ground (EEVEE
+        # cannot: there it stays a grey plane).
+        floor["shadows_only"] = True
     job = {
         "glb": str(glb),
         "output": str(work / "render.png"),
@@ -455,11 +512,12 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         "camera": camera_dict(camera),
         "ambience": ambience,
         "exposure": EXPOSURE[ambience],
-        "sun": sun_toward(scene) if ambience == "day" else None,
+        "sun": sun_toward(scene) if sunny else None,
         "sun_strength": 3.0 * max(0.0, min(float(sun_scale), 4.0)),
         "sun_angle": sun_angle(soft_spread),
         "lights": [lt for lt in clean_lights(list(lights)) if lt["on"]],
-        "ground": ground_dict(scene) if ground else None,
+        "ground": floor,
+        "panorama": panorama,
     }
     if serve:
         job["serve"] = True
@@ -542,11 +600,17 @@ SYNC_REST_MS = 700
 
 
 def sync_request(camera, output, width: int, height: int,
-                 engine: str = "eevee") -> str:
-    """One line for a serving Blender: render this camera to ``output``."""
-    return json.dumps({"camera": camera_dict(camera), "output": str(output),
-                       "width": int(width), "height": int(height),
-                       "samples": SYNC_SAMPLES.get(engine, 8)}) + "\n"
+                 engine: str = "eevee",
+                 panorama: Optional[dict] = None) -> str:
+    """One line for a serving Blender: render this camera to ``output``.
+    With ``panorama`` (:func:`panorama_dict`) the picture already loaded is
+    turned and dimmed first."""
+    req = {"camera": camera_dict(camera), "output": str(output),
+           "width": int(width), "height": int(height),
+           "samples": SYNC_SAMPLES.get(engine, 8)}
+    if panorama is not None:
+        req["panorama"] = {k: panorama[k] for k in ("rotation", "strength")}
+    return json.dumps(req) + "\n"
 
 
 def camera_key(camera) -> tuple:

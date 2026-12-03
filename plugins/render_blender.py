@@ -2,13 +2,14 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Render with Blender (issue #181) — the «Render» tab of the side tray.
 
-A photorealistic image of the current view, made by the user's own Blender
-in the background: Cycles for quality, EEVEE for speed. The model goes over
-as GLB with the viewport's camera; the light is the sun of the Shadows panel
-by day, an even sky when overcast, or — at night — the point lights and
-spots placed in this panel. The image comes back into the panel to look at
-closely and save. Blender is not bundled: it is found where it is installed,
-and when it is not, the panel says how to get it for this package.
+A photorealistic image of the current view, made by the user's own Blender in
+the background: Cycles for quality, EEVEE for speed. The model goes over as
+GLB with the viewport's camera; the light is the sun of the Shadows panel by
+day, an even sky when overcast, the 360° picture of Styles, or — at night —
+the point lights and spots placed in this panel. The image comes back into the
+panel to look at closely and save. Blender is not bundled: it is found where
+it is installed, and when it is not, the panel says how to get it for this
+package.
 
 An extension through ``setup(app)`` (views/extension_api.py), like Levels:
 the lights and the ambience live in the document (saved in the .igz, every
@@ -90,7 +91,8 @@ _SOFT_NAMES = {1: "Slight", 2: "Moderate", 3: "Strong"}
 # ---- The document's lights and ambience ---------------------------------------
 
 def _state(app) -> dict:
-    """``{"ambience", "sun_scale", "lights"}`` from the document, cleaned."""
+    """``{"ambience", "sun_scale", "panorama_light", "panorama_sun",
+    "lights"}`` from the document, cleaned."""
     raw = app.document_data({}) or {}
     if not isinstance(raw, dict):
         raw = {}
@@ -99,16 +101,28 @@ def _state(app) -> dict:
         sun = max(0.1, min(2.0, float(raw.get("sun_scale", 1.0))))
     except (TypeError, ValueError):
         sun = 1.0
+    lo, hi = rb.PANORAMA_LIGHT_RANGE
+    try:
+        light = max(lo, min(hi, float(raw.get("panorama_light", 1.0))))
+    except (TypeError, ValueError):
+        light = 1.0
     return {"ambience": amb if amb in rb.AMBIENCES else "day",
             "sun_scale": sun,
+            "panorama_light": light,
+            "panorama_sun": raw.get("panorama_sun") is True,
             "lights": rb.clean_lights(raw.get("lights", []))}
 
 
 def _store(app, st: dict) -> None:
     """Write back — one undo step, the document becomes unsaved."""
-    app.set_document_data({"ambience": st["ambience"],
-                           "sun_scale": st["sun_scale"],
-                           "lights": st["lights"]})
+    data = {"ambience": st["ambience"], "sun_scale": st["sun_scale"],
+            "lights": st["lights"]}
+    # Written once touched: a document without a panorama saves as before.
+    if st["panorama_light"] != 1.0:
+        data["panorama_light"] = st["panorama_light"]
+    if st["panorama_sun"]:
+        data["panorama_sun"] = True
+    app.set_document_data(data)
 
 
 def _kelvin_groove() -> str:
@@ -332,7 +346,11 @@ class SyncSession(QObject):
 
     # ---- Watching the camera ---------------------------------------------
     def _poll(self) -> None:
-        cam_key = rb.camera_key(self.panel.app.viewport.camera)
+        # Turning the panorama is like turning the camera: the scene stays
+        # loaded and the draft waits for it to come to rest.
+        panorama = self.panel._panorama()
+        cam_key = rb.camera_key(self.panel.app.viewport.camera) + (
+            (panorama["rotation"], panorama["strength"]) if panorama else ())
         now = time.monotonic()
         if cam_key != self._seen_key:
             self._seen_key = cam_key
@@ -357,6 +375,11 @@ class SyncSession(QObject):
         self._done_key = None
         panel = self.panel
         st = _state(panel.app)
+        if panel._panorama_missing():
+            # Wait for one: choosing it changes the key and loads the scene.
+            self.state.emit(tr("Choose a 360° panorama under Ambience "
+                               "first."))
+            return
         base = _work_dir()
         self._work = base.with_name(base.name + "-sync")
         self.state.emit(tr("Loading the scene into Blender…"))
@@ -367,7 +390,9 @@ class SyncSession(QObject):
                 width=rb.SYNC_WIDTH, height=self._height(),
                 ground=panel._ground.isChecked(), ambience=st["ambience"],
                 lights=st["lights"], sun_scale=st["sun_scale"],
-                soft_spread=_soft_shadows(panel.app)[1], serve=True)
+                soft_spread=_soft_shadows(panel.app)[1],
+                panorama_light=st["panorama_light"],
+                panorama_sun=st["panorama_sun"], serve=True)
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             self.state.emit(str(exc))
             self._timer.stop()
@@ -403,7 +428,8 @@ class SyncSession(QObject):
         self.state.emit(tr("Rendering the view…"))
         self._proc.write(rb.sync_request(
             self.panel.app.viewport.camera, out, rb.SYNC_WIDTH,
-            self._height(), self.panel._engine.currentData()).encode())
+            self._height(), self.panel._engine.currentData(),
+            self.panel._panorama()).encode())
 
     def _read(self) -> None:
         if self._proc is None:
@@ -622,10 +648,13 @@ class RenderPanel(QWidget):
         self._ambience = QComboBox()
         for key, label in (("day", tr("Day — the sun of the Shadows panel")),
                            ("night", tr("Night — your lights")),
-                           ("overcast", tr("Overcast — soft light"))):
+                           ("overcast", tr("Overcast — soft light")),
+                           ("panorama", tr("360° panorama — the one in "
+                                           "Styles"))):
             self._ambience.addItem(label, key)
         self._ambience.activated.connect(self._on_ambience)
         form.addRow(self._ambience)
+        form.addRow(self._build_panorama())
         self._sun = QLabel()
         self._sun.setWordWrap(True)
         form.addRow(self._sun)
@@ -828,9 +857,63 @@ class RenderPanel(QWidget):
         rl.addWidget(self._status_area)
         outer.addWidget(foot)
 
+        # What is said under the ambience depends on these two as well.
+        self._engine.currentIndexChanged.connect(
+            lambda _i: self._update_sun())
+        self._ground.toggled.connect(lambda _on: self._update_sun())
         self._update_height()
         self._update_where()
         self.refresh_lights()
+
+    def _build_panorama(self) -> QWidget:
+        """The 360° picture: the one of the style, changed and turned here
+        as in Styles, plus how much it lights the render."""
+        self._pano_box = QWidget()
+        pf = _form(self._pano_box)
+        pf.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        self._pano_btn = QPushButton(tr("Choose…"))
+        self._pano_btn.setAccessibleName(tr("Panorama"))
+        self._pano_btn.clicked.connect(self._pick_panorama)
+        self._pano_clear = QPushButton("×")
+        self._pano_clear.setFixedWidth(28)
+        self._pano_clear.setToolTip(tr("Remove the panorama"))
+        self._pano_clear.setAccessibleName(tr("Remove the panorama"))
+        self._pano_clear.clicked.connect(self._clear_panorama)
+        row.addWidget(self._pano_btn, 1)
+        row.addWidget(self._pano_clear)
+        pf.addRow(tr("Image:"), row)
+        from views.panorama_pick import RotationControl
+        self._pano_rotation = RotationControl()
+        self._pano_rotation.valueChanged.connect(self._on_pano_rotation)
+        pf.addRow(tr("Rotation:"), self._pano_rotation)
+        row = QHBoxLayout()
+        self._pano_light = QSlider(Qt.Horizontal)
+        lo, hi = rb.PANORAMA_LIGHT_RANGE
+        self._pano_light.setRange(round(lo * 100), round(hi * 100))
+        self._pano_light.setSingleStep(5)
+        self._pano_light.setPageStep(25)
+        self._pano_light.setAccessibleName(tr("Light:"))
+        self._pano_light.setToolTip(tr("How bright the panorama is in the "
+                                       "render; the view does not change"))
+        self._pano_light_lbl = QLabel()
+        self._pano_light_lbl.setMinimumWidth(44)
+        self._pano_light.valueChanged.connect(
+            lambda v: self._pano_light_lbl.setText(f"{v} %"))
+        self._pano_light.valueChanged.connect(self._on_pano_light)
+        self._pano_light.sliderReleased.connect(self._on_pano_light)
+        row.addWidget(self._pano_light, 1)
+        row.addWidget(self._pano_light_lbl)
+        pf.addRow(tr("Light:"), row)
+        self._pano_sun = QCheckBox(tr("Add the sun of Shadows"))
+        self._pano_sun.setToolTip(tr(
+            "For a JPG or PNG, which gives hardly any shadows; an HDR "
+            "picture usually brings its own sun"))
+        self._pano_sun.clicked.connect(self._on_pano_sun)
+        pf.addRow(self._pano_sun)
+        _narrow(self._pano_btn, self._pano_rotation, self._pano_light,
+                self._pano_sun)
+        return self._pano_box
 
     # ---- Blender -------------------------------------------------------------
     def _update_where(self) -> None:
@@ -976,6 +1059,76 @@ class RenderPanel(QWidget):
         _store(self.app, st)
         self._update_sun()
 
+    # The panorama is the style's: one picture for the view and the render.
+    def _panorama(self):
+        """What the render takes from it, or None with another ambience."""
+        st = _state(self.app)
+        if st["ambience"] != "panorama":
+            return None
+        return rb.panorama_dict(self.app.scene, st["panorama_light"])
+
+    def _panorama_missing(self) -> bool:
+        return (_state(self.app)["ambience"] == "panorama"
+                and not rb.style_panorama(self.app.scene))
+
+    def _edit_style(self, change) -> None:
+        """``change(style)`` on the style of the view that is rendered."""
+        win = self.app.window
+        win.keep_other_views_style()
+        change(self.app.scene.display_style)
+        win._sync_style_menu()           # Styles and this panel show it
+        win.repaint_styled()
+
+    def _pick_panorama(self) -> None:
+        from views.panorama_pick import choose_panorama, put_panorama
+        path = choose_panorama(self, self.app.window,
+                               self.app.scene.display_style.panorama)
+        if path:
+            self._edit_style(lambda style: put_panorama(style, path))
+
+    def _clear_panorama(self) -> None:
+        from views.panorama_pick import remove_panorama
+        self._edit_style(remove_panorama)
+
+    def _on_pano_rotation(self, value: float) -> None:
+        def turn(style):
+            style.panorama_rotation = value
+        self._edit_style(turn)
+
+    def _on_pano_light(self, *_a) -> None:
+        if self._pano_light.isSliderDown():
+            return                       # one undo step, when let go
+        st = _state(self.app)
+        value = self._pano_light.value() / 100.0
+        if abs(st["panorama_light"] - value) > 1e-6:
+            st["panorama_light"] = value
+            _store(self.app, st)
+
+    def _on_pano_sun(self, on: bool) -> None:
+        st = _state(self.app)
+        st["panorama_sun"] = bool(on)
+        _store(self.app, st)
+        self._update_sun()
+
+    def _update_panorama(self, st: dict) -> None:
+        from core.panorama_backdrop import panorama_label
+        self._pano_box.setVisible(st["ambience"] == "panorama")
+        style = self.app.scene.display_style
+        path = rb.style_panorama(self.app.scene)
+        self._pano_btn.setText(panorama_label(path) if path
+                               else tr("Choose…"))
+        self._pano_btn.setToolTip(path)
+        self._pano_clear.setEnabled(bool(path))
+        self._pano_rotation.setEnabled(bool(path))
+        for w, value in ((self._pano_rotation, style.panorama_rotation),
+                         (self._pano_light,
+                          round(st["panorama_light"] * 100))):
+            w.blockSignals(True)
+            w.setValue(value)
+            w.blockSignals(False)
+        self._pano_light_lbl.setText(f"{self._pano_light.value()} %")
+        self._pano_sun.setChecked(st["panorama_sun"])
+
     def _on_sun_scale(self) -> None:
         st = _state(self.app)
         value = self._sun_scale.value() / 100.0
@@ -1003,8 +1156,11 @@ class RenderPanel(QWidget):
     def _update_sun(self) -> None:
         amb = self._ambience.currentData()
         sh = getattr(self.app.scene, "shadows", None)
-        self._sun_box.setVisible(amb == "day")
-        scale = int(round(_state(self.app)["sun_scale"] * 100))
+        st = _state(self.app)
+        self._update_panorama(st)
+        self._sun_box.setVisible(
+            amb == "day" or (amb == "panorama" and st["panorama_sun"]))
+        scale = int(round(st["sun_scale"] * 100))
         self._sun_scale.blockSignals(True)
         self._sun_scale.setValue(scale)
         self._sun_scale.blockSignals(False)
@@ -1015,6 +1171,16 @@ class RenderPanel(QWidget):
                                  "{n} light(s) switched on.", n=n))
         elif amb == "overcast":
             self._sun.setText(tr("No sun: an even grey sky, soft shadows."))
+        elif amb == "panorama":
+            lines = [tr("The same panorama as in Styles: changing or turning "
+                        "it here changes it in the view too.")]
+            if (self._ground.isChecked()
+                    and self._engine.currentData() == "eevee"):
+                lines.append(tr(
+                    "With EEVEE the ground is a grey plane that hides the "
+                    "lower half of the picture; with Cycles only its shadows "
+                    "show."))
+            self._sun.setText("\n".join(lines))
         elif rb.sun_toward(self.app.scene) is None:
             self._sun.setText(tr("Night at the date and time of the Shadows "
                                  "panel: sky light only."))
@@ -1219,6 +1385,10 @@ class RenderPanel(QWidget):
     def _start(self) -> None:
         if self._found is None or self._proc is not None:
             return
+        if self._panorama_missing():
+            self._status.setText(tr("Choose a 360° panorama under Ambience "
+                                    "first."))
+            return
         self._remember_settings()
         st = _state(self.app)
         self._work = _work_dir()
@@ -1234,7 +1404,9 @@ class RenderPanel(QWidget):
                 keep_blend=self._blend.isChecked(),
                 ambience=st["ambience"], lights=st["lights"],
                 sun_scale=st["sun_scale"],
-                soft_spread=_soft_shadows(self.app)[1])
+                soft_spread=_soft_shadows(self.app)[1],
+                panorama_light=st["panorama_light"],
+                panorama_sun=st["panorama_sun"])
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
             return
@@ -1358,7 +1530,9 @@ class RenderPanel(QWidget):
         scene = self.app.scene
         return (id(scene), scene.content_version, self._engine.currentData(),
                 self._ground.isChecked(), round(self._aspect(), 3),
-                _soft_shadows(self.app)[0])
+                _soft_shadows(self.app)[0],
+                rb.style_panorama(scene)
+                if _state(self.app)["ambience"] == "panorama" else "")
 
     def _synced(self, path: Path) -> None:
         if not self._sync.active or not Path(path).is_file():
@@ -1475,6 +1649,7 @@ def setup(app) -> None:
                             "Render the model in Blender, from the Render "
                             "tab of the side tray."))
     app.on_document_changed(panel.refresh_lights)
+    app.on_style_changed(panel._update_sun)      # the panorama is there
     app.add_overlay(lambda vp, painter: draw_lights(app, panel, vp, painter))
     # A bulb is clicked with the Select tool and Supr deletes it (#205).
     app.add_pickable(panel.pick_light, on_select=panel.on_light_picked,

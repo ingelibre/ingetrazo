@@ -4909,16 +4909,8 @@ class StylesPanel(QWidget):
         background.addLayout(pano_row, 0, 1)
         self._panorama_rot_label = QLabel(tr("Rotation:"))
         background.addWidget(self._panorama_rot_label, 1, 0)
-        self._panorama_rotation = QDoubleSpinBox()
-        self._panorama_rotation.setRange(-360.0, 360.0)
-        self._panorama_rotation.setDecimals(0)
-        self._panorama_rotation.setSingleStep(5.0)
-        self._panorama_rotation.setWrapping(True)
-        self._panorama_rotation.setSuffix(" °")
-        self._panorama_rotation.setToolTip(tr(
-            "Turns the panorama around the vertical, to line up the sun or a "
-            "street with the model"))
-        self._panorama_rotation.setAccessibleName(tr("Rotation:"))
+        from views.panorama_pick import RotationControl
+        self._panorama_rotation = RotationControl()
         self._panorama_rotation.valueChanged.connect(self._apply_edits)
         background.addWidget(self._panorama_rotation, 1, 1)
         self._panorama_exp_label = QLabel(tr("Exposure:"))
@@ -5528,43 +5520,16 @@ class StylesPanel(QWidget):
 
     def _pick_panorama(self) -> None:
         """Choose…: an equirectangular picture becomes the style's sky."""
-        from core.panorama_backdrop import load_pixels
+        from views.panorama_pick import choose_panorama, put_panorama
         style = self._style()
         if style is None:
             return
-        start = (str(Path(style.panorama).parent) if style.panorama
-                 else str(Path.home()))
-        path, _ = file_dialogs.getOpenFileName(
-            self, tr("Choose a 360° panorama"), start,
-            ";;".join((tr("Panoramas (*.hdr *.jpg *.jpeg *.png)"),
-                       tr("HDR image (*.hdr)"),
-                       tr("Pictures (*.jpg *.jpeg *.png)"))))
+        path = choose_panorama(self, self._window, style.panorama)
         if not path:
             return
-        from PySide6.QtWidgets import QApplication
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            pixels = load_pixels(path)       # read once: refuse a bad file
-        except (OSError, ValueError, MemoryError) as exc:
-            pixels = None
-            error = str(exc)
-        finally:
-            QApplication.restoreOverrideCursor()
-        if pixels is None:
-            QMessageBox.warning(self, tr("Panorama"), tr(
-                "This picture cannot be used as a panorama:\n{error}",
-                error=error))
-            return
-        h, w = pixels.shape[:2]
-        status_bar = getattr(self._window, "statusBar", None)
-        if abs(w / max(h, 1) - 2.0) > 0.05 and callable(status_bar):
-            status_bar().showMessage(tr(
-                "The picture is not 2:1: a 360° panorama will look stretched."),
-                6000)
         own = self._own_style()
-        own.panorama = path
-        if not own.sky:
-            own.sky = True
+        put_panorama(own, path)
+        if not self._sky.isChecked():
             self._updating = True
             try:
                 self._sky.setChecked(True)
@@ -5578,10 +5543,8 @@ class StylesPanel(QWidget):
         style = self._style()
         if style is None or not style.panorama:
             return
-        own = self._own_style()
-        own.panorama = ""
-        own.panorama_rotation = 0.0
-        own.panorama_exposure = 0.0
+        from views.panorama_pick import remove_panorama
+        remove_panorama(self._own_style())
         self._updating = True
         try:
             self._panorama_rotation.setValue(0.0)
