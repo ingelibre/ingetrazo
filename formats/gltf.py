@@ -234,6 +234,28 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
     mat_index: dict[tuple, int] = {}
     tex_for_image: dict[str, int] = {}
 
+    def _picture(img_bytes: bytes, mime: str, name: str) -> int:
+        """Pack a picture into the buffer; its texture index."""
+        _align()
+        view = {"buffer": 0, "byteOffset": len(buf),
+                "byteLength": len(img_bytes)}
+        buf.extend(img_bytes)
+        buffer_views.append(view)
+        images.append({"bufferView": len(buffer_views) - 1,
+                       "mimeType": mime, "name": name})
+        if not samplers:
+            samplers.append({"wrapS": 10497, "wrapT": 10497})  # REPEAT
+        textures.append({"source": len(images) - 1, "sampler": 0})
+        return len(textures) - 1
+
+    map_index: dict[bytes, int] = {}
+
+    def _map(img_bytes: bytes, name: str) -> dict:
+        """The texture of one of a material's maps, packed once."""
+        if img_bytes not in map_index:
+            map_index[img_bytes] = _picture(img_bytes, "image/png", name)
+        return {"index": map_index[img_bytes]}
+
     names = export_names(materials_in)
     # A single-sided copy of a material (one side of a two-sided face,
     # #1270) is the same paint, only culled to its own side: it keeps the
@@ -249,7 +271,10 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
                      "doubleSided": not info.get("single_sided", False),
                      "pbrMetallicRoughness": {"metallicFactor": 0.0,
                                               "roughnessFactor": 1.0}}
-        if info.get("map"):
+        if info.get("plain"):                  # a colour with maps
+            mat["pbrMetallicRoughness"]["baseColorFactor"] = [
+                *info["plain"], 1.0]
+        elif info.get("map"):
             src = info["src"]
             tex_idx = tex_for_image.get(str(src))
             if tex_idx is None:
@@ -260,18 +285,8 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
                 if img_bytes is not None and not is_image_bytes(img_bytes):
                     img_bytes = None
                 if img_bytes is not None:
-                    _align()
-                    view = {"buffer": 0, "byteOffset": len(buf),
-                            "byteLength": len(img_bytes)}
-                    buf.extend(img_bytes)
-                    buffer_views.append(view)
-                    images.append({"bufferView": len(buffer_views) - 1,
-                                   "mimeType": _mime(info["map"]),
-                                   "name": info["map"]})
-                    if not samplers:
-                        samplers.append({"wrapS": 10497, "wrapT": 10497})  # REPEAT
-                    textures.append({"source": len(images) - 1, "sampler": 0})
-                    tex_idx = tex_for_image[str(src)] = len(textures) - 1
+                    tex_idx = tex_for_image[str(src)] = _picture(
+                        img_bytes, _mime(info["map"]), info["map"])
             if tex_idx is not None:
                 mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": tex_idx}
                 # A cut-out image (a face-me figure, leaves) stays cut out:
@@ -290,19 +305,76 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
             mat["pbrMetallicRoughness"]["baseColorFactor"] = [r, g, b, 1.0]
         # The finish (core.finish): plain glTF for every program, and the
         # name in extras for Render with Blender's full materials.
+        # «Material for the render» (#194) adjusts it channel by channel:
+        # the standard values carry the result, and extras the adjusted
+        # channels, which the script sets on top of the finish.
         finish = info.get("finish")
         if finish:
-            from core.finish import PBR
-            rough, metal, trans, ior = PBR[finish]
+            from core.finish import (blender_values, effective, kelvin_rgb,
+                                     told)
+            from core.material_maps import metallic_roughness, normal_map
+            maps = info.get("maps") or {}
+            rough_metal = metallic_roughness(maps)
+            relief = normal_map(maps)
+            # The maps whose picture is there: they say their channel.
+            mapped = [k for k in maps
+                      if (relief if k == "normal" else rough_metal)]
+            values = effective(finish, info.get("render"), mapped)
             pbr = mat["pbrMetallicRoughness"]
-            pbr["roughnessFactor"], pbr["metallicFactor"] = rough, metal
+            pbr["roughnessFactor"] = (1.0 if "roughness" in mapped
+                                      else values["roughness"])
+            pbr["metallicFactor"] = (1.0 if "metallic" in mapped
+                                     else values["metallic"])
             mat["extras"] = {"ingetrazo_finish": finish}
+            if rough_metal:
+                pbr["metallicRoughnessTexture"] = _map(
+                    rough_metal, f"{names[key]}_metallic_roughness.png")
+            if relief:
+                mat["normalTexture"] = {
+                    **_map(relief, f"{names[key]}_normal.png"),
+                    "scale": values["bump"]}
+            if mapped:
+                mat["extras"]["ingetrazo_maps"] = mapped
+            own = blender_values(info.get("render"), mapped)
+            if own:
+                mat["extras"]["ingetrazo_render"] = own
             ext = {}
-            if trans:
+            if values["transmission"]:
                 ext["KHR_materials_transmission"] = {
-                    "transmissionFactor": trans}
-            if ior != 1.5:
-                ext["KHR_materials_ior"] = {"ior": ior}
+                    "transmissionFactor": values["transmission"]}
+            if values["ior"] != 1.5:
+                ext["KHR_materials_ior"] = {"ior": values["ior"]}
+            # The varnish and the specular only when the user, or one of the
+            # newer finishes, set them: the rest goes out as it always did.
+            adjusted = told(finish, info.get("render"))
+            if "coat" in adjusted or "coat_roughness" in adjusted:
+                ext["KHR_materials_clearcoat"] = {
+                    "clearcoatFactor": values["coat"],
+                    "clearcoatRoughnessFactor": values["coat_roughness"]}
+            if "specular" in adjusted:
+                # glTF counts from the refraction index's own reflection
+                # (our 0.5 is its 1); above it, the colour factor goes on.
+                level = values["specular"] * 2.0
+                ext["KHR_materials_specular"] = {
+                    "specularFactor": min(1.0, level)}
+                if level > 1.0:
+                    ext["KHR_materials_specular"]["specularColorFactor"] = [
+                        level] * 3
+            if values["sheen"] > 0:
+                ext["KHR_materials_sheen"] = {
+                    "sheenColorFactor": [values["sheen"]] * 3,
+                    "sheenRoughnessFactor": values["sheen_roughness"]}
+            if values["emission"] > 0:
+                mat["emissiveFactor"] = list(kelvin_rgb(values["emission_k"]))
+                if values["own_light"] >= 0.5:
+                    # In its own colour: a neon; or picture: a screen.
+                    mat["emissiveFactor"] = list(
+                        pbr.get("baseColorFactor", [1.0] * 4)[:3])
+                    if "baseColorTexture" in pbr:
+                        mat["emissiveTexture"] = dict(pbr["baseColorTexture"])
+                if values["emission"] != 1.0:
+                    ext["KHR_materials_emissive_strength"] = {
+                        "emissiveStrength": values["emission"]}
             if ext:
                 mat["extensions"] = ext
                 used_ext.update(ext)
