@@ -267,3 +267,26 @@ def test_the_fixed_part_fits_a_narrow_tray_in_every_language(plugin, tmp_path):
             assert panel.minimumSizeHint().width() <= 245, lang
     finally:
         i18n.set_language(before)
+
+
+def test_the_passes_go_beside_the_render_under_its_number(tmp_path):
+    """Passes (#1817) rendered into a folder of one's own (#1816) are kept
+    there too, named as «Save image…» with the passes names them."""
+    out = tmp_path / "out"
+    out.mkdir()
+    rb.keep_render(_work(tmp_path, b"one"), out, "a")
+    work = _work(tmp_path, b"two")
+    depth = work / "render-depth.png"
+    depth.write_bytes(b"depth")
+    exr = rb.passes_exr(work)
+    exr.write_bytes(b"exr")
+    image = rb.keep_render(work, out, "a",
+                           passes=[depth, exr, work / "render-gone.png"])
+    assert image.name == "a-002.png"
+    assert (out / "a-002-depth.png").read_bytes() == b"depth"
+    assert (out / "a-002-passes.exr").read_bytes() == b"exr"
+    assert not (out / "a-002-gone.png").exists()
+    # A pass file in the way moves the whole render to the next number.
+    (out / "a-003-depth.png").write_bytes(b"other")
+    assert rb.keep_render(work, out, "a", passes=[depth]).name == "a-004.png"
+    assert not (out / "a-003.png").exists()

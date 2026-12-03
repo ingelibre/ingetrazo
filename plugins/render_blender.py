@@ -1316,8 +1316,14 @@ class RenderPanel(QWidget):
         if self._folder is None:
             return tr("Done.")
         try:
+            # The passes too: in the temporary folder only, they were lost
+            # to whoever renders straight into a folder of their own.
+            preview = rb.pass_path(self._work, "cryptomatte")
+            passes = [p for _name, p in self._made if p != preview]
+            if self._made:
+                passes.append(rb.passes_exr(self._work))
             self._kept = rb.keep_render(self._work, self._folder,
-                                        self._keep_name)
+                                        self._keep_name, passes=passes)
         except OSError as exc:
             self._unkept = self._work
             return tr("The image could not be saved in {folder} ({e}). It is "

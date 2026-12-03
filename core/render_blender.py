@@ -575,10 +575,15 @@ def work_base() -> Path:
     return Path(base) / "IngeTrazo" / "render"
 
 
-def keep_render(work: Path, folder: Path, name: str) -> Path:
+def keep_render(work: Path, folder: Path, name: str,
+                passes=()) -> Path:
     """Copy the finished image of ``work`` — and its .blend, when there is
     one — to the user's ``folder`` as ``name-001.png``, ``name-002.png``…
     Returns the image's new path; nothing already there is ever replaced.
+
+    ``passes`` are the pass pictures of this render (``render-depth.png``…,
+    ``render-passes.exr``): they go beside it under the same number, as
+    «Save image…» with the passes names them (``name-001-depth.png``…).
 
     A copy, and not Blender writing there itself: Blender may be another
     sandbox (Flatpak) that cannot see the folder. Raises ``OSError`` when
@@ -586,6 +591,7 @@ def keep_render(work: Path, folder: Path, name: str) -> Path:
     import shutil
     sources = [p for p in (work / "render.png", work / "render.blend")
                if p.suffix == ".png" or p.is_file()]
+    sources += [Path(p) for p in passes if Path(p).is_file()]
     numbered = re.compile(re.escape(name) + r"-(\d+)\.(?:png|blend)",
                           re.IGNORECASE)
     n = 1 + max((int(m.group(1)) for m in
@@ -595,7 +601,9 @@ def keep_render(work: Path, folder: Path, name: str) -> Path:
         made = []
         try:
             for src in sources:
-                target = folder / f"{name}-{n:03d}{src.suffix}"
+                own = (src.suffix if src.stem == "render"
+                       else src.name[len("render"):])
+                target = folder / f"{name}-{n:03d}{own}"
                 with open(src, "rb") as data, open(target, "xb") as out:
                     made.append(target)
                     shutil.copyfileobj(data, out)
