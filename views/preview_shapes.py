@@ -20,6 +20,9 @@ from functools import lru_cache
 
 import numpy as np
 
+from views.preview_light import (KEY, SKYLIGHT, _way, backdrop, matt, smooth,
+                                 studio)
+
 F = np.float32
 
 
@@ -27,20 +30,7 @@ def unit(v):
     return v / np.maximum(1e-9, np.sqrt((v * v).sum(-1, keepdims=True)))
 
 
-def smooth(lo, hi, x):
-    t = np.clip((x - lo) / (hi - lo), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def _way(*c):
-    c = np.array(c, dtype=np.float64)
-    return c / np.linalg.norm(c)
-
-
-#: Where the studio's light comes from: a window and a small lamp.
-KEY = _way(-0.50, 0.62, 0.60)
-FILL = _way(0.80, 0.25, 0.55)
-_KEY, _FILL = KEY.astype(F), FILL.astype(F)
+_KEY = KEY.astype(F)
 
 
 class Surface:
@@ -179,29 +169,10 @@ def _rays(side, right, up, ahead, span):
 
 
 def _wall(side):
-    """The ball's chequered wall."""
+    """The striped wall behind the cloth."""
     a = (np.arange(side) + 0.5) / side * 2.0 - 1.0
     x, y = np.meshgrid(a, -a)
-    even = (np.floor(x * 3.0) + np.floor(y * 3.0)) % 2
-    return np.repeat((0.40 + (even - 0.5) * 0.22).reshape(-1, 1), 3,
-                     axis=1).astype(F)
-
-
-def studio(way, rough):
-    """The studio's light arriving along ``way`` (N), blurred as a surface
-    of roughness ``rough`` sees it."""
-    blur = 0.02 + rough * 0.9
-    light = 0.16 + 0.42 * smooth(-blur, blur, way[:, 1])
-    # Each lamp spreads with the roughness, and dims as it spreads.
-    spread = rough * rough
-    for lamp, size, power in ((KEY, 0.16, 5.0), (FILL, 0.05, 2.5)):
-        off = 1.0 - way @ lamp.astype(way.dtype)
-        wide = size * 0.5 + spread * 1.1
-        edge = 0.01 + spread * 1.1
-        gain = power * size / (size + spread * 1.6)
-        light = light + gain * (1.0 - smooth(wide - edge / 2,
-                                             wide + edge, off))
-    return light
+    return backdrop(x.ravel(), y.ravel(), table=False).astype(F)
 
 
 # ---- meshes: the cube and the cloth ----------------------------------------
@@ -301,12 +272,11 @@ class _Piece(Surface):
             0.15, (self.n * self.eye).sum(1)))).astype(F)
 
     def diffuse(self, n):
-        return ((0.32 + 0.16 * n[:, 1]) * self.sky
-                + 0.92 * np.maximum(n @ _KEY, 0.0) * self.lit
-                + 0.18 * np.maximum(n @ _FILL, 0.0) * self.sky)
+        return (matt(n) * self.sky[:, None]
+                + SKYLIGHT * (np.maximum(n @ _KEY, 0.0) * self.lit)[:, None])
 
     def mirror(self, way, rough):
-        return (studio(way, rough) * (0.25 + 0.75 * self.sky))[:, None]
+        return studio(way, rough) * (0.25 + 0.75 * self.sky)[:, None]
 
 
 # ---- the cube ----------------------------------------------------------------
@@ -417,8 +387,9 @@ class _Cube(_Piece):
                  * smooth(-far, far, t * level - 1.5)
                  * smooth(-edge, edge, 0.5 - way[:, 1])
                  * np.where(way[:, 0] < 0.0, 2.4, 1.5) / (1.0 + 4.0 * rough))
-        return (studio(way, rough) * (1.0 - below) + floor * below
-                + panel)[:, None]
+        below = below[:, None]
+        return (studio(way, rough) * (1.0 - below) + floor[:, None] * below
+                + panel[:, None])
 
 
 def cube(side) -> Surface:

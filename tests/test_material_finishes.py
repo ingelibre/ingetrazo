@@ -348,6 +348,27 @@ def test_the_window_grows_away_from_the_bottom_bar(folded, program):
         dlg.close()
 
 
+def test_in_a_small_program_window_the_finishes_scroll(folded, program):
+    program.resize(program.width(), 540)
+    QTest.qWait(50)
+    dlg = MaterialRenderDialog("Sofá", None, None, "satin", program)
+    dlg.show()
+    try:
+        free = _free(program)
+        dlg.move(free.left(), free.top() + 60)
+        low = dlg.height()
+        dlg.finish_box.showPopup()
+        QTest.qWait(50)
+        assert low < dlg.height()
+        assert free.top() - 2 <= dlg.frameGeometry().top()
+        assert dlg.frameGeometry().bottom() <= free.bottom() + 2
+        assert dlg.gallery._scroll.verticalScrollBar().isVisible()
+        QTest.mouseClick(dlg.gallery.cross, Qt.LeftButton)
+        assert dlg.height() == low
+    finally:
+        dlg.close()
+
+
 def test_a_menu_and_its_submenu_stay_in_the_program(program):
     free = _free(program)
     menu = QMenu(program)

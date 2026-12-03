@@ -3,9 +3,9 @@
 """The preview of «Material for the render»: an approximate look at how a
 material answers light, drawn in a few milliseconds as its sliders move.
 
-It is not a render. The material goes on a ball of a metre across in a small
-made-up studio — a window, a lamp, a horizon and a chequered wall behind —
-or on one of the shapes of ``views.preview_shapes``: a cube, its corner, a
+It is not a render. The material goes on a ball of a metre across, on a table
+of a small made-up room (views.preview_light) with a striped wall behind, or
+on one of the shapes of ``views.preview_shapes``: a cube, its corner, a
 cloth, a floor, a room. Each pixel adds up what the render's material has:
 the colour or the picture at its real size, the reflection of what is around
 blurred by the roughness, the metal's tint, the varnish on top, the
@@ -25,10 +25,12 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from core import finish as fin
 from core import material_maps
 from views import preview_shapes
-from views.preview_shapes import FILL, KEY, Surface, smooth, studio, unit
+from views.preview_light import (KEY, SKYLIGHT, backdrop, matt, smooth,
+                                 studio)
+from views.preview_shapes import Surface, unit
 
 #: The ball's radius, in half-widths of the picture.
-RADIUS = 0.88
+RADIUS = 0.84
 _EYE = np.array((0.0, 0.0, 1.0))
 
 
@@ -41,15 +43,6 @@ def _to_srgb(c):
     c = np.clip(c, 0.0, 1.0)
     return np.where(c <= 0.0031308, c * 12.92,
                     1.055 * np.power(c, 1 / 2.4) - 0.055)
-
-
-def _wall(x, y, rough=0.0):
-    """The chequered wall behind the ball; ``rough`` blurs its squares
-    away, as a frosted glass does."""
-    even = (np.floor(x * 3.0) + np.floor(y * 3.0)) % 2
-    keep = np.maximum(0.0, 1.0 - rough * 2.2)
-    grey = 0.40 + (even - 0.5) * 0.22 * keep
-    return np.repeat(grey[:, None], 3, axis=1)
 
 
 def _hash(ix, iy, iz):
@@ -172,16 +165,16 @@ class _Ball(Surface):
         axis = (np.arange(side) + 0.5) / side * 2.0 - 1.0
         gx, gy = np.meshgrid(axis, -axis)
         x, y = gx.ravel(), gy.ravel()
-        self.scene = _wall(x, y)
+        self.scene = backdrop(x, y)
         if _is_cut_out(picture):
             on, self.n, self._place = _card(x, y, tile)
             self._x, self._y = self.n[:, 0], self.n[:, 1]
             cover = on.astype(float)
         else:
-            # A soft shadow on the wall sets the ball off from it.
-            self.scene *= (0.65 + 0.35 * smooth(
-                RADIUS * 0.85, RADIUS * 1.15,
-                np.hypot(x - 0.04, y + 0.06)))[:, None]
+            # Its shadow on the table, darker where it touches.
+            for wide, high, dark in ((1.00, 0.26, 0.45), (0.50, 0.10, 0.60)):
+                self.scene *= (1.0 - dark * (1.0 - smooth(0.2, 1.0, np.hypot(
+                    (x - 0.16) / wide, (y + RADIUS - 0.03) / high))))[:, None]
             r = np.hypot(x, y)
             cover = np.clip((RADIUS - r) * side / 2.0 + 0.5, 0.0, 1.0)
             on = cover > 0.0
@@ -204,11 +197,10 @@ class _Ball(Surface):
         return _sample(picture, self._place)
 
     def diffuse(self, n):
-        return (0.30 + 0.16 * n[:, 1] + 0.85 * np.clip(n @ KEY, 0.0, None)
-                + 0.18 * np.clip(n @ FILL, 0.0, None))
+        return matt(n) + SKYLIGHT * np.clip(n @ KEY, 0.0, None)[:, None]
 
     def mirror(self, way, rough):
-        return studio(way, rough)[:, None]
+        return studio(way, rough)
 
     def behind(self, n, rough, ior):
         # In and out of a solid ball: the wall turned upside down, and more
@@ -217,8 +209,8 @@ class _Ball(Surface):
         bend = min(1.0, (1.0 - 1.0 / max(1.0, ior)) / 0.3)
         reach = RADIUS * (1.0 - bend * (2.0 + 2.2 * (x * x + y * y)))
         shift = (n - self.n)[:, :2] * 0.8
-        return 1.15 * _wall(x * reach + shift[:, 0], y * reach + shift[:, 1],
-                            rough)
+        return 1.15 * backdrop(x * reach + shift[:, 0],
+                               y * reach + shift[:, 1], rough)
 
 
 def ball(side: int, values: dict, color=None, picture=None,
@@ -273,6 +265,11 @@ def _brushed_mirror(on, n, rough, amount):
     return out * (1.0 + 0.45 * amount * lines * seen)[:, None]
 
 
+def _rgb(light):
+    """A light with no colour of its own, as one with three."""
+    return light[:, None] if light.ndim == 1 else light
+
+
 def shade(on, values: dict, color=None, picture=None,
           tile=(1.0, 1.0, 0.0), opacity=None, ripples: bool = False,
           maps=None, grain: float = fin.GRAIN):
@@ -282,8 +279,8 @@ def shade(on, values: dict, color=None, picture=None,
     ``values`` are :func:`core.finish.effective`'s; ``color`` is RGB 0–1 and
     ``picture`` comes from :func:`load_picture`, laid every ``tile`` (width
     and height in metres, turn in degrees). ``ripples`` draws the relief as
-    water's waves instead of a grain, ``grain`` of them to the metre. ``maps`` comes from :func:`load_maps`,
-    laid as the picture is."""
+    water's waves instead of a grain, ``grain`` of them to the metre.
+    ``maps`` comes from :func:`load_maps`, laid as the picture is."""
     maps = maps or {}
     many = len(on.n)
     if picture is not None:
@@ -320,10 +317,10 @@ def shade(on, values: dict, color=None, picture=None,
     facing = np.clip((n * on.eye).sum(1), 0.0, 1.0)[:, None]
 
     # ---- what comes back from inside: the paint, or what shows through
-    body = base * on.diffuse(n)[:, None]
+    body = base * _rgb(on.diffuse(n))
     if values["translucency"] > 0.0:
         # The light behind it, the other side of the studio.
-        glow = base * (0.65 + 0.5 * on.diffuse(-n)[:, None])
+        glow = base * (0.65 + 0.5 * _rgb(on.diffuse(-n)))
         body += (glow - body) * values["translucency"]
     if values["transmission"] > 0.0:
         # Through a thin sheet everything shows straight.
@@ -346,7 +343,7 @@ def shade(on, values: dict, color=None, picture=None,
         rim = (1.0 - facing) ** (5.0 - 3.5 * values["sheen_roughness"])
         fuzz = values["sheen"] * 0.75 * rim
         out = out * (1.0 - fuzz) + fuzz * (
-            0.25 + 0.75 * on.diffuse(n)[:, None])
+            0.25 + 0.75 * _rgb(on.diffuse(n)))
 
     # ---- its own light, and the varnish over everything
     if values["emission"] > 0.0:

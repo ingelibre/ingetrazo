@@ -435,6 +435,11 @@ class MaterialRenderDialog(QDialog):
         self.layout().activate()
         room, screen = room_for(self, self.geometry())
         tall = min(self.sizeHint().height(), screen.height() - 48)
+        if not self.gallery.isHidden():
+            # In a small program window the finishes scroll instead.
+            frame = self.frameGeometry().height() - self.height()
+            tall = min(tall, max(400, self.height() if not shrink else 0,
+                                 room.height() - frame))
         if not shrink and tall <= self.height():
             return
         self.resize(self.width(), tall)

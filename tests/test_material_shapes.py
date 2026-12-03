@@ -53,8 +53,8 @@ def test_every_shape_has_its_button():
     assert tuple(known) == SHAPES
 
 
-def test_the_ball_is_the_one_it_was():
-    """Drawn now by the same code as the rest: as before, pixel by pixel."""
+def test_the_ball_stays_as_it_is():
+    """Some of its pixels: a change of the light is meant, not a slip."""
     got = _on("ball", "gloss", {"bump": 0.4})
     assert got.shape == (SIDE, SIDE, 3)
     for (row, col), want in GOLDEN.items():
@@ -150,6 +150,37 @@ def test_the_edge_rounding_shows_on_the_cube_only():
     wide = [(abs(plain - _on("corner", "metal", {"edge_radius": r})).max(-1)
              > 10).sum() for r in (0.002, 0.01, 0.03, 0.05)]
     assert wide == sorted(wide) and wide[0] > 0 and wide[-1] > 2 * wide[1]
+
+
+# ---- the light ------------------------------------------------------------------
+def test_a_mirror_shows_the_room_and_a_rough_one_blurs_it():
+    from views.preview_light import KEY, studio
+    turn = np.linspace(-np.pi, np.pi, 400)
+    round_ = np.stack([np.sin(turn), 0.15 + 0 * turn, np.cos(turn)], 1)
+    round_ /= np.linalg.norm(round_, axis=1, keepdims=True)
+    detail = [abs(np.diff(studio(round_, r), axis=0)).sum()
+              for r in (0.0, 0.1, 0.3, 0.6, 1.0)]
+    assert detail == sorted(detail, reverse=True)
+    assert detail[0] > 5 * detail[-1]
+    # The skylight and the window stand out; blurred, they dim.
+    pane = np.array((3.0, 1.0, 1.7)) / np.sqrt(3.0 ** 2 + 1.0 + 1.7 ** 2)
+    for lamp in (KEY, pane):
+        sharp, dull = (studio(lamp[None], r).mean() for r in (0.0, 0.6))
+        assert sharp > 3.0 and dull < sharp / 2
+    # The copies neither make light nor lose it, and join at the back.
+    way = np.random.default_rng(1).normal(size=(40000, 3))
+    way /= np.linalg.norm(way, axis=1, keepdims=True)
+    total = [studio(way, r).mean() for r in (0.0, 0.3, 1.0)]
+    assert max(total) < 1.15 * min(total)
+    seam = np.array([(-1e-4, 0.1, -1.0), (1e-4, 0.1, -1.0)])
+    assert abs(np.diff(studio(seam, 0.2), axis=0)).max() < 0.02
+
+
+def test_a_white_matt_ball_is_lit_from_above_and_stays_white():
+    a = _on("ball", "matte", color=(0.8, 0.8, 0.8))
+    lit, dark = a[20, 26], a[58, 46]
+    assert lit.min() > dark.max() + 40
+    assert np.ptp(lit) < 16 and np.ptp(dark) < 16
 
 
 # ---- the window ----------------------------------------------------------------
@@ -272,12 +303,12 @@ def test_the_window_did_not_grow_wider():
     assert dlg.shapes.sizeHint().height() <= 32
 
 
-#: Some pixels of the ball as it was before there were other shapes.
+#: Some pixels of the ball in its room (views.preview_light).
 GOLDEN = {
-    (2, 2): (189, 189, 189),
-    (20, 24): (235, 159, 156),
-    (26, 52): (165, 65, 61),
-    (36, 36): (180, 55, 48),
-    (50, 30): (163, 47, 40),
-    (60, 44): (101, 49, 47),
-    (36, 5): (170, 112, 110)}
+    (2, 2): (114, 128, 147),
+    (20, 24): (241, 193, 188),
+    (26, 52): (218, 153, 158),
+    (36, 36): (189, 49, 39),
+    (50, 30): (169, 57, 50),
+    (60, 44): (124, 57, 54),
+    (36, 10): (197, 67, 60)}

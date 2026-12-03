@@ -522,7 +522,8 @@ def test_the_ball_wears_the_materials_own_look(tmp_path):
     # Cut out, it is drawn whole on a card: the solid half is the right one.
     card = _ball("matte", picture=picture, tile=(4.0, 4.0, 0.0))
     assert card[32, 48][1] > card[32, 48][0] + 40
-    assert len({tuple(p) for p in card[32, 10:30]}) <= 3       # just the wall
+    bare = _ball("matte", picture=picture, tile=(4.0, 4.0, 0.0), opacity=0.0)
+    assert (card[32, 10:30] == bare[32, 10:30]).all()          # just the wall
     # A solid one goes round the ball at its real size.
     solid = picture.copy()
     solid[..., 3] = 1.0
