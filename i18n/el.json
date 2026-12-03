@@ -4737,7 +4737,7 @@
  "Drag up or down to raise the platform, or type the rise": "Σύρετε πάνω ή κάτω για να ανεβάσετε την πλατφόρμα, ή πληκτρολογήστε την ανύψωση",
  "Drag to change this side's slope, or type the percent": "Σύρετε για να αλλάξετε το πρανές αυτής της πλευράς, ή πληκτρολογήστε το ποσοστό",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Απλώνει ένα πλέγμα τριγώνων για να διαμορφωθεί σε έδαφος, επίπεδο ή ακανόνιστο: σε ορθογώνιο ή γεμίζοντας την επιλεγμένη όψη. Πληκτρολογήστε πρώτα το μέγεθος κελιού.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Κάντε κλικ στην πρώτη γωνία ή διαλέξτε το εργαλείο με μια όψη επιλεγμένη για να τη γεμίσετε. Πληκτρολογήστε πρώτα κελί ή κελί;ανάγλυφο.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "Κάντε κλικ στην πρώτη γωνία, ή επιλέξτε πρώτα μια όψη. Πληκτρολογήστε πρώτα κελί ή κελί;ανάγλυφο.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Το έδαφος απλώθηκε στο επιλεγμένο σχήμα: πληκτρολογήστε κελί ή κελί;ανάγλυφο για να το απλώσετε ξανά",
  "Drag to move this corner of the terrain; Delete takes it away": "Σύρετε για να μετακινήσετε αυτή τη γωνία του εδάφους· το Delete την αφαιρεί",
  "Drag to add a corner to the terrain here": "Σύρετε για να προσθέσετε εδώ μια γωνία στο έδαφος",

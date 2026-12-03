@@ -4737,7 +4737,7 @@
  "Drag up or down to raise the platform, or type the rise": "Arrastatu gora edo behera plataforma igotzeko, edo idatzi igoera",
  "Drag to change this side's slope, or type the percent": "Arrastatu alde honen ezponda aldatzeko, edo idatzi ehunekoa",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Triangeluzko sareta bat hedatzen du lurzorua moldatzeko, laua edo irregularra: laukizuzen batean, edo hautatutako aurpegia betez. Idatzi lehenik gelaxkaren tamaina.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Egin klik lehen izkinan, edo aukeratu tresna aurpegi bat hautatuta hura betetzeko. Idatzi lehenik gelaxka edo gelaxka;erliebea.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "Egin klik lehen izkinan, edo hautatu aurpegi bat aurretik. Idatzi lehenik gelaxka edo gelaxka;erliebea.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Lurzorua hautatutako forman hedatu da: idatzi gelaxka edo gelaxka;erliebea berriro hedatzeko",
  "Drag to move this corner of the terrain; Delete takes it away": "Arrastatu lurzoruaren izkina hau mugitzeko; Supr-k kentzen du",
  "Drag to add a corner to the terrain here": "Arrastatu hemen lurzoruari izkina bat gehitzeko",

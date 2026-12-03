@@ -4738,7 +4738,7 @@
  "Drag up or down to raise the platform, or type the rise": "Faites glisser vers le haut ou le bas pour élever la plateforme, ou tapez la hausse",
  "Drag to change this side's slope, or type the percent": "Faites glisser pour changer la pente de ce côté, ou tapez le pourcentage",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Pose une grille de triangles à modeler en terrain, plate ou irrégulière : dans un rectangle, ou en remplissant la face sélectionnée. Tapez d’abord la taille de cellule.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Cliquez sur le premier coin, ou prenez l’outil avec une face sélectionnée pour la remplir. Tapez d’abord cellule ou cellule;relief.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "Cliquez sur le premier coin, ou sélectionnez une face avant. Tapez d’abord cellule ou cellule;relief.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Terrain posé dans la forme sélectionnée : tapez cellule ou cellule;relief pour le poser à nouveau",
  "Drag to move this corner of the terrain; Delete takes it away": "Faites glisser pour déplacer ce coin du terrain ; Suppr le retire",
  "Drag to add a corner to the terrain here": "Faites glisser pour ajouter ici un coin au terrain",

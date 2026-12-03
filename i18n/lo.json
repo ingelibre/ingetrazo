@@ -4741,7 +4741,7 @@
  "Drag up or down to raise the platform, or type the rise": "ລາກຂຶ້ນ ຫຼື ລົງເພື່ອຍົກລານລະດັບ ຫຼື ພິມໄລຍະຍົກ",
  "Drag to change this side's slope, or type the percent": "ລາກເພື່ອປ່ຽນຄ້ອຍຂອງດ້ານນີ້ ຫຼື ພິມເປີເຊັນ",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "ປູຕາໜ່າງສາມແຈເພື່ອປັ້ນເປັນພື້ນດິນ ແບບລຽບ ຫຼື ບໍ່ສະເໝີ: ໃນສີ່ແຈສາກ ຫຼື ເຕີມໜ້າທີ່ເລືອກ. ພິມຂະໜາດຊ່ອງກ່ອນ.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "ຄລິກມຸມທຳອິດ ຫຼື ເລືອກເຄື່ອງມືຂະນະເລືອກໜ້າໄວ້ເພື່ອເຕີມ. ພິມຊ່ອງ ຫຼື ຊ່ອງ;ຄວາມບໍ່ສະເໝີ ກ່ອນ.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "ຄລິກມຸມທຳອິດ ຫຼື ເລືອກໜ້າກ່ອນ. ພິມຊ່ອງ ຫຼື ຊ່ອງ;ຄວາມບໍ່ສະເໝີ ກ່ອນ.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "ປູພື້ນດິນຕາມຮູບທີ່ເລືອກແລ້ວ: ພິມຊ່ອງ ຫຼື ຊ່ອງ;ຄວາມບໍ່ສະເໝີ ເພື່ອປູໃໝ່",
  "Drag to move this corner of the terrain; Delete takes it away": "ລາກເພື່ອຍ້າຍມຸມນີ້ຂອງພື້ນດິນ ກົດ Delete ເພື່ອເອົາອອກ",
  "Drag to add a corner to the terrain here": "ລາກເພື່ອເພີ່ມມຸມໃຫ້ພື້ນດິນຢູ່ບ່ອນນີ້",

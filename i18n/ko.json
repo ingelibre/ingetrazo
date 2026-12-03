@@ -4738,7 +4738,7 @@
  "Drag up or down to raise the platform, or type the rise": "위아래로 드래그하여 평탄지를 올리거나, 올릴 높이를 입력합니다",
  "Drag to change this side's slope, or type the percent": "드래그하여 이 변의 경사면을 바꾸거나, 퍼센트를 입력합니다",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "지형으로 다듬을 삼각형 격자를 평평하게 또는 기복 있게 깝니다. 직사각형 안에 깔거나, 선택한 면을 채웁니다. 먼저 셀 크기를 입력하세요.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "첫 번째 꼭짓점을 클릭하거나, 면을 선택한 채 도구를 골라 그 면을 채우세요. 먼저 셀 또는 셀;기복을 입력하세요.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "첫 번째 꼭짓점을 클릭하거나 미리 면을 선택하세요. 먼저 셀 또는 셀;기복을 입력하세요.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "선택한 모양으로 지형을 깔았습니다: 셀 또는 셀;기복을 입력하면 다시 깝니다",
  "Drag to move this corner of the terrain; Delete takes it away": "드래그하여 지형의 이 모서리를 옮깁니다. Delete로 없앱니다",
  "Drag to add a corner to the terrain here": "드래그하여 여기에 지형의 모서리를 추가합니다",

@@ -4740,7 +4740,7 @@
  "Drag up or down to raise the platform, or type the rise": "Arrossega amunt o avall per pujar la plataforma, o tecleja la pujada",
  "Drag to change this side's slope, or type the percent": "Arrossega per canviar el talús d'aquest costat, o tecleja el percentatge",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Estén una graella de triangles per modelar el terreny, plana o irregular: en un rectangle, o omplint la cara seleccionada. Tecleja primer la mida de cel·la.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Clic a la primera cantonada, o tria l'eina amb una cara seleccionada per omplir-la. Tecleja primer cel·la o cel·la;relleu.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "Clic a la primera cantonada, o selecciona abans una cara. Tecleja primer cel·la o cel·la;relleu.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Terreny estès a la forma seleccionada: tecleja cel·la o cel·la;relleu per tornar-lo a estendre",
  "Drag to move this corner of the terrain; Delete takes it away": "Arrossega per moure aquesta cantonada del terreny; Supr la treu",
  "Drag to add a corner to the terrain here": "Arrossega per afegir aquí una cantonada al terreny",

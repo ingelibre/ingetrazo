@@ -4737,7 +4737,7 @@
  "Drag up or down to raise the platform, or type the rise": "Повлечете нагоре или надолу за да ја кренете платформата, или внесете го кревањето",
  "Drag to change this side's slope, or type the percent": "Повлечете за да ја смените косината на оваа страна, или внесете го процентот",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Распостира мрежа од триаголници за обликување терен, рамна или нерамна: во правоаголник или пополнувајќи го избраниот ѕид. Најпрво внесете ја големината на ќелијата.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "Кликнете на првиот агол или изберете ја алатката со избран ѕид за да го пополните. Најпрво внесете ќелија или ќелија;релјеф.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "Кликнете на првиот агол, или претходно изберете ѕид. Најпрво внесете ќелија или ќелија;релјеф.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Теренот е распостран во избраната форма: внесете ќелија или ќелија;релјеф за да го распострете повторно",
  "Drag to move this corner of the terrain; Delete takes it away": "Повлечете за да го поместите овој агол на теренот; Delete го отстранува",
  "Drag to add a corner to the terrain here": "Повлечете за да додадете агол на теренот тука",

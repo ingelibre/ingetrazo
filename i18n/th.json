@@ -4741,7 +4741,7 @@
  "Drag up or down to raise the platform, or type the rise": "ลากขึ้นหรือลงเพื่อยกลานระดับ หรือพิมพ์ระยะยก",
  "Drag to change this side's slope, or type the percent": "ลากเพื่อเปลี่ยนลาดของด้านนี้ หรือพิมพ์เปอร์เซ็นต์",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "ปูตารางสามเหลี่ยมเพื่อขึ้นรูปเป็นภูมิประเทศ แบบเรียบหรือขรุขระ: ในสี่เหลี่ยมผืนผ้า หรือเติมเต็มหน้าที่เลือก พิมพ์ขนาดช่องก่อน",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "คลิกมุมแรก หรือเลือกเครื่องมือขณะเลือกหน้าไว้เพื่อเติมเต็ม พิมพ์ช่อง หรือ ช่อง;ความขรุขระ ก่อน",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "คลิกมุมแรก หรือเลือกหน้าไว้ก่อน พิมพ์ช่อง หรือ ช่อง;ความขรุขระ ก่อน",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "ปูภูมิประเทศตามรูปที่เลือกแล้ว: พิมพ์ช่อง หรือ ช่อง;ความขรุขระ เพื่อปูใหม่",
  "Drag to move this corner of the terrain; Delete takes it away": "ลากเพื่อย้ายมุมนี้ของภูมิประเทศ กด Delete เพื่อเอาออก",
  "Drag to add a corner to the terrain here": "ลากเพื่อเพิ่มมุมให้ภูมิประเทศตรงนี้",

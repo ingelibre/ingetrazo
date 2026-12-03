@@ -4737,7 +4737,7 @@
  "Drag up or down to raise the platform, or type the rise": "Platformu yükseltmek için yukarı ya da aşağı sürükleyin veya yükselmeyi yazın",
  "Drag to change this side's slope, or type the percent": "Bu kenarın şevini değiştirmek için sürükleyin veya yüzdeyi yazın",
  "Lay a grid of triangles to shape into terrain, flat or irregular — in a rectangle, or filling the face selected. Type the cell size first.": "Araziye biçimlendirilecek, düz ya da engebeli bir üçgen ızgarası serer: bir dikdörtgende ya da seçili yüzü doldurarak. Önce hücre boyutunu yazın.",
- "Click the first corner, or pick the tool with a face selected to fill it. Type cell or cell;relief first.": "İlk köşeye tıklayın ya da doldurmak için bir yüz seçiliyken aracı seçin. Önce hücre veya hücre;engebe yazın.",
+ "Click the first corner, or select a face beforehand. Type cell or cell;relief first.": "İlk köşeye tıklayın ya da önceden bir yüz seçin. Önce hücre veya hücre;engebe yazın.",
  "Terrain laid in the selected shape: type cell or cell;relief to lay it again": "Arazi seçili biçimde serildi: yeniden sermek için hücre veya hücre;engebe yazın",
  "Drag to move this corner of the terrain; Delete takes it away": "Arazinin bu köşesini taşımak için sürükleyin; Delete onu kaldırır",
  "Drag to add a corner to the terrain here": "Araziye buraya köşe eklemek için sürükleyin",
