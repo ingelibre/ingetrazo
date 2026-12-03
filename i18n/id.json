@@ -4752,5 +4752,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Yang ditampilkan: gambar atau salah satu pass-nya. “Simpan gambar…” menyimpan yang ditampilkan",
  "Making the passes…": "Membuat pass…",
  "Blender could not make these passes: {names}.": "Blender tidak dapat membuat pass ini: {names}.",
- "EXR image (*.exr)": "Gambar EXR (*.exr)"
+ "EXR image (*.exr)": "Gambar EXR (*.exr)",
+ "Save the passes too": "Simpan juga pass-nya",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "“Simpan gambar…” menyimpan gambar dan, di sebelahnya dengan nama yang sama, semua pass dalam daftar",
+ "These files already exist. Replace them?": "Berkas-berkas ini sudah ada. Ganti?",
+ "{n} files saved": "{n} berkas disimpan"
 }

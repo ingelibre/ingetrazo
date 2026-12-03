@@ -13,16 +13,17 @@ import zlib
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QRect, QSettings
 from PySide6.QtGui import QColor, QImage, QMatrix4x4, QResizeEvent, QVector3D as V
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 if QApplication.instance() is None:
     QApplication([])
 
-from core import render_blender as rb  # noqa: E402
+from core import i18n, render_blender as rb  # noqa: E402
 from core.camera import OrbitCamera  # noqa: E402
 from core.group import Group  # noqa: E402
+from core.i18n import available_languages  # noqa: E402
 from core.mesh import Mesh  # noqa: E402
 from core.scene import Scene  # noqa: E402
 
@@ -30,6 +31,11 @@ _spec = importlib.util.spec_from_file_location(
     "render_passes", rb.render_script().with_name("render_passes.py"))
 rp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rp)
+_spec = importlib.util.spec_from_file_location(
+    "_render_plugin", rb.render_script().parents[2] / "plugins"
+    / "render_blender.py")
+plugin = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(plugin)
 
 
 def _box(mesh, at=(0, 0, 0), size=2.0, **attrs):
@@ -282,7 +288,7 @@ def panel(monkeypatch):
     monkeypatch.setattr(rb, "find_blender",
                         lambda saved=None: rb.BlenderFound(["/x/blender"],
                                                            "/x/blender"))
-    for key in ("passes", "engine", "open_passes"):
+    for key in ("passes", "engine", "open_passes", "save_passes"):
         QSettings().remove("render/" + key)
     from views.main_window import MainWindow
     win = MainWindow()
@@ -290,7 +296,7 @@ def panel(monkeypatch):
                if type(d.widget()).__name__ == "RenderPanel")
     win._saved_version = win.viewport.scene.version
     win.close()
-    for key in ("passes", "engine", "open_passes"):
+    for key in ("passes", "engine", "open_passes", "save_passes"):
         QSettings().remove("render/" + key)
 
 
@@ -366,6 +372,76 @@ def test_the_image_window_lists_the_passes_and_saves_the_one_shown(
     assert (tmp_path / "saved-3").read_bytes() == b"exact"
 
 
+def _save_as(monkeypatch, path):
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *_a: (str(path), ""))
+
+
+def test_the_passes_are_saved_with_the_image_when_asked(
+        panel, tmp_path, monkeypatch):
+    work, out = tmp_path / "work", tmp_path / "out"
+    work.mkdir()
+    out.mkdir()
+    viewer = _finish(panel, work, ["cryptomatte", "depth", "shadow"],
+                     ["cryptomatte", "depth", "shadow"])
+    rb.passes_exr(work).write_bytes(b"exact")
+    rp.write_png(work / "render.png", np.zeros((4, 4, 3)))
+    _save_as(monkeypatch, out / "house.v2.png")
+    assert not viewer.with_passes.isHidden()
+    assert not viewer.with_passes.isChecked()             # only when asked
+    panel._save_image()
+    assert [p.name for p in out.iterdir()] == ["house.v2.png"]
+    viewer.with_passes.setChecked(True)
+    viewer.pass_box.setCurrentIndex(2)       # whatever is on screen
+    panel._save_image()
+    assert sorted(p.name for p in out.iterdir()) == [
+        "house.v2-depth.png", "house.v2-passes.exr", "house.v2-shadow.png",
+        "house.v2.png"]
+    assert ((out / "house.v2.png").read_bytes()
+            == (work / "render.png").read_bytes())
+    assert (out / "house.v2-passes.exr").read_bytes() == b"exact"
+    assert viewer.info.text() == "4 files saved"      # whole, not cut off
+    panel._open_viewer()                                  # remembered
+    assert panel._viewer.with_passes.isChecked()
+
+
+def test_passes_saved_before_are_not_replaced_without_asking(
+        panel, tmp_path, monkeypatch):
+    work, out = tmp_path / "work", tmp_path / "out"
+    work.mkdir()
+    out.mkdir()
+    viewer = _finish(panel, work, ["depth"], ["depth"])
+    viewer.with_passes.setChecked(True)
+    _save_as(monkeypatch, out / "house.png")
+    (out / "house-depth.png").write_bytes(b"mine")
+    asked = []
+
+    def answer(button):
+        def question(_parent, _title, text, *_a):
+            asked.append(text)
+            return button
+        monkeypatch.setattr(QMessageBox, "question", question)
+    answer(QMessageBox.No)
+    panel._save_image()
+    assert "house-depth.png" in asked[0]
+    assert (out / "house-depth.png").read_bytes() == b"mine"
+    assert not (out / "house.png").exists()
+    answer(QMessageBox.Yes)
+    panel._save_image()
+    assert (out / "house-depth.png").read_bytes() != b"mine"
+    assert (out / "house.png").exists()
+
+
+def test_a_folder_that_takes_no_files_is_said(panel, tmp_path, monkeypatch):
+    viewer = _finish(panel, tmp_path, ["depth"], ["depth"])
+    viewer.with_passes.setChecked(True)
+    _save_as(monkeypatch, tmp_path / "gone" / "house.png")
+    said = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a: said.append(a))
+    panel._save_image()
+    assert len(said) == 1
+
+
 def test_a_synced_draft_drops_the_passes_of_the_last_image(panel, tmp_path):
     viewer = _finish(panel, tmp_path, ["depth"], ["depth"])
     viewer.pass_box.setCurrentIndex(1)
@@ -374,11 +450,88 @@ def test_a_synced_draft_drops_the_passes_of_the_last_image(panel, tmp_path):
     viewer.set_image(draft, "note")
     assert viewer.shown() == draft
     assert viewer.pass_box.count() == 1 and viewer.pass_box.isHidden()
+    assert viewer.with_passes.isHidden()
 
 
 def test_without_passes_the_window_is_as_always(panel, tmp_path):
     viewer = _finish(panel, tmp_path, [], [])
-    assert viewer.pass_box.isHidden()
+    assert viewer.pass_box.isHidden() and viewer.with_passes.isHidden()
+
+
+@pytest.mark.parametrize("image", [(1920, 1551), (1920, 1080), (1080, 1920),
+                                   (7680, 2000), (320, 200)])
+@pytest.mark.parametrize("screen", [
+    QRect(0, 0, 1536, 816), QRect(0, 0, 1280, 680), QRect(0, 0, 1024, 728),
+    QRect(-1920, 40, 1920, 1040), QRect(0, 0, 3840, 2100)])
+def test_the_image_window_is_all_on_the_screen_in_the_image_s_shape(
+        image, screen):
+    """It was always 1200 × 800: on a 1536 × 816 screen, title bar included,
+    its buttons fell behind the taskbar."""
+    rect = plugin.viewer_rect(image, screen, screen, 700,
+                                           (20, 90))
+    assert screen.contains(rect.adjusted(-8, -36, 8, 8))
+    assert rect.width() <= max(0.72 * screen.width() + 1, 700)
+    assert rect.height() <= 0.80 * screen.height() + 1
+    if rect.width() > 700 and rect.height() > 360:       # nothing forced it
+        shape = (rect.width() - 20) / (rect.height() - 90)
+        assert shape == pytest.approx(image[0] / image[1], rel=0.02)
+
+
+def test_a_main_window_at_the_edge_does_not_push_the_image_out():
+    screen = QRect(0, 0, 1536, 816)
+    rect = plugin.viewer_rect(
+        (1920, 1080), screen, QRect(1300, 600, 900, 700), 700, (20, 90))
+    assert screen.contains(rect.adjusted(-8, -36, 8, 8))
+
+
+@pytest.mark.parametrize("lang", available_languages())
+def test_its_buttons_fit_a_small_screen_in_every_language(tmp_path, lang):
+    rp.write_png(tmp_path / "x.png", np.zeros((90, 160, 3)))
+    i18n.set_language(lang)
+    try:
+        viewer = plugin.ImageViewer(
+            tmp_path / "x.png", lambda: None, folder=lambda: None,
+            sync=lambda _on: None, passes=[("x", tmp_path / "x.png")])
+        assert viewer.minimumSizeHint().width() <= 1000
+        viewer.deleteLater()
+    finally:
+        i18n.set_language("en")
+
+
+def test_the_next_image_opens_where_the_user_left_the_last(panel, tmp_path):
+    first = _finish(panel, tmp_path, ["depth"], ["depth"])
+    assert first.geometry().size() == first._placed.size()
+    first.setGeometry(60, 70, 820, 500)
+    panel._open_viewer()
+    assert panel._viewer is not first
+    assert panel._viewer.geometry() == QRect(60, 70, 820, 500)
+
+
+def test_the_image_stays_fitted_until_it_is_zoomed(panel, tmp_path):
+    viewer = _finish(panel, tmp_path, [], [])
+    rp.write_png(tmp_path / "big.png", np.zeros((300, 600, 3)))
+    viewer.set_image(tmp_path / "big.png")
+    QApplication.processEvents()
+    scales = []
+    for size in ((700, 400), (1000, 700)):
+        viewer.resize(*size)
+        QApplication.processEvents()
+        scales.append(viewer.view.transform().m11())
+    assert scales[1] > scales[0] * 1.2
+    viewer.view.actual_size()
+    viewer.resize(700, 400)
+    QApplication.processEvents()
+    assert viewer.view.transform().m11() == 1.0
+
+
+def test_the_save_dialog_belongs_to_the_image_window(panel, tmp_path,
+                                                     monkeypatch):
+    viewer = _finish(panel, tmp_path, [], [])
+    parents = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda parent, *_a: (parents.append(parent), ("", ""))[1])
+    viewer.save_btn.click()
+    assert parents == [viewer]
 
 
 def test_the_section_fits_a_narrow_tray(panel):

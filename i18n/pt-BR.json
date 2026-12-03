@@ -4755,5 +4755,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "O que ver: a imagem ou um dos seus passes. «Salvar imagem…» salva o que está sendo mostrado",
  "Making the passes…": "Gerando os passes…",
  "Blender could not make these passes: {names}.": "O Blender não conseguiu gerar estes passes: {names}.",
- "EXR image (*.exr)": "Imagem EXR (*.exr)"
+ "EXR image (*.exr)": "Imagem EXR (*.exr)",
+ "Save the passes too": "Salvar também os passes",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Salvar imagem…» salva a imagem e, ao lado dela e com o mesmo nome, todos os passes da lista",
+ "These files already exist. Replace them?": "Estes arquivos já existem. Substituí-los?",
+ "{n} files saved": "{n} arquivos salvos"
 }

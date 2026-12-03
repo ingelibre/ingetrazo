@@ -4749,5 +4749,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "表示するもの: 画像またはそのパスの1つ。「画像を保存…」は表示中のものを保存します",
  "Making the passes…": "パスを作成しています…",
  "Blender could not make these passes: {names}.": "Blenderは次のパスを作成できませんでした: {names}",
- "EXR image (*.exr)": "EXR画像 (*.exr)"
+ "EXR image (*.exr)": "EXR画像 (*.exr)",
+ "Save the passes too": "パスも保存",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "「画像を保存…」は画像と、その隣に同じ名前で一覧のすべてのパスを保存します",
+ "These files already exist. Replace them?": "これらのファイルはすでに存在します。置き換えますか？",
+ "{n} files saved": "{n}個のファイルを保存しました"
 }

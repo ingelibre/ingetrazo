@@ -4751,5 +4751,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Què es mostra: la imatge o una de les seves passades. «Desa la imatge…» desa la que es veu",
  "Making the passes…": "S'estan generant les passades…",
  "Blender could not make these passes: {names}.": "El Blender no ha pogut generar aquestes passades: {names}.",
- "EXR image (*.exr)": "Imatge EXR (*.exr)"
+ "EXR image (*.exr)": "Imatge EXR (*.exr)",
+ "Save the passes too": "Desa també les passades",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Desa la imatge…» desa la imatge i, al costat i amb el mateix nom, totes les passades de la llista",
+ "These files already exist. Replace them?": "Aquests fitxers ja existeixen. Voleu reemplaçar-los?",
+ "{n} files saved": "{n} fitxers desats"
 }

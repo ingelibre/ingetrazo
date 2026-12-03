@@ -4748,5 +4748,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Ne gösterilecek: görüntü veya geçişlerinden biri. «Görseli kaydet…» gösterileni kaydeder",
  "Making the passes…": "Geçişler oluşturuluyor…",
  "Blender could not make these passes: {names}.": "Blender şu geçişleri oluşturamadı: {names}.",
- "EXR image (*.exr)": "EXR görüntüsü (*.exr)"
+ "EXR image (*.exr)": "EXR görüntüsü (*.exr)",
+ "Save the passes too": "Geçişleri de kaydet",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Görseli kaydet…» görüntüyü ve yanına aynı adla listedeki tüm geçişleri kaydeder",
+ "These files already exist. Replace them?": "Bu dosyalar zaten var. Değiştirilsin mi?",
+ "{n} files saved": "{n} dosya kaydedildi"
 }

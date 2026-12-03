@@ -4752,5 +4752,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "ສິ່ງທີ່ສະແດງ: ຮູບ ຫຼື ພາສໃດໜຶ່ງ. “ບັນທຶກຮູບພາບ…” ຈະບັນທຶກສິ່ງທີ່ສະແດງຢູ່",
  "Making the passes…": "ກຳລັງສ້າງພາສ…",
  "Blender could not make these passes: {names}.": "Blender ສ້າງພາສເຫຼົ່ານີ້ບໍ່ໄດ້: {names}",
- "EXR image (*.exr)": "ຮູບ EXR (*.exr)"
+ "EXR image (*.exr)": "ຮູບ EXR (*.exr)",
+ "Save the passes too": "ບັນທຶກພາສນຳ",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "“ບັນທຶກຮູບພາບ…” ຈະບັນທຶກຮູບ ແລະ ບັນທຶກພາສທັງໝົດໃນລາຍການໄວ້ຂ້າງກັນດ້ວຍຊື່ດຽວກັນ",
+ "These files already exist. Replace them?": "ໄຟລ໌ເຫຼົ່ານີ້ມີຢູ່ແລ້ວ. ຕ້ອງການແທນທີ່ບໍ?",
+ "{n} files saved": "ບັນທຶກແລ້ວ {n} ໄຟລ໌"
 }

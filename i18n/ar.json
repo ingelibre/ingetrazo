@@ -4785,5 +4785,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "ما يُعرض: الصورة أو إحدى تمريراتها. «حفظ الصورة...» يحفظ المعروض",
  "Making the passes…": "جارٍ إنشاء التمريرات…",
  "Blender could not make these passes: {names}.": "تعذّر على Blender إنشاء هذه التمريرات: {names}.",
- "EXR image (*.exr)": "صورة EXR (*.exr)"
+ "EXR image (*.exr)": "صورة EXR (*.exr)",
+ "Save the passes too": "حفظ التمريرات أيضًا",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«حفظ الصورة...» يحفظ الصورة، وبجانبها بالاسم نفسه كل التمريرات في القائمة",
+ "These files already exist. Replace them?": "هذه الملفات موجودة بالفعل. هل تريد استبدالها؟",
+ "{n} files saved": "الملفات المحفوظة: {n}"
 }

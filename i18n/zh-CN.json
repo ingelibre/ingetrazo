@@ -4749,5 +4749,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "显示内容：图像或它的某个通道。“保存图像…”会保存当前显示的内容",
  "Making the passes…": "正在生成通道…",
  "Blender could not make these passes: {names}.": "Blender 无法生成这些通道：{names}。",
- "EXR image (*.exr)": "EXR 图像 (*.exr)"
+ "EXR image (*.exr)": "EXR 图像 (*.exr)",
+ "Save the passes too": "同时保存通道",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "“保存图像…”保存图像，并在其旁边以相同名称保存列表中的所有通道",
+ "These files already exist. Replace them?": "这些文件已存在。要替换吗？",
+ "{n} files saved": "已保存 {n} 个文件"
 }

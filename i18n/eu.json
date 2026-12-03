@@ -4748,5 +4748,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Zer ikusi: irudia edo haren paseetako bat. «Gorde irudia…» aukerak erakusten dena gordetzen du",
  "Making the passes…": "Paseak sortzen…",
  "Blender could not make these passes: {names}.": "Blenderrek ezin izan ditu pase hauek sortu: {names}.",
- "EXR image (*.exr)": "EXR irudia (*.exr)"
+ "EXR image (*.exr)": "EXR irudia (*.exr)",
+ "Save the passes too": "Gorde paseak ere",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Gorde irudia…» aukerak irudia gordetzen du eta, haren ondoan eta izen berarekin, zerrendako pase guztiak",
+ "These files already exist. Replace them?": "Fitxategi hauek badaude lehendik. Ordeztu?",
+ "{n} files saved": "{n} fitxategi gorde dira"
 }

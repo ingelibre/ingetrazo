@@ -4749,5 +4749,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "볼 것: 이미지 또는 그 패스 중 하나. ‘이미지 저장…’는 표시된 것을 저장합니다",
  "Making the passes…": "패스를 만드는 중…",
  "Blender could not make these passes: {names}.": "Blender가 다음 패스를 만들지 못했습니다: {names}",
- "EXR image (*.exr)": "EXR 이미지 (*.exr)"
+ "EXR image (*.exr)": "EXR 이미지 (*.exr)",
+ "Save the passes too": "패스도 저장",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "‘이미지 저장…’는 이미지와 함께 그 옆에 같은 이름으로 목록의 모든 패스를 저장합니다",
+ "These files already exist. Replace them?": "이 파일들이 이미 있습니다. 바꿀까요?",
+ "{n} files saved": "파일 {n}개 저장됨"
 }

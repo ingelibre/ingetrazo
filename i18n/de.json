@@ -4749,5 +4749,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Was angezeigt wird: das Bild oder einer seiner Pässe. „Bild speichern…“ speichert das angezeigte",
  "Making the passes…": "Die Pässe werden erstellt…",
  "Blender could not make these passes: {names}.": "Blender konnte diese Pässe nicht erstellen: {names}.",
- "EXR image (*.exr)": "EXR-Bild (*.exr)"
+ "EXR image (*.exr)": "EXR-Bild (*.exr)",
+ "Save the passes too": "Auch die Pässe speichern",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "„Bild speichern…“ speichert das Bild und daneben unter demselben Namen alle Pässe der Liste",
+ "These files already exist. Replace them?": "Diese Dateien gibt es schon. Ersetzen?",
+ "{n} files saved": "{n} Dateien gespeichert"
 }

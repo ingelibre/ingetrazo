@@ -4748,5 +4748,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Шта се приказује: слика или један од њених пролаза. „Сачувај слику…“ чува приказано",
  "Making the passes…": "Прављење пролаза…",
  "Blender could not make these passes: {names}.": "Blender није успео да направи ове пролазе: {names}.",
- "EXR image (*.exr)": "EXR слика (*.exr)"
+ "EXR image (*.exr)": "EXR слика (*.exr)",
+ "Save the passes too": "Сачувај и пролазе",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "„Сачувај слику…“ чува слику и поред ње под истим именом све пролазе са списка",
+ "These files already exist. Replace them?": "Ове датотеке већ постоје. Заменити их?",
+ "{n} files saved": "Сачувано датотека: {n}"
 }

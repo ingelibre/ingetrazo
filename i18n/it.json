@@ -4749,5 +4749,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Che cosa mostrare: l'immagine o uno dei suoi passaggi. «Salva immagine…» salva quello mostrato",
  "Making the passes…": "Creazione dei passaggi…",
  "Blender could not make these passes: {names}.": "Blender non è riuscito a creare questi passaggi: {names}.",
- "EXR image (*.exr)": "Immagine EXR (*.exr)"
+ "EXR image (*.exr)": "Immagine EXR (*.exr)",
+ "Save the passes too": "Salva anche i passaggi",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Salva immagine…» salva l'immagine e, accanto e con lo stesso nome, tutti i passaggi dell'elenco",
+ "These files already exist. Replace them?": "Questi file esistono già. Sostituirli?",
+ "{n} files saved": "{n} file salvati"
 }

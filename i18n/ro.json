@@ -4748,5 +4748,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Ce se afișează: imaginea sau una dintre trecerile ei. „Salvează imaginea…” o salvează pe cea afișată",
  "Making the passes…": "Se creează trecerile…",
  "Blender could not make these passes: {names}.": "Blender nu a putut crea aceste treceri: {names}.",
- "EXR image (*.exr)": "Imagine EXR (*.exr)"
+ "EXR image (*.exr)": "Imagine EXR (*.exr)",
+ "Save the passes too": "Salvează și trecerile",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "„Salvează imaginea…” salvează imaginea și, lângă ea și cu același nume, toate trecerile din listă",
+ "These files already exist. Replace them?": "Aceste fișiere există deja. Le înlocuiți?",
+ "{n} files saved": "{n} fișiere salvate"
 }

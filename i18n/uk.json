@@ -4757,5 +4757,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Що показати: зображення або один з його проходів. «Зберегти зображення…» зберігає показане",
  "Making the passes…": "Створення проходів…",
  "Blender could not make these passes: {names}.": "Blender не зміг створити ці проходи: {names}.",
- "EXR image (*.exr)": "Зображення EXR (*.exr)"
+ "EXR image (*.exr)": "Зображення EXR (*.exr)",
+ "Save the passes too": "Зберігати й проходи",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "«Зберегти зображення…» зберігає зображення, а поруч під тією самою назвою — усі проходи зі списку",
+ "These files already exist. Replace them?": "Ці файли вже існують. Замінити їх?",
+ "{n} files saved": "Збережено файлів: {n}"
 }

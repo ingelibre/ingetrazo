@@ -4752,5 +4752,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "สิ่งที่แสดง: ภาพหรือพาสใดพาสหนึ่ง “บันทึกรูปภาพ…” จะบันทึกสิ่งที่แสดงอยู่",
  "Making the passes…": "กำลังสร้างพาส…",
  "Blender could not make these passes: {names}.": "Blender สร้างพาสเหล่านี้ไม่ได้: {names}",
- "EXR image (*.exr)": "ภาพ EXR (*.exr)"
+ "EXR image (*.exr)": "ภาพ EXR (*.exr)",
+ "Save the passes too": "บันทึกพาสด้วย",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "“บันทึกรูปภาพ…” จะบันทึกภาพ และบันทึกพาสทั้งหมดในรายการไว้ข้างกันด้วยชื่อเดียวกัน",
+ "These files already exist. Replace them?": "ไฟล์เหล่านี้มีอยู่แล้ว ต้องการแทนที่หรือไม่",
+ "{n} files saved": "บันทึกแล้ว {n} ไฟล์"
 }

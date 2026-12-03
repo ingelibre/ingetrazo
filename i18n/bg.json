@@ -4752,5 +4752,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Какво да се покаже: изображението или един от пасовете му. „Запазване на изображението…“ записва показаното",
  "Making the passes…": "Създаване на пасовете…",
  "Blender could not make these passes: {names}.": "Blender не успя да създаде тези пасове: {names}.",
- "EXR image (*.exr)": "EXR изображение (*.exr)"
+ "EXR image (*.exr)": "EXR изображение (*.exr)",
+ "Save the passes too": "Запазване и на пасовете",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "„Запазване на изображението…“ записва изображението и до него със същото име всички пасове от списъка",
+ "These files already exist. Replace them?": "Тези файлове вече съществуват. Да се заменят ли?",
+ "{n} files saved": "Записани файлове: {n}"
 }

@@ -4748,5 +4748,9 @@
  "What to look at: the image or one of its passes. «Save image…» saves the one shown": "Τι να εμφανιστεί: η εικόνα ή ένα από τα περάσματά της. Το «Αποθήκευση εικόνας…» αποθηκεύει αυτό που φαίνεται",
  "Making the passes…": "Δημιουργία περασμάτων…",
  "Blender could not make these passes: {names}.": "Το Blender δεν μπόρεσε να δημιουργήσει αυτά τα περάσματα: {names}.",
- "EXR image (*.exr)": "Εικόνα EXR (*.exr)"
+ "EXR image (*.exr)": "Εικόνα EXR (*.exr)",
+ "Save the passes too": "Αποθήκευση και των περασμάτων",
+ "«Save image…» saves the image and, next to it and with its name, every pass in the list": "Το «Αποθήκευση εικόνας…» αποθηκεύει την εικόνα και, δίπλα της με το ίδιο όνομα, όλα τα περάσματα της λίστας",
+ "These files already exist. Replace them?": "Αυτά τα αρχεία υπάρχουν ήδη. Να αντικατασταθούν;",
+ "{n} files saved": "Αποθηκεύτηκαν {n} αρχεία"
 }

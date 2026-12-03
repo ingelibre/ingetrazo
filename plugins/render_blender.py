@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import (QObject, QPointF, QProcess, QProcessEnvironment,
-                            QTimer, Signal,
+                            QRect, QTimer, Signal,
                             QSettings, Qt)
 from PySide6.QtGui import (QColor, QFont, QPainter, QPen,
                            QPixmap, QVector3D)
@@ -276,7 +276,8 @@ def _kelvin_name(k: int) -> str:
 # ---- A larger look at the image -------------------------------------------------
 
 class _ZoomView(QGraphicsView):
-    """The finished image: the wheel zooms around the cursor, a drag pans."""
+    """The finished image: the wheel zooms around the cursor, a drag pans.
+    Until then it stays fitted as the window changes size."""
 
     def __init__(self, pixmap: QPixmap, parent=None) -> None:
         super().__init__(parent)
@@ -288,18 +289,56 @@ class _ZoomView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setRenderHint(QPainter.SmoothPixmapTransform)
         self.setBackgroundBrush(Qt.darkGray)
+        self.setFrameShape(QFrame.NoFrame)
+        self._fitted = True
 
     def fit(self) -> None:
+        self._fitted = True
         self.fitInView(self._item, Qt.KeepAspectRatio)
 
     def actual_size(self) -> None:
+        self._fitted = False
         self.resetTransform()
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        if self._fitted:
+            self.fit()
 
     def wheelEvent(self, ev) -> None:
         step = 1.25 if ev.angleDelta().y() > 0 else 0.8
         scale = self.transform().m11() * step
         if 0.02 < scale < 16.0:
+            self._fitted = False
             self.scale(step, step)
+
+
+#: How much of the screen the image window takes at first, and what its
+#: frame needs (the title bar above, a hair at the sides).
+_SHARE = (0.72, 0.80)
+_FRAME_TOP, _FRAME_SIDE = 36, 8
+
+
+def viewer_rect(image, screen: QRect, around: QRect, least: int,
+                extra) -> QRect:
+    """Where the image window opens: the shape of ``image`` (w, h) plus the
+    ``extra`` its bars take, never enlarged, within a share of ``screen``'s
+    free area, at least ``least`` wide and centred over ``around``. All of
+    it on the screen, title bar and buttons included."""
+    room_w = min(screen.width() * _SHARE[0], screen.width() - 2 * _FRAME_SIDE)
+    room_h = min(screen.height() * _SHARE[1],
+                 screen.height() - _FRAME_TOP - _FRAME_SIDE)
+    w, h = max(image[0], 1), max(image[1], 1)
+    k = min((room_w - extra[0]) / w, (room_h - extra[1]) / h, 1.0)
+    width = max(round(w * k) + extra[0], least)
+    height = max(round(h * k) + extra[1], round(min(360, room_h)))
+    x = around.center().x() - width // 2
+    y = around.center().y() - height // 2
+    x = max(screen.left() + _FRAME_SIDE,
+            min(x, screen.right() - _FRAME_SIDE - width + 1))
+    y = max(screen.top() + _FRAME_TOP,
+            min(y, screen.bottom() - _FRAME_SIDE - height + 1))
+    return QRect(x, y, width, height)
 
 
 class ImageViewer(QDialog):
@@ -310,11 +349,12 @@ class ImageViewer(QDialog):
     def __init__(self, path: Path, save, parent=None, folder=None,
                  sync=None, passes=()) -> None:
         super().__init__(parent)
-        self.resize(1200, 800)
+        self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         lay = QVBoxLayout(self)
         self.view = _ZoomView(QPixmap(), self)
-        lay.addWidget(self.view, 1)
-        row = QHBoxLayout()
+        # Above, how to look at it; below, what to do with it: one row with
+        # everything needed a window wider than many screens can spare.
+        top = QHBoxLayout()
         self.pass_box = QComboBox()
         self.pass_box.setToolTip(tr("What to look at: the image or one of "
                                     "its passes. «Save image…» saves the one "
@@ -324,16 +364,18 @@ class ImageViewer(QDialog):
         self.pass_box.setVisible(bool(passes))
         self.pass_box.currentIndexChanged.connect(
             lambda i: self._show(Path(self.pass_box.itemData(i))))
-        row.addWidget(self.pass_box)
-        buttons = [(tr("Fit to window"), self.view.fit),
-                   (tr("100 %"), self.view.actual_size),
-                   (tr("Save image…"), save)]
-        if folder is not None:
-            buttons.append((tr("Open folder"), folder))
-        for label, slot in buttons:
-            b = QPushButton(label)
-            b.clicked.connect(slot)
-            row.addWidget(b)
+        top.addWidget(self.pass_box)
+        for label, slot in ((tr("Fit to window"), self.view.fit),
+                            (tr("100 %"), self.view.actual_size)):
+            top.addWidget(self._button(label, slot))
+        self.info = QLabel()
+        # The status gives way on a narrow window, never the buttons.
+        self.info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.info.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        top.addWidget(self.info, 1)
+        lay.addLayout(top)
+        lay.addWidget(self.view, 1)
+        row = QHBoxLayout()
         self.sync_box = QCheckBox(tr("Sync with the view"))
         self.sync_box.setToolTip(tr(
             "Stop moving in the model and a quick draft of what you see is "
@@ -343,17 +385,59 @@ class ImageViewer(QDialog):
         else:
             self.sync_box.setVisible(False)
         row.addWidget(self.sync_box)
-        self.info = QLabel()
-        # The status gives way on a narrow window, never the buttons.
-        self.info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.info.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        row.addWidget(self.info, 1)
-        close = QPushButton(tr("Close"))
-        close.clicked.connect(self.close)
-        row.addWidget(close)
+        row.addStretch(1)
+        self.with_passes = QCheckBox(tr("Save the passes too"))
+        self.with_passes.setToolTip(tr(
+            "«Save image…» saves the image and, next to it and with its "
+            "name, every pass in the list"))
+        self.with_passes.setChecked(str(QSettings().value(
+            _SETTINGS + "save_passes", "0")) == "1")
+        self.with_passes.toggled.connect(lambda on: QSettings().setValue(
+            _SETTINGS + "save_passes", "1" if on else "0"))
+        self.with_passes.setVisible(bool(passes))
+        row.addWidget(self.with_passes)
+        self.save_btn = self._button(tr("Save image…"), save)
+        self.save_btn.setDefault(True)
+        row.addWidget(self.save_btn)
+        if folder is not None:
+            row.addWidget(self._button(tr("Open folder"), folder))
+        row.addWidget(self._button(tr("Close"), self.close))
         lay.addLayout(row)
         self._shown_size = None
         self.set_image(path)
+        self._placed = QRect()
+        self._place()
+
+    @staticmethod
+    def _button(label: str, slot) -> QPushButton:
+        b = QPushButton(label)
+        b.setAutoDefault(False)
+        b.clicked.connect(slot)
+        return b
+
+    def _place(self) -> None:
+        """As big as the image asks for on this screen, over the middle of
+        the main window."""
+        parent = self.parentWidget()
+        screen = (parent or self).screen()
+        pix = self.view._item.pixmap()
+        need = self.layout().minimumSize()
+        bars = need.height() - self.view.minimumSizeHint().height()
+        sides = need.width() - max(
+            self.layout().itemAt(i).minimumSize().width() for i in range(3))
+        around = (parent.frameGeometry() if parent is not None
+                  else screen.availableGeometry())
+        self._placed = viewer_rect(
+            (pix.width(), pix.height()), screen.availableGeometry(), around,
+            need.width(), (sides, bars))
+        self.setGeometry(self._placed)
+
+    def place_like(self, old: "ImageViewer") -> None:
+        """Where the last image was, if the user had moved or resized it."""
+        if old.isMaximized():
+            self.setWindowState(Qt.WindowMaximized)
+        elif old.geometry() != old._placed:
+            self.setGeometry(old.geometry())
 
     def shown(self) -> Path:
         """The picture on screen."""
@@ -369,6 +453,7 @@ class ImageViewer(QDialog):
             self.pass_box.setCurrentIndex(0)
             self.pass_box.blockSignals(False)
             self.pass_box.setVisible(False)
+            self.with_passes.setVisible(False)
         self._show(path, note)
 
     def _show(self, path: Path, note: str = "") -> None:
@@ -1355,12 +1440,13 @@ class RenderPanel(QWidget):
         if self._image is None:
             return
         old = self._viewer
-        if old is not None:
-            old.destroyed.disconnect(self._forget_viewer)
-            old.close()
         self._viewer = ImageViewer(self._image, self._save_image,
                                    self.window(), folder=self._open_folder,
                                    sync=self.set_sync, passes=self._made)
+        if old is not None:
+            self._viewer.place_like(old)
+            old.destroyed.disconnect(self._forget_viewer)
+            old.close()
         self._viewer.sync_box.blockSignals(True)
         self._viewer.sync_box.setChecked(self._sync.active)
         self._viewer.sync_box.blockSignals(False)
@@ -1427,7 +1513,9 @@ class RenderPanel(QWidget):
             return
         source, kind = self._image, tr("PNG image (*.png)")
         name = "render.png"
-        if self._viewer is not None and self._made:
+        together = (self._viewer is not None and bool(self._made)
+                    and self._viewer.with_passes.isChecked())
+        if self._viewer is not None and self._made and not together:
             source = self._viewer.shown()
             name = source.name
             if source == rb.pass_path(source.parent, "cryptomatte"):
@@ -1438,11 +1526,41 @@ class RenderPanel(QWidget):
         doc = getattr(self.app.window, "_current_path", None)
         start = (str(Path(doc).with_name(f"{Path(doc).stem}-{name}"))
                  if doc else name)
+        # Over the image window, which would hide a dialog of the panel's.
         path, _ = QFileDialog.getSaveFileName(
-            self, tr("Save image…"), start, kind)
+            self._viewer or self, tr("Save image…"), start, kind)
         if path:
-            import shutil
-            shutil.copyfile(source, path)
+            self._copy_out(source, Path(path), together)
+
+    def _copy_out(self, source: Path, path: Path, together: bool) -> None:
+        """Save ``source`` as ``path`` and, ``together``, the passes beside
+        it: ``house.png``, ``house-depth.png``…, ``house-passes.exr``."""
+        import shutil
+        files = [(source, path)]
+        if together:
+            preview = rb.pass_path(source.parent, "cryptomatte")
+            own = [p for _name, p in self._made if p != preview]
+            exr = rb.passes_exr(source.parent)
+            files += [(p, path.with_name(
+                path.stem + p.name[len("render"):]))
+                for p in own + [exr] if p.is_file()]
+            # The dialog asked about the image only.
+            there = [to.name for _p, to in files[1:] if to.exists()]
+            if there and QMessageBox.question(
+                    self._viewer, tr("Save image…"),
+                    tr("These files already exist. Replace them?")
+                    + "\n\n" + "\n".join(there)) != QMessageBox.Yes:
+                return
+        try:
+            for p, to in files:
+                shutil.copyfile(p, to)
+        except OSError as exc:
+            QMessageBox.critical(self._viewer or self, tr("Save image…"),
+                                 str(exc))
+            return
+        if together:
+            # Alone: before the hint it would be cut off.
+            self._viewer.info.setText(tr("{n} files saved", n=len(files)))
 
     def _open_folder(self) -> None:
         if self._work is not None:
