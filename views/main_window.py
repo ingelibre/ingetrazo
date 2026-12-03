@@ -6818,6 +6818,8 @@ class MainWindow(QMainWindow):
         panel = getattr(self, "shadows_panel", None)
         if panel is not None:
             panel.refresh()
+        for fn in self.__dict__.get("_style_change_hooks", ()):
+            fn()
 
     @_repeatable("Delete Guides")
     def _on_delete_guides(self) -> None:

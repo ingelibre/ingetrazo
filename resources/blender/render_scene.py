@@ -266,6 +266,40 @@ def set_world(scene, sun_dir):
     say("sky", chosen)
 
 
+def set_panorama(scene, cfg):
+    """A 360° picture as the sky: it is seen behind the model and lights it."""
+    world = bpy.data.worlds.new("IngeTrazo panorama")
+    scene.world = world
+    if hasattr(world, "use_nodes"):
+        world.use_nodes = True
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    bg = nodes.get("Background") or nodes.new("ShaderNodeBackground")
+    coord = nodes.new("ShaderNodeTexCoord")
+    turn = nodes.new("ShaderNodeMapping")
+    turn.name = "IngeTrazo turn"
+    turn.vector_type = "POINT"
+    picture = nodes.new("ShaderNodeTexEnvironment")
+    picture.image = bpy.data.images.load(cfg["path"])
+    links.new(coord.outputs["Generated"], turn.inputs["Vector"])
+    links.new(turn.outputs["Vector"], picture.inputs["Vector"])
+    links.new(picture.outputs["Color"], bg.inputs["Color"])
+    turn_panorama(scene, cfg)
+    say("sky", "panorama")
+
+
+def turn_panorama(scene, cfg):
+    """Blender looks for the middle of the picture at +X, the viewport at +Y
+    plus the rotation (core/panorama_backdrop.py)."""
+    nodes = scene.world.node_tree.nodes
+    turn = nodes.get("IngeTrazo turn")
+    if turn is None:
+        return
+    turn.inputs["Rotation"].default_value = (
+        0.0, 0.0, -math.radians(90.0 + float(cfg["rotation"])))
+    nodes["Background"].inputs["Strength"].default_value = float(
+        cfg["strength"])
+
+
 def set_plain_world(scene, color, strength, name):
     """A sky of one colour: the dark blue of a night, the grey of an
     overcast day (the whole sky lights the scene evenly)."""
@@ -316,10 +350,12 @@ def add_lights(scene, lights):
         say("lights", len(lights))
 
 
-def add_ground(scene, z, size, color):
+def add_ground(scene, z, size, color, shadows_only=False):
     bpy.ops.mesh.primitive_plane_add(size=size, location=(0.0, 0.0, z))
     ground = bpy.context.active_object
     ground.name = "IngeTrazo ground"
+    if shadows_only and hasattr(ground, "is_shadow_catcher"):
+        ground.is_shadow_catcher = True
     mat = bpy.data.materials.new("IngeTrazo ground")
     if hasattr(mat, "use_nodes"):
         mat.use_nodes = True
@@ -388,10 +424,15 @@ def main():
     set_camera(scene, job["camera"], w, h)
     face_figures(figures, job["camera"])
     ambience = job.get("ambience", "day")
-    sun_dir = job.get("sun") if ambience == "day" else None
+    sun_dir = job.get("sun") if ambience in ("day", "panorama") else None
+    panorama = job.get("panorama")
     if ambience == "night":
         set_plain_world(scene, (0.010, 0.016, 0.035), 1.0, "night")
         add_moon(scene)
+    elif ambience == "panorama" and panorama:
+        if sun_dir is not None:
+            add_sun(scene, sun_dir, float(job.get("sun_strength", 4.0)))
+        set_panorama(scene, panorama)
     elif ambience == "overcast":
         set_plain_world(scene, (0.62, 0.66, 0.70), 1.0, "overcast")
     else:
@@ -401,7 +442,8 @@ def main():
     add_lights(scene, job.get("lights") or [])
     ground = job.get("ground")
     if ground:
-        add_ground(scene, ground["z"], ground["size"], ground["color"])
+        add_ground(scene, ground["z"], ground["size"], ground["color"],
+                   bool(ground.get("shadows_only")))
     set_engine(scene, job.get("engine", "eevee"), int(job.get("samples", 64)))
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
@@ -462,6 +504,8 @@ def serve(scene, figures):
         w, h = int(req["width"]), int(req["height"])
         set_camera(scene, req["camera"], w, h)
         face_figures(figures, req["camera"])
+        if req.get("panorama"):
+            turn_panorama(scene, req["panorama"])
         set_samples(scene, int(req.get("samples", 16)))
         r.resolution_x, r.resolution_y = w, h
         r.filepath = req["output"]

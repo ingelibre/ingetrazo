@@ -37,9 +37,9 @@ def _panorama_crop(style):
     h, w = pixels.shape[:2]
     shift = round(getattr(style, "panorama_rotation", 0.0) / 360.0 * w)
     import numpy as np
-    rolled = np.roll(pixels, -shift, axis=1)   # see direction_uv
-    part = np.ascontiguousarray(rolled[h // 4:h * 3 // 4,
-                                       w * 3 // 8:w * 5 // 8])
+    # Only the columns shown, around the seam if need be (see direction_uv).
+    columns = (np.arange(w * 3 // 8, w * 5 // 8) + shift) % w
+    part = np.ascontiguousarray(pixels[h // 4:h * 3 // 4][:, columns])
     ph, pw = part.shape[:2]
     return QImage(part.data, pw, ph, pw * 3, QImage.Format_RGB888).copy()
 
