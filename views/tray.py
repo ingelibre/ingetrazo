@@ -744,6 +744,20 @@ class _SwatchButton(QToolButton):
         p.end()
 
 
+def _adjusted_pixmap(pm: QPixmap) -> QPixmap:
+    """A swatch with a dot in its top corner: its material was adjusted
+    in «Material for the render…» (#194)."""
+    out = QPixmap(pm)
+    size = max(4, out.width() // 4)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    p.setPen(QPen(QColor(255, 255, 255), 1.2))
+    p.setBrush(QColor(37, 110, 214))
+    p.drawEllipse(out.width() - size - 1, 1, size, size)
+    p.end()
+    return out
+
+
 def _swatch_button(pm: QPixmap, tip: str) -> QToolButton:
     b = _SwatchButton()
     b.setIcon(QIcon(pm))
@@ -3313,14 +3327,14 @@ class MaterialsPanel(QWidget):
         as a library swatch does. When the model already has a DIFFERENT
         material of that name, this one paints as «name (2)», so it never
         repaints the faces of the other."""
+        from copy import deepcopy
         from dataclasses import replace
         from core.materials import free_name
         from tools.paint import push_recent
         scene = self._window.viewport.scene
         existing = scene.materials.get(mat.name)
         if existing is not None:
-            if (existing.color == mat.color and existing.texture == mat.texture
-                    and existing.opacity == mat.opacity):
+            if existing.same_recipe(mat):
                 mat = existing
             else:
                 mat = replace(mat, name=free_name(mat.name, scene.materials))
@@ -3330,6 +3344,10 @@ class MaterialsPanel(QWidget):
             entry.pop("color", None)
         if mat.finish:
             entry["finish"] = mat.finish     # kept until it is painted
+        if mat.render:
+            entry["render"] = dict(mat.render)
+        if mat.maps:
+            entry["maps"] = deepcopy(mat.maps)
         PaintTool.recent = push_recent(PaintTool.recent, entry)
         save_recent_materials(PaintTool.recent)
         self._refresh_recent()
@@ -3402,8 +3420,9 @@ class MaterialsPanel(QWidget):
             area = area.parent()
         bar = area.verticalScrollBar() if area is not None else None
         keep = bar.value() if bar is not None else None
-        # Keyed by the paint AND the material's name: two materials of the
-        # same colour, or with the same picture, are two swatches.
+        # One swatch per material: the key holds its name (the registry
+        # identity) beside its look, so two materials of the same colour
+        # or picture can each be picked and edited (#194).
         colors: dict = {}      # ((rgb, opacity), name) → rgb
         textures: dict = {}    # (path, name) → texture
         opacities: dict = {}   # (path, name) → translucency (glass)
@@ -3469,7 +3488,7 @@ class MaterialsPanel(QWidget):
             mat = attrs.get("mat") or None
             tex = attrs.get("texture")
             if tex and tex.get("path"):
-                key = (tex["path"], mat)
+                key = (tex["path"], mat or None)
                 textures.setdefault(key, tex)
                 if attrs.get("opacity") is not None:
                     opacities.setdefault(key, attrs.get("opacity"))
@@ -3477,21 +3496,23 @@ class MaterialsPanel(QWidget):
                 col = attrs.get("color")
                 if col is not None:
                     opacity = _normal_opacity(attrs.get("opacity"))
-                    colors[((tuple(col), opacity), mat)] = col
-        # Paint with no name shares the swatch of a material that paints
-        # just that.
+                    colors[((tuple(col), opacity), mat or None)] = col
+        # A paint with no name goes with a material that looks the same.
         for found in (colors, textures):
-            named = {paint for paint, name in found if name}
-            for key in [k for k in found if not k[1] and k[0] in named]:
+            named = {look for look, name in found if name}
+            for key in [k for k in found if k[1] is None and k[0] in named]:
                 del found[key]
         # The same swatches as on screen (a Delete, a Paste that brought no
         # new paint): they stay — laying out a hundred buttons again took
         # ~0.2 s on the plant of #158.
-        sig = (tuple((k, tuple(c), name)
-                     for (k, name), c in colors.items()),
+        registry = vp.scene.materials
+        adjusted = {n for n, m in registry.items() if m.render or m.maps}
+        sig = (tuple((look, tuple(c), name)
+                     for (look, name), c in colors.items()),
                tuple((p, repr(sorted(t.items())), name,
                       opacities.get((p, name)), _file_stamp(p))
-                     for (p, name), t in textures.items()))
+                     for (p, name), t in textures.items()),
+               tuple(sorted(adjusted)))
         if (sig == getattr(self, "_swatch_sig", None)
                 and self._in_model_grid.count() == self._swatch_count):
             return
@@ -3503,14 +3524,15 @@ class MaterialsPanel(QWidget):
                 w.setParent(None)
                 w.deleteLater()
         i = 0
-        for (key, name), col in colors.items():
+        for ((_rgb, opacity), name), col in colors.items():
             # A named material shows its NAME (the registry identity the
             # .skp import now preserves); an anonymous paint stays "Color".
-            _rgb, opacity = key
             label = name or tr("Color")
-            b = _swatch_button(
-                _color_pixmap(tuple(col), opacity=opacity), label)
-            b.paint_key = ("c", key, name)
+            pm = _color_pixmap(tuple(col), opacity=opacity)
+            if name in adjusted:
+                pm = _adjusted_pixmap(pm)
+            b = _swatch_button(pm, label)
+            b.paint_key = ("c", (_rgb, opacity), name)
             b.clicked.connect(lambda _=False, c=tuple(col), n=name,
                               o=opacity:
                               self._apply_color(c, name=n, opacity=o))
@@ -3525,20 +3547,23 @@ class MaterialsPanel(QWidget):
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
         for (path, t_name), tex in textures.items():
-            opacity = opacities.get((path, t_name))
-            pm = _texture_pixmap(path, opacity=opacity)
+            t_opacity = opacities.get((path, t_name))
+            pm = _texture_pixmap(path, opacity=t_opacity)
             if pm is None:
                 continue
+            if t_name in adjusted:
+                pm = _adjusted_pixmap(pm)
             b = _swatch_button(pm, t_name or Path(path).stem)
             b.paint_key = ("t", path, t_name)
             b.clicked.connect(
                 lambda _=False, t=dict(tex), n=t_name,
-                o=opacity: self._apply_texture(
+                o=t_opacity: self._apply_texture(
                     t["path"], t.get("sw", 1.0), name=n, opacity=o))
             if t_name:
                 b.setContextMenuPolicy(Qt.CustomContextMenu)
                 b.customContextMenuRequested.connect(
-                    lambda _pos, n=t_name, w=b: self._swatch_menu(w, n))
+                    lambda _pos, n=t_name, w=b: self._swatch_menu(
+                        w, n, color=self._plain_color(n)))
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
         self._swatch_sig = sig
@@ -3638,9 +3663,11 @@ class MaterialsPanel(QWidget):
         from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QMenu
         from core import finish as fin
+        from views.popup_room import keep_inside
         scene = self._window.viewport.scene
         mat = scene.materials.get(name)
         menu = QMenu(button)
+        keep_inside(menu, self)
         if mat is not None:
             from PySide6.QtCore import QTimer
             menu.addAction(tr("Rename…"),
@@ -3666,22 +3693,104 @@ class MaterialsPanel(QWidget):
             menu.addAction(tr("Add to My materials"),
                            lambda: self._add_to_my_materials(name))
             sub = menu.addMenu(tr("Finish for the render"))
+            keep_inside(sub, self, menu)
             pic = (mat.texture or {}).get("path")
             guessed = fin.guess(name, pic and Path(pic).name, mat.opacity)
-            auto = sub.addAction(tr("Automatic: {finish}",
-                                    finish=tr(fin.LABELS[guessed])))
+
+            def shown(text, chosen):
+                # The finish this material wears, adjusted (#194).
+                return (tr("{finish} (custom)", finish=text)
+                        if chosen and (mat.render or mat.maps) else text)
+            auto = sub.addAction(shown(
+                tr("Automatic: {finish}", finish=tr(fin.LABELS[guessed])),
+                mat.finish not in fin.FINISHES))
             auto.setCheckable(True)
             auto.setChecked(mat.finish not in fin.FINISHES)
             auto.triggered.connect(lambda: self._set_finish(name, None))
             sub.addSeparator()
-            for key in fin.FINISHES:
-                act = sub.addAction(tr(fin.LABELS[key]))
-                act.setCheckable(True)
-                act.setChecked(mat.finish == key)
-                act.triggered.connect(
-                    lambda _c=False, k=key: self._set_finish(name, k))
+            sub.setToolTipsVisible(True)
+            for i, (_title, group) in enumerate(fin.GROUPS):
+                if i:
+                    sub.addSeparator()
+                for key in group:
+                    act = sub.addAction(shown(tr(fin.LABELS[key]),
+                                              mat.finish == key))
+                    act.setToolTip(tr(fin.HINTS[key]))
+                    act.setCheckable(True)
+                    act.setChecked(mat.finish == key)
+                    act.triggered.connect(
+                        lambda _c=False, k=key: self._set_finish(name, k))
+            # Beyond the six finishes: reflection, metallic, transparency,
+            # relief and its own light, slider by slider (#194).
+            menu.addAction(tr("Material for the render…"),
+                           lambda: QTimer.singleShot(
+                               0, lambda: self._edit_render(name)))
         if not menu.isEmpty():
             menu.exec(QCursor.pos())
+
+    def _edit_render(self, name: str) -> bool:
+        """Right-click ▸ «Material for the render…» (#194): the finish and
+        its adjustments in a dialog, one undoable step. False when nothing
+        changed (cancelled, or accepted as it was)."""
+        from core import finish as fin
+        from core.history import (SetMaterialMapsCommand,
+                                  SetMaterialRenderCommand)
+        from views.material_render_dialog import MaterialRenderDialog
+        mat = self._window.viewport.scene.materials.get(name)
+        if mat is None:
+            return False
+        pic = (mat.texture or {}).get("path")
+        guessed = fin.guess(name, pic and Path(pic).name, mat.opacity)
+        dlg = MaterialRenderDialog(name, mat.finish, mat.render, guessed,
+                                   self, color=mat.color, texture=mat.texture,
+                                   opacity=mat.opacity, maps=mat.maps)
+        if not self._run_render_dialog(dlg):
+            return False
+        finish, render, maps = dlg.finish(), dlg.render(), dlg.maps()
+        if (finish == mat.finish and render == (mat.render or None)
+                and maps == (mat.maps or None)):
+            return False
+        picture, plain = dlg.picture(), dlg.plain()
+        history = self._window.viewport.history
+        if plain is not None or (picture is not None and not mat.texture):
+            # A plain colour that got its first map, or lost the last.
+            from dataclasses import replace
+            new = replace(mat, color=plain, finish=finish, render=render,
+                          maps=maps, texture=None if plain is not None
+                          else {"path": picture, "sw": 1.0, "sh": 1.0})
+            if not self._restamp(name, new):
+                return False
+            self._follow_edited(name)
+        elif picture is not None:        # cut out, or whole again
+            history.execute(SetMaterialMapsCommand(name, picture, finish,
+                                                   render, maps))
+            self._follow_edited(name)
+        else:
+            history.execute(SetMaterialRenderCommand(name, finish, render,
+                                                     maps))
+        self.refresh_in_model()
+        self._window.statusBar().showMessage(
+            tr("Material for the render of '{name}' updated", name=name),
+            3000)
+        return True
+
+    def _follow_edited(self, name: str) -> None:
+        """The model's material *name* wears another picture now: paint with
+        it when it is the active one, and draw the model again."""
+        mat = PaintTool.current_material
+        if mat is not None and mat.name == name:
+            new = self._window.viewport.scene.materials[name]
+            PaintTool.current_material = new
+            PaintTool.current_texture = dict(new.texture or {}) or None
+            if new.color is not None:
+                PaintTool.current_color = tuple(new.color)
+            self._refresh_preview()
+        self._window.viewport.notify_scene_changed()
+        self._window.viewport.update()
+
+    def _run_render_dialog(self, dlg) -> bool:
+        """Show the dialog modally (tests replace this)."""
+        return bool(dlg.exec())
 
     def _set_finish(self, name: str, finish) -> None:
         from core.finish import LABELS
@@ -3693,6 +3802,33 @@ class MaterialsPanel(QWidget):
             tr("Finish of '{name}' for the render: {finish}", name=name,
                finish=label), 3000)
 
+    def _plain_color(self, name: str):
+        """The colour of a material that wears a picture only to lay its
+        maps (core.material_maps); ``None`` for a real picture."""
+        from core.material_maps import path_of, plain_color
+        mat = self._window.viewport.scene.materials.get(name)
+        if mat is None or not mat.texture or not mat.maps:
+            return None
+        if path_of(mat.maps, "opacity"):       # cut out: as it was before
+            return plain_color(mat.maps["opacity"]["texture"].get("base"))
+        return plain_color(mat.texture.get("path"))
+
+    def _recolour_mapped(self, name: str, rgb) -> None:
+        """Another colour for a plain one with maps."""
+        from core.history import SetMaterialMapsCommand
+        from core.material_maps import recoloured
+        mat = self._window.viewport.scene.materials[name]
+        picture, maps = recoloured(mat.maps, rgb)
+        if picture is None:
+            return
+        self._window.viewport.history.execute(SetMaterialMapsCommand(
+            name, picture, mat.finish, mat.render, maps, tinted=False))
+        self._follow_edited(name)
+        new = self._recoloured_name(name, rgb)
+        if new != name:
+            self._renamed(name, new)
+        self.refresh_in_model()
+
     def _edit_named_color(self, name: str, current_rgb) -> None:
         """Slice (b) of the registry track: edit a named colour material
         and restamp every face wearing it, one undoable step."""
@@ -3700,6 +3836,13 @@ class MaterialsPanel(QWidget):
         from core.materials import Material
         scene = self._window.viewport.scene
         existing = scene.materials.get(name)
+        if existing is not None and existing.texture:
+            chosen = get_color(QColor.fromRgbF(*current_rgb[:3]), self,
+                               tr("Edit material: {name}", name=name))
+            if chosen.isValid():
+                self._recolour_mapped(name, (chosen.redF(), chosen.greenF(),
+                                             chosen.blueF()))
+            return
         base = (existing.color if existing and existing.color
                 else tuple(current_rgb))
         chosen = get_color(
@@ -3712,7 +3855,8 @@ class MaterialsPanel(QWidget):
         new_mat = Material(
             self._recoloured_name(name, rgb), color=rgb,
             opacity=_picked_opacity(chosen),
-            finish=existing.finish if existing else None)
+            finish=existing.finish if existing else None,
+            render=existing.render if existing else None)
         self._restamp(name, new_mat)
 
     # ---- Rename / recolour in the model ----------------------------------
@@ -3774,13 +3918,11 @@ class MaterialsPanel(QWidget):
 
     def _renamed(self, old_name: str, new_name: str) -> bool:
         """Rename the model's material *old_name* to *new_name*."""
-        from core.materials import Material
+        from dataclasses import replace
         old = self._window.viewport.scene.materials.get(old_name)
         if old is None:
             return False
-        return self._restamp(old_name, Material(
-            new_name, color=old.color, texture=old.texture,
-            opacity=old.opacity, finish=old.finish))
+        return self._restamp(old_name, replace(old, name=new_name))
 
     def _ask_rename(self, name: str) -> None:
         """Right-click ▸ Rename… on a swatch of «In model»."""
@@ -4124,7 +4266,7 @@ class MaterialsPanel(QWidget):
                            else _normal_opacity(opacity))
             new_mat = Material(self._recoloured_name(mat.name, rgb),
                                color=rgb, opacity=new_opacity,
-                               finish=old.finish)
+                               finish=old.finish, render=old.render)
             if self._restamp(mat.name, new_mat):
                 PaintTool.current_material = new_mat
                 PaintTool.current_color = rgb
@@ -4136,7 +4278,8 @@ class MaterialsPanel(QWidget):
             from core.materials import Material
             PaintTool.current_material = Material(
                 self._recoloured_name(mat.name, rgb), color=rgb,
-                opacity=PaintTool.current_opacity, finish=mat.finish)
+                opacity=PaintTool.current_opacity, finish=mat.finish,
+                render=mat.render)
         self._window.statusBar().showMessage(
             tr("Active colour changed — click faces to paint it"), 3000)
         return True
@@ -4243,6 +4386,14 @@ class MaterialsPanel(QWidget):
                 and mat.name not in self._window.viewport.scene.materials):
             # A material from an .igmat file not painted yet (#1427).
             mat.finish = entry["finish"]
+        if (mat is not None and entry.get("render") and not mat.render
+                and mat.name not in self._window.viewport.scene.materials):
+            from core.finish import clean
+            mat.render = clean(entry["render"])
+        if (mat is not None and entry.get("maps") and not mat.maps
+                and mat.name not in self._window.viewport.scene.materials):
+            from core.material_maps import clean as clean_maps
+            mat.maps = clean_maps(entry["maps"])
         self._window._activate_tool("paint")
         self._load_texture_fields()
         self._refresh_preview()
