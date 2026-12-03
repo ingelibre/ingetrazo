@@ -641,15 +641,19 @@ def quantities_csv(scene, objects: list | None = None) -> str:
     """The takeoff table (metrado) as CSV — the pre-IFC bridge to
     IngePresupuestos: model → budget quantities in one export. ``metrado``
     is the per-class budget measure (wall face m², column m³, pile m,
-    door und); area/volume stay as the raw shell numbers. ``objects``
+    door und); area/volume stay as the raw shell numbers. ``area_m2`` is
+    the gross shell area, openings included; ``net_area_m2``, last so the
+    columns before it keep their place, leaves the holes out — the area
+    the model report (:mod:`core.model_report`) reads (#1736). ``objects``
     (from :func:`collect_objects`) exports those alone — the rows the BIM
     panel shows; ``None``: every object of the model."""
-    lines = ["class,name,metrado,unit,area_m2,volume_m3"]
+    lines = ["class,name,metrado,unit,area_m2,volume_m3,net_area_m2"]
     for obj in collect_objects(scene) if objects is None else objects:
         metrado, unit = object_metrado(obj)
         met = "" if metrado is None else f"{metrado:.4f}"
         vol = "" if obj["volume"] is None else f"{obj['volume']:.4f}"
+        net = sum(face_net_area(f) for f in object_faces(obj))
         name = (obj["name"] or "").replace('"', "'")
         lines.append(f"{obj['class']},\"{name}\",{met},{unit},"
-                     f"{obj['area']:.4f},{vol}")
+                     f"{obj['area']:.4f},{vol},{net:.4f}")
     return "\n".join(lines) + "\n"
