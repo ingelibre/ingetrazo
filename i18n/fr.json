@@ -4741,7 +4741,7 @@
  "An approximate preview: the render shows the exact look.": "Aperçu approximatif : le rendu montre l'aspect exact.",
  "Load maps…": "Charger des cartes…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Choisissez les images fournies avec la texture : leur nom indique de quelle carte il s'agit. En choisir une charge le reste du lot.",
- "Maps need a material with a picture: they are laid as it is.": "Les cartes demandent un matériau avec une image : elles se posent comme elle.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Sur une couleur unie, elles se répètent tous les mètres ; « {edit} », dans Matériaux, permet de le changer.",
  "Normal map": "Carte de normales",
  "Roughness": "Rugosité",
  "Remove": "Retirer",

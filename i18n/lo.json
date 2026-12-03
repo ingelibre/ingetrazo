@@ -4744,7 +4744,7 @@
  "An approximate preview: the render shows the exact look.": "ຕົວຢ່າງໂດຍປະມານ: ຮູບລັກສະນະທີ່ແນ່ນອນເຫັນໄດ້ໃນການເຣັນເດີ.",
  "Load maps…": "ໂຫຼດແຜນທີ່ພື້ນຜິວ…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "ເລືອກຮູບທີ່ມາພ້ອມກັບພື້ນຜິວ: ຊື່ຂອງມັນບອກວ່າແຕ່ລະຮູບແມ່ນແຜນທີ່ໃດ. ເລືອກໜຶ່ງຮູບຈະໂຫຼດຮູບທີ່ເຫຼືອໃນຊຸດ.",
- "Maps need a material with a picture: they are laid as it is.": "ແຜນທີ່ຕ້ອງການວັດສະດຸທີ່ມີຮູບ: ມັນຖືກວາງຄືກັນກັບຮູບນັ້ນ.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "ໃນສີລ້ວນ ແຜນທີ່ຈະຊ້ຳທຸກໆໜຶ່ງແມັດ; ປ່ຽນໄດ້ທີ່ «{edit}» ໃນວັດສະດຸທັງໝົດ.",
  "Normal map": "ແຜນທີ່ນໍມອລ",
  "Roughness": "ຄວາມຫຍາບ",
  "Remove": "ເອົາອອກ",

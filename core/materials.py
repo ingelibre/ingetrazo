@@ -53,7 +53,7 @@ class Material:
     #: material changes — ``{"roughness": 0.23, "emission": 8.0, …}``
     #: (core.finish.CHANNELS) — or ``None`` = the finish as it is.
     render: Optional[dict] = None
-    #: A textured material's other pictures — relief, roughness, metallic
+    #: The material's other pictures — relief, roughness, metallic
     #: and the cut-out — as core.material_maps describes, or ``None``.
     maps: Optional[dict] = None
 

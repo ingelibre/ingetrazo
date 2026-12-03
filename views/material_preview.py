@@ -351,8 +351,11 @@ class MaterialPreview(QWidget):
         self._near.setInterval(self.CLOSE)
         self._near.timeout.connect(self.step_back)
 
-    def show_maps(self, maps, picture) -> None:
-        """Lay other ``maps``, over the picture at ``picture``."""
+    def show_maps(self, maps, picture, color=None) -> None:
+        """Lay other ``maps``, over the picture at ``picture`` or, with
+        none, the plain ``color``."""
+        if color is not None:
+            self._look["color"] = color
         self._look["maps"] = load_maps(maps)
         self._look["picture"] = load_picture(picture)
         self._image = self._quick = None

@@ -4743,7 +4743,7 @@
  "An approximate preview: the render shows the exact look.": "Previsualització aproximada: el render mostra l'aspecte exacte.",
  "Load maps…": "Carrega mapes…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Trieu les imatges que venien amb la textura: els noms diuen quin mapa és cadascuna. En triar-ne una es carrega la resta del joc.",
- "Maps need a material with a picture: they are laid as it is.": "Els mapes necessiten un material amb imatge: es col·loquen igual que ella.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Sobre un color llis es repeteixen cada metre; es canvia a «{edit}», a Materials.",
  "Normal map": "Mapa de normals",
  "Roughness": "Rugositat",
  "Remove": "Treu",

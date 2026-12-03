@@ -4740,7 +4740,7 @@
  "An approximate preview: the render shows the exact look.": "Προεπισκόπηση κατά προσέγγιση: η ακριβής όψη φαίνεται στο render.",
  "Load maps…": "Φόρτωση χαρτών…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Επιλέξτε τις εικόνες που συνοδεύουν την υφή: τα ονόματά τους δείχνουν ποιος χάρτης είναι η καθεμία. Επιλέγοντας μία φορτώνονται και οι υπόλοιπες του σετ.",
- "Maps need a material with a picture: they are laid as it is.": "Οι χάρτες χρειάζονται υλικό με εικόνα: τοποθετούνται όπως εκείνη.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Σε ένα απλό χρώμα επαναλαμβάνονται κάθε μέτρο· αυτό αλλάζει από το «{edit}» στα Υλικά.",
  "Normal map": "Χάρτης καθέτων",
  "Roughness": "Τραχύτητα",
  "Remove": "Αφαίρεση",

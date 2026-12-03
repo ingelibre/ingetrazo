@@ -2149,13 +2149,16 @@ class SetMaterialMapsCommand(EditTexturedMaterialCommand):
     picture becomes ``image`` (core.material_maps.cut_out's, or the original
     when the map goes) on every face, group and component that wears the
     material, beside the finish, the adjustments and the maps. Each face's
-    own size, place and colour stay."""
+    own size, place and colour stay — but for the colour with ``tinted``
+    off, when the picture is already of the colour it must have."""
 
-    def __init__(self, name, image, finish, render, maps) -> None:
+    def __init__(self, name, image, finish, render, maps,
+                 tinted: bool = True) -> None:
         from core.finish import clean
         from core.material_maps import clean as clean_maps
         super().__init__(name, None)
         self._image = str(image)
+        self._keep_tint = tinted
         self._look = {"finish": finish, "render": clean(render),
                       "maps": clean_maps(maps)}
         self._tinted: dict = {}        # a colour → its picture, made once
@@ -2166,7 +2169,7 @@ class SetMaterialMapsCommand(EditTexturedMaterialCommand):
         from core.texture import tinted_texture, untinted_texture
         out = untinted_texture(tex)
         out["path"] = self._image
-        tint = tex.get("tint")
+        tint = tex.get("tint") if self._keep_tint else None
         if tint is None:
             return out
         mode = int(tex.get("tint_mode") or 0)

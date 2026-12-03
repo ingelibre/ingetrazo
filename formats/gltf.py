@@ -271,7 +271,10 @@ def save_glb(scene, path, face_me=None, only=None) -> None:
                      "doubleSided": not info.get("single_sided", False),
                      "pbrMetallicRoughness": {"metallicFactor": 0.0,
                                               "roughnessFactor": 1.0}}
-        if info.get("map"):
+        if info.get("plain"):                  # a colour with maps
+            mat["pbrMetallicRoughness"]["baseColorFactor"] = [
+                *info["plain"], 1.0]
+        elif info.get("map"):
             src = info["src"]
             tex_idx = tex_for_image.get(str(src))
             if tex_idx is None:

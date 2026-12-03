@@ -4740,7 +4740,7 @@
  "An approximate preview: the render shows the exact look.": "Gutxi gorabeherako aurrebista: itxura zehatza renderrean ikusten da.",
  "Load maps…": "Kargatu mapak…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Aukeratu testurarekin zetozen irudiak: izenek esaten dute bakoitza zein mapa den. Bat aukeratzean multzoko gainerakoak ere kargatzen dira.",
- "Maps need a material with a picture: they are laid as it is.": "Mapek irudia duen materiala behar dute: hura bezala kokatzen dira.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Kolore lau batean metro bakoitzeko errepikatzen dira; «{edit}» aukeran aldatzen da, Materialak atalean.",
  "Normal map": "Normalen mapa",
  "Roughness": "Zimurtasuna",
  "Remove": "Kendu",

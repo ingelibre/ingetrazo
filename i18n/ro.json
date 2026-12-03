@@ -4740,7 +4740,7 @@
  "An approximate preview: the render shows the exact look.": "Previzualizare aproximativă: aspectul exact se vede în randare.",
  "Load maps…": "Încarcă hărți…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Alegeți imaginile care au venit cu textura: numele lor spun ce hartă este fiecare. Alegerea uneia încarcă restul setului.",
- "Maps need a material with a picture: they are laid as it is.": "Hărțile au nevoie de un material cu imagine: se așază la fel ca ea.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Pe o culoare uniformă se repetă la fiecare metru; se schimbă din «{edit}», în Materiale.",
  "Normal map": "Hartă de normale",
  "Roughness": "Rugozitate",
  "Remove": "Elimină",

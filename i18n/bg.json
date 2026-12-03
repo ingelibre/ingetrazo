@@ -4744,7 +4744,7 @@
  "An approximate preview: the render shows the exact look.": "Приблизителен преглед: точният вид се вижда в рендера.",
  "Load maps…": "Зареждане на карти…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Изберете изображенията, дошли с текстурата: имената им показват коя карта е всяко. Изборът на едно добавя останалите от комплекта.",
- "Maps need a material with a picture: they are laid as it is.": "Картите изискват материал с изображение: полагат се като него.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Върху плътен цвят се повтарят на всеки метър; това се променя с «{edit}» в Материали.",
  "Normal map": "Карта на нормалите",
  "Roughness": "Грапавост",
  "Remove": "Премахване",

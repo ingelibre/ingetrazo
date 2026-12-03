@@ -4740,7 +4740,7 @@
  "An approximate preview: the render shows the exact look.": "Приближан преглед: тачан изглед се види у рендеру.",
  "Load maps…": "Учитај мапе…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Изаберите слике које су дошле са текстуром: њихова имена говоре која је мапа свака од њих. Избором једне учитава се остатак комплета.",
- "Maps need a material with a picture: they are laid as it is.": "Мапе захтевају материјал са сликом: постављају се као она.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "На једнобојној површини понављају се на сваки метар; то се мења помоћу «{edit}» у Материјалима.",
  "Normal map": "Мапа нормала",
  "Roughness": "Храпавост",
  "Remove": "Уклони",

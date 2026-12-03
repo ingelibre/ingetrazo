@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""The maps of a textured material (core.material_maps): told apart by their
+"""The maps of a material (core.material_maps): told apart by their
 file names, saved inside the documents, sent in the GLB and the USD, kept by
 the Render with Blender script; and the opacity map, which cuts the colour
 picture out everywhere the material is worn."""
@@ -495,6 +495,7 @@ def test_the_dialog_grows_with_advanced_and_back(leaf, monkeypatch):
         low = dlg.height()
         for opened in (True, False):
             dlg.advanced.set_open(opened)
+            dlg.maps_bar.set_open(opened)
             for _ in range(5):
                 QApplication.processEvents()
             assert (dlg.height() > low + 60) is opened
@@ -503,6 +504,7 @@ def test_the_dialog_grows_with_advanced_and_back(leaf, monkeypatch):
     finally:
         dlg.close()
         QSettings().remove("material_render/advanced")
+        QSettings().remove("material_render/maps")
 
 
 def test_the_dialog_fits_a_small_screen(leaf, monkeypatch):
@@ -519,11 +521,61 @@ def test_the_dialog_fits_a_small_screen(leaf, monkeypatch):
     assert dlg.height() == tall - 60 - 48
 
 
-def test_a_plain_colour_takes_no_maps():
+def test_every_material_has_the_maps_folded_at_the_end(leaf):
+    from PySide6.QtCore import QSettings
+    from core.i18n import tr
+    for dlg in (_dialog(leaf), _plain_dialog()):
+        assert list(dlg._cards) == list(mm.KINDS)
+        assert dlg.load_button.isEnabled()
+        body = dlg.advanced.body.layout()
+        assert body.itemAt(body.count() - 1).widget() is dlg.maps_bar
+        assert dlg.maps_bar.body.isHidden()
+        dlg.set_maps(mm.from_files([leaf["normal"]]))
+        assert dlg.maps_bar.summary.whole() == tr("Normal map")
+        # One that has some opens on them, and the next is folded again.
+        again = _dialog(leaf, maps=dlg.maps())
+        assert not again.maps_bar.body.isHidden()
+        assert not again.advanced.body.isHidden()
+        assert QSettings().value("material_render/maps") is None
+
+
+def _plain_dialog(color=(0.8, 0.2, 0.1), **extra):
     from views.material_render_dialog import MaterialRenderDialog
-    dlg = MaterialRenderDialog("Cal", None, None, "matte", color=(1, 1, 1))
-    assert not dlg.load_button.isEnabled() and not dlg._cards
-    assert dlg.load_button.toolTip()
+    return MaterialRenderDialog("Laca", "satin", None, "matte", color=color,
+                                **extra)
+
+
+def test_a_plain_colour_takes_maps_and_is_a_colour_again(leaf, tmp_path):
+    dlg = _plain_dialog()
+    ball = dlg.preview.image().copy()
+    broken = tmp_path / "x_rough.png"
+    broken.write_bytes(b"not a picture")
+    assert dlg.set_maps(mm.from_files([broken]))
+    assert dlg.picture() is None and dlg.plain() is None
+    dlg.set_maps(mm.from_files([leaf["normal"], leaf["arm"]]))
+    assert mm.plain_color(dlg.picture()) == pytest.approx(
+        (0.8, 0.2, 0.1), abs=0.003)
+    assert dlg.preview.image() != ball
+    # The cut-out is as fine as its mask, not as the colour's picture.
+    dlg.set_maps(mm.from_files([leaf["opacity"]]))
+    cut = dlg.picture()
+    assert QImage(cut).width() == 32 and _alphas(cut) == [255, 0]
+    maps = dlg.maps()
+    for kind in mm.KINDS:
+        dlg._cards[kind].remove.click()
+    assert dlg.maps() is None and dlg.picture() is None
+    assert dlg.plain() is None and dlg.preview.image() == ball
+    # Opened again with its maps, and then without.
+    dlg = _plain_dialog(None, texture={"path": cut, "sw": 1.0, "sh": 1.0},
+                        maps=maps)
+    assert dlg.plain() is None
+    for kind in mm.KINDS:
+        dlg._cards[kind].remove.click()
+    assert dlg.plain() == pytest.approx((0.8, 0.2, 0.1), abs=0.003)
+    # A real picture stays.
+    dlg = _dialog(leaf, maps=mm.from_files([leaf["normal"]]))
+    dlg._cards["normal"].remove.click()
+    assert dlg.plain() is None and dlg.picture() is None
 
 
 @pytest.mark.parametrize("kind", ["normal", "roughness", "metallic"])
@@ -576,6 +628,105 @@ def test_the_panel_cuts_the_model_out(leaf, monkeypatch, tmp_path):
         win.viewport.history.undo()          # one step for all of it
         assert f.attrs["texture"] == tex
         assert scene.materials["Hoja"].maps is None
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()
+
+
+def test_a_plain_colour_goes_out_the_same_with_maps(leaf, tmp_path):
+    """A picture is darkened by whoever opens the file, and a colour is not:
+    with its first map, the same red came out much darker in the render."""
+    red = (0.6, 0.2, 0.0)
+    picture = mm.plain_picture(red)
+
+    def out(maps):
+        sc = Scene()
+        f = sc.mesh.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+        path = picture
+        if "opacity" in maps:
+            maps["opacity"]["texture"]["base"] = picture
+            path = mm.cut_out(picture, maps["opacity"]["texture"]["path"])
+        tex = {"path": path, "sw": 1.0, "sh": 1.0}
+        f.attrs.update({"texture": dict(tex), "mat": "Laca"})
+        sc.materials["Laca"] = Material("Laca", texture=tex, maps=maps)
+        save_glb(sc, tmp_path / "m.glb")
+        return (*_glb(tmp_path / "m.glb"), usd.build_layer(sc, "img")[0])
+
+    js, _blob, text = out(mm.from_files([leaf["normal"]]))
+    pbr = js["materials"][0]["pbrMetallicRoughness"]
+    assert pbr["baseColorFactor"] == pytest.approx([*red, 1.0])
+    assert "baseColorTexture" not in pbr
+    assert "normalTexture" in js["materials"][0]
+    assert "inputs:diffuseColor = (0.6, 0.2, 0" in text
+    # Cut out, it is a picture that comes out as that colour once opened.
+    js, blob, text = out(mm.from_files([leaf["opacity"]]))
+    pbr = js["materials"][0]["pbrMetallicRoughness"]
+    img = _glb_image(js, blob, pbr["baseColorTexture"])
+    got = np.array(img.pixelColor(1, 1).getRgbF()[:3])
+    linear = np.where(got <= 0.04045, got / 12.92,
+                      ((got + 0.055) / 1.055) ** 2.4)
+    assert linear == pytest.approx(red, abs=0.005)
+    assert js["materials"][0]["alphaMode"] == "MASK"
+    assert "inputs:diffuseColor.connect" in text
+
+
+def test_a_colour_of_the_model_gets_maps_from_the_panel(leaf, monkeypatch,
+                                                        tmp_path):
+    from core import extensions
+    monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])
+    from tools.paint import PaintTool
+    from views import tray
+    from views.main_window import MainWindow
+    for name in ("current_material", "current_color", "current_texture",
+                 "current_opacity", "current_is_default", "recent"):
+        monkeypatch.setattr(PaintTool, name, getattr(PaintTool, name))
+    win = MainWindow()
+    try:
+        scene = win.viewport.scene
+        red = (0.8, 0.2, 0.1)
+        f = scene.mesh.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0),
+                                 V(0, 1, 0)])
+        f.attrs.update({"color": red, "mat": "Laca"})
+        laca = scene.materials["Laca"] = Material(
+            "Laca", color=red, opacity=0.9, render={"coat": 0.6})
+        PaintTool.current_material, PaintTool.current_color = laca, red
+        PaintTool.current_texture = None
+        panel = win.findChild(tray.MaterialsPanel)
+        maps = mm.from_files([leaf["normal"], leaf["arm"], leaf["opacity"]])
+        monkeypatch.setattr(panel, "_run_render_dialog",
+                            lambda dlg: not dlg.set_maps(maps))
+        assert panel._edit_render("Laca")
+        mat = scene.materials["Laca"]
+        assert list(mat.maps) == list(mm.KINDS) and mat.color is None
+        assert (mat.opacity, mat.render) == (0.9, {"coat": 0.6})
+        assert f.attrs["texture"]["path"] == mat.texture["path"]
+        assert (f.attrs["texture"]["sw"], "color" in f.attrs) == (1.0, False)
+        assert PaintTool.current_texture["path"] == mat.texture["path"]
+        # It reaches the render.
+        save_glb(scene, tmp_path / "m.glb")
+        js, _blob = _glb(tmp_path / "m.glb")
+        assert sorted(js["materials"][0]["extras"]["ingetrazo_maps"]) == [
+            "metallic", "normal", "roughness"]
+        # Its colour is still edited as a colour's, and the cut-out stays.
+        assert panel._plain_color("Laca") == pytest.approx(red, abs=0.003)
+        monkeypatch.setattr(tray, "get_color",
+                            lambda *a, **k: QColor.fromRgbF(0.0, 0.4, 1.0))
+        panel._edit_named_color("Laca", red)
+        shown = QImage(f.attrs["texture"]["path"])
+        assert shown.pixelColor(1, 1).getRgb() == (0, 102, 255, 255)
+        assert _alphas(f.attrs["texture"]["path"]) == [255, 0]
+        assert list(scene.materials["Laca"].maps) == list(mm.KINDS)
+        # Without maps it is a colour again.
+        monkeypatch.setattr(panel, "_run_render_dialog", lambda dlg: not (
+            dlg.set_maps(dict.fromkeys(mm.KINDS))))
+        assert panel._edit_render("Laca")
+        assert f.attrs["color"] == pytest.approx((0.0, 0.4, 1.0))
+        assert "texture" not in f.attrs
+        assert scene.materials["Laca"].maps is None
+        for _ in range(3):                    # a step each
+            win.viewport.history.undo()
+        assert f.attrs["color"] == red and "texture" not in f.attrs
+        assert scene.materials["Laca"] == laca
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()

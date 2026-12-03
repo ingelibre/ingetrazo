@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""The maps of a textured material: pictures that say, pixel by pixel, what
+"""The maps of a material: pictures that say, pixel by pixel, what
 a slider of «Material for the render» says for the whole surface.
 
 ``Material.maps`` is a closed dict, with only the maps a material has::
@@ -23,6 +23,11 @@ same tile, same turn, same place on each face.
   render and every export already cut by; ``base`` remembers the colour
   picture as it was, so removing the map brings it back. White stays and
   black goes; ``flip`` says this picture has it the other way round.
+
+A plain colour has no place to lay them, so with its first map it wears a
+small picture of that one colour (:func:`plain_picture`): the viewport and
+every export then treat it as any textured material, and its tile says how
+large the maps are. Without maps it is a colour again.
 """
 from __future__ import annotations
 
@@ -250,6 +255,69 @@ def thumbnail(item, side: int, negative: bool = False):
                   QImage.Format_Grayscale8).copy()
 
 
+#: The side of a plain colour's picture, in pixels.
+_PLAIN = 8
+
+
+def plain_picture(rgb) -> Optional[str]:
+    """The picture of the plain colour ``rgb`` (0–1) for a material with
+    maps, in the texture cache."""
+    import numpy as np
+    from core.texture import cache_image
+    px = np.empty((_PLAIN, _PLAIN, 3), dtype=np.uint8)
+    px[:] = [round(min(1.0, max(0.0, float(c))) * 255) for c in rgb[:3]]
+    try:
+        return str(cache_image(_png(px), "plain.png", "plain"))
+    except OSError:
+        return None
+
+
+def plain_color(path) -> Optional[tuple]:
+    """The colour (RGB 0–1) of a :func:`plain_picture`, tinted or not;
+    ``None`` for any other picture."""
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QImageReader
+    if not path or QImageReader(str(path)).size() != QSize(_PLAIN, _PLAIN):
+        return None
+    px = _pixels(path)
+    if px is None or (px != px[0, 0]).any() or px[0, 0, 3] != 255:
+        return None
+    return tuple(int(c) / 255.0 for c in px[0, 0, :3])
+
+
+def brightened(path) -> str:
+    """The cut-out plain picture at ``path`` as the exports need it. They
+    write a plain colour's numbers as they are, and whoever opens the file
+    darkens a picture's (sRGB): this one comes out as the plain colour."""
+    def make():
+        import numpy as np
+        from core.texture import cache_image
+        px = _pixels(path)
+        if px is None:
+            return str(path)
+        c = px[..., :3] / 255.0
+        c = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+        px[..., :3] = np.rint(c * 255)
+        try:
+            return str(cache_image(_png(px), "plain.png", "plain"))
+        except OSError:
+            return str(path)
+    return _once(("brightened", _stamp(path)), make)
+
+
+def recoloured(maps, rgb) -> tuple:
+    """A plain colour with ``maps`` in another colour: the picture it wears
+    and its maps, cut out again if they do that."""
+    from copy import deepcopy
+    picture, maps = plain_picture(rgb), deepcopy(maps)
+    item = (maps or {}).get("opacity")
+    if picture and item:
+        item["texture"]["base"] = picture
+        picture = cut_out(picture, item["texture"]["path"],
+                          flip=bool(item.get("flip")))
+    return picture, maps
+
+
 def metallic_roughness(maps) -> Optional[bytes]:
     """The roughness and metallic maps as ONE picture, roughness in green
     and metallic in blue, as glTF wants them (PNG bytes). A map the material
@@ -304,8 +372,12 @@ def cut_out(base, mask, flip: bool = False) -> Optional[str]:
     works too."""
     import numpy as np
     from PySide6.QtCore import QSize
+    from PySide6.QtGui import QImageReader
     from core.texture import cache_image
-    px = _pixels(base)
+    if plain_color(base) is not None:          # as fine as the mask, then
+        px = _pixels(base, QImageReader(str(mask)).size())
+    else:
+        px = _pixels(base)
     if px is None:
         return None
     m = _pixels(mask, QSize(px.shape[1], px.shape[0]))

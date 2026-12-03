@@ -3494,7 +3494,8 @@ class MaterialsPanel(QWidget):
             if t_name:
                 b.setContextMenuPolicy(Qt.CustomContextMenu)
                 b.customContextMenuRequested.connect(
-                    lambda _pos, n=t_name, w=b: self._swatch_menu(w, n))
+                    lambda _pos, n=t_name, w=b: self._swatch_menu(
+                        w, n, color=self._plain_color(n)))
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
         self._swatch_sig = sig
@@ -3602,9 +3603,18 @@ class MaterialsPanel(QWidget):
         if (finish == mat.finish and render == (mat.render or None)
                 and maps == (mat.maps or None)):
             return False
-        picture = dlg.picture()
+        picture, plain = dlg.picture(), dlg.plain()
         history = self._window.viewport.history
-        if picture is not None:          # cut out, or whole again
+        if plain is not None or (picture is not None and not mat.texture):
+            # A plain colour that got its first map, or lost the last.
+            from dataclasses import replace
+            new = replace(mat, color=plain, finish=finish, render=render,
+                          maps=maps, texture=None if plain is not None
+                          else {"path": picture, "sw": 1.0, "sh": 1.0})
+            if not self._restamp(name, new):
+                return False
+            self._follow_edited(name)
+        elif picture is not None:        # cut out, or whole again
             history.execute(SetMaterialMapsCommand(name, picture, finish,
                                                    render, maps))
             self._follow_edited(name)
@@ -3625,6 +3635,8 @@ class MaterialsPanel(QWidget):
             new = self._window.viewport.scene.materials[name]
             PaintTool.current_material = new
             PaintTool.current_texture = dict(new.texture or {}) or None
+            if new.color is not None:
+                PaintTool.current_color = tuple(new.color)
             self._refresh_preview()
         self._window.viewport.notify_scene_changed()
         self._window.viewport.update()
@@ -3643,6 +3655,33 @@ class MaterialsPanel(QWidget):
             tr("Finish of '{name}' for the render: {finish}", name=name,
                finish=label), 3000)
 
+    def _plain_color(self, name: str):
+        """The colour of a material that wears a picture only to lay its
+        maps (core.material_maps); ``None`` for a real picture."""
+        from core.material_maps import path_of, plain_color
+        mat = self._window.viewport.scene.materials.get(name)
+        if mat is None or not mat.texture or not mat.maps:
+            return None
+        if path_of(mat.maps, "opacity"):       # cut out: as it was before
+            return plain_color(mat.maps["opacity"]["texture"].get("base"))
+        return plain_color(mat.texture.get("path"))
+
+    def _recolour_mapped(self, name: str, rgb) -> None:
+        """Another colour for a plain one with maps."""
+        from core.history import SetMaterialMapsCommand
+        from core.material_maps import recoloured
+        mat = self._window.viewport.scene.materials[name]
+        picture, maps = recoloured(mat.maps, rgb)
+        if picture is None:
+            return
+        self._window.viewport.history.execute(SetMaterialMapsCommand(
+            name, picture, mat.finish, mat.render, maps, tinted=False))
+        self._follow_edited(name)
+        new = self._recoloured_name(name, rgb)
+        if new != name:
+            self._renamed(name, new)
+        self.refresh_in_model()
+
     def _edit_named_color(self, name: str, current_rgb) -> None:
         """Slice (b) of the registry track: edit a named colour material
         and restamp every face wearing it, one undoable step."""
@@ -3650,6 +3689,13 @@ class MaterialsPanel(QWidget):
         from core.materials import Material
         scene = self._window.viewport.scene
         existing = scene.materials.get(name)
+        if existing is not None and existing.texture:
+            chosen = get_color(QColor.fromRgbF(*current_rgb[:3]), self,
+                               tr("Edit material: {name}", name=name))
+            if chosen.isValid():
+                self._recolour_mapped(name, (chosen.redF(), chosen.greenF(),
+                                             chosen.blueF()))
+            return
         base = (existing.color if existing and existing.color
                 else tuple(current_rgb))
         chosen = get_color(

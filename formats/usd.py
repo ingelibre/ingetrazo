@@ -299,7 +299,9 @@ def build_layer(scene, image_dir: str, only=None):
         cutout = bool(image) and image_has_cutout(str(info["src"]))
         out.open('def Shader "PreviewSurface"')
         out('uniform token info:id = "UsdPreviewSurface"')
-        if image:
+        if info.get("plain"):                  # a colour with maps
+            out(f"color3f inputs:diffuseColor = {_vec(info['plain'])}")
+        elif image:
             out(f"color3f inputs:diffuseColor.connect = "
                 f"<{mpath}/Image.outputs:rgb>")
         elif info.get("map"):

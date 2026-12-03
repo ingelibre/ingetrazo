@@ -4744,7 +4744,7 @@
  "An approximate preview: the render shows the exact look.": "ตัวอย่างโดยประมาณ: ลักษณะที่แน่นอนจะเห็นได้ในการเรนเดอร์",
  "Load maps…": "โหลดแมป…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "เลือกภาพที่มาพร้อมกับพื้นผิว: ชื่อไฟล์บอกว่าแต่ละภาพเป็นแมปใด การเลือกหนึ่งภาพจะโหลดภาพที่เหลือในชุดด้วย",
- "Maps need a material with a picture: they are laid as it is.": "แมปต้องใช้วัสดุที่มีภาพ: แมปจะถูกวางแบบเดียวกับภาพนั้น",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "บนสีพื้น แผนที่จะซ้ำทุกหนึ่งเมตร เปลี่ยนได้ที่ «{edit}» ในวัสดุ",
  "Normal map": "แมปนอร์มัล",
  "Roughness": "ความหยาบ",
  "Remove": "นำออก",

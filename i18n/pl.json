@@ -4749,7 +4749,7 @@
  "An approximate preview: the render shows the exact look.": "Przybliżony podgląd: dokładny wygląd pokazuje render.",
  "Load maps…": "Wczytaj mapy…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Wybierz obrazy dołączone do tekstury: ich nazwy mówią, którą mapą jest każdy z nich. Wybranie jednego wczytuje resztę zestawu.",
- "Maps need a material with a picture: they are laid as it is.": "Mapy wymagają materiału z obrazem: układają się tak jak on.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Na jednolitym kolorze powtarzają się co metr; zmienia to «{edit}» w Materiałach.",
  "Normal map": "Mapa normalnych",
  "Roughness": "Chropowatość",
  "Remove": "Usuń mapę",

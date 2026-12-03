@@ -19,8 +19,9 @@ The ball can be a cube, its corner, a cloth, a floor or a room instead
 (views.preview_shapes): what is best to judge this material on. The choice is the
 user's, not the material's: the next one opens on the same shape.
 
-A material with a picture takes maps too (core.material_maps): «Load maps…»
-tells them apart by their file names, and each has a card under «Advanced».
+Any material takes maps too (core.material_maps): «Load maps…» tells them
+apart by their file names, and each has a card in «Maps», which folds at the
+end of «Advanced». A plain colour wears a picture of itself while it has any.
 A map says its channel point by point, so its slider rests — but for the
 relief's, which becomes the normal map's strength.
 """
@@ -108,6 +109,7 @@ class MaterialRenderDialog(QDialog):
         self._picture = self._start
         self._drawn = texture.get("path")
         self._tint = (texture.get("tint"), texture.get("tint_mode") or 0)
+        self._color = tuple(color or (0.8, 0.8, 0.8))[:3]
         self.setWindowTitle(tr("Material for the render: {name}", name=name))
         self._guessed = guessed if guessed in fin.FINISHES else "matte"
         self._own = set((fin.clean(render) or {}))
@@ -135,12 +137,16 @@ class MaterialRenderDialog(QDialog):
         body.setSpacing(12)
         body.addLayout(self._grid(_ADVANCED))
         self._cards: dict = {}
-        if self._start:
-            self._add_cards(body)
+        self.maps_bar = FoldBar(tr("Maps"), "material_render/maps", self)
+        self._add_cards(self.maps_bar.body)
+        body.addWidget(self.maps_bar)
+        if self._maps:
+            self._open(self.maps_bar)
         if self._maps or any(key in self._own for key, *_ in _ADVANCED):
-            self._open_advanced()
-        self.advanced.header.toggled.connect(
-            lambda _on: QTimer.singleShot(0, self._fit_height))
+            self._open(self.advanced)
+        for bar in (self.advanced, self.maps_bar):
+            bar.header.toggled.connect(
+                lambda _on: QTimer.singleShot(0, self._fit_height))
         rows.addWidget(self.advanced)
         rows.addStretch(1)
         self._rows["emission_k"][0].set_colors(
@@ -205,16 +211,14 @@ class MaterialRenderDialog(QDialog):
         self.load_button = QPushButton(tr("Load maps…"))
         self.load_button.setAutoDefault(False)
         self.load_button.clicked.connect(self._load_maps)
-        if self._start:
-            self.load_button.setToolTip(tr(
-                "Choose the pictures that came with the texture: their names "
-                "say which map each one is. Choosing one brings the rest of "
-                "its set."))
-        else:
-            self.load_button.setEnabled(False)
-            self.load_button.setToolTip(tr(
-                "Maps need a material with a picture: they are laid as it "
-                "is."))
+        tip = tr("Choose the pictures that came with the texture: their names "
+                 "say which map each one is. Choosing one brings the rest of "
+                 "its set.")
+        if not self._start:
+            tip += "\n\n" + tr(
+                "On a plain colour they repeat every metre; «{edit}» in "
+                "Materials changes it.", edit=tr("Edit texture"))
+        self.load_button.setToolTip(tip)
         wide = max(self.preview.SIDE, self.load_button.sizeHint().width())
         for w in (self.finish_box, self.load_button):
             w.setFixedWidth(wide)
@@ -270,14 +274,11 @@ class MaterialRenderDialog(QDialog):
             slider.reverted.connect(lambda k=key: self.revert(k))
         return grid
 
-    def _add_cards(self, body: QVBoxLayout) -> None:
+    def _add_cards(self, body: QWidget) -> None:
         """One card per map, two abreast, and under them the ways round a
         normal map and an opacity one may come."""
-        title = QLabel(tr("Maps"))
-        font = title.font()
-        font.setBold(True)
-        title.setFont(font)
-        grid = QGridLayout()
+        grid = QGridLayout(body)
+        grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(8)
         for i, (kind, label) in enumerate(_MAPS):
             card = MapCard(tr(label), self)
@@ -297,11 +298,6 @@ class MaterialRenderDialog(QDialog):
         for i, (kind, box) in enumerate(self._flips.items()):
             box.toggled.connect(lambda on, k=kind: self._on_flip(k, on))
             grid.addWidget(box, 2, i)
-        group = QVBoxLayout()
-        group.setSpacing(8)
-        group.addWidget(title)
-        group.addLayout(grid)
-        body.addLayout(group)
 
     def _align_columns(self) -> None:
         """The same columns in both grids, wide enough for a bold label."""
@@ -316,14 +312,14 @@ class MaterialRenderDialog(QDialog):
             lab.setMinimumWidth(wide + 4)
             spin.setFixedWidth(number)
 
-    def _open_advanced(self) -> None:
-        """Open «Advanced» because this material has something set there —
+    def _open(self, bar: FoldBar) -> None:
+        """Unfold ``bar`` because this material has something set there —
         without changing what the user left for the others."""
-        header = self.advanced.header
+        header = bar.header
         header.blockSignals(True)
         header.setChecked(True)
         header.blockSignals(False)
-        self.advanced._show(True)
+        bar._show(True)
 
     def _fit_height(self, shrink: bool = True) -> None:
         """As tall as what is unfolded needs, if the screen has room, and as
@@ -372,13 +368,23 @@ class MaterialRenderDialog(QDialog):
 
     def picture(self) -> str | None:
         """The colour picture the material must wear from now on, when an
-        opacity map was set, changed or removed; ``None`` = the same."""
+        opacity map was set, changed or removed, or a plain colour got its
+        first map; ``None`` = the same."""
         return None if self._picture == self._start else self._picture
+
+    def plain(self) -> tuple | None:
+        """The colour the material goes back to being, when it wore a
+        picture of it only for its maps and has none left."""
+        return self._color if self._start and not self._picture else None
 
     def set_maps(self, new: dict) -> list:
         """Put ``new`` maps (``None`` removes one) beside the ones there
         are. Returns the pictures that could not be read, left out."""
         bad = []
+        if self._picture is None and any(new.values()):
+            # A plain colour: a picture of it gives the maps their place.
+            self._picture = self._drawn = material_maps.plain_picture(
+                self._color)
         for kind, item in new.items():
             path = ((item or {}).get("texture") or {}).get("path")
             if item is not None and QImageReader(path).size().isEmpty():
@@ -393,11 +399,17 @@ class MaterialRenderDialog(QDialog):
                 self._maps[kind] = item
             if fin.MAPPED.get(kind) not in (None, "bump"):
                 self._own.discard(fin.MAPPED[kind])
+        if not self._maps and (self._start is None or None in new.values()):
+            color = material_maps.plain_color(self._drawn)
+            if color is not None:              # a plain colour again
+                if self._start is not None:
+                    self._color = color
+                self._picture = self._drawn = None
         base = self._base()
         for key in fin.CHANNELS:
             if key not in self._own:
                 self._values[key] = base[key]
-        self.preview.show_maps(self._maps, self._drawn)
+        self.preview.show_maps(self._maps, self._drawn, self._color)
         self._allow_shapes()
         self._show_all()
         return bad
@@ -466,7 +478,8 @@ class MaterialRenderDialog(QDialog):
                 "is. Choose them one by one under «Advanced»."))
         else:
             self._say_bad(self.set_maps(found))
-        self._open_advanced()
+        self._open(self.advanced)
+        self._open(self.maps_bar)
         QTimer.singleShot(0, self._fit_height)
 
     def _on_map(self, kind: str) -> None:
@@ -571,11 +584,12 @@ class MaterialRenderDialog(QDialog):
             w.setToolTip(tr(
                 "Hard edges look rounded by this radius in the render. The "
                 "model does not change. The corner shows it."))
+        maps = [tr(label) for kind, label in _MAPS if kind in self._maps]
+        self.maps_bar.say(maps)
         self.advanced.say(
             [tr(label) for key, label, *_ in _ADVANCED
              if abs(self._values[key] - base[key]) > 1e-6
-             and self._values.get(_NEEDS.get(key), 1.0) > 0.0]
-            + [tr(label) for kind, label in _MAPS if kind in self._maps])
+             and self._values.get(_NEEDS.get(key), 1.0) > 0.0] + maps)
         self._show_maps()
         self.preview.show_values(self._values,
                                  self._base_finish() == "water")

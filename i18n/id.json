@@ -4744,7 +4744,7 @@
  "An approximate preview: the render shows the exact look.": "Pratinjau perkiraan: tampilan persisnya terlihat pada render.",
  "Load maps…": "Muat peta…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Pilih gambar yang disertakan bersama tekstur: namanya menunjukkan jenis peta masing-masing. Memilih satu akan memuat sisa setnya.",
- "Maps need a material with a picture: they are laid as it is.": "Peta memerlukan material bergambar: peta diletakkan seperti gambar itu.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Pada warna polos, peta berulang setiap meter; ubah lewat «{edit}» di Material.",
  "Normal map": "Peta normal",
  "Roughness": "Kekasaran",
  "Remove": "Hapus",

@@ -4741,7 +4741,7 @@
  "An approximate preview: the render shows the exact look.": "近似预览：准确效果以渲染为准。",
  "Load maps…": "加载贴图…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "选择随纹理提供的图片：根据文件名判断每张是哪种贴图。选择一张会载入同一套的其余图片。",
- "Maps need a material with a picture: they are laid as it is.": "贴图需要带图片的材质：它们按该图片的方式铺设。",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "在纯色上，贴图每米重复一次；可在“材料”中的“{edit}”里更改。",
  "Normal map": "法线贴图",
  "Roughness": "粗糙度",
  "Remove": "移除",

@@ -4740,7 +4740,7 @@
  "An approximate preview: the render shows the exact look.": "Yaklaşık önizleme: kesin görünüm render'da görülür.",
  "Load maps…": "Haritaları yükle…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Dokuyla gelen resimleri seçin: adları her birinin hangi harita olduğunu söyler. Birini seçmek takımın kalanını da yükler.",
- "Maps need a material with a picture: they are laid as it is.": "Haritalar resimli bir malzeme gerektirir: onun gibi yerleştirilirler.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Düz bir renkte her metrede bir yinelenirler; bu, Malzemeler'deki «{edit}» ile değiştirilir.",
  "Normal map": "Normal haritası",
  "Roughness": "Pürüzlülük",
  "Remove": "Çıkar",

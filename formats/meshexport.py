@@ -581,6 +581,17 @@ def _resolve_finishes(scene, materials) -> None:
         # Its maps are laid as its picture is: without one there is no place
         # for them. The opacity map is already in the picture.
         maps = getattr(mat, "maps", None) if info.get("map") else None
+        # A plain colour with maps goes out in the same colour as without:
+        # as a colour, or cut out in a picture that looks like it.
+        info["plain"] = None
+        if maps:
+            from core.material_maps import brightened, plain_color
+            from core.texture import image_has_cutout
+            mask = (maps.get("opacity") or {}).get("texture") or {}
+            info["plain"] = plain_color(mask.get("base") or info["src"])
+            if info["plain"] and image_has_cutout(str(info["src"])):
+                info["plain"] = None
+                info["src"] = Path(brightened(info["src"]))
         info["maps"] = {k: v for k, v in (maps or {}).items()
                         if k != "opacity"} or None
 

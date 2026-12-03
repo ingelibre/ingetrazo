@@ -4768,7 +4768,7 @@
  "An approximate preview: the render shows the exact look.": "Bản xem trước gần đúng: hình ảnh chính xác hiện trong kết quả render.",
  "Load maps…": "Tải các bản đồ…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Chọn các ảnh đi kèm vân bề mặt: tên ảnh cho biết mỗi ảnh là bản đồ nào. Chọn một ảnh sẽ tải phần còn lại của bộ.",
- "Maps need a material with a picture: they are laid as it is.": "Bản đồ cần một vật liệu có ảnh: chúng được đặt giống như ảnh đó.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "Trên màu trơn, chúng lặp lại sau mỗi mét; thay đổi bằng «{edit}» trong Vật liệu.",
  "Normal map": "Bản đồ pháp tuyến",
  "Roughness": "Độ nhám",
  "Remove": "Gỡ bỏ",

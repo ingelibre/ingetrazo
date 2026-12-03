@@ -4749,7 +4749,7 @@
  "An approximate preview: the render shows the exact look.": "Приблизний перегляд: точний вигляд показує рендер.",
  "Load maps…": "Завантажити карти…",
  "Choose the pictures that came with the texture: their names say which map each one is. Choosing one brings the rest of its set.": "Виберіть зображення, що йшли з текстурою: їхні назви кажуть, яка це карта. Вибір одного завантажує решту набору.",
- "Maps need a material with a picture: they are laid as it is.": "Для карт потрібен матеріал із зображенням: вони накладаються так само.",
+ "On a plain colour they repeat every metre; «{edit}» in Materials changes it.": "На однотонному кольорі вони повторюються через кожен метр; це змінюється в «{edit}» у розділі «Матеріали».",
  "Normal map": "Карта нормалей",
  "Roughness": "Шорсткість",
  "Remove": "Прибрати",
