@@ -1060,6 +1060,7 @@
  "Nothing to repeat yet": "Nu e nimic de repetat.",
  "{keys}: repeat {name}": "{keys}: repetă {name}",
  "Reference": "Referință",
+ "The letters of this 3D text — Enter lays them out again": "Literele acestui text 3D — Enter le așază din nou",
  "Refresh": "Reîmprospătează",
  "Refresh layers": "Reîmprospătează straturile",
  "Remove the photo": "Elimină fotografia",
@@ -4719,6 +4720,5 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
- "The letters of this 3D text — Enter lays them out again": "Literele acestui text 3D — Enter le așază din nou"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
 }

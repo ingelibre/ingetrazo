@@ -1060,6 +1060,7 @@
  "Nothing to repeat yet": "Δεν υπάρχει ακόμη τίποτα για επανάληψη",
  "{keys}: repeat {name}": "{keys}: επανάληψη {name}",
  "Reference": "Αναφορά",
+ "The letters of this 3D text — Enter lays them out again": "Τα γράμματα αυτού του 3D κειμένου — το Enter τα διατάσσει ξανά",
  "Refresh": "Ανανέωση",
  "Refresh layers": "Ανανέωση στρώσεων",
  "Remove the photo": "Αφαίρεση της φωτογραφίας",
@@ -4719,6 +4720,5 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
- "The letters of this 3D text — Enter lays them out again": "Τα γράμματα αυτού του 3D κειμένου — το Enter τα διατάσσει ξανά"
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
 }
