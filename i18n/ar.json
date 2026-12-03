@@ -4039,6 +4039,12 @@
  "New Photo…": "صورة جديدة…",
  "Reset Photo Lines": "إعادة تعيين خطوط الصورة",
  "Put the lines of the photo scene back where they start, to lay them again.": "أعِد خطوط مشهد الصورة إلى بدايتها لوضعها من جديد.",
+ "Save in:": "الحفظ في:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "يُحفظ كل تصيير مكتمل في المجلد الذي تختاره دون استبدال ما سبقه",
+ "Stop saving in this folder (nothing in it is deleted)": "إيقاف الحفظ في هذا المجلد (لن يُحذف منه شيء)",
+ "Folder for the renders": "مجلد التصييرات",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "تعذّر حفظ الصورة في {folder} ({e}). الصورة في المجلد المؤقت: اضغط «افتح المجلد».",
+ "Saved as {name}.": "حُفظ باسم {name}.",
  "Show this scene's photo and move the lines laid over it.": "اعرض صورة هذا المشهد وحرّك الخطوط الموضوعة عليها.",
  "Corner seen from outside": "زاوية من الخارج",
  "Room seen from inside": "غرفة من الداخل",
@@ -4756,11 +4762,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "Save in:": "الحفظ في:",
- "Every finished render is saved in the folder you choose, without replacing earlier ones": "يُحفظ كل تصيير مكتمل في المجلد الذي تختاره دون استبدال ما سبقه",
- "Stop saving in this folder (nothing in it is deleted)": "إيقاف الحفظ في هذا المجلد (لن يُحذف منه شيء)",
- "Folder for the renders": "مجلد التصييرات",
- "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "تعذّر حفظ الصورة في {folder} ({e}). الصورة في المجلد المؤقت: اضغط «افتح المجلد».",
- "Saved as {name}.": "حُفظ باسم {name}."
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

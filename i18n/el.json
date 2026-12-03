@@ -4007,6 +4007,12 @@
  "Room seen from inside": "Δωμάτιο από μέσα",
  "Seen from above": "Από πάνω",
  "Red–green (ground)": "Κόκκινο–πράσινο (έδαφος)",
+ "Save in:": "Αποθήκευση σε:",
+ "Every finished render is saved in the folder you choose, without replacing earlier ones": "Κάθε ολοκληρωμένη απόδοση αποθηκεύεται στον φάκελο που επιλέγετε, χωρίς να αντικαθιστά τις προηγούμενες",
+ "Stop saving in this folder (nothing in it is deleted)": "Διακοπή αποθήκευσης σε αυτόν τον φάκελο (δεν διαγράφεται τίποτα από αυτόν)",
+ "Folder for the renders": "Φάκελος για τις αποδόσεις",
+ "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Η εικόνα δεν μπόρεσε να αποθηκευτεί στο {folder} ({e}). Βρίσκεται στον προσωρινό φάκελο: πατήστε «Ανοίξτε φάκελο».",
+ "Saved as {name}.": "Αποθηκεύτηκε ως {name}.",
  "Red–blue": "Κόκκινο–μπλε",
  "Green–blue": "Πράσινο–μπλε",
  "Reset lines": "Επαναφορά γραμμών",
@@ -4719,11 +4725,5 @@
  "Plants": "Φυτά",
  "Uncategorized": "Χωρίς κατηγορία",
  "Downloading the library…": "Λήψη της βιβλιοθήκης…",
- "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση",
- "Save in:": "Αποθήκευση σε:",
- "Every finished render is saved in the folder you choose, without replacing earlier ones": "Κάθε ολοκληρωμένη απόδοση αποθηκεύεται στον φάκελο που επιλέγετε, χωρίς να αντικαθιστά τις προηγούμενες",
- "Stop saving in this folder (nothing in it is deleted)": "Διακοπή αποθήκευσης σε αυτόν τον φάκελο (δεν διαγράφεται τίποτα από αυτόν)",
- "Folder for the renders": "Φάκελος για τις αποδόσεις",
- "The image could not be saved in {folder} ({e}). It is in the temporary folder: press «Open folder».": "Η εικόνα δεν μπόρεσε να αποθηκευτεί στο {folder} ({e}). Βρίσκεται στον προσωρινό φάκελο: πατήστε «Ανοίξτε φάκελο».",
- "Saved as {name}.": "Αποθηκεύτηκε ως {name}."
+ "Its shape gives no reliable measure — no takeoff": "Το σχήμα του δεν δίνει αξιόπιστη μέτρηση — χωρίς επιμέτρηση"
 }
