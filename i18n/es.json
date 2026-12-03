@@ -2620,6 +2620,9 @@
  "Save the view on screen as a PNG or JPG picture at the width you choose.": "Guarda la vista en pantalla como imagen PNG o JPG con el ancho que elijas.",
  "See-through faces, so the edges behind them show.": "Caras transparentes, para que se vean las aristas de detrás.",
  "Select everything: edges, faces, groups and dimensions.": "Selecciona todo: aristas, caras, grupos y cotas.",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Clic en una cara para pintarla. Ctrl = conectadas, Ctrl+Mayús = objeto, Mayús = modelo. Alt = cuentagotas.",
+ "Material replaced on {n} faces": "Material reemplazado en {n} caras",
+ "Material replaced on 1 face": "Material reemplazado en 1 cara",
  "Select what is not selected, and drop what is.": "Selecciona lo que no está seleccionado y deselecciona lo que sí.",
  "Show again everything that is hidden.": "Vuelve a mostrar todo lo que está oculto.",
  "Show again the hidden things that are selected — Hidden Objects or Hidden Geometry lets you select them.": "Vuelve a mostrar lo oculto que está seleccionado; Objetos ocultos o Geometría oculta permiten seleccionarlo.",
@@ -4719,8 +4722,5 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Clic en una cara para pintarla. Ctrl = conectadas, Ctrl+Mayús = objeto, Mayús = modelo. Alt = cuentagotas.",
- "Material replaced on {n} faces": "Material reemplazado en {n} caras",
- "Material replaced on 1 face": "Material reemplazado en 1 cara"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
 }

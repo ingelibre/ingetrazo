@@ -2620,6 +2620,9 @@
  "Vertices: size along the edges": "Köşeler: kenarlar boyunca boyut",
  "{n} corner(s) selected — type the size, or click and move the cursor to set it.": "{n} köşe seçildi — boyutu yazın veya imleci hareket ettirerek belirleyin.",
  "Bevelled {n} corner(s), distance {r}.": "{n} köşeye pah uygulandı, mesafe {r}.",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Boyamak için bir yüze tıklayın. Ctrl = bağlı, Ctrl+Shift = nesne, Shift = tüm model. Alt = örnek al.",
+ "Material replaced on {n} faces": "Malzeme {n} yüzde değiştirildi",
+ "Material replaced on 1 face": "Malzeme 1 yüzde değiştirildi",
  "Pick a corner to bevel.": "Pahlamak için bir köşe seçin.",
  "Only a corner of a face can be bevelled.": "Yalnızca yüzün köşelerine pah uygulanabilir.",
  "The corner at {p} has an edge with no face.": "{p} konumundaki köşede yüzü olmayan bir kenar var.",
@@ -4719,8 +4722,5 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Boyamak için bir yüze tıklayın. Ctrl = bağlı, Ctrl+Shift = nesne, Shift = tüm model. Alt = örnek al.",
- "Material replaced on {n} faces": "Malzeme {n} yüzde değiştirildi",
- "Material replaced on 1 face": "Malzeme 1 yüzde değiştirildi"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
 }

@@ -2621,6 +2621,9 @@
  "Select what is not selected, and drop what is.": "选择未选中的内容，并取消已选中的内容。",
  "Show again everything that is hidden.": "重新显示所有隐藏的内容。",
  "Show again the hidden things that are selected — Hidden Objects or Hidden Geometry lets you select them.": "重新显示已选中的隐藏内容 — 开启隐藏对象或隐藏几何体即可选中它们。",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "点击一个面来涂色。Ctrl = 相连的面，Ctrl+Shift = 同一对象，Shift = 整个模型。Alt = 采样。",
+ "Material replaced on {n} faces": "已在 {n} 个面上替换材料",
+ "Material replaced on 1 face": "已在 1 个面上替换材料",
  "Show again what the last hiding put away.": "重新显示上一次隐藏的内容。",
  "Show hidden faces and edges as a see-through grid, so they can be selected again.": "以半透明网格显示隐藏的面和边，以便再次选择。",
  "Show hidden groups and components as a see-through grid, so they can be selected again.": "以半透明网格显示隐藏的组和组件，以便再次选择。",
@@ -4720,8 +4723,5 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "点击一个面来涂色。Ctrl = 相连的面，Ctrl+Shift = 同一对象，Shift = 整个模型。Alt = 采样。",
- "Material replaced on {n} faces": "已在 {n} 个面上替换材料",
- "Material replaced on 1 face": "已在 1 个面上替换材料"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
 }

@@ -2621,6 +2621,9 @@
  "Split two overlapping solids into their separate parts and their common part.": "겹치는 두 솔리드를 각각의 부분과 공통 부분으로 나눕니다.",
  "Start a new, empty model in this window.": "이 창에서 비어 있는 새 모델을 시작합니다.",
  "Stop showing the selected objects, faces and edges; they stay in the document until unhidden.": "선택한 객체, 면, 모서리를 표시하지 않습니다. 숨김 해제할 때까지 문서에 남아 있습니다.",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "면을 클릭해 칠합니다. Ctrl = 연결된 면, Ctrl+Shift = 객체, Shift = 모델 전체. Alt = 재질 추출.",
+ "Material replaced on {n} faces": "{n}개 면의 재질을 바꿨습니다",
+ "Material replaced on 1 face": "1개 면의 재질을 바꿨습니다",
  "Stop what the tool is doing; with nothing in progress, clear the selection.": "도구가 하던 작업을 멈춥니다. 진행 중인 것이 없으면 선택을 해제합니다.",
  "Swap the front and back sides of the selected faces.": "선택한 면의 앞면과 뒷면을 바꿉니다.",
  "Sweep a face along a path of edges — mouldings, pipes, turned shapes.": "면을 모서리 경로를 따라 스윕합니다 — 몰딩, 파이프, 회전체.",
@@ -4720,8 +4723,5 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "면을 클릭해 칠합니다. Ctrl = 연결된 면, Ctrl+Shift = 객체, Shift = 모델 전체. Alt = 재질 추출.",
- "Material replaced on {n} faces": "{n}개 면의 재질을 바꿨습니다",
- "Material replaced on 1 face": "1개 면의 재질을 바꿨습니다"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
 }

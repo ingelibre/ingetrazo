@@ -2621,6 +2621,9 @@
  "Show again everything that is hidden.": "Réaffiche tout ce qui est masqué.",
  "Show again the hidden things that are selected — Hidden Objects or Hidden Geometry lets you select them.": "Réaffiche les éléments masqués qui sont sélectionnés — Objets masqués ou Géométrie masquée permet de les sélectionner.",
  "Show again what the last hiding put away.": "Réaffiche ce que le dernier masquage a rangé.",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Cliquez sur une face pour la peindre. Ctrl = connectées, Ctrl+Maj = objet, Maj = modèle. Alt = pipette.",
+ "Material replaced on {n} faces": "Matériau remplacé sur {n} faces",
+ "Material replaced on 1 face": "Matériau remplacé sur 1 face",
  "Show hidden faces and edges as a see-through grid, so they can be selected again.": "Affiche les faces et arêtes masquées sous forme de grille transparente, pour pouvoir les sélectionner à nouveau.",
  "Show hidden groups and components as a see-through grid, so they can be selected again.": "Affiche les groupes et composants masqués sous forme de grille transparente, pour pouvoir les sélectionner à nouveau.",
  "Show or hide the panel with the terrain profile along a path.": "Affiche ou masque le panneau du profil de terrain le long d'un chemin.",
@@ -4720,8 +4723,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Cliquez sur une face pour la peindre. Ctrl = connectées, Ctrl+Maj = objet, Maj = modèle. Alt = pipette.",
- "Material replaced on {n} faces": "Matériau remplacé sur {n} faces",
- "Material replaced on 1 face": "Matériau remplacé sur 1 face"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
 }

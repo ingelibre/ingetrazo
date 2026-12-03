@@ -2622,6 +2622,9 @@
  "Start a new, empty model in this window.": "เริ่มสร้างโมเดลเปล่าชิ้นใหม่ในหน้าต่างนี้",
  "Stop showing the selected objects, faces and edges; they stay in the document until unhidden.": "ซ่อนวัตถุ ระนาบหน้า และเส้นขอบที่เลือกไว้; โดยยังคงอยู่ในเอกสารจนกว่าจะเลิกซ่อน",
  "Stop what the tool is doing; with nothing in progress, clear the selection.": "ยกเลิกการทำงานของเครื่องมือ; หากไม่มีการทำงานใดๆ อยู่ ให้ยกเลิกการเลือก",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "คลิกพื้นผิวเพื่อทาสี Ctrl = ที่เชื่อมกัน, Ctrl+Shift = วัตถุ, Shift = ทั้งโมเดล, Alt = ดูดตัวอย่าง",
+ "Material replaced on {n} faces": "แทนที่วัสดุบน {n} พื้นผิวแล้ว",
+ "Material replaced on 1 face": "แทนที่วัสดุบน 1 พื้นผิวแล้ว",
  "Swap the front and back sides of the selected faces.": "สลับด้านหน้าและด้านหลังของระนาบหน้าที่เลือก (Flip faces)",
  "Sweep a face along a path of edges — mouldings, pipes, turned shapes.": "กวาดระนาบหน้าไปตามแนวเส้นขอบ (Follow Me/Sweep) — คิ้วบัว, ท่อ, หรือรูปทรงกลึง",
  "Switch between perspective and a parallel projection, where sizes do not shrink with distance.": "สลับระหว่างมุมมองเพอร์สเปกทีฟและมุมมองขนาน (Parallel projection) ซึ่งขนาดจะไม่เล็กลงตามระยะทาง",
@@ -4723,8 +4726,5 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "คลิกพื้นผิวเพื่อทาสี Ctrl = ที่เชื่อมกัน, Ctrl+Shift = วัตถุ, Shift = ทั้งโมเดล, Alt = ดูดตัวอย่าง",
- "Material replaced on {n} faces": "แทนที่วัสดุบน {n} พื้นผิวแล้ว",
- "Material replaced on 1 face": "แทนที่วัสดุบน 1 พื้นผิวแล้ว"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
 }

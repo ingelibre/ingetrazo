@@ -2625,6 +2625,9 @@
  "Select everything: edges, faces, groups and dimensions.": "Wybierz wszystko: krawędzie, ściany, grupy i wymiary.",
  "Select what is not selected, and drop what is.": "Zaznacz niezaznaczone elementy i usuń zaznaczenie z pozostałych.",
  "Show again everything that is hidden.": "Pokaż jeszcze raz wszystko co ukryte.",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Kliknij ścianę, aby ją pomalować. Ctrl = połączone, Ctrl+Shift = obiekt, Shift = cały model. Alt = próbka.",
+ "Material replaced on {n} faces": "Zastąpiono materiał na {n} ścianach",
+ "Material replaced on 1 face": "Zastąpiono materiał na 1 ścianie",
  "Show again the hidden things that are selected — Hidden Objects or Hidden Geometry lets you select them.": "Pokaż ponownie wybrane ukryte rzeczy — Ukryte obiekty lub Ukryta geometria pozwalają je wybrać.",
  "Show again what the last hiding put away.": "Przywróć widoczność elementów ukrytych ostatnią operacją.",
  "Show hidden faces and edges as a see-through grid, so they can be selected again.": "Pokaż ukryte ściany i krawędzie jako przezroczystą siatkę, aby można było je ponownie wybrać.",
@@ -4728,8 +4731,5 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Kliknij ścianę, aby ją pomalować. Ctrl = połączone, Ctrl+Shift = obiekt, Shift = cały model. Alt = próbka.",
- "Material replaced on {n} faces": "Zastąpiono materiał na {n} ścianach",
- "Material replaced on 1 face": "Zastąpiono materiał na 1 ścianie"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
 }

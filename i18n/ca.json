@@ -2622,6 +2622,9 @@
  "Loading the scene into Blender…": "Carregant l'escena a Blender…",
  "Rendering the view…": "Renderitzant la vista…",
  "In sync — stop moving to update": "Sincronitzat — atura't per actualitzar",
+ "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Clic en una cara per pintar-la. Ctrl = connectades, Ctrl+Maj = objecte, Maj = model. Alt = comptagotes.",
+ "Material replaced on {n} faces": "Material substituït en {n} cares",
+ "Material replaced on 1 face": "Material substituït en 1 cara",
  "Blender stopped; it will start again": "Blender s'ha aturat; tornarà a arrencar",
  "In sync": "Sincronitzat",
  "Search commands…": "Cerca ordres…",
@@ -4722,8 +4725,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
- "Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, Shift = whole model. Alt = eyedropper.": "Clic en una cara per pintar-la. Ctrl = connectades, Ctrl+Maj = objecte, Maj = model. Alt = comptagotes.",
- "Material replaced on {n} faces": "Material substituït en {n} cares",
- "Material replaced on 1 face": "Material substituït en 1 cara"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
 }
