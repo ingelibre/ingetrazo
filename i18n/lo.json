@@ -4723,5 +4723,13 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
+  "Show selection": "ສະແດງສ່ວນທີ່ເລືອກ",
+  "Hide selection": "ເຊື່ອງສ່ວນທີ່ເລືອກ",
+  "Unlock selected objects": "ປົດລັອກວັດຖຸທີ່ເລືອກ",
+  "Lock selected objects": "ລັອກວັດຖຸທີ່ເລືອກ",
+  "Cast shadows": "ສ້າງເງົາ",
+  "Don't cast shadows": "ບໍ່ສ້າງເງົາ",
+  "Receive shadows": "ຮັບເງົາ",
+  "Don't receive shadows": "ບໍ່ຮັບເງົາ"
 }

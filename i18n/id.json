@@ -4723,5 +4723,13 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
+  "Show selection": "Tampilkan pilihan",
+  "Hide selection": "Sembunyikan pilihan",
+  "Unlock selected objects": "Buka kunci objek terpilih",
+  "Lock selected objects": "Kunci objek terpilih",
+  "Cast shadows": "Hasilkan bayangan",
+  "Don't cast shadows": "Jangan hasilkan bayangan",
+  "Receive shadows": "Terima bayangan",
+  "Don't receive shadows": "Jangan terima bayangan"
 }

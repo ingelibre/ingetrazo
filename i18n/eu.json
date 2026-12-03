@@ -4719,5 +4719,13 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
+  "Show selection": "Erakutsi hautapena",
+  "Hide selection": "Ezkutatu hautapena",
+  "Unlock selected objects": "Desblokeatu hautatutako objektuak",
+  "Lock selected objects": "Blokeatu hautatutako objektuak",
+  "Cast shadows": "Itzalak proiektatu",
+  "Don't cast shadows": "Ez proiektatu itzalik",
+  "Receive shadows": "Itzalak jaso",
+  "Don't receive shadows": "Ez jaso itzalik"
 }

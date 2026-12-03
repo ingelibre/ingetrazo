@@ -4720,5 +4720,13 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
+  "Show selection": "Auswahl einblenden",
+  "Hide selection": "Auswahl ausblenden",
+  "Unlock selected objects": "Ausgewählte Objekte entsperren",
+  "Lock selected objects": "Ausgewählte Objekte sperren",
+  "Cast shadows": "Schatten werfen",
+  "Don't cast shadows": "Keine Schatten werfen",
+  "Receive shadows": "Schatten empfangen",
+  "Don't receive shadows": "Keine Schatten empfangen"
 }
