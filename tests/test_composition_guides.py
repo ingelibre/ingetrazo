@@ -502,6 +502,19 @@ def _ink(key, turn=0, w=300, h=200):
     return img
 
 
+def _same_ink(a, b) -> bool:
+    """Whether two pictures show the same lines. A mirrored line is drawn
+    from its other end, and its smoothed edge may differ a little: equal
+    pixels would ask for more than the eye sees."""
+    diff = ink = 0
+    for y in range(a.height()):
+        for x in range(a.width()):
+            p, q = a.pixelColor(x, y).alpha(), b.pixelColor(x, y).alpha()
+            diff += abs(p - q)
+            ink += max(p, q)
+    return ink > 0 and diff < 0.1 * ink
+
+
 def _drawn(img, x, y) -> bool:
     return img.pixelColor(x, y).alpha() > 0
 
@@ -575,10 +588,11 @@ def test_the_spiral_has_eight_orientations():
 def test_the_golden_triangle_has_two_ways_and_each_flip_changes_it():
     from views.composition_guides import FLIP_H, FLIP_V, TURN_90
     plain = _ink("golden_triangle", 0)
-    assert _ink("golden_triangle", FLIP_H) != plain
-    assert _ink("golden_triangle", FLIP_V) != plain
-    assert _ink("golden_triangle", FLIP_H) == _ink("golden_triangle", FLIP_V)
-    assert _ink("golden_triangle", FLIP_H | FLIP_V) == plain
+    across, down = (_ink("golden_triangle", t) for t in (FLIP_H, FLIP_V))
+    assert not _same_ink(across, plain)
+    assert not _same_ink(down, plain)
+    assert _same_ink(across, down)
+    assert _same_ink(_ink("golden_triangle", FLIP_H | FLIP_V), plain)
     assert _ink("golden_triangle", TURN_90) == plain    # not its to turn
 
 
