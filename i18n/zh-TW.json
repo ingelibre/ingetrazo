@@ -193,6 +193,10 @@
  "Add a text block": "新增文字區塊",
  "Add an image": "新增圖像",
  "Add location…": "新增位置…",
+ "Show Grid": "顯示網格",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "編輯時以細線繪製地形的網格單元；地面保持平滑",
+ "{count} selected vertices rise with the push": "選取的 {count} 個頂點隨推動升起",
+ "{count} selected vertices": "已選 {count} 個頂點",
  "Add the layer legend": "新增圖層圖例",
  "Add the title block": "新增標題欄",
  "African style": "非洲風格",
@@ -4723,9 +4727,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
- "Show Grid": "顯示網格",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "編輯時以細線繪製地形的網格單元；地面保持平滑",
- "{count} selected vertices rise with the push": "選取的 {count} 個頂點隨推動升起",
- "{count} selected vertices": "已選 {count} 個頂點"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
 }

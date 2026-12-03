@@ -193,6 +193,10 @@
  "Add a graphic scale bar": "スケールバーを追加",
  "Add a model-view frame": "モデルビューの枠を追加",
  "Add a model-view frame (two clicks or drag)": "モデルビューの枠を追加（2回クリックまたはドラッグ）",
+ "Show Grid": "グリッドを表示",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "編集中は地形のセルを細い線で描きます。地面はなめらかなままです",
+ "{count} selected vertices rise with the push": "選択した {count} 個の頂点が押し上げに合わせて上がります",
+ "{count} selected vertices": "選択した頂点 {count} 個",
  "Add a north arrow": "方位記号を追加",
  "Add a text block": "テキストブロックを追加",
  "Add an image": "画像を追加",
@@ -4720,9 +4724,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
- "Show Grid": "グリッドを表示",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "編集中は地形のセルを細い線で描きます。地面はなめらかなままです",
- "{count} selected vertices rise with the push": "選択した {count} 個の頂点が押し上げに合わせて上がります",
- "{count} selected vertices": "選択した頂点 {count} 個"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
 }

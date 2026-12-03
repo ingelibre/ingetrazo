@@ -193,6 +193,10 @@
  "Add a graphic scale bar": "Ajouter une échelle graphique",
  "Add a model-view frame": "Ajouter un cadre de vue du modèle",
  "Add a model-view frame (two clicks or drag)": "Ajouter un cadre de vue du modèle (deux clics ou glisser)",
+ "Show Grid": "Afficher la grille",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Dessine les cellules du terrain en traits fins pendant que vous le modifiez ; le terrain reste lisse",
+ "{count} selected vertices rise with the push": "{count} sommets sélectionnés montent avec la poussée",
+ "{count} selected vertices": "{count} sommets sélectionnés",
  "Add a north arrow": "Ajouter une flèche nord",
  "Add a text block": "Ajouter un bloc de texte",
  "Add an image": "Ajouter une image",
@@ -4720,9 +4724,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
- "Show Grid": "Afficher la grille",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Dessine les cellules du terrain en traits fins pendant que vous le modifiez ; le terrain reste lisse",
- "{count} selected vertices rise with the push": "{count} sommets sélectionnés montent avec la poussée",
- "{count} selected vertices": "{count} sommets sélectionnés"
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
 }

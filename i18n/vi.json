@@ -194,6 +194,10 @@
  "Add a model-view frame": "Thêm khung xem mô hình",
  "Add a model-view frame (two clicks or drag)": "Thêm khung xem mô hình (hai lần nhấp hoặc kéo)",
  "Add a north arrow": "Thêm mũi tên hướng bắc",
+ "Show Grid": "Hiện lưới",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Vẽ các ô của địa hình bằng nét mảnh khi bạn chỉnh sửa; địa hình vẫn mịn",
+ "{count} selected vertices rise with the push": "{count} đỉnh đã chọn nâng lên theo lực đẩy",
+ "{count} selected vertices": "{count} đỉnh đã chọn",
  "Add a text block": "Thêm khối văn bản",
  "Add an image": "Thêm một hình ảnh",
  "Add location…": "Thêm vị trí…",
@@ -4747,9 +4751,5 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
- "Show Grid": "Hiện lưới",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "Vẽ các ô của địa hình bằng nét mảnh khi bạn chỉnh sửa; địa hình vẫn mịn",
- "{count} selected vertices rise with the push": "{count} đỉnh đã chọn nâng lên theo lực đẩy",
- "{count} selected vertices": "{count} đỉnh đã chọn"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
 }

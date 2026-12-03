@@ -193,6 +193,10 @@
  "Add a graphic scale bar": "เพิ่มแถบมาตราส่วนกราฟิก",
  "Add a model-view frame": "เพิ่มกรอบมุมมองโมเดล",
  "Add a model-view frame (two clicks or drag)": "เพิ่มกรอบมุมมองโมเดล (คลิกสองครั้งหรือลาก)",
+ "Show Grid": "แสดงตาราง",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "วาดช่องของภูมิประเทศเป็นเส้นบางขณะที่คุณแก้ไข พื้นยังคงเรียบ",
+ "{count} selected vertices rise with the push": "จุดยอดที่เลือก {count} จุดยกขึ้นตามแรงดัน",
+ "{count} selected vertices": "จุดยอดที่เลือก {count} จุด",
  "Add a north arrow": "เพิ่มสัญลักษณ์ทิศเหนือ",
  "Add a text block": "เพิ่มบล็อกข้อความ",
  "Add an image": "เพิ่มรูปภาพ",
@@ -4723,9 +4727,5 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Show Grid": "แสดงตาราง",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "วาดช่องของภูมิประเทศเป็นเส้นบางขณะที่คุณแก้ไข พื้นยังคงเรียบ",
- "{count} selected vertices rise with the push": "จุดยอดที่เลือก {count} จุดยกขึ้นตามแรงดัน",
- "{count} selected vertices": "จุดยอดที่เลือก {count} จุด"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
 }

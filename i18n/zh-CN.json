@@ -193,6 +193,10 @@
  "Add a graphic scale bar": "添加图形比例尺",
  "Add a model-view frame": "添加模型视图框",
  "Add a model-view frame (two clicks or drag)": "添加模型视图框（两次点击或拖动）",
+ "Show Grid": "显示网格",
+ "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "编辑时以细线绘制地形的网格单元；地面保持平滑",
+ "{count} selected vertices rise with the push": "选中的 {count} 个顶点随推动升起",
+ "{count} selected vertices": "已选 {count} 个顶点",
  "Add a north arrow": "添加指南针",
  "Add a text block": "添加文本块",
  "Add an image": "添加图像",
@@ -4720,9 +4724,5 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
- "Show Grid": "显示网格",
- "Draws the terrain's cells as fine lines while you edit it; the ground stays smooth": "编辑时以细线绘制地形的网格单元；地面保持平滑",
- "{count} selected vertices rise with the push": "选中的 {count} 个顶点随推动升起",
- "{count} selected vertices": "已选 {count} 个顶点"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
 }
