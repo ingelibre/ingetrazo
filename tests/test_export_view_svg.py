@@ -1444,7 +1444,7 @@ def test_each_guide_falls_where_it_should(key, fracs):
     draw_guides(p, page, key)
     p.end()
     # A row that no horizontal guide crosses: only the upright ones light.
-    lit = [x for x in range(1, 300) if img.pixelColor(x, 90).red() > 150]
+    lit = [x for x in range(1, 300) if img.pixelColor(x, 90).value() > 150]
     for f in fracs:
         assert any(abs(x - f * 300) <= 1.5 for x in lit), (key, f, lit)
     # Nothing far from them.
