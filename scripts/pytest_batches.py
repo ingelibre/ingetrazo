@@ -11,7 +11,7 @@ Destroying them per test was tried (08-10) and turned up Qt/Python
 lifetime crashes file by file; batches bound the memory without changing
 what the tests do. A batch that crashes counts as a failure, by name.
 
-    scripts/pytest_batches.py [-m 'not slow'] [--batches 6] [--shard K/N] [tests]
+    scripts/pytest_batches.py [-m 'not slow'] [--batches 12] [--shard K/N] [tests]
 
 ``--shard K/N`` runs only the K-th of N interleaved shares of the batches
 (K from 1), so N runners in a CI matrix split the suite between them; the
@@ -89,7 +89,9 @@ def _kill(proc) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("-m", dest="marker", default=None)
-    ap.add_argument("--batches", type=int, default=6)
+    # Twelve, not six: with ~1 080 files, one of six went past 17 GB (Windows).
+    # Each is half of one of those six, so no file gets new neighbours.
+    ap.add_argument("--batches", type=int, default=12)
     ap.add_argument("--shard", default=None,
                     help="K/N: run only the K-th of N shares of the batches")
     ap.add_argument("path", nargs="?", default="tests")
