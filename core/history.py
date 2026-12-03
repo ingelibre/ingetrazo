@@ -2164,6 +2164,28 @@ class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
         self._new_aspect = aspect if w else None
         self._aspects: dict = {}
         self._tinted: dict = {}
+        # What the faces wear: the new image, or — under an opacity map —
+        # the new image cut out by that map (see _edited_material).
+        self._picture = self._path
+
+    def _edited_material(self, old):
+        # A material cut out by an opacity map («Material for the render»)
+        # stays cut out: the new image takes the map's transparency, and the
+        # map remembers the NEW image as its base, so removing the map later
+        # gives back this image, not the one it replaced.
+        from dataclasses import replace
+        maps = old.maps
+        opacity = (maps or {}).get("opacity")
+        mask = ((opacity or {}).get("texture") or {}).get("path")
+        if mask:
+            from core.material_maps import cut_out
+            cut = cut_out(self._path, mask, opacity.get("flip") is True)
+            if cut:
+                self._picture = cut
+                item = {**opacity, "texture": {**opacity["texture"],
+                                               "base": self._path}}
+                maps = {**maps, "opacity": item}
+        return replace(old, texture=self.edited(old.texture), maps=maps)
 
     def _old_aspect(self, tex):
         base = tex.get("base") or tex.get("path")
@@ -2180,7 +2202,7 @@ class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
         tint = tex.get("tint")
         plain = {k: v for k, v in tex.items()
                  if k not in ("tint", "tint_mode")}
-        out = image_replaced(plain, self._path, self._old_aspect(tex),
+        out = image_replaced(plain, self._picture, self._old_aspect(tex),
                              self._new_aspect)
         if not tint:
             return out
@@ -2190,7 +2212,7 @@ class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
         key = (tuple(tint), mode)
         if key not in self._tinted:
             self._tinted[key] = tinted_texture(
-                {"path": self._path}, tint, mode)
+                {"path": self._picture}, tint, mode)
         made = self._tinted[key]
         return {**out, **{k: made[k] for k in
                           ("path", "base", "tint", "tint_mode") if k in made}}

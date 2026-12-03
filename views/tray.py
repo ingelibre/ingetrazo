@@ -4064,7 +4064,12 @@ class MaterialsPanel(QWidget):
         reg = scene.materials.get(name)
         if reg is None or not reg.texture:
             return False
-        source = reg.texture.get("base") or reg.texture.get("path") or ""
+        # Under an opacity map the face wears a cut-out copy in the cache;
+        # the folder to start in is the one of the image it was cut from.
+        cut_from = (((reg.maps or {}).get("opacity") or {})
+                    .get("texture") or {}).get("base")
+        source = (cut_from or reg.texture.get("base")
+                  or reg.texture.get("path") or "")
         start = (str(Path(source).parent) if source and Path(source).parent
                  .is_dir() else str(_TEX_DIR))
         path_str, _ = file_dialogs.getOpenFileName(

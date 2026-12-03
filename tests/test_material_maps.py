@@ -735,3 +735,30 @@ def test_a_colour_of_the_model_gets_maps_from_the_panel(leaf, monkeypatch,
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def test_a_new_image_on_a_cut_out_material_stays_cut_out(leaf, tmp_path):
+    """«Change image…» (#1771) on a material cut out by an opacity map: the
+    new image takes the map's transparency, and removing the map later gives
+    back the NEW image, not the one it replaced; one undo puts both back."""
+    from core.history import ReplaceMaterialImageCommand
+    scene, faces, group = _leafy(leaf)
+    hist = History(scene)
+    cut = mm.cut_out(leaf["color"], leaf["opacity"])
+    maps = {"opacity": {"texture": {"path": leaf["opacity"],
+                                    "base": leaf["color"]}}}
+    hist.execute(SetMaterialMapsCommand("Hoja", cut, None, None, maps))
+    brick = _picture(tmp_path / "brick.png", (180, 60, 40), (180, 60, 40))
+    assert hist.execute(ReplaceMaterialImageCommand("Hoja", brick))
+    mat = scene.materials["Hoja"]
+    shown = mat.texture["path"]
+    assert _alphas(shown) == [255, 0]                    # still cut out
+    assert QImage(shown).pixelColor(1, 1).red() == 180   # in brick
+    assert faces[0].attrs["texture"]["path"] == shown
+    assert group.material["texture"]["path"] == shown
+    assert mat.maps["opacity"]["texture"]["base"] == brick
+    assert mat.maps["opacity"]["texture"]["path"] == leaf["opacity"]
+    hist.undo()
+    mat = scene.materials["Hoja"]
+    assert mat.texture["path"] == cut and mat.maps == maps
+    assert faces[0].attrs["texture"]["path"] == cut
