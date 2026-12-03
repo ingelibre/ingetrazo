@@ -3141,6 +3141,8 @@
  "Removed {n} intermediate points": "중간 점 {n}개를 제거했습니다",
  "No collinear segments to join.": "연결할 일직선 세그먼트가 없습니다.",
  "{n} points will be taken away": "점 {n}개가 제거됩니다",
+ "Soft shadows: {level}": "부드러운 그림자: {level}",
+ "Sharp shadows (soft shadows are off)": "선명한 그림자 (부드러운 그림자 꺼짐)",
  "No point can be taken away": "제거할 수 있는 점이 없습니다",
  "Join": "연결",
  "Points taken away": "제거된 점",

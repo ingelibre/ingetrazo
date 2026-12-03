@@ -3140,6 +3140,8 @@
  "Layer colour": "Geruzen kolorea",
  "Folder": "Karpeta",
  "New folder": "Karpeta berria",
+ "Soft shadows: {level}": "Itzal leunak: {level}",
+ "Sharp shadows (soft shadows are off)": "Itzal zorrotzak (itzal leunak itzalita daude)",
  "Folder name:": "Karpeta izena:",
  "New layers start hidden in existing scenes": "Geruza berriak lehendik dauden eszenetan ezkutatuta sortzen dira",
  "A layer made after the scenes were saved does not turn up in them.": "Eszenak gorde ondoren sortutako geruza ez da horietan agertzen.",

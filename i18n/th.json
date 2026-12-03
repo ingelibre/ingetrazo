@@ -3143,6 +3143,8 @@
  "{n} points will be taken away": "จะนำจุดออก {n} จุด",
  "No point can be taken away": "ไม่สามารถนำจุดใดออกได้",
  "Join": "รวม",
+ "Soft shadows: {level}": "เงานุ่ม: {level}",
+ "Sharp shadows (soft shadows are off)": "เงาคมชัด (ปิดเงานุ่มอยู่)",
  "Points taken away": "จุดที่นำออก",
  "Kept: almost straight, but a real corner": "คงไว้: เกือบเป็นเส้นตรง แต่มุมจริง",
  "Kept: another edge meets the line here": "คงไว้: มีขอบอื่นมาบรรจบกับเส้นที่นี่",

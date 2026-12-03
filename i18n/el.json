@@ -3140,6 +3140,8 @@
  "Layer colour": "Χρώμα στρώσης",
  "Folder": "Φάκελος",
  "New folder": "Νέος φάκελος",
+ "Soft shadows: {level}": "Απαλές σκιές: {level}",
+ "Sharp shadows (soft shadows are off)": "Καθαρές σκιές (οι απαλές σκιές είναι ανενεργές)",
  "Folder name:": "Όνομα φακέλου:",
  "New layers start hidden in existing scenes": "Οι νέες στρώσεις ξεκινούν κρυφές στις υπάρχουσες σκηνές",
  "A layer made after the scenes were saved does not turn up in them.": "Μια στρώση που δημιουργήθηκε μετά την αποθήκευση των σκηνών δεν εμφανίζεται σε αυτές.",
