@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QStyle,
                                QStyleOptionTab, QTabBar, QToolButton, QWidget)
 
 from core.i18n import tr
+from views.menu_rows import MenuRowHighlight, views_bounds
 
 #: A project shows its scenes as tabs unless its tab's menu turned them off.
 SCENE_TABS_DEFAULT = True
@@ -343,11 +344,12 @@ def keep_inside(at: QPoint, size, bounds) -> QPoint:
     return QPoint(max(x, bounds.left()), max(y, bounds.top()))
 
 
-class CompositionGuidesRow(QWidget):
+class CompositionGuidesRow(MenuRowHighlight, QWidget):
     """A menu row: a tick box, as the menu's other on/off entries have,
     that shows or hides the composition guides in ``viewport`` — the active
     view — and «Composition Guides», which opens the list of guides beside
-    it."""
+    it. Lit as the menu's own entries while hovered or while its list is
+    open, and its list kept inside the views (views/menu_rows.py)."""
 
     #: How long the pointer rests on the name before the list opens (ms),
     #: as a menu's own submenus wait.
@@ -429,6 +431,7 @@ class CompositionGuidesRow(QWidget):
         self._hover.setSingleShot(True)
         self._hover.setInterval(self.HOVER_MS)
         self._hover.timeout.connect(self.open_list)
+        self.watch_list()
         self.sync()
 
     def chosen(self) -> str:
@@ -490,17 +493,10 @@ class CompositionGuidesRow(QWidget):
 
     def open_list(self) -> None:
         """The list of guides, beside the row: on its right, or on its left
-        when the window has no room there — never out of the window."""
-        if self.list_menu.isVisible():
-            return
-        size = self.list_menu.sizeHint()
-        right = self.mapToGlobal(QPoint(self.width(), 0))
-        left = self.mapToGlobal(QPoint(-size.width(), 0))
-        bounds = window_bounds(self.menu)
-        at = right
-        if bounds is not None and right.x() + size.width() > bounds.right() + 1:
-            at = left
-        self.list_menu.popup(keep_inside(at, size, bounds))
+        when there is no room there; inside the views, never over the
+        command and help bar (out of the window when no view is shown)."""
+        self.open_beside(views_bounds(self.viewport)
+                         or window_bounds(self.menu))
 
     def _over_switch(self, pos) -> bool:
         return self.switch.geometry().contains(pos)
