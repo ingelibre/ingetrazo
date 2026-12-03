@@ -249,6 +249,52 @@ def world_faces_painted(scene, face_me=None, figures: bool = True):
             yield from _group_faces(g)
 
 
+def objects_painted(scene, face_me):
+    """:func:`world_faces_painted` without the figures, one object at a
+    time, as ``(name, faces)``: the loose geometry and each top-level group
+    or component — a chest of drawers is one thing, drawers and all. When
+    the whole model sits inside a single group, its pieces are the objects.
+
+    For a render that tells them apart (its object colours, Cryptomatte)."""
+    from core.group import iter_painted_placements, transformed_mesh
+    from core.i18n import tr
+
+    def name(g):
+        return getattr(g, "name", "") or tr("Group")
+
+    groups = [g for g in getattr(scene, "groups", [])
+              if scene.entity_visible(g)]
+    loose = [(f, f.attrs) for f in scene.loose_mesh.faces
+             if scene.entity_visible(f)]
+    if loose:
+        yield tr("Loose geometry"), loose
+    if loose or len(groups) != 1 or not getattr(groups[0], "children", None):
+        for g in groups:
+            yield name(g), (_placements_facing(g, face_me, False)
+                            if _has_billboard(g) else _group_faces(g))
+        return
+    # One group holds it all: open it, and any other that only wraps one.
+    group, world, paint = groups[0], None, None
+    while True:
+        m = getattr(group, "xform", None)
+        if m is not None:
+            world = m if world is None else world * m
+        paint = getattr(group, "material", None) or paint
+        kids = list(group.children)
+        if group.mesh.faces or len(kids) != 1 or not kids[0].children:
+            break
+        group = kids[0]
+    mesh = group.mesh if world is None else transformed_mesh(group.mesh, world)
+    yield name(group), [(f, _shown(f, paint)) for f in mesh.faces]
+    for kid in kids:
+        faces = []
+        for p, m, worn in iter_painted_placements(kid, world, paint):
+            if not getattr(p, "billboard", False):
+                mesh = p.mesh if m is None else transformed_mesh(p.mesh, m)
+                faces += [(f, _shown(f, worn)) for f in mesh.faces]
+        yield name(kid), faces
+
+
 def collect_geometry(scene, face_me=None):
     """Group the scene's triangles by material.
 
@@ -278,19 +324,30 @@ def collect_geometry(scene, face_me=None):
     return materials, prims
 
 
-def collect_geometry_split(scene, face_me):
+def collect_geometry_split(scene, face_me, by_object=False):
     """:func:`collect_geometry` with the face-me figures apart: returns
     ``(materials, prims, figures)`` where ``prims`` holds everything else
     and each figure is ``{"prims": …, "feet": QVector3D, "yaw": float}``
-    (see :func:`faceme_figures`); ``materials`` covers all of them."""
+    (see :func:`faceme_figures`); ``materials`` covers all of them.
+    ``by_object``: ``prims`` is a list of ``(name, prims)``, one per object
+    (:func:`objects_painted`)."""
     materials: dict[tuple, dict] = {}
-    prims: dict[tuple, list] = {}
     smoother = SmoothNormals()
-    for face, attrs in world_faces_painted(scene, face_me, figures=False):
-        _add_face(face, materials, prims, attrs, smoother)
+    if by_object:
+        prims = []
+        for name, faces in objects_painted(scene, face_me):
+            own: dict[tuple, list] = {}
+            for face, attrs in faces:
+                _add_face(face, materials, own, attrs, smoother)
+            if own:
+                prims.append((name, own))
+    else:
+        prims = {}
+        for face, attrs in world_faces_painted(scene, face_me, figures=False):
+            _add_face(face, materials, prims, attrs, smoother)
     figures = []
     for faces, feet, yaw in faceme_figures(scene, face_me):
-        own: dict[tuple, list] = {}
+        own = {}
         for face in faces:
             _add_face(face, materials, own, smoother=smoother)
         if own:

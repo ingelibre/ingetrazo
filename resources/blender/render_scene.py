@@ -23,9 +23,15 @@ line on stdin — ``{"camera": …, "output": …, "width": …, "height": …,
 with the view»: only the camera travels, and the face-me figures (glTF
 nodes with ``ingetrazo_faceme`` = feet + heading in their extras) are turned
 toward each new camera instead of exporting the model again.
+
+With ``"passes": {"wanted": [...], "png": {...}, "exr": …}`` the pictures to
+retouch the image with are made after it, by ``render_passes.py`` next to
+this file. One that fails says ``INGETRAZO no pass <which>``; the image is
+there all the same.
 """
 import json
 import math
+import os
 import sys
 
 import bpy
@@ -435,13 +441,45 @@ def main():
     if job.get("serve"):
         serve(scene, figures)
         return
+    passes = load_passes(job.get("passes"), scene)
     say("rendering", w, "x", h)
     bpy.ops.render.render(write_still=True)
     if job.get("blend"):
         bpy.ops.wm.save_as_mainfile(filepath=job["blend"])
         say("blend", job["blend"])
+    if passes is not None:
+        make_passes(passes, job, scene)
     say("done", job["output"])
 
+
+def load_passes(cfg, scene):
+    """Set up what the image's render has to measure for the passes; the
+    module that makes them, or None when there are none to make."""
+    if not cfg:
+        return None
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        sys.dont_write_bytecode = True         # the folder is the user's
+        import render_passes
+        render_passes.prepare(scene, cfg["wanted"])
+        return render_passes
+    except Exception as exc:                   # noqa: BLE001 — image first
+        say("no passes", repr(exc))
+        return None
+
+
+def make_passes(passes, job, scene):
+    cfg = job["passes"]
+    wanted, names = cfg["wanted"], cfg["png"]
+    say("passes", len(wanted))
+    for make, args in (
+            (passes.save_passes, (cfg["exr"], scene.view_settings.exposure)),
+            (passes.extra_renders, (cfg["exr"] + ".tmp.exr",
+                                    int(job.get("samples", 64))))):
+        try:
+            make(bpy, scene, wanted, names, *args, say)
+        except Exception as exc:               # noqa: BLE001 — image first
+            say("no passes", repr(exc))
 
 
 def serve(scene, figures):
