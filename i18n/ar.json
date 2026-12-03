@@ -2466,6 +2466,8 @@
  "Done. The image is open in its own window; «Show image» brings it back.": "منتهي. الصورة مفتوحة في نافذتها الخاصة؛ «إظهار الصورة» يعيدها.",
  "Also keep the .blend file": "احتفظ أيضًا بملف .blend",
  "To retouch the scene in Blender afterwards": "لتنقيح المشهد في Blender بعد ذلك",
+ "Section plane placed in «{group}» — it cuts only this group": "تم وضع مستوى المقطع في «{group}» — يقطع هذه المجموعة فقط",
+ "Cuts only «{group}» and what it holds": "يقطع «{group}» وما بداخلها فقط",
  "The height follows the view's proportions": "الارتفاع يتبع نسب العرض",
  "Show all panels": "إظهار كافة اللوحات",
  "AI": "الذكاء الاصطناعي",
@@ -4756,7 +4758,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "Section plane placed in «{group}» — it cuts only this group": "تم وضع مستوى المقطع في «{group}» — يقطع هذه المجموعة فقط",
- "Cuts only «{group}» and what it holds": "يقطع «{group}» وما بداخلها فقط"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

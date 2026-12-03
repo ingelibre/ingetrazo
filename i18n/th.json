@@ -2449,6 +2449,8 @@
  "Neutral white": "สีขาวธรรมชาติ",
  "Daylight": "แสงแดดกลางวัน",
  "Sun strength:": "ความเข้มแสงอาทิตย์:",
+ "Section plane placed in «{group}» — it cuts only this group": "วางระนาบตัดใน “{group}” แล้ว — ตัดเฉพาะกลุ่มนี้",
+ "Cuts only «{group}» and what it holds": "ตัดเฉพาะ “{group}” และสิ่งที่อยู่ภายใน",
  "Change date and time…": "เปลี่ยนวันที่และเวลา…",
  "The Shadows panel: with the sun low, the sky turns to a sunset": "แผงควบคุมเงา: เมื่อดวงอาทิตย์คล้อยต่ำ ท้องฟ้าจะเปลี่ยนเป็นอาทิตย์อัสดง",
  "0° north (green axis), 90° east (red axis)": "0° ทิศเหนือ (แกนสีเขียว), 90° ทิศตะวันออก (แกนสีแดง)",
@@ -4723,7 +4725,5 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Section plane placed in «{group}» — it cuts only this group": "วางระนาบตัดใน “{group}” แล้ว — ตัดเฉพาะกลุ่มนี้",
- "Cuts only «{group}» and what it holds": "ตัดเฉพาะ “{group}” และสิ่งที่อยู่ภายใน"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
 }

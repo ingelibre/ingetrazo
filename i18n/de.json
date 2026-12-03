@@ -2447,6 +2447,8 @@
  "Night — your lights": "Nacht — deine Lichter",
  "Overcast — soft light": "Bewölkt — weiches Licht",
  "Warm (2 700 K)": "Warm (2 700 K)",
+ "Section plane placed in «{group}» — it cuts only this group": "Schnittebene in „{group}“ platziert — sie schneidet nur diese Gruppe",
+ "Cuts only «{group}» and what it holds": "Schneidet nur „{group}“ und seinen Inhalt",
  "Neutral (4 000 K)": "Neutral (4 000 K)",
  "Cool (6 500 K)": "Kalt (6 500 K)",
  "No sun: a dark sky, a faint moon and your {n} light(s) switched on.": "Keine Sonne: ein dunkler Himmel, ein schwacher Mond und deine {n} eingeschalteten Licht(er).",
@@ -4720,7 +4722,5 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
- "Section plane placed in «{group}» — it cuts only this group": "Schnittebene in „{group}“ platziert — sie schneidet nur diese Gruppe",
- "Cuts only «{group}» and what it holds": "Schneidet nur „{group}“ und seinen Inhalt"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
 }
