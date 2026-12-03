@@ -4507,14 +4507,52 @@ class StylesPanel(QWidget):
             ("triangle", "endpoint_triangle", "Triangle")))
         edges.addLayout(endpoint_row, 5, 1)
 
+        # Hand-drawn edges: an architect's freehand sketch (each edge bows a
+        # little and runs past its ends) or a technical drawing inked by
+        # hand; the last button goes over the sketch's edges twice.
+        self._hand_drawn = QCheckBox(tr("Hand-drawn"))
+        self._hand_drawn.setToolTip(tr(
+            "Draw the edges as a freehand sketch. Geometry stays unchanged."))
+        self._hand_drawn.toggled.connect(self._apply_edits)
+        edges.addWidget(self._hand_drawn, 6, 0)
+        self._hand_amount = self._edge_pixels(self._hand_drawn, "hand_amount", (1, 10))
+        self._hand_amount.setToolTip(tr(
+            "How far a stroke strays from its edge, in screen pixels."))
+        hand_row = QHBoxLayout()
+        hand_row.setSpacing(3)
+        hand_row.addWidget(self._hand_amount)
+        self._hand_styles = self._edge_shapes(hand_row, (
+            ("sketch", "hand_sketch",
+             "Sketch: loose strokes that bow and run past the corners"),
+            ("technical", "hand_technical",
+             "Technical: straight inked lines with a hand-drawn finish"),
+            ("loose", "hand_loose",
+             "Loose: quick strokes of varied weight with long, faint construction lines")))
+        # _edge_shapes ends its row with a stretch: the double stroke
+        # button goes before it, beside the two hands.
+        hand_row.takeAt(hand_row.count() - 1)
+        from views.icons import tool_icon
+        self._hand_double = QToolButton()
+        self._hand_double.setCheckable(True)
+        self._hand_double.setIcon(tool_icon("hand_double"))
+        self._hand_double.setProperty("icon_key", "hand_double")
+        self._hand_double.setToolTip(tr("Double stroke: go over some edges a second time"))
+        self._hand_double.setAccessibleName(tr("Double stroke"))
+        self._hand_double.setFixedSize(26, 26)
+        self._hand_double.setIconSize(QSize(20, 20))
+        self._hand_double.toggled.connect(self._apply_edits)
+        hand_row.addWidget(self._hand_double)
+        hand_row.addStretch(1)
+        edges.addLayout(hand_row, 6, 1)
+
         self._dashes = QCheckBox(tr("Layer line"))
         self._dashes.setToolTip(tr(
             "Show the line patterns assigned in Layers. Continuous layers stay solid. "
             "Turn off to draw all layer lines solid; back edges keep their own dashes."))
         self._dashes.toggled.connect(self._apply_edits)
-        edges.addWidget(self._dashes, 6, 0, 1, 2)
+        edges.addWidget(self._dashes, 7, 0, 1, 2)
 
-        edges.addWidget(QLabel(tr("Color:")), 7, 0)
+        edges.addWidget(QLabel(tr("Color:")), 8, 0)
         color_row = QHBoxLayout()
         self._edge_color_mode = QComboBox()
         self._edge_color_mode.setToolTip(tr(
@@ -4528,9 +4566,9 @@ class StylesPanel(QWidget):
         self._edge_c = self._swatch(tr("Edge color"), "edge_color")
         self._edge_c.setFixedWidth(28)
         color_row.addWidget(self._edge_c)
-        edges.addLayout(color_row, 7, 1)
+        edges.addLayout(color_row, 8, 1)
         self._edge_material_help = self._notice(self._edge_color_mode.toolTip())
-        edges.addWidget(self._edge_material_help, 8, 0, 1, 2)
+        edges.addWidget(self._edge_material_help, 9, 0, 1, 2)
         # Hidden Geometry (#831): the same switch as Camera ▸ Hidden
         # Geometry — the hidden edges and faces, and the soft edges of a
         # curved surface (a cylinder's facets), drawn dotted. A scene flag,
@@ -4542,7 +4580,7 @@ class StylesPanel(QWidget):
             "surfaces (a cylinder's facets), dotted — the same as Camera ▸ "
             "Hidden Geometry."))
         self._hidden_geo.toggled.connect(self._on_hidden_geometry)
-        edges.addWidget(self._hidden_geo, 9, 0, 1, 2)
+        edges.addWidget(self._hidden_geo, 10, 0, 1, 2)
 
         faces.addWidget(QLabel(tr("Front color:")), 1, 0)
         self._front_c = self._swatch(
@@ -4891,8 +4929,15 @@ class StylesPanel(QWidget):
         for toggle, field in ((self._profiles, self._profile_width),
                               (self._depth_cue, self._depth_cue_width),
                               (self._extensions, self._extension_length),
-                              (self._endpoints, self._endpoint_length)):
+                              (self._endpoints, self._endpoint_length),
+                              (self._hand_drawn, self._hand_amount)):
             field.setEnabled(toggle.isChecked())
+        for button in self._hand_styles.buttons():
+            button.setEnabled(self._hand_drawn.isChecked())
+        # A technical drawing is inked once.
+        self._hand_double.setEnabled(
+            self._hand_drawn.isChecked()
+            and self._hand_styles.checkedButton().property("shape") in ("sketch", "loose"))
         for button in self._profile_caps.buttons():
             button.setEnabled(self._profiles.isChecked())
         for button in self._endpoint_types.buttons():
@@ -5011,6 +5056,11 @@ class StylesPanel(QWidget):
             self._endpoint_size.setValue(style.endpoint_size)
             for button in self._endpoint_types.buttons():
                 button.setChecked(button.property("shape") == style.endpoint_type)
+            self._hand_drawn.setChecked(style.hand_drawn)
+            self._hand_amount.setValue(style.hand_amount)
+            for button in self._hand_styles.buttons():
+                button.setChecked(button.property("shape") == style.hand_style)
+            self._hand_double.setChecked(style.hand_double)
             self._dashes.setChecked(style.dashes)
             self._edge_color_mode.setCurrentIndex(
                 self._edge_color_mode.findData(style.edge_color_mode))
@@ -5109,6 +5159,10 @@ class StylesPanel(QWidget):
         style.endpoint_length = self._endpoint_length.value()
         style.endpoint_type = self._endpoint_types.checkedButton().property("shape")
         style.endpoint_size = self._endpoint_size.value()
+        style.hand_drawn = self._hand_drawn.isChecked()
+        style.hand_amount = self._hand_amount.value()
+        style.hand_style = self._hand_styles.checkedButton().property("shape")
+        style.hand_double = self._hand_double.isChecked()
         style.dashes = self._dashes.isChecked()
         style.edge_color_mode = self._edge_color_mode.currentData()
         self._sync_edge_controls()
