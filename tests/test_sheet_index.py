@@ -56,11 +56,21 @@ def test_per_page_splits_the_index_and_page_picks_the_slice():
     assert [r.label for r in rows] == ["S7"]
 
 
-def test_a_page_past_the_end_shows_the_last_one():
+def test_a_page_past_the_end_shows_nothing():
+    """Not the last page again: two sheets would print the same rows."""
     comps = _sheets("A", "B", "C")
     ix = IndiceLaminas(per_page=2, page=9)
     rows, page, pages = toc_slice(toc_entries(comps, ix), ix)
-    assert (page, pages) == (2, 2) and [r.label for r in rows] == ["C"]
+    assert (page, pages) == (9, 2) and rows == []
+
+
+def test_a_page_past_the_end_fills_once_the_document_grows():
+    comps = _sheets("A", "B", "C", "D")
+    ix = IndiceLaminas(per_page=2, page=3)
+    assert toc_slice(toc_entries(comps, ix), ix)[0] == []
+    comps += _sheets("E")
+    rows, page, pages = toc_slice(toc_entries(comps, ix), ix)
+    assert [r.label for r in rows] == ["E"] and (page, pages) == (3, 3)
 
 
 def test_no_split_is_one_page_with_everything():
@@ -284,3 +294,16 @@ def test_by_folder_reads_the_sheet_browsers_folders():
     # A cycle in a damaged tree does not hang the index.
     plans.parent_id = ground.id
     assert sheet_folder(gf, scene.sheet_folders)
+
+
+def test_an_index_page_past_the_end_prints_nothing():
+    from PySide6.QtGui import QImage, QPainter, QColor
+    from views.composer import paint_indice_mm
+    ix = IndiceLaminas(per_page=2, page=5)
+    img = QImage(200, 200, QImage.Format_ARGB32)
+    img.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(img)
+    paint_indice_mm(painter, ix, [], 5, 2)
+    painter.end()
+    assert all(img.pixelColor(x, y).alpha() == 0
+               for x in range(0, 200, 5) for y in range(0, 200, 5))
