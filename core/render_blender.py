@@ -44,6 +44,33 @@ ENGINES = ("eevee", "cycles")
 #: Samples per quality, per engine: (draft, medium, high).
 SAMPLES = {"eevee": (16, 64, 128), "cycles": (32, 128, 512)}
 
+#: The pictures that can come with the image, to retouch it with
+#: (``resources/blender/render_passes.py``); none unless asked for.
+PASSES = ("material_id", "object_id", "cryptomatte", "mask",
+          "depth", "ao", "normal",
+          "reflection", "shadow", "diffuse", "direct", "indirect")
+#: EEVEE does not tell the light that comes straight from the lamps and the
+#: sky from the light that bounced.
+CYCLES_PASSES = ("direct", "indirect")
+
+
+def clean_passes(wanted, engine: str = "cycles") -> list:
+    """The known ones of ``wanted`` that ``engine`` can make, in order."""
+    return [k for k in PASSES if k in wanted
+            and (engine == "cycles" or k not in CYCLES_PASSES)]
+
+
+def pass_path(work: Path, key: str) -> Path:
+    """The picture of a pass. Cryptomatte's only shows what is in the EXR."""
+    name = ("cryptomatte-preview" if key == "cryptomatte"
+            else key.replace("_", "-"))
+    return work / f"render-{name}.png"
+
+
+def passes_exr(work: Path) -> Path:
+    """Cryptomatte and the light passes in their exact numbers."""
+    return work / "render-passes.exr"
+
 
 def in_flatpak() -> bool:
     return Path("/.flatpak-info").exists()
@@ -465,7 +492,7 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               ambience: str = "day", lights=(),
               sun_scale: float = 1.0, soft_spread: float = 0.0,
               panorama_light: float = 1.0, panorama_sun: bool = False,
-              serve: bool = False) -> Path:
+              serve: bool = False, passes=()) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
@@ -475,7 +502,8 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     ``panorama`` ambience, ``panorama_light`` does the same as ``sun_scale``
     for the picture and ``panorama_sun`` adds the day's sun to it.
     ``serve`` = Blender builds the scene and
-    waits for cameras (:func:`sync_request`) instead of rendering once."""
+    waits for cameras (:func:`sync_request`) instead of rendering once.
+    ``passes`` (of :data:`PASSES`) are made after the image."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
@@ -491,7 +519,10 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
             return camera.eye() - anchor
         return camera.eye() - camera.target
 
-    save_glb(scene, glb, face_me=toward)
+    passes = [] if serve else clean_passes(passes, engine)
+    save_glb(scene, glb, face_me=toward,
+             by_object=bool({"material_id", "object_id", "cryptomatte"}
+                            & set(passes)))
     panorama = (panorama_dict(scene, panorama_light)
                 if ambience == "panorama" else None)
     if panorama is not None:
@@ -519,6 +550,10 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         "ground": floor,
         "panorama": panorama,
     }
+    if passes:
+        job["passes"] = {
+            "wanted": passes, "exr": str(passes_exr(work)),
+            "png": {k: str(pass_path(work, k)) for k in passes}}
     if serve:
         job["serve"] = True
         job["blend"] = None
@@ -585,6 +620,8 @@ def command(found: BlenderFound, job: Path) -> list:
     import shutil
     script = job.parent / render_script().name
     shutil.copyfile(render_script(), script)
+    shutil.copyfile(render_script().with_name("render_passes.py"),
+                    job.parent / "render_passes.py")
     return [*found.command, "-b", "--factory-startup",
             "--python", str(script), "--", str(job)]
 
