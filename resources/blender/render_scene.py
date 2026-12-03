@@ -44,9 +44,11 @@ def load_job():
         return json.load(fh)
 
 
-def import_model(path):
+def import_model(path, engine="eevee"):
     bpy.ops.import_scene.gltf(filepath=path)
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    # Before the two-sided faces part: their corners still meet.
+    objs += bevel_edges(objs, engine)
     part_two_sided_faces({o.data for o in objs})
     say("imported", len(objs), "objects")
     return objs
@@ -70,6 +72,185 @@ def part_two_sided_faces(meshes, gap=1e-4):
                 mesh.vertices[v].co += normal.normalized() * gap
 
 
+def _edge_radius(mat):
+    """«Edge rounding» of a material, in metres."""
+    try:
+        return float(_own_values(mat).get("edge_radius", 0.0)) if mat else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _face_radii(mesh, engine):
+    """The radius to bevel each face with. Cycles has a node for it
+    (:func:`round_shading`), but for a face painted on both sides: that one
+    is two copies in the same place, each in the other's way. They are
+    beveled, and alike, or the one inside would stick out."""
+    radii = [_edge_radius(m) for m in mesh.materials]
+    if not any(radii):
+        return []
+    alone = [m is not None and m.use_backface_culling for m in mesh.materials]
+    out, places = [], {}
+    for poly in mesh.polygons:
+        slot = poly.material_index
+        out.append(radii[slot] if alone[slot] or engine != "cycles" else 0.0)
+        if alone[slot]:
+            place = frozenset(tuple(round(c, 5) for c in mesh.vertices[v].co)
+                              for v in poly.vertices)
+            places.setdefault(place, []).append(poly.index)
+    for copies in places.values():
+        radius = max(out[i] for i in copies)
+        for i in copies:
+            out[i] = radius
+    return out
+
+
+def bevel_edges(objs, engine):
+    """«Edge rounding» in the geometry: the faces that have it go to an
+    object of their own, with a Bevel modifier. Returns the objects made."""
+    made, count = [], 0
+    for obj in objs:
+        if obj.get("ingetrazo_faceme") is not None:
+            continue
+        radii = _face_radii(obj.data, engine)
+        if not any(radii):
+            continue
+        top = max(radii)
+        mesh = obj.data.copy()
+        try:
+            many = _weigh_edges(mesh, radii, top)
+        except Exception as err:               # noqa: BLE001 — sharp is fine
+            say("edges left sharp:", err)
+            continue
+        count += many
+        if not many:
+            continue
+        part = obj.copy()
+        part.data = mesh
+        obj.data = obj.data.copy()             # another may share it
+        _drop_faces(obj.data, [r > 0.0 for r in radii])
+        for coll in obj.users_collection:
+            coll.objects.link(part)
+        made.append(part)
+        mod = part.modifiers.new("IngeTrazo rounding", "BEVEL")
+        mod.limit_method = "WEIGHT"
+        mod.width, mod.segments = top, 3
+        mod.harden_normals = True
+        # Each edge already has the width it has room for: this would make
+        # every one of the model as narrow as the shortest needs.
+        mod.use_clamp_overlap = False
+    if made:
+        say("rounded", count, "edges")
+    return made
+
+
+def _drop_faces(mesh, gone):
+    """Take the faces that ``gone`` marks out of the mesh."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.delete(bm, context="FACES",
+                     geom=[f for f in bm.faces if gone[f.index]])
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def _corner_normals(mesh):
+    """The normals the file gave each corner, one after another."""
+    if hasattr(mesh, "corner_normals"):        # Blender 4.1 on
+        out = [0.0] * (3 * len(mesh.loops))
+        mesh.corner_normals.foreach_get("vector", out)
+        return out
+    mesh.calc_normals_split()
+    return [c for loop in mesh.loops for c in loop.normal]
+
+
+def _weigh_edges(mesh, radii, top):
+    """Keep the faces with a radius, joined where they meet, and give each
+    hard edge its bevel weight: its radius over ``top``. Returns how many
+    have one."""
+    import bmesh
+    own = "ingetrazo_normal"
+    mesh.attributes.new(own, "FLOAT_VECTOR", "CORNER")
+    mesh.attributes[own].data.foreach_set("vector", _corner_normals(mesh))
+    # The file's normals would win over the bevel's: out.
+    custom = mesh.attributes.get("custom_normal")
+    if custom is not None:
+        mesh.attributes.remove(custom)
+    elif getattr(mesh, "has_custom_normals", False):
+        mesh.normals_split_custom_set([(0.0, 0.0, 0.0)] * len(mesh.loops))
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    size = bm.faces.layers.float.new("ingetrazo_radius")
+    for face in bm.faces:
+        face[size] = radii[face.index]
+    bmesh.ops.delete(bm, context="FACES",
+                     geom=[f for f in bm.faces if f[size] <= 0.0])
+    # The two sides of a face painted on both are two materials that each
+    # show one: they are not joined, or no edge would have just two faces.
+    sides = {}
+    for face in bm.faces:
+        mat = mesh.materials[face.material_index]
+        side = face.material_index if mat.use_backface_culling else -1
+        sides.setdefault(side, set()).update(face.verts)
+    for verts in sides.values():
+        bmesh.ops.remove_doubles(
+            bm, verts=[v for v in verts if v.is_valid], dist=1e-5)
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.001, verts=bm.verts,
+                             edges=bm.edges, delimit={"MATERIAL", "UV"})
+    # A new layer makes every edge known until then stale: it goes first.
+    weight = (bm.edges.layers.float.get("bevel_weight_edge")
+              or bm.edges.layers.float.new("bevel_weight_edge")
+              if bpy.app.version >= (4, 0, 0)
+              else bm.edges.layers.bevel_weight.verify())
+    given = bm.loops.layers.float_vector.get(own)
+    hard = {}
+    for edge in bm.edges:
+        edge.smooth = not _is_hard(edge, given)
+        if not edge.smooth and len(edge.link_faces) == 2 \
+                and edge.calc_face_angle(0.0) > 0.35:
+            hard[edge] = min(f[size] for f in edge.link_faces)
+    for edge, radius in hard.items():
+        edge[weight] = _room(edge, radius, hard) / top
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(mesh)
+    bm.free()
+    for name in (own, "ingetrazo_radius"):
+        mesh.attributes.remove(mesh.attributes[name])
+    if hasattr(mesh, "use_auto_smooth"):       # until Blender 4.0
+        mesh.use_auto_smooth, mesh.auto_smooth_angle = True, math.pi
+    return len(hard)
+
+
+def _is_hard(edge, given):
+    """Whether the file's normals break at this edge: a curve's do not."""
+    if len(edge.link_loops) != 2:
+        return True
+    one, two = edge.link_loops
+    if one.vert is two.vert:                   # they run the same way
+        pairs = ((one, two), (one.link_loop_next, two.link_loop_next))
+    else:
+        pairs = ((one, two.link_loop_next), (one.link_loop_next, two))
+    return any(a[given].dot(b[given]) < 0.999 for a, b in pairs)
+
+
+def _room(edge, radius, hard):
+    """The radius this edge has room for, next to the ones it meets."""
+    for loop in edge.link_loops:
+        for corner, beside in (
+                (loop, loop.link_loop_prev.edge),
+                (loop.link_loop_next, loop.link_loop_next.edge)):
+            angle = corner.calc_angle()
+            if not corner.is_convex or angle < 1e-3:
+                continue
+            # How far along the other edge this one's bevel reaches.
+            reach = (1.0 / math.tan(angle / 2.0) if beside in hard
+                     else 1.0 / max(0.2, math.sin(angle)))
+            if reach > 1e-3:
+                radius = min(radius, 0.48 * beside.calc_length() / reach)
+    return radius
+
+
 def _set(bsdf, names, value):
     """Set the first of ``names`` this Blender's Principled BSDF has
     (inputs were renamed in 4.0: Transmission → Transmission Weight…)."""
@@ -86,13 +267,19 @@ def _set(bsdf, names, value):
     return False
 
 
-def _ripples(mat, bsdf, scale=6.0, strength=0.12):
-    """Small waves for water: noise → bump → the BSDF's normal."""
+def _ripples(mat, bsdf, scale=6.0, strength=0.12, metres=False):
+    """Small waves for water: noise → bump → the BSDF's normal. With
+    ``metres`` the noise is laid out in the object's own metres instead of
+    stretched over its bounding box, so a grain is the same size on a long
+    wall as on a small block."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     noise = nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = scale
     if "Detail" in noise.inputs:
         noise.inputs["Detail"].default_value = 6.0
+    if metres:
+        coords = nodes.new("ShaderNodeTexCoord")
+        links.new(coords.outputs["Object"], noise.inputs["Vector"])
     bump = nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = strength
     if "Distance" in bump.inputs:
@@ -101,51 +288,199 @@ def _ripples(mat, bsdf, scale=6.0, strength=0.12):
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
-def apply_finishes():
+#: Each finish's values, as core.finish.BASE has them (this script runs
+#: inside Blender and cannot import IngeTrazo; tests/test_material_render.py
+#: checks the two agree). The rest of a finish — the gloss's coat, the
+#: glass's refraction, the water's ripples — is below in apply_finishes.
+FINISH_VALUES = {
+    "matte": {"roughness": 0.9, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.3},
+    "satin": {"roughness": 0.45, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.5},
+    "gloss": {"roughness": 0.1, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.5, "coat_roughness": 0.03, "specular": 0.5},
+    "metal": {"roughness": 0.28, "metallic": 1.0, "transmission": 0.0,
+              "ior": 1.5, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 0.5},
+    "glass": {"roughness": 0.0, "metallic": 0.0, "transmission": 1.0,
+              "ior": 1.45, "bump": 0.0,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 1.0},
+    "water": {"roughness": 0.02, "metallic": 0.0, "transmission": 0.0,
+              "ior": 1.33, "bump": 0.24,
+              "coat": 0.0, "coat_roughness": 0.03, "specular": 1.0},
+}
+
+#: Inputs renamed in Blender 4.0: the new name first.
+COAT = ("Coat Weight", "Clearcoat")
+COAT_ROUGHNESS = ("Coat Roughness", "Clearcoat Roughness")
+SPECULAR = ("Specular IOR Level", "Specular")
+
+#: A relief of 1 on water is a bump of this strength (its own 0.24 → 0.12).
+BUMP_STRENGTH = 0.5
+#: …and on any other finish, a grain of about 4 cm.
+GRAIN_STRENGTH = 1.0
+GRAIN_SCALE = 25.0
+
+
+def _refraction(mat, bsdf):
+    """Real refraction instead of a see-through alpha."""
+    _set(bsdf, ("Alpha",), 1.0)
+    for attr, value in (("blend_method", "OPAQUE"),
+                        ("use_raytrace_refraction", True),
+                        ("use_screen_refraction", True)):
+        if hasattr(mat, attr):
+            try:
+                setattr(mat, attr, value)
+            except (TypeError, ValueError):
+                pass
+
+
+def _bump_node(mat, bsdf):
+    """The bump feeding the BSDF's normal, if there is one."""
+    sock = bsdf.inputs.get("Normal")
+    for link in (sock.links if sock is not None else ()):
+        if link.from_node.type == "BUMP":
+            return link.from_node
+    return None
+
+
+def _own_values(mat):
+    """The adjustments «Material for the render» made (#194), as a dict."""
+    own = mat.get("ingetrazo_render")
+    if own is None:
+        return {}
+    if hasattr(own, "to_dict"):
+        own = own.to_dict()
+    try:
+        return dict(own)
+    except (TypeError, ValueError):
+        return {}
+
+
+def _mapped(mat):
+    """The channels this material's maps say (core.material_maps): the GLB
+    brought their pictures, and a fixed value would take them out."""
+    try:
+        return {str(k) for k in mat.get("ingetrazo_maps") or ()}
+    except TypeError:
+        return set()
+
+
+def apply_own_values(mat, bsdf, own):
+    """Set the channels the user adjusted, on top of the finish."""
+    for key, names in (("roughness", ("Roughness",)),
+                       ("metallic", ("Metallic",)),
+                       ("ior", ("IOR",)),
+                       ("transmission", ("Transmission Weight",
+                                         "Transmission")),
+                       ("coat", COAT),
+                       ("coat_roughness", COAT_ROUGHNESS),
+                       ("specular", SPECULAR)):
+        if key in own:
+            _set(bsdf, names, float(own[key]))
+    if "coat" in own and "coat_roughness" not in own:
+        _set(bsdf, COAT_ROUGHNESS, 0.03)
+    if "specular" in own:
+        # The GLB says what goes above 0.5 as a tint, for other programs;
+        # the level above already has it.
+        _set(bsdf, ("Specular Tint",), (1.0, 1.0, 1.0, 1.0))
+    if float(own.get("transmission", 0.0)) > 0.0:
+        _refraction(mat, bsdf)
+    if "bump" in own:
+        relief = float(own["bump"])
+        node = _bump_node(mat, bsdf)
+        if node is not None:
+            node.inputs["Strength"].default_value = relief * BUMP_STRENGTH
+        elif relief > 0.0:
+            # A grain: a rough stone, a hammered glass.
+            _ripples(mat, bsdf, scale=GRAIN_SCALE,
+                     strength=relief * GRAIN_STRENGTH, metres=True)
+    if "emission_rgb" in own or "emission" in own:
+        rgb = list(own.get("emission_rgb") or (1.0, 1.0, 1.0))[:3]
+        _set(bsdf, ("Emission Color", "Emission"), (*rgb, 1.0))
+        _set(bsdf, ("Emission Strength",), float(own.get("emission", 0.0)))
+
+
+def round_shading(mat, bsdf, radius):
+    """«Edge rounding» in Cycles: the Bevel node turns the normals near an
+    edge, under the relief and the varnish."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bevel = nodes.new("ShaderNodeBevel")
+    bevel.samples = 8
+    bevel.inputs["Radius"].default_value = radius
+    turned = bevel.outputs["Normal"]
+    for name in ("Coat Normal", "Clearcoat Normal"):
+        if name in bsdf.inputs:
+            links.new(turned, bsdf.inputs[name])
+    relief = _bump_node(mat, bsdf)
+    sock = bsdf.inputs["Normal"]
+    if relief is not None:
+        links.new(turned, relief.inputs["Normal"])
+        return
+    if sock.links:                             # a map: both turns, one on one
+        flat = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
+        for how, other in (("SUBTRACT", flat), ("ADD", turned),
+                           ("NORMALIZE", None)):
+            step = nodes.new("ShaderNodeVectorMath")
+            step.operation = how
+            links.new(sock.links[0].from_socket if how == "SUBTRACT"
+                      else turned, step.inputs[0])
+            if other is not None:
+                links.new(other, step.inputs[1])
+            turned = step.outputs[0]
+    links.new(turned, sock)
+
+
+def apply_finishes(engine="eevee"):
     """Turn IngeTrazo's finish (glTF extras, core.finish) into a real
-    material: the importer keeps extras as custom properties."""
+    material: the importer keeps extras as custom properties. The
+    adjustments of «Material for the render» go on top (#194)."""
     counts = {}
     for mat in bpy.data.materials:
         finish = mat.get("ingetrazo_finish")
-        if not finish or not mat.node_tree:
+        own = _own_values(mat)
+        if not (finish or own) or not mat.node_tree:
             continue
         bsdf = next((n for n in mat.node_tree.nodes
                      if n.type == "BSDF_PRINCIPLED"), None)
         if bsdf is None:
             continue
-        counts[finish] = counts.get(finish, 0) + 1
-        spec = ("Specular IOR Level", "Specular")
+        if finish:
+            counts[finish] = counts.get(finish, 0) + 1
+        if own:
+            counts["adjusted"] = counts.get("adjusted", 0) + 1
+        base = FINISH_VALUES.get(finish)
+        spec = SPECULAR
+        maps = _mapped(mat)
+        if maps:
+            counts["maps"] = counts.get("maps", 0) + 1
+        if base is not None and "roughness" not in maps:
+            _set(bsdf, ("Roughness",), base["roughness"])
         if finish == "matte":
-            _set(bsdf, ("Roughness",), 0.9)
-            _set(bsdf, spec, 0.3)
-        elif finish == "satin":
-            _set(bsdf, ("Roughness",), 0.45)
+            _set(bsdf, spec, base["specular"])
         elif finish == "gloss":
-            _set(bsdf, ("Roughness",), 0.1)
-            _set(bsdf, ("Coat Weight", "Clearcoat"), 0.5)
-            _set(bsdf, ("Coat Roughness", "Clearcoat Roughness"), 0.03)
+            _set(bsdf, COAT, base["coat"])
+            _set(bsdf, COAT_ROUGHNESS, base["coat_roughness"])
         elif finish == "metal":
-            _set(bsdf, ("Metallic",), 1.0)
-            _set(bsdf, ("Roughness",), 0.28)
+            if "metallic" not in maps:
+                _set(bsdf, ("Metallic",), base["metallic"])
         elif finish in ("glass", "water"):
-            glass = finish == "glass"
-            _set(bsdf, ("Roughness",), 0.0 if glass else 0.02)
-            _set(bsdf, ("IOR",), 1.45 if glass else 1.33)
-            _set(bsdf, spec, 1.0)
-            if glass:
-                # Real refraction instead of a see-through alpha.
-                _set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
-                _set(bsdf, ("Alpha",), 1.0)
-                for attr, value in (("blend_method", "OPAQUE"),
-                                    ("use_raytrace_refraction", True),
-                                    ("use_screen_refraction", True)):
-                    if hasattr(mat, attr):
-                        try:
-                            setattr(mat, attr, value)
-                        except (TypeError, ValueError):
-                            pass
-            else:
-                _ripples(mat, bsdf)
+            _set(bsdf, ("IOR",), base["ior"])
+            _set(bsdf, spec, base["specular"])
+            if finish == "glass":
+                _set(bsdf, ("Transmission Weight", "Transmission"),
+                     base["transmission"])
+                _refraction(mat, bsdf)
+            elif "normal" not in maps:
+                _ripples(mat, bsdf, strength=base["bump"] * BUMP_STRENGTH)
+        if own:
+            apply_own_values(mat, bsdf, own)
+        if (engine == "cycles" and _edge_radius(mat) > 0.0
+                and not mat.use_backface_culling):
+            round_shading(mat, bsdf, _edge_radius(mat))
     if counts:
         say("finishes", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
@@ -381,8 +716,9 @@ def main():
     job = load_job()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    import_model(job["glb"])
-    apply_finishes()
+    engine = job.get("engine", "eevee")
+    import_model(job["glb"], engine)
+    apply_finishes(engine)
     figures = find_figures()
     w, h = int(job["width"]), int(job["height"])
     set_camera(scene, job["camera"], w, h)
@@ -402,7 +738,7 @@ def main():
     ground = job.get("ground")
     if ground:
         add_ground(scene, ground["z"], ground["size"], ground["color"])
-    set_engine(scene, job.get("engine", "eevee"), int(job.get("samples", 64)))
+    set_engine(scene, engine, int(job.get("samples", 64)))
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
     r.image_settings.file_format = "PNG"
