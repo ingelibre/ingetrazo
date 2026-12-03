@@ -136,6 +136,15 @@ class GLSetupMixin:
         self._loc_sun_dir = self._program.uniformLocation("u_sun_dir")
         self._loc_shadow_overlay = self._program.uniformLocation(
             "u_shadow_overlay")
+        # The style's shadow look: hatched fill and outline (basic.frag).
+        self._loc_shadow_look = {
+            name: self._program.uniformLocation(name)
+            for name in ("u_shadow_fill", "u_hatch_px", "u_shadow_outline_px",
+                         "u_shadow_ink", "u_shadow_tint", "u_stroke_px", "u_hatch_dir",
+                         "u_hatch_width_px", "u_shadow_dash_count")}
+        self._loc_shadow_look.update({
+            f"u_shadow_dash[{i}]": self._program.uniformLocation(f"u_shadow_dash[{i}]")
+            for i in range(8)})
         self._loc_stipple = self._program.uniformLocation("u_stipple")
         self._loc_viewport_px = self._program.uniformLocation("u_viewport_px")
         self._loc_dash_px = self._program.uniformLocation("u_dash_px")

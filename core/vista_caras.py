@@ -61,8 +61,8 @@ class FaceFill:
     factor the image is darkened by (1 = as is). ``back`` — seen from
     behind. ``shadow`` — the rings of the part of it the sun does not
     reach (:func:`view_faces` with ``shadows``), and ``shadow_alpha`` how
-    dark that is (a black veil of that opacity: the shadow settings'
-    darkness)."""
+    dark that is (a veil of that opacity: the shadow settings' darkness)
+    in the colour ``shadow_rgb``, the style's (black unless picked)."""
     rings: list
     rgb: tuple
     layer: str
@@ -73,6 +73,7 @@ class FaceFill:
     extra: dict = field(default_factory=dict)
     shadow: list | None = None
     shadow_alpha: float = 0.0
+    shadow_rgb: tuple = (0.0, 0.0, 0.0)
 
 
 def shade_factor(normal) -> float:
@@ -368,7 +369,8 @@ def view_faces(scene, camera, as_view: bool = True,
     from PySide6.QtGui import QVector3D
     from core.group import transformed_attrs
     from core.materials import effective_attrs
-    from core.style import DEFAULT_FACE_COLOR, effective_back_color
+    from core.style import (DEFAULT_FACE_COLOR, effective_back_color,
+                            shadow_tint)
     from core.texture import face_uv_axes
 
     style = getattr(scene, "display_style", None)
@@ -443,6 +445,9 @@ def view_faces(scene, camera, as_view: bool = True,
                                alpha)
         if ground is not None:
             out.insert(0, ground)
+        tint = shadow_tint(style)
+        for f in out:
+            f.shadow_rgb = tint
     return out
 
 
@@ -853,6 +858,9 @@ def _cast_shadows(faces, casters, sun, proj, alpha):
         visible = _section(f.rings)
         if float(n @ d) <= 1e-6:
             dark = visible                          # turned from the sun
+            # Its own shade, not a cast shadow: a hatched shadow look keeps
+            # it plain, as the live view does.
+            f.extra["turned_from_sun"] = True
         else:
             p0 = world[0][0]
             r_lo = (world[0] @ E).min(axis=0)
