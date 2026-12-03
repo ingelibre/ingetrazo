@@ -336,6 +336,7 @@ class RenderMixin:
                 self._loc_shadow_bias, self._shadow_biases(
                     self._shadow_vp, self._frame_shadow.width())[2])
             self._set_soft_shadow_uniforms()
+            self._set_shadow_look_uniforms(style)
             sun = getattr(self, "_frame_sun", None) or (0.0, 0.0, 1.0)
             self._program.setUniformValue(
                 self._loc_sun_dir, QVector3D(sun[0], sun[1], sun[2]))

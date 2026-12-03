@@ -39,6 +39,18 @@ EDGE_LENGTH_RANGE = (1, 50)
 EDGE_EXTENSION_RANGE = (-50, 50)
 TRANSPARENCY_QUALITIES = ("faster", "nicer")
 XRAY_OPACITY_RANGE = (20, 80)
+#: How cast shadows are filled: the usual darkening, slanted hatching
+#: lines, the same hatching drawn by hand — uneven strokes, as in a sketch
+#: — or a scribble: the pen going to and fro fast, a dense zigzag (a
+#: watercolour wash is planned next).
+SHADOW_FILLS = ("plain", "hatch", "hand", "scribble")
+#: Hatching line spacing and shadow outline width, in logical pixels.
+HATCH_SPACING_RANGE = (3, 30)
+SHADOW_OUTLINE_RANGE = (1, 10)
+#: The hatching's slant (degrees from the horizontal, counter-clockwise)
+#: and its lines' width in logical pixels.
+HATCH_ANGLE_RANGE = (0, 179)
+HATCH_WIDTH_RANGE = (1, 5)
 
 #: The soft warm white of the faces that wear no material in the shaded
 #: modes — the matte cardstock of an architecture model. The style's Front
@@ -109,6 +121,25 @@ class Style:
     # surfaces meet. Off in every preset; the distance is in metres (how
     # far a surface still darkens its neighbour), the intensity 0–2.
     ambient_occlusion: bool = False
+    # Cast shadows drawn as in a sketch (Styles ▸ Faces): ``shadow_fill``
+    # (``SHADOW_FILLS``) with lines ``shadow_hatch_spacing`` px apart, and
+    # an outline along the shadow's edge, ``shadow_outline_width`` px. The
+    # sun, hour and darkness stay the scene's.
+    shadow_fill: str = "plain"
+    shadow_hatch_spacing: int = 6
+    shadow_outline: bool = False
+    shadow_outline_width: int = 1
+    # The shadow lines themselves: the hatching's slant and width, and the
+    # line type (a layer line type key) both the hatching and the outline
+    # are drawn with — dashed, dotted…
+    shadow_hatch_angle: int = 58
+    shadow_hatch_width: int = 1
+    shadow_linetype: str = "continuous"
+    # The shadows' colour: the tone they tint towards (as strong as the
+    # scene's darkness says) and their lines' ink. ``None`` = automatic:
+    # black, with the lines in the edge colour — see ``shadow_tint`` and
+    # ``shadow_ink``.
+    shadow_color: tuple | None = None
     ao_distance: float = 0.5
     ao_intensity: float = 1.0
     # Fog: a depth fade measured along the camera's view direction. Distance
@@ -196,11 +227,16 @@ class Style:
                     "transparency_quality": "faster", "xray_opacity": 60,
                     "ground": None, "ground_transparency": 0,
                     "ground_from_below": True, "show_guides": True,
-                    "section_cut_width": 2.5}
+                    "section_cut_width": 2.5, "shadow_fill": "plain",
+                    "shadow_hatch_spacing": 6, "shadow_outline": False,
+                    "shadow_outline_width": 1, "shadow_hatch_angle": 58,
+                    "shadow_hatch_width": 1, "shadow_linetype": "continuous"}
         for attr, default in defaults.items():
             value = getattr(self, attr)
             if value != default:
                 out[attr] = value
+        if self.shadow_color is not None:
+            out["shadow_color"] = list(self.shadow_color)
         # Missing means the legacy gradient. Keeping that state implicit makes
         # new/default documents and styles saved by older versions render
         # exactly as before; an explicitly picked white remains distinguishable.
@@ -278,6 +314,21 @@ class Style:
                                              d.section_fill_color)),
             ambient_occlusion=bool(raw.get("ambient_occlusion",
                                            d.ambient_occlusion)),
+            shadow_fill=(raw.get("shadow_fill")
+                         if raw.get("shadow_fill") in SHADOW_FILLS else d.shadow_fill),
+            shadow_hatch_spacing=_pixel_value(raw.get("shadow_hatch_spacing"),
+                                              d.shadow_hatch_spacing, HATCH_SPACING_RANGE),
+            shadow_outline=bool(raw.get("shadow_outline", d.shadow_outline)),
+            shadow_outline_width=_pixel_value(raw.get("shadow_outline_width"),
+                                              d.shadow_outline_width, SHADOW_OUTLINE_RANGE),
+            shadow_hatch_angle=_pixel_value(raw.get("shadow_hatch_angle"),
+                                            d.shadow_hatch_angle, HATCH_ANGLE_RANGE),
+            shadow_hatch_width=_pixel_value(raw.get("shadow_hatch_width"),
+                                            d.shadow_hatch_width, HATCH_WIDTH_RANGE),
+            shadow_linetype=(raw.get("shadow_linetype")
+                             if isinstance(raw.get("shadow_linetype"), str)
+                             and raw.get("shadow_linetype") else d.shadow_linetype),
+            shadow_color=_rgb(raw.get("shadow_color"), None),
             ao_distance=_clamped(raw.get("ao_distance"), d.ao_distance,
                                  AO_DISTANCE_RANGE),
             ao_intensity=_clamped(raw.get("ao_intensity"), d.ao_intensity,
@@ -379,7 +430,7 @@ def _opt_rgb(raw) -> tuple | None:
     return rgb[:3] if len(rgb) >= 3 else None
 
 
-def _rgb(raw, default: tuple) -> tuple:
+def _rgb(raw, default: tuple | None) -> tuple | None:
     """A finite RGB triplet clamped to 0..1, or ``default`` when a
     hand-edited style contains malformed colour data."""
     try:
@@ -402,6 +453,22 @@ def effective_back_color(style, scene=None) -> tuple:
     if adopted is not None:
         return tuple(adopted[:3])
     return DEFAULT_BACK_COLOR
+
+
+def shadow_tint(style) -> tuple:
+    """The colour shadows darken towards: the style's own
+    ``shadow_color`` if picked, else black."""
+    picked = getattr(style, "shadow_color", None)
+    return (0.0, 0.0, 0.0) if picked is None else tuple(picked[:3])
+
+
+def shadow_ink(style) -> tuple:
+    """The colour of the shadow lines (hatching and outline): the style's
+    own ``shadow_color`` if picked, else the edge colour."""
+    picked = getattr(style, "shadow_color", None)
+    if picked is None:
+        picked = getattr(style, "edge_color", (0.0, 0.0, 0.0))
+    return tuple(picked[:3])
 
 
 # The usual style collections, adapted: Default (working look),

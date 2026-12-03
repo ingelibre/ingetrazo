@@ -4987,6 +4987,89 @@ class StylesPanel(QWidget):
         int_row.addWidget(self._ao_int_val)
         faces.addLayout(int_row, 8, 1)
 
+        # The cast shadows' look, as in a sketch: their fill (plain, or in
+        # slanted lines), their colour and an outline along their edge.
+        # The sun and the darkness stay the scene's (Shadows).
+        faces.addWidget(QLabel(tr("Shadow fill:")), 9, 0)
+        fill_row = QHBoxLayout()
+        fill_row.setSpacing(3)
+        self._shadow_fill = QComboBox()
+        self._shadow_fill.setToolTip(tr(
+            "How cast shadows are drawn: plain, or in slanted lines as in a sketch."))
+        for key, title in (("plain", "Plain"), ("hatch", "Hatched"),
+                           ("hand", "Hatched by hand"), ("scribble", "Scribble")):
+            self._shadow_fill.addItem(tr(title), key)
+        self._shadow_fill.currentIndexChanged.connect(self._apply_edits)
+        fill_row.addWidget(self._shadow_fill, 1)
+        self._shadow_spacing = QSpinBox()
+        self._shadow_spacing.setRange(3, 30)
+        self._shadow_spacing.setSuffix(tr(" px"))
+        self._shadow_spacing.setAccessibleName(tr("Shadow fill:"))
+        self._shadow_spacing.setToolTip(tr(
+            "Distance between hatching lines, in screen pixels."))
+        self._shadow_spacing.valueChanged.connect(self._apply_edits)
+        fill_row.addWidget(self._shadow_spacing)
+        faces.addLayout(fill_row, 9, 1)
+        # The shadows' colour, and back to the default one (black, with
+        # the lines in the edge colour).
+        faces.addWidget(QLabel(tr("Shadow color:")), 10, 0)
+        shadow_row = QHBoxLayout()
+        shadow_row.setSpacing(3)
+        self._shadow_c = self._swatch(
+            tr("Shadow color — tints the shadows and their lines"), "shadow_color")
+        shadow_row.addWidget(self._shadow_c, 1)
+        self._shadow_c_default = QPushButton(tr("Default"))
+        self._shadow_c_default.setAutoDefault(False)
+        default_tip = tr("Back to the default shadow color: black, with the lines in the edge color")
+        self._shadow_c_default.setToolTip(default_tip)
+        self._shadow_c_default.setAccessibleName(default_tip)
+        self._shadow_c_default.clicked.connect(self._clear_shadow_color)
+        shadow_row.addWidget(self._shadow_c_default)
+        faces.addLayout(shadow_row, 10, 1)
+        # The hatching's lines: their direction and width.
+        faces.addWidget(QLabel(tr("Hatch lines:")), 11, 0)
+        lines_row = QHBoxLayout()
+        lines_row.setSpacing(3)
+        self._shadow_angle = QSpinBox()
+        self._shadow_angle.setRange(0, 179)
+        self._shadow_angle.setWrapping(True)
+        self._shadow_angle.setSuffix("°")
+        self._shadow_angle.setAccessibleName(tr("Hatch lines:"))
+        self._shadow_angle.setToolTip(tr(
+            "Direction of the hatching lines, in degrees from the horizontal."))
+        self._shadow_angle.valueChanged.connect(self._apply_edits)
+        lines_row.addWidget(self._shadow_angle)
+        self._shadow_line_width = QSpinBox()
+        self._shadow_line_width.setRange(1, 5)
+        self._shadow_line_width.setSuffix(tr(" px"))
+        self._shadow_line_width.setAccessibleName(tr("Hatch lines:"))
+        self._shadow_line_width.setToolTip(tr(
+            "Width of the hatching lines, in screen pixels."))
+        self._shadow_line_width.valueChanged.connect(self._apply_edits)
+        lines_row.addWidget(self._shadow_line_width)
+        lines_row.addStretch(1)
+        faces.addLayout(lines_row, 11, 1)
+        # The line type the hatching and the outline are drawn with.
+        faces.addWidget(QLabel(tr("Shadow line type:")), 12, 0)
+        self._shadow_linetype = QComboBox()
+        self._shadow_linetype.setToolTip(tr(
+            "The line type of the shadow lines: the hatching and the outline."))
+        self._fill_shadow_linetypes()
+        self._shadow_linetype.currentIndexChanged.connect(self._apply_edits)
+        faces.addWidget(self._shadow_linetype, 12, 1)
+        self._shadow_outline = QCheckBox(tr("Shadow outline"))
+        self._shadow_outline.setToolTip(tr(
+            "Draw the edge of cast shadows as a line."))
+        self._shadow_outline.toggled.connect(self._apply_edits)
+        faces.addWidget(self._shadow_outline, 13, 0)
+        self._shadow_outline_width = QSpinBox()
+        self._shadow_outline_width.setRange(1, 10)
+        self._shadow_outline_width.setSuffix(tr(" px"))
+        self._shadow_outline_width.setAccessibleName(tr("Shadow outline"))
+        self._shadow_outline_width.setToolTip(tr("Size in screen pixels, independent of zoom."))
+        self._shadow_outline_width.valueChanged.connect(self._apply_edits)
+        faces.addWidget(self._shadow_outline_width, 13, 1, alignment=Qt.AlignLeft)
+
         from views.watermarks_panel import WatermarksPanel
         self._watermarks = WatermarksPanel(self._style, self._watermark_changed, self)
         watermark.addWidget(self._watermarks, 0, 0, 1, 2)
@@ -5160,6 +5243,11 @@ class StylesPanel(QWidget):
         if attr == "back_color":
             from core.style import effective_back_color
             return effective_back_color(style, self._window.viewport.scene)
+        if attr == "shadow_color":
+            # Automatic: what the look draws most of, lines or shade.
+            from core.style import shadow_ink, shadow_tint
+            lines = getattr(style, "shadow_fill", "plain") != "plain"
+            return shadow_ink(style) if lines else shadow_tint(style)
         if attr == "horizon_color" and style.horizon_color is None:
             # The legacy gradient hazes toward white. Merely showing that
             # target must not opt the document into the new gradient.
@@ -5269,6 +5357,15 @@ class StylesPanel(QWidget):
             self._bg_c.setStyleSheet(self._css(style.background))
             self._fill_c.setStyleSheet(self._css(style.section_fill_color))
             self._ao.setChecked(getattr(style, "ambient_occlusion", False))
+            self._shadow_fill.setCurrentIndex(max(0, self._shadow_fill.findData(
+                getattr(style, "shadow_fill", "plain"))))
+            self._shadow_spacing.setValue(getattr(style, "shadow_hatch_spacing", 6))
+            self._shadow_outline.setChecked(getattr(style, "shadow_outline", False))
+            self._shadow_outline_width.setValue(getattr(style, "shadow_outline_width", 1))
+            self._shadow_angle.setValue(getattr(style, "shadow_hatch_angle", 58))
+            self._shadow_line_width.setValue(getattr(style, "shadow_hatch_width", 1))
+            self._fill_shadow_linetypes(getattr(style, "shadow_linetype", "continuous"))
+            self._sync_shadow_look_controls()
             self._ao_dist.setValue(
                 self._ao_dist_pos(getattr(style, "ao_distance", 0.5)))
             self._ao_int.setValue(round(getattr(style, "ao_intensity", 1.0)
@@ -5358,6 +5455,14 @@ class StylesPanel(QWidget):
         self._sync_background_controls()
         style.section_fill = self._fill.isChecked()
         style.ambient_occlusion = self._ao.isChecked()
+        style.shadow_fill = self._shadow_fill.currentData() or "plain"
+        style.shadow_hatch_spacing = self._shadow_spacing.value()
+        style.shadow_outline = self._shadow_outline.isChecked()
+        style.shadow_outline_width = self._shadow_outline_width.value()
+        style.shadow_hatch_angle = self._shadow_angle.value()
+        style.shadow_hatch_width = self._shadow_line_width.value()
+        style.shadow_linetype = self._shadow_linetype.currentData() or "continuous"
+        self._sync_shadow_look_controls()
         style.ao_intensity = self._ao_int.value() / 10.0
         self._sync_ao_controls()
         self._window._sync_style_menu()
@@ -5517,6 +5622,48 @@ class StylesPanel(QWidget):
         style.ao_distance = self._ao_dist_at(pos)
         self._apply_edits()
 
+    def _clear_shadow_color(self) -> None:
+        if getattr(self._style(), "shadow_color", None) is None:
+            return
+        self._own_style().shadow_color = None
+        self.refresh()
+        self._repaint()
+
+    def _sync_shadow_look_controls(self) -> None:
+        """The spacing, direction and width serve the hatching, the width
+        on its row the outline; the line type both."""
+        fill = self._shadow_fill.currentData()
+        hatch = fill in ("hatch", "hand", "scribble")
+        outline = self._shadow_outline.isChecked()
+        for field in (self._shadow_spacing, self._shadow_angle, self._shadow_line_width):
+            field.setEnabled(hatch)
+        self._shadow_outline_width.setEnabled(outline)
+        self._shadow_c.setStyleSheet(self._css(self._shown_color("shadow_color")))
+        self._shadow_c_default.setEnabled(
+            getattr(self._style(), "shadow_color", None) is not None)
+        # Hatching by hand draws its own strokes: the line type is the
+        # outline's then.
+        self._shadow_linetype.setEnabled(fill == "hatch" or outline)
+
+    def _fill_shadow_linetypes(self, current: str = "continuous") -> None:
+        """The line types for the shadow lines: the built-in ones as the
+        Layers panel names them, then the document's own; ``current``
+        chosen (one the document no longer has is still listed)."""
+        from core.layers import CUSTOM_LINETYPE
+        from views.layers_panel import LayersPanel
+        combo = self._shadow_linetype
+        combo.blockSignals(True)
+        combo.clear()
+        for key, title in LayersPanel.LINETYPE_LABELS:
+            combo.addItem(tr(title), key)
+        scene = getattr(getattr(self._window, "viewport", None), "scene", None)
+        for name in sorted((getattr(scene, "line_types", None) or {})):
+            combo.addItem(name, CUSTOM_LINETYPE + name)
+        if combo.findData(current) < 0:
+            combo.addItem(str(current).removeprefix(CUSTOM_LINETYPE), current)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.blockSignals(False)
+
     def _sync_ao_controls(self) -> None:
         """The distance and intensity follow the switch; a graphics driver
         that refused the pass this session greys the switch with the
@@ -5602,6 +5749,9 @@ class StylesPanel(QWidget):
                 return tr("Ground color is saved; turn on Ground to display it.")
         if attr == "edge_color" and not style.edges and mode != "wireframe":
             return tr("Edge color saved — this style has edges off.")
+        if attr == "shadow_color" and not getattr(
+                getattr(self._window.viewport.scene, "shadows", None), "enabled", False):
+            return tr("Shadow color saved — it shows with the shadows on.")
         if attr == "section_fill_color" and not style.section_fill:
             return tr("Section fill color saved — section fill is off in "
                       "this style.")

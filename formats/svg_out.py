@@ -350,15 +350,16 @@ def _face_layers(faces, px, py, taken, bake_px_per_mm=None,
     for f in faces:
         d = path_d(f.rings)
         if f.extra.get("ground_shadow"):
-            ground.append(f'<path d="{d}" fill="#000000" '
+            ground.append(f'<path d="{d}" fill="{_hex(f.shadow_rgb)}" '
                           f'fill-opacity="{f.opacity:.3g}"/>\n')
             continue
         if f.shadow:
-            # A black veil as dark as the shadow settings say: over the
+            # A veil in the style's shadow colour (black unless picked),
+            # as dark as the shadow settings say: over the
             # face's colour or texture it gives the shaded tone, and stays
             # one shape to recolour, fade or switch off with its layer.
             shadows.setdefault(f.layer, []).append(
-                f'<path d="{path_d(f.shadow)}" fill="#000000" '
+                f'<path d="{path_d(f.shadow)}" fill="{_hex(f.shadow_rgb)}" '
                 f'fill-opacity="{f.shadow_alpha:.3g}"/>\n')
         fill = _hex(f.rgb)
         tex = f.texture

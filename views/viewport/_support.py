@@ -2372,10 +2372,188 @@ def set_soft_shadows(viewports, on: bool, level: int, settings=None) -> int:
     return soft
 
 
-def _build_hard_shadow_image(scene, camera, width: int, height: int):
-    """Rasterize the exact projected shadow polygons into a transparent image."""
+#: A face's own shade (turned from the sun) is hatched this much sparser
+#: than a cast shadow, as basic.frag's OWN_SHADE_SPREAD.
+OWN_SHADE_SPREAD = 1.6
+
+
+def _hatch_lines(painter, width: int, height: int, spacing: float, pen,
+                 angle_deg: float = 58.0, scale: float = 1.0) -> None:
+    """Parallel lines at ``angle_deg`` (from the horizontal, counter-
+    clockwise), ``spacing`` px apart, over the whole image (the caller clips
+    them to the shadow); each wavers a little along its length its own way,
+    as basic.frag's hatch_cover() does."""
+    import math
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPainterPath
+    a = math.radians(angle_deg)
+    along = (math.cos(a), -math.sin(a))          # image y grows down
+    across = (math.sin(a), math.cos(a))
+    corners = [(0, 0), (width, 0), (0, height), (width, height)]
+    reach = [c[0] * across[0] + c[1] * across[1] for c in corners]
+    extent = [c[0] * along[0] + c[1] * along[1] for c in corners]
+    painter.setPen(pen)
+    k = math.floor(min(reach) / spacing)
+    while k * spacing <= max(reach):
+        seed = math.modf(math.sin(k * 12.9898) * 43758.5453)[0] % 1.0
+        path = QPainterPath()
+        t = min(extent)
+        first = True
+        while t <= max(extent) + 8.0:
+            u = t / scale
+            waver = (0.10 * math.sin(u * 0.021 + seed * 6.2832)
+                     + 0.04 * math.sin(u * 0.057 + seed * 17.0)) * spacing
+            off = k * spacing + waver
+            point = QPointF(along[0] * t + across[0] * off,
+                            along[1] * t + across[1] * off)
+            if first:
+                path.moveTo(point)
+                first = False
+            else:
+                path.lineTo(point)
+            t += 8.0
+        painter.drawPath(path)
+        k += 1
+
+
+def _solid_pen(colour, width_px: float):
+    """A continuous pen (the scribble draws its own strokes, no line type)."""
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QColor, QPainter, QPainterPath, QImage
+    from PySide6.QtGui import QPen
+    pen = QPen(colour, width_px)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    return pen
+
+
+def _hand_dice(a: float, b: float) -> float:
+    """basic.frag's hand_dice(): a number in [0, 1) for the pair (a, b)."""
+    import math
+    return math.modf(math.sin(a * 12.9898 + b * 78.233) * 43758.5453)[0] % 1.0
+
+
+def _hand_hatch_lines(painter, width: int, height: int, spacing: float, ink,
+                      line_px: float, angle_deg: float = 58.0,
+                      scale: float = 1.0) -> None:
+    """The hatching drawn by hand, as basic.frag's hand_stroke(): every line
+    with its own stroke length, waver, place, weight and ink, in strokes that
+    now and then join into a long one and elsewhere stop for a lift of the
+    pen, thinner where they do; filled ribbons over the whole image (the
+    caller clips them to the shadow)."""
+    import math
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QColor, QPolygonF
+    a = math.radians(angle_deg)
+    along = (math.cos(a), -math.sin(a))          # image y grows down
+    across = (math.sin(a), math.cos(a))
+    corners = [(0, 0), (width, 0), (0, height), (width, height)]
+    reach = [c[0] * across[0] + c[1] * across[1] for c in corners]
+    extent = [c[0] * along[0] + c[1] * along[1] for c in corners]
+    painter.setPen(Qt.NoPen)
+
+    def gap(k, c, cell):
+        if _hand_dice(k, c + 0.31) < 0.35:
+            return 0.0
+        return (0.06 + 0.22 * _hand_dice(k, c + 0.73)) * cell
+
+    k = math.floor(min(reach) / spacing)
+    while k * spacing <= max(reach):
+        cell = (24.0 + 46.0 * _hand_dice(k, 2.0)) * scale
+        shift = _hand_dice(k, 1.0) * cell
+        f1 = 0.008 + 0.012 * _hand_dice(k, 3.0)
+        f2 = 0.03 + 0.03 * _hand_dice(k, 4.0)
+        p1 = 6.2832 * _hand_dice(k, 5.0)
+        p2 = 6.2832 * _hand_dice(k, 6.0)
+        jog = (_hand_dice(k, 7.0) - 0.5) * 0.3 * spacing
+        width = line_px * (0.7 + 0.55 * _hand_dice(k, 8.0))
+        colour = QColor(ink)
+        colour.setAlphaF(0.85 * (0.55 + 0.45 * _hand_dice(k, 9.0)))
+        painter.setBrush(colour)
+        c = math.floor((min(extent) + shift) / cell)
+        while c * cell - shift <= max(extent):
+            g0, g1 = gap(k, c, cell), gap(k, c + 1, cell)
+            start, stop = 0.5 * g0, cell - 0.5 * g1
+            bow = (_hand_dice(k, c + 0.59) - 0.5) * scale
+            steps = max(4, int((stop - start) / (4.0 * scale)))
+            left, right = [], []
+            for i in range(steps + 1):
+                u = i / steps
+                at = start + u * (stop - start)
+                t = c * cell - shift + at
+                a_ = t / scale
+                waver = (0.10 * math.sin(a_ * f1 + p1) + 0.04 * math.sin(a_ * f2 + p2)) * spacing
+                off = k * spacing + waver + jog + bow * math.sin(math.pi * u)
+                taper = 1.0
+                if g0 > 0:
+                    taper = min(taper, 0.35 + 0.65 * min(1.0, (at - start) / (0.25 * cell)))
+                if g1 > 0:
+                    taper = min(taper, 0.35 + 0.65 * min(1.0, (stop - at) / (0.25 * cell)))
+                half = 0.5 * width * taper
+                x = along[0] * t + across[0] * off
+                y = along[1] * t + across[1] * off
+                left.append(QPointF(x + across[0] * half, y + across[1] * half))
+                right.append(QPointF(x - across[0] * half, y - across[1] * half))
+            painter.drawPolygon(QPolygonF(left + right[::-1]))
+            c += 1
+        k += 1
+
+
+def _scribble_lines(painter, width: int, height: int, spacing: float, pen,
+                    angle_deg: float = 58.0, scale: float = 1.0) -> None:
+    """The scribble, as basic.frag's scribble_cover(): two layers (the
+    second turned a little and half a band off) of a zigzag in bands 36 px
+    deep, every stroke its own height and place in the band; over the whole
+    image (the caller clips it to the shadow)."""
+    import math
+    from PySide6.QtCore import QLineF, QPointF
+    from PySide6.QtGui import QColor, QPen
+    base = QColor(pen.color())
+    band = 36.0 * scale
+    corners = [(0, 0), (width, 0), (0, height), (width, height)]
+    for layer, (turn, phase, salt, gap, strength) in enumerate(
+            ((0.0, 0.0, 0.0, spacing, 1.0), (0.16, 0.5, 1.0, spacing * 1.3, 0.85))):
+        a = math.radians(angle_deg) + turn
+        d = (math.cos(a), -math.sin(a))          # image y grows down
+        n = (math.sin(a), math.cos(a))
+        ys = [c[0] * d[0] + c[1] * d[1] for c in corners]
+        xs = [c[0] * n[0] + c[1] * n[1] for c in corners]
+        b = math.floor((min(ys) + phase * band) / band)
+        while b * band - phase * band <= max(ys):
+            w = 0.6 * gap * (0.85 + 0.35 * _hand_dice(b, 11.0 + salt))
+            shift = _hand_dice(b, 12.0 + salt) * 7.0 * w
+            ink = QColor(base)
+            ink.setAlphaF(base.alphaF() * strength * (0.7 + 0.3 * _hand_dice(b, 13.0 + salt)))
+            band_pen = QPen(pen)
+            band_pen.setColor(ink)
+            painter.setPen(band_pen)
+            lines = []
+            j = math.floor((min(xs) + shift) / w) - 1
+            while j * w - shift <= max(xs) + w:
+                h = band * (0.55 + 0.45 * _hand_dice(j, b + salt * 7.0 + 0.3))
+                o = (band - h) * _hand_dice(j, b + salt * 7.0 + 0.7)
+                y0, y1 = o, o + h
+                if j % 2:                         # up, then down
+                    y0, y1 = y1, y0
+                pts = []
+                for xx, yy in ((j * w - shift, y0), ((j + 1) * w - shift, y1)):
+                    yw = b * band - phase * band + yy
+                    pts.append(QPointF(d[0] * yw + n[0] * xx, d[1] * yw + n[1] * xx))
+                lines.append(QLineF(pts[0], pts[1]))
+                j += 1
+            painter.drawLines(lines)
+            b += 1
+
+
+def _build_hard_shadow_image(scene, camera, width: int, height: int,
+                             style=None, scale: float = 1.0):
+    """Rasterize the exact projected shadow polygons into a transparent image.
+
+    ``style`` brings the shadow look (Styles ▸ Faces): a hatched fill drawn
+    in lines clipped to the shadow, an outline along its edge, and the
+    shadows' colour; ``scale`` is one logical pixel in image pixels."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QPainter, QPainterPath, QImage, QPen
+    from core.style import shadow_ink, shadow_tint
     from core.vista_caras import view_faces, view_rect
 
     image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
@@ -2386,6 +2564,18 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int):
         return image
     faces = view_faces(scene, camera, as_view=True, textures=False,
                        materials=True, shadows=True)
+    fill = getattr(style, "shadow_fill", "plain")
+    hatch = fill in ("hatch", "hand", "scribble")
+    outline = bool(getattr(style, "shadow_outline", False))
+    tint = QColor.fromRgbF(*(float(v) for v in shadow_tint(style)))
+
+    def veil(opacity):
+        colour = QColor(tint)
+        colour.setAlpha(max(0, min(255, round(opacity * 255))))
+        return colour
+
+    shape = QPainterPath()              # every cast shadow: hatch and outline
+    own = QPainterPath()                # the faces' own shade: sparser hatch
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing, True)
     for face in faces:
@@ -2401,16 +2591,68 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int):
         for ring in rings:
             if len(ring) < 3:
                 continue
-            px = (float(ring[0][0]) - x0) * width / (x1 - x0)
-            py = (y1 - float(ring[0][1])) * height / (y1 - y0)
+            # On an eighth-of-a-pixel grid: neighbouring faces (a terrain's
+            # triangles) then share their corners exactly, and the union for
+            # the hatching and the outline closes their seams.
+            px = round((float(ring[0][0]) - x0) * width / (x1 - x0) * 8) / 8
+            py = round((y1 - float(ring[0][1])) * height / (y1 - y0) * 8) / 8
             path.moveTo(px, py)
             for point in ring[1:]:
-                px = (float(point[0]) - x0) * width / (x1 - x0)
-                py = (y1 - float(point[1])) * height / (y1 - y0)
+                px = round((float(point[0]) - x0) * width / (x1 - x0) * 8) / 8
+                py = round((y1 - float(point[1])) * height / (y1 - y0) * 8) / 8
                 path.lineTo(px, py)
             path.closeSubpath()
-        painter.fillPath(path, QColor(0, 0, 0,
-                                      max(0, min(255, round(alpha * 255)))))
+        own_shade = bool(getattr(face, "extra", {}).get("turned_from_sun"))
+        if (hatch or outline) and not own_shade:
+            shape = shape.united(path)
+        if hatch and own_shade:
+            own = own.united(path)
+        # By hand and in a scribble the faces keep the paper's colour, but a
+        # face turned from the sun gets a soft tone (OWN_SHADE_TONE in
+        # basic.frag): on a narrow face the lines alone left only bits.
+        if (not hatch or own_shade) and fill not in ("hand", "scribble"):
+            painter.fillPath(path, veil(alpha))
+        elif own_shade:
+            painter.fillPath(path, veil(alpha * 0.35))
+    if (hatch or outline) and not (shape.isEmpty() and own.isEmpty()):
+        colour = QColor.fromRgbF(*(float(v) for v in shadow_ink(style)))
+        from core.edge_style import shadow_dashes_px
+        dashes = shadow_dashes_px(style, scene, scale)
+
+        def line_pen(ink, width_px):
+            pen = QPen(ink, width_px)
+            pen.setCapStyle(Qt.FlatCap)
+            pen.setJoinStyle(Qt.RoundJoin)
+            if len(dashes) >= 2:
+                # Qt counts a dash pattern in pen widths.
+                pen.setDashPattern([max(v, 0.3) / max(width_px, 0.1) for v in dashes])
+            return pen
+
+        if hatch:
+            hatch_ink = QColor(colour)
+            hatch_ink.setAlphaF(0.85)
+            pen = line_pen(hatch_ink, float(getattr(style, "shadow_hatch_width", 1)) * scale)
+            spacing = float(getattr(style, "shadow_hatch_spacing", 6)) * scale
+            angle = float(getattr(style, "shadow_hatch_angle", 58))
+            for region, gap in ((shape, spacing), (own, spacing * OWN_SHADE_SPREAD)):
+                if region.isEmpty():
+                    continue
+                painter.save()
+                painter.setClipPath(region)
+                if fill == "scribble":
+                    _scribble_lines(painter, width, height, gap, _solid_pen(
+                        hatch_ink, float(getattr(style, "shadow_hatch_width", 1)) * scale),
+                        angle, scale)
+                elif fill == "hand":
+                    _hand_hatch_lines(painter, width, height, gap, colour,
+                                      float(getattr(style, "shadow_hatch_width", 1)) * scale,
+                                      angle, scale)
+                else:
+                    _hatch_lines(painter, width, height, gap, pen, angle, scale)
+                painter.restore()
+        if outline and not shape.isEmpty():
+            painter.strokePath(shape, line_pen(
+                colour, float(getattr(style, "shadow_outline_width", 1)) * scale))
     painter.end()
     return image
 

@@ -8,7 +8,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QMatrix4x4, QVector2D, QVector3D
 from PySide6.QtOpenGL import (QOpenGLFramebufferObject,
                               QOpenGLFramebufferObjectFormat)
-from core.style import sees_through_faces
+from core.style import sees_through_faces, shadow_ink, shadow_tint
+from core.edge_style import shadow_dashes_px
 from views.viewport._support import (GL_TRIANGLES, GL_COLOR_BUFFER_BIT,
                                      GL_DEPTH_BUFFER_BIT, GL_DEPTH_TEST,
                                      GL_CLIP_DISTANCE0, GL_BLEND, GL_LEQUAL,
@@ -59,6 +60,44 @@ class ShadowMixin:
             return None
         from core.sun import scene_sun_direction
         return scene_sun_direction(self.scene)
+
+    def _stroke_px(self) -> float:
+        """One logical pixel in framebuffer pixels: the screen's scale, or
+        the export's line scale, as the edges use it."""
+        if self._export_size is not None:
+            return float(max(1, getattr(self, "_export_edge_px", 1)))
+        return max(1.0, float(self.devicePixelRatioF()))
+
+    def _set_shadow_look_uniforms(self, style) -> None:
+        """The style's shadow look (Styles ▸ Faces): hatched fill, the
+        outline and their colour (basic.frag)."""
+        loc = self._loc_shadow_look
+        scale = self._stroke_px()
+        fill = {"hatch": 1, "hand": 2, "scribble": 3}.get(
+            getattr(style, "shadow_fill", "plain"), 0)
+        self._program.setUniformValue(loc["u_shadow_fill"], fill)
+        self._program.setUniformValue1f(
+            loc["u_hatch_px"], float(getattr(style, "shadow_hatch_spacing", 6)) * scale)
+        outline = (float(getattr(style, "shadow_outline_width", 1)) * scale
+                   if getattr(style, "shadow_outline", False) else 0.0)
+        self._program.setUniformValue1f(loc["u_shadow_outline_px"], outline)
+        self._program.setUniformValue(loc["u_shadow_ink"],
+                                      QVector3D(*shadow_ink(style)))
+        self._program.setUniformValue(loc["u_shadow_tint"],
+                                      QVector3D(*shadow_tint(style)))
+        self._program.setUniformValue1f(loc["u_stroke_px"], scale)
+        import math
+        from PySide6.QtGui import QVector2D
+        a = math.radians(float(getattr(style, "shadow_hatch_angle", 58)))
+        self._program.setUniformValue(loc["u_hatch_dir"],
+                                      QVector2D(math.cos(a), math.sin(a)))
+        self._program.setUniformValue1f(
+            loc["u_hatch_width_px"], float(getattr(style, "shadow_hatch_width", 1)) * scale)
+        dashes = shadow_dashes_px(style, self.scene, scale)
+        self._program.setUniformValue(loc["u_shadow_dash_count"], len(dashes))
+        for i in range(8):
+            self._program.setUniformValue1f(loc[f"u_shadow_dash[{i}]"],
+                                            dashes[i] if i < len(dashes) else 0.0)
 
     def _set_soft_shadow_uniforms(self) -> None:
         """Soft sun shadows (#1281) for the map this frame samples: the
@@ -764,8 +803,9 @@ class ShadowMixin:
         cached = getattr(self, "_hard_shadow_image_cache", None)
         if cached is not None and cached[0] == signature:
             return cached[1]
-        image = _build_hard_shadow_image(self.scene, self.camera, width,
-                                         height)
+        image = _build_hard_shadow_image(
+            self.scene, self.camera, width, height, style,
+            max(1.0, width / max(1, self.width())))
         self._hard_shadow_image_cache = (signature, image)
         return image
 
@@ -781,6 +821,11 @@ class ShadowMixin:
             tuple(float(v) for v in self.camera.view_matrix().data()),
             tuple(float(v) for v in self.camera.projection_matrix().data()),
             bool(self.camera.perspective), self._effective_style().face_mode,
+            # The style's shadow look and its ink.
+            tuple(getattr(self._effective_style(), name, None) for name in (
+                "shadow_fill", "shadow_hatch_spacing", "shadow_outline",
+                "shadow_outline_width", "shadow_hatch_angle", "shadow_hatch_width",
+                "shadow_linetype", "shadow_color", "edge_color")),
             float(getattr(sh, "darkness", 0.55)),
             bool(getattr(self.scene, "show_section_cuts", True)),
             # Every cut that clips the frame (a plane, or the six faces of
