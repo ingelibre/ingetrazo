@@ -4261,6 +4261,11 @@ class StylesPanel(QWidget):
               ("hidden_line", "Hidden line"), ("monochrome", "Monochrome"),
               ("wireframe", "Wireframe"))
 
+    #: (core.style.SECTION_FILL_PATTERNS key, label) — the Browser's names.
+    _FILL_PATTERNS = (("solid", "Solid"), ("hatch", "Hatched 45°"),
+                      ("cross", "Cross-hatched"),
+                      ("layers", "Layers' hatches"))
+
     _CATEGORIES = (("Edge settings", "line"),
                    ("Face settings", "view_iso"),
                    ("Background settings", "comp_terreno"),
@@ -4718,6 +4723,42 @@ class StylesPanel(QWidget):
         self._fill_c = self._swatch(tr("Section fill color"),
                                     "section_fill_color")
         modeling.addWidget(self._fill_c, 1, 1)
+        # What the cuts that follow the style are filled with; a cut's own
+        # pattern (the Browser's «Fill of this cut») wins over it, so the
+        # row below says how many have one and takes them all back.
+        self._fill_pattern_label = QLabel(tr("Fill"))
+        modeling.addWidget(self._fill_pattern_label, 2, 0)
+        self._fill_pattern = QComboBox()
+        for key, label in self._FILL_PATTERNS:
+            self._fill_pattern.addItem(tr(label), key)
+        self._fill_pattern.setItemData(
+            self._fill_pattern.findData("layers"),
+            tr("Each layer's cut with the hatch the Layers panel gives "
+               "it, as a sheet at 1:50 draws it"), Qt.ToolTipRole)
+        self._fill_pattern.setAccessibleName(tr("Section Fill"))
+        # A long name («Tramas de las capas») must not widen the page.
+        self._fill_pattern.setSizePolicy(QSizePolicy.Ignored,
+                                         QSizePolicy.Fixed)
+        self._fill_pattern.setMinimumWidth(60)
+        self._fill_pattern.currentIndexChanged.connect(self._apply_edits)
+        modeling.addWidget(self._fill_pattern, 2, 1)
+        self._own_fills = QLabel()
+        self._own_fills.setWordWrap(True)
+        theme_style(self._own_fills, "color:{muted};")
+        modeling.addWidget(self._own_fills, 3, 0, 1, 2)
+        self._own_fills_reset = QPushButton(tr("Use this one on all"))
+        self._own_fills_reset.setAutoDefault(False)
+        self._own_fills_reset.setToolTip(tr(
+            "Every cut takes the fill chosen here; a color of its own stays"))
+        self._own_fills_reset.clicked.connect(self._fill_all_as_the_style)
+        modeling.addWidget(self._own_fills_reset, 4, 0, 1, 2)
+        # «Layers' hatches» with no layer hatched looks like «Solid».
+        self._no_hatches = QLabel(tr(
+            "No layer has a hatch yet: right-click a layer in {panel} ▸ "
+            "{hatch}", panel=tr("Layers"), hatch=tr("Cut hatch")))
+        self._no_hatches.setWordWrap(True)
+        theme_style(self._no_hatches, "color:{muted};")
+        modeling.addWidget(self._no_hatches, 5, 0, 1, 2)
 
         # Ambient occlusion (#954): off in every preset. The
         # two values only take edits while the switch is on.
@@ -5030,6 +5071,9 @@ class StylesPanel(QWidget):
             self._watermarks.refresh()
             self._modeling.refresh()
             self._fill.setChecked(style.section_fill)
+            self._fill_pattern.setCurrentIndex(
+                self._fill_pattern.findData(style.section_fill_pattern))
+            self.sync_section_fills()
             self._edge_c.setStyleSheet(self._css(style.edge_color))
             self._front_c.setStyleSheet(self._css(style.front_color))
             self._back_c.setStyleSheet(
@@ -5128,12 +5172,16 @@ class StylesPanel(QWidget):
             style.panorama_rotation = self._panorama_rotation.value()
             style.panorama_exposure = self._panorama_exposure.value()
         self._sync_background_controls()
-        style.section_fill = self._fill.isChecked()
+        fill = (self._fill.isChecked(), self._fill_pattern.currentData())
+        refill = fill != (style.section_fill, style.section_fill_pattern)
+        style.section_fill, style.section_fill_pattern = fill
         style.ambient_occlusion = self._ao.isChecked()
         style.ao_intensity = self._ao_int.value() / 10.0
         self._sync_ao_controls()
         self._window._sync_style_menu()
         self._repaint()
+        if refill:
+            self._sync_browser_fills()
 
     def _mix_category(self, category, source) -> None:
         from core.style import builtin_names
@@ -5162,6 +5210,61 @@ class StylesPanel(QWidget):
             name = tr(source.name) if source.name in builtin_names() else source.name
             status_bar().showMessage(tr("Applied {category} from {name}.",
                                        category=tr(title), name=name), 4000)
+
+    def sync_section_fills(self) -> None:
+        """The cuts with a pattern of their own, told under the style's: on
+        every change of the model (the Browser gives them one, undo takes
+        it away), and the controls on only while the cuts are filled."""
+        from core.section import cuts_with_own_pattern
+        style = self._style()
+        on = bool(getattr(style, "section_fill", True))
+        self._fill_pattern_label.setEnabled(on)
+        self._fill_pattern.setEnabled(on)
+        own = len(cuts_with_own_pattern(self._window.viewport.scene))
+        self._own_fills.setText(
+            tr("Cuts with a fill of their own: {count}", count=own))
+        for widget in (self._own_fills, self._own_fills_reset):
+            widget.setVisible(own > 0)
+            widget.setEnabled(on)
+        from core.layers import cut_hatches
+        self._no_hatches.setVisible(
+            on and getattr(style, "section_fill_pattern", "solid") == "layers"
+            and not cut_hatches(self._window.viewport.scene))
+
+    def section_fill_choice(self) -> tuple:
+        """``(on, pattern)`` of the style's section fill."""
+        style = self._style()
+        return style.section_fill, style.section_fill_pattern
+
+    def set_section_fill_choice(self, on: bool, pattern: str) -> None:
+        """The style's section fill chosen from elsewhere (the hatch picker
+        of the Layers panel); this panel, the menu and the Browser follow."""
+        if self.section_fill_choice() == (on, pattern):
+            return
+        style = self._own_style()
+        style.section_fill, style.section_fill_pattern = on, pattern
+        self._window._sync_style_menu()
+        self._repaint()
+        self._sync_browser_fills()
+
+    def _fill_all_as_the_style(self) -> None:
+        """«Use this one on all»: no cut keeps a pattern of its own."""
+        from core.history import section_fills_as_the_style
+        from core.section import cuts_with_own_pattern
+        viewport = self._window.viewport
+        cuts = cuts_with_own_pattern(viewport.scene)
+        if not cuts:
+            return
+        viewport.history.execute(section_fills_as_the_style(cuts))
+        self.sync_section_fills()
+        self._repaint()
+        self._sync_browser_fills()
+
+    def _sync_browser_fills(self) -> None:
+        """The Browser's Fill cells say what each cut is filled with."""
+        browser = getattr(self._window, "project_browser", None)
+        if browser is not None:
+            browser.outliner.on_scene_changed()
 
     def _modeling_changed(self) -> None:
         self._window._sync_style_menu()
