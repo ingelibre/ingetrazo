@@ -3159,6 +3159,8 @@
  "{n} copies selected; {m} more are inside other groups": "Đã chọn {n} bản sao; {m} bản sao khác nằm bên trong các nhóm khác",
  "Columns: show or hide Type, Layer, Material, Copies and IFC class": "Các cột: hiển thị hoặc ẩn Loại cấu kiện, Lớp bản vẽ (Layer), Vật liệu, Số lượng bản sao và Lớp phân loại IFC",
  "No material": "Không có tài liệu",
+ "Soft shadows: {level}": "Bóng mềm: {level}",
+ "Sharp shadows (soft shadows are off)": "Bóng sắc nét (bóng mềm đang tắt)",
  "New color…": "Màu mới…",
  "More materials…": "Thêm tài liệu…",
  "New material": "Vật liệu mới",
@@ -4747,7 +4749,5 @@
  "Plants": "Cây cối",
  "Uncategorized": "Chưa phân loại",
  "Downloading the library…": "Đang tải thư viện…",
- "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng",
- "Soft shadows: {level}": "Bóng mềm: {level}",
- "Sharp shadows (soft shadows are off)": "Bóng sắc nét (bóng mềm đang tắt)"
+ "Its shape gives no reliable measure — no takeoff": "Hình dạng không cho số đo đáng tin cậy — không có khối lượng"
 }

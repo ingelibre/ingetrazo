@@ -3140,6 +3140,8 @@
  "Colour of the details of the icons and of the toolbar buttons under the mouse. «Same as the system» uses the desktop's accent colour. The selection in the 3D view stays orange. Applies at once.": "Color de los detalles de los iconos y de los botones de las barras bajo el ratón. «Igual que el sistema» usa el color de acento del escritorio. La selección en el visor 3D sigue en naranja. Se aplica al instante.",
  "Export STL": "Exportar STL",
  "Unit of the STL file (3D printing programs expect millimetres)": "Unidad del archivo STL (los programas de impresión 3D esperan milímetros)",
+ "Soft shadows: {level}": "Sombras suaves: {level}",
+ "Sharp shadows (soft shadows are off)": "Sombras nítidas (las sombras suaves están apagadas)",
  "Engine": "Motor",
  "Scale figure:": "Figura de escala:",
  "My own picture…": "Mi propia imagen…",
@@ -4719,7 +4721,5 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
- "Soft shadows: {level}": "Sombras suaves: {level}",
- "Sharp shadows (soft shadows are off)": "Sombras nítidas (las sombras suaves están apagadas)"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
 }

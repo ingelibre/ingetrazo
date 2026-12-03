@@ -3140,6 +3140,8 @@
  "Layer colour": "Боја на слојот",
  "Folder": "Папка",
  "New folder": "Нова папка",
+ "Soft shadows: {level}": "Меки сенки: {level}",
+ "Sharp shadows (soft shadows are off)": "Остри сенки (меките сенки се исклучени)",
  "Folder name:": "Име на папката:",
  "New layers start hidden in existing scenes": "Новите слоеви почнуваат скриени во постоечките сцени",
  "A layer made after the scenes were saved does not turn up in them.": "Слој направен по зачувувањето на сцените не се појавува во нив.",
@@ -4719,7 +4721,5 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
- "Soft shadows: {level}": "Меки сенки: {level}",
- "Sharp shadows (soft shadows are off)": "Остри сенки (меките сенки се исклучени)"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
 }

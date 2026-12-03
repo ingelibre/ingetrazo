@@ -3141,6 +3141,8 @@
  "Unit of the STL file (3D printing programs expect millimetres)": "Unità del file STL (i programmi di stampa 3D si aspettano millimetri)",
  "Engine": "Motore",
  "Scale figure:": "Figura di scala:",
+ "Soft shadows: {level}": "Ombre morbide: {level}",
+ "Sharp shadows (soft shadows are off)": "Ombre nette (le ombre morbide sono disattivate)",
  "My own picture…": "La mia immagine…",
  "Choose picture…": "Scegli immagine…",
  "The height this person stands": "L’altezza di questa persona",
@@ -4720,7 +4722,5 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
- "Soft shadows: {level}": "Ombre morbide: {level}",
- "Sharp shadows (soft shadows are off)": "Ombre nette (le ombre morbide sono disattivate)"
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
 }

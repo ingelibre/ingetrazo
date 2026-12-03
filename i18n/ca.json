@@ -3142,6 +3142,8 @@
  "Uninstall": "Desinstal·la",
  "Open extension folder": "Obre la carpeta de l'extensió",
  "Open logs folder": "Obre la carpeta de registres",
+ "Soft shadows: {level}": "Ombres suaus: {level}",
+ "Sharp shadows (soft shadows are off)": "Ombres nítides (les ombres suaus estan apagades)",
  "{name} could not be loaded at startup.\n\n{error}\n\nDisable it or open its folder to investigate.": "{name} no s'ha pogut carregar en arrencar.\n\n{error}\n\nDesactiva-la o obre'n la carpeta per investigar.",
  "The catalog does not include per-extension update dates.": "El catàleg no porta la data d'actualització de cada extensió.",
  "Could not load extensions: {error}": "No s'han pogut carregar les extensions: {error}",
@@ -4722,7 +4724,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
- "Soft shadows: {level}": "Ombres suaus: {level}",
- "Sharp shadows (soft shadows are off)": "Ombres nítides (les ombres suaus estan apagades)"
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
 }

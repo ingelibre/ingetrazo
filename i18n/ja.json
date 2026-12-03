@@ -3141,6 +3141,8 @@
  "No collinear segments to join.": "結合できる同一直線上の線分はありません。",
  "{n} points will be taken away": "{n} 個の点を削除します",
  "No point can be taken away": "削除できる点はありません",
+ "Soft shadows: {level}": "柔らかい影: {level}",
+ "Sharp shadows (soft shadows are off)": "くっきりした影（柔らかい影はオフ）",
  "Join": "結合",
  "Points taken away": "削除する点",
  "Kept: almost straight, but a real corner": "保持：ほぼ直線ですが、実際の角があります",
@@ -4720,7 +4722,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "ライブラリをダウンロード中…",
- "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし",
- "Soft shadows: {level}": "柔らかい影: {level}",
- "Sharp shadows (soft shadows are off)": "くっきりした影（柔らかい影はオフ）"
+ "Its shape gives no reliable measure — no takeoff": "形状から信頼できる寸法が得られません — 数量なし"
 }

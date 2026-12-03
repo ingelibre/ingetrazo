@@ -3143,6 +3143,8 @@
  "Scale figure": "Мащабна човешка фигура",
  "That file is not a picture IngeTrazo can read.": "Този файл не е изображение, което IngeTrazo може да прочете.",
  "This picture has no transparent background, so it will show as a rectangle. A PNG cut out around the person looks best.": "Изображението няма прозрачен фон и ще се показва като правоъгълник. Най-подходящ е PNG файл с изрязан силует на човека.",
+ "Soft shadows: {level}": "Меки сенки: {level}",
+ "Sharp shadows (soft shadows are off)": "Резки сенки (меките сенки са изключени)",
  "The picture could not be copied; the previous figure is kept.": "Изображението не можа да бъде копирано; предишната фигура се запазва.",
  "Join Segments": "Обединяване на сегменти",
  "Join collinear segments into single lines: the selected ones, or all of them when nothing is selected.": "Обединяване на колинеарни сегменти в единични линии: избраните или всички, ако няма избрани обекти.",
@@ -4723,7 +4725,5 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
- "Soft shadows: {level}": "Меки сенки: {level}",
- "Sharp shadows (soft shadows are off)": "Резки сенки (меките сенки са изключени)"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
 }

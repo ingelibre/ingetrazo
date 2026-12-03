@@ -3165,6 +3165,8 @@
  "No materials yet": "لا توجد مواد حتى الآن",
  "Click the ▾ to choose a material": "انقر على ▾ لاختيار المادة",
  "The whole library: RAL colours and textures by category": "المكتبة بأكملها: ألوان وأنسجة RAL حسب الفئة",
+ "Soft shadows: {level}": "ظلال ناعمة: {level}",
+ "Sharp shadows (soft shadows are off)": "ظلال حادة (الظلال الناعمة متوقفة)",
  "Hidden by «{name}»": "مخفي بواسطة «{name}»",
  "Locked by «{name}»": "مغلق بواسطة «{name}»",
  "Hidden by «{name}»: show it first": "مخفي بواسطة «{name}»: أظهره أولاً",
@@ -4756,7 +4758,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "Soft shadows: {level}": "ظلال ناعمة: {level}",
- "Sharp shadows (soft shadows are off)": "ظلال حادة (الظلال الناعمة متوقفة)"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

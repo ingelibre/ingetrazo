@@ -3141,6 +3141,8 @@
  "Yellow": "Gelb",
  "Colour of the details of the icons and of the toolbar buttons under the mouse. «Same as the system» uses the desktop's accent colour. The selection in the 3D view stays orange. Applies at once.": "Farbe der Details der Symbole und der Symbolleistenknöpfe unter der Maus. „Wie das System“ verwendet die Akzentfarbe des Desktops. Die Auswahl in der 3D-Ansicht bleibt orange. Wirkt sofort.",
  "Export STL": "STL exportieren",
+ "Soft shadows: {level}": "Weiche Schatten: {level}",
+ "Sharp shadows (soft shadows are off)": "Scharfe Schatten (weiche Schatten sind aus)",
  "Unit of the STL file (3D printing programs expect millimetres)": "Einheit der STL-Datei (3D-Druckprogramme erwarten Millimeter)",
  "Engine": "Rechenkern",
  "Scale figure:": "Maßstabsfigur:",
@@ -4720,7 +4722,5 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
- "Soft shadows: {level}": "Weiche Schatten: {level}",
- "Sharp shadows (soft shadows are off)": "Scharfe Schatten (weiche Schatten sind aus)"
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
 }

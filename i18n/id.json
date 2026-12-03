@@ -3143,6 +3143,8 @@
  "Export STL": "Ekspor STL",
  "Unit of the STL file (3D printing programs expect millimetres)": "Satuan berkas STL (program cetak 3D mengharapkan milimeter)",
  "Engine": "Mesin",
+ "Soft shadows: {level}": "Bayangan lembut: {level}",
+ "Sharp shadows (soft shadows are off)": "Bayangan tajam (bayangan lembut nonaktif)",
  "Scale figure:": "Figur skala:",
  "My own picture…": "Gambar saya sendiri…",
  "Choose picture…": "Pilih gambar…",
@@ -4723,7 +4725,5 @@
  "Plants": "Tanaman",
  "Uncategorized": "Tanpa kategori",
  "Downloading the library…": "Mengunduh pustaka…",
- "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan",
- "Soft shadows: {level}": "Bayangan lembut: {level}",
- "Sharp shadows (soft shadows are off)": "Bayangan tajam (bayangan lembut nonaktif)"
+ "Its shape gives no reliable measure — no takeoff": "Bentuknya tidak memberikan ukuran yang andal — tanpa volume pekerjaan"
 }

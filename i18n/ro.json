@@ -3140,6 +3140,8 @@
  "Layer colour": "Culoarea stratului",
  "Folder": "Dosar",
  "New folder": "Dosar nou",
+ "Soft shadows: {level}": "Umbre fine: {level}",
+ "Sharp shadows (soft shadows are off)": "Umbre clare (umbrele fine sunt oprite)",
  "Folder name:": "Nume dosar:",
  "New layers start hidden in existing scenes": "Straturile noi pornesc ascunse în scenele existente",
  "A layer made after the scenes were saved does not turn up in them.": "Un strat creat după salvarea scenelor nu apare în ele.",
@@ -4719,7 +4721,5 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
- "Soft shadows: {level}": "Umbre fine: {level}",
- "Sharp shadows (soft shadows are off)": "Umbre clare (umbrele fine sunt oprite)"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
 }

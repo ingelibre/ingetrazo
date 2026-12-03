@@ -3140,6 +3140,8 @@
  "Layer colour": "Katman rengi",
  "Folder": "Klasör",
  "New folder": "Yeni klasör",
+ "Soft shadows: {level}": "Yumuşak gölgeler: {level}",
+ "Sharp shadows (soft shadows are off)": "Keskin gölgeler (yumuşak gölgeler kapalı)",
  "Folder name:": "Klasör adı:",
  "New layers start hidden in existing scenes": "Yeni katmanlar mevcut sahnelerde başlangıçta gizli olur",
  "A layer made after the scenes were saved does not turn up in them.": "Sahneler kaydedildikten sonra oluşturulan bir katman, bu sahnelerde kendiliğinden görünmez.",
@@ -4719,7 +4721,5 @@
  "Plants": "Bitkiler",
  "Uncategorized": "Kategorisiz",
  "Downloading the library…": "Kütüphane indiriliyor…",
- "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok",
- "Soft shadows: {level}": "Yumuşak gölgeler: {level}",
- "Sharp shadows (soft shadows are off)": "Keskin gölgeler (yumuşak gölgeler kapalı)"
+ "Its shape gives no reliable measure — no takeoff": "Biçimi güvenilir bir ölçü vermiyor — metraj yok"
 }

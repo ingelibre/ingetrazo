@@ -3146,6 +3146,8 @@
  "Choose picture…": "Вибрати зображення…",
  "The height this person stands": "Зріст цієї людини",
  "Choose the picture of your scale figure": "Виберіть зображення вашої масштабної фігури",
+ "Soft shadows: {level}": "М'які тіні: {level}",
+ "Sharp shadows (soft shadows are off)": "Чіткі тіні (м'які тіні вимкнено)",
  "Images": "Зображення",
  "All files": "Усі файли",
  "Scale figure": "Масштабна фігура",
@@ -4728,7 +4730,5 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
- "Soft shadows: {level}": "М'які тіні: {level}",
- "Sharp shadows (soft shadows are off)": "Чіткі тіні (м'які тіні вимкнено)"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
 }

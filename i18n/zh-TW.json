@@ -3143,6 +3143,8 @@
  "My own picture…": "我自己的圖片…",
  "Choose picture…": "選擇圖片…",
  "The height this person stands": "這個人的站立高度",
+ "Soft shadows: {level}": "柔和陰影：{level}",
+ "Sharp shadows (soft shadows are off)": "清晰陰影（柔和陰影已關閉）",
  "Choose the picture of your scale figure": "選擇您的比例人像圖片",
  "Images": "圖像",
  "All files": "所有檔案",
@@ -4723,7 +4725,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
- "Soft shadows: {level}": "柔和陰影：{level}",
- "Sharp shadows (soft shadows are off)": "清晰陰影（柔和陰影已關閉）"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
 }

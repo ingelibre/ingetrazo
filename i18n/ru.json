@@ -3141,6 +3141,8 @@
  "Unit of the STL file (3D printing programs expect millimetres)": "Единицы файла STL (программы для 3D-печати ожидают миллиметры)",
  "Scale figure:": "Фигура для масштаба:",
  "My own picture…": "Свое изображение…",
+ "Soft shadows: {level}": "Мягкие тени: {level}",
+ "Sharp shadows (soft shadows are off)": "Чёткие тени (мягкие тени выключены)",
  "Choose picture…": "Выбрать изображение…",
  "The height this person stands": "Рост этого человека",
  "Choose the picture of your scale figure": "Выберите изображение вашей фигуры для масштаба",
@@ -4720,7 +4722,5 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
- "Soft shadows: {level}": "Мягкие тени: {level}",
- "Sharp shadows (soft shadows are off)": "Чёткие тени (мягкие тени выключены)"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
 }

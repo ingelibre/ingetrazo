@@ -3140,6 +3140,8 @@
  "Layer colour": "Боја слоја",
  "Folder": "Фасцикла",
  "New folder": "Нова фасцикла",
+ "Soft shadows: {level}": "Меке сенке: {level}",
+ "Sharp shadows (soft shadows are off)": "Оштре сенке (меке сенке су искључене)",
  "Folder name:": "Име фасцикле:",
  "New layers start hidden in existing scenes": "Нови слојеви су скривени у постојећим сценама",
  "A layer made after the scenes were saved does not turn up in them.": "Слој направљен након што су сцене сачуване не појављује се у њима.",
@@ -4719,7 +4721,5 @@
  "Plants": "Биљке",
  "Uncategorized": "Без категорије",
  "Downloading the library…": "Преузимање библиотеке…",
- "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера",
- "Soft shadows: {level}": "Меке сенке: {level}",
- "Sharp shadows (soft shadows are off)": "Оштре сенке (меке сенке су искључене)"
+ "Its shape gives no reliable measure — no takeoff": "Његов облик не даје поуздану меру — без предмера"
 }

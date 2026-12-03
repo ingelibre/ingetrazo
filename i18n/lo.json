@@ -3143,6 +3143,8 @@
  "Removed {n} intermediate points": "ລຶບຈຸດເຊື່ອມຕໍ່ລະຫວ່າງກາງອອກແລ້ວ {n} ຈຸດ",
  "No collinear segments to join.": "ບໍ່ມີທ່ອນເສັ້ນທີ່ຢູ່ໃນແນວດຽວກັນທີ່ຈະເຊື່ອມຕໍ່ໄດ້.",
  "{n} points will be taken away": "ຈະມີ {n} ຈຸດຖືກລຶບອອກ",
+ "Soft shadows: {level}": "ເງົານຸ່ມ: {level}",
+ "Sharp shadows (soft shadows are off)": "ເງົາຄົມຊັດ (ປິດເງົານຸ່ມຢູ່)",
  "No point can be taken away": "ບໍ່ມີຈຸດໃດສາມາດລຶບອອກໄດ້",
  "Join": "ເຊື່ອມຕໍ່",
  "Points taken away": "ຈຸດທີ່ຖືກລຶບອອກ",
@@ -4723,7 +4725,5 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "Soft shadows: {level}": "ເງົານຸ່ມ: {level}",
- "Sharp shadows (soft shadows are off)": "ເງົາຄົມຊັດ (ປິດເງົານຸ່ມຢູ່)"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
 }
