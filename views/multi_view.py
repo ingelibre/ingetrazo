@@ -23,8 +23,10 @@ the main viewport's signals, as if it had happened there. Each cell has a
 small title that opens a menu: first the entry that fills the work area with
 that view and, then, brings the others back (Ctrl+Space does the same), under
 it the view's own Style and Perspective (parallel, perspective, two-point),
-then the standard views, and last Lock view, which keeps its camera where it
-is (the label then says so: «Right (locked)»).
+then the standard views, and last Lock: its orbit, pan or zoom, one or more
+(#1772: a Top view that never turns but still pans and zooms), or the whole
+view, which keeps its camera where it is. The label then says so: «Top (orbit
+locked)», «Right (locked)».
 
 A line between the views drags alone (with four views the two halves of the
 cross part ways); near a crossing a square with arrows drags the lines meeting
@@ -40,6 +42,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QMenu,
                                QSizePolicy, QSplitter, QSplitterHandle,
                                QToolButton, QVBoxLayout, QWidget)
 
+from core.camera import LOCK_PARTS
 from core.i18n import tr
 
 #: (key, label) of the standard views a cell can show.
@@ -58,6 +61,22 @@ PROJECTIONS = (
 
 #: The view each cell starts in, by cell (row-major).
 DEFAULTS = ("top", "perspective", "front", "right")
+
+#: The parts of a view its label's Lock menu holds one by one (#1772),
+#: with their entries; the whole view locked holds the three.
+LOCK_PART_ENTRIES = (("orbit", "Orbiting"), ("pan", "Panning"),
+                     ("zoom", "Zooming"))
+
+#: The label of a view with some parts locked, by the parts (in
+#: :data:`LOCK_PARTS` order): «Top (orbit locked)».
+PART_LABELS = {
+    ("orbit",): "{name} (orbit locked)",
+    ("pan",): "{name} (pan locked)",
+    ("zoom",): "{name} (zoom locked)",
+    ("orbit", "pan"): "{name} (orbit and pan locked)",
+    ("orbit", "zoom"): "{name} (orbit and zoom locked)",
+    ("pan", "zoom"): "{name} (pan and zoom locked)",
+}
 
 
 _CAMERA_FIELDS = ("distance", "yaw", "pitch", "fov_deg", "perspective",
@@ -164,7 +183,18 @@ class _CellHeader(QToolButton):
                     lambda _c=False, k=key: self._cell.pick_view(k))
                 self._view_actions.append(act)
             menu.addSeparator()
-            self._lock_action = menu.addAction(tr("Lock view"))
+            # Lock ▸ Orbit, Pan, Zoom, each on its own, and the whole view
+            # (#1772): a Top view that never turns but still pans and zooms.
+            self._lock_menu = menu.addMenu(tr("Lock"))
+            self._part_actions = {}
+            for part, label in LOCK_PART_ENTRIES:
+                act = self._lock_menu.addAction(tr(label))
+                act.setCheckable(True)
+                act.triggered.connect(
+                    lambda on, p=part: self._cell.set_part_locked(p, on))
+                self._part_actions[part] = act
+            self._lock_menu.addSeparator()
+            self._lock_action = self._lock_menu.addAction(tr("Whole view"))
             self._lock_action.setCheckable(True)
             self._lock_action.triggered.connect(self._cell.set_locked)
             # The composition guides of THIS view (its tick box) and the
@@ -186,12 +216,16 @@ class _CellHeader(QToolButton):
         if act is not None and not act.shortcut().isEmpty():
             text += "\t" + act.shortcut().toString(QKeySequence.NativeText)
         self._maximize_action.setText(text)
-        locked = self._cell.is_locked()
-        # A locked view keeps its camera: no other view to pick.
+        # A view whose orbit is locked keeps looking the same way: no other
+        # view or projection to pick.
+        turns = not self._cell.part_locked("orbit")
         for act in self._view_actions:
-            act.setEnabled(not locked)
-        self._projection_menu.menuAction().setEnabled(not locked)
-        self._lock_action.setChecked(locked)
+            act.setEnabled(turns)
+        self._projection_menu.menuAction().setEnabled(turns)
+        parts = self._cell.locked_parts()
+        for part, act in self._part_actions.items():
+            act.setChecked(part in parts)
+        self._lock_action.setChecked(self._cell.is_locked())
         self._style_menu.menuAction().setEnabled(
             hasattr(self.window(), "_apply_display_style"))
 
@@ -264,21 +298,68 @@ class ViewCell(QWidget):
         name = tr(dict(VIEWS).get(self.view, self.view))
         if self.is_locked():
             name = tr("{name} (locked)", name=name)
+        else:
+            parts = self.locked_parts()
+            if parts:
+                key = PART_LABELS[tuple(p for p in LOCK_PARTS if p in parts)]
+                name = tr(key, name=name)
         self.header.setText(name)
         self._place_header()
 
     # ---- lock and style ------------------------------------------------------
     def is_locked(self) -> bool:
+        """Whether the whole view is locked (Lock ▸ Whole view)."""
         vp = self.viewport
         return vp is not None and bool(getattr(vp.camera, "locked", False))
 
+    def part_locked(self, part: str) -> bool:
+        """Whether ``part`` (orbit, pan or zoom) is held, on its own or
+        with the whole view."""
+        vp = self.viewport
+        return vp is not None and part in self.locked_parts()
+
+    def locked_parts(self) -> frozenset:
+        """The parts held: all three when the whole view is locked."""
+        vp = self.viewport
+        if vp is None:
+            return frozenset()
+        if self.is_locked():
+            return frozenset(LOCK_PARTS)
+        return frozenset(getattr(vp.camera, "lock_parts", ()))
+
     def set_locked(self, on: bool) -> None:
         """Lock the view's camera where it is (or free it): see
-        :attr:`core.camera.OrbitCamera.locked`."""
+        :attr:`core.camera.OrbitCamera.locked`. Either way the parts
+        locked on their own go: the whole view holds them all."""
         vp = self.viewport
-        if vp is None or self.is_locked() == bool(on):
+        if vp is None:
             return
-        vp.camera.locked = bool(on)
+        cam = vp.camera
+        if self.is_locked() == bool(on) and not cam.lock_parts:
+            return
+        cam.locked = bool(on)
+        cam.set_lock_parts(())
+        self._label()
+
+    def set_part_locked(self, part: str, on: bool) -> None:
+        """Lock (or free) one part of the view (#1772): orbit, pan or
+        zoom. The three together are the whole view locked; freeing one
+        of a whole locked view keeps the other two."""
+        vp = self.viewport
+        if vp is None or part not in LOCK_PARTS:
+            return
+        parts = set(self.locked_parts())
+        if on:
+            parts.add(part)
+        else:
+            parts.discard(part)
+        cam = vp.camera
+        if parts == set(LOCK_PARTS):
+            cam.set_lock_parts(())
+            cam.locked = True
+        else:
+            cam.locked = False
+            cam.set_lock_parts(parts)
         self._label()
 
     def style_name(self):
@@ -298,7 +379,7 @@ class ViewCell(QWidget):
         """Draw this view in ``mode`` (:data:`PROJECTIONS`): it becomes the
         view worked in, and the window's projection buttons follow it."""
         vp = self.viewport
-        if vp is None or self.is_locked():
+        if vp is None or self.part_locked("orbit"):
             return
         self.grid.set_active_cell(self)
         setter = getattr(self.window(), "_set_projection", None)
@@ -352,6 +433,8 @@ class ViewCell(QWidget):
         self.show_view(key)
 
     def show_view(self, key: str) -> None:
+        if self.part_locked("orbit"):
+            return                  # orbit locked: it keeps its view and name
         self.view = key
         self._label()
         vp = self.viewport
@@ -1088,7 +1171,7 @@ class ViewGrid(QWidget):
         suggested = LAYOUT_VIEWS.get(self._layout, {})
         for cell in self.cells:
             if (getattr(cell, "picked", False) or cell.viewport is None
-                    or cell.is_locked()):
+                    or cell.part_locked("orbit")):
                 continue
             want = suggested.get(cell.index, DEFAULTS[cell.index])
             if cell.view != want:
@@ -1207,7 +1290,8 @@ class ViewGrid(QWidget):
         if not self.extras():
             return None
         return [(c.view, _camera_state(c.viewport.camera),
-                 c.viewport.view_style, c.is_locked())
+                 c.viewport.view_style, c.is_locked(),
+                 sorted(c.viewport.camera.lock_parts))
                 for c in self.cells if c.viewport is not self.main]
 
     def restore(self, state) -> None:
@@ -1222,6 +1306,7 @@ class ViewGrid(QWidget):
                 cell.view = DEFAULTS[cell.index]
                 cam = cell.viewport.camera
                 cam.locked = False
+                cam.set_lock_parts(())
                 cam.target = type(main.target)(main.target)
                 cam.distance = max(main.distance, 15.0)
                 cell.viewport.view_style = None
@@ -1230,13 +1315,16 @@ class ViewGrid(QWidget):
         for cell, (view, cam, *rest) in zip(cells, state):
             # Each view's own style (None: the window's) — older states
             # carried only the view and the camera —
-            # and whether it is locked (states before the lock: free).
+            # and whether it is locked (states before the lock: free), then
+            # the parts locked on their own (states before #1772: none).
             cell.viewport.view_style = rest[0] if rest else None
             cell.view = view
             camera = cell.viewport.camera
             camera.locked = False
+            camera.set_lock_parts(())
             _apply_camera_state(camera, cam)
             camera.locked = bool(rest[1]) if len(rest) > 1 else False
+            camera.set_lock_parts(rest[2] if len(rest) > 2 else ())
             cell._label()
             cell.viewport.update()
 

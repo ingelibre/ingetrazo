@@ -183,19 +183,54 @@ LOCKED_FIELDS = frozenset((
     "two_point", "shift_x", "shift_y", "roll_deg"))
 
 
+#: The parts of a view that can be locked one by one (menu of its label ▸
+#: Lock ▸ Orbit, Pan, Zoom; #1772), and the fields each keeps. Orbit keeps
+#: where the view looks from — a Top view stays a Top view — while pan and
+#: zoom still move it; pan keeps where it looks at, zoom how close it is.
+LOCK_PARTS = ("orbit", "pan", "zoom")
+LOCK_PART_FIELDS = {
+    "orbit": frozenset(("yaw", "pitch", "up", "roll_deg", "perspective",
+                        "two_point")),
+    "pan": frozenset(("target", "pan_shift_x", "pan_shift_y")),
+    "zoom": frozenset(("distance", "fov_deg")),
+}
+
+
 class OrbitCamera:
     """Camera that orbits around a target point."""
 
-    #: A locked view (one of several, menu of its label ▸ Lock view): every
-    #: change of its pose is ignored, whoever asks — orbit, pan, zoom, a
-    #: standard view, Zoom Extents, a scene, a tool or an extension — while
-    #: drawing and selecting in it carry on.
+    #: A locked view (one of several, menu of its label ▸ Lock ▸ Whole
+    #: view): every change of its pose is ignored, whoever asks — orbit,
+    #: pan, zoom, a standard view, Zoom Extents, a scene, a tool or an
+    #: extension — while drawing and selecting in it carry on.
     locked = False
+    #: The parts locked on their own (:data:`LOCK_PARTS`), the rest of the
+    #: pose free: with only ``"orbit"`` the view pans and zooms but never
+    #: turns. The gestures of a locked part do nothing (:meth:`part_locked`)
+    #: and its fields refuse a new value, whoever sets them.
+    lock_parts = frozenset()
 
     def __setattr__(self, name, value) -> None:
-        if self.locked and name in LOCKED_FIELDS and name in self.__dict__:
-            return
+        if name in self.__dict__:
+            if self.locked and name in LOCKED_FIELDS:
+                return
+            for part in self.lock_parts:
+                if name in LOCK_PART_FIELDS[part]:
+                    return
         super().__setattr__(name, value)
+
+    def part_locked(self, part: str) -> bool:
+        """Whether ``part`` (``"orbit"``, ``"pan"`` or ``"zoom"``) of the
+        pose is held, on its own or with the whole view."""
+        return bool(self.locked) or part in self.lock_parts
+
+    def any_locked(self) -> bool:
+        """Whether some part of the pose, or the whole of it, is held."""
+        return bool(self.locked) or bool(self.lock_parts)
+
+    def set_lock_parts(self, parts) -> None:
+        """Lock these parts (:data:`LOCK_PARTS`) and free the others."""
+        self.lock_parts = frozenset(p for p in parts if p in LOCK_PARTS)
 
     def __init__(self) -> None:
         self.target = QVector3D(0.0, 0.0, 0.0)
@@ -449,6 +484,9 @@ class OrbitCamera:
     def look_from(self, eye: QVector3D, direction: QVector3D) -> None:
         """Put the eye at ``eye`` looking along ``direction`` (any length).
         A near-vertical look keeps just off the pole, like ``orbit``."""
+        # Orbit locked: the look never turns (Look Around, a walk).
+        if self.part_locked("orbit"):
+            return
         d = QVector3D(direction)
         if d.lengthSquared() < 1e-18:
             d = self.forward()
@@ -468,6 +506,9 @@ class OrbitCamera:
         """Turn the head: the eye stays put, the look direction swings by
         ``d_yaw_deg`` to the right (clockwise seen from above) and
         ``d_pitch_deg`` upward."""
+        # Orbit locked: the head does not turn either.
+        if self.part_locked("orbit"):
+            return
         eye = self.eye()
         d = self.forward()
         yaw = math.atan2(d.y(), d.x()) - math.radians(d_yaw_deg)
@@ -534,6 +575,7 @@ class OrbitCamera:
         # A locked camera refuses a new target; its eye is a new camera
         # (copy.copy carried the lock along).
         eye.locked = False
+        eye.lock_parts = frozenset()
         eye.up = QVector3D(self.up)
         eye.target = QVector3D(self.target)
         eye.eye_offset = float(offset)
@@ -691,6 +733,9 @@ class OrbitCamera:
         (Preferences ▸ Invert vertical orbit); the convention itself lives
         here.
         """
+        # Orbit locked (#1772): the view keeps looking the same way.
+        if self.part_locked("orbit"):
+            return
         scale = math.pi / max(viewport_h, 1)
         self.yaw -= dx_pixels * scale
         # Clamp to just shy of poles to avoid the up-vector singularity.
@@ -712,6 +757,9 @@ class OrbitCamera:
         pitch turn about the view's horizontal axis, so the horizon stays
         level (no roll) and the distance to the target never changes.
         """
+        # Not even its target moves: the turn about a pivot carries it.
+        if self.part_locked("orbit"):
+            return
         from PySide6.QtGui import QQuaternion
 
         if not all(math.isfinite(c) for c in (pivot.x(), pivot.y(), pivot.z())):
@@ -754,6 +802,9 @@ class OrbitCamera:
         the orbit target, which zooming in shrinks to 2 cm: at full zoom a
         wall metres away barely moved (Alejandro Limón, #184). Parallel
         views scale the same at every depth and ignore it."""
+        # Pan locked (#1772).
+        if self.part_locked("pan"):
+            return
         if self._level_forward() is not None:
             # In two-point mode, move the picture across the frame like a
             # drafting canvas. The eye and target stay fixed, so perspective
@@ -789,6 +840,9 @@ class OrbitCamera:
         self.target = self.target + screen_up * (dy_pixels * world_per_pixel)
 
     def zoom(self, steps: float) -> None:
+        # Zoom locked (#1772).
+        if self.part_locked("zoom"):
+            return
         factor = 0.9 ** steps
         self.distance = max(self.min_distance(),
                             min(self.distance * factor, MAX_DISTANCE))
@@ -813,6 +867,9 @@ class OrbitCamera:
         ×1.11 per notch with the distance already pinned — 125 km after a
         hundred notches, where float32 can no longer draw the model, then
         infinity and NaN, and a camera that refused to save (#383)."""
+        # Zoom locked (#1772): toward the cursor would slide the view.
+        if self.part_locked("zoom"):
+            return
         eye_before = self.eye()
         if steps < 0 and (eye_before - focus).length() >= MAX_DISTANCE:
             self.zoom(steps)
@@ -892,6 +949,9 @@ class OrbitCamera:
     # ---- Navigation presets ------------------------------------------------
     def fit_to(self, min_pt: QVector3D, max_pt: QVector3D, margin: float = 1.3) -> None:
         """Center the camera on the AABB and back up enough to frame it."""
+        # Pan or zoom locked: framing would half move the view; it stays.
+        if self.part_locked("pan") or self.part_locked("zoom"):
+            return
         center = QVector3D(
             (min_pt.x() + max_pt.x()) * 0.5,
             (min_pt.y() + max_pt.y()) * 0.5,
@@ -920,6 +980,9 @@ class OrbitCamera:
         fills the window in this orientation and for this window shape;
         in perspective the camera also backs off by how far the box comes
         toward it, so the near side is not cut by the frame."""
+        # Pan or zoom locked: framing would half move the view; it stays.
+        if self.part_locked("pan") or self.part_locked("zoom"):
+            return
         f = self.forward()
         r = QVector3D.crossProduct(f, self.up_vector())
         if r.lengthSquared() < 1e-18:
@@ -1019,6 +1082,9 @@ class OrbitCamera:
     _ISO_BELOW_DEG = 10.0
 
     def set_view(self, name: str) -> None:
+        # Orbit locked: no other standard view.
+        if self.part_locked("orbit"):
+            return
         preset = self._STANDARD_VIEWS.get(name)
         if preset is None:
             return
@@ -1039,6 +1105,9 @@ class OrbitCamera:
         up by more than ``_ISO_BELOW_DEG`` (#1181) — nearly level, a
         degree up was enough to land underneath the model.
         """
+        # Orbit locked: no other standard view.
+        if self.part_locked("orbit"):
+            return
         f = self.forward()
         below = f.z() > math.sin(math.radians(self._ISO_BELOW_DEG))
         best_yaw = math.radians(self._ISO_YAWS[0])
