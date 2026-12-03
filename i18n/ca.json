@@ -1407,6 +1407,13 @@
  "Search a place (city, address, landmark)…": "Cerca un lloc (ciutat, adreça, referència)…",
  "Search failed: {msg}": "Ha fallat la cerca: {msg}",
  "Search location…": "Cerca una ubicació…",
+ "Angular Dimension": "Cota angular",
+ "Dimension the angle between two edges.": "Acota l'angle entre dues arestes.",
+ "Click an edge, or the vertex of the angle.": "Fes clic en una aresta o en el vèrtex de l'angle.",
+ "Click the second edge (or the two arms), then place the arc.": "Fes clic en la segona aresta (o en els dos braços) i després col·loca l'arc.",
+ "The two arms are in line: there is no angle.": "Els dos braços estan alineats: no hi ha angle.",
+ "Click a second edge.": "Fes clic en una segona aresta.",
+ "The edges are parallel: there is no angle.": "Les arestes són paral·leles: no hi ha angle.",
  "Searching…": "Cercant…",
  "Search…": "Cerca…",
  "Section Cuts": "Talls de secció",
@@ -4722,12 +4729,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sense categoria",
  "Downloading the library…": "S'està baixant la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament",
- "Angular Dimension": "Cota angular",
- "Dimension the angle between two edges.": "Acota l'angle entre dues arestes.",
- "Click an edge, or the vertex of the angle.": "Fes clic en una aresta o en el vèrtex de l'angle.",
- "Click the second edge (or the two arms), then place the arc.": "Fes clic en la segona aresta (o en els dos braços) i després col·loca l'arc.",
- "The two arms are in line: there is no angle.": "Els dos braços estan alineats: no hi ha angle.",
- "Click a second edge.": "Fes clic en una segona aresta.",
- "The edges are parallel: there is no angle.": "Les arestes són paral·leles: no hi ha angle."
+ "Its shape gives no reliable measure — no takeoff": "La seva forma no dona una mesura fiable — sense amidament"
 }

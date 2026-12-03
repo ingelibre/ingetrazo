@@ -1406,6 +1406,13 @@
  "Trunk seat": "Enbor-eserlekua",
  "Type to rename the sheet": "Idatzi orriari izena aldatzeko",
  "UTM E:": "UTM E:",
+ "Angular Dimension": "Angelu-kota",
+ "Dimension the angle between two edges.": "Bi ertzen arteko angelua kotatzen du.",
+ "Click an edge, or the vertex of the angle.": "Egin klik ertz batean edo angeluaren erpinean.",
+ "Click the second edge (or the two arms), then place the arc.": "Egin klik bigarren ertzean (edo bi besoetan), eta gero kokatu arkua.",
+ "The two arms are in line: there is no angle.": "Bi besoak lerrokatuta daude: ez dago angelurik.",
+ "Click a second edge.": "Egin klik bigarren ertz batean.",
+ "The edges are parallel: there is no angle.": "Ertzak paraleloak dira: ez dago angelurik.",
  "UTM N:": "UTM N:",
  "UTM WGS84": "UTM WGS84",
  "UTM zone": "UTM Zona",
@@ -4719,12 +4726,5 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
- "Angular Dimension": "Angelu-kota",
- "Dimension the angle between two edges.": "Bi ertzen arteko angelua kotatzen du.",
- "Click an edge, or the vertex of the angle.": "Egin klik ertz batean edo angeluaren erpinean.",
- "Click the second edge (or the two arms), then place the arc.": "Egin klik bigarren ertzean (edo bi besoetan), eta gero kokatu arkua.",
- "The two arms are in line: there is no angle.": "Bi besoak lerrokatuta daude: ez dago angelurik.",
- "Click a second edge.": "Egin klik bigarren ertz batean.",
- "The edges are parallel: there is no angle.": "Ertzak paraleloak dira: ez dago angelurik."
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
 }

@@ -1407,6 +1407,13 @@
  "Terrain": "地形",
  "Two-Point Perspective": "两点透视",
  "Perspective with vertical lines kept vertical": "垂直线保持垂直的透视",
+ "Angular Dimension": "角度尺寸",
+ "Dimension the angle between two edges.": "标注两条边之间的角度。",
+ "Click an edge, or the vertex of the angle.": "单击一条边或角的顶点。",
+ "Click the second edge (or the two arms), then place the arc.": "单击第二条边（或两条臂），然后放置圆弧。",
+ "The two arms are in line: there is no angle.": "两条臂在一条直线上：没有角度。",
+ "Click a second edge.": "单击第二条边。",
+ "The edges are parallel: there is no angle.": "两条边平行：没有角度。",
  "Current view as DXF…": "当前视图为 DXF…",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "将屏幕上的视图保存为 1:100 的矢量图：各面带颜色和纹理置于线条之下，模型的每个图层对应一个图层，可在插画软件中编辑。",
  "Current view as SVG…": "当前视图为 SVG…",
@@ -4720,12 +4727,5 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
- "Angular Dimension": "角度尺寸",
- "Dimension the angle between two edges.": "标注两条边之间的角度。",
- "Click an edge, or the vertex of the angle.": "单击一条边或角的顶点。",
- "Click the second edge (or the two arms), then place the arc.": "单击第二条边（或两条臂），然后放置圆弧。",
- "The two arms are in line: there is no angle.": "两条臂在一条直线上：没有角度。",
- "Click a second edge.": "单击第二条边。",
- "The edges are parallel: there is no angle.": "两条边平行：没有角度。"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
 }

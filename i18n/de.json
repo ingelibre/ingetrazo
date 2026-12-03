@@ -1407,6 +1407,13 @@
  "Current view as DXF…": "Aktuelle Ansicht als DXF…",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "Die Bildschirmansicht als Vektorzeichnung im Maßstab 1:100 speichern: die Flächen in ihren Farben und Texturen unter den Linien, eine Ebene je Modell-Layer, zum Bearbeiten in einem Illustrationsprogramm.",
  "Current view as SVG…": "Aktuelle Ansicht als SVG…",
+ "Angular Dimension": "Winkelbemaßung",
+ "Dimension the angle between two edges.": "Bemaßt den Winkel zwischen zwei Kanten.",
+ "Click an edge, or the vertex of the angle.": "Klicken Sie auf eine Kante oder auf den Scheitel des Winkels.",
+ "Click the second edge (or the two arms), then place the arc.": "Klicken Sie auf die zweite Kante (oder die beiden Schenkel) und platzieren Sie dann den Bogen.",
+ "The two arms are in line: there is no angle.": "Die beiden Schenkel liegen auf einer Linie: Es gibt keinen Winkel.",
+ "Click a second edge.": "Klicken Sie auf eine zweite Kante.",
+ "The edges are parallel: there is no angle.": "Die Kanten sind parallel: Es gibt keinen Winkel.",
  "Export current view as DXF": "Aktuelle Ansicht als DXF exportieren",
  "Export current view as SVG": "Aktuelle Ansicht als SVG exportieren",
  "Export DXF failed": "DXF-Export fehlgeschlagen",
@@ -4720,12 +4727,5 @@
  "Plants": "Pflanzen",
  "Uncategorized": "Ohne Kategorie",
  "Downloading the library…": "Bibliothek wird heruntergeladen…",
- "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge",
- "Angular Dimension": "Winkelbemaßung",
- "Dimension the angle between two edges.": "Bemaßt den Winkel zwischen zwei Kanten.",
- "Click an edge, or the vertex of the angle.": "Klicken Sie auf eine Kante oder auf den Scheitel des Winkels.",
- "Click the second edge (or the two arms), then place the arc.": "Klicken Sie auf die zweite Kante (oder die beiden Schenkel) und platzieren Sie dann den Bogen.",
- "The two arms are in line: there is no angle.": "Die beiden Schenkel liegen auf einer Linie: Es gibt keinen Winkel.",
- "Click a second edge.": "Klicken Sie auf eine zweite Kante.",
- "The edges are parallel: there is no angle.": "Die Kanten sind parallel: Es gibt keinen Winkel."
+ "Its shape gives no reliable measure — no takeoff": "Die Form ergibt kein verlässliches Maß — keine Menge"
 }

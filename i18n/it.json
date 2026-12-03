@@ -1407,6 +1407,13 @@
  "Rule of thirds": "Regola dei terzi",
  "Golden ratio": "Sezione aurea",
  "Diagonals": "Diagonali",
+ "Angular Dimension": "Quota angolare",
+ "Dimension the angle between two edges.": "Quota l'angolo tra due spigoli.",
+ "Click an edge, or the vertex of the angle.": "Fai clic su uno spigolo o sul vertice dell'angolo.",
+ "Click the second edge (or the two arms), then place the arc.": "Fai clic sul secondo spigolo (o sui due bracci), poi posiziona l'arco.",
+ "The two arms are in line: there is no angle.": "I due bracci sono allineati: non c'è alcun angolo.",
+ "Click a second edge.": "Fai clic su un secondo spigolo.",
+ "The edges are parallel: there is no angle.": "Gli spigoli sono paralleli: non c'è alcun angolo.",
  "Lines over the preview to frame the drawing by, as a camera's viewfinder shows them. They are not exported.": "Linee sopra l'anteprima per inquadrare il disegno, come nel mirino di una fotocamera. Non vengono esportate.",
  "Drag to move the framing, turn the wheel to zoom.": "Trascina per spostare l'inquadratura, usa la rotella per lo zoom.",
  "Reset framing": "Ripristina inquadratura",
@@ -4720,12 +4727,5 @@
  "Plants": "Piante",
  "Uncategorized": "Senza categoria",
  "Downloading the library…": "Download della libreria…",
- "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo",
- "Angular Dimension": "Quota angolare",
- "Dimension the angle between two edges.": "Quota l'angolo tra due spigoli.",
- "Click an edge, or the vertex of the angle.": "Fai clic su uno spigolo o sul vertice dell'angolo.",
- "Click the second edge (or the two arms), then place the arc.": "Fai clic sul secondo spigolo (o sui due bracci), poi posiziona l'arco.",
- "The two arms are in line: there is no angle.": "I due bracci sono allineati: non c'è alcun angolo.",
- "Click a second edge.": "Fai clic su un secondo spigolo.",
- "The edges are parallel: there is no angle.": "Gli spigoli sono paralleli: non c'è alcun angolo."
+ "Its shape gives no reliable measure — no takeoff": "La forma non dà una misura affidabile — nessun computo"
 }

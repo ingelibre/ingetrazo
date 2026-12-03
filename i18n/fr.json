@@ -1407,6 +1407,13 @@
  "Two-Point Perspective": "Perspective à deux points de fuite",
  "Perspective with vertical lines kept vertical": "Perspective où les lignes verticales restent verticales",
  "Current view as DXF…": "Vue actuelle en DXF…",
+ "Angular Dimension": "Cote angulaire",
+ "Dimension the angle between two edges.": "Cote l'angle entre deux arêtes.",
+ "Click an edge, or the vertex of the angle.": "Cliquez sur une arête ou sur le sommet de l'angle.",
+ "Click the second edge (or the two arms), then place the arc.": "Cliquez sur la seconde arête (ou sur les deux bras), puis placez l'arc.",
+ "The two arms are in line: there is no angle.": "Les deux bras sont alignés : il n'y a pas d'angle.",
+ "Click a second edge.": "Cliquez sur une seconde arête.",
+ "The edges are parallel: there is no angle.": "Les arêtes sont parallèles : il n'y a pas d'angle.",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "Enregistre la vue à l'écran comme dessin vectoriel au 1:100 : les faces avec leurs couleurs et textures sous les lignes, un calque par calque du modèle, à retoucher dans un logiciel d'illustration.",
  "Current view as SVG…": "Vue actuelle en SVG…",
  "Export current view as DXF": "Exporter la vue actuelle en DXF",
@@ -4720,12 +4727,5 @@
  "Plants": "Plantes",
  "Uncategorized": "Sans catégorie",
  "Downloading the library…": "Téléchargement de la bibliothèque…",
- "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré",
- "Angular Dimension": "Cote angulaire",
- "Dimension the angle between two edges.": "Cote l'angle entre deux arêtes.",
- "Click an edge, or the vertex of the angle.": "Cliquez sur une arête ou sur le sommet de l'angle.",
- "Click the second edge (or the two arms), then place the arc.": "Cliquez sur la seconde arête (ou sur les deux bras), puis placez l'arc.",
- "The two arms are in line: there is no angle.": "Les deux bras sont alignés : il n'y a pas d'angle.",
- "Click a second edge.": "Cliquez sur une seconde arête.",
- "The edges are parallel: there is no angle.": "Les arêtes sont parallèles : il n'y a pas d'angle."
+ "Its shape gives no reliable measure — no takeoff": "Sa forme ne donne pas de mesure fiable — pas de métré"
 }

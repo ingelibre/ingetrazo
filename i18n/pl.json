@@ -1409,6 +1409,13 @@
  "Current view as SVG…": "Aktualny widok jako SVG…",
  "Export current view as DXF": "Eksportuj bieżący widok jako DXF",
  "Export current view as SVG": "Eksportuj bieżący widok jako SVG",
+ "Angular Dimension": "Wymiar kątowy",
+ "Dimension the angle between two edges.": "Wymiaruje kąt między dwiema krawędziami.",
+ "Click an edge, or the vertex of the angle.": "Kliknij krawędź lub wierzchołek kąta.",
+ "Click the second edge (or the two arms), then place the arc.": "Kliknij drugą krawędź (lub oba ramiona), a następnie umieść łuk.",
+ "The two arms are in line: there is no angle.": "Oba ramiona leżą na jednej linii: nie ma kąta.",
+ "Click a second edge.": "Kliknij drugą krawędź.",
+ "The edges are parallel: there is no angle.": "Krawędzie są równoległe: nie ma kąta.",
  "Export DXF failed": "Eksport DXF nie powiódł się",
  "Export SVG failed": "Eksport SVG nie powiódł się",
  "Export SVG": "Eksportuj SVG",
@@ -4728,12 +4735,5 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
- "Angular Dimension": "Wymiar kątowy",
- "Dimension the angle between two edges.": "Wymiaruje kąt między dwiema krawędziami.",
- "Click an edge, or the vertex of the angle.": "Kliknij krawędź lub wierzchołek kąta.",
- "Click the second edge (or the two arms), then place the arc.": "Kliknij drugą krawędź (lub oba ramiona), a następnie umieść łuk.",
- "The two arms are in line: there is no angle.": "Oba ramiona leżą na jednej linii: nie ma kąta.",
- "Click a second edge.": "Kliknij drugą krawędź.",
- "The edges are parallel: there is no angle.": "Krawędzie są równoległe: nie ma kąta."
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
 }

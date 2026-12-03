@@ -1408,6 +1408,13 @@
  "Perspective with vertical lines kept vertical": "ทัศนียภาพโดยรักษาเส้นแนวตั้งให้ตั้งตรง",
  "Current view as DXF…": "มุมมองปัจจุบันเป็น DXF…",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "บันทึกมุมมองบนหน้าจอเป็นภาพวาดเวกเตอร์มาตราส่วน 1:100: ผิวหน้าพร้อมสีและพื้นผิวอยู่ใต้เส้น หนึ่งเลเยอร์ต่อเลเยอร์ของโมเดล เพื่อแก้ไขในโปรแกรมวาดภาพประกอบ",
+ "Angular Dimension": "เส้นบอกขนาดมุม",
+ "Dimension the angle between two edges.": "ใส่เส้นบอกขนาดมุมระหว่างขอบสองเส้น",
+ "Click an edge, or the vertex of the angle.": "คลิกที่ขอบ หรือที่จุดยอดของมุม",
+ "Click the second edge (or the two arms), then place the arc.": "คลิกขอบที่สอง (หรือแขนทั้งสอง) แล้ววางส่วนโค้ง",
+ "The two arms are in line: there is no angle.": "แขนทั้งสองอยู่ในแนวเดียวกัน: ไม่มีมุม",
+ "Click a second edge.": "คลิกขอบที่สอง",
+ "The edges are parallel: there is no angle.": "ขอบขนานกัน: ไม่มีมุม",
  "Current view as SVG…": "มุมมองปัจจุบันเป็น SVG…",
  "Export current view as DXF": "ส่งออกมุมมองปัจจุบันเป็น DXF",
  "Export current view as SVG": "ส่งออกมุมมองปัจจุบันเป็น SVG",
@@ -4723,12 +4730,5 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Angular Dimension": "เส้นบอกขนาดมุม",
- "Dimension the angle between two edges.": "ใส่เส้นบอกขนาดมุมระหว่างขอบสองเส้น",
- "Click an edge, or the vertex of the angle.": "คลิกที่ขอบ หรือที่จุดยอดของมุม",
- "Click the second edge (or the two arms), then place the arc.": "คลิกขอบที่สอง (หรือแขนทั้งสอง) แล้ววางส่วนโค้ง",
- "The two arms are in line: there is no angle.": "แขนทั้งสองอยู่ในแนวเดียวกัน: ไม่มีมุม",
- "Click a second edge.": "คลิกขอบที่สอง",
- "The edges are parallel: there is no angle.": "ขอบขนานกัน: ไม่มีมุม"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
 }

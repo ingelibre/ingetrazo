@@ -1409,6 +1409,13 @@
  "Terrain": "Рельєф",
  "Two-Point Perspective": "Перспектива за двома точками",
  "Perspective with vertical lines kept vertical": "Перспектива, у якій вертикальні лінії залишаються вертикальними",
+ "Angular Dimension": "Кутовий розмір",
+ "Dimension the angle between two edges.": "Проставляє розмір кута між двома ребрами.",
+ "Click an edge, or the vertex of the angle.": "Клацніть ребро або вершину кута.",
+ "Click the second edge (or the two arms), then place the arc.": "Клацніть друге ребро (або обидві сторони кута), потім розмістіть дугу.",
+ "The two arms are in line: there is no angle.": "Обидві сторони лежать на одній прямій: кута немає.",
+ "Click a second edge.": "Клацніть друге ребро.",
+ "The edges are parallel: there is no angle.": "Ребра паралельні: кута немає.",
  "Current view as DXF…": "Поточний вид у DXF…",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "Зберегти вид на екрані як векторне креслення в масштабі 1:100: грані з їхніми кольорами й текстурами під лініями, по шару на кожен шар моделі, для редагування в програмі ілюстрації.",
  "Current view as SVG…": "Поточний вид у SVG…",
@@ -4728,12 +4735,5 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
- "Angular Dimension": "Кутовий розмір",
- "Dimension the angle between two edges.": "Проставляє розмір кута між двома ребрами.",
- "Click an edge, or the vertex of the angle.": "Клацніть ребро або вершину кута.",
- "Click the second edge (or the two arms), then place the arc.": "Клацніть друге ребро (або обидві сторони кута), потім розмістіть дугу.",
- "The two arms are in line: there is no angle.": "Обидві сторони лежать на одній прямій: кута немає.",
- "Click a second edge.": "Клацніть друге ребро.",
- "The edges are parallel: there is no angle.": "Ребра паралельні: кута немає."
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
 }

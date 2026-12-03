@@ -1407,6 +1407,13 @@
  "Two-Point Perspective": "2점 투시",
  "Perspective with vertical lines kept vertical": "수직선을 수직으로 유지하는 투시",
  "Current view as DXF…": "현재 뷰를 DXF로…",
+ "Angular Dimension": "각도 치수",
+ "Dimension the angle between two edges.": "두 모서리 사이의 각도에 치수를 넣습니다.",
+ "Click an edge, or the vertex of the angle.": "모서리 또는 각의 꼭짓점을 클릭하세요.",
+ "Click the second edge (or the two arms), then place the arc.": "두 번째 모서리(또는 두 팔)를 클릭한 다음 호를 배치하세요.",
+ "The two arms are in line: there is no angle.": "두 팔이 일직선입니다: 각도가 없습니다.",
+ "Click a second edge.": "두 번째 모서리를 클릭하세요.",
+ "The edges are parallel: there is no angle.": "모서리가 평행합니다: 각도가 없습니다.",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "화면의 뷰를 1:100 벡터 도면으로 저장합니다. 면을 색과 텍스처로 선 아래에 두고, 모델 레이어마다 레이어 하나씩, 일러스트레이션 프로그램에서 편집할 수 있습니다.",
  "Current view as SVG…": "현재 뷰를 SVG로…",
  "Export current view as DXF": "현재 뷰를 DXF로 내보내기",
@@ -4720,12 +4727,5 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
- "Angular Dimension": "각도 치수",
- "Dimension the angle between two edges.": "두 모서리 사이의 각도에 치수를 넣습니다.",
- "Click an edge, or the vertex of the angle.": "모서리 또는 각의 꼭짓점을 클릭하세요.",
- "Click the second edge (or the two arms), then place the arc.": "두 번째 모서리(또는 두 팔)를 클릭한 다음 호를 배치하세요.",
- "The two arms are in line: there is no angle.": "두 팔이 일직선입니다: 각도가 없습니다.",
- "Click a second edge.": "두 번째 모서리를 클릭하세요.",
- "The edges are parallel: there is no angle.": "모서리가 평행합니다: 각도가 없습니다."
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
 }

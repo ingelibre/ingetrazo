@@ -1417,6 +1417,13 @@
  "Striped light asphalt": "أسفلت خفيف مخطط",
  "Style '{name}' saved.": "تم حفظ النمط \"{name}\".",
  "Style name:": "اسم النمط:",
+ "Angular Dimension": "البعد الزاوي",
+ "Dimension the angle between two edges.": "يضع بُعد الزاوية بين حافتين.",
+ "Click an edge, or the vertex of the angle.": "انقر على حافة أو على رأس الزاوية.",
+ "Click the second edge (or the two arms), then place the arc.": "انقر على الحافة الثانية (أو على الذراعين)، ثم ضع القوس.",
+ "The two arms are in line: there is no angle.": "الذراعان على استقامة واحدة: لا توجد زاوية.",
+ "Click a second edge.": "انقر على حافة ثانية.",
+ "The edges are parallel: there is no angle.": "الحافتان متوازيتان: لا توجد زاوية.",
  "Style: {name}": "النمط: {name}",
  "Suggested unit for DXF/DWG:": "الوحدة المقترحة لـ DXF/DWG:",
  "Suggested unit for OBJ:": "الوحدة المقترحة لـ OBJ:",
@@ -4756,12 +4763,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "Angular Dimension": "البعد الزاوي",
- "Dimension the angle between two edges.": "يضع بُعد الزاوية بين حافتين.",
- "Click an edge, or the vertex of the angle.": "انقر على حافة أو على رأس الزاوية.",
- "Click the second edge (or the two arms), then place the arc.": "انقر على الحافة الثانية (أو على الذراعين)، ثم ضع القوس.",
- "The two arms are in line: there is no angle.": "الذراعان على استقامة واحدة: لا توجد زاوية.",
- "Click a second edge.": "انقر على حافة ثانية.",
- "The edges are parallel: there is no angle.": "الحافتان متوازيتان: لا توجد زاوية."
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

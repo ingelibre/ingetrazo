@@ -1408,6 +1408,13 @@
  "Two-Point Perspective": "兩點透視圖",
  "Perspective with vertical lines kept vertical": "垂直線保持垂直的透視圖",
  "Current view as DXF…": "將目前檢視匯出為 DXF…",
+ "Angular Dimension": "角度尺寸",
+ "Dimension the angle between two edges.": "標註兩條邊線之間的角度。",
+ "Click an edge, or the vertex of the angle.": "按一下邊線或角的頂點。",
+ "Click the second edge (or the two arms), then place the arc.": "按一下第二條邊線（或兩條臂），然後放置圓弧。",
+ "The two arms are in line: there is no angle.": "兩條臂在同一直線上：沒有角度。",
+ "Click a second edge.": "按一下第二條邊線。",
+ "The edges are parallel: there is no angle.": "兩條邊線平行：沒有角度。",
  "Save the view on screen as a vector drawing at 1:100: the faces in their colours and textures under the lines, one layer per model layer, to edit in an illustration program.": "將螢幕上的檢視儲存為 1:100 的向量圖：各面帶顏色與材質紋理置於線條之下，模型的每個圖層各成一個圖層，可在插畫軟體中編輯。",
  "Current view as SVG…": "將目前檢視匯出為 SVG…",
  "Export current view as DXF": "將目前檢視匯出為 DXF",
@@ -4723,12 +4730,5 @@
  "Plants": "植物",
  "Uncategorized": "未分類",
  "Downloading the library…": "正在下載資料庫…",
- "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量",
- "Angular Dimension": "角度尺寸",
- "Dimension the angle between two edges.": "標註兩條邊線之間的角度。",
- "Click an edge, or the vertex of the angle.": "按一下邊線或角的頂點。",
- "Click the second edge (or the two arms), then place the arc.": "按一下第二條邊線（或兩條臂），然後放置圓弧。",
- "The two arms are in line: there is no angle.": "兩條臂在同一直線上：沒有角度。",
- "Click a second edge.": "按一下第二條邊線。",
- "The edges are parallel: there is no angle.": "兩條邊線平行：沒有角度。"
+ "Its shape gives no reliable measure — no takeoff": "其形狀無法給出可靠的測量值 — 無工程量"
 }
