@@ -548,6 +548,100 @@ def continuous_maps(mesh, faces, seed, tex: dict) -> dict:
     return result
 
 
+def turned_maps(mesh, items, degrees: float) -> dict:
+    """The textures of several faces turned by ``degrees`` in place, each on
+    its own plane. ``items`` is a list of ``(face, tex, axis)``: ``axis`` is
+    the face's unit normal on the side being looked at, so a positive turn
+    is counterclockwise to whoever looks. Returns ``{id(face): tex dict with
+    uvw}``; only the map changes, never the image or the tile size.
+
+    What was continuous stays continuous. Faces that share one map (a floor
+    split in two, a row of drawer fronts) turn about one common point, the
+    middle of them all; and where the image runs on across a soft edge (a
+    painted cylinder) the turn is carried over that edge instead of starting
+    again on each facet. A seam that was already there is not crossed."""
+    import math
+    maps, entry, sharing, turned = {}, {}, {}, {}
+    for face, tex, axis in items:
+        n = QVector3D(axis)
+        if n.lengthSquared() < 1e-18:
+            continue
+        n = n.normalized()
+        gu, cu, gv, cv = face_uv_axes(tex, face.normal())
+        key = (tex.get("path"),) + tuple(
+            round(float(x), 4) for x in (gu.x(), gu.y(), gu.z(), cu, gv.x(),
+                                         gv.y(), gv.z(), cv,
+                                         n.x(), n.y(), n.z()))
+        maps[id(face)] = (gu, cu, gv, cv)
+        entry[id(face)] = (face, tex, n, key)
+        sharing.setdefault(key, []).append(face)
+
+    cos_t, sin_t = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+
+    def uv(m, p):
+        return (QVector3D.dotProduct(m[0], p) + m[1],
+                QVector3D.dotProduct(m[2], p) + m[3])
+
+    def across(face, other, edge):
+        """The hinge over ``edge`` when the image runs on across it."""
+        here, there = entry[id(face)], entry[id(other)]
+        if here[1].get("path") != there[1].get("path"):
+            return None
+        d = edge.b - edge.a
+        if d.lengthSquared() < 1e-18:
+            return None
+        d = d.normalized()
+        c = QVector3D.dotProduct(here[2], there[2])
+        s = QVector3D.dotProduct(d, QVector3D.crossProduct(here[2], there[2]))
+        if c < -0.999:
+            return None                         # folded back: no hinge
+        carried = _rotated_map(*maps[id(face)], edge.a, d, c, s)
+        for p in other.vertices:
+            a, b = uv(carried, p), uv(maps[id(other)], p)
+            if abs(a[0] - b[0]) > 1e-2 or abs(a[1] - b[1]) > 1e-2:
+                return None
+        return edge.a, d, c, s
+
+    for fid, (face, _tex, axis, key) in entry.items():
+        if fid in turned:
+            continue
+        pts = [p for f in sharing[key] for p in f.vertices]
+        pivot = QVector3D(*((min(c) + max(c)) / 2.0 for c in zip(
+            *((p.x(), p.y(), p.z()) for p in pts))))
+        new = _rotated_map(*maps[fid], pivot, axis, cos_t, sin_t)
+        stack = []
+        for f in sharing[key]:
+            if id(f) not in turned:
+                turned[id(f)] = new
+                stack.append(f)
+        while stack and mesh is not None:
+            f = stack.pop()
+            for lp in (f.loop, *f.hole_loops):
+                for i in range(len(lp)):
+                    e = mesh.find_edge(lp[i], lp[(i + 1) % len(lp)])
+                    if e is None or not e.soft:
+                        continue
+                    for g in e.faces:
+                        if id(g) in turned or id(g) not in entry:
+                            continue
+                        hinge = across(f, g, e)
+                        if hinge is None:
+                            continue
+                        carried = _rotated_map(*turned[id(f)], *hinge)
+                        for h in sharing[entry[id(g)][3]]:
+                            if id(h) not in turned:
+                                turned[id(h)] = carried
+                                stack.append(h)
+
+    result = {}
+    for fid, (gu, cu, gv, cv) in turned.items():
+        tex = {k: v for k, v in entry[fid][1].items() if k != "rot"}
+        tex["uvw"] = [gu.x(), gu.y(), gu.z(), float(cu),
+                      gv.x(), gv.y(), gv.z(), float(cv)]
+        result[fid] = tex
+    return result
+
+
 def uv_reference_points(points, normal=None):
     """Three points on the face's plane, forming a well-conditioned triangle,
     for pinning an affine UV map. ``None`` when the face is degenerate.

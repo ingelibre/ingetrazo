@@ -7222,11 +7222,15 @@ class MainWindow(QMainWindow):
             # menu and Marco could not find it (2026-09-10).
             menu.addAction(tr("Reverse Faces"), self._on_reverse_faces)
             menu.addAction(tr("Orient Faces"), self._on_orient_faces)
-            face = self._single_textured_face()
-            if face is not None:
-                # The Texture submenu, on a face with an image.
+            single = self._single_textured_face()
+            if single is not None or (len(faces) > 1 and any(
+                    self._textured_side(f, "front") for f in faces)):
+                # The Texture submenu, on faces with an image. The pins work
+                # on one face; the turn and the reset on all the selected.
                 texm = menu.addMenu(tr("Texture"))
-                texm.addAction(tr("Position"), self._on_texture_position)
+                if single is not None:
+                    texm.addAction(tr("Position"), self._on_texture_position)
+                texm.addAction(tr("Rotate 90°"), self._on_texture_rotate)
                 texm.addAction(tr("Reset Position"), self._on_texture_reset)
             # Area ▸ Selection: the selected faces' total area, the classic
             # way to read a floor or a facade made of several faces.
@@ -7446,21 +7450,90 @@ class MainWindow(QMainWindow):
         one (Marco painted the underside of a slab from above, 2026-09-15).
         ``None`` otherwise."""
         from core.mesh import Face
-        from tools.paint import clicked_back_side
-        from tools.texture_position import TexturePositionTool
         faces = [e for e in self.viewport.scene.selection if isinstance(e, Face)]
         if len(faces) != 1:
             return None
         face = faces[0]
-        px = getattr(self.viewport, "_context_pixel", None)
-        clicked = "front"
+        side = self._textured_side(
+            face, self._seen_side(face, getattr(self.viewport, "_context_pixel", None)))
+        return None if side is None else (face, side)
+
+    def _seen_side(self, face, px) -> str:
+        """The side of ``face`` in view at pixel ``px`` ("front" without one)."""
+        from tools.paint import clicked_back_side
         if px is not None and clicked_back_side(self.viewport, face, None, px[0], px[1]):
-            clicked = "back"
-        other = "back" if clicked == "front" else "front"
-        for side in (clicked, other):
+            return "back"
+        return "front"
+
+    @staticmethod
+    def _textured_side(face, seen: str):
+        """The side of ``face`` that carries an image: the one ``seen``, else
+        the other, else ``None``."""
+        from tools.texture_position import TexturePositionTool
+        for side in (seen, "back" if seen == "front" else "front"):
             if TexturePositionTool.side_texture(face, side) is not None:
-                return face, side
+                return side
         return None
+
+    def _textured_faces(self) -> list:
+        """``(face, side, seen)`` for every selected face with an image: the
+        side that wears it and the side to turn it from. All the faces go by
+        ONE side, the one the right-clicked face shows: taken one by one, the
+        far facets of a cylinder show their back and would turn against the
+        near ones."""
+        from core.mesh import Face
+        faces = [e for e in self.viewport.scene.selection if isinstance(e, Face)]
+        px = getattr(self.viewport, "_context_pixel", None)
+        clicked = faces[0] if len(faces) == 1 else None
+        if clicked is None and px is not None:
+            hit = self.viewport.pick_face(px[0], px[1])
+            clicked = next((f for f in faces if f is hit), None)
+        seen = "front" if clicked is None else self._seen_side(clicked, px)
+        out = []
+        for face in faces:
+            side = self._textured_side(face, seen)
+            if side is None:
+                continue
+            # Among several, an image worn only by the other side (a face
+            # left reversed in a floor) turns as that side shows it. A
+            # two-sided face shows its front's image from both.
+            two_sided = (face.attrs or {}).get("back") is True
+            own = len(faces) > 1 and not two_sided
+            out.append((face, side, side if own else seen))
+        return out
+
+    def _set_side_textures(self, changes) -> None:
+        """Write ``(face, side, tex)`` for several faces as one undo step."""
+        from core.history import (CompoundCommand, SetFaceBackCommand,
+                                  SetFaceTextureCommand)
+        front = [(f, tex) for f, side, tex in changes if side == "front"]
+        back = [(f, tex) for f, side, tex in changes if side == "back"]
+        cmds = []
+        if front:
+            cmds.append(SetFaceTextureCommand([f for f, _t in front],
+                                              [t for _f, t in front]))
+        if back:
+            cmds.append(SetFaceBackCommand(
+                [f for f, _t in back],
+                [{**f.attrs["back"], "texture": t} for f, t in back]))
+        if cmds:
+            self.viewport.history.execute(
+                cmds[0] if len(cmds) == 1 else CompoundCommand(cmds))
+            self.viewport.update()
+
+    def _on_texture_rotate(self) -> None:
+        """Texture ▸ Rotate 90°: a quarter turn, counterclockwise as seen, of
+        the image on the selected faces alone — the grain of a board turned
+        without touching the material or the other faces that wear it."""
+        from core.texture import turned_maps
+        from tools.texture_position import TexturePositionTool
+        hits = self._textured_faces()
+        items = [(f, TexturePositionTool.side_texture(f, side),
+                  -f.normal() if seen == "back" else f.normal())
+                 for f, side, seen in hits]
+        turned = turned_maps(self.viewport.scene.mesh, items, 90.0)
+        self._set_side_textures([(f, side, turned[id(f)])
+                                 for f, side, _seen in hits if id(f) in turned])
 
     def _on_texture_position(self) -> None:
         """Texture ▸ Position: the pins on the tile under the right-click."""
@@ -7483,19 +7556,38 @@ class MainWindow(QMainWindow):
 
     def _on_texture_reset(self) -> None:
         """Texture ▸ Reset Position: back to the default planar projection
-        (no per-face map, no rotation) on the clicked side."""
-        hit = self._single_textured_face()
-        if hit is None:
-            return
-        face, side = hit
+        (no per-face map, no rotation) on the clicked side. Several faces go
+        back together, and a curved surface gets its image wrapped around it
+        again, as the Paint tool lays it, not cut facet by facet."""
+        from core.texture import continuous_maps
         from tools.texture_position import TexturePositionTool
-        tex = TexturePositionTool.side_texture(face, side) or {}
-        if "uvw" not in tex and "rot" not in tex:
-            return
-        flat = {k: v for k, v in tex.items() if k not in ("uvw", "rot")}
-        self.viewport.history.execute(
-            TexturePositionTool.side_command(face, side, flat))
-        self.viewport.update()
+        looks = {}
+        for face, side, _seen in self._textured_faces():
+            tex = TexturePositionTool.side_texture(face, side)
+            flat = {k: v for k, v in tex.items() if k not in ("uvw", "rot")}
+            look = (side, tex.get("path"), tex.get("sw"), tex.get("sh"))
+            looks.setdefault(look, []).append((face, tex, flat))
+        changes = []
+        mesh = self.viewport.scene.mesh
+        for (side, *_look), hits in looks.items():
+            done = set()
+            mine = {id(f): (tex, flat) for f, tex, flat in hits}
+            for face, _tex, flat in hits:
+                if id(face) in done:
+                    continue
+                surface = [f for f in mesh.surface_of(face)
+                           if id(f) in mine and id(f) not in done]
+                wrapped = continuous_maps(mesh, surface, face, flat)
+                done.update(wrapped)
+                for f in surface:
+                    if id(f) not in wrapped:
+                        continue
+                    tex, own = mine[id(f)]
+                    new = ({**own, "uvw": wrapped[id(f)]["uvw"]}
+                           if len(wrapped) > 1 else own)
+                    if new != tex:
+                        changes.append((f, side, new))
+        self._set_side_textures(changes)
 
     def _add_select_submenu(self, menu, sel) -> None:
         """Right-click ▸ Select: grow the selection by what it
