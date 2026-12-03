@@ -4591,7 +4591,7 @@ class StylesPanel(QWidget):
         faces.addLayout(xray_row, 5, 1)
 
         # Three parts, folding like the Camera Settings' and the side
-        # panels' sections; their label columns line up (_align_sections).
+        # panels' sections; their label columns line up (FitRows, below).
         from views.fold_section import FoldSection
         page_grid = background
 
@@ -4705,7 +4705,6 @@ class StylesPanel(QWidget):
         background = section(tr("Fog"), "fog", 2)
         self.fog = FogPanel(self._window, changed=self._fog_changed,
                             grid=background, row=0)
-        self._align_sections()
         background = page_grid
 
         self._fill = QCheckBox(tr("Section Fill"))
@@ -4758,8 +4757,18 @@ class StylesPanel(QWidget):
         from views.watermarks_panel import WatermarksPanel
         self._watermarks = WatermarksPanel(self._style, self._watermark_changed, self)
         watermark.addWidget(self._watermarks, 0, 0, 1, 2)
+        # Nothing cut on the right in a narrow tray: a control that does not
+        # fit beside its name goes below it.
+        from views.fit_rows import FitRows
+        sections = [sec.body.layout() for sec in self._background_sections]
+        for index, (groups, panels) in enumerate((
+                ([[edges]], ()), ([[faces]], ()), ([sections], ()),
+                ([[self._watermarks.form]], (self._watermarks,)),
+                ([[modeling]], (self._modeling,)))):
+            FitRows(self._edit_stack.widget(index), groups, panels)
         for grid in grids:
-            grid.setRowStretch(grid.rowCount(), 1)
+            # Past the line the last row's control may go down to.
+            grid.setRowStretch(grid.rowCount() + 1, 1)
         self._edit_group.idClicked.connect(self._select_category)
         self._select_category(0)
         return page
@@ -4923,20 +4932,6 @@ class StylesPanel(QWidget):
             # target must not opt the document into the new gradient.
             return (1.0, 1.0, 1.0)
         return getattr(style, attr)
-
-    def _align_sections(self) -> None:
-        """One label column for the Background page's sections, so their
-        swatches and fields start at the same x as if in one table."""
-        grids = [sec.body.layout() for sec in self._background_sections]
-        width = 0
-        for grid in grids:
-            for i in range(grid.count()):
-                _r, column, _rs, span = grid.getItemPosition(i)
-                widget = grid.itemAt(i).widget()
-                if column == 0 and span == 1 and widget is not None:
-                    width = max(width, widget.sizeHint().width())
-        for grid in grids:
-            grid.setColumnMinimumWidth(0, width)
 
     def _swatch(self, title: str, attr: str) -> QPushButton:
         btn = QPushButton()
