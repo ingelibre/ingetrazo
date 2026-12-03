@@ -164,3 +164,47 @@ def test_with_model_and_everything_selected_still_cuts():
     hist.execute(build_add_edges(scene, segs, detect_faces=True))
     assert len(scene.mesh.faces) == 10                # 2 sides + top split
     assert solid_report(scene.mesh)[0]
+
+
+def _crossing_boxes(seed):
+    """#1732's model: a 3 × 3 × 3 box and one from (2, 2, 1) to (5, 5, 2),
+    loose, their faces added in a shuffled order."""
+    import random
+    loops = [list(f.vertices) for b in (_box(0, 0, 0, 3, 3, 3, RED),
+                                        _box(2, 2, 1, 5, 5, 2, BLUE))
+             for f in b.mesh.faces]
+    random.Random(seed).shuffle(loops)
+    scene = Scene()
+    for loop in loops:
+        scene.mesh.add_face(loop)
+    return scene
+
+
+def test_with_model_splits_every_wall_whatever_the_order():
+    """#1732: Select All + With Model on two crossing boxes cut 16, 17 or
+    18 faces, by the order the six segments and the faces came in. An
+    edge Intersect adds lies on two faces at once; when it chord-split the
+    first one, the cut it closed on the other was never looked for, and
+    one or two walls kept the notch's edges without being split by them."""
+    import itertools
+    from collections import Counter
+    for seed in range(3):
+        scene = _crossing_boxes(seed)
+        scene.selection = set(scene.mesh.faces)
+        segs = X.segments_for(scene, X.WITH_MODEL)
+        assert len(segs) == 6
+        for perm in list(itertools.permutations(range(6)))[::12]:
+            scene = _crossing_boxes(seed)
+            History(scene).execute(build_add_edges(
+                scene, [segs[i] for i in perm], detect_faces=True))
+            planes = Counter()
+            for f in scene.mesh.faces:
+                n, c = f.normal(), f.vertices[0]
+                axis = max(range(3), key=lambda i: abs((n.x(), n.y(),
+                                                        n.z())[i]))
+                planes[("xyz"[axis], round((c.x(), c.y(), c.z())[axis], 6))] += 1
+            assert len(scene.mesh.faces) == 18, (seed, perm)
+            # Each wall the other box runs through is cut in two.
+            for wall in (("x", 3), ("y", 3), ("x", 2), ("y", 2),
+                         ("z", 1), ("z", 2)):
+                assert planes[wall] == 2, (seed, perm, wall)
