@@ -947,7 +947,8 @@ class SelectTool(Tool):
             # piece, a box or a cylinder alike, and the result follows each
             # change (core/live_cut.py). Its own surface opens it as before.
             from core.live_cut import piece_at
-            piece = piece_at(viewport.scene, entity, ctx.world)
+            piece = piece_at(viewport.scene, entity,
+                             getattr(ctx, "world", None))
             if piece is not None:
                 entity = piece
             # A 3D text too: double-click ENTERS it, as users expect (its
