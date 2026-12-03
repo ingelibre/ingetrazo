@@ -2451,6 +2451,8 @@
  "Click the light's new place": "Kliknij nowe miejsce światła",
  "Day — the sun of the Shadows panel": "Dzień — słońce panelu Cienie",
  "Night — your lights": "Noc — twoje światła",
+ "Section plane placed in «{group}» — it cuts only this group": "Płaszczyznę przekroju umieszczono w „{group}” — przecina tylko tę grupę",
+ "Cuts only «{group}» and what it holds": "Przecina tylko „{group}” i jej zawartość",
  "Overcast — soft light": "Pochmurno — miękkie światło",
  "Warm (2 700 K)": "Ciepły (2 700 K)",
  "Neutral (4 000 K)": "Neutralny (4 000 K)",
@@ -4728,7 +4730,5 @@
  "Plants": "Rośliny",
  "Uncategorized": "Bez kategorii",
  "Downloading the library…": "Pobieranie biblioteki…",
- "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru",
- "Section plane placed in «{group}» — it cuts only this group": "Płaszczyznę przekroju umieszczono w „{group}” — przecina tylko tę grupę",
- "Cuts only «{group}» and what it holds": "Przecina tylko „{group}” i jej zawartość"
+ "Its shape gives no reliable measure — no takeoff": "Kształt nie daje wiarygodnego wymiaru — brak przedmiaru"
 }
