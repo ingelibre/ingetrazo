@@ -3426,6 +3426,7 @@ _CURSOR_HOTSPOTS = {
     "pushpull": (24, 24), "offset": (3, 3), "followme": (24, 24),
     "fillet": (24, 24),
     "dimension": (12, 30),          # left end of the dimension line
+    "dimension_angular": (11, 35),  # the vertex the two legs leave from
     "text": (24, 24), "text3d": (24, 24),
     "paint": (13, 35),              # the spout / falling drop
     "eyedropper": (9.5, 38.5),      # the pipette's tip (drawn at 85 %)

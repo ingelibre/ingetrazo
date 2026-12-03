@@ -69,7 +69,7 @@ from views.side_tree import SideTree, StayOpenMenu, _HeaderButton
 from core.mesh import Edge, Face
 from core.bim import face_net_area
 from core.group import Group
-from core.dimension import Dimension
+from core.dimension import AngleDimension, Dimension
 from core.section import SectionPlane
 from georef.datum import SceneDatum
 from georef.geopath import GeoPath
@@ -7108,6 +7108,9 @@ class EntityInfoPanel(QWidget):
             if isinstance(e, GuideCircle):
                 return (f"<b>{tr('Guide Circle')}</b><br>"
                         f"{tr('Diameter')}: {fmt_len(2.0 * e.radius)}")
+            if isinstance(e, AngleDimension):
+                return (f"<b>{tr('Angular dimension')}</b><br>"
+                        f"{tr('Angle')}: {e.label()}")
             if isinstance(e, Dimension):
                 return f"<b>{tr('Dimension')}</b><br>{tr('Measure')}: {fmt_len(e.value())}"
             if isinstance(e, GeoPath):
