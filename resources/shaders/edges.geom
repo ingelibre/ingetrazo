@@ -9,6 +9,8 @@ in EdgeVertex {
     vec3 info;
     vec4 dash0;
     vec4 dash1;
+    vec3 layer_color;
+    vec3 linetype_color;
 } edge[];
 uniform vec2 u_viewport;
 uniform vec3 u_eye;
@@ -29,6 +31,8 @@ uniform int u_marker_pass;
 uniform float u_scale;
 uniform int u_color_mode;
 uniform vec3 u_color;
+// «Layer line»: line types drawn with their pattern and their own colour.
+uniform int u_dashes;
 uniform vec3 u_axis0;
 uniform vec3 u_axis1;
 uniform vec3 u_axis2;
@@ -115,6 +119,15 @@ void corner(vec4 center, vec3 world, vec2 shift, float along, float side) {
     EmitVertex();
 }
 
+// The colour a layer gives an edge (-1: none, the style's), and the one its
+// line type inks it with (a membrane red). With «Layer line» on, a line
+// type's own colour wins in every colour mode; By layer takes the layer's.
+vec3 layer_ink(vec3 color) {
+    if (u_dashes == 1 && edge[0].linetype_color.x >= 0.0) return edge[0].linetype_color;
+    if (u_color_mode == 3) return edge[0].layer_color.x >= 0.0 ? edge[0].layer_color : u_color;
+    return color;
+}
+
 void main() {
     vec4 a = gl_in[0].gl_Position, b = gl_in[1].gl_Position;
     vec3 wa = edge[0].world, wb = edge[1].world;
@@ -130,6 +143,7 @@ void main() {
         line_color = u_color;
         if ((u_color_mode == 1 || (u_color_mode == 2 && u_hidden == 0))
                 && edge[0].color.x >= 0.0) line_color = edge[0].color;
+        line_color = layer_ink(line_color);
         // Marker quads use screen axes, independent of each branch's angle.
         corner(a, wa, vec2(-r, -r), -r, -r);
         corner(a, wa, vec2(-r, r), -r, r);
@@ -192,6 +206,7 @@ void main() {
         else if (abs(dot(d, u_axis1)) >= 0.999999) line_color = vec3(0.20, 0.65, 0.25);
         else if (abs(dot(d, u_axis2)) >= 0.999999) line_color = vec3(0.20, 0.35, 0.90);
     }
+    line_color = layer_ink(line_color);
     corner(a, wa, -tangent * before - normal * radius, -before, -radius);
     corner(a, wa, -tangent * before + normal * radius, -before, radius);
     corner(b, wb, tangent * after - normal * radius, len + after, -radius);
