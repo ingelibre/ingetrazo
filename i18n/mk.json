@@ -4751,5 +4751,11 @@
  "Its map sets this value.": "Неговата мапа ја одредува оваа вредност.",
  "Maps": "Мапи",
  "Inverted opacity": "Превртена непроѕирност",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Штиклирајте кога исчезнува она што треба да се гледа: на оваа слика останува црното."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Штиклирајте кога исчезнува она што треба да се гледа: на оваа слика останува црното.",
+ "Ball": "Топка",
+ "Cube": "Коцка",
+ "Cloth": "Платно",
+ "Floor": "Под",
+ "Room": "Соба",
+ "A cut-out picture is shown whole, on a card.": "Исечената слика се прикажува цела, на картичка."
 }

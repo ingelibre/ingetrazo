@@ -4751,5 +4751,11 @@
  "Its map sets this value.": "Bere mapak ezartzen du balio hau.",
  "Maps": "Mapak",
  "Inverted opacity": "Alderantzizko opakutasuna",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Markatu ikusi beharko litzatekeena desagertzen denean: irudi honetan beltza da geratzen dena."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Markatu ikusi beharko litzatekeena desagertzen denean: irudi honetan beltza da geratzen dena.",
+ "Ball": "Bola",
+ "Cube": "Kuboa",
+ "Cloth": "Oihala",
+ "Floor": "Zorua",
+ "Room": "Gela",
+ "A cut-out picture is shown whole, on a card.": "Irudi moztua osorik erakusten da, txartel batean."
 }

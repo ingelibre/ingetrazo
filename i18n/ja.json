@@ -4752,5 +4752,11 @@
  "Its map sets this value.": "この値はマップが決めます。",
  "Maps": "マップ",
  "Inverted opacity": "不透明度を反転",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "見えるはずの部分が消えるときにオンにします。この画像では黒い部分が残ります。"
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "見えるはずの部分が消えるときにオンにします。この画像では黒い部分が残ります。",
+ "Ball": "球",
+ "Cube": "立方体",
+ "Cloth": "布",
+ "Floor": "床",
+ "Room": "部屋",
+ "A cut-out picture is shown whole, on a card.": "切り抜き画像はカードに全体を表示します。"
 }

@@ -4755,5 +4755,11 @@
  "Its map sets this value.": "Petanya menentukan nilai ini.",
  "Maps": "Peta",
  "Inverted opacity": "Opasitas terbalik",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Centang bila yang seharusnya terlihat malah hilang: pada gambar ini yang hitam yang tetap ada."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Centang bila yang seharusnya terlihat malah hilang: pada gambar ini yang hitam yang tetap ada.",
+ "Ball": "Bola",
+ "Cube": "Kubus",
+ "Cloth": "Kain",
+ "Floor": "Lantai",
+ "Room": "Ruangan",
+ "A cut-out picture is shown whole, on a card.": "Gambar yang dipotong ditampilkan utuh, pada sebuah kartu."
 }

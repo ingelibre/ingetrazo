@@ -4752,5 +4752,11 @@
  "Its map sets this value.": "이 값은 맵이 정합니다.",
  "Maps": "맵",
  "Inverted opacity": "불투명도 반전",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "보여야 할 부분이 사라질 때 선택하세요. 이 이미지에서는 검은 부분이 남습니다."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "보여야 할 부분이 사라질 때 선택하세요. 이 이미지에서는 검은 부분이 남습니다.",
+ "Ball": "공",
+ "Cube": "정육면체",
+ "Cloth": "천",
+ "Floor": "바닥",
+ "Room": "방",
+ "A cut-out picture is shown whole, on a card.": "오려낸 이미지는 카드에 전체가 표시됩니다."
 }

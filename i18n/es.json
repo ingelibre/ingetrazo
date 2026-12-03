@@ -4751,5 +4751,11 @@
  "Its map sets this value.": "Su mapa fija este valor.",
  "Maps": "Mapas",
  "Inverted opacity": "Opacidad invertida",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Márcalo cuando desaparezca lo que debería verse: en esta imagen lo negro es lo que se queda."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Márcalo cuando desaparezca lo que debería verse: en esta imagen lo negro es lo que se queda.",
+ "Ball": "Bola",
+ "Cube": "Cubo",
+ "Cloth": "Tela",
+ "Floor": "Suelo",
+ "Room": "Habitación",
+ "A cut-out picture is shown whole, on a card.": "Una imagen recortada se muestra entera, en una tarjeta."
 }

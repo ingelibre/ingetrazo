@@ -4760,5 +4760,11 @@
  "Its map sets this value.": "Це значення задає карта.",
  "Maps": "Карти",
  "Inverted opacity": "Обернена непрозорість",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Позначте, якщо зникає те, що має бути видно: на цьому зображенні лишається чорне."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Позначте, якщо зникає те, що має бути видно: на цьому зображенні лишається чорне.",
+ "Ball": "Куля",
+ "Cube": "Куб",
+ "Cloth": "Тканина",
+ "Floor": "Підлога",
+ "Room": "Кімната",
+ "A cut-out picture is shown whole, on a card.": "Вирізане зображення показується повністю, на картці."
 }

@@ -4755,5 +4755,11 @@
  "Its map sets this value.": "Картата му задава тази стойност.",
  "Maps": "Карти",
  "Inverted opacity": "Обърната непрозрачност",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Отметнете, когато изчезва това, което трябва да се вижда: в това изображение остава черното."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Отметнете, когато изчезва това, което трябва да се вижда: в това изображение остава черното.",
+ "Ball": "Топка",
+ "Cube": "Куб",
+ "Cloth": "Плат",
+ "Floor": "Под",
+ "Room": "Стая",
+ "A cut-out picture is shown whole, on a card.": "Изрязаното изображение се показва цяло, върху карта."
 }

@@ -4760,5 +4760,11 @@
  "Its map sets this value.": "Tę wartość ustala mapa.",
  "Maps": "Mapy",
  "Inverted opacity": "Odwrócona nieprzezroczystość",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Zaznacz, gdy znika to, co powinno być widoczne: w tym obrazie zostaje czarne."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Zaznacz, gdy znika to, co powinno być widoczne: w tym obrazie zostaje czarne.",
+ "Ball": "Kula",
+ "Cube": "Sześcian",
+ "Cloth": "Tkanina",
+ "Floor": "Podłoga",
+ "Room": "Pokój",
+ "A cut-out picture is shown whole, on a card.": "Wycięty obraz jest pokazywany w całości, na karcie."
 }

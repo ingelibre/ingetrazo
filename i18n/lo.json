@@ -4755,5 +4755,11 @@
  "Its map sets this value.": "ແຜນທີ່ຂອງມັນກຳນົດຄ່ານີ້.",
  "Maps": "ແຜນທີ່ພື້ນຜິວ",
  "Inverted opacity": "ຄວາມທຶບແສງກັບດ້ານ",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "ໝາຍເມື່ອສ່ວນທີ່ຄວນເຫັນຫາຍໄປ: ໃນຮູບນີ້ສີດຳແມ່ນສ່ວນທີ່ຍັງຢູ່."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "ໝາຍເມື່ອສ່ວນທີ່ຄວນເຫັນຫາຍໄປ: ໃນຮູບນີ້ສີດຳແມ່ນສ່ວນທີ່ຍັງຢູ່.",
+ "Ball": "ໜ່ວຍບານ",
+ "Cube": "ກ້ອນສີ່ຫຼ່ຽມ",
+ "Cloth": "ຜ້າ",
+ "Floor": "ພື້ນ",
+ "Room": "ຫ້ອງ",
+ "A cut-out picture is shown whole, on a card.": "ຮູບທີ່ຕັດຂອບແລ້ວຈະສະແດງທັງໝົດຢູ່ເທິງບັດ."
 }

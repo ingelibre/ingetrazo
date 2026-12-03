@@ -4752,5 +4752,11 @@
  "Its map sets this value.": "此值由贴图决定。",
  "Maps": "贴图",
  "Inverted opacity": "反转不透明度",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "当应显示的部分消失时勾选：在此图片中保留的是黑色部分。"
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "当应显示的部分消失时勾选：在此图片中保留的是黑色部分。",
+ "Ball": "球",
+ "Cube": "立方体",
+ "Cloth": "布料",
+ "Floor": "地板",
+ "Room": "房间",
+ "A cut-out picture is shown whole, on a card.": "镂空图片会完整显示在一张卡片上。"
 }

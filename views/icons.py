@@ -2967,6 +2967,68 @@ def _panel_render(p, ink):
                    QPointF(37 + 8.5 * dx, 11 + 8.5 * dy))
 
 
+def _accent_line(p, width: float = 3.0) -> None:
+    pen = _Pen(_accent(), width)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+
+
+# What «Material for the render» previews a material on: the shape in ink,
+# what tells it apart in the accent.
+
+def _shape_ball(p, ink):
+    p.setBrush(Qt.NoBrush)
+    p.drawEllipse(QPointF(24, 24), 16, 16)
+    _accent_line(p)
+    p.drawArc(QRectF(14.5, 14.5, 19, 19), 100 * 16, 70 * 16)
+
+
+def _shape_cube(p, ink):
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(24, 7), QPointF(39, 15), QPointF(39, 32),
+                             QPointF(24, 41), QPointF(9, 32),
+                             QPointF(9, 15)]))
+    _accent_line(p)
+    p.drawPolyline([QPointF(9, 15), QPointF(24, 23), QPointF(39, 15)])
+    p.drawLine(QPointF(24, 23), QPointF(24, 41))
+
+
+def _shape_cloth(p, ink):
+    # A square cloth on a ball: two of its corners hang, and the ball shows
+    # between them.
+    cloth = QPainterPath(QPointF(9, 40))
+    cloth.cubicTo(8, 30, 9, 9, 24, 9)
+    cloth.cubicTo(39, 9, 40, 30, 39, 40)
+    cloth.quadTo(35, 33, 31, 28)
+    cloth.quadTo(24, 24, 17, 28)
+    cloth.quadTo(13, 33, 9, 40)
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(cloth)
+    _accent_line(p)
+    p.drawArc(QRectF(15, 18, 18, 18), -10 * 16, -160 * 16)
+
+
+def _shape_floor(p, ink):
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(16, 18), QPointF(32, 18),
+                             QPointF(43, 38), QPointF(5, 38)]))
+    p.drawLine(QPointF(24, 18), QPointF(24, 38))
+    p.drawLine(QPointF(11.6, 26), QPointF(36.4, 26))
+    _accent_line(p)
+    p.drawLine(QPointF(5, 11), QPointF(43, 11))
+
+
+def _shape_room(p, ink):
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(7, 9, 34, 30))
+    p.drawLine(QPointF(7, 39), QPointF(18, 29))
+    p.drawLine(QPointF(18, 9), QPointF(18, 29))
+    p.drawLine(QPointF(18, 29), QPointF(41, 29))
+    _accent_line(p)
+    p.drawRect(QRectF(25, 15, 10, 8))
+
+
 def _panel_solid_inspector(p, ink):
     # A box looked at closely: the magnifier over its corner.
     _box(p, ink,
@@ -3194,6 +3256,9 @@ _DRAW = {
     "panel_properties": _panel_properties, "panel_bim": _panel_bim,
     "panel_terrain": _panel_terrain, "panel_browser": _panel_browser,
     "panel_ai": _panel_ai, "panel_render": _panel_render,
+    "shape_ball": _shape_ball, "shape_cube": _shape_cube,
+    "shape_cloth": _shape_cloth, "shape_floor": _shape_floor,
+    "shape_room": _shape_room,
     "panel_solid_inspector": _panel_solid_inspector,
     "panel_levels": _panel_levels, "panel_options": _panel_options,
     "layers_panel": _layers_panel, "layers_make_active": _layers_make_active,

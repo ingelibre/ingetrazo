@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """The pieces «Material for the render…» is made of: a slider that shows how
-far its value is from a reference, a card per map, the folding «Advanced»
-bar and a scroll area as tall as what it holds. Every colour comes from the
+far its value is from a reference, a row of shapes to preview it on, a card
+per map, the folding «Advanced» bar and a scroll area as tall as what it
+holds. Every colour comes from the
 palette, so they follow each theme."""
 from __future__ import annotations
 
@@ -11,13 +12,14 @@ from copy import deepcopy
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (QColor, QLinearGradient, QPainter, QPainterPath,
                            QPalette, QPen)
-from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QHBoxLayout, QLabel,
                                QScrollArea, QSizePolicy, QSlider, QStyle,
                                QStyleOptionSlider, QToolButton, QWidget)
 
 from core import material_maps
 from core.i18n import tr
 from views.fold_section import FoldSection
+from views.icons import tool_icon
 
 
 def _ink(widget: QWidget, alpha: int) -> QColor:
@@ -122,6 +124,56 @@ class MarkedSlider(QSlider):
         p.setBrush(_ink(self, (255 if hot else 215) if on else 80))
         p.drawEllipse(QPointF(x, y), radius, radius)
         p.end()
+
+
+class ShapePicker(QWidget):
+    """A row with an icon per shape, one of them chosen."""
+
+    picked = Signal(str)
+
+    #: Each shape of the preview (views.preview_shapes) and its name.
+    SHAPES = (("ball", "Ball"), ("cube", "Cube"), ("cloth", "Cloth"),
+              ("floor", "Floor"), ("room", "Room"))
+
+    def __init__(self, width: int, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedWidth(width)
+        self._buttons: dict = {}
+        self._group = QButtonGroup(self)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(3)
+        for key, name in self.SHAPES:
+            b = QToolButton(self)
+            b.setIcon(tool_icon(f"shape_{key}"))
+            b.setIconSize(QSize(20, 20))
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.StrongFocus)
+            b.setAccessibleName(tr(name))
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setFixedHeight(28)
+            b.setStyleSheet(
+                "QToolButton { border: 1px solid transparent; "
+                "border-radius: 6px; background: transparent; }"
+                "QToolButton:hover { background: palette(button); }"
+                "QToolButton:focus { border-color: palette(mid); }"
+                "QToolButton:checked { background: palette(button); "
+                "border-color: palette(highlight); }")
+            b.clicked.connect(lambda _c=False, k=key: self.picked.emit(k))
+            self._group.addButton(b)
+            self._buttons[key] = b
+            row.addWidget(b)
+        self.allow(True)
+
+    def choose(self, key: str) -> None:
+        """Show ``key`` as the chosen one, without telling."""
+        self._buttons[key].setChecked(True)
+
+    def allow(self, on: bool, why: str = "") -> None:
+        """Whether a shape can be chosen; if not, every button says why."""
+        self.setEnabled(on)
+        for key, name in self.SHAPES:
+            self._buttons[key].setToolTip(tr(name) if on else why)
 
 
 class ElidedLabel(QLabel):

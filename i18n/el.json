@@ -4751,5 +4751,11 @@
  "Its map sets this value.": "Ο χάρτης του ορίζει αυτή την τιμή.",
  "Maps": "Χάρτες",
  "Inverted opacity": "Ανεστραμμένη αδιαφάνεια",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Επιλέξτε το όταν εξαφανίζεται αυτό που πρέπει να φαίνεται: σε αυτή την εικόνα μένει το μαύρο."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Επιλέξτε το όταν εξαφανίζεται αυτό που πρέπει να φαίνεται: σε αυτή την εικόνα μένει το μαύρο.",
+ "Ball": "Μπάλα",
+ "Cube": "Κύβος",
+ "Cloth": "Ύφασμα",
+ "Floor": "Δάπεδο",
+ "Room": "Δωμάτιο",
+ "A cut-out picture is shown whole, on a card.": "Μια εικόνα με περίγραμμα εμφανίζεται ολόκληρη, πάνω σε κάρτα."
 }

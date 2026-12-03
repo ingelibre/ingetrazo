@@ -4788,5 +4788,11 @@
  "Its map sets this value.": "خريطته تحدد هذه القيمة.",
  "Maps": "الخرائط",
  "Inverted opacity": "عتامة معكوسة",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "فعّله عندما يختفي ما يجب أن يظهر: في هذه الصورة الأسود هو ما يبقى."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "فعّله عندما يختفي ما يجب أن يظهر: في هذه الصورة الأسود هو ما يبقى.",
+ "Ball": "كرة",
+ "Cube": "مكعب",
+ "Cloth": "قماش",
+ "Floor": "أرضية",
+ "Room": "غرفة",
+ "A cut-out picture is shown whole, on a card.": "تُعرض الصورة المقصوصة كاملة على بطاقة."
 }

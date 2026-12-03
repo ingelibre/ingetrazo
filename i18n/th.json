@@ -4755,5 +4755,11 @@
  "Its map sets this value.": "แมปเป็นตัวกำหนดค่านี้",
  "Maps": "แมป",
  "Inverted opacity": "ความทึบแสงกลับด้าน",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "เลือกเมื่อส่วนที่ควรเห็นหายไป: ในภาพนี้ส่วนสีดำคือส่วนที่คงอยู่"
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "เลือกเมื่อส่วนที่ควรเห็นหายไป: ในภาพนี้ส่วนสีดำคือส่วนที่คงอยู่",
+ "Ball": "ลูกบอล",
+ "Cube": "ลูกบาศก์",
+ "Cloth": "ผ้า",
+ "Floor": "พื้น",
+ "Room": "ห้อง",
+ "A cut-out picture is shown whole, on a card.": "ภาพที่ตัดขอบแล้วจะแสดงทั้งภาพบนการ์ด"
 }

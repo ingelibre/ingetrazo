@@ -4779,5 +4779,11 @@
  "Its map sets this value.": "Bản đồ quyết định giá trị này.",
  "Maps": "Bản đồ",
  "Inverted opacity": "Đảo độ mờ",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Chọn khi phần cần thấy lại biến mất: trong ảnh này phần màu đen được giữ lại."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Chọn khi phần cần thấy lại biến mất: trong ảnh này phần màu đen được giữ lại.",
+ "Ball": "Quả cầu",
+ "Cube": "Khối lập phương",
+ "Cloth": "Vải",
+ "Floor": "Sàn",
+ "Room": "Căn phòng",
+ "A cut-out picture is shown whole, on a card.": "Hình đã cắt nền được hiển thị nguyên vẹn trên một tấm thẻ."
 }

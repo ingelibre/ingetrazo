@@ -15,6 +15,10 @@ double click goes back to it. Only the channels the user touched and left
 away from the finish are kept (``Material.render``); «Reset to the finish»
 drops them.
 
+The ball can be a cube, a cloth, a floor or a room instead (views.
+preview_shapes): what is best to judge this material on. The choice is the
+user's, not the material's: the next one opens on the same shape.
+
 A material with a picture takes maps too (core.material_maps): «Load maps…»
 tells them apart by their file names, and each has a card under «Advanced».
 A map says its channel point by point, so its slider rests — but for the
@@ -25,7 +29,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QFontMetrics, QImageReader
 from PySide6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox,
                                QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -39,7 +43,7 @@ from core.texture import tinted_texture
 from views.filedialogs import file_dialogs
 from views.material_preview import MaterialPreview
 from views.material_widgets import (FitScroll, FoldBar, MapCard,
-                                    MarkedSlider)
+                                    MarkedSlider, ShapePicker)
 
 
 # Each row: channel, label, slider scale (stored value × scale = slider
@@ -74,6 +78,9 @@ _DIGEST = re.compile(r"^(?:[0-9a-f]{16}-)+")
 #: The maps' cards, in order.
 _MAPS = (("normal", "Normal map"), ("roughness", "Roughness"),
          ("metallic", "Metallic"), ("opacity", "Opacity"))
+
+#: Where the shape the user last previewed on is kept.
+_SHAPE_KEY = "material_render/shape"
 
 _PICTURES = ("Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;"
              "All files (*)")
@@ -155,6 +162,7 @@ class MaterialRenderDialog(QDialog):
         root.addWidget(buttons)
         if self._maps:
             self.preview.show_maps(self._maps, self._drawn)
+            self._allow_shapes()
         self._show_all()
 
     def _look_column(self, color, texture, opacity, finish) -> QVBoxLayout:
@@ -166,7 +174,13 @@ class MaterialRenderDialog(QDialog):
         self.preview.setToolTip(tr("An approximate preview: the render shows "
                                    "the exact look."))
         side.addWidget(self.preview)
-        side.addSpacing(6)
+        self.shapes = ShapePicker(self.preview.SIDE, self)
+        self.shapes.picked.connect(self._on_shape)
+        self.preview.set_shape(str(QSettings().value(_SHAPE_KEY, "ball")))
+        self.shapes.choose(self.preview.shape())
+        self._allow_shapes()
+        side.addWidget(self.shapes)
+        side.addSpacing(2)
         label = QLabel(tr("Finish:"))
         side.addWidget(label)
         self.finish_box = QComboBox(self)
@@ -203,6 +217,15 @@ class MaterialRenderDialog(QDialog):
             side.addWidget(w)
         side.addStretch(1)
         return side
+
+    def _on_shape(self, shape: str) -> None:
+        self.preview.set_shape(shape)
+        QSettings().setValue(_SHAPE_KEY, shape)
+
+    def _allow_shapes(self) -> None:
+        """A picture with a shape cut out has its own card."""
+        self.shapes.allow(not self.preview.cut_out(), tr(
+            "A cut-out picture is shown whole, on a card."))
 
     def _grid(self, rows) -> QGridLayout:
         """One label, slider and number per channel of ``rows``."""
@@ -374,6 +397,7 @@ class MaterialRenderDialog(QDialog):
             if key not in self._own:
                 self._values[key] = base[key]
         self.preview.show_maps(self._maps, self._drawn)
+        self._allow_shapes()
         self._show_all()
         return bad
 

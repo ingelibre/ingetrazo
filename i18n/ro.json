@@ -4751,5 +4751,11 @@
  "Its map sets this value.": "Harta sa stabilește această valoare.",
  "Maps": "Hărți",
  "Inverted opacity": "Opacitate inversată",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Bifați când dispare ce ar trebui să se vadă: în această imagine rămâne negrul."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Bifați când dispare ce ar trebui să se vadă: în această imagine rămâne negrul.",
+ "Ball": "Bilă",
+ "Cube": "Cub",
+ "Cloth": "Pânză",
+ "Floor": "Pardoseală",
+ "Room": "Cameră",
+ "A cut-out picture is shown whole, on a card.": "O imagine decupată este afișată întreagă, pe un cartonaș."
 }

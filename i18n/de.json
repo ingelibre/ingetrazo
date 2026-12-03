@@ -4752,5 +4752,11 @@
  "Its map sets this value.": "Die Map bestimmt diesen Wert.",
  "Maps": "Maps",
  "Inverted opacity": "Umgekehrte Deckkraft",
- "Tick it when what should be seen disappears: in this picture black is what stays.": "Ankreuzen, wenn verschwindet, was sichtbar sein soll: In diesem Bild bleibt das Schwarze."
+ "Tick it when what should be seen disappears: in this picture black is what stays.": "Ankreuzen, wenn verschwindet, was sichtbar sein soll: In diesem Bild bleibt das Schwarze.",
+ "Ball": "Kugel",
+ "Cube": "Würfel",
+ "Cloth": "Tuch",
+ "Floor": "Boden",
+ "Room": "Zimmer",
+ "A cut-out picture is shown whole, on a card.": "Ein freigestelltes Bild wird ganz gezeigt, auf einer Karte."
 }
