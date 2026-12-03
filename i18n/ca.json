@@ -2275,6 +2275,8 @@
  "guide lines": "línies guia",
  "guide points": "punts guia",
  "measure": "mesura",
+ "Always Face Camera": "Sempre de cara a la càmera",
+ "Always Face Camera (has groups inside)": "Sempre de cara a la càmera (té grups a dins)",
  "guide": "guia",
  "Ctrl = guide": "Ctrl = guia",
  "Click a point or an edge to measure. Arrows lock an axis.": "Clic en un punt o una aresta per mesurar. Les fletxes fixen un eix.",

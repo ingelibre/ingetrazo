@@ -2275,6 +2275,8 @@
  "Green axis": "綠色軸",
  "Select one group or component first": "請先選取一個群組或元件",
  "New Window": "新視窗",
+ "Always Face Camera": "永遠面向相機",
+ "Always Face Camera (has groups inside)": "永遠面向相機（內含群組）",
  "Could not start another IngeTrazo window.": "無法啟動另一個 IngeTrazo 視窗。",
  "Orient Faces": "確定表面的方向",
  "Select the one face the others should match.": "請選取其他表面要比照的那一個表面。",

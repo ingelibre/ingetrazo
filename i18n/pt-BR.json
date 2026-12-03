@@ -2277,6 +2277,8 @@
  "Oriented {n} face(s) like the selected one.": "{n} face(s) orientada(s) como a selecionada.",
  "The connected faces already match.": "As faces conectadas já correspondem.",
  "The selected faces must lie on one plane.": "As faces selecionadas devem estar em um único plano.",
+ "Always Face Camera": "Sempre de frente para a câmera",
+ "Always Face Camera (has groups inside)": "Sempre de frente para a câmera (contém grupos)",
  "Rebuilt {n} face(s) on the selected plane.": "{n} face(s) reconstruída(s) no plano selecionado.",
  "This line is on its own — nothing is joined to its ends, so there is no chain to offset. Draw the missing line, or select the edges to offset.": "Esta linha está sozinha — nada está unido às suas extremidades, então não há cadeia para deslocar. Desenhe a linha que falta, ou selecione as arestas para deslocar.",
  "Zoom window": "Janela de zoom",

@@ -2275,6 +2275,8 @@
  "Leave the group first (Esc) to split it into pieces": "Keluar dari grup terlebih dahulu (Esc) untuk memisahkannya menjadi keping",
  "Select one group or component to split into pieces": "Pilih satu grup atau komponen untuk dipisahkan menjadi keping",
  "Nothing to split: it is already in its pieces": "Tidak ada yang dipisahkan: sudah dalam bentuk kepingnya",
+ "Always Face Camera": "Selalu menghadap kamera",
+ "Always Face Camera (has groups inside)": "Selalu menghadap kamera (berisi grup)",
  "Split into {n} pieces — Explode Group sets them free": "Dipisahkan menjadi {n} keping — Bongkar Grup membebaskannya",
  "Parts": "Bagian",
  "Regroup the component by the solids that do not touch": "Kelompokkan ulang komponen menurut solid yang tidak saling bersentuhan",

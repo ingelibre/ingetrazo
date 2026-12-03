@@ -2274,6 +2274,8 @@
  "Split into {n} pieces — Explode Group sets them free": "{n} 個の部品に分割しました — 「グループを分解」で独立させられます",
  "Parts": "部品",
  "Regroup the component by the solids that do not touch": "接していないソリッドごとにコンポーネントを再グループ化",
+ "Always Face Camera": "常にカメラに向ける",
+ "Always Face Camera (has groups inside)": "常にカメラに向ける（内部にグループあり）",
  "Copy cut list": "部材表をコピー",
  "Copy the parts as a table (quantity, parts, material, length, width, thickness) — pastes into a spreadsheet": "部品を表としてコピー（数量、部品、マテリアル、長さ、幅、厚さ）— 表計算ソフトに貼り付けできます",
  "Count identical parts only when the material matches too": "マテリアルも一致する場合のみ同じ部品として数える",

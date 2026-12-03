@@ -2275,6 +2275,8 @@
  "Oriented {n} face(s) like the selected one.": "Ориентирани са {n} повърхнини като избраната.",
  "The connected faces already match.": "Свързаните повърхнини вече имат напълно съгласувана ориентация.",
  "The selected faces must lie on one plane.": "Всички избрани повърхнини трябва да лежат в рамките на една обща равнина.",
+ "Always Face Camera": "Винаги към камерата",
+ "Always Face Camera (has groups inside)": "Винаги към камерата (съдържа групи)",
  "Rebuilt {n} face(s) on the selected plane.": "Възстановени са {n} повърхнини в избраната равнина.",
  "Guide point at {d}, with its segment": "Помощна точка на разстояние {d}, заедно с отсечката ѝ",
  "This line is on its own — nothing is joined to its ends, so there is no chain to offset. Draw the missing line, or select the edges to offset.": "Тази линия е самостоятелна — към краищата ѝ няма свързани други линии, затова няма последователност от ръбове за успоредно отместване. Начертайте липсващата линия или изберете ръбовете за отместване.",

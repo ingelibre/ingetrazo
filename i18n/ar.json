@@ -2291,6 +2291,8 @@
  "Select one group or component to split into pieces": "حدد مجموعة أو مكونًا واحدًا لتقسيمه إلى أجزاء",
  "Nothing to split: it is already in its pieces": "لا شيء يمكن تقسيمه: فهو موجود بالفعل في قطعه",
  "Split into {n} pieces — Explode Group sets them free": "مقسم إلى {n} أجزاء — تفكيك المجموعة يحررها كعناصر منفصلة",
+ "Always Face Camera": "مواجهة الكاميرا دائمًا",
+ "Always Face Camera (has groups inside)": "مواجهة الكاميرا دائمًا (يحتوي على مجموعات)",
  "Parts": "أجزاء",
  "Regroup the component by the solids that do not touch": "أعد تجميع المكون حسب المواد الصلبة التي لا تتلامس",
  "Copy cut list": "نسخ قائمة القطع",

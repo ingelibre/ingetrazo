@@ -2273,6 +2273,8 @@
  "Finish for the render": "Φινίρισμα για την απόδοση",
  "Automatic: {finish}": "Αυτόματο: {finish}",
  "Default material (no material)": "Προεπιλεγμένο υλικό (χωρίς υλικό)",
+ "Always Face Camera": "Πάντα προς την κάμερα",
+ "Always Face Camera (has groups inside)": "Πάντα προς την κάμερα (περιέχει ομάδες)",
  "Automatic (from the name)": "Αυτόματο (από το όνομα)",
  "Matte": "Ματ",
  "Satin": "Σατίν",

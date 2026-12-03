@@ -2274,6 +2274,8 @@
  "New Window": "Neues Fenster",
  "Could not start another IngeTrazo window.": "Ein weiteres IngeTrazo-Fenster konnte nicht gestartet werden.",
  "Orient Faces": "Flächen ausrichten",
+ "Always Face Camera": "Immer zur Kamera ausrichten",
+ "Always Face Camera (has groups inside)": "Immer zur Kamera ausrichten (enthält Gruppen)",
  "Select the one face the others should match.": "Wähle die eine Fläche aus, an die sich die anderen anpassen sollen.",
  "Oriented {n} face(s) like the selected one.": "{n} Fläche(n) wie die ausgewählte ausgerichtet.",
  "The connected faces already match.": "Die verbundenen Flächen stimmen bereits überein.",

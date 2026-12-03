@@ -2274,6 +2274,8 @@
  "Split into Pieces": "Dividi in pezzi",
  "Leave the group first (Esc) to split it into pieces": "Esci prima dal gruppo (Esc) per dividerlo in pezzi",
  "Select one group or component to split into pieces": "Seleziona un gruppo o un componente da dividere in pezzi",
+ "Always Face Camera": "Sempre rivolto alla fotocamera",
+ "Always Face Camera (has groups inside)": "Sempre rivolto alla fotocamera (contiene gruppi)",
  "Nothing to split: it is already in its pieces": "Niente da dividere: è già nei suoi pezzi",
  "Split into {n} pieces — Explode Group sets them free": "Diviso in {n} pezzi — Esplodi gruppo li libera",
  "Parts": "Parti",
