@@ -8,11 +8,15 @@
   sets the cell size and ``cell;relief`` the irregularities too (``1;0.8``:
   1 m cells, swells and hollows up to 0.8 m; ``…;0`` flat again); after
   it, ``width;height`` sets the rectangle. The grid is one new group named
-  «Terrain», its inner edges soft.
+  «Terrain», its inner edges soft and drawn as a grid (right-click ▸ Show
+  Grid hides it).
 - **Deform Terrain** (:class:`TerrainDeformTool`): click the ground, move
   up or down and click again; the ground rises (or sinks) by that much at
   the point and less and less out to the radius, smoothly. Typed before
-  the click, a length sets the radius; after it, the height.
+  the click, a length sets the radius; after it, the height. With edges
+  or faces of the ground selected (inside its group, where the grid's
+  edges can be clicked), their vertices rise by all of it and the ground
+  round them eases off to the radius: a ridge, a raised path, a patch.
 
 - **Stamp Platform** (:class:`TerrainStampTool`): click a face — a
   house's footprint drawn over the ground — then the ground, move up or
@@ -48,12 +52,14 @@ from __future__ import annotations
 
 import math
 
+from PySide6.QtCore import QPointF
 from PySide6.QtGui import QVector3D
 
 from core.i18n import tr
 from core.terrain_mesh import (MIN_SIZE,
                                DeformTerrainCommand, deform_preview,
-                               grid_cells, grid_terrain, terrain_group)
+                               grid_cells, grid_terrain, selection_anchors,
+                               terrain_group)
 from tools.base import Tool, ToolContext
 
 _UP = QVector3D(0.0, 0.0, 1.0)
@@ -61,6 +67,12 @@ _UP = QVector3D(0.0, 0.0, 1.0)
 _RING_SEGMENTS = 48
 #: Grid lines drawn in the preview, at most, along each side.
 _PREVIEW_LINES = 60
+
+
+def _pct(value: float) -> str:
+    """A slope in percent as the status bar writes it: «33», «12.5»."""
+    text = f"{float(value):.1f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _fmt(length: float) -> str:
@@ -77,8 +89,59 @@ def _vertical_plane(viewport, anchor: QVector3D):
     forward = cam.target - cam.eye()
     side = forward - _UP * QVector3D.dotProduct(forward, _UP)
     if side.length() < 1e-6:
-        return None                     # straight down: no such plane
+        # Straight down: no vertical plane faces the camera. The one square
+        # to the view still takes every ray, so hovers keep coming and
+        # :func:`_lifted` reads the height off the screen instead.
+        if forward.length() < 1e-9:
+            return None
+        return QVector3D(anchor), forward.normalized()
     return QVector3D(anchor), side.normalized()
+
+
+#: Below this many pixels for a quarter of the camera distance, the vertical
+#: through the clicked point is too short on screen to slide along: the
+#: height follows the cursor's up and down instead.
+_SHORT_VERTICAL_PX = 24.0
+
+
+def _lifted(viewport, start: QVector3D, start_screen, screen, world):
+    """The point straight above (or below) ``start`` that the cursor at
+    ``screen`` asks for, as Push/Pull reads its distance: along the
+    vertical through ``start`` as the screen shows it — the cursor's
+    sideways motion does nothing. Seen from high up, where that vertical
+    shrinks to a dot, moving the cursor up the screen raises it, at the
+    scale the ground has there — so the height is easy to give from any
+    view, not only from beside the terrain. A viewport that cannot project
+    (tests) gives the height of ``world``, the old reading."""
+    fallback = QVector3D(start.x(), start.y(), world.z())
+    to_px = getattr(viewport, "_world_to_pixel", None)
+    along = getattr(viewport, "_project_to_lock_line", None)
+    cam = getattr(viewport, "camera", None)
+    if (not callable(to_px) or not callable(along) or cam is None
+            or start_screen is None):
+        return fallback
+    try:
+        step = max(float(getattr(cam, "distance", 1.0)) * 0.25, 1e-3)
+        a = to_px(start)
+        b = to_px(start + _UP * step)
+        forward = cam.target - cam.eye()
+        right = QVector3D.crossProduct(forward, _UP)
+        if right.length() < 1e-9:
+            right = QVector3D(1.0, 0.0, 0.0)
+        c = to_px(start + right.normalized() * step)
+    except (AttributeError, TypeError):
+        return fallback
+    if a is None:
+        return fallback
+    up_px = math.hypot(b[0] - a[0], b[1] - a[1]) if b is not None else 0.0
+    if up_px >= _SHORT_VERTICAL_PX:
+        p = along(QVector3D(start), QVector3D(_UP), screen.x(), screen.y())
+        return QVector3D(start.x(), start.y(), p.z())
+    side_px = math.hypot(c[0] - a[0], c[1] - a[1]) if c is not None else 0.0
+    if side_px < 1.0:
+        return fallback
+    rise = (start_screen.y() - screen.y()) * step / side_px
+    return QVector3D(start.x(), start.y(), start.z() + rise)
 
 
 class TerrainGridTool(Tool):
@@ -86,7 +149,8 @@ class TerrainGridTool(Tool):
 
     name = "Terrain from Scratch"
     description = ("Lay a grid of triangles to shape into terrain, flat or "
-                   "irregular. Type the cell size first.")
+                   "irregular — in a rectangle, or filling the face "
+                   "selected. Type the cell size first.")
     vcb_label = "Cell size"
     allow_inferences = False
 
@@ -98,6 +162,10 @@ class TerrainGridTool(Tool):
     def __init__(self) -> None:
         self.start_point: QVector3D | None = None
         self.hover_point: QVector3D | None = None
+        #: The shape the selection gave, ``(world points, level)``, and
+        #: the command that filled it — typed values lay it again.
+        self._shape = None
+        self._last = None
 
     def vcb_caption(self) -> str:
         return "Dimensions" if self.start_point is not None else "Cell size"
@@ -105,9 +173,49 @@ class TerrainGridTool(Tool):
     def on_activate(self, viewport) -> None:
         self.start_point = None
         self.hover_point = None
+        self._shape = None
+        self._last = None
+        from core.terrain_outline import selected_shape
+        shape = selected_shape(viewport.scene)
+        if shape is not None:
+            self._shape = shape
+            if self._fill(viewport):
+                viewport.flash_status(tr(
+                    "Terrain laid in the selected shape: type cell or "
+                    "cell;relief to lay it again"), 6000)
 
     def on_deactivate(self, viewport) -> None:
-        self.on_activate(viewport)
+        self.start_point = None
+        self.hover_point = None
+        self._shape = None
+        self._last = None
+
+    def _fill(self, viewport) -> bool:
+        """Fill the selection's shape with a terrain, one undo step."""
+        from core.history import InsertGroupCommand
+        from core.terrain_outline import outline_group
+        pts, level, _face = self._shape
+        group = outline_group([(p.x(), p.y()) for p in pts], level,
+                              self.cell, self.relief)
+        if group is None:
+            viewport.flash_status(tr("The terrain needs some width and depth."))
+            return False
+        # The shape stays as it was: the terrain is a group of its own.
+        cmd = InsertGroupCommand(group)
+        viewport.history.execute(cmd)
+        self._last = cmd
+        viewport.update()
+        return True
+
+    def _refill(self, viewport) -> None:
+        """Lay the shape's terrain again with the cell and relief typed,
+        while it is still the last thing done."""
+        stack = getattr(viewport.history, "undo_stack", None)
+        if (self._shape is None or self._last is None or not stack
+                or stack[-1] is not self._last):
+            return
+        viewport.history.undo()
+        self._fill(viewport)
 
     def on_cancel(self, viewport) -> None:
         self.start_point = None
@@ -144,6 +252,7 @@ class TerrainGridTool(Tool):
             if value < MIN_SIZE:
                 return False
             self.cell, self.relief = float(value), float(relief)
+            self._refill(viewport)
             if self.relief > 0.0:
                 viewport.flash_status(tr(
                     "Cell size: {size}, relief: {relief}",
@@ -177,8 +286,12 @@ class TerrainGridTool(Tool):
             viewport.flash_status(tr("The terrain needs some width and depth."))
             return
         from core.history import InsertGroupCommand
-        viewport.history.execute(InsertGroupCommand(
-            terrain_group(vertices, triangles)))
+        from core.terrain_outline import set_outline
+        group = terrain_group(vertices, triangles)
+        a, b = self.start_point, far
+        set_outline(group, [(a.x(), a.y()), (b.x(), a.y()), (b.x(), b.y()),
+                            (a.x(), b.y())], self.cell)
+        viewport.history.execute(InsertGroupCommand(group))
         self.start_point = None
         viewport.update()
 
@@ -239,12 +352,23 @@ class TerrainDeformTool(Tool):
         self._viewport = None
         #: ``(mesh, xform)`` of the geometry clicked.
         self._target = None
+        #: World points of the selected vertices of that geometry, which
+        #: rise by the whole height; ``None`` = a push at the click.
+        self._anchors = None
+        #: Where on the screen the ground was clicked (the height's zero).
+        self._start_screen = None
 
     def vcb_caption(self) -> str:
         return "Height" if self.start_point is not None else "Radius"
 
     def on_activate(self, viewport) -> None:
         self._reset()
+        self._viewport = viewport
+        n = self.selected_count(viewport)
+        if n:
+            viewport.flash_status(tr(
+                "{count} selected vertices rise with the push",
+                count=n), 4000)
 
     def on_deactivate(self, viewport) -> None:
         self._reset()
@@ -257,6 +381,18 @@ class TerrainDeformTool(Tool):
     def _reset(self) -> None:
         self.start_point = None
         self._target = None
+        self._anchors = None
+        self._start_screen = None
+
+    @staticmethod
+    def selected_count(viewport) -> int:
+        """How many selected vertices of the loose geometry (the open
+        group's) a push would raise whole."""
+        scene = getattr(viewport, "scene", None)
+        mesh = getattr(scene, "mesh", None)
+        if mesh is None or not getattr(scene, "selection", None):
+            return 0
+        return len(selection_anchors(scene, mesh))
 
     def drag_plane(self, viewport):
         if self.start_point is None:
@@ -269,9 +405,17 @@ class TerrainDeformTool(Tool):
             return 0.0
         return self.hover_point.z() - self.start_point.z()
 
+    def _cursor(self, ctx: ToolContext) -> QVector3D:
+        """The cursor's point: on the ground before the click, after it the
+        height it asks for, straight above the clicked point."""
+        if self.start_point is None:
+            return QVector3D(ctx.world)
+        return _lifted(ctx.viewport, self.start_point, self._start_screen,
+                       ctx.screen, ctx.world)
+
     def on_hover(self, ctx: ToolContext) -> None:
         self._viewport = ctx.viewport
-        self.hover_point = ctx.world
+        self.hover_point = self._cursor(ctx)
         ctx.viewport.update()
 
     @staticmethod
@@ -297,19 +441,24 @@ class TerrainDeformTool(Tool):
                 vp.flash_status(tr("Click the ground you want to deform."))
                 return
             self._target = target
+            mesh, xform = target
+            self._anchors = selection_anchors(vp.scene, mesh, xform) or None
             self.start_point = QVector3D(ctx.world)
             self.hover_point = QVector3D(ctx.world)
+            self._start_screen = QPointF(ctx.screen)
             return
-        self.hover_point = ctx.world
+        self.hover_point = self._cursor(ctx)
         self._commit(vp, self.height())
 
     def on_value(self, viewport, value) -> bool:
         if isinstance(value, tuple):
             return False
         if self.start_point is None:
-            if value < MIN_SIZE:
+            # 0 with a selection: the selected vertices alone, no slope.
+            if value < MIN_SIZE and not (value == 0.0
+                                         and self.selected_count(viewport)):
                 return False
-            self.radius = float(value)
+            self.radius = max(float(value), 0.0)
             viewport.flash_status(tr("Radius: {size}", size=_fmt(value)))
             self.refresh_hint(viewport)
             viewport.update()
@@ -324,7 +473,7 @@ class TerrainDeformTool(Tool):
             return
         mesh, xform = self._target
         cmd = DeformTerrainCommand(mesh, self.start_point, self.radius,
-                                   height, xform)
+                                   height, xform, self._anchors)
         viewport.history.execute(cmd)
         if cmd.moved == 0 and viewport.history.last_error is None:
             viewport.flash_status(tr("No ground within the radius to move."))
@@ -332,7 +481,13 @@ class TerrainDeformTool(Tool):
         viewport.update()
 
     def status_clause(self) -> str:
-        return tr("Radius {size}", size=_fmt(self.radius))
+        clause = tr("Radius {size}", size=_fmt(self.radius))
+        n = (len(self._anchors) if self._anchors
+             else self.selected_count(self._viewport)
+             if self._viewport is not None else 0)
+        if n:
+            clause += " · " + tr("{count} selected vertices", count=n)
+        return clause
 
     def value_label(self):
         if self.start_point is None or self.hover_point is None:
@@ -355,13 +510,15 @@ class TerrainDeformTool(Tool):
                 return []
             return self._ring(self.hover_point)
         h = self.height()
-        lines = self._ring(self.start_point)
+        # Pushing the selection, the ring round the click means nothing:
+        # the preview of the ground is the picture.
+        lines = [] if self._anchors else self._ring(self.start_point)
         top = self.start_point + QVector3D(0.0, 0.0, h)
         lines.append((QVector3D(self.start_point), top))
         if self._target is not None and abs(h) > 1e-6:
             mesh, xform = self._target
             lines += deform_preview(mesh, self.start_point, self.radius, h,
-                                    xform)
+                                    xform, self._anchors)
         return lines
 
 
@@ -386,13 +543,14 @@ class TerrainStampTool(Tool):
 
     name = "Stamp Platform"
     description = ("Cut a level platform the shape of a face into the "
-                   "ground, with a slope round it. Type the slope width "
-                   "first.")
+                   "ground, with a slope round it that stays editable. "
+                   "Type the slope in percent first.")
     vcb_label = "Slope"
     allow_inferences = False
 
-    #: The plan width of the slope round the next platform; kept.
-    slope = 1.0
+    #: The slope round the next platform, in percent (rise over run);
+    #: kept between uses.
+    slope = 33.0
 
     def __init__(self) -> None:
         #: The platform's outline (world points) and the mesh it is in.
@@ -422,6 +580,7 @@ class TerrainStampTool(Tool):
         self._footprint_mesh = None
         self.start_point = None
         self._target = None
+        self._start_screen = None
 
     def drag_plane(self, viewport):
         if self.start_point is None:
@@ -442,8 +601,16 @@ class TerrainStampTool(Tool):
             h += self.hover_point.z() - self.start_point.z()
         return h
 
+    def _cursor(self, ctx: ToolContext) -> QVector3D:
+        """As Deform's: the rise, read the way Push/Pull reads it."""
+        if self.start_point is None:
+            return QVector3D(ctx.world)
+        return _lifted(ctx.viewport, self.start_point,
+                       getattr(self, "_start_screen", None), ctx.screen,
+                       ctx.world)
+
     def on_hover(self, ctx: ToolContext) -> None:
-        self.hover_point = ctx.world
+        self.hover_point = self._cursor(ctx)
         ctx.viewport.update()
 
     def on_click(self, ctx: ToolContext) -> None:
@@ -468,35 +635,73 @@ class TerrainStampTool(Tool):
             self._target = target
             self.start_point = QVector3D(ctx.world)
             self.hover_point = QVector3D(ctx.world)
+            self._start_screen = QPointF(ctx.screen)
             return
-        self.hover_point = ctx.world
+        self.hover_point = self._cursor(ctx)
         self._commit(vp, self.platform_height())
 
     def on_value(self, viewport, value) -> bool:
         if isinstance(value, tuple):
             return False
         if self.start_point is None:
-            if value < 0.0:
+            from core.terrain_platform import MAX_SLOPE, MIN_SLOPE
+            if not MIN_SLOPE <= value <= MAX_SLOPE:
                 return False
             self.slope = float(value)
-            viewport.flash_status(tr("Slope: {size}", size=_fmt(value)))
+            viewport.flash_status(tr("Slope: {percent} %",
+                                     percent=_pct(value)))
             self.refresh_hint(viewport)
             return True
         self._commit(viewport, self.level() + float(value))
         return True
 
+    @staticmethod
+    def _terrain_group(viewport, mesh):
+        """The group whose own mesh ``mesh`` is — the terrain the platform
+        goes into, its groups' live platforms nested in it — or ``None``
+        for loose ground or a terrain nested deeper than the context."""
+        scene = viewport.scene
+        open_group = getattr(scene, "edit_group", None)
+        if open_group is not None and mesh is scene.mesh:
+            return open_group
+        for g in getattr(scene, "groups", ()) or ():
+            if g.mesh is mesh and not g.is_component():
+                return g
+        return None
+
     def _commit(self, viewport, height: float) -> None:
+        from core import terrain_platform as tp
+        from core.terrain_mesh import _vertical
         mesh, xform = self._target
-        from core.terrain_mesh import StampCommand
-        cmd = StampCommand(mesh, self.footprint, height, self.slope, xform)
-        viewport.history.execute(cmd)
-        if cmd.result == 0 and viewport.history.last_error is None:
-            viewport.flash_status(tr("The shape is not over this ground."))
+        terrain = self._terrain_group(viewport, mesh)
+        if terrain is not None and _vertical(getattr(terrain, "xform", None)):
+            inv = None
+            if terrain.xform is not None:
+                inv, _ok = terrain.xform.inverted()
+            local = [inv.map(QVector3D(p.x(), p.y(), height))
+                     if inv is not None else QVector3D(p.x(), p.y(), height)
+                     for p in self.footprint]
+            poly = [(p.x(), p.y()) for p in local]
+            level = sum(p.z() for p in local) / len(local)
+            cmd = tp.AddPlatformCommand(terrain, poly, level, self.slope)
+            viewport.history.execute(cmd)
+            if viewport.history.last_error is None and cmd.group is not None:
+                if getattr(viewport.scene, "edit_group", None) is terrain:
+                    viewport.scene.select([cmd.group])
+                viewport.flash_status(tr(
+                    "Platform stamped: select it to change its height, "
+                    "sides and slopes"), 5000)
+        else:
+            cmd = tp.StampPercentCommand(mesh, self.footprint, height,
+                                         self.slope, xform)
+            viewport.history.execute(cmd)
+            if cmd.result == 0 and viewport.history.last_error is None:
+                viewport.flash_status(tr("The shape is not over this ground."))
         self._reset()
         viewport.update()
 
     def status_clause(self) -> str:
-        return tr("Slope {size}", size=_fmt(self.slope))
+        return tr("Slope {percent} %", percent=_pct(self.slope))
 
     def value_label(self):
         if self.start_point is None or self.hover_point is None:

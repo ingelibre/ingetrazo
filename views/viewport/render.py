@@ -1009,6 +1009,7 @@ class RenderMixin:
             self._draw_preview_faces()
             self._draw_groups_preview(mvp)
         self._draw_hidden_ghosts(mvp)
+        self._draw_terrain_grids(mvp, style, mode)
 
         self._draw_scaffold(mvp, w, h)
 
@@ -2475,6 +2476,84 @@ class RenderMixin:
             self._gl.glDrawArrays(GL_LINES, 0, n_edges)
             self._ghost_edges_vao.release()
         self._program.setUniformValue(self._loc_stipple, 0)
+
+    # ---- Terrain grids (right-click ▸ Show Grid) ----------------------------
+    #: How strongly a terrain's grid is drawn over its faces (0–1): enough to
+    #: count the cells, faint beside the model's own edges.
+    TERRAIN_GRID_ALPHA = 0.35
+
+    def _terrain_grid_points(self):
+        """World ends ``(n, 6)`` float32 of the soft edges of the terrain
+        open for editing, when its grid is on
+        (:func:`core.terrain_mesh.grid_shown`) — read off its chunk, so a
+        terrain inside another group comes out where it stands. Closed,
+        a terrain reads smooth: the grid is for shaping it (Marco,
+        2026-11-29: «que la malla se vea solo cuando la edito»). ``None``
+        with no grid to draw."""
+        import numpy as np
+        from core.terrain_mesh import grid_shown
+        sc = self.scene
+        ctx = getattr(sc, "edit_group", None)
+        if ctx is None or not grid_shown(ctx):
+            return None
+        parts = []
+        for g in self._placements():
+            # The open group itself, or the proxy that draws it nested.
+            if g is not ctx and not (getattr(g, "owner", None) is ctx
+                                     and g.mesh is ctx.mesh):
+                continue
+            ch = self._group_chunk(g)
+            sp = ch.get("soft_pts") if hasattr(ch, "get") else None
+            if sp is not None and len(sp):
+                parts.append(np.asarray(sp, dtype=np.float32).reshape(-1, 6))
+        if not parts:
+            return None
+        return np.concatenate(parts)
+
+    def _sync_terrain_grids(self) -> int:
+        """The scratch VBO of the terrain grids, rebuilt only when the
+        placements or the model change. Returns how many vertices to draw."""
+        key = (self._placements_epoch(), _cache_ver(self), id(self.scene.mesh),
+               id(getattr(self.scene, "edit_group", None)))
+        # A GL re-init drops the buffer (_LAZY_GL) and keeps the key.
+        if (getattr(self, "_terrain_grid_key", None) == key
+                and (not self._terrain_grid_count
+                     or getattr(self, "_terrain_grid_vao", None) is not None)):
+            return self._terrain_grid_count
+        pts = self._terrain_grid_points()
+        self._terrain_grid_key = key
+        self._terrain_grid_count = 0 if pts is None else len(pts) * 2
+        if not self._terrain_grid_count:
+            return 0
+        if getattr(self, "_terrain_grid_vao", None) is None:
+            self._terrain_grid_vao, self._terrain_grid_vbo = \
+                self._create_dynamic()
+            # Making a buffer releases the shader program (see the stretched
+            # edges' buffer): made mid-frame, everything drawn after it —
+            # the open group's edges, the axes — went missing.
+            self._program.bind()
+        raw = pts.tobytes()
+        self._terrain_grid_vbo.bind()
+        self._terrain_grid_vbo.allocate(raw, len(raw))
+        self._terrain_grid_vbo.release()
+        return self._terrain_grid_count
+
+    def _draw_terrain_grids(self, mvp, style, mode) -> None:
+        """The open terrain's soft inner edges as fine see-through lines,
+        while they stay soft: the ground shades smooth and its cells still
+        read (the Terrain tools turn it on; right-click ▸ Show Grid).
+        Follows the style's edges — no edges, no grid."""
+        if not (getattr(style, "edges", True) or mode == "wireframe"):
+            return
+        n = self._sync_terrain_grids()
+        if not n:
+            return
+        ec = style.edge_color
+        self._program.setUniformValue(self._loc_mvp, mvp)
+        self._set_color(ec[0], ec[1], ec[2], self.TERRAIN_GRID_ALPHA)
+        self._terrain_grid_vao.bind()
+        self._gl.glDrawArrays(GL_LINES, 0, n)
+        self._terrain_grid_vao.release()
 
     @staticmethod
     def _hover_face_data(face: Face, placement=None) -> array:
