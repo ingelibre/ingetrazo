@@ -2273,6 +2273,8 @@
  "Finish for the render": "Завршна обработка за рендерирање",
  "Automatic: {finish}": "Автоматски: {finish}",
  "Default material (no material)": "Стандарден материјал (без материјал)",
+ "Always Face Camera": "Секогаш кон камерата",
+ "Always Face Camera (has groups inside)": "Секогаш кон камерата (содржи групи)",
  "Automatic (from the name)": "Автоматски (од името)",
  "Matte": "Мат",
  "Satin": "Сатин",
@@ -4719,7 +4721,5 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
- "Always Face Camera": "Секогаш кон камерата",
- "Always Face Camera (has groups inside)": "Секогаш кон камерата (содржи групи)"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
 }

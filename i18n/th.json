@@ -2275,6 +2275,8 @@
  "Draftsman and 3D reviewer. Filmed reviews of the whole program and the drafting standards for dimensions.": "ดราฟต์แมนและผู้รีวิว 3D วิดีโอรีวิวโปรแกรมทั้งหมดและมาตรฐานการเขียนแบบสำหรับเส้นบอกขนาด",
  "Author of OpenSKP, the free reader behind the .skp import; his plugin work became the Extensions system.": "ผู้พัฒนา OpenSKP โปรแกรมอ่าน .skp ฟรีที่เป็นเบื้องหลังการนำเข้า .skp งานปลั๊กอินของเขาได้กลายเป็นระบบส่วนขยาย (Extensions)",
  "Brazilian Portuguese translation of the interface.": "การแปลส่วนติดต่อผู้ใช้เป็นภาษาโปรตุเกสบราซิล",
+ "Always Face Camera": "หันหน้าเข้าหากล้องเสมอ",
+ "Always Face Camera (has groups inside)": "หันหน้าเข้าหากล้องเสมอ (มีกลุ่มอยู่ภายใน)",
  "The macOS package: IngeTrazo for Mac.": "แพกเกจ macOS: IngeTrazo สำหรับ Mac",
  "The First Person tool: walk the model like a game.": "เครื่องมือมุมมองบุคคลที่หนึ่ง: เดินสำรวจโมเดลเหมือนในเกม",
  "And thanks to everyone who tries IngeTrazo and reports what they find.": "และขอขอบคุณทุกคนที่ทดลองใช้ IngeTrazo และรายงานปัญหาที่พบ",
@@ -4723,7 +4725,5 @@
  "Plants": "ต้นไม้",
  "Uncategorized": "ไม่มีหมวดหมู่",
  "Downloading the library…": "กำลังดาวน์โหลดคลัง…",
- "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน",
- "Always Face Camera": "หันหน้าเข้าหากล้องเสมอ",
- "Always Face Camera (has groups inside)": "หันหน้าเข้าหากล้องเสมอ (มีกลุ่มอยู่ภายใน)"
+ "Its shape gives no reliable measure — no takeoff": "รูปทรงไม่ให้ค่าวัดที่เชื่อถือได้ — ไม่มีปริมาณงาน"
 }

@@ -2273,6 +2273,8 @@
  "Finish for the render": "Errendatzeko akabera",
  "Automatic: {finish}": "Automatikoa: {finish}",
  "Default material (no material)": "Lehenetsitako materiala (materialik ez)",
+ "Always Face Camera": "Beti kamerari begira",
+ "Always Face Camera (has groups inside)": "Beti kamerari begira (taldeak ditu barruan)",
  "Automatic (from the name)": "Automatikoa (izenaren arabera)",
  "Matte": "Matte",
  "Satin": "Satinatua",
@@ -4719,7 +4721,5 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
- "Always Face Camera": "Beti kamerari begira",
- "Always Face Camera (has groups inside)": "Beti kamerari begira (taldeak ditu barruan)"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
 }

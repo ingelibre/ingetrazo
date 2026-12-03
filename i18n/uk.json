@@ -2278,6 +2278,8 @@
  "Select one group or component first": "Спершу виберіть одну групу або компонент",
  "New Window": "Нове вікно",
  "Could not start another IngeTrazo window.": "Не вдалося запустити ще одне вікно IngeTrazo.",
+ "Always Face Camera": "Завжди обличчям до камери",
+ "Always Face Camera (has groups inside)": "Завжди обличчям до камери (містить групи)",
  "Orient Faces": "Орієнтувати грані",
  "Select the one face the others should match.": "Виберіть одну грань, з якою мають збігатися інші.",
  "Oriented {n} face(s) like the selected one.": "Орієнтовано граней за зразком вибраної: {n}.",
@@ -4728,7 +4730,5 @@
  "Plants": "Рослини",
  "Uncategorized": "Без категорії",
  "Downloading the library…": "Завантаження бібліотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт",
- "Always Face Camera": "Завжди обличчям до камери",
- "Always Face Camera (has groups inside)": "Завжди обличчям до камери (містить групи)"
+ "Its shape gives no reliable measure — no takeoff": "Форма не дає надійного виміру — немає обсягу робіт"
 }

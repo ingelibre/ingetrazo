@@ -2274,6 +2274,8 @@
  "Axes changed": "Оси изменены",
  "Red axis": "Красная ось",
  "Green axis": "Зеленая ось",
+ "Always Face Camera": "Всегда лицом к камере",
+ "Always Face Camera (has groups inside)": "Всегда лицом к камере (содержит группы)",
  "Select one group or component first": "Сначала выберите одну группу или компонент",
  "New Window": "Новое окно",
  "Could not start another IngeTrazo window.": "Не удалось запустить другое окно IngeTrazo.",
@@ -4720,7 +4722,5 @@
  "Plants": "Растения",
  "Uncategorized": "Без категории",
  "Downloading the library…": "Загрузка библиотеки…",
- "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ",
- "Always Face Camera": "Всегда лицом к камере",
- "Always Face Camera (has groups inside)": "Всегда лицом к камере (содержит группы)"
+ "Its shape gives no reliable measure — no takeoff": "Форма не даёт надёжного измерения — нет объёма работ"
 }

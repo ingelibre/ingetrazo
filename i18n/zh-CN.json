@@ -2274,6 +2274,8 @@
  "Select one group or component first": "首先选择一个组或组件",
  "New Window": "新窗口",
  "Could not start another IngeTrazo window.": "无法启动另一个 IngeTrazo 窗口。",
+ "Always Face Camera": "始终面向相机",
+ "Always Face Camera (has groups inside)": "始终面向相机（内含组）",
  "Orient Faces": "定向面",
  "Select the one face the others should match.": "选择其余面应匹配的面。",
  "Oriented {n} face(s) like the selected one.": "已将 {n} 个面定向到与所选面相同。",
@@ -4720,7 +4722,5 @@
  "Plants": "植物",
  "Uncategorized": "未分类",
  "Downloading the library…": "正在下载库…",
- "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量",
- "Always Face Camera": "始终面向相机",
- "Always Face Camera (has groups inside)": "始终面向相机（内含组）"
+ "Its shape gives no reliable measure — no takeoff": "其形状无法给出可靠的测量值 — 无工程量"
 }

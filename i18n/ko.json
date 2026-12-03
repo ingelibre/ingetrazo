@@ -2274,6 +2274,8 @@
  "Draftsman. Pull requests and dozens of issue reports from daily drafting work: much of how IngeTrazo draws today.": "제도사. 일상 제도 작업에서 나온 풀 리퀘스트와 수십 건의 이슈 보고: 오늘날 IngeTrazo가 그리는 방식의 상당 부분.",
  "Draftsman and 3D reviewer. Filmed reviews of the whole program and the drafting standards for dimensions.": "제도사이자 3D 리뷰어. 프로그램 전체를 촬영한 리뷰와 치수 제도 표준.",
  "Author of OpenSKP, the free reader behind the .skp import; his plugin work became the Extensions system.": ".skp 가져오기를 뒷받침하는 무료 리더 OpenSKP의 저자. 그의 플러그인 작업이 확장 기능 시스템이 되었습니다.",
+ "Always Face Camera": "항상 카메라를 향함",
+ "Always Face Camera (has groups inside)": "항상 카메라를 향함 (내부에 그룹 있음)",
  "Brazilian Portuguese translation of the interface.": "인터페이스의 브라질 포르투갈어 번역.",
  "The macOS package: IngeTrazo for Mac.": "macOS 패키지: Mac용 IngeTrazo.",
  "The First Person tool: walk the model like a game.": "1인칭 도구: 게임처럼 모델 속을 걸어 다닙니다.",
@@ -4720,7 +4722,5 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
- "Always Face Camera": "항상 카메라를 향함",
- "Always Face Camera (has groups inside)": "항상 카메라를 향함 (내부에 그룹 있음)"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
 }

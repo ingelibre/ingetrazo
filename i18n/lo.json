@@ -2275,6 +2275,8 @@
  "Draftsman. Pull requests and dozens of issue reports from daily drafting work: much of how IngeTrazo draws today.": "ຊ່າງຂຽນແບບ. ການສົ່ງ Pull Request ແລະ ລາຍງານບັນຫາຫຼາຍສິບລາຍການຈາກການເຮັດວຽກຕົວຈິງ: ເຊິ່ງກາຍມາເປັນຮູບແບບການແຕ້ມສ່ວນໃຫຍ່ຂອງ IngeTrazo ໃນປັດຈຸບັນ.",
  "Draftsman and 3D reviewer. Filmed reviews of the whole program and the drafting standards for dimensions.": "ຊ່າງຂຽນແບບ ແລະ ຜູ້ກວດສອບວຽກ 3 ມິຕິ. ຜູ້ເຮັດວິດີໂອຣີວິວໂປຣແກຣມທັງໝົດ ແລະ ມາດຕະຖານການຂຽນແບບເສັ້ນບອກຂະໜາດ.",
  "Author of OpenSKP, the free reader behind the .skp import; his plugin work became the Extensions system.": "ຜູ້ພັດທະນາ OpenSKP, ໂປຣແກຣມອ່ານຟຣີທີ່ຢູ່ເບື້ອງຫຼັງການນຳເຂົ້າໄຟລ໌ .skp; ຜົນງານປລັກອິນຂອງລາວໄດ້ພັດທະນາມາເປັນລະບົບສ່ວນຂະຫຍາຍ.",
+ "Always Face Camera": "ຫັນໜ້າຫາກ້ອງສະເໝີ",
+ "Always Face Camera (has groups inside)": "ຫັນໜ້າຫາກ້ອງສະເໝີ (ມີກຸ່ມຢູ່ພາຍໃນ)",
  "Brazilian Portuguese translation of the interface.": "ການແປສ່ວນຕິດຕໍ່ຜູ້ໃຊ້ເປັນພາສາປອກຕຸຍການ (ບຣາຊິນ).",
  "The macOS package: IngeTrazo for Mac.": "ຊຸດຕິດຕັ້ງສຳລັບ macOS: IngeTrazo ສຳລັບ Mac.",
  "The First Person tool: walk the model like a game.": "ເຄື່ອງມືມຸມມອງບຸກຄົນທີໜຶ່ງ: ຍ່າງສຳຫຼວດໂມເດວຄືກັບໃນເກມ.",
@@ -4723,7 +4725,5 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "Always Face Camera": "ຫັນໜ້າຫາກ້ອງສະເໝີ",
- "Always Face Camera (has groups inside)": "ຫັນໜ້າຫາກ້ອງສະເໝີ (ມີກຸ່ມຢູ່ພາຍໃນ)"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
 }

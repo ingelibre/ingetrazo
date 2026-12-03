@@ -2273,6 +2273,8 @@
  "Click to set the green direction": "Haz clic para fijar la dirección verde",
  "The green direction cannot run along red — click off the red axis": "La dirección verde no puede ir sobre la roja: haz clic fuera del eje rojo",
  "Axes changed": "Ejes cambiados",
+ "Always Face Camera": "Siempre de cara a la cámara",
+ "Always Face Camera (has groups inside)": "Siempre de cara a la cámara (tiene grupos dentro)",
  "Red axis": "Eje rojo",
  "Green axis": "Eje verde",
  "Select one group or component first": "Selecciona antes un grupo o componente",
@@ -4719,7 +4721,5 @@
  "Plants": "Plantas",
  "Uncategorized": "Sin categoría",
  "Downloading the library…": "Descargando la biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado",
- "Always Face Camera": "Siempre de cara a la cámara",
- "Always Face Camera (has groups inside)": "Siempre de cara a la cámara (tiene grupos dentro)"
+ "Its shape gives no reliable measure — no takeoff": "Su forma no da una medida fiable — sin metrado"
 }
