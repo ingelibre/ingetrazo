@@ -482,6 +482,39 @@ def work_base() -> Path:
     return Path(base) / "IngeTrazo" / "render"
 
 
+def keep_render(work: Path, folder: Path, name: str) -> Path:
+    """Copy the finished image of ``work`` — and its .blend, when there is
+    one — to the user's ``folder`` as ``name-001.png``, ``name-002.png``…
+    Returns the image's new path; nothing already there is ever replaced.
+
+    A copy, and not Blender writing there itself: Blender may be another
+    sandbox (Flatpak) that cannot see the folder. Raises ``OSError`` when
+    the folder is gone or does not take the files, and leaves no halves."""
+    import shutil
+    sources = [p for p in (work / "render.png", work / "render.blend")
+               if p.suffix == ".png" or p.is_file()]
+    numbered = re.compile(re.escape(name) + r"-(\d+)\.(?:png|blend)",
+                          re.IGNORECASE)
+    n = 1 + max((int(m.group(1)) for m in
+                 (numbered.fullmatch(p.name) for p in folder.iterdir())
+                 if m), default=0)
+    while True:
+        made = []
+        try:
+            for src in sources:
+                target = folder / f"{name}-{n:03d}{src.suffix}"
+                with open(src, "rb") as data, open(target, "xb") as out:
+                    made.append(target)
+                    shutil.copyfileobj(data, out)
+            return made[0]
+        except OSError as exc:
+            for path in made:
+                path.unlink(missing_ok=True)
+            if not isinstance(exc, FileExistsError):
+                raise
+            n += 1                     # another window took that number
+
+
 def command(found: BlenderFound, job: Path) -> list:
     """The full argv: Blender in the background, without the user's startup
     file or add-ons, running our script on the job.

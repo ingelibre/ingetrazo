@@ -2335,6 +2335,19 @@ def _folder_add(p, ink):
     _badge_plus(p, ink)
 
 
+def _folder_open(p, ink):
+    # An open folder: the back in ink, its front leaning out in the accent.
+    front = QPolygonF([QPointF(13, 20), QPointF(44, 20), QPointF(37, 38),
+                       QPointF(5, 38)])
+    p.setBrush(Qt.NoBrush)
+    p.drawPolyline(QPolygonF([QPointF(5, 38), QPointF(5, 10), QPointF(16, 10),
+                              QPointF(20, 14), QPointF(37, 14),
+                              QPointF(37, 20)]))
+    _accent_fill(p, front, 170)
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(front)
+
+
 # ---- Composer: Arrange (align / distribute / group / lock) -------------------
 # Two boxes and a reference line, in the same ink and accent as every other
 # tool. They replaced Unicode glyphs (⇤ ⤒ ⊞ 🔒…) that drew in the text
@@ -3201,6 +3214,7 @@ _DRAW = {
     "layers_lock": _layers_lock, "layers_show_all": _layers_show_all,
     "layers_to_active": _layers_to_active,
     "layers_previous": _layers_previous, "layer_add": _layer_add, "folder_add": _folder_add,
+    "folder_open": _folder_open,
     "scene_add": _scene_add, "scenes_list": _scenes_list,
     "scenes_thumbs": _scenes_thumbs,
     "sheet_layout": _sheet_layout, "sheet_items": _sheet_items,
