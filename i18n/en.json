@@ -3,6 +3,12 @@
  "Select edges or faces first.": "Select edges or faces first.",
  "Softened {n} edge(s)": "Softened {n} edge(s)",
  "Show hidden edges and faces, and the soft edges of curved surfaces (a cylinder's facets), dotted — the same as Camera ▸ Hidden Geometry.": "Show hidden edges and faces, and the soft edges of curved surfaces (a cylinder's facets), dotted — the same as Camera ▸ Hidden Geometry.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), selection only…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Save what is selected to a separate .igz file, to open it or import it into another model.",
+ "Save Selection as .igz…": "Save Selection as .igz…",
+ "Save Selection As": "Save Selection As",
+ "Selection saved as {name}": "Selection saved as {name}",
+ "Select something to save": "Select something to save",
  "Make Visible": "Make Visible",
  "Made {n} line(s) visible": "Made {n} line(s) visible",
  "No invisible lines in the selection — turn on Camera ▸ Hidden Geometry to see and select them.": "No invisible lines in the selection — turn on Camera ▸ Hidden Geometry to see and select them.",
@@ -84,11 +90,5 @@
  "Plants": "Plants",
  "Uncategorized": "Uncategorized",
  "Downloading the library…": "Downloading the library…",
- "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), selection only…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "Save what is selected to a separate .igz file, to open it or import it into another model.",
- "Save Selection as .igz…": "Save Selection as .igz…",
- "Save Selection As": "Save Selection As",
- "Selection saved as {name}": "Selection saved as {name}",
- "Select something to save": "Select something to save"
+ "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff"
 }

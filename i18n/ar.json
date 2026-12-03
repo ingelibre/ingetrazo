@@ -20,6 +20,12 @@
  "Drape": "إسقاط على التضاريس",
  "Cut a level platform the shape of a face into the ground, with a slope round it. Type the slope width first.": "يقطع في الأرض منصة أفقية بشكل وجه، مع منحدر حولها. اكتب عرض المنحدر أولًا.",
  "Cut the selected edges into the ground below them, as lines on the terrain.": "يقطع الحواف المحددة في الأرض التي تحتها، كخطوط عليها.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz)، التحديد فقط…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "احفظ المحدد في ملف .igz منفصل، لفتحه أو استيراده إلى نموذج آخر.",
+ "Save Selection as .igz…": "حفظ التحديد كملف .igz…",
+ "Save Selection As": "حفظ التحديد باسم",
+ "Selection saved as {name}": "حُفظ التحديد باسم {name}",
+ "Select something to save": "حدد شيئًا لحفظه",
  "Slope": "المنحدر",
  "Click the face with the platform's shape.": "انقر على الوجه الذي له شكل المنصة.",
  "Click the ground to stamp the platform into.": "انقر على الأرض التي تُطبع فيها المنصة.",
@@ -4756,11 +4762,5 @@
  "Plants": "نباتات",
  "Uncategorized": "بلا تصنيف",
  "Downloading the library…": "جارٍ تنزيل المكتبة…",
- "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz)، التحديد فقط…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "احفظ المحدد في ملف .igz منفصل، لفتحه أو استيراده إلى نموذج آخر.",
- "Save Selection as .igz…": "حفظ التحديد كملف .igz…",
- "Save Selection As": "حفظ التحديد باسم",
- "Selection saved as {name}": "حُفظ التحديد باسم {name}",
- "Select something to save": "حدد شيئًا لحفظه"
+ "Its shape gives no reliable measure — no takeoff": "شكله لا يعطي قياسًا موثوقًا — لا توجد كمية"
 }

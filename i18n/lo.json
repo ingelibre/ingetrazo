@@ -20,6 +20,12 @@
  "Drape": "ສາຍລົງເທິງພູມສັນຖານ",
  "Cut a level platform the shape of a face into the ground, with a slope round it. Type the slope width first.": "ຕັດລານລະດັບຮູບດຽວກັບໜ້າລົງໃນພື້ນດິນ, ມີຄ້ອຍອ້ອມ. ພິມຄວາມກວ້າງຂອງຄ້ອຍກ່ອນ.",
  "Cut the selected edges into the ground below them, as lines on the terrain.": "ຕັດຂອບທີ່ເລືອກລົງໃນພື້ນດິນທາງລຸ່ມ, ເປັນເສັ້ນເທິງພື້ນດິນ.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), ສະເພາະສິ່ງທີ່ເລືອກ…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນໄຟລ໌ .igz ແຍກ ເພື່ອເປີດ ຫຼື ນຳເຂົ້າໃນແບບຈຳລອງອື່ນ.",
+ "Save Selection as .igz…": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ .igz…",
+ "Save Selection As": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ",
+ "Selection saved as {name}": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ {name} ແລ້ວ",
+ "Select something to save": "ເລືອກບາງຢ່າງເພື່ອບັນທຶກ",
  "Slope": "ຄ້ອຍ",
  "Click the face with the platform's shape.": "ຄລິກໜ້າທີ່ມີຮູບຂອງລານ.",
  "Click the ground to stamp the platform into.": "ຄລິກພື້ນດິນທີ່ຈະປະທັບລານ.",
@@ -4723,11 +4729,5 @@
  "Plants": "ພືດ",
  "Uncategorized": "ບໍ່ມີໝວດ",
  "Downloading the library…": "ກຳລັງດາວໂຫຼດຄັງ…",
- "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), ສະເພາະສິ່ງທີ່ເລືອກ…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນໄຟລ໌ .igz ແຍກ ເພື່ອເປີດ ຫຼື ນຳເຂົ້າໃນແບບຈຳລອງອື່ນ.",
- "Save Selection as .igz…": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ .igz…",
- "Save Selection As": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ",
- "Selection saved as {name}": "ບັນທຶກສິ່ງທີ່ເລືອກເປັນ {name} ແລ້ວ",
- "Select something to save": "ເລືອກບາງຢ່າງເພື່ອບັນທຶກ"
+ "Its shape gives no reliable measure — no takeoff": "ຮູບຊົງບໍ່ໃຫ້ຄ່າວັດທີ່ເຊື່ອຖືໄດ້ — ບໍ່ມີປະລິມານ"
 }

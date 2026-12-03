@@ -20,6 +20,12 @@
  "Trace a path with the Path tool (T) first.": "Lehenik eta behin, trazatu bide bat Bide tresnarekin (T).",
  "Path {n} no longer exists.": "{n} trazadura jada ez dago.",
  "The path needs two points.": "Trazadurak bi puntu behar ditu.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), hautapena soilik…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Gorde hautatutakoa .igz fitxategi bereizi batean, ireki edo beste eredu batera inportatzeko.",
+ "Save Selection as .igz…": "Gorde hautapena .igz gisa…",
+ "Save Selection As": "Gorde hautapena honela",
+ "Selection saved as {name}": "Hautapena {name} gisa gorde da",
+ "Select something to save": "Hautatu zerbait gordetzeko",
  "Longitudinal profile — {name}": "Luzetarako profila — {name}",
  "path": "trazadura",
  "Scale H 1:{h} · V 1:{v} · vert. exag. ×{k}": "Eskala H 1:{h} · B 1:{v} · handitze bertikala ×{k}",
@@ -4719,11 +4725,5 @@
  "Plants": "Landareak",
  "Uncategorized": "Kategoriarik gabe",
  "Downloading the library…": "Liburutegia deskargatzen…",
- "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), hautapena soilik…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "Gorde hautatutakoa .igz fitxategi bereizi batean, ireki edo beste eredu batera inportatzeko.",
- "Save Selection as .igz…": "Gorde hautapena .igz gisa…",
- "Save Selection As": "Gorde hautapena honela",
- "Selection saved as {name}": "Hautapena {name} gisa gorde da",
- "Select something to save": "Hautatu zerbait gordetzeko"
+ "Its shape gives no reliable measure — no takeoff": "Bere formak ez du neurri fidagarririk ematen — neurketarik gabe"
 }

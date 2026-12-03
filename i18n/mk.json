@@ -20,6 +20,12 @@
  "Trace a path with the Path tool (T) first.": "Најпрво исцртајте траса со алатката Траса (T).",
  "Path {n} no longer exists.": "Трасата {n} повеќе не постои.",
  "The path needs two points.": "За траса се потребни две точки.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), само изборот…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "Го зачувува избраното во посебна датотека .igz, за да ја отворите или увезете во друг модел.",
+ "Save Selection as .igz…": "Зачувај го изборот како .igz…",
+ "Save Selection As": "Зачувај го изборот како",
+ "Selection saved as {name}": "Изборот е зачуван како {name}",
+ "Select something to save": "Изберете нешто за зачувување",
  "Longitudinal profile — {name}": "Надолжен профил — {name}",
  "path": "траса",
  "Scale H 1:{h} · V 1:{v} · vert. exag. ×{k}": "Размер х. 1:{h} · в. 1:{v} · верт. преув. ×{k}",
@@ -4719,11 +4725,5 @@
  "Plants": "Растенија",
  "Uncategorized": "Без категорија",
  "Downloading the library…": "Се презема библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), само изборот…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "Го зачувува избраното во посебна датотека .igz, за да ја отворите или увезете во друг модел.",
- "Save Selection as .igz…": "Зачувај го изборот како .igz…",
- "Save Selection As": "Зачувај го изборот како",
- "Selection saved as {name}": "Изборот е зачуван како {name}",
- "Select something to save": "Изберете нешто за зачувување"
+ "Its shape gives no reliable measure — no takeoff": "Неговата форма не дава сигурна мерка — без премер"
 }

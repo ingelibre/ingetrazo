@@ -20,6 +20,12 @@
  "Drape": "지형에 투영",
  "Cut a level platform the shape of a face into the ground, with a slope round it. Type the slope width first.": "면 모양의 수평 평탄지를 지면에 새기고 주위에 경사면을 둡니다. 먼저 경사면 폭을 입력하세요.",
  "Cut the selected edges into the ground below them, as lines on the terrain.": "선택한 모서리를 아래 지면에 새겨 지형 위의 선으로 만듭니다.",
+ "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), 선택 항목만…",
+ "Save what is selected to a separate .igz file, to open it or import it into another model.": "선택한 항목을 별도의 .igz 파일로 저장하여 열거나 다른 모델로 가져올 수 있게 합니다.",
+ "Save Selection as .igz…": "선택 항목을 .igz로 저장…",
+ "Save Selection As": "선택 항목을 다른 이름으로 저장",
+ "Selection saved as {name}": "선택 항목을 {name}(으)로 저장했습니다",
+ "Select something to save": "저장할 항목을 선택하세요",
  "Slope": "경사면",
  "Click the face with the platform's shape.": "평탄지 모양의 면을 클릭하세요.",
  "Click the ground to stamp the platform into.": "평탄지를 새길 지면을 클릭하세요.",
@@ -4720,11 +4726,5 @@
  "Plants": "식물",
  "Uncategorized": "분류 없음",
  "Downloading the library…": "라이브러리 다운로드 중…",
- "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음",
- "IngeTrazo (.igz), selection only…": "IngeTrazo (.igz), 선택 항목만…",
- "Save what is selected to a separate .igz file, to open it or import it into another model.": "선택한 항목을 별도의 .igz 파일로 저장하여 열거나 다른 모델로 가져올 수 있게 합니다.",
- "Save Selection as .igz…": "선택 항목을 .igz로 저장…",
- "Save Selection As": "선택 항목을 다른 이름으로 저장",
- "Selection saved as {name}": "선택 항목을 {name}(으)로 저장했습니다",
- "Select something to save": "저장할 항목을 선택하세요"
+ "Its shape gives no reliable measure — no takeoff": "형상에서 신뢰할 수 있는 치수를 얻을 수 없음 — 물량 없음"
 }
