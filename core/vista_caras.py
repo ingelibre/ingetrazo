@@ -83,7 +83,10 @@ def shade_factor(normal) -> float:
     if ln < 1e-12:
         return 0.84375
     d = abs(float(n @ MATTE_LIGHT)) / ln
-    return round((0.62 + 0.38 * d) * 32.0) / 32.0
+    x = (0.62 + 0.38 * d) * 32.0
+    if not math.isfinite(x):         # a NaN or infinite normal (#1635)
+        return 0.84375
+    return round(x) / 32.0
 
 
 def shaded(rgb, factor: float) -> tuple:
