@@ -33,6 +33,7 @@ later refinement). Both joins are guarded, so PyPI 0.2.0 still imports (uncolour
 """
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from contextvars import ContextVar
 from pathlib import Path
@@ -1139,6 +1140,115 @@ def _kept(ins, scene_hidden=frozenset()) -> bool:
                 or (scene_hidden and getattr(ins, "id", None) in scene_hidden))
 
 
+_DA = "dynamic_attributes"
+
+
+def _json_safe(value):
+    """``value`` as something the .igz (JSON) keeps: tuples become lists,
+    non-finite floats and unknown objects become strings."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    return str(value)
+
+
+def _dynamic_attrs(entity) -> dict:
+    """The ``dynamic_attributes`` dictionary of an instance, definition or
+    model, JSON-safe ({} when it has none)."""
+    dicts = getattr(entity, "attribute_dictionaries", None) or {}
+    da = dicts.get(_DA) if isinstance(dicts, dict) else None
+    return _json_safe(da) if da else {}
+
+
+def _dynamic_components(model, by_id, roots):
+    """What the file keeps of SketchUp's Dynamic Components, for the
+    prototypes and placements that carry them.
+
+    Returns ``(definitions, instances, model_da)``: ``definitions`` maps a
+    definition id to the part's own record (its dictionary holds the
+    attributes, formulas and options, in inches), ``instances`` maps an
+    instance's entity id to its current values, and ``model_da`` is the
+    model's own dictionary (a component saved as a file keeps its top-level
+    attributes there). Empty when the file has none, which is almost
+    always."""
+    definitions: dict = {}
+    for did, d in by_id.items():
+        da = _dynamic_attrs(d)
+        if da and did is not None:
+            definitions[did] = {
+                "definition": getattr(d, "name", "") or "",
+                "definition_guid": getattr(d, "guid", "") or "",
+                "is_group": bool(getattr(d, "is_group", False)),
+                "definition_attributes": da}
+    instances: dict = {}
+    for owner in list(by_id.values()) + list(roots):
+        for ins in getattr(owner, "instances", None) or ():
+            eid = getattr(ins, "id", None)
+            if eid is None or eid in instances:
+                continue
+            da = _dynamic_attrs(ins)
+            child = by_id.get(getattr(ins, "ref_idx", None))
+            if da or getattr(child, "id", None) in definitions:
+                instances[eid] = {
+                    "instance_guid": getattr(ins, "guid", "") or "",
+                    "instance_attributes": da}
+    return definitions, instances, _dynamic_attrs(model)
+
+
+def _dynamic_prototypes(roots, by_id, definitions, instances, proto_ids,
+                        uses) -> None:
+    """Make every dynamic part a prototype, with all it holds and all that
+    holds it.
+
+    A part's attributes, formulas and options belong to its placement, and
+    the formulas refer to the parts around it (parent, siblings, children):
+    flattened into one mesh, a component would lose all of that. So a
+    dynamic definition, every definition below it and every one above it
+    (up to the top of the file) stays a nested placement."""
+    if not definitions and not instances:
+        return
+    marked = {getattr(by_id.get(getattr(ins_, "ref_idx", None)), "id", None)
+              for owner in list(by_id.values()) + list(roots)
+              for ins_ in getattr(owner, "instances", None) or ()
+              if getattr(ins_, "id", None) in instances}
+    marked |= set(definitions)
+    memo: dict = {}
+
+    def walk(d, inside, stack) -> bool:
+        key = (id(d), inside)
+        if key in memo:
+            return memo[key]
+        if id(d) in stack:
+            return False
+        stack = stack | {id(d)}
+        here = inside or getattr(d, "id", None) in marked
+        hit = getattr(d, "id", None) in marked
+        for ins in getattr(d, "instances", None) or ():
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is None:
+                continue
+            if getattr(ins, "id", None) in instances:
+                hit = here = True
+            if walk(c, here, stack):
+                hit = True
+        memo[key] = hit or inside
+        if memo[key] and not (getattr(d, "is_image", False)
+                              or getattr(d, "always_faces_camera", False)):
+            proto_ids.add(d.id)
+        return memo[key]
+
+    for r in roots:
+        for ins in getattr(r, "instances", None) or ():
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is not None:
+                walk(c, getattr(ins, "id", None) in instances, frozenset())
+
+
 def _put_ident(entry, ids, hidden) -> None:
     """Note :func:`_ident`'s ``(ids, hidden)`` on a payload group or child."""
     if ids:
@@ -1448,7 +1558,8 @@ def _merge_equal_protos(protos):
             for i in bucket:
                 e = protos[i]
                 sig = repr((e["faces"], e["soft_edges"], e["children"],
-                            e.get("loose_edges"), e.get("component", True)))
+                            e.get("loose_edges"), e.get("component", True),
+                            e.get("dynamic")))
                 first = seen.setdefault(sig, i)
                 if first != i:
                     remap[i] = first
@@ -1783,6 +1894,11 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 continue
             proto_ids.add(child.id)
             _promote_nested(child)
+    # Dynamic Components keep their attributes, formulas and options on each
+    # part, and the formulas read the parts around it: a part with them, all
+    # it holds and all that holds it stay nested placements.
+    dyn_defs, dyn_instances, dyn_model = _dynamic_components(model, by_id, roots)
+    _dynamic_prototypes(roots, by_id, dyn_defs, dyn_instances, proto_ids, uses)
     # Which definitions the file places as GROUPS, not components (see
     # openskp_compat): they import as groups.
     from formats import openskp_compat
@@ -2041,6 +2157,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                        # face-me pieces inside, in local coordinates: they
                        # leave as billboards once the placements are known
                        "_images": local_images}
+        if did in dyn_defs:
+            protos[idx]["dynamic"] = dyn_defs[did]
         return idx
 
     for (did, inh), uses in list(proto_uses.items()):
@@ -2129,6 +2247,12 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     by_id.clear()
 
     payload = {"backend": "openskp", "groups": groups, "protos": protos}
+    if dyn_instances or dyn_defs or dyn_model:
+        # What SketchUp's Dynamic Components keep, by the placement's entity
+        # id (its first ``skp_ids``); the definitions' own are on the protos.
+        payload["dynamic"] = {
+            "instances": dyn_instances, "model": dyn_model,
+            "name": Path(skp_path).stem if skp_path else ""}
     if not groups and not any(e["faces"] or e["children"]
                               or e.get("loose_edges") for e in protos):
         # Nothing to draw. Either the parser missed the geometry (→ None,
