@@ -4998,5 +4998,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Zapisuje model jako plik .skp w formacie 2017, który otwiera wersja 2017 i każda późniejsza, z jego grupami, komponentami, materiałami, teksturami i tagami.",
  "The model has no visible faces to export as .skp.": "Model nie ma widocznych ścian do wyeksportowania jako .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Arkusze: rozmiar kształtu wpisywany podczas rysowania i obrazy skalowane proporcjonalnie."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Arkusze: rozmiar kształtu wpisywany podczas rysowania i obrazy skalowane proporcjonalnie.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Bez nieba za modelem: PNG z przezroczystością. Na podłożu zostają tylko cienie, które na nie padają.",
+ "Sky and ground in the style's colours": "Niebo i podłoże w kolorach stylu",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Niebo, horyzont i podłoże ze Stylów zamiast prawdziwego błękitnego nieba: render zachowuje kolory widoku i neutralne światło.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Jak bardzo materiał jest przezroczysty: 100 % to nieprzezroczysty. Zmienia się na wszystkich ścianach, które go noszą.",
+ "Active material changed — click faces to paint it": "Zmieniono aktywny materiał — kliknij ściany, aby go nałożyć"
 }

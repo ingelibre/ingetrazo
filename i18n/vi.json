@@ -5017,5 +5017,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Lưu mô hình thành tệp .skp ở định dạng 2017, mở được trong phiên bản 2017 và mọi phiên bản sau, cùng các nhóm, thành phần, vật liệu, kết cấu bề mặt và thẻ.",
  "The model has no visible faces to export as .skp.": "Mô hình không có mặt nào hiển thị để xuất ra .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Bản vẽ: nhập kích thước hình khi đang vẽ, và hình ảnh thay đổi kích thước theo tỷ lệ."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Bản vẽ: nhập kích thước hình khi đang vẽ, và hình ảnh thay đổi kích thước theo tỷ lệ.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Không có bầu trời phía sau mô hình: PNG có độ trong suốt. Mặt đất chỉ giữ lại bóng đổ lên nó.",
+ "Sky and ground in the style's colours": "Bầu trời và mặt đất theo màu của kiểu",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Bầu trời, đường chân trời và mặt đất của Kiểu thay cho bầu trời xanh thật: bản render giữ màu của khung nhìn và ánh sáng trung tính.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Mức độ nhìn xuyên qua vật liệu: 100 % là đục. Thay đổi trên mọi mặt dùng nó.",
+ "Active material changed — click faces to paint it": "Đã thay đổi vật liệu hiện hành — nhấp vào các mặt để sơn"
 }

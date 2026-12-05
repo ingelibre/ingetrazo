@@ -4989,5 +4989,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Gorde eredua .skp fitxategi gisa 2017 formatuan, 2017 bertsioak eta ondorengo guztiek irekitzen dutena, bere talde, osagai, material, testura eta etiketekin.",
  "The model has no visible faces to export as .skp.": "Ereduak ez du .skp gisa esportatzeko aurpegi ikusgairik.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Orriak: irudi baten neurria marraztean idatzita, eta proportzioan eskalatzen diren irudiak."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Orriak: irudi baten neurria marraztean idatzita, eta proportzioan eskalatzen diren irudiak.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Zerurik ez ereduaren atzean: gardentasuna duen PNG bat. Lurrak bertan erortzen diren itzalak soilik gordetzen ditu.",
+ "Sky and ground in the style's colours": "Zerua eta lurra estiloaren koloreekin",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Estiloetako zerua, horizontea eta lurra benetako zeru urdin baten ordez: errenderrak bistaren koloreak eta argi neutro bat gordetzen ditu.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Materialaren zehar zenbat ikusten den: % 100 opakoa da. Daraman aurpegi guztietan aldatzen da.",
+ "Active material changed — click faces to paint it": "Material aktiboa aldatu da — egin klik aurpegietan margotzeko"
 }

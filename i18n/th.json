@@ -4993,5 +4993,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "บันทึกโมเดลเป็นไฟล์ .skp ในรูปแบบ 2017 ซึ่งเปิดได้ในเวอร์ชัน 2017 และทุกเวอร์ชันหลังจากนั้น พร้อมกลุ่ม คอมโพเนนต์ วัสดุ เท็กซ์เจอร์ และแท็ก",
  "The model has no visible faces to export as .skp.": "โมเดลไม่มีหน้าที่มองเห็นได้สำหรับส่งออกเป็น .skp",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "แผ่นงาน: พิมพ์ขนาดของรูปทรงขณะวาด และรูปภาพที่ปรับขนาดตามสัดส่วน"
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "แผ่นงาน: พิมพ์ขนาดของรูปทรงขณะวาด และรูปภาพที่ปรับขนาดตามสัดส่วน",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "ไม่มีท้องฟ้าด้านหลังโมเดล: PNG ที่โปร่งใส พื้นจะเก็บไว้เฉพาะเงาที่ตกลงบนพื้น",
+ "Sky and ground in the style's colours": "ท้องฟ้าและพื้นตามสีของสไตล์",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "ท้องฟ้า ขอบฟ้า และพื้นจากสไตล์ แทนท้องฟ้าสีฟ้าจริง: การเรนเดอร์คงสีของมุมมองและแสงที่เป็นกลาง",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "ความโปร่งแสงของวัสดุ: 100 % คือทึบ เปลี่ยนบนทุกหน้าที่ใช้วัสดุนี้",
+ "Active material changed — click faces to paint it": "เปลี่ยนวัสดุที่ใช้งานแล้ว — คลิกหน้าเพื่อทาสี"
 }

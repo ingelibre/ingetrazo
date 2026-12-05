@@ -4993,5 +4993,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Записва модела като файл .skp във формат 2017, който се отваря от версия 2017 и всички следващи, с групите, компонентите, материалите, текстурите и етикетите му.",
  "The model has no visible faces to export as .skp.": "Моделът няма видими лица за експорт като .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Без небе зад модела: PNG с прозрачност. Земята запазва само сенките, които падат върху нея.",
+ "Sky and ground in the style's colours": "Небе и земя в цветовете на стила",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Небето, хоризонтът и земята от Стилове вместо истинско синьо небе: рендерът запазва цветовете на изгледа и неутрална светлина.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Колко прозрачен е материалът: 100 % е непрозрачен. Променя се на всички стени, които го носят.",
+ "Active material changed — click faces to paint it": "Активният материал е променен — щракнете върху стени, за да го нанесете"
 }

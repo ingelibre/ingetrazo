@@ -24,6 +24,10 @@ follow [SemVer](https://semver.org).
 - **Render con Blender:** pases para retocar la imagen (ID de material, ID de objeto, Cryptomatte, profundidad, luz…) guardados junto a la imagen (#1817); el panorama 360° de Estilos como cielo y luz (#1814); las sombras del sol siguen las sombras suaves de la vista (#1804); carpeta de salida a elección y «Render» siempre a la vista (#1816) — gracias a @canalsecuario-blip.
 - **«Material para el render…»:** acabado con deslizadores, barniz, especular, mapas de relieve, rugosidad, metálico y opacidad, vista previa en cubo, tela, suelo o habitación (#1807), y una **galería de acabados listos** (#1818) — gracias a @canalsecuario-blip.
 - **Cambiar la imagen de un material con textura** sin renombrarlo (#1775), y **el cuentagotas abre el panel** de materiales encuadrando el material tomado (#1806) — gracias a @canalsecuario-blip.
+- **Render con Blender, el corte de la vista:** el plano de sección y la caja de sección activos cortan también el render, y cada corte sale relleno como en la vista (su color, o el fondo claro de un rayado) (#289).
+- **Render con Blender, fondo transparente:** en Imagen, «Fondo transparente» da un PNG con solo el modelo y las sombras que caen al suelo, para ponerlo sobre una foto o una lámina; con Cycles y con EEVEE (#100). Exportar imagen ya lo tenía para la vista.
+- **Render con Blender, cielo del estilo:** con el ambiente «Día», «Cielo y suelo con los colores del estilo» usa el cielo, el horizonte y el suelo de Estilos en lugar del cielo azul físico, con una luz neutra (#1698).
+- **Opacidad de un material** en Materiales ▸ Editar textura: un deslizador que vuelve translúcido un color o una textura del modelo en todas las caras que lo llevan, de una vez y con un solo deshacer; la vista, las exportaciones y el render lo ven (#1326).
 - **Texturas:** girar la imagen 90° desde el clic derecho en las caras seleccionadas (#1826); en Posicionar textura, chinchetas que dicen qué hacen y ángulo tecleado (#1827) — gracias a @canalsecuario-blip.
 
 #### Estilos y vista
@@ -62,6 +66,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Render con Blender, ambiente «Día» azulado** (#1698): el cielo físico iluminaba el modelo casi tanto como el sol, y con EEVEE el suelo de 4 km perdía la sombra del sol cerca de la cámara y quedaba en una sombra falsa, iluminado solo por el cielo azul. Ahora el sol pesa unas cuatro veces más que el cielo (el azul queda en la sombra, como en un día claro) y el suelo se hace de cuadros que EEVEE sombrea bien. El panorama 360° conserva su equilibrio.
 - **Vista 3D:** cuando el sistema rehace el contexto OpenGL de la vista (lo hace por su cuenta, por ejemplo al mostrarse la ventana con un modelo ya cargado), el modelo suelto ya no desaparece hasta la siguiente edición: se vuelve a enviar a la tarjeta gráfica.
 - **Selector de rayados de las capas:** en una pantalla baja con un idioma de letra más alta (árabe, lao, tailandés…), el selector ya no se sale de la pantalla: el catálogo y los ajustes se desplazan y «Hecho» y «Cancelar» quedan a la vista. Donde cabe, no cambia nada.
 - **Pruebas:** cada prueba abre la ventana principal con la disposición de fábrica; la que dejaba guardada la prueba anterior hacía que, en la plataforma sin pantalla, la vista 3D de la siguiente no se dibujara (fallaban en lote las de arrastre mixto, vértices sueltos y paneles diferidos).

@@ -4993,5 +4993,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Simpan model sebagai berkas .skp dalam format 2017, yang dapat dibuka versi 2017 dan semua versi sesudahnya, lengkap dengan grup, komponen, material, tekstur, dan tagnya.",
  "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Tanpa langit di belakang model: PNG dengan transparansi. Tanah hanya menyimpan bayangan yang jatuh di atasnya.",
+ "Sky and ground in the style's colours": "Langit dan tanah dengan warna gaya",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Langit, cakrawala, dan tanah dari Gaya alih-alih langit biru sungguhan: render mempertahankan warna tampilan dan cahaya netral.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Seberapa tembus pandang material ini: 100 % berarti buram. Berubah di semua muka yang memakainya.",
+ "Active material changed — click faces to paint it": "Material aktif diubah — klik muka untuk mengecatnya"
 }

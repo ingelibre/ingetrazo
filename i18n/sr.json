@@ -4989,5 +4989,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Чува модел као .skp датотеку у формату 2017, коју отвара верзија 2017 и свака каснија, са његовим групама, компонентама, материјалима, текстурама и ознакама.",
  "The model has no visible faces to export as .skp.": "Модел нема видљивих страна за извоз као .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: величина облика се уноси током цртања, и слике које се пропорционално мењају."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: величина облика се уноси током цртања, и слике које се пропорционално мењају.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Без неба иза модела: PNG са провидношћу. Тло задржава само сенке које падају на њега.",
+ "Sky and ground in the style's colours": "Небо и тло у бојама стила",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Небо, хоризонт и тло из Стилова уместо правог плавог неба: рендер задржава боје приказа и неутрално светло.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Колико је материјал провидан: 100 % је непровидан. Мења се на свим странама које га носе.",
+ "Active material changed — click faces to paint it": "Активни материјал је промењен — кликните на стране да га нанесете"
 }

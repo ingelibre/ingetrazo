@@ -4990,5 +4990,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "모델을 2017 형식의 .skp 파일로 저장합니다. 2017 버전과 이후 모든 버전에서 열리며 그룹, 컴포넌트, 재질, 텍스처, 태그가 유지됩니다.",
  "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "시트: 도형을 그리면서 크기를 입력하고, 그림은 비율에 맞게 크기가 바뀝니다."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "시트: 도형을 그리면서 크기를 입력하고, 그림은 비율에 맞게 크기가 바뀝니다.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "모델 뒤에 하늘 없음: 투명도가 있는 PNG. 지면에는 그 위에 드리운 그림자만 남습니다.",
+ "Sky and ground in the style's colours": "스타일 색상의 하늘과 지면",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "실제 파란 하늘 대신 스타일의 하늘, 지평선, 지면: 렌더가 뷰의 색상과 중립적인 빛을 유지합니다.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "재질이 비치는 정도: 100 %는 불투명입니다. 이 재질을 쓰는 모든 면에서 바뀝니다.",
+ "Active material changed — click faces to paint it": "활성 재질이 변경됨 — 면을 클릭해 칠하세요"
 }

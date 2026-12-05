@@ -4990,5 +4990,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "モデルを 2017 形式の .skp ファイルとして保存します。2017 以降のすべてのバージョンで開け、グループ、コンポーネント、マテリアル、テクスチャ、タグも保たれます。",
  "The model has no visible faces to export as .skp.": ".skp として書き出せる表示中の面がモデルにありません。",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "シート：図形を描きながらサイズを入力、画像は縦横比を保って拡大縮小。"
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "シート：図形を描きながらサイズを入力、画像は縦横比を保って拡大縮小。",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "モデルの背後に空はありません：透過付きの PNG。地面には落ちた影だけが残ります。",
+ "Sky and ground in the style's colours": "空と地面をスタイルの色で",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "本物の青空の代わりにスタイルの空・地平線・地面を使います。レンダーはビューの色とニュートラルな光を保ちます。",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "マテリアルの透け具合：100 % は不透明です。このマテリアルを使うすべての面で変わります。",
+ "Active material changed — click faces to paint it": "アクティブなマテリアルを変更しました — 面をクリックして塗ってください"
 }

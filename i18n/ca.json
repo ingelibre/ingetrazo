@@ -4992,5 +4992,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Desa el model com a fitxer .skp en el format 2017, que obren la versió 2017 i totes les posteriors, amb els seus grups, components, materials, textures i etiquetes.",
  "The model has no visible faces to export as .skp.": "El model no té cares visibles per exportar com a .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Sense cel darrere el model: un PNG amb transparència. El terra només conserva les ombres que hi cauen.",
+ "Sky and ground in the style's colours": "Cel i terra amb els colors de l'estil",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "El cel, l'horitzó i el terra d'Estils en lloc d'un cel blau real: el render conserva els colors de la vista i una llum neutra.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Quant es veu a través del material: 100 % és opac. Canvia a totes les cares que el porten.",
+ "Active material changed — click faces to paint it": "Material actiu canviat: feu clic a les cares per pintar-lo"
 }

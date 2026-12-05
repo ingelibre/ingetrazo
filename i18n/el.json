@@ -4989,5 +4989,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Αποθηκεύει το μοντέλο ως αρχείο .skp σε μορφή 2017, που ανοίγει η έκδοση 2017 και κάθε νεότερη, με τις ομάδες, τα στοιχεία, τα υλικά, τις υφές και τις ετικέτες του.",
  "The model has no visible faces to export as .skp.": "Το μοντέλο δεν έχει ορατές όψεις για εξαγωγή ως .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Χωρίς ουρανό πίσω από το μοντέλο: ένα PNG με διαφάνεια. Το έδαφος κρατά μόνο τις σκιές που πέφτουν πάνω του.",
+ "Sky and ground in the style's colours": "Ουρανός και έδαφος στα χρώματα του στυλ",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Ο ουρανός, ο ορίζοντας και το έδαφος των Στυλ αντί για έναν πραγματικό γαλάζιο ουρανό: η απόδοση κρατά τα χρώματα της προβολής και ένα ουδέτερο φως.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Πόσο διαφανές είναι το υλικό: 100 % είναι αδιαφανές. Αλλάζει σε όλες τις όψεις που το φέρουν.",
+ "Active material changed — click faces to paint it": "Το ενεργό υλικό άλλαξε — κάντε κλικ σε όψεις για να το βάψετε"
 }

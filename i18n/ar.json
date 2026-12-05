@@ -5026,5 +5026,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "احفظ النموذج كملف ‎.skp‎ بتنسيق 2017، الذي يفتحه إصدار 2017 وكل الإصدارات اللاحقة، مع مجموعاته ومكوّناته وموادّه وخاماته ووسومه.",
  "The model has no visible faces to export as .skp.": "لا يحتوي النموذج على أوجه مرئية لتصديرها بصيغة ‎.skp‎.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "اللوحات: كتابة مقاس الشكل أثناء رسمه، وصور يتغير حجمها بالتناسب."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "اللوحات: كتابة مقاس الشكل أثناء رسمه، وصور يتغير حجمها بالتناسب.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "لا سماء خلف النموذج: صورة PNG بشفافية. تحتفظ الأرض فقط بالظلال التي تسقط عليها.",
+ "Sky and ground in the style's colours": "السماء والأرض بألوان النمط",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "سماء الأنماط وأفقها وأرضها بدلاً من سماء زرقاء حقيقية: يحتفظ التصيير بألوان العرض وبضوء محايد.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "مدى شفافية المادة: 100 % معتمة. تتغير على كل الأوجه التي تحملها.",
+ "Active material changed — click faces to paint it": "تغيّرت المادة النشطة — انقر على الأوجه لطلائها"
 }

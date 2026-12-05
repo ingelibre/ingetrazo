@@ -4989,5 +4989,10 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salvează modelul ca fișier .skp în formatul 2017, pe care îl deschid versiunea 2017 și toate cele ulterioare, cu grupurile, componentele, materialele, texturile și etichetele sale.",
  "The model has no visible faces to export as .skp.": "Modelul nu are fețe vizibile de exportat ca .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Fără cer în spatele modelului: un PNG cu transparență. Solul păstrează doar umbrele care cad pe el.",
+ "Sky and ground in the style's colours": "Cer și sol în culorile stilului",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Cerul, orizontul și solul din Stiluri în locul unui cer albastru real: randarea păstrează culorile vederii și o lumină neutră.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Cât de transparent este materialul: 100 % este opac. Se schimbă pe toate fețele care îl poartă.",
+ "Active material changed — click faces to paint it": "Material activ modificat — faceți clic pe fețe pentru a-l picta"
 }
