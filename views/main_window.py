@@ -671,7 +671,7 @@ TERRAIN_TOOLS = ("terrain_grid", "terrain_contours", "terrain_points",
                  "terrain_drape", "terrain_detail", "terrain_flip")
 #: The window's own toolbars that start hidden — a new window, and Restore
 #: default toolbars, leave them off; turned on, the saved layout keeps them.
-TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain",)
+TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live")
 
 
 class MainWindow(QMainWindow):
@@ -1679,7 +1679,8 @@ class MainWindow(QMainWindow):
             for key in keys:
                 self._add_tool_button(tb, key)
         # Off until the user turns it on (right-click over a toolbar, or
-        # F3 ▸ Toolbars): most models never touch a terrain.
+        # F3 ▸ Toolbars): most models never touch a terrain, nor a live
+        # boolean (whose tools are in Tools ▸ Solid Tools as well).
         for oname in TOOLBARS_HIDDEN_BY_DEFAULT:
             self.toolbars[oname].hide()
 

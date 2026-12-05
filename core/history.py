@@ -347,6 +347,7 @@ class History:
         # still finds it.
         self._follow_openings(cmd, openings_before)
         self._follow_platforms(cmd)
+        self._follow_live_pieces(cmd)
         self._keep_paint_cv(cmd, before)
         self.undo_stack.append(cmd)
         cap = int(getattr(self, "max_steps", 0) or 0)
@@ -398,6 +399,23 @@ class History:
             self.on_notice(tr(
                 "{name} is a component with other copies: Make Unique to "
                 "cut an opening in it", name=follow.refused[0]))
+
+    def _follow_live_pieces(self, cmd) -> None:
+        """Live pieces (core/live_cut.py) whose object this command took
+        away show again, in this same undo step: undo hides them and they
+        act on their object again."""
+        from core import live_cut
+        try:
+            pieces = live_cut.stray_pieces(self.scene)
+            if not pieces:
+                return
+            release = live_cut.ReleasePiecesCommand(pieces)
+            release.do(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + [
+            release]
 
     def _sync_live_cuts(self) -> None:
         """After every command, undo and redo: the holes of live cuts

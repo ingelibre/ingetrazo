@@ -212,6 +212,52 @@ def test_a_cutter_that_is_deleted_closes_its_hole_and_undo_reopens_it(model):
     assert _volume(wall) == pytest.approx(WALL - HOLE)
 
 
+def test_erasing_the_object_shows_its_piece_again_and_undo_hides_it(model):
+    # #1773 review: the piece of a live boolean whose object was erased
+    # stayed hidden for good, marked as acting on nothing.
+    from core.history import DeleteGroupCommand
+    scene, history, wall, door = model
+    _cut(scene, history, door, wall)
+    assert door.hidden
+    assert history.execute(DeleteGroupCommand(wall))
+    assert not door.hidden
+    assert live_cut.cutter_info(door) is None
+    # One undo step: the object comes back with its hidden piece and hole.
+    history.undo()
+    assert wall in scene.groups and door.hidden
+    assert live_cut.target_of(scene, door) is wall
+    assert _volume(wall) == pytest.approx(WALL - HOLE)
+    history.redo()
+    assert wall not in scene.groups
+    assert not door.hidden and live_cut.cutter_info(door) is None
+    history.undo()
+    assert door.hidden and _volume(wall) == pytest.approx(WALL - HOLE)
+
+
+def test_exploding_the_object_shows_its_piece_again(model):
+    from core.history import ExplodeGroupCommand
+    scene, history, wall, door = model
+    _cut(scene, history, door, wall)
+    assert history.execute(ExplodeGroupCommand(wall))
+    assert not door.hidden and live_cut.cutter_info(door) is None
+    history.undo()
+    assert door.hidden and live_cut.target_of(scene, door) is wall
+
+
+def test_erasing_the_group_that_holds_the_object_shows_the_piece(model):
+    from core.history import DeleteGroupCommand
+    scene, history, wall, door = model
+    _cut(scene, history, door, wall)
+    scene.groups.remove(wall)
+    holder = Group(Mesh(), name="holder")
+    holder.children.append(wall)
+    scene.groups.append(holder)
+    assert history.execute(DeleteGroupCommand(holder))
+    assert not door.hidden and live_cut.cutter_info(door) is None
+    history.undo()
+    assert door.hidden and live_cut.target_of(scene, door) is wall
+
+
 def test_a_broken_cutter_leaves_the_last_good_hole_and_says_so(model):
     scene, history, wall, door = model
     _cut(scene, history, door, wall)

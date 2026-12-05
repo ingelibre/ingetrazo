@@ -241,17 +241,42 @@ def sync(scene) -> bool:
             continue
         if id(g) not in is_open and _sync_target(g, data, by_uid):
             changed = True
-    for c in loose:                         # a copy of a cutter: an object
-        target = by_uid.get(cutter_info(c).get("target"))
-        data = cut_of(target) if target is not None else None
-        if data is not None and c.uid not in data["cutters"]:
-            del c.ext[CUTTER]
-            c.hidden = False
-            changed = True
+    # A copy of a cutter is an object; so is a piece whose object is gone
+    # (erased, exploded): it shows again. After a command this was already
+    # done, in its undo step (History: ReleasePiecesCommand); here it only
+    # catches what no command did (a file edited elsewhere).
+    for c in _stray(loose, by_uid):
+        del c.ext[CUTTER]
+        c.hidden = False
+        changed = True
     if changed:
         _dirty_group_chunks(scene)
         scene.version += 1
     return changed
+
+
+def _stray(loose, by_uid) -> list:
+    """The pieces in ``loose`` that act on nothing: their object is not in
+    the model, or does not count them (a copy of a piece)."""
+    out = []
+    for c in loose:
+        target = by_uid.get(cutter_info(c).get("target"))
+        data = cut_of(target) if target is not None else None
+        if data is None or data.get("owner") != target.uid \
+                or c.uid not in data["cutters"]:
+            out.append(c)
+    return out
+
+
+def stray_pieces(scene) -> list:
+    """The live pieces in the model whose object is gone (or that are a
+    copy of a piece): they must show again as the objects they are."""
+    from core.purge import iter_groups
+    groups = list(iter_groups(scene.groups))
+    loose = [g for g in groups if cutter_info(g) is not None]
+    if not loose:
+        return []
+    return _stray(loose, {g.uid: g for g in groups})
 
 
 def _sync_target(target, data, by_uid) -> bool:
@@ -569,6 +594,25 @@ class ApplyCutCommand(_CutCommand):
         for owner, i, c in sorted(self._slots, key=lambda s: s[1]):
             owner.insert(min(i, len(owner)), c)
         super().undo(scene)
+
+
+class ReleasePiecesCommand(_CutCommand):
+    """Pieces whose object went away (erased, exploded, its group erased)
+    show again as the ordinary objects they were. History runs it right
+    after the command that took the object, in the same undo step, so
+    undo hides them and gives them back their object."""
+
+    def __init__(self, pieces) -> None:
+        super().__init__()
+        self.pieces = list(pieces)
+
+    def do(self, scene) -> None:
+        self._remember(scene, self.pieces)
+        for c in self.pieces:
+            if isinstance(c.ext, dict):
+                c.ext.pop(CUTTER, None)
+            c.hidden = False
+        self._done(scene)
 
 
 class RemoveCutCommand(_CutCommand):

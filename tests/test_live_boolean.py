@@ -625,6 +625,25 @@ def test_the_toolbar_holds_the_tools_and_the_buttons():
         _close(win)
 
 
+def test_the_toolbar_starts_hidden_and_the_tools_stay_in_the_menu():
+    # A new bar must not show up on everyone's screen (the known interface):
+    # it is off until turned on from the right-click over the toolbars,
+    # like Terrain; Tools ▸ Solid Tools reaches the same tools.
+    from views.main_window import TOOLBARS_HIDDEN_BY_DEFAULT
+    win, vp, wall, box = _window()
+    try:
+        assert "live" in TOOLBARS_HIDDEN_BY_DEFAULT
+        bar = win.toolbars["live"]
+        assert not bar.isVisibleTo(win)
+        assert bar.toggleViewAction() in win.createPopupMenu().actions()
+        menu = win._solids_menu.actions()
+        for key in ("solid_live_union", "solid_live_cut",
+                    "solid_live_intersect", "live_opening"):
+            assert win._tool_actions[key] in menu
+    finally:
+        _close(win)
+
+
 def test_the_buttons_follow_what_is_selected_or_open():
     win, vp, wall, box = _window()
     try:
