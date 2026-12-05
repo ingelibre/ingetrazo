@@ -4964,5 +4964,12 @@
  "file not found": "no s'ha trobat el fitxer",
  "no permission to read it": "sense permís per llegir-lo",
  "not an image it can read": "no és una imatge que pugui llegir",
- "could not be read": "no s'ha pogut llegir"
+ "could not be read": "no s'ha pogut llegir",
+ "Custom size": "Mida personalitzada",
+ "Paper width": "Amplada del paper",
+ "Paper height": "Alçada del paper",
+ "Custom scale…": "Escala personalitzada…",
+ "Custom scale": "Escala personalitzada",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Escala (1:N, N:1 o 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Tria una escala o escriu-la: 1:75, 10:1, 1/4\" = 1'-0\""
 }

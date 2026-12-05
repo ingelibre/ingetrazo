@@ -4970,5 +4970,12 @@
  "IfcLightFixture": "IfcLightFixture",
  "IfcSystemFurnitureElement": "IfcSystemFurnitureElement",
  "IfcElectricAppliance": "IfcElectricAppliance",
- "Double-click a component to insert it · right-click to manage categories · drag a component onto a category to move it (hold Alt or Ctrl to list it there as well)": "컴포넌트를 두 번 클릭해 삽입 · 오른쪽 클릭으로 카테고리 관리 · 컴포넌트를 카테고리로 끌어 이동(Alt 또는 Ctrl을 누르면 그곳에도 표시)"
+ "Double-click a component to insert it · right-click to manage categories · drag a component onto a category to move it (hold Alt or Ctrl to list it there as well)": "컴포넌트를 두 번 클릭해 삽입 · 오른쪽 클릭으로 카테고리 관리 · 컴포넌트를 카테고리로 끌어 이동(Alt 또는 Ctrl을 누르면 그곳에도 표시)",
+ "Custom size": "사용자 지정 크기",
+ "Paper width": "용지 너비",
+ "Paper height": "용지 높이",
+ "Custom scale…": "사용자 지정 축척…",
+ "Custom scale": "사용자 지정 축척",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "축척 (1:N, N:1 또는 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "축척을 고르거나 입력: 1:75, 10:1, 1/4\" = 1'-0\""
 }

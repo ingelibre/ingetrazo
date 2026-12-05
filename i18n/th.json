@@ -4965,5 +4965,12 @@
  "file not found": "ไม่พบไฟล์",
  "no permission to read it": "ไม่มีสิทธิ์อ่าน",
  "not an image it can read": "ไม่ใช่ภาพที่อ่านได้",
- "could not be read": "อ่านไม่ได้"
+ "could not be read": "อ่านไม่ได้",
+ "Custom size": "ขนาดกำหนดเอง",
+ "Paper width": "ความกว้างกระดาษ",
+ "Paper height": "ความสูงกระดาษ",
+ "Custom scale…": "มาตราส่วนกำหนดเอง…",
+ "Custom scale": "มาตราส่วนกำหนดเอง",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "มาตราส่วน (1:N, N:1 หรือ 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "เลือกมาตราส่วนหรือพิมพ์: 1:75, 10:1, 1/4\" = 1'-0\""
 }

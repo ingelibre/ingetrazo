@@ -4922,5 +4922,12 @@
  "file not found": "ez da fitxategia aurkitu",
  "no permission to read it": "ez dago irakurtzeko baimenik",
  "not an image it can read": "ezin duen irudi bat da",
- "could not be read": "ezin izan da irakurri"
+ "could not be read": "ezin izan da irakurri",
+ "Custom size": "Neurri pertsonalizatua",
+ "Paper width": "Paperaren zabalera",
+ "Paper height": "Paperaren altuera",
+ "Custom scale…": "Eskala pertsonalizatua…",
+ "Custom scale": "Eskala pertsonalizatua",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Eskala (1:N, N:1 edo 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Aukeratu eskala bat edo idatzi: 1:75, 10:1, 1/4\" = 1'-0\""
 }

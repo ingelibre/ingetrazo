@@ -4968,5 +4968,12 @@
  "file not found": "arquivo não encontrado",
  "no permission to read it": "sem permissão para lê-lo",
  "not an image it can read": "não é uma imagem que possa ler",
- "could not be read": "não foi possível ler"
+ "could not be read": "não foi possível ler",
+ "Custom size": "Tamanho personalizado",
+ "Paper width": "Largura do papel",
+ "Paper height": "Altura do papel",
+ "Custom scale…": "Escala personalizada…",
+ "Custom scale": "Escala personalizada",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Escala (1:N, N:1 ou 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Escolha uma escala ou digite: 1:75, 10:1, 1/4\" = 1'-0\""
 }

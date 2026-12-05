@@ -4965,5 +4965,12 @@
  "file not found": "ບໍ່ພົບໄຟລ໌",
  "no permission to read it": "ບໍ່ມີສິດອ່ານ",
  "not an image it can read": "ບໍ່ແມ່ນຮູບທີ່ອ່ານໄດ້",
- "could not be read": "ອ່ານບໍ່ໄດ້"
+ "could not be read": "ອ່ານບໍ່ໄດ້",
+ "Custom size": "ຂະໜາດກຳນົດເອງ",
+ "Paper width": "ຄວາມກວ້າງເຈ້ຍ",
+ "Paper height": "ຄວາມສູງເຈ້ຍ",
+ "Custom scale…": "ມາດຕາສ່ວນກຳນົດເອງ…",
+ "Custom scale": "ມາດຕາສ່ວນກຳນົດເອງ",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "ມາດຕາສ່ວນ (1:N, N:1 ຫຼື 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "ເລືອກມາດຕາສ່ວນ ຫຼື ພິມ: 1:75, 10:1, 1/4\" = 1'-0\""
 }

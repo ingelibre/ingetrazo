@@ -4998,5 +4998,12 @@
  "file not found": "الملف غير موجود",
  "no permission to read it": "لا توجد صلاحية لقراءته",
  "not an image it can read": "ليست صورة يمكن قراءتها",
- "could not be read": "تعذرت قراءتها"
+ "could not be read": "تعذرت قراءتها",
+ "Custom size": "حجم مخصص",
+ "Paper width": "عرض الورقة",
+ "Paper height": "ارتفاع الورقة",
+ "Custom scale…": "مقياس مخصص…",
+ "Custom scale": "مقياس مخصص",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "المقياس (1:N أو N:1 أو 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "اختر مقياسًا أو اكتبه: 1:75، 10:1، 1/4\" = 1'-0\""
 }
