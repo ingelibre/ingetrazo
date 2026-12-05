@@ -475,3 +475,22 @@ def _mask_of(faces, size):
         painter.fillPath(path, Qt.white)
     painter.end()
     return mask
+
+
+def test_the_shadow_derivatives_are_taken_outside_branches_that_vary():
+    """GLSL derivatives inside a branch that changes from pixel to pixel
+    are undefined: some Intel and AMD drivers cut the dashed outline at
+    random. The outline's gradient is taken before its ``cover`` branch,
+    and the shadow map's before its early return."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "resources" / "shaders"
+           / "basic.frag").read_text(encoding="utf-8")
+
+    def body(name):
+        start = src.index("float %s(" % name)
+        return src[start:src.index("\n}\n", start)]
+
+    outline = body("outline_cover")
+    assert outline.index("dFdx(lit)") < outline.index("if (cover")
+    light = body("map_light_at")
+    assert light.index("dFdx(uvz)") < light.index("return 1.0;")
