@@ -60,6 +60,34 @@ def test_an_orbit_locked_view_pans_and_zooms_but_never_turns():
     assert _look(cam) == look
 
 
+def test_an_orbit_locked_view_keeps_its_projection_oblique_included():
+    # #1790 on top of #1772: an oblique projection is the orbit's, as
+    # perspective is - a view locked in orbit neither turns oblique nor
+    # stops being so.
+    from core.camera import Oblique
+    cam = _cam("orbit")
+    look = _look(cam)
+    cam.set_projection("oblique")
+    assert cam.oblique is None and not cam.is_oblique()
+    cam.set_oblique(Oblique("cavalier", 30.0))
+    cam.oblique = Oblique("cabinet")                 # whoever sets it
+    assert cam.oblique is None and _look(cam) == look
+    cam.set_lock_parts(())
+    cam.set_projection("oblique")
+    assert cam.is_oblique()
+    oblique = cam.oblique
+    cam.set_lock_parts(("orbit",))
+    cam.set_projection("perspective")
+    cam.set_projection("parallel")
+    cam.perspective = True
+    cam.oblique = None
+    assert cam.oblique is oblique and cam.is_oblique()
+    # Pan and zoom locked leave the projection free.
+    cam.set_lock_parts(("pan", "zoom"))
+    cam.set_projection("parallel")
+    assert not cam.is_oblique()
+
+
 def test_a_pan_locked_view_turns_and_zooms_but_never_slides():
     cam = _cam("pan")
     where = _where(cam)

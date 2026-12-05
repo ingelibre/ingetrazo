@@ -305,7 +305,7 @@ LOCKED_FIELDS = frozenset((
 LOCK_PARTS = ("orbit", "pan", "zoom")
 LOCK_PART_FIELDS = {
     "orbit": frozenset(("yaw", "pitch", "up", "roll_deg", "perspective",
-                        "two_point")),
+                        "two_point", "oblique")),
     "pan": frozenset(("target", "pan_shift_x", "pan_shift_y")),
     "zoom": frozenset(("distance", "fov_deg")),
 }
@@ -1252,7 +1252,7 @@ class OrbitCamera:
         from face to face."""
         if not isinstance(oblique, Oblique):
             return
-        if self.locked:
+        if self.part_locked("orbit"):          # the projection is the orbit's
             return
         if not self.is_oblique():
             self.yaw = _face_yaw(self.yaw)
