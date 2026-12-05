@@ -5148,5 +5148,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "この Blender にはホワイトバランスがありません（4.3 以降が必要）：画像には適用されません。",
  "Open in a separate window": "別ウィンドウで開く",
  "Return to the main window": "メインウィンドウに戻す",
- "Full Screen": "全画面表示"
+ "Full Screen": "全画面表示",
+ "Make this the main view": "これをメインビューにする",
+ "Open the other views in a separate window": "他のビューを別ウィンドウで開く",
+ "Return the other views to the main window": "他のビューをメインウィンドウに戻す"
 }

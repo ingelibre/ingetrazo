@@ -5148,5 +5148,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "이 Blender에는 화이트 밸런스가 없습니다(4.3 이상 필요): 이미지에 적용되지 않습니다.",
  "Open in a separate window": "별도 창에서 열기",
  "Return to the main window": "주 창으로 돌아가기",
- "Full Screen": "전체 화면"
+ "Full Screen": "전체 화면",
+ "Make this the main view": "이 뷰를 기본 뷰로 만들기",
+ "Open the other views in a separate window": "다른 뷰를 별도 창에서 열기",
+ "Return the other views to the main window": "다른 뷰를 주 창으로 되돌리기"
 }

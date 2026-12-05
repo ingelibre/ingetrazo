@@ -5175,5 +5175,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender này không có cân bằng trắng (cần bản 4.3 trở lên): ảnh không có nó.",
  "Open in a separate window": "Mở trong cửa sổ riêng",
  "Return to the main window": "Trở về cửa sổ chính",
- "Full Screen": "Toàn màn hình"
+ "Full Screen": "Toàn màn hình",
+ "Make this the main view": "Đặt làm khung nhìn chính",
+ "Open the other views in a separate window": "Mở các khung nhìn khác trong cửa sổ riêng",
+ "Return the other views to the main window": "Đưa các khung nhìn khác về cửa sổ chính"
 }

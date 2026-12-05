@@ -187,5 +187,8 @@
  "Active material changed — click faces to paint it": "Active material changed — click faces to paint it",
  "Open in a separate window": "Open in a separate window",
  "Return to the main window": "Return to the main window",
- "Full Screen": "Full Screen"
+ "Full Screen": "Full Screen",
+ "Make this the main view": "Make this the main view",
+ "Open the other views in a separate window": "Open the other views in a separate window",
+ "Return the other views to the main window": "Return the other views to the main window"
 }

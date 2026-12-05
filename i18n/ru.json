@@ -5148,5 +5148,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "В этом Blender нет баланса белого (нужна версия 4.3 или новее): изображение без него.",
  "Open in a separate window": "Открыть в отдельном окне",
  "Return to the main window": "Вернуть в главное окно",
- "Full Screen": "Во весь экран"
+ "Full Screen": "Во весь экран",
+ "Make this the main view": "Сделать этот вид основным",
+ "Open the other views in a separate window": "Открыть другие виды в отдельном окне",
+ "Return the other views to the main window": "Вернуть другие виды в главное окно"
 }

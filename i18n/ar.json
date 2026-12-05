@@ -5184,5 +5184,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "لا يحتوي Blender هذا على توازن الأبيض (يلزم 4.3 أو أحدث): الصورة تخرج من دونه.",
  "Open in a separate window": "فتح في نافذة منفصلة",
  "Return to the main window": "العودة إلى النافذة الرئيسية",
- "Full Screen": "ملء الشاشة"
+ "Full Screen": "ملء الشاشة",
+ "Make this the main view": "اجعل هذا العرض الرئيسي",
+ "Open the other views in a separate window": "فتح العروض الأخرى في نافذة منفصلة",
+ "Return the other views to the main window": "إعادة العروض الأخرى إلى النافذة الرئيسية"
 }

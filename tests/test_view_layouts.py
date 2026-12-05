@@ -380,9 +380,10 @@ def test_the_labels_menu_says_maximize_or_restore(win):
     assert entry().text() == tr("Restore") + keys
     entry().trigger()
     assert _shown(win) == [0, 1, 2, 3]
-    # Maximize, Open in a separate window, Style, Perspective, the eight
+    # Maximize, Make this the main view, Open in a separate window, Open
+    # the other views in a separate window, Style, Perspective, the eight
     # views, Lock and Composition Guides, with three separators.
-    assert len(header.menu().actions()) == 17, "the views, once"
+    assert len(header.menu().actions()) == 19, "the views, once"
 
 
 def test_a_double_click_on_the_label_maximizes_nothing(win):
@@ -1456,14 +1457,17 @@ def test_style_and_perspective_come_right_under_maximize(win):
     header = _grid(win).cells[0].header
     header.menu().aboutToShow.emit()
     acts = header.menu().actions()
-    # Between them, the view in a window of its own (a second monitor).
-    assert acts[1].text() == tr("Open in a separate window")
-    assert acts[2].menu() is not None and acts[2].text() == tr("Style")
-    assert acts[3].menu() is not None and acts[3].text() == tr("Perspective")
-    assert acts[4].isSeparator()
-    assert [a.text() for a in acts[5:13]] == [tr(l) for _k, l in VIEWS]
-    assert acts[13].isSeparator()
-    assert acts[14].text() == tr("Lock") and acts[14].menu() is not None
+    # Between them, this view as the main one, and in a window of its own
+    # or with the other views in one (a second monitor).
+    assert acts[1].text() == tr("Make this the main view")
+    assert acts[2].text() == tr("Open in a separate window")
+    assert acts[3].text() == tr("Open the other views in a separate window")
+    assert acts[4].menu() is not None and acts[4].text() == tr("Style")
+    assert acts[5].menu() is not None and acts[5].text() == tr("Perspective")
+    assert acts[6].isSeparator()
+    assert [a.text() for a in acts[7:15]] == [tr(l) for _k, l in VIEWS]
+    assert acts[15].isSeparator()
+    assert acts[16].text() == tr("Lock") and acts[16].menu() is not None
 
 
 def test_the_perspective_menu_offers_the_projections(win):

@@ -5147,5 +5147,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Acest Blender nu are balans de alb (e nevoie de 4.3 sau mai nou): imaginea iese fără el.",
  "Open in a separate window": "Deschide într-o fereastră separată",
  "Return to the main window": "Revino în fereastra principală",
- "Full Screen": "Ecran complet"
+ "Full Screen": "Ecran complet",
+ "Make this the main view": "Fă din aceasta vederea principală",
+ "Open the other views in a separate window": "Deschide celelalte vederi într-o fereastră separată",
+ "Return the other views to the main window": "Readu celelalte vederi în fereastra principală"
 }

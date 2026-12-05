@@ -5147,5 +5147,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Овај Blender нема баланс беле боје (потребна је 4.3 или новија): слика је без њега.",
  "Open in a separate window": "Отвори у засебном прозору",
  "Return to the main window": "Врати у главни прозор",
- "Full Screen": "Цео екран"
+ "Full Screen": "Цео екран",
+ "Make this the main view": "Учини овај приказ главним",
+ "Open the other views in a separate window": "Отвори остале приказе у засебном прозору",
+ "Return the other views to the main window": "Врати остале приказе у главни прозор"
 }

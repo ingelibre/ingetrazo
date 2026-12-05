@@ -10666,27 +10666,34 @@ class MainWindow(QMainWindow):
 
     def _remember_detached(self, doc) -> None:
         """Keep, by ``doc``'s file, which of its views are in windows of
-        their own and where (views/multi_view.py): reopening it brings them
-        back there. A project never saved has nothing kept."""
+        their own and where, and which view was made the main one
+        (views/multi_view.py): reopening it brings them back so. A project
+        never saved has nothing kept."""
         grid = getattr(doc, "view_grid", None)
         if doc.path is None:
             return
         from views.multi_view import remember_detached
-        remember_detached(doc.path,
-                          grid.detached_state() if grid is not None else [])
+        remember_detached(
+            doc.path, grid.detached_state() if grid is not None else [],
+            grid.main_swap_state() if grid is not None else None)
 
     def _restore_detached(self, doc) -> None:
-        """The views of ``doc``'s file that were in windows of their own,
-        out again where they were — on a screen still there; the others
-        stay in the window."""
+        """The view of ``doc``'s file made the main one, and its views that
+        were in windows of their own, out again where they were — on a
+        screen still there; the others stay in the window."""
         grid = getattr(doc, "view_grid", None)
         if grid is None or doc.path is None or not grid.is_enabled():
             return
-        from views.multi_view import detached_for
+        from views.multi_view import detached_for, main_view_for
+        main = main_view_for(doc.path)
+        swapped = main is not None and grid.restore_main_swap(main)
+        if swapped:
+            self.on_active_view_changed()
         entries = detached_for(doc.path)
         if entries:
             grid.restore_detached(entries)
-            self._remember_detached(doc)    # the ones that stayed in: gone
+        if entries or main is not None:
+            self._remember_detached(doc)    # what could not come back: gone
 
     @staticmethod
     def _before_viewport_moves(vp) -> None:
