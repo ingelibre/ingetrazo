@@ -101,6 +101,8 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 - **Render con vista paralela en una imagen apaisada:** salía 1,5 veces más lejos que la vista 3D (Blender medía el encuadre por el ancho), los contornos de Render quedaban como fantasmas desplazados de los árboles, bancas y autos, y abajo salía una franja gris donde la cámara quedaba por debajo del suelo. Ahora encuadra lo mismo que la vista, también lo que queda detrás del ojo, en Render y en el render rápido.
+- **Render (Render Studio) con la foto del dron o el mapa:** salían bastante más oscuros y pardos que en el render rápido, porque Render los pinta con su propio look, su balance de blancos y su exposición automática (que bajaba a −3,3 EV con un cielo claro). Ahora la foto se ajusta al look en vigor y se ve con sus colores en los dos renders.
+- **El panel y la ventana de Render siguen el tema de IngeTrazo:** las cabeceras de las tarjetas ya no van teñidas del acento (rojo vino con el acento rojo) y los botones son como los del resto del programa, en tema claro y oscuro; el elegido va marcado con un borde del acento.
 - **Render con una ortofoto del dron:** la imagen de referencia va a Blender hasta 8192 píxeles por lado (antes 4096), así una ortofoto de 4630 px ya no pierde una quinta parte de su detalle.
 - **Render con el panorama 360° en EEVEE:** el suelo ya no es un plano gris que tapa la mitad de abajo de la foto; como en Cycles, solo se ven las sombras del modelo sobre el suelo de la propia foto.
 - **Cortar con dos líneas hacia una esquina interior** ya no deja vacía la franja entre los dos cortes, en cualquier orden (#1739, #1723). Gracias a @mvanhorn.

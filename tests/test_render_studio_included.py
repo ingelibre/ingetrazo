@@ -309,6 +309,24 @@ def test_its_blender_script_builds_the_survey_and_the_images():
     assert [a.arg for a in fn.args.args] == ["scene", "cfg", "ambience"]
 
 
+def test_its_blender_script_tunes_the_photo_to_its_exposure():
+    """The photo came out darker under its own look and automatic exposure
+    (-3.3 EV with the plaza's sky): once the exposure is set it asks
+    IngeTrazo's ``tune_backdrop(scene)`` to show the photo in its colours."""
+    import ast
+    studio = (SHIPPED / "render_studio" / "blender" /
+              "studio_scene.py").read_text(encoding="utf-8")
+    tree = ast.parse(studio)
+    (expose,) = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+                 and n.name == "_expose"]
+    body = ast.get_source_segment(studio, expose)
+    assert body.index('core["tune_backdrop"](scene)') > body.index("scene.view_settings.exposure =")
+    ours = ast.parse(rb.render_script().read_text(encoding="utf-8"))
+    (fn,) = [n for n in ours.body if isinstance(n, ast.FunctionDef)
+             and n.name == "tune_backdrop"]
+    assert [a.arg for a in fn.args.args] == ["scene"]
+
+
 # ---- Shown as «Render» (Marco, 05-12) ------------------------------------------------
 
 def test_it_is_shown_as_render_and_credited_as_render_studio(monkeypatch):

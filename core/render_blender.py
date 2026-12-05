@@ -527,7 +527,10 @@ def depth_gaps(cam, pos):
     if not cam:
         return np.zeros(len(pos))
     if not cam.get("perspective", True):
-        return np.full(len(pos), float(cam.get("far", 1e5)) * DEPTH_STEP)
+        # Even steps over the camera's whole reach (a parallel one reaches
+        # behind the eye too: ``near`` is then negative).
+        reach = float(cam.get("far", 1e5)) - min(float(cam.get("near", 0.0)), 0.0)
+        return np.full(len(pos), reach * DEPTH_STEP)
     eye = np.asarray(cam["eye"], dtype=float)
     d2 = ((pos - eye) ** 2).sum(axis=1)
     return d2 / max(float(cam.get("near", 0.1)), 1e-4) * DEPTH_STEP

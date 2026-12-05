@@ -421,3 +421,78 @@ def test_the_panel_sends_its_backdrop_switch(spanish_window, monkeypatch):
     panel._backdrop.setChecked(False)
     assert panel._run(spanish_window.viewport.camera, "x") is False
     assert seen["backdrop"] is False
+
+
+# ---- Under another program's look (Render Studio) -----------------------------------
+
+_TUNE_SCRIPT = r'''
+import bpy, json, os, sys
+args = sys.argv[sys.argv.index("--") + 1:]
+cfg_path, out, tune = args[0], args[1], args[2] == "1"
+path = os.path.join(os.environ["INGETRAZO_RS"])
+src = open(path, encoding="utf-8").read().rstrip().rsplit("\nmain()", 1)[0]
+core = {"__name__": "x", "__file__": path}
+exec(compile(src + "\n", path, "exec"), core)
+scene = bpy.context.scene
+for o in list(scene.objects):
+    bpy.data.objects.remove(o)
+scene.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE_NEXT"
+scene.render.filepath = out
+core["add_backdrop"](scene, json.load(open(cfg_path)), "day")
+cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+cam.data.type, cam.data.ortho_scale = "ORTHO", 1.0
+cam.location = (0.0, 0.0, 5.0)
+scene.collection.objects.link(cam)
+scene.camera = cam
+view = scene.view_settings
+view.view_transform = "AgX"
+for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
+    try:
+        view.look = look
+        break
+    except TypeError:
+        pass
+view.exposure = -3.3                 # Render Studio's automatic exposure under a bright sky
+if hasattr(view, "use_white_balance"):
+    view.use_white_balance, view.white_balance_temperature = True, 7000.0
+if tune:
+    core["tune_backdrop"](scene)
+r = scene.render
+r.resolution_x = r.resolution_y = 16
+r.image_settings.file_format = "PNG"
+bpy.ops.render.render(write_still=True)
+'''
+
+
+@pytest.mark.slow
+@needs_blender
+def test_the_photo_keeps_its_colours_under_render_studios_look(tmp_path):
+    """Render Studio builds the photo with IngeTrazo's add_backdrop but
+    renders under a look, a white balance and an automatic exposure of its
+    own (-3.3 EV under the plaza's sky): the photo came out much darker and
+    browner than in the quick render. tune_backdrop makes its day curves
+    again for the colour management in force: a grey photo shows grey."""
+    import os
+    shade = (150, 120, 90)
+    img = QImage(8, 8, QImage.Format_RGB32)
+    img.fill(QColor(*shade))
+    img.save(str(tmp_path / "photo.png"))
+    scene = Scene()
+    scene.image_planes.append(ImagePlane(str(tmp_path / "photo.png"),
+                                         V(-2, -2, 0), V(4, 0, 0),
+                                         V(0, 4, 0), aspect=1.0))
+    work = tmp_path / "work"
+    work.mkdir()
+    cfg = rb.backdrop_dict(scene, work)
+    (tmp_path / "cfg.json").write_text(json.dumps(cfg))
+    script = tmp_path / "tune.py"
+    script.write_text(_TUNE_SCRIPT)
+    env = dict(rb.clean_env(), INGETRAZO_RS=str(app_root() / "resources" / "blender" / "render_scene.py"))
+    out = tmp_path / "out.png"
+    run = subprocess.run([shutil.which("blender"), "-b", "--factory-startup", "--python", str(script), "--",
+                          str(tmp_path / "cfg.json"), str(out), "1"],
+                         capture_output=True, text=True, env=env, timeout=600)
+    assert run.returncode == 0 and out.is_file(), run.stdout[-2000:] + run.stderr[-2000:]
+    got = QImage(str(out)).pixelColor(8, 8)
+    for g, want in zip((got.red(), got.green(), got.blue()), shade):
+        assert abs(g - want) <= 14, (got.name(), shade)

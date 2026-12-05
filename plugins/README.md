@@ -21,6 +21,14 @@ author keeps maintaining it and changes go to them as pull requests.
   `formats.gltf.save_glb` (`by_object`, `linear_colors`…), and
   `blender/studio_scene.py` `build()` adds the job's `backdrop` (drone
   survey and reference images) with `render_scene.add_backdrop`.
+  Also offered upstream (0.6.5, «Render»): `i18n.show_name_as`/`named`,
+  so the program that includes it may show it by a name of its own
+  (`app.display_name`: IngeTrazo shows it as «Render», the credits keep
+  Render Studio); its cards and buttons painted from the app's palette
+  (`widgets.py`, `preview.py`, two buttons of `lights_panel.py` and
+  `material_editor.py`) instead of tints of the accent; and `_expose`
+  calls `render_scene.tune_backdrop` so the photo shows in its own
+  colours under its look and automatic exposure.
 
 A newer copy of one of them in the user's extensions folder runs instead
 of the included one (`core/extensions.py`).
