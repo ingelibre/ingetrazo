@@ -1869,7 +1869,11 @@ class Composicion:
                            "radius_mm": self.border_radius_mm,
                            "style": self.border_style}
         if self.texts:
-            d["texts"] = [asdict(t) for t in self.texts]
+            # h_mm only when the box was dragged taller (#1770): a document
+            # without one saves byte for byte as before.
+            d["texts"] = [{k: v for k, v in asdict(t).items()
+                           if k != "h_mm" or v}
+                          for t in self.texts]
         if self.images:
             d["images"] = [asdict(i) for i in self.images]
         if self.scalebars:
