@@ -5017,5 +5017,10 @@
  "From the camera": "カメラから",
  "None (true colors)": "なし (本来の色)",
  "Translucent materials let light through": "半透明の素材は光を通す",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "ガラスや透過画像は、透明なほど薄い影を落とします。切り抜き画像は輪郭の影を落とします。オフ: 不透明度 70 % 未満は影なし、それ以上は完全な影。"
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "ガラスや透過画像は、透明なほど薄い影を落とします。切り抜き画像は輪郭の影を落とします。オフ: 不透明度 70 % 未満は影なし、それ以上は完全な影。",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "モデルの背後に空はありません：透過付きの PNG。地面には落ちた影だけが残ります。",
+ "Sky and ground in the style's colours": "空と地面をスタイルの色で",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "本物の青空の代わりにスタイルの空・地平線・地面を使います。レンダーはビューの色とニュートラルな光を保ちます。",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "マテリアルの透け具合：100 % は不透明です。このマテリアルを使うすべての面で変わります。",
+ "Active material changed — click faces to paint it": "アクティブなマテリアルを変更しました — 面をクリックして塗ってください"
 }

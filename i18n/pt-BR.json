@@ -5023,5 +5023,10 @@
  "From the camera": "Da câmera",
  "None (true colors)": "Nenhuma (cores reais)",
  "Translucent materials let light through": "Materiais translúcidos deixam a luz passar",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "O vidro e as imagens transparentes projetam uma sombra mais clara, quanto mais transparentes mais clara; uma imagem recortada projeta sua silhueta. Desativado: abaixo de 70 % de opacidade não há sombra, a partir daí é completa."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "O vidro e as imagens transparentes projetam uma sombra mais clara, quanto mais transparentes mais clara; uma imagem recortada projeta sua silhueta. Desativado: abaixo de 70 % de opacidade não há sombra, a partir daí é completa.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Sem céu atrás do modelo: um PNG com transparência. O chão mantém apenas as sombras que caem nele.",
+ "Sky and ground in the style's colours": "Céu e chão nas cores do estilo",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "O céu, o horizonte e o chão de Estilos em vez de um céu azul real: o render mantém as cores da vista e uma luz neutra.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Quanto se vê através do material: 100 % é opaco. Muda em todas as faces que o usam.",
+ "Active material changed — click faces to paint it": "Material ativo alterado — clique nas faces para pintá-lo"
 }

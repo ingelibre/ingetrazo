@@ -239,6 +239,30 @@ class PassesSection(FoldSection):
         self.header.setText(tr("Passes") + (f" ({n})" if n else ""))
 
 
+# ---- The section cut ----------------------------------------------------------
+
+def _section(app) -> list:
+    """The cut the view shows, with its fill, for the render (#289)."""
+    vp = getattr(app, "viewport", None)
+    chords = getattr(vp, "_section_cut_segments", None)
+    return rb.section_cuts(app.scene, chords)
+
+
+def _cut_key(scene) -> tuple:
+    from core.section import cut_planes
+    return tuple((round(sp.point.x(), 4), round(sp.point.y(), 4),
+                  round(sp.point.z(), 4), round(sp.normal.x(), 5),
+                  round(sp.normal.y(), 5), round(sp.normal.z(), 5))
+                 for sp in cut_planes(scene))
+
+
+def _fill_key(scene, style) -> tuple:
+    from core.section import cut_planes, effective_fill
+    if style is None:
+        return ()
+    return tuple(effective_fill(sp, style)[:2] for sp in cut_planes(scene))
+
+
 # ---- The document's lights and ambience ---------------------------------------
 
 def _state(app) -> dict:
@@ -261,6 +285,7 @@ def _state(app) -> dict:
             "sun_scale": sun,
             "panorama_light": light,
             "panorama_sun": raw.get("panorama_sun") is True,
+            "style_sky": raw.get("style_sky") is True,
             "lights": rb.clean_lights(raw.get("lights", []))}
 
 
@@ -273,6 +298,8 @@ def _store(app, st: dict) -> None:
         data["panorama_light"] = st["panorama_light"]
     if st["panorama_sun"]:
         data["panorama_sun"] = True
+    if st.get("style_sky"):
+        data["style_sky"] = True
     app.set_document_data(data)
 
 
@@ -656,7 +683,8 @@ class SyncSession(QObject):
                 lights=st["lights"], sun_scale=st["sun_scale"],
                 soft_spread=_soft_shadows(panel.app)[1],
                 panorama_light=st["panorama_light"],
-                panorama_sun=st["panorama_sun"], serve=True)
+                panorama_sun=st["panorama_sun"], serve=True,
+                style_sky=st["style_sky"], section=_section(panel.app))
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             self.state.emit(str(exc))
             self._timer.stop()
@@ -899,13 +927,21 @@ class RenderPanel(QWidget):
         self._ground.setChecked(
             str(st.value(_SETTINGS + "ground", "1")) != "0")
         form.addRow(self._ground)
+        # The model alone, to lay over a photo or a sheet (#100).
+        self._transparent = QCheckBox(tr("Transparent background"))
+        self._transparent.setToolTip(tr(
+            "No sky behind the model: a PNG with transparency. The ground "
+            "keeps only the shadows that fall on it."))
+        self._transparent.setChecked(
+            str(st.value(_SETTINGS + "transparent", "0")) == "1")
+        form.addRow(self._transparent)
         self._blend = QCheckBox(tr("Also keep the .blend file"))
         self._blend.setToolTip(tr("To retouch the scene in Blender "
                                   "afterwards"))
         self._blend.setChecked(str(st.value(_SETTINGS + "blend", "0")) == "1")
         form.addRow(self._blend)
         _narrow(self._engine, self._quality, self._width, self._ground,
-                self._blend)
+                self._transparent, self._blend)
         lay.addWidget(sec)
 
         # -- Passes: the pictures to retouch the image with
@@ -954,7 +990,17 @@ class RenderPanel(QWidget):
         when.clicked.connect(self._open_shadows)
         sf.addRow(when)
         form.addRow(self._sun_box)
-        _narrow(self._ambience, self._sun, self._sun_scale, when)
+        # The day's sky: the physical one, or the style's colours (#1698).
+        self._style_sky = QCheckBox(tr("Sky and ground in the style's "
+                                       "colours"))
+        self._style_sky.setToolTip(tr(
+            "The sky, horizon and ground of Styles instead of a real blue "
+            "sky: the render keeps the colours of the view and a neutral "
+            "light."))
+        self._style_sky.toggled.connect(self._on_style_sky)
+        form.addRow(self._style_sky)
+        _narrow(self._ambience, self._sun, self._sun_scale, when,
+                self._style_sky)
         lay.addWidget(sec)
 
         # -- Lights
@@ -1278,6 +1324,8 @@ class RenderPanel(QWidget):
         st.setValue(_SETTINGS + "width", self._width.value())
         st.setValue(_SETTINGS + "ground", "1" if self._ground.isChecked()
                     else "0")
+        st.setValue(_SETTINGS + "transparent",
+                    "1" if self._transparent.isChecked() else "0")
         st.setValue(_SETTINGS + "blend", "1" if self._blend.isChecked()
                     else "0")
 
@@ -1415,6 +1463,12 @@ class RenderPanel(QWidget):
             st["sun_scale"] = value
             _store(self.app, st)
 
+    def _on_style_sky(self, on: bool) -> None:
+        st = _state(self.app)
+        if st["style_sky"] != bool(on):
+            st["style_sky"] = bool(on)
+            _store(self.app, st)
+
     def _open_shadows(self) -> None:
         """Drop the Shadows panel down from its toolbar button, where the
         date and the time of the sun are set."""
@@ -1439,6 +1493,10 @@ class RenderPanel(QWidget):
         self._update_panorama(st)
         self._sun_box.setVisible(
             amb == "day" or (amb == "panorama" and st["panorama_sun"]))
+        self._style_sky.setVisible(amb == "day")
+        self._style_sky.blockSignals(True)
+        self._style_sky.setChecked(st["style_sky"])
+        self._style_sky.blockSignals(False)
         scale = int(round(st["sun_scale"] * 100))
         self._sun_scale.blockSignals(True)
         self._sun_scale.setValue(scale)
@@ -1686,7 +1744,10 @@ class RenderPanel(QWidget):
                 soft_spread=_soft_shadows(self.app)[1],
                 panorama_light=st["panorama_light"],
                 panorama_sun=st["panorama_sun"],
-                passes=self._passes.wanted())
+                passes=self._passes.wanted(),
+                style_sky=st["style_sky"],
+                transparent=self._transparent.isChecked(),
+                section=_section(self.app))
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
             return
@@ -1828,11 +1889,18 @@ class RenderPanel(QWidget):
         (its lights and ambience included — they are document data) and
         the image settings."""
         scene = self.app.scene
+        st = _state(self.app)
+        style = getattr(scene, "display_style", None)
         return (id(scene), scene.content_version, self._engine.currentData(),
                 self._ground.isChecked(), round(self._aspect(), 3),
                 _soft_shadows(self.app)[0],
                 rb.style_panorama(scene)
-                if _state(self.app)["ambience"] == "panorama" else "")
+                if st["ambience"] == "panorama" else "",
+                # The style's colours, when the sky follows them…
+                repr(rb.style_sky_dict(scene))
+                if st["style_sky"] and st["ambience"] == "day" else "",
+                # …and the cut, which moves no version of the model.
+                _cut_key(scene), repr(_fill_key(scene, style)))
 
     def _synced(self, path: Path) -> None:
         if not self._sync.active or not Path(path).is_file():

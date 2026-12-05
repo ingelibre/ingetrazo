@@ -5017,5 +5017,10 @@
  "From the camera": "От камеры",
  "None (true colors)": "Нет (настоящие цвета)",
  "Translucent materials let light through": "Полупрозрачные материалы пропускают свет",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стекло и прозрачные изображения отбрасывают более светлую тень — чем прозрачнее, тем светлее; вырезанное изображение отбрасывает свой контур. Выключено: при непрозрачности ниже 70 % тени нет, начиная с неё — полная."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стекло и прозрачные изображения отбрасывают более светлую тень — чем прозрачнее, тем светлее; вырезанное изображение отбрасывает свой контур. Выключено: при непрозрачности ниже 70 % тени нет, начиная с неё — полная.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Без неба за моделью: PNG с прозрачностью. На земле остаются только падающие на неё тени.",
+ "Sky and ground in the style's colours": "Небо и земля в цветах стиля",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Небо, горизонт и земля из Стилей вместо настоящего голубого неба: рендер сохраняет цвета вида и нейтральный свет.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Насколько материал прозрачен: 100 % — непрозрачный. Меняется на всех гранях, где он есть.",
+ "Active material changed — click faces to paint it": "Активный материал изменён — щёлкните по граням, чтобы нанести его"
 }

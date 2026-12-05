@@ -5016,5 +5016,10 @@
  "From the camera": "Din cameră",
  "None (true colors)": "Fără (culori reale)",
  "Translucent materials let light through": "Materialele translucide lasă lumina să treacă",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Sticla și imaginile transparente aruncă o umbră mai deschisă, cu atât mai deschisă cu cât sunt mai transparente; o imagine decupată își aruncă conturul. Dezactivat: sub 70 % opacitate nicio umbră, de acolo o umbră completă."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Sticla și imaginile transparente aruncă o umbră mai deschisă, cu atât mai deschisă cu cât sunt mai transparente; o imagine decupată își aruncă conturul. Dezactivat: sub 70 % opacitate nicio umbră, de acolo o umbră completă.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Fără cer în spatele modelului: un PNG cu transparență. Solul păstrează doar umbrele care cad pe el.",
+ "Sky and ground in the style's colours": "Cer și sol în culorile stilului",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Cerul, orizontul și solul din Stiluri în locul unui cer albastru real: randarea păstrează culorile vederii și o lumină neutră.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Cât de transparent este materialul: 100 % este opac. Se schimbă pe toate fețele care îl poartă.",
+ "Active material changed — click faces to paint it": "Material activ modificat — faceți clic pe fețe pentru a-l picta"
 }

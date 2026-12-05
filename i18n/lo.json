@@ -5020,5 +5020,10 @@
  "From the camera": "ຈາກກ້ອງ",
  "None (true colors)": "ບໍ່ມີ (ສີແທ້)",
  "Translucent materials let light through": "ວັດສະດຸໂປ່ງແສງໃຫ້ແສງຜ່ານ",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "ແກ້ວ ແລະ ຮູບໂປ່ງໃສ ຈະມີເງົາອ່ອນກວ່າ ຍິ່ງໂປ່ງໃສຍິ່ງອ່ອນ; ຮູບທີ່ຕັດອອກຈະມີເງົາເປັນຮູບຮ່າງຂອງມັນ. ປິດ: ຕ່ຳກວ່າຄວາມທຶບ 70 % ບໍ່ມີເງົາ, ຕັ້ງແຕ່ນັ້ນເປັນເງົາເຕັມ."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "ແກ້ວ ແລະ ຮູບໂປ່ງໃສ ຈະມີເງົາອ່ອນກວ່າ ຍິ່ງໂປ່ງໃສຍິ່ງອ່ອນ; ຮູບທີ່ຕັດອອກຈະມີເງົາເປັນຮູບຮ່າງຂອງມັນ. ປິດ: ຕ່ຳກວ່າຄວາມທຶບ 70 % ບໍ່ມີເງົາ, ຕັ້ງແຕ່ນັ້ນເປັນເງົາເຕັມ.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "ບໍ່ມີທ້ອງຟ້າຢູ່ຫຼັງແບບຈຳລອງ: PNG ທີ່ໂປ່ງໃສ. ພື້ນຈະເກັບໄວ້ພຽງເງົາທີ່ຕົກໃສ່ມັນ.",
+ "Sky and ground in the style's colours": "ທ້ອງຟ້າ ແລະ ພື້ນຕາມສີຂອງສະໄຕລ໌",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "ທ້ອງຟ້າ, ເສັ້ນຂອບຟ້າ ແລະ ພື້ນຈາກສະໄຕລ໌ ແທນທ້ອງຟ້າສີຟ້າແທ້: ການເຣັນເດີຮັກສາສີຂອງມຸມມອງ ແລະ ແສງທີ່ເປັນກາງ.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "ວັດສະດຸໂປ່ງແສງເທົ່າໃດ: 100 % ແມ່ນທຶບ. ປ່ຽນໃນທຸກໜ້າທີ່ໃຊ້ມັນ.",
+ "Active material changed — click faces to paint it": "ປ່ຽນວັດສະດຸທີ່ໃຊ້ຢູ່ແລ້ວ — ຄລິກໃສ່ໜ້າເພື່ອທາສີ"
 }

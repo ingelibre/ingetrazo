@@ -5017,5 +5017,10 @@
  "From the camera": "카메라에서",
  "None (true colors)": "없음 (실제 색)",
  "Translucent materials let light through": "반투명 재질은 빛을 통과시킴",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "유리와 투명한 이미지는 투명할수록 더 옅은 그림자를 드리우고, 잘라낸 이미지는 윤곽 그림자를 드리웁니다. 끄면: 불투명도 70 % 미만은 그림자 없음, 그 이상은 완전한 그림자."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "유리와 투명한 이미지는 투명할수록 더 옅은 그림자를 드리우고, 잘라낸 이미지는 윤곽 그림자를 드리웁니다. 끄면: 불투명도 70 % 미만은 그림자 없음, 그 이상은 완전한 그림자.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "모델 뒤에 하늘 없음: 투명도가 있는 PNG. 지면에는 그 위에 드리운 그림자만 남습니다.",
+ "Sky and ground in the style's colours": "스타일 색상의 하늘과 지면",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "실제 파란 하늘 대신 스타일의 하늘, 지평선, 지면: 렌더가 뷰의 색상과 중립적인 빛을 유지합니다.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "재질이 비치는 정도: 100 %는 불투명입니다. 이 재질을 쓰는 모든 면에서 바뀝니다.",
+ "Active material changed — click faces to paint it": "활성 재질이 변경됨 — 면을 클릭해 칠하세요"
 }

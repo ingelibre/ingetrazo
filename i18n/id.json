@@ -5020,5 +5020,10 @@
  "From the camera": "Dari kamera",
  "None (true colors)": "Tidak ada (warna asli)",
  "Translucent materials let light through": "Material tembus cahaya meloloskan cahaya",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Kaca dan gambar transparan menghasilkan bayangan lebih terang, makin transparan makin terang; gambar potongan menghasilkan siluetnya. Mati: di bawah opasitas 70 % tanpa bayangan, mulai dari situ bayangan penuh."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Kaca dan gambar transparan menghasilkan bayangan lebih terang, makin transparan makin terang; gambar potongan menghasilkan siluetnya. Mati: di bawah opasitas 70 % tanpa bayangan, mulai dari situ bayangan penuh.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Tanpa langit di belakang model: PNG dengan transparansi. Tanah hanya menyimpan bayangan yang jatuh di atasnya.",
+ "Sky and ground in the style's colours": "Langit dan tanah dengan warna gaya",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Langit, cakrawala, dan tanah dari Gaya alih-alih langit biru sungguhan: render mempertahankan warna tampilan dan cahaya netral.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Seberapa tembus pandang material ini: 100 % berarti buram. Berubah di semua muka yang memakainya.",
+ "Active material changed — click faces to paint it": "Material aktif diubah — klik muka untuk mengecatnya"
 }

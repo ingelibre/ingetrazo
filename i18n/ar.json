@@ -5053,5 +5053,10 @@
  "From the camera": "من الكاميرا",
  "None (true colors)": "بلا (الألوان الحقيقية)",
  "Translucent materials let light through": "المواد شبه الشفافة تُمرّر الضوء",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "يُلقي الزجاج والصور الشفافة ظلًا أفتح، وكلما زادت الشفافية كان أفتح؛ وتُلقي الصورة المقصوصة حدودها. عند الإيقاف: لا ظل تحت عتامة 70 %، وظل كامل من عندها."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "يُلقي الزجاج والصور الشفافة ظلًا أفتح، وكلما زادت الشفافية كان أفتح؛ وتُلقي الصورة المقصوصة حدودها. عند الإيقاف: لا ظل تحت عتامة 70 %، وظل كامل من عندها.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "لا سماء خلف النموذج: صورة PNG بشفافية. تحتفظ الأرض فقط بالظلال التي تسقط عليها.",
+ "Sky and ground in the style's colours": "السماء والأرض بألوان النمط",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "سماء الأنماط وأفقها وأرضها بدلاً من سماء زرقاء حقيقية: يحتفظ التصيير بألوان العرض وبضوء محايد.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "مدى شفافية المادة: 100 % معتمة. تتغير على كل الأوجه التي تحملها.",
+ "Active material changed — click faces to paint it": "تغيّرت المادة النشطة — انقر على الأوجه لطلائها"
 }

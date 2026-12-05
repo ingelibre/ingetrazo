@@ -2144,6 +2144,55 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
         scene.version += 1
 
 
+class SetMaterialOpacityCommand(RestampMaterialCommand):
+    """Change how see-through a registry material is — a colour or a
+    texture — on every face, group, component and edge that wears it, in
+    one undo step (#1326). Only the opacity changes: each face keeps its
+    own texture placement. ``opacity`` 1 (or ``None``) is opaque, and an
+    opaque material says nothing about it, as before."""
+
+    def __init__(self, name, opacity) -> None:
+        super().__init__(name, None)
+        value = None if opacity is None else max(0.0, min(1.0, float(opacity)))
+        self._opacity = None if value is None or value >= 0.99995 else value
+
+    def _with(self, paint):
+        out = dict(paint)
+        if self._opacity is None:
+            out.pop("opacity", None)
+        else:
+            out["opacity"] = self._opacity
+        return out
+
+    def do(self, scene) -> None:
+        from dataclasses import replace
+        old = scene.materials.get(self._name)
+        if old is None:
+            return
+        if self._old_faces is None:
+            self._old_material = old
+            self._old_faces = [
+                (f, {k: f.attrs.get(k) for k in self._KEYS})
+                for f in self._targets(scene)]
+            self._old_groups = [(g, g.material)
+                                for g in self._painted_groups(scene)]
+            self._new = replace(old, opacity=self._opacity)
+        scene.materials[self._name] = self._new
+        for f, _before in self._old_faces:
+            if self._opacity is None:
+                f.attrs.pop("opacity", None)
+            else:
+                f.attrs["opacity"] = self._opacity
+        for g, before in self._old_groups or []:
+            if isinstance(before, dict):
+                g.material = self._with(before)
+        self._count_meshes(scene)
+        _dirty_group_chunks(scene)
+        scene.version += 1
+
+    undo = EditTexturedMaterialCommand.undo
+
+
 class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
     """Change the IMAGE of a textured registry material, keeping its name,
     on every face, group, component and edge that wears it (#1771).

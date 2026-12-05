@@ -5016,5 +5016,10 @@
  "From the camera": "Од камерата",
  "None (true colors)": "Без (вистински бои)",
  "Translucent materials let light through": "Проѕирните материјали пропуштаат светлина",
- "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стаклото и проѕирните слики фрлаат посветла сенка, колку попроѕирни толку посветла; исечената слика го фрла својот контур. Исклучено: под 70 % непроѕирност нема сенка, оттаму полна."
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стаклото и проѕирните слики фрлаат посветла сенка, колку попроѕирни толку посветла; исечената слика го фрла својот контур. Исклучено: под 70 % непроѕирност нема сенка, оттаму полна.",
+ "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "Без небо зад моделот: PNG со проѕирност. Земјата ги задржува само сенките што паѓаат на неа.",
+ "Sky and ground in the style's colours": "Небо и земја во боите на стилот",
+ "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Небото, хоризонтот и земјата од Стилови наместо вистинско сино небо: рендерот ги задржува боите на погледот и неутрална светлина.",
+ "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Колку е проѕирен материјалот: 100 % е непроѕирен. Се менува на сите ѕидови што го носат.",
+ "Active material changed — click faces to paint it": "Активниот материјал е променет — кликнете на ѕидови за да го нанесете"
 }
