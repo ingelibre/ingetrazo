@@ -2544,6 +2544,142 @@ def _scribble_lines(painter, width: int, height: int, spacing: float, pen,
             b += 1
 
 
+def _mask_alpha(mask):
+    """A mask's coverage as a (height, width) uint8 array (a copy)."""
+    import numpy as np
+    h, w = mask.height(), mask.width()
+    rows = np.frombuffer(mask.constBits(), np.uint8, count=mask.bytesPerLine() * h)
+    rows = rows.reshape(h, mask.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
+    return np.ascontiguousarray(rows[:, :, 3])   # ARGB32 little-endian: B G R A
+
+
+def _hard_mask(mask):
+    """``mask`` with every pixel in or out (half covered or more is in): the
+    hard edge a clip path gives."""
+    import numpy as np
+    from PySide6.QtGui import QImage
+    alpha = np.where(_mask_alpha(mask) >= 128, 255, 0).astype(np.uint8)
+    h, w = alpha.shape
+    hard = QImage(alpha.data, w, h, w, QImage.Format_Alpha8)
+    return hard.copy()                    # own its pixels, not numpy's
+
+
+def _mask_outline(mask, tolerance: float = 0.2):
+    """The edge of a mask's covered area (half coverage), as closed
+    polylines: marching squares over the pixel centres, each crossing put
+    between its two pixels by their coverage, and every straight run
+    (``tolerance`` pixels) one segment. The outline is then stroked like
+    any path, its dashes running along it."""
+    import math
+    import numpy as np
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPainterPath, QPolygonF
+    path = QPainterPath()
+    f = np.full((mask.height() + 2, mask.width() + 2), -0.5, dtype=np.float32)
+    f[1:-1, 1:-1] = _mask_alpha(mask) / np.float32(255.0) - np.float32(0.5)
+    inside = f >= 0.0
+    stride = f.shape[1]
+    # A crossing is named by its grid edge: 2·(r·stride + c) for the edge
+    # from sample (r, c) to (r, c+1), +1 for the one to (r+1, c). Sample
+    # (r, c) of the padded grid is pixel (r-1, c-1)'s centre.
+    hr, hc = np.nonzero(inside[:, :-1] != inside[:, 1:])
+    vr, vc = np.nonzero(inside[:-1, :] != inside[1:, :])
+    if not len(hr):
+        return path
+    a, b = f[hr, hc], f[hr, hc + 1]
+    hx, hy = hc - 0.5 + a / (a - b), hr - 0.5
+    a, b = f[vr, vc], f[vr + 1, vc]
+    vx, vy = vc - 0.5, vr - 0.5 + a / (a - b)
+    keys = np.concatenate((2 * (hr * stride + hc), 2 * (vr * stride + vc) + 1))
+    xs = np.concatenate((hx, vx)).astype(np.float64)
+    ys = np.concatenate((hy, vy.astype(np.float64)))
+    order = np.argsort(keys)
+    keys, xs, ys = keys[order], xs[order], ys[order]
+
+    # The cells the edge goes through, and the crossings on their sides.
+    tl, tr = inside[:-1, :-1], inside[:-1, 1:]
+    bl, br = inside[1:, :-1], inside[1:, 1:]
+    cr, cc = np.nonzero(~((tl == tr) & (tr == br) & (br == bl)))
+    sides = np.stack((2 * (cr * stride + cc),              # top
+                      2 * (cr * stride + cc + 1) + 1,      # right
+                      2 * ((cr + 1) * stride + cc),        # bottom
+                      2 * (cr * stride + cc) + 1), axis=1)  # left
+    crossed = np.stack((tl[cr, cc] != tr[cr, cc], tr[cr, cc] != br[cr, cc],
+                        bl[cr, cc] != br[cr, cc], tl[cr, cc] != bl[cr, cc]), axis=1)
+    count = crossed.sum(axis=1)
+    single = count == 2
+    picked = np.where(crossed[single], sides[single], -1)
+    picked.sort(axis=1)
+    segments = [picked[:, 2:]]
+    saddle = np.nonzero(count == 4)[0]
+    if len(saddle):
+        s = sides[saddle]
+        r, c = cr[saddle], cc[saddle]
+        centre = f[r, c] + f[r, c + 1] + f[r + 1, c] + f[r + 1, c + 1]
+        # The centre decides: top-left joined to bottom-right through the
+        # middle cuts the other two corners off, and the other way round.
+        cut = (centre >= 0.0) == tl[r, c]
+        first = np.where(cut[:, None], s[:, [0, 1]], s[:, [0, 3]])
+        second = np.where(cut[:, None], s[:, [2, 3]], s[:, [2, 1]])
+        segments += [first, second]
+    segments = np.concatenate(segments)
+    ends = np.searchsorted(keys, segments)          # crossing indices
+    # Every crossing sits on two segments: its two neighbours.
+    src = np.concatenate((ends[:, 0], ends[:, 1]))
+    dst = np.concatenate((ends[:, 1], ends[:, 0]))
+    by = np.argsort(src, kind="stable")
+    dst = dst[by].reshape(-1, 2)
+    one, two = dst[:, 0].tolist(), dst[:, 1].tolist()
+    px, py = xs.tolist(), ys.tolist()
+    seen = bytearray(len(px))
+    for start in range(len(px)):
+        if seen[start]:
+            continue
+        ring = []
+        previous, k = -1, start
+        while not seen[k]:
+            seen[k] = 1
+            ring.append(k)
+            nxt = one[k] if one[k] != previous else two[k]
+            previous, k = k, nxt
+        # Straight runs as one segment: from the last corner kept, the
+        # directions that pass within ``tolerance`` of every point since
+        # narrow down; when none is left, the point before is a corner.
+        kept = [ring[0]]
+        ax, ay = px[ring[0]], py[ring[0]]
+        low, high = -math.inf, math.inf
+        for i in range(1, len(ring)):
+            q = ring[i]
+            dx, dy = px[q] - ax, py[q] - ay
+            d = math.hypot(dx, dy)
+            if d <= tolerance:
+                continue
+            ang = math.atan2(dy, dx)
+            half = math.asin(tolerance / d)
+            if low != -math.inf:
+                # Unwrap next to the cone's middle.
+                mid = 0.5 * (low + high)
+                ang += round((mid - ang) / (2 * math.pi)) * 2 * math.pi
+            lo, hi = max(low, ang - half), min(high, ang + half)
+            if lo > hi:
+                corner = ring[i - 1]
+                kept.append(corner)
+                ax, ay = px[corner], py[corner]
+                dx, dy = px[q] - ax, py[q] - ay
+                d = math.hypot(dx, dy)
+                low, high = -math.inf, math.inf
+                if d > tolerance:
+                    ang = math.atan2(dy, dx)
+                    half = math.asin(tolerance / d)
+                    low, high = ang - half, ang + half
+            else:
+                low, high = lo, hi
+        if len(kept) >= 2:
+            path.addPolygon(QPolygonF([QPointF(px[k], py[k]) for k in kept]))
+            path.closeSubpath()
+    return path
+
+
 def _build_hard_shadow_image(scene, camera, width: int, height: int,
                              style=None, scale: float = 1.0):
     """Rasterize the exact projected shadow polygons into a transparent image.
@@ -2574,8 +2710,24 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int,
         colour.setAlpha(max(0, min(255, round(opacity * 255))))
         return colour
 
-    shape = QPainterPath()              # every cast shadow: hatch and outline
-    own = QPainterPath()                # the faces' own shade: sparser hatch
+    # Where the hatching and the outline go, as masks: every face filled
+    # into one, no vector union (QPainterPath.united over each face grew
+    # with the square of the faces: a terrain froze the export for minutes).
+    masks = {}                          # "cast" / "own" → [QImage, QPainter]
+
+    def into_mask(key, path):
+        held = masks.get(key)
+        if held is None:
+            mask = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+            mask.fill(Qt.transparent)
+            mask_painter = QPainter(mask)
+            mask_painter.setRenderHint(QPainter.Antialiasing, True)
+            # Added up: two triangles sharing an edge cover its pixels
+            # together, so a terrain's seams do not show in the mask.
+            mask_painter.setCompositionMode(QPainter.CompositionMode_Plus)
+            held = masks[key] = [mask, mask_painter]
+        held[1].fillPath(path, Qt.white)
+
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing, True)
     for face in faces:
@@ -2592,7 +2744,7 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int,
             if len(ring) < 3:
                 continue
             # On an eighth-of-a-pixel grid: neighbouring faces (a terrain's
-            # triangles) then share their corners exactly, and the union for
+            # triangles) then share their corners exactly, and the mask for
             # the hatching and the outline closes their seams.
             px = round((float(ring[0][0]) - x0) * width / (x1 - x0) * 8) / 8
             py = round((y1 - float(ring[0][1])) * height / (y1 - y0) * 8) / 8
@@ -2604,9 +2756,9 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int,
             path.closeSubpath()
         own_shade = bool(getattr(face, "extra", {}).get("turned_from_sun"))
         if (hatch or outline) and not own_shade:
-            shape = shape.united(path)
+            into_mask("cast", path)
         if hatch and own_shade:
-            own = own.united(path)
+            into_mask("own", path)
         # By hand and in a scribble the faces keep the paper's colour, but a
         # face turned from the sun gets a soft tone (OWN_SHADE_TONE in
         # basic.frag): on a narrow face the lines alone left only bits.
@@ -2614,7 +2766,9 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int,
             painter.fillPath(path, veil(alpha))
         elif own_shade:
             painter.fillPath(path, veil(alpha * 0.35))
-    if (hatch or outline) and not (shape.isEmpty() and own.isEmpty()):
+    for held in masks.values():
+        held[1].end()
+    if masks:
         colour = QColor.fromRgbF(*(float(v) for v in shadow_ink(style)))
         from core.edge_style import shadow_dashes_px
         dashes = shadow_dashes_px(style, scene, scale)
@@ -2634,24 +2788,32 @@ def _build_hard_shadow_image(scene, camera, width: int, height: int,
             pen = line_pen(hatch_ink, float(getattr(style, "shadow_hatch_width", 1)) * scale)
             spacing = float(getattr(style, "shadow_hatch_spacing", 6)) * scale
             angle = float(getattr(style, "shadow_hatch_angle", 58))
-            for region, gap in ((shape, spacing), (own, spacing * OWN_SHADE_SPREAD)):
-                if region.isEmpty():
+            for key, gap in (("cast", spacing), ("own", spacing * OWN_SHADE_SPREAD)):
+                if key not in masks:
                     continue
-                painter.save()
-                painter.setClipPath(region)
+                # The lines over the whole picture in a layer of their own,
+                # kept where the mask is: the hard-edged clip they had.
+                layer = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+                layer.fill(Qt.transparent)
+                lines = QPainter(layer)
+                lines.setRenderHint(QPainter.Antialiasing, True)
                 if fill == "scribble":
-                    _scribble_lines(painter, width, height, gap, _solid_pen(
+                    _scribble_lines(lines, width, height, gap, _solid_pen(
                         hatch_ink, float(getattr(style, "shadow_hatch_width", 1)) * scale),
                         angle, scale)
                 elif fill == "hand":
-                    _hand_hatch_lines(painter, width, height, gap, colour,
+                    _hand_hatch_lines(lines, width, height, gap, colour,
                                       float(getattr(style, "shadow_hatch_width", 1)) * scale,
                                       angle, scale)
                 else:
-                    _hatch_lines(painter, width, height, gap, pen, angle, scale)
-                painter.restore()
-        if outline and not shape.isEmpty():
-            painter.strokePath(shape, line_pen(
+                    _hatch_lines(lines, width, height, gap, pen, angle, scale)
+                lines.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+                lines.drawImage(0, 0, _hard_mask(masks[key][0]))
+                lines.end()
+                painter.drawImage(0, 0, layer)
+                del layer
+        if outline and "cast" in masks:
+            painter.strokePath(_mask_outline(masks["cast"][0]), line_pen(
                 colour, float(getattr(style, "shadow_outline_width", 1)) * scale))
     painter.end()
     return image

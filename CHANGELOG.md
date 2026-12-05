@@ -11,6 +11,10 @@ follow [SemVer](https://semver.org).
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual.
 - La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente.
 
+### Corregido
+
+- **Exportar imagen con sombras definidas y rayado o contorno de sombra** ya no congela la aplicación en modelos con muchas caras en sombra (un terreno): 3000 trozos de sombra pasan de ~30 s a ~1 s, con el mismo aspecto.
+
 ## [0.6.4.2] — 2026-11-29
 
 **Motor más rápido.** Las operaciones más pesadas del motor de topología pasan a Rust, con un resultado idéntico al del motor Python, y dibujar y empujar en modelos grandes va varias veces más rápido. Además llegan arrastrar componentes a la vista, componentes dinámicos, matrices vivas, nubes de puntos, selección a lazo, cuadrícula de dibujo, imagen y fondo 360°, exportación a USD e informe del modelo, cinco idiomas nuevos y más de 70 PRs de la comunidad.
