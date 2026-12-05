@@ -82,7 +82,8 @@ modules:
       - PYTHONPATH=$(echo /run/build/ingetrazo/tools/lib/python3*/site-packages) /run/build/ingetrazo/tools/bin/maturin build --release -m rust/ingetrazo_core/Cargo.toml -o wheels
       - pip3 install --prefix=${FLATPAK_DEST} --no-deps --no-warn-script-location wheels/ingetrazo_core-*.whl
       - python3 -c "import sys; sys.path.insert(0, [p for p in __import__('glob').glob('${FLATPAK_DEST}/lib/python3*/site-packages')][0]); import ingetrazo_core"
-      # openskp's blank writer template is not distributed (no .skp export).
+      # The blank writer template of openskp before 1.8 is never distributed
+      # (1.8 builds the document in code and ships none: a harmless guard).
       - rm -rf ${FLATPAK_DEST}/lib/python3*/site-packages/openskp/_scaffold
       # 2. The application, as source — GPL code hides from nobody.
       #    materials/ and styles/ are importable packages; plugins/ carries
