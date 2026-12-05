@@ -224,6 +224,14 @@ def set_grid_shown(group, on: bool) -> None:
     group.ext = ext
 
 
+def is_terrain(group) -> bool:
+    """Whether ``group`` is marked as a terrain: the Terrain tools built it,
+    or «Show Grid» was used on it (its entry is there, on or off). Cheap:
+    no walk over the mesh."""
+    ext = getattr(group, "ext", None)
+    return isinstance(ext, dict) and isinstance(ext.get(GRID_EXT_KEY), dict)
+
+
 def grid_applies(group) -> bool:
     """Whether the «Show Grid» switch makes sense on ``group``: a terrain
     the Terrain tools built (its entry is there, on or off), or any group of

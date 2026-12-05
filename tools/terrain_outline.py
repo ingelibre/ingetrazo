@@ -21,22 +21,40 @@ from core.i18n import tr
 from tools.terrain_platform import ADD, CORNER, HANDLE_PX, _local, _world
 
 
+#: The last answer of :func:`selected_terrain`, with what it was worked
+#: out from: Select asks on every hover and every paint.
+_SELECTED: dict = {}
+
+
 def selected_terrain(viewport):
     """The terrain group the selection is — one closed terrain whose
-    outline can be dragged — or ``None``."""
+    outline can be dragged — or ``None``.
+
+    Only a group marked as a terrain (``ext["terrain"]``: the Terrain tools
+    mark theirs, and «Show Grid» marks any other): an imported open surface
+    with soft edges looks like one, but dragging its rim would lay it again
+    as a terrain grid. And no walk over the mesh: the answer is kept while
+    the scene, the selection and the mesh stand still."""
     from core.group import Group
-    from core.terrain_mesh import grid_applies
+    from core.terrain_mesh import is_terrain
     from core.terrain_platform import is_platform
     scene = viewport.scene
-    sel = list(getattr(scene, "selection", ()) or ())
-    if len(sel) != 1 or not isinstance(sel[0], Group):
+    sel = getattr(scene, "selection", ()) or ()
+    if len(sel) != 1:
         return None
-    g = sel[0]
-    if is_platform(g) or g is getattr(scene, "edit_group", None):
+    g = next(iter(sel))
+    if not isinstance(g, Group) or not is_terrain(g):
         return None
-    if g.is_component() or not grid_applies(g):
-        return None
-    return g if to.outline(g) is not None else None
+    mesh = g.mesh
+    key = (id(scene), getattr(scene, "version", None), id(g), id(mesh),
+           getattr(mesh, "_mut_serial", None), len(mesh.vertices),
+           id(getattr(scene, "edit_group", None)), id(g.ext.get("terrain")))
+    if _SELECTED.get("key") != key:
+        _SELECTED["key"] = key
+        _SELECTED["hit"] = not (
+            is_platform(g) or g is getattr(scene, "edit_group", None)
+            or g.is_component() or to.outline(g) is None)
+    return g if _SELECTED["hit"] else None
 
 
 _Z_CACHE: dict = {}

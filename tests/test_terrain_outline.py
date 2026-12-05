@@ -273,6 +273,65 @@ def test_no_outline_handles_on_a_plain_group_or_an_open_terrain():
         scene.end_group_edit()
 
 
+def _imported_surface():
+    """An open, triangulated surface with soft edges: what an import of a
+    terrain-like surface looks like, with no terrain mark."""
+    from core.group import Group
+    from core.terrain_mesh import grid_applies
+    t = terrain_group(*grid_terrain(QVector3D(0, 0, 0),
+                                    QVector3D(10, 6, 0), 1.0))
+    g = Group(t.mesh, "Imported surface")
+    assert grid_applies(g) and to.outline(g) is not None
+    return g
+
+
+def test_an_unmarked_open_surface_with_soft_edges_has_no_outline_handles():
+    # #1754 review: dragging its rim laid an imported surface again as a
+    # terrain grid. Only a group marked as a terrain offers the handles.
+    from core.terrain_mesh import set_grid_shown
+    from tools import terrain_outline as ho
+    scene = Scene()
+    g = _imported_surface()
+    scene.groups.append(g)
+    scene.select([g])
+    vp = _PlanVp(scene)
+    assert ho.selected_terrain(vp) is None
+    set_grid_shown(g, False)            # «Show Grid» marks it a terrain
+    scene.version += 1
+    assert ho.selected_terrain(vp) is g
+
+
+def test_the_hover_does_not_walk_the_mesh(monkeypatch):
+    # #1754 review: Select asks on every hover and every paint; with a
+    # large imported mesh selected that was a walk over every face.
+    import core.terrain_mesh as tm
+    from tools import terrain_outline as ho
+
+    def walk(*_a, **_k):
+        raise AssertionError("walked the mesh on a hover")
+    g = _imported_surface()
+    monkeypatch.setattr(tm, "grid_applies", walk)
+    scene = Scene()
+    scene.groups.append(g)
+    scene.select([g])
+    vp = _PlanVp(scene)
+    assert ho.selected_terrain(vp) is None
+    # A terrain: worked out once, then kept while nothing changes.
+    scene2, _history, t = _hill()
+    scene2.select([t])
+    vp2 = _PlanVp(scene2)
+    calls = []
+    real = to.outline
+    monkeypatch.setattr(to, "outline",
+                        lambda g: calls.append(g) or real(g))
+    for _ in range(20):
+        assert ho.selected_terrain(vp2) is t
+    assert len(calls) == 1
+    scene2.version += 1                         # anything changed: again
+    assert ho.selected_terrain(vp2) is t
+    assert len(calls) == 2
+
+
 def test_the_outline_follows_a_moved_terrain():
     """Move walks a plain group's vertices: the outline goes with them
     (it used to stay behind, its handles apart from the ground)."""
