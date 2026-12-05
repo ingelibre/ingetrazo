@@ -148,30 +148,33 @@ def _quick(win):
                 if d.objectName() == "extension_render_blender")
 
 
-def test_render_opens_render_studio_and_quick_render_ours(monkeypatch):
+def test_render_opens_render_studio_and_quick_render_waits(monkeypatch):
+    """Marco 05-12: one render. With Render Studio there the quick render
+    has no menu entry and no tab: closed, out of Window ▸ Panels and of
+    «Show all panels»."""
+    from PySide6.QtWidgets import QApplication, QMenu
     win, shown = _window(monkeypatch, [SHIPPED])
     try:
+        QApplication.processEvents()        # the standby check is queued
         assert "render_studio" not in win._extension_load_errors
         studio = win.extension_panels()["extension_render_studio"]
         quick = _quick(win)
-        assert quick.windowTitle() == "Quick render"
+        assert quick.property("ingetrazo_standby")
+        assert quick.isHidden()
+        assert not [a for a in _actions(win._ext_menu)
+                    if a.text() == "Quick render…"]
+        menu = QMenu()
+        win._fill_panels_menu(menu)
+        assert "Quick render" not in [a.text() for a in menu.actions()]
+        win._show_all_trays()
+        assert quick.isHidden()
         render = _render_entry(win)
         render.trigger()
         assert shown[-1] == "extension_render_studio"
         assert not studio.isHidden()
-        _action(win, "Quick render…").trigger()
-        assert shown[-1] == "extension_render_blender"
-        assert not quick.isHidden()
-        # Side by side in the menu, at its top level, as Render was.
-        top = win._ext_menu.actions()
-        i = top.index(render)
-        assert top[i + 1].text() == "Quick render…"
         # Render Studio's own entries are there once (shown as «Render»).
         assert len([a for a in _actions(win._ext_menu)
                     if a.text() == "Render…"]) == 2
-        # «More options: Render…» opens its panel.
-        quick.widget()._open_studio()
-        assert shown[-1] == "extension_render_studio"
     finally:
         _close(win)
 

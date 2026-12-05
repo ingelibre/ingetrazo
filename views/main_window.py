@@ -3272,7 +3272,7 @@ class MainWindow(QMainWindow):
         tenga demasiadas pestañas… configurar para no mostrar»). Opened from
         a side's own tabs (``area``), a closed panel opens on that side."""
         menu.clear()
-        for dock in self._sidebar_docks():
+        for dock in self._listed_trays():
             dock.toggleViewAction().setStatusTip(
                 tr("Show or hide this tab of the side tray."))
             act = menu.addAction(dock.windowTitle())
@@ -3394,8 +3394,16 @@ class MainWindow(QMainWindow):
             self.set_dock_icon(dock, str(key))
         QTimer.singleShot(0, self, self._style_dock_tabs)
 
+    def _listed_trays(self) -> list:
+        """The tabs Window ▸ Panels lists and «Show all panels» opens: all
+        but one an extension keeps in reserve (property
+        ``ingetrazo_standby``: the quick render while Render Studio is the
+        render, Marco 05-12), which opens only when it is asked for."""
+        return [d for d in self._sidebar_docks()
+                if not d.property("ingetrazo_standby")]
+
     def _show_all_trays(self) -> None:
-        for dock in self._sidebar_docks():
+        for dock in self._listed_trays():
             self.set_tray_shown(dock, True)
         if not self.tray.isHidden():
             self.tray.raise_()

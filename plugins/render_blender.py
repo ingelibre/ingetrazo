@@ -377,6 +377,15 @@ def studio_blender_too_old():
     return f"{version[0]}.{version[1]}"
 
 
+def standby_if_studio(app, quick_dock) -> None:
+    """With Render Studio there, the quick render's tab is closed and kept
+    out of the panels list; without it, the tab is an ordinary one."""
+    studio = studio_dock(app.window) is not None
+    quick_dock.setProperty("ingetrazo_standby", studio)
+    if studio and not quick_dock.isHidden():
+        quick_dock.hide()               # not remembered: reserve, not a choice
+
+
 def open_render(app, quick_dock) -> None:
     """Render: Render Studio's panel; ours (the quick render) when it is
     not there, cannot be shown, or the Blender found is older than it
@@ -2630,15 +2639,14 @@ def setup(app) -> None:
                         lambda: open_render(app, dock), tip=tr(
                             "Render the model in Blender: looks, lights, "
                             "live preview."))
-    quick = app.add_menu_action(tr("Quick render…"),
-                                lambda: app.show_panel(dock), tip=tr(
-                                    "The quick render of the side tray: "
-                                    "scenes, camera, lights, photo mesh."))
-    # Right under Render, loose: two entries of one extension would go
-    # into a submenu of their own and move Render with it.
-    owners = getattr(app.window, "__dict__", {}).get("_ext_action_owner")
-    if quick is not None and owners is not None:
-        owners.pop(quick, None)
+    # Since 05-12 (Marco: one render, Render Studio) the quick render has
+    # no menu entry nor tab of its own: it waits in reserve, out of
+    # Window ▸ Panels, and «Render…» opens it only when Render Studio
+    # cannot (not there, switched off, or the Blender is too old for it).
+    # Render Studio still uses this code (contours, the drone photo).
+    # Checked once every extension has loaded: Render Studio comes after.
+    from PySide6.QtCore import QTimer
+    QTimer.singleShot(0, dock, lambda: standby_if_studio(app, dock))
     app.on_document_changed(panel.refresh_lights)
     app.on_style_changed(panel._update_sun)      # the panorama is there
     app.add_overlay(lambda vp, painter: draw_lights(app, panel, vp, painter))
