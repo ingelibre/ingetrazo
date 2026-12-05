@@ -21,6 +21,7 @@ from PySide6.QtGui import QVector3D
 from core.edits import build_add_edges
 from core.i18n import tr
 from core.history import AddFaceCommand
+from core.snap import POINT_SNAP_KINDS
 from tools.base import (PLANE_LOCK_KEYS, PLANE_LOCK_NAMES, face_the_plane,
                         PlaneLock, Tool, ToolContext, retype_open)
 from core.units import fmt_pair
@@ -414,12 +415,15 @@ class RectangleTool(PlaneLock, Tool):
         square, return the opposite corner nudged to a perfect square plus
         ``True``; otherwise return ``b`` unchanged plus ``False``. The square
         side is the longer of the two, so the shape grows to square (never
-        collapses), keeping the quadrant the cursor is dragging toward."""
+        collapses), keeping the quadrant the cursor is dragging toward.
+        Model point snaps take priority over the suggestion, but not a lock."""
         u, v = self._axes()
         du, dv = self._dimensions(a, b)
         adu, adv = abs(du), abs(dv)
         if adu < 1e-6 or adv < 1e-6:
             return b, False
+        if not force and self.snap_kind in POINT_SNAP_KINDS:
+            return b, math.isclose(adu, adv, rel_tol=1e-6, abs_tol=1e-6)
         if force or abs(adu - adv) <= self.SQUARE_TOL * max(adu, adv):
             side = max(adu, adv)
             far = a + u * math.copysign(side, du) + v * math.copysign(side, dv)
