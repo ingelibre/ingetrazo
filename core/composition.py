@@ -481,6 +481,10 @@ class TextoItem:
     #: Hidden from the sheet — not drawn, not printed, not picked;
     #: shown again from the Items list's eye (QGIS; Marco, 26-09).
     hidden: bool = False
+    #: The box's height when dragged taller by its corner (#1770); 0: as
+    #: tall as its words. Never shorter than its words either way. Last,
+    #: so a block built field by field in order keeps its meaning.
+    h_mm: float = 0.0
 
 
 @dataclass

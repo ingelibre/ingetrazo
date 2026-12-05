@@ -16,6 +16,7 @@ follow [SemVer](https://semver.org).
 ### Corregido
 
 - Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
+- Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
 
 ## [0.6.4.2] — 2026-11-29
 
