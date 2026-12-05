@@ -4977,5 +4977,15 @@
  "Custom scale…": "사용자 지정 축척…",
  "Custom scale": "사용자 지정 축척",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "축척 (1:N, N:1 또는 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "축척을 고르거나 입력: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "축척을 고르거나 입력: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "절단 평면",
+ "Flip Cut Direction": "절단 방향 뒤집기",
+ "Base plane (blue axis)": "기준 평면(파란 축)",
+ "No face under it to cut: that side has to be flush with the wall's face": "아래에 자를 면이 없습니다: 그 면이 벽 면과 같은 높이여야 합니다",
+ "Front (−Y)": "앞 (−Y)",
+ "Back (+Y)": "뒤 (+Y)",
+ "Left (−X)": "왼쪽 (−X)",
+ "Right (+X)": "오른쪽 (+X)",
+ "Top (+Z)": "위 (+Z)",
+ "Bottom (−Z)": "아래 (−Z)"
 }

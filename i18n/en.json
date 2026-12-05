@@ -118,5 +118,15 @@
  "Custom scale…": "Custom scale…",
  "Custom scale": "Custom scale",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Scale (1:N, N:1 or 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Cut Plane",
+ "Flip Cut Direction": "Flip Cut Direction",
+ "Base plane (blue axis)": "Base plane (blue axis)",
+ "No face under it to cut: that side has to be flush with the wall's face": "No face under it to cut: that side has to be flush with the wall's face",
+ "Front (−Y)": "Front (−Y)",
+ "Back (+Y)": "Back (+Y)",
+ "Left (−X)": "Left (−X)",
+ "Right (+X)": "Right (+X)",
+ "Top (+Z)": "Top (+Z)",
+ "Bottom (−Z)": "Bottom (−Z)"
 }

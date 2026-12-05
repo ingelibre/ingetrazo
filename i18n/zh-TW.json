@@ -4972,5 +4972,15 @@
  "Custom scale…": "自訂比例…",
  "Custom scale": "自訂比例",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "比例 (1:N、N:1 或 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "選擇比例或輸入: 1:75、10:1、1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "選擇比例或輸入: 1:75、10:1、1/4\" = 1'-0\"",
+ "Cut Plane": "切割平面",
+ "Flip Cut Direction": "反轉切割方向",
+ "Base plane (blue axis)": "基準平面（藍軸）",
+ "No face under it to cut: that side has to be flush with the wall's face": "下方沒有可切割的面：該側必須與牆面齊平",
+ "Front (−Y)": "正視圖 (−Y)",
+ "Back (+Y)": "後視圖 (+Y)",
+ "Left (−X)": "左視圖 (−X)",
+ "Right (+X)": "右視圖 (+X)",
+ "Top (+Z)": "俯視圖 (+Z)",
+ "Bottom (−Z)": "仰視圖 (−Z)"
 }

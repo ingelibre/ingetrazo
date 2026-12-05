@@ -4972,5 +4972,15 @@
  "Custom scale…": "Skala kustom…",
  "Custom scale": "Skala kustom",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Skala (1:N, N:1 atau 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Pilih skala atau ketik: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Pilih skala atau ketik: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Bidang potong",
+ "Flip Cut Direction": "Balik arah potong",
+ "Base plane (blue axis)": "Bidang dasar (sumbu biru)",
+ "No face under it to cut: that side has to be flush with the wall's face": "Tidak ada muka di bawahnya untuk dipotong: sisi itu harus rata dengan muka dinding",
+ "Front (−Y)": "Depan (−Y)",
+ "Back (+Y)": "Belakang (+Y)",
+ "Left (−X)": "Kiri (−X)",
+ "Right (+X)": "Kanan (+X)",
+ "Top (+Z)": "Atas (+Z)",
+ "Bottom (−Z)": "Bawah (−Z)"
 }

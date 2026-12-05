@@ -4977,5 +4977,15 @@
  "Custom scale…": "Własna skala…",
  "Custom scale": "Własna skala",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Skala (1:N, N:1 lub 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Wybierz skalę lub wpisz ją: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Wybierz skalę lub wpisz ją: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Płaszczyzna cięcia",
+ "Flip Cut Direction": "Odwróć kierunek cięcia",
+ "Base plane (blue axis)": "Płaszczyzna bazowa (oś niebieska)",
+ "No face under it to cut: that side has to be flush with the wall's face": "Brak ściany pod spodem do wycięcia: ta strona musi być zlicowana z licem ściany",
+ "Front (−Y)": "Przód (−Y)",
+ "Back (+Y)": "Tył (+Y)",
+ "Left (−X)": "Lewy (−X)",
+ "Right (+X)": "Prawy (+X)",
+ "Top (+Z)": "Góra (+Z)",
+ "Bottom (−Z)": "Dół (−Z)"
 }

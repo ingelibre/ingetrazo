@@ -4969,5 +4969,15 @@
  "Custom scale…": "Échelle personnalisée…",
  "Custom scale": "Échelle personnalisée",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Échelle (1:N, N:1 ou 1/4\" = 1'-0\") :",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Choisissez une échelle ou saisissez-la : 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Choisissez une échelle ou saisissez-la : 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Plan de découpe",
+ "Flip Cut Direction": "Inverser le sens de découpe",
+ "Base plane (blue axis)": "Plan de base (axe bleu)",
+ "No face under it to cut: that side has to be flush with the wall's face": "Aucune face dessous à découper : ce côté doit affleurer la face du mur",
+ "Front (−Y)": "Face (−Y)",
+ "Back (+Y)": "Arrière (+Y)",
+ "Left (−X)": "Gauche (−X)",
+ "Right (+X)": "Droite (+X)",
+ "Top (+Z)": "Dessus (+Z)",
+ "Bottom (−Z)": "Dessous (−Z)"
 }

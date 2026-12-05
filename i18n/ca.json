@@ -4971,5 +4971,15 @@
  "Custom scale…": "Escala personalitzada…",
  "Custom scale": "Escala personalitzada",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Escala (1:N, N:1 o 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Tria una escala o escriu-la: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Tria una escala o escriu-la: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Pla de tall",
+ "Flip Cut Direction": "Inverteix la direcció del tall",
+ "Base plane (blue axis)": "Pla base (eix blau)",
+ "No face under it to cut: that side has to be flush with the wall's face": "No hi ha cap cara a sota per tallar: aquest costat ha d'estar a ras de la cara del mur",
+ "Front (−Y)": "Frontal (−Y)",
+ "Back (+Y)": "Posterior (+Y)",
+ "Left (−X)": "Esquerra (−X)",
+ "Right (+X)": "Dreta (+X)",
+ "Top (+Z)": "Superior (+Z)",
+ "Bottom (−Z)": "Inferior (−Z)"
 }

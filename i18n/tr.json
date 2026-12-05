@@ -4976,5 +4976,15 @@
  "Custom scale…": "Özel ölçek…",
  "Custom scale": "Özel ölçek",
  "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Ölçek (1:N, N:1 veya 1/4\" = 1'-0\"):",
- "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Bir ölçek seçin veya yazın: 1:75, 10:1, 1/4\" = 1'-0\""
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Bir ölçek seçin veya yazın: 1:75, 10:1, 1/4\" = 1'-0\"",
+ "Cut Plane": "Kesme düzlemi",
+ "Flip Cut Direction": "Kesme yönünü çevir",
+ "Base plane (blue axis)": "Taban düzlemi (mavi eksen)",
+ "No face under it to cut: that side has to be flush with the wall's face": "Altında kesilecek yüz yok: o taraf duvarın yüzüyle aynı hizada olmalı",
+ "Front (−Y)": "Ön (−Y)",
+ "Back (+Y)": "Arka (+Y)",
+ "Left (−X)": "Sol (−X)",
+ "Right (+X)": "Sağ (+X)",
+ "Top (+Z)": "Üst (+Z)",
+ "Bottom (−Z)": "Alt (−Z)"
 }
