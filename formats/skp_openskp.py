@@ -2413,7 +2413,11 @@ def parse(path, progress=None):
     openskp_compat.reset_group_definitions()
     if progress is not None:
         progress(0.1, "Parsing .skp (OpenSKP)…")
-    model = _parse_raw(openskp, openskp_compat, path)
+    from formats import skp_rust
+    model = skp_rust.parse_model(openskp_compat, path)
+    if model is None:
+        openskp_compat.reset_group_definitions()
+        model = _parse_raw(openskp, openskp_compat, path)
     if progress is not None:
         progress(0.6, "Building geometry…")
     # This model is private to this parse. Direct _adapt callers keep the
