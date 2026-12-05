@@ -14,6 +14,9 @@ follow [SemVer](https://semver.org).
 ### Corregido
 
 - **Exportar imagen con sombras definidas y rayado o contorno de sombra** ya no congela la aplicación en modelos con muchas caras en sombra (un terreno): 3000 trozos de sombra pasan de ~30 s a ~1 s, con el mismo aspecto.
+- **Material para el render:** el diálogo se libera al cerrarlo (cada apertura dejaba en memoria sus vistas previas hasta cerrar la aplicación); si el historial rechaza el cambio, la barra de estado dice por qué en vez de «actualizado»; y recolorear un color RAL con mapas, que pasa a llamarse «… (modificado)», se deshace con un solo Ctrl+Z.
+- **Contorno de sombra discontinuo:** ya no se corta al azar en algunas gráficas Intel y AMD.
+- Los mapas de relieve y rugosidad preparados para exportar ocupan como mucho 256 MB de memoria (con texturas 4K podían llegar a ~1 GB).
 
 ## [0.6.4.2] — 2026-11-29
 
