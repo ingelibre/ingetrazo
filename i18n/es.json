@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Tipo de cota",
+ "Centered": "Centrado",
  "Terrain from Scratch": "Terreno desde cero",
  "Deform Terrain": "Deformar terreno",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Sube o baja el terreno en un punto, suavemente hasta un radio. Teclea antes el radio.",

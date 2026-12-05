@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Bemaßungstyp",
+ "Centered": "Zentriert",
  "Terrain from Scratch": "Gelände neu erstellen",
  "Deform Terrain": "Gelände verformen",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Hebt oder senkt den Boden an einem Punkt, weich bis zu einem Radius. Zuerst den Radius eingeben.",
