@@ -5012,5 +5012,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Desa el model com a fitxer .skp en el format 2017, que obren la versió 2017 i totes les posteriors, amb els seus grups, components, materials, textures i etiquetes.",
  "The model has no visible faces to export as .skp.": "El model no té cares visibles per exportar com a .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció.",
+ "Lighting:": "Il·luminació:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Com s'il·luminen les cares: des de dalt, com sempre; des de la càmera, perquè una cara vista de cara mostri el seu color real; o sense llum, cada cara en el seu color real. Les ombres projectades es continuen dibuixant si estan activades.",
+ "From above": "Des de dalt",
+ "From the camera": "Des de la càmera",
+ "None (true colors)": "Cap (colors reals)",
+ "Translucent materials let light through": "Els materials translúcids deixen passar la llum",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "El vidre i les imatges transparents projecten una ombra més clara, com més transparents més clara; una imatge retallada projecta la seva silueta. Desactivat: per sota del 70 % d'opacitat no hi ha ombra i a partir d'aquí és completa."
 }

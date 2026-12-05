@@ -5010,5 +5010,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Сохраняет модель в файл .skp формата 2017, который открывают версия 2017 и все более поздние, с её группами, компонентами, материалами, текстурами и тегами.",
  "The model has no visible faces to export as .skp.": "В модели нет видимых граней для экспорта в .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листы: размер фигуры вводится при рисовании, а изображения масштабируются пропорционально."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листы: размер фигуры вводится при рисовании, а изображения масштабируются пропорционально.",
+ "Lighting:": "Освещение:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Как освещаются грани: сверху, как всегда; от камеры, чтобы грань, видимая прямо, показывала свой настоящий цвет; или без освещения, каждая грань в своём настоящем цвете. Отбрасываемые тени по-прежнему рисуются, если включены.",
+ "From above": "Сверху",
+ "From the camera": "От камеры",
+ "None (true colors)": "Нет (настоящие цвета)",
+ "Translucent materials let light through": "Полупрозрачные материалы пропускают свет",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стекло и прозрачные изображения отбрасывают более светлую тень — чем прозрачнее, тем светлее; вырезанное изображение отбрасывает свой контур. Выключено: при непрозрачности ниже 70 % тени нет, начиная с неё — полная."
 }

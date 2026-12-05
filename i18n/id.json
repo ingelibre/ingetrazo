@@ -5013,5 +5013,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Simpan model sebagai berkas .skp dalam format 2017, yang dapat dibuka versi 2017 dan semua versi sesudahnya, lengkap dengan grup, komponen, material, tekstur, dan tagnya.",
  "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional.",
+ "Lighting:": "Pencahayaan:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cara muka diterangi: dari atas, seperti biasa; dari kamera, sehingga muka yang dilihat dari depan menampilkan warna aslinya; atau tanpa cahaya, setiap muka dalam warna aslinya. Bayangan jatuh tetap digambar jika diaktifkan.",
+ "From above": "Dari atas",
+ "From the camera": "Dari kamera",
+ "None (true colors)": "Tidak ada (warna asli)",
+ "Translucent materials let light through": "Material tembus cahaya meloloskan cahaya",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Kaca dan gambar transparan menghasilkan bayangan lebih terang, makin transparan makin terang; gambar potongan menghasilkan siluetnya. Mati: di bawah opasitas 70 % tanpa bayangan, mulai dari situ bayangan penuh."
 }

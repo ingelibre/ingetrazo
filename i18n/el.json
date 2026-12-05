@@ -5009,5 +5009,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Αποθηκεύει το μοντέλο ως αρχείο .skp σε μορφή 2017, που ανοίγει η έκδοση 2017 και κάθε νεότερη, με τις ομάδες, τα στοιχεία, τα υλικά, τις υφές και τις ετικέτες του.",
  "The model has no visible faces to export as .skp.": "Το μοντέλο δεν έχει ορατές όψεις για εξαγωγή ως .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά.",
+ "Lighting:": "Φωτισμός:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Πώς φωτίζονται οι όψεις: από πάνω, όπως πάντα· από την κάμερα, ώστε μια όψη που φαίνεται κατά μέτωπο να δείχνει το πραγματικό της χρώμα· ή καθόλου, κάθε όψη στο πραγματικό της χρώμα. Οι ρίψεις σκιών σχεδιάζονται όταν είναι ενεργές.",
+ "From above": "Από πάνω",
+ "From the camera": "Από την κάμερα",
+ "None (true colors)": "Κανένας (πραγματικά χρώματα)",
+ "Translucent materials let light through": "Τα ημιδιαφανή υλικά αφήνουν το φως να περάσει",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Το γυαλί και οι διαφανείς εικόνες ρίχνουν πιο ανοιχτή σκιά, όσο πιο διαφανή τόσο πιο ανοιχτή· μια αποκομμένη εικόνα ρίχνει το περίγραμμά της. Ανενεργό: κάτω από 70 % αδιαφάνεια καμία σκιά, από εκεί και πάνω πλήρης."
 }

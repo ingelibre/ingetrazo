@@ -5013,5 +5013,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Записва модела като файл .skp във формат 2017, който се отваря от версия 2017 и всички следващи, с групите, компонентите, материалите, текстурите и етикетите му.",
  "The model has no visible faces to export as .skp.": "Моделът няма видими лица за експорт като .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално.",
+ "Lighting:": "Осветление:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Как се осветяват лицата: отгоре, както винаги; от камерата, така че лице, гледано отпред, показва истинския си цвят; или без осветление — всяко лице в истинския си цвят. Хвърлените сенки се рисуват, когато са включени.",
+ "From above": "Отгоре",
+ "From the camera": "От камерата",
+ "None (true colors)": "Без (истински цветове)",
+ "Translucent materials let light through": "Полупрозрачните материали пропускат светлина",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стъклото и прозрачните изображения хвърлят по-светла сянка — колкото по-прозрачни, толкова по-светла; изрязаното изображение хвърля контура си. Изключено: под 70 % непрозрачност няма сянка, от там нататък — пълна."
 }

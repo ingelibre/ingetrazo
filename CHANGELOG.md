@@ -29,6 +29,8 @@ follow [SemVer](https://semver.org).
 #### Estilos y vista
 
 - **Aspecto de las sombras:** rayado, a mano, garabato, contorno y color (#1812); **relleno de los cortes por estilo**, también con los rayados de las capas (#1825); las páginas de Editar se ajustan al ancho de la bandeja (#1813) y la pestaña Seleccionar se abre en «Incorporados» (#1745) — gracias a @canalsecuario-blip.
+- **Iluminación de las caras en Estilos ▸ Caras** (#606, #1273, #1248): además de la luz fija desde arriba de siempre, «Desde la cámara» —una cara vista de frente muestra su color real y una oblicua sale más oscura— y «Ninguna (colores reales)», en la que una cara blanca es blanco puro (255) en vez del gris de antes (183); en los dos modos nuevos la cara sin material toma el color frontal del estilo tal cual, blanco por defecto. Las sombras proyectadas siguen dibujándose encima. El estilo por defecto no cambia y un archivo viejo se guarda igual.
+- **Sombras de los materiales translúcidos** (#1387): en Sombras, «Los materiales translúcidos dejan pasar la luz» hace que el vidrio, una imagen PNG semitransparente o una capa transparente proyecten una sombra tan clara como transparentes son, y que una imagen recortada proyecte su silueta. Apagado (de serie) queda la regla de siempre: por debajo del 70 % de opacidad no hay sombra y desde ahí es completa.
 - **Color propio del tipo de línea en 3D** y un color nuevo «Por capa» para las aristas (#1755) — gracias a @canalsecuario-blip.
 - **Guías de composición** en Ajustes de cámara, en el color que elijas (#1805) — gracias a @canalsecuario-blip.
 - **Bloquear la órbita, el desplazamiento o el zoom de cada vista** por separado (#1772, #1774) — gracias a @canalsecuario-blip.

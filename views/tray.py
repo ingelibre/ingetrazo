@@ -5333,6 +5333,23 @@ class StylesPanel(QWidget):
         self._shadow_outline_width.setToolTip(tr("Size in screen pixels, independent of zoom."))
         self._shadow_outline_width.valueChanged.connect(self._apply_edits)
         faces.addWidget(self._shadow_outline_width, 13, 1, alignment=Qt.AlignLeft)
+        # How the faces are lit (#606, #1273): the fixed light from above,
+        # a light from the camera, or none — white faces stay white. The
+        # cast shadows keep drawing over any of them.
+        faces.addWidget(QLabel(tr("Lighting:")), 14, 0)
+        self._face_lighting = QComboBox()
+        self._face_lighting.setToolTip(tr(
+            "How the faces are lit: from above, as always; from the camera, "
+            "so a face seen head-on shows its true color; or not at all, "
+            "every face in its true color. Cast shadows still draw when "
+            "they are on."))
+        for key, title in (("default", "From above"),
+                           ("camera", "From the camera"),
+                           ("none", "None (true colors)")):
+            self._face_lighting.addItem(tr(title), key)
+        self._face_lighting.setAccessibleName(tr("Lighting:"))
+        self._face_lighting.currentIndexChanged.connect(self._apply_edits)
+        faces.addWidget(self._face_lighting, 14, 1)
 
         from views.watermarks_panel import WatermarksPanel
         self._watermarks = WatermarksPanel(self._style, self._watermark_changed, self)
@@ -5506,6 +5523,10 @@ class StylesPanel(QWidget):
         xray = self._xray.isChecked()
         for widget in (self._xray_label, self._xray_slider, self._xray_opacity):
             widget.setEnabled(xray)
+        # Hidden line and Monochrome draw every face flat: no light to pick.
+        lighting = getattr(self, "_face_lighting", None)
+        if lighting is not None:
+            lighting.setEnabled(self._mode.currentData() in ("textures", "shaded"))
 
     def _shown_color(self, attr: str):
         """The colour a swatch shows for ``attr``. Optional colours use a
@@ -5645,6 +5666,8 @@ class StylesPanel(QWidget):
             self._shadow_line_width.setValue(getattr(style, "shadow_hatch_width", 1))
             self._fill_shadow_linetypes(getattr(style, "shadow_linetype", "continuous"))
             self._sync_shadow_look_controls()
+            self._face_lighting.setCurrentIndex(max(0, self._face_lighting.findData(
+                getattr(style, "face_lighting", "default"))))
             self._ao_dist.setValue(
                 self._ao_dist_pos(getattr(style, "ao_distance", 0.5)))
             self._ao_int.setValue(round(getattr(style, "ao_intensity", 1.0)
@@ -5747,6 +5770,7 @@ class StylesPanel(QWidget):
         style.shadow_hatch_angle = self._shadow_angle.value()
         style.shadow_hatch_width = self._shadow_line_width.value()
         style.shadow_linetype = self._shadow_linetype.currentData() or "continuous"
+        style.face_lighting = self._face_lighting.currentData() or "default"
         self._sync_shadow_look_controls()
         style.ao_intensity = self._ao_int.value() / 10.0
         self._sync_ao_controls()
@@ -6475,6 +6499,15 @@ class ShadowsPanel(QWidget):
         self._locate_btn.clicked.connect(self._on_add_location)
         grid.addWidget(self._locate_btn, 12, 0, 1, 2)
 
+        # Translucent shadows (#1387): document data, like the date.
+        self._translucent = QCheckBox(tr("Translucent materials let light through"))
+        self._translucent.setToolTip(tr(
+            "Glass and see-through images cast a lighter shadow, the more "
+            "transparent the lighter; a cut-out image casts its outline. "
+            "Off: below 70 % opacity no shadow, from it a full one."))
+        self._translucent.toggled.connect(self._apply)
+        grid.addWidget(self._translucent, 13, 0, 1, 2)
+
         self.refresh()
 
     def _shadows(self):
@@ -6606,6 +6639,7 @@ class ShadowsPanel(QWidget):
             self._time.setValue(sh.hour * 60 + sh.minute)
             self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
             self._dark.setValue(round((1.0 - sh.darkness) * 100))
+            self._translucent.setChecked(bool(getattr(sh, "translucent", False)))
             idx = self._tz.findData(sh.utc_offset)
             self._tz.setCurrentIndex(idx if idx >= 0 else 0)
             from core.sun import scene_north_deg
@@ -6701,6 +6735,7 @@ class ShadowsPanel(QWidget):
         v = self._time.value()
         sh.hour, sh.minute = v // 60, v % 60
         sh.darkness = 1.0 - self._dark.value() / 100.0
+        sh.translucent = self._translucent.isChecked()
         sh.utc_offset = self._tz.currentData()
         self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
         # A date/zone/site change moves the daylight window; the slider

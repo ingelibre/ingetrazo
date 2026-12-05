@@ -106,8 +106,14 @@ class GLSetupMixin:
         # rotation of each copy (#482), against the bake's own light.
         self._loc_reshade = self._program.uniformLocation("u_reshade")
         self._loc_back_shade = self._program.uniformLocation("u_back_shade")
+        # The style's lighting (#606, #1273): set around the face passes.
+        self._loc_light_mode = self._program.uniformLocation("u_light_mode")
+        self._loc_view_dir = self._program.uniformLocation("u_view_dir")
+        self._loc_color_baked = self._program.uniformLocation("u_color_baked")
         self._program.bind()
         self._program.setUniformValue(self._loc_reshade, 0)
+        self._program.setUniformValue(self._loc_light_mode, 0)
+        self._program.setUniformValue(self._loc_color_baked, 0)
         self._program.setUniformValue(
             self._program.uniformLocation("u_light_fixed"), self._LIGHT)
         self._program.release()
@@ -162,6 +168,11 @@ class GLSetupMixin:
             "u_bias_const")
         self._loc_d_bias_slope_max = self._depth_program.uniformLocation(
             "u_bias_slope_max")
+        # Translucent shadows (#1387): dithered coverage of a caster.
+        self._loc_d_cast_dither = self._depth_program.uniformLocation(
+            "u_cast_dither")
+        self._loc_d_cast_opacity = self._depth_program.uniformLocation(
+            "u_cast_opacity")
         self._shadow_fbo = None
         self._shadow_key = None
         self._shadow_vp = None

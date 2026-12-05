@@ -1070,6 +1070,11 @@ def _front_tint(style):
         return None
     front = tuple(float(c) for c in
                   (getattr(style, "front_color", None) or (1.0, 1.0, 1.0))[:3])
+    if getattr(style, "face_lighting", "default") != "default":
+        # Lit from the camera or not at all (#606, #1273): the faces show
+        # their true colour, and a face wearing no material the Front
+        # color itself — white paper by default, not the warm cardstock.
+        return tuple(round(c, 4) for c in front)
     if all(c >= 0.999 for c in front):
         return None
     from core.style import DEFAULT_FACE_COLOR

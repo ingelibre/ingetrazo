@@ -5009,5 +5009,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salvează modelul ca fișier .skp în formatul 2017, pe care îl deschid versiunea 2017 și toate cele ulterioare, cu grupurile, componentele, materialele, texturile și etichetele sale.",
  "The model has no visible faces to export as .skp.": "Modelul nu are fețe vizibile de exportat ca .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional.",
+ "Lighting:": "Iluminare:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cum sunt iluminate fețele: de sus, ca întotdeauna; din cameră, astfel încât o față văzută din față să-și arate culoarea reală; sau deloc, fiecare față în culoarea ei reală. Umbrele proiectate se desenează în continuare când sunt activate.",
+ "From above": "De sus",
+ "From the camera": "Din cameră",
+ "None (true colors)": "Fără (culori reale)",
+ "Translucent materials let light through": "Materialele translucide lasă lumina să treacă",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Sticla și imaginile transparente aruncă o umbră mai deschisă, cu atât mai deschisă cu cât sunt mai transparente; o imagine decupată își aruncă conturul. Dezactivat: sub 70 % opacitate nicio umbră, de acolo o umbră completă."
 }

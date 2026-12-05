@@ -5009,5 +5009,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Го зачувува моделот како датотека .skp во формат 2017, која ја отвора верзијата 2017 и секоја подоцнежна, со неговите групи, компоненти, материјали, текстури и ознаки.",
  "The model has no visible faces to export as .skp.": "Моделот нема видливи лица за извоз како .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: големината на облик се внесува додека се црта, и слики што се менуваат пропорционално."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: големината на облик се внесува додека се црта, и слики што се менуваат пропорционално.",
+ "Lighting:": "Осветлување:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Како се осветлуваат лицата: одозгора, како секогаш; од камерата, за лице гледано однапред да ја покаже својата вистинска боја; или без осветлување, секое лице во својата вистинска боја. Фрлените сенки и понатаму се цртаат кога се вклучени.",
+ "From above": "Одозгора",
+ "From the camera": "Од камерата",
+ "None (true colors)": "Без (вистински бои)",
+ "Translucent materials let light through": "Проѕирните материјали пропуштаат светлина",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стаклото и проѕирните слики фрлаат посветла сенка, колку попроѕирни толку посветла; исечената слика го фрла својот контур. Исклучено: под 70 % непроѕирност нема сенка, оттаму полна."
 }

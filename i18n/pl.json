@@ -5018,5 +5018,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Zapisuje model jako plik .skp w formacie 2017, który otwiera wersja 2017 i każda późniejsza, z jego grupami, komponentami, materiałami, teksturami i tagami.",
  "The model has no visible faces to export as .skp.": "Model nie ma widocznych ścian do wyeksportowania jako .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Arkusze: rozmiar kształtu wpisywany podczas rysowania i obrazy skalowane proporcjonalnie."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Arkusze: rozmiar kształtu wpisywany podczas rysowania i obrazy skalowane proporcjonalnie.",
+ "Lighting:": "Oświetlenie:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Jak oświetlane są ściany: z góry, jak zawsze; od kamery, aby ściana widziana na wprost miała swój prawdziwy kolor; albo wcale, każda ściana w swoim prawdziwym kolorze. Cienie rzucane nadal są rysowane, gdy są włączone.",
+ "From above": "Z góry",
+ "From the camera": "Od kamery",
+ "None (true colors)": "Brak (prawdziwe kolory)",
+ "Translucent materials let light through": "Materiały półprzezroczyste przepuszczają światło",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Szkło i przezroczyste obrazy rzucają jaśniejszy cień, tym jaśniejszy, im bardziej są przezroczyste; wycięty obraz rzuca swój kontur. Wyłączone: poniżej 70 % krycia brak cienia, od tej wartości pełny cień."
 }

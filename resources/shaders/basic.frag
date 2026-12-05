@@ -125,6 +125,18 @@ uniform vec3 u_light_fixed;
 // a sphere reads round instead of a flat disc (issue #873). Per pixel,
 // from the face's plane — the back pass carries positions only.
 uniform int u_back_shade;
+// How the style lights the faces (Styles ▸ Faces ▸ Lighting, #606 #1273),
+// set around the model's face passes only: 0 the fixed light the colours
+// were baked with (as always), 1 a light from the camera — the face's
+// angle to u_view_dir (unit, from the model toward the eye) with a floor
+// of CAMERA_AMBIENT, so a face seen head-on shows its true colour — and
+// 2 none: every face in its true colour. The bake is undone first: by
+// u_shade on a texture, by the bake's own law on per-vertex colours, and
+// on a plain colour when u_color_baked says it carries the bake.
+uniform int u_light_mode;
+uniform vec3 u_view_dir;
+uniform int u_color_baked;
+const float CAMERA_AMBIENT = 0.55;
 
 out vec4 fragColor;
 
@@ -461,6 +473,13 @@ float matte(vec3 n) {
     return 0.62 + 0.38 * abs(dot(n, u_light_fixed));
 }
 
+// The tone the bake gave a face of normal ``n`` (``Viewport._shade_factor``:
+// the matte law in 1/32 steps; a degenerate normal its middle tone).
+float baked_shade(vec3 n, float len_n) {
+    if (len_n <= 1e-20) return 0.84375;
+    return floor(matte(n / len_n) * 32.0 + 0.5) / 32.0;
+}
+
 float fog_amount() {
     float depth = u_fog_radial == 1 ? length(v_world - u_fog_eye)
                                     : dot(v_world - u_fog_eye, u_fog_forward);
@@ -523,12 +542,29 @@ void main() {
         // path), where it is honest "you are looking at the inside" feedback.
         vec4 front = (u_use_vcolor == 1) ? vec4(v_color, u_opacity) : u_color;
         c = (gl_FrontFacing || u_use_vcolor == 1) ? front : u_back_color;
-        if (u_back_shade == 1 && !gl_FrontFacing && u_use_vcolor == 0) {
+        if (u_back_shade == 1 && !gl_FrontFacing && u_use_vcolor == 0
+                && u_light_mode == 0) {
             float lb = length(n_world);
             if (lb > 1e-20) c.rgb *= matte(n_world / lb);
         }
     }
-    if (u_reshade == 1 && (u_use_texture == 1 || u_use_vcolor == 1)) {
+    if (u_light_mode != 0) {
+        // The style's own light in place of the baked one (no branch on a
+        // derivative: both normals were taken at the top of main).
+        float baked = 1.0;
+        if (u_use_texture == 1) {
+            baked = u_shade;
+        } else if (u_use_vcolor == 1 || u_color_baked == 1) {
+            baked = baked_shade(n_local, length(n_local));
+        }
+        float light = 1.0;
+        float lw = length(n_world);
+        if (u_light_mode == 1 && lw > 1e-20) {
+            light = CAMERA_AMBIENT + (1.0 - CAMERA_AMBIENT)
+                * abs(dot(n_world / lw, u_view_dir));
+        }
+        c.rgb = min(c.rgb * (light / max(baked, 1e-3)), vec3(1.0));
+    } else if (u_reshade == 1 && (u_use_texture == 1 || u_use_vcolor == 1)) {
         float ll = length(n_local);
         float lw = length(n_world);
         if (ll > 1e-20 && lw > 1e-20) {
@@ -565,6 +601,9 @@ void main() {
         float ndl = dot(nrm, u_sun_dir);
         float lit = (ndl > 0.0) ? shadow_light() : 0.0;
         float sun = clamp(ndl * 1.5, 0.0, 1.0);
+        // Unlit faces (#1273): the sun side keeps the paper's white, the
+        // far side and the cast shadows take the shade.
+        if (u_light_mode == 2) sun = (ndl > 0.0) ? 1.0 : 0.0;
         if (u_shadow_fill >= 1 && ndl > 0.0) {
             // Hatched: the face keeps its own light and the cast shadow is
             // drawn over it in lines. By hand, the face stays the paper's:

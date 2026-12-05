@@ -58,6 +58,12 @@ SHADOW_OUTLINE_RANGE = (1, 10)
 #: and its lines' width in logical pixels.
 HATCH_ANGLE_RANGE = (0, 179)
 HATCH_WIDTH_RANGE = (1, 5)
+#: How the faces are lit (Styles ▸ Faces ▸ Lighting, #606 #1273): the
+#: usual fixed light from above, a light from the camera — a face seen
+#: head-on shows its true colour, an oblique one darker — or none: every
+#: face in its true colour (white stays white). Cast shadows, when the
+#: scene has them on, draw over any of the three.
+FACE_LIGHTINGS = ("default", "camera", "none")
 
 #: The soft warm white of the faces that wear no material in the shaded
 #: modes — the matte cardstock of an architecture model. The style's Front
@@ -163,6 +169,9 @@ class Style:
     # black, with the lines in the edge colour — see ``shadow_tint`` and
     # ``shadow_ink``.
     shadow_color: tuple | None = None
+    # FACE_LIGHTINGS. Saved only when not the default, so a style or a
+    # document from before keeps its bytes.
+    face_lighting: str = "default"
     ao_distance: float = 0.5
     ao_intensity: float = 1.0
     # Fog: a depth fade measured along the camera's view direction. Distance
@@ -256,7 +265,8 @@ class Style:
                     "section_cut_width": 2.5, "shadow_fill": "plain",
                     "shadow_hatch_spacing": 6, "shadow_outline": False,
                     "shadow_outline_width": 1, "shadow_hatch_angle": 58,
-                    "shadow_hatch_width": 1, "shadow_linetype": "continuous"}
+                    "shadow_hatch_width": 1, "shadow_linetype": "continuous",
+                    "face_lighting": "default"}
         for attr, default in defaults.items():
             value = getattr(self, attr)
             if value != default:
@@ -364,6 +374,9 @@ class Style:
                              if isinstance(raw.get("shadow_linetype"), str)
                              and raw.get("shadow_linetype") else d.shadow_linetype),
             shadow_color=_rgb(raw.get("shadow_color"), None),
+            face_lighting=(raw.get("face_lighting")
+                           if raw.get("face_lighting") in FACE_LIGHTINGS
+                           else d.face_lighting),
             ao_distance=_clamped(raw.get("ao_distance"), d.ao_distance,
                                  AO_DISTANCE_RANGE),
             ao_intensity=_clamped(raw.get("ao_intensity"), d.ao_intensity,

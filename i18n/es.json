@@ -5009,5 +5009,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Guarda el modelo como archivo .skp en el formato 2017, que abren la versión 2017 y todas las posteriores, con sus grupos, componentes, materiales, texturas y etiquetas.",
  "The model has no visible faces to export as .skp.": "El modelo no tiene caras visibles que exportar como .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Láminas: la medida de una figura tecleada al dibujarla, e imágenes que se escalan en proporción."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Láminas: la medida de una figura tecleada al dibujarla, e imágenes que se escalan en proporción.",
+ "Lighting:": "Iluminación:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cómo se iluminan las caras: desde arriba, como siempre; desde la cámara, para que una cara vista de frente muestre su color real; o sin luz, cada cara en su color real. Las sombras proyectadas se siguen dibujando si están activadas.",
+ "From above": "Desde arriba",
+ "From the camera": "Desde la cámara",
+ "None (true colors)": "Ninguna (colores reales)",
+ "Translucent materials let light through": "Los materiales translúcidos dejan pasar la luz",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "El vidrio y las imágenes transparentes proyectan una sombra más clara, cuanto más transparentes más clara; una imagen recortada proyecta su silueta. Desactivado: por debajo del 70 % de opacidad no hay sombra y desde ahí es completa."
 }

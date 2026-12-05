@@ -5016,5 +5016,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salva o modelo como arquivo .skp no formato 2017, que a versão 2017 e todas as posteriores abrem, com seus grupos, componentes, materiais, texturas e etiquetas.",
  "The model has no visible faces to export as .skp.": "O modelo não tem faces visíveis para exportar como .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Pranchas: a medida de uma forma digitada ao desenhá-la, e imagens que se redimensionam em proporção."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Pranchas: a medida de uma forma digitada ao desenhá-la, e imagens que se redimensionam em proporção.",
+ "Lighting:": "Iluminação:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Como as faces são iluminadas: de cima, como sempre; da câmera, para que uma face vista de frente mostre sua cor real; ou sem luz, cada face na sua cor real. As sombras projetadas continuam sendo desenhadas quando ativadas.",
+ "From above": "De cima",
+ "From the camera": "Da câmera",
+ "None (true colors)": "Nenhuma (cores reais)",
+ "Translucent materials let light through": "Materiais translúcidos deixam a luz passar",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "O vidro e as imagens transparentes projetam uma sombra mais clara, quanto mais transparentes mais clara; uma imagem recortada projeta sua silhueta. Desativado: abaixo de 70 % de opacidade não há sombra, a partir daí é completa."
 }
