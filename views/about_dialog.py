@@ -367,6 +367,10 @@ CONTRIBUTORS = [
     ("Spirou4D",
      "The report of groups and components that could not be rotated.",
      "https://github.com/Spirou4D"),
+    ("Ronaldo Alves",
+     "Sheets: a shape's size typed while drawing it, and pictures that "
+     "resize in proportion.",
+     "https://github.com/ronaldogalves"),
     ("Felipe Breia",
      "The idea of the interface contest and its most voted proposal: the "
      "radial menu.",

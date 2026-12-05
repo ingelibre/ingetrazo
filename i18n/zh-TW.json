@@ -4992,5 +4992,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "安裝未經審查的擴充功能前的確認、更安全的外部壓縮檔、含群組與標籤的 COLLADA 匯出，以及副本與已復原匯入的修正。 以及放射狀選單的設計：固定的扇區與按住即用的工具鍵。",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "將模型儲存為 2017 格式的 .skp 檔案，2017 版及之後的所有版本都能開啟，並保留其群組、元件、材質、紋理和標籤。",
- "The model has no visible faces to export as .skp.": "模型中沒有可匯出為 .skp 的可見面。"
+ "The model has no visible faces to export as .skp.": "模型中沒有可匯出為 .skp 的可見面。",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "圖紙：繪製圖形時輸入尺寸，圖片按比例縮放。"
 }

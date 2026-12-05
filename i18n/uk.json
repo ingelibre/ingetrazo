@@ -4997,5 +4997,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Підтвердження перед встановленням розширення, яке ніхто не перевіряв, безпечніші зовнішні архіви, експорт COLLADA з групами й тегами та виправлення для копій і скасованих імпортів. І дизайн кругового меню: нерухомі сектори та утримувана клавіша для інструментів.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Зберігає модель у файл .skp формату 2017, який відкривають версія 2017 і всі новіші, з її групами, компонентами, матеріалами, текстурами й тегами.",
- "The model has no visible faces to export as .skp.": "У моделі немає видимих граней для експорту в .skp."
+ "The model has no visible faces to export as .skp.": "У моделі немає видимих граней для експорту в .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Аркуші: розмір фігури вводиться під час малювання, а зображення масштабуються пропорційно."
 }

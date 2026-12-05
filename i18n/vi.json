@@ -5016,5 +5016,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Hộp xác nhận trước khi cài tiện ích mở rộng chưa ai kiểm duyệt, tệp nén từ bên ngoài an toàn hơn, xuất COLLADA kèm nhóm và thẻ, cùng sửa lỗi bản sao và lệnh nhập đã hoàn tác. Và thiết kế menu tròn: các ô cố định và một phím giữ để chọn công cụ.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Lưu mô hình thành tệp .skp ở định dạng 2017, mở được trong phiên bản 2017 và mọi phiên bản sau, cùng các nhóm, thành phần, vật liệu, kết cấu bề mặt và thẻ.",
- "The model has no visible faces to export as .skp.": "Mô hình không có mặt nào hiển thị để xuất ra .skp."
+ "The model has no visible faces to export as .skp.": "Mô hình không có mặt nào hiển thị để xuất ra .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Bản vẽ: nhập kích thước hình khi đang vẽ, và hình ảnh thay đổi kích thước theo tỷ lệ."
 }

@@ -4989,5 +4989,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "아무도 검토하지 않은 확장 기능 설치 전 확인, 외부에서 받은 더 안전한 압축 파일, 그룹과 태그를 포함한 COLLADA 내보내기, 복사본과 실행 취소된 가져오기 수정. 그리고 원형 메뉴의 디자인: 고정된 구역과 도구용으로 길게 누르는 키.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "모델을 2017 형식의 .skp 파일로 저장합니다. 2017 버전과 이후 모든 버전에서 열리며 그룹, 컴포넌트, 재질, 텍스처, 태그가 유지됩니다.",
- "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다."
+ "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "시트: 도형을 그리면서 크기를 입력하고, 그림은 비율에 맞게 크기가 바뀝니다."
 }

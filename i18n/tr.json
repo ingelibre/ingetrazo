@@ -4988,5 +4988,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "İncelenmemiş eklentiyi yüklemeden önce onay, dış kaynaklı arşivlerin güvenliği, grup ve etiketlerle COLLADA dışa aktarımı; kopyalar ve geri alınan içe aktarımlar için düzeltmeler. Ve dairesel menünün tasarımı: sabit dilimler ve araçlar için basılı tutulan bir tuş.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Modeli 2017 biçiminde bir .skp dosyası olarak kaydeder; 2017 sürümü ve sonraki tüm sürümler açar, grupları, bileşenleri, malzemeleri, dokuları ve etiketleriyle birlikte.",
- "The model has no visible faces to export as .skp.": "Modelde .skp olarak dışa aktarılacak görünür yüz yok."
+ "The model has no visible faces to export as .skp.": "Modelde .skp olarak dışa aktarılacak görünür yüz yok.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Paftalar: bir şeklin ölçüsü çizerken yazılır ve resimler orantılı olarak boyutlanır."
 }

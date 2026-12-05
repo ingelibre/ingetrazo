@@ -4991,5 +4991,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Una confirmació abans d'instal·lar una extensió que ningú no ha revisat, fitxers comprimits externs més segurs, exportació COLLADA amb grups i etiquetes, i correccions de còpies i importacions desfetes. I el disseny del menú radial: sectors fixos i una tecla mantinguda per a les eines.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Desa el model com a fitxer .skp en el format 2017, que obren la versió 2017 i totes les posteriors, amb els seus grups, components, materials, textures i etiquetes.",
- "The model has no visible faces to export as .skp.": "El model no té cares visibles per exportar com a .skp."
+ "The model has no visible faces to export as .skp.": "El model no té cares visibles per exportar com a .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció."
 }

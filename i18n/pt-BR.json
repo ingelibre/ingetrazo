@@ -4995,5 +4995,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Uma confirmação antes de instalar uma extensão que ninguém revisou, arquivos compactados externos mais seguros, exportação COLLADA com grupos e etiquetas, e correções para cópias e importações desfeitas. E o design do menu radial: setores fixos e uma tecla segurada para as ferramentas.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salva o modelo como arquivo .skp no formato 2017, que a versão 2017 e todas as posteriores abrem, com seus grupos, componentes, materiais, texturas e etiquetas.",
- "The model has no visible faces to export as .skp.": "O modelo não tem faces visíveis para exportar como .skp."
+ "The model has no visible faces to export as .skp.": "O modelo não tem faces visíveis para exportar como .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Pranchas: a medida de uma forma digitada ao desenhá-la, e imagens que se redimensionam em proporção."
 }

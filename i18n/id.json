@@ -4992,5 +4992,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Konfirmasi sebelum memasang ekstensi yang belum ditinjau siapa pun, arsip dari luar yang lebih aman, ekspor COLLADA dengan grup dan tag, serta perbaikan untuk salinan dan impor yang diurungkan. Dan desain menu radial: sektor tetap dan tombol yang ditahan untuk alat.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Simpan model sebagai berkas .skp dalam format 2017, yang dapat dibuka versi 2017 dan semua versi sesudahnya, lengkap dengan grup, komponen, material, tekstur, dan tagnya.",
- "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp."
+ "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional."
 }

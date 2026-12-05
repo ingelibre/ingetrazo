@@ -4988,5 +4988,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "O confirmare înainte de a instala o extensie pe care nu a revizuit-o nimeni, arhive din exterior mai sigure, export COLLADA cu grupuri și etichete și remedieri pentru copii și importuri anulate. Și designul meniului radial: sectoare fixe și o tastă ținută apăsată pentru instrumente.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salvează modelul ca fișier .skp în formatul 2017, pe care îl deschid versiunea 2017 și toate cele ulterioare, cu grupurile, componentele, materialele, texturile și etichetele sale.",
- "The model has no visible faces to export as .skp.": "Modelul nu are fețe vizibile de exportat ca .skp."
+ "The model has no visible faces to export as .skp.": "Modelul nu are fețe vizibile de exportat ca .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional."
 }

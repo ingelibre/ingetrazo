@@ -4992,5 +4992,6 @@
  "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "ການຢືນຢັນກ່ອນຕິດຕັ້ງສ່ວນຂະຫຍາຍທີ່ຍັງບໍ່ມີໃຜກວດ, ໄຟລ໌ບີບອັດຈາກພາຍນອກທີ່ປອດໄພຂຶ້ນ, ການສົ່ງອອກ COLLADA ພ້ອມກຸ່ມ ແລະ ແທັກ, ແລະ ການແກ້ໄຂສຳເນົາ ແລະ ການນຳເຂົ້າທີ່ຖືກຍົກເລີກ. ແລະ ການອອກແບບເມນູວົງມົນ: ຂະແໜງຄົງທີ່ ແລະ ປຸ່ມທີ່ກົດຄ້າງໄວ້ສຳລັບເຄື່ອງມື.",
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "ບັນທຶກແບບຈຳລອງເປັນໄຟລ໌ .skp ໃນຮູບແບບ 2017 ເຊິ່ງເປີດໄດ້ໃນເວີຊັນ 2017 ແລະ ທຸກເວີຊັນຫຼັງຈາກນັ້ນ ພ້ອມກຸ່ມ, ອົງປະກອບ, ວັດສະດຸ, ພື້ນຜິວ ແລະ ແທັກ.",
- "The model has no visible faces to export as .skp.": "ແບບຈຳລອງບໍ່ມີໜ້າທີ່ເຫັນໄດ້ເພື່ອສົ່ງອອກເປັນ .skp."
+ "The model has no visible faces to export as .skp.": "ແບບຈຳລອງບໍ່ມີໜ້າທີ່ເຫັນໄດ້ເພື່ອສົ່ງອອກເປັນ .skp.",
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "ແຜ່ນ: ພິມຂະໜາດຂອງຮູບຮ່າງຂະນະແຕ້ມ, ແລະ ຮູບພາບທີ່ປັບຂະໜາດຕາມອັດຕາສ່ວນ."
 }
