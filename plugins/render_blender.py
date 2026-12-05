@@ -1069,12 +1069,14 @@ class RenderPanel(QWidget):
             str(st.value(_SETTINGS + "transparent", "0")) == "1")
         form.addRow(self._transparent)
         # The drone photo around the model, as the view shows it.
-        self._backdrop = QCheckBox(tr("Include the drone survey and the "
-                                      "reference images"))
+        self._backdrop = QCheckBox(tr("Include the drone survey, the "
+                                      "reference images and the base map"))
         self._backdrop.setToolTip(tr(
-            "The photogrammetric survey and the images placed in the model "
-            "(an orthophoto under it, a plan), where the view shows them "
-            "and in the colours of their photo. Hidden ones stay out."))
+            "The photogrammetric survey, the images placed in the model "
+            "(an orthophoto under it, a plan) and the base map or the 3D "
+            "terrain, where the view shows them and in the colours of "
+            "their photo. Hidden ones stay out; the map takes only the "
+            "tiles already downloaded."))
         self._backdrop.setChecked(
             str(st.value(_SETTINGS + "backdrop", "1")) != "0")
         form.addRow(self._backdrop)

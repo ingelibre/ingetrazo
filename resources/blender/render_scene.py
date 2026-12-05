@@ -1533,8 +1533,8 @@ def _no_shadow(obj):
 
 
 def add_backdrop(scene, cfg, ambience):
-    """Build the survey and the reference images of the job's
-    ``backdrop``; the objects made."""
+    """Build the survey, the reference images and the base map or the
+    3D terrain of the job's ``backdrop``; the objects made."""
     if not cfg:
         return []
     day = ambience == "day"
@@ -1565,6 +1565,12 @@ def add_backdrop(scene, cfg, ambience):
         obj = _survey_object(scene, survey, cfg, day, full)
         if obj is not None:
             made.append(obj)
+    # The base map or the 3D terrain under it all: meshes in the survey's
+    # form, with a name and the map's opacity.
+    for ground in cfg.get("maps") or []:
+        obj = _survey_object(scene, ground, cfg, day, full)
+        if obj is not None:
+            made.append(obj)
     say("backdrop", len(made))
     return made
 
@@ -1576,7 +1582,9 @@ def _survey_object(scene, cfg, backdrop, day, full):
     tri = np.fromfile(cfg["tri"], dtype="<u4").reshape(-1, 3)
     if not len(tri):
         return None
-    mesh = bpy.data.meshes.new("IngeTrazo survey")
+    name = cfg.get("name") or "IngeTrazo survey"
+    opacity = float(cfg.get("opacity", 1.0))
+    mesh = bpy.data.meshes.new(name)
     mesh.vertices.add(len(pos) // 3)
     mesh.vertices.foreach_set("co", pos)
     mesh.loops.add(tri.size)
@@ -1595,11 +1603,11 @@ def _survey_object(scene, cfg, backdrop, day, full):
     for i, part in enumerate(cfg.get("materials") or []):
         image = _load_picture(part["texture"]) if part.get("texture") else None
         mesh.materials.append(backdrop_material(
-            f"IngeTrazo survey {i}", image, backdrop, day, full, True))
+            f"{name} {i}", image, backdrop, day, full, True, opacity))
         index[part["start"]:part["start"] + part["count"]] = i
     mesh.polygons.foreach_set("material_index", index)
     mesh.update()
-    obj = bpy.data.objects.new("IngeTrazo survey", mesh)
+    obj = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(obj)
     _no_shadow(obj)
     ratio = float(cfg.get("decimate", 1.0))
