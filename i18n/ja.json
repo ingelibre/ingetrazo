@@ -5225,5 +5225,14 @@
  "Include the drone survey and the reference images": "写真測量メッシュと参照画像を含める",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ドローンの写真測量メッシュとモデルに配置した画像（下に敷いたオルソ画像、図面）を、ビューに表示されている位置に、写真の色のまま含めます。非表示のものは含めません。",
  "Swap with": "入れ替え",
- "{name} (separate window)": "{name}（別ウィンドウ）"
+ "{name} (separate window)": "{name}（別ウィンドウ）",
+ "Included with IngeTrazo · v{version}": "IngeTrazo に同梱 · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "動作するのは IngeTrazo に同梱のコピー (v{version}) です。",
+ "Quick render": "クイックレンダリング",
+ "Quick render…": "クイックレンダリング…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render Studio で Blender レンダリング：ルック、ライティング、ライブプレビュー。",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "サイドパネルのクイックレンダリング：シーン、カメラ、ライト、フォトメッシュ。",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ルック、ワンクリックのライティング、ライブプレビュー、再レンダリングなしのレタッチ…は Render Studio のパネルで",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio（0.6.5 以降の IngeTrazo の主なレンダリング）：Blender 向けのルック、ワンクリックのライティング、ライブプレビュー、マテリアル、断面。カタルーニャ語訳 (#1497) とモデル情報の「位置」タブ (#1502)。",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio には Blender {need} 以降が必要ですが、これは Blender {have} です。代わりにクイックレンダリングを開きます。"
 }

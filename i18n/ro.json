@@ -5224,5 +5224,14 @@
  "Include the drone survey and the reference images": "Include rețeaua fotogrammetrică și imaginile de referință",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Rețeaua fotogrammetrică a dronei și imaginile plasate în model (o ortofotografie dedesubt, un plan), acolo unde le arată vederea și în culorile fotografiei lor. Cele ascunse rămân pe dinafară.",
  "Swap with": "Schimbă cu",
- "{name} (separate window)": "{name} (fereastră separată)"
+ "{name} (separate window)": "{name} (fereastră separată)",
+ "Included with IngeTrazo · v{version}": "Inclus cu IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Rulează copia inclusă în IngeTrazo (v{version}).",
+ "Quick render": "Randare rapidă",
+ "Quick render…": "Randare rapidă…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Randează modelul în Blender cu Render Studio: look-uri, lumini, previzualizare live.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Randarea rapidă din panoul lateral: scene, cameră, lumini, plasă foto.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Look-uri, lumini dintr-un clic, previzualizare live, retușuri fără a randa din nou… în panoul Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, randarea principală a IngeTrazo din 0.6.5: look-uri, lumini dintr-un clic, previzualizare live, materiale și secțiuni pentru Blender. Traducerea în catalană (#1497) și fila Locație din Informații despre model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio necesită Blender {need} sau mai nou, iar acesta este Blender {have}: se deschide randarea rapidă."
 }

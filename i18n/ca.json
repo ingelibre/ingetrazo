@@ -5227,5 +5227,14 @@
  "Include the drone survey and the reference images": "Inclou la malla fotogramètrica i les imatges de referència",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La malla fotogramètrica del dron i les imatges col·locades al model (una ortofoto a sota, un plànol), on les mostra la vista i amb els colors de la seva foto. Les ocultes en queden fora.",
  "Swap with": "Intercanvia amb",
- "{name} (separate window)": "{name} (finestra a part)"
+ "{name} (separate window)": "{name} (finestra a part)",
+ "Included with IngeTrazo · v{version}": "Inclosa amb IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "La que funciona és la còpia inclosa amb IngeTrazo (v{version}).",
+ "Quick render": "Render ràpid",
+ "Quick render…": "Render ràpid…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Renderitza el model a Blender amb Render Studio: looks, llums, previsualització en directe.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "El render ràpid del plafó lateral: escenes, càmera, llums, malla fotogràfica.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, llums d'un clic, previsualització en directe, retoc sense tornar a renderitzar… al plafó de Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, el render principal d'IngeTrazo des de la 0.6.5: looks, llums d'un clic, previsualització en directe, materials i seccions per a Blender. La traducció al català (#1497) i la pestanya Ubicació de la Informació del model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio necessita Blender {need} o posterior i aquest és Blender {have}: s'obre el render ràpid."
 }

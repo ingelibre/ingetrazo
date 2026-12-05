@@ -130,12 +130,18 @@ def test_every_message_of_the_interface_is_in_spanish():
     a Spanish interface. Spanish is the catalogue the others are checked
     against, so it must carry every literal ``tr("…")`` of the program."""
     import ast
+    from core.extensions import vendored_plugin_dirs
     root = _I18N_DIR.parent
     spanish = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    # An included community extension (Render Studio) translates itself
+    # with its own catalogues and its own tr().
+    vendored = tuple(v.resolve() for v in vendored_plugin_dirs())
     missing = {}
     for folder in ("views", "tools", "plugins", "core", "formats", "georef",
                    "analysis"):
         for path in sorted((root / folder).rglob("*.py")):
+            if any(v in path.resolve().parents for v in vendored):
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if (isinstance(node, ast.Call)

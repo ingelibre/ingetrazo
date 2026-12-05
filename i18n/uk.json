@@ -5233,5 +5233,14 @@
  "Include the drone survey and the reference images": "Включити фотограмметричну сітку та опорні зображення",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограмметрична сітка з дрона та зображення, розміщені в моделі (ортофотоплан під нею, план), там, де їх показує вигляд, і в кольорах їхнього фото. Приховані не потрапляють.",
  "Swap with": "Поміняти місцями з",
- "{name} (separate window)": "{name} (окреме вікно)"
+ "{name} (separate window)": "{name} (окреме вікно)",
+ "Included with IngeTrazo · v{version}": "Входить до складу IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Працює копія, що входить до IngeTrazo (v{version}).",
+ "Quick render": "Швидкий рендер",
+ "Quick render…": "Швидкий рендер…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендер моделі в Blender через Render Studio: образи, світло, живий попередній перегляд.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Швидкий рендер бічної панелі: сцени, камера, світло, фотосітка.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Образи, світло одним клацанням, живий попередній перегляд, правки без повторного рендеру… на панелі Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio — основний рендер IngeTrazo з версії 0.6.5: образи, світло одним клацанням, живий попередній перегляд, матеріали й перерізи для Blender. Каталонський переклад (#1497) і вкладка «Розташування» у відомостях про модель (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio потребує Blender {need} або новішого, а це Blender {have}: натомість відкривається швидкий рендер."
 }

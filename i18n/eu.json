@@ -5224,5 +5224,14 @@
  "Include the drone survey and the reference images": "Sartu sare fotogrametrikoa eta erreferentziako irudiak",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Dronearen sare fotogrametrikoa eta ereduan jarritako irudiak (ortoargazki bat azpian, plano bat), bistak erakusten dituen lekuan eta beren argazkiaren koloreekin. Ezkutatutakoak kanpoan geratzen dira.",
  "Swap with": "Trukatu honekin",
- "{name} (separate window)": "{name} (leiho bereizia)"
+ "{name} (separate window)": "{name} (leiho bereizia)",
+ "Included with IngeTrazo · v{version}": "IngeTrazo-rekin barne · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo-rekin datorren kopia (v{version}) da exekutatzen dena.",
+ "Quick render": "Errendatze azkarra",
+ "Quick render…": "Errendatze azkarra…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Eredua Blender-en errendatu Render Studio-rekin: itxurak, argiak, zuzeneko aurrebista.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Alboko paneleko errendatze azkarra: eszenak, kamera, argiak, sare fotografikoa.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Itxurak, klik bakarreko argiak, zuzeneko aurrebista, berriz errendatu gabe ukitzea… Render Studio-ren panelean",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, IngeTrazo-ren errendatze nagusia 0.6.5-etik: itxurak, klik bakarreko argiak, zuzeneko aurrebista, Blender-erako materialak eta sekzioak. Katalanerako itzulpena (#1497) eta Ereduaren informazioa leihoko Kokapena fitxa (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio-k Blender {need} edo berriagoa behar du eta hau Blender {have} da: errendatze azkarra irekiko da."
 }

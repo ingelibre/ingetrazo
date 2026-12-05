@@ -5224,5 +5224,14 @@
  "Include the drone survey and the reference images": "Συμπερίληψη του φωτογραμμετρικού πλέγματος και των εικόνων αναφοράς",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Το φωτογραμμετρικό πλέγμα του drone και οι εικόνες που έχουν τοποθετηθεί στο μοντέλο (μια ορθοφωτογραφία από κάτω, ένα σχέδιο), εκεί που τις δείχνει η προβολή και με τα χρώματα της φωτογραφίας τους. Οι κρυφές μένουν εκτός.",
  "Swap with": "Εναλλαγή με",
- "{name} (separate window)": "{name} (ξεχωριστό παράθυρο)"
+ "{name} (separate window)": "{name} (ξεχωριστό παράθυρο)",
+ "Included with IngeTrazo · v{version}": "Περιλαμβάνεται στο IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Εκτελείται το αντίγραφο που περιλαμβάνεται στο IngeTrazo (v{version}).",
+ "Quick render": "Γρήγορη απόδοση",
+ "Quick render…": "Γρήγορη απόδοση…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Απόδοση του μοντέλου στο Blender με το Render Studio: όψεις, φωτισμός, ζωντανή προεπισκόπηση.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Η γρήγορη απόδοση του πλευρικού πάνελ: σκηνές, κάμερα, φώτα, φωτογραμμετρικό πλέγμα.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, ρετούς χωρίς νέα απόδοση… στο πάνελ του Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Το Render Studio, η κύρια απόδοση του IngeTrazo από την 0.6.5: όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, υλικά και τομές για το Blender. Η καταλανική μετάφραση (#1497) και η καρτέλα Τοποθεσία των Πληροφοριών μοντέλου (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Το Render Studio χρειάζεται Blender {need} ή νεότερο και αυτό είναι Blender {have}: ανοίγει η γρήγορη απόδοση."
 }

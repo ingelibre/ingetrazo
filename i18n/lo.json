@@ -5228,5 +5228,14 @@
  "Include the drone survey and the reference images": "ລວມເອົາເມັດຊ໌ໂຟໂຕແກຣມເມທຣີ ແລະ ຮູບອ້າງອີງ",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ເມັດຊ໌ໂຟໂຕແກຣມເມທຣີຈາກໂດຣນ ແລະ ຮູບທີ່ວາງໄວ້ໃນແບບຈຳລອງ (ຮູບອໍໂທຢູ່ລຸ່ມ, ແຜນຜັງ) ໃນບ່ອນທີ່ມຸມມອງສະແດງ ແລະ ດ້ວຍສີຂອງຮູບຖ່າຍ. ອັນທີ່ເຊື່ອງໄວ້ຈະບໍ່ຖືກລວມ.",
  "Swap with": "ສັບປ່ຽນກັບ",
- "{name} (separate window)": "{name} (ໜ້າຕ່າງແຍກ)"
+ "{name} (separate window)": "{name} (ໜ້າຕ່າງແຍກ)",
+ "Included with IngeTrazo · v{version}": "ມານຳ IngeTrazo ແລ້ວ · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "ສຳເນົາທີ່ມານຳ IngeTrazo (v{version}) ແມ່ນອັນທີ່ເຮັດວຽກ.",
+ "Quick render": "ປະມວນຜົນພາບດ່ວນ",
+ "Quick render…": "ປະມວນຜົນພາບດ່ວນ…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "ປະມວນຜົນພາບແບບຈຳລອງໃນ Blender ດ້ວຍ Render Studio: ຮູບແບບພາບ, ແສງ, ເບິ່ງຕົວຢ່າງສົດ.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "ການປະມວນຜົນພາບດ່ວນຂອງແຖບຂ້າງ: ສາກ, ກ້ອງ, ແສງ, ຕາໜ່າງພາບຖ່າຍ.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ຮູບແບບພາບ, ແສງຄລິກດຽວ, ເບິ່ງຕົວຢ່າງສົດ, ແຕ່ງພາບໂດຍບໍ່ຕ້ອງປະມວນຜົນໃໝ່… ໃນແຜງຂອງ Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, ການປະມວນຜົນພາບຫຼັກຂອງ IngeTrazo ຕັ້ງແຕ່ 0.6.5: ຮູບແບບພາບ, ແສງຄລິກດຽວ, ເບິ່ງຕົວຢ່າງສົດ, ວັດສະດຸ ແລະ ຮູບຕັດສຳລັບ Blender. ການແປພາສາກາຕາລັນ (#1497) ແລະ ແຖບທີ່ຕັ້ງໃນຂໍ້ມູນແບບຈຳລອງ (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio ຕ້ອງການ Blender {need} ຫຼື ໃໝ່ກວ່າ ແລະ ນີ້ແມ່ນ Blender {have}: ຈະເປີດການປະມວນຜົນພາບດ່ວນແທນ."
 }

@@ -5228,5 +5228,14 @@
  "Include the drone survey and the reference images": "Включване на фотограметричната мрежа и референтните изображения",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметричната мрежа от дрона и изображенията, поставени в модела (ортофото под него, план), там, където изгледът ги показва, и в цветовете на тяхната снимка. Скритите остават извън.",
  "Swap with": "Размяна с",
- "{name} (separate window)": "{name} (отделен прозорец)"
+ "{name} (separate window)": "{name} (отделен прозорец)",
+ "Included with IngeTrazo · v{version}": "Включено в IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Работи копието, включено в IngeTrazo (v{version}).",
+ "Quick render": "Бързо рендериране",
+ "Quick render…": "Бързо рендериране…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендерира модела в Blender с Render Studio: визии, светлина, преглед на живо.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Бързото рендериране от страничния панел: сцени, камера, светлини, фотомрежа.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Визии, светлина с едно щракване, преглед на живо, ретуш без ново рендериране… в панела на Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, основното рендериране на IngeTrazo от 0.6.5: визии, светлина с едно щракване, преглед на живо, материали и сечения за Blender. Каталунският превод (#1497) и разделът „Местоположение“ в информацията за модела (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio изисква Blender {need} или по-нов, а това е Blender {have}: вместо него се отваря бързото рендериране."
 }

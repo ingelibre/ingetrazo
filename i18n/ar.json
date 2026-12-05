@@ -5261,5 +5261,14 @@
  "Include the drone survey and the reference images": "تضمين الشبكة الفوتوغرامترية والصور المرجعية",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "الشبكة الفوتوغرامترية من الطائرة المسيّرة والصور الموضوعة في النموذج (صورة جوية مصححة تحته، مخطط)، حيث يعرضها المشهد وبألوان صورتها. المخفية تبقى خارجاً.",
  "Swap with": "تبديل مع",
- "{name} (separate window)": "{name} (نافذة منفصلة)"
+ "{name} (separate window)": "{name} (نافذة منفصلة)",
+ "Included with IngeTrazo · v{version}": "متضمن مع IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "النسخة المضمّنة مع IngeTrazo (v{version}) هي التي تعمل.",
+ "Quick render": "تصيير سريع",
+ "Quick render…": "تصيير سريع…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "تصيير النموذج في Blender باستخدام Render Studio: مظاهر وإضاءة ومعاينة حية.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "التصيير السريع في اللوحة الجانبية: المشاهد والكاميرا والإضاءة والشبكة الفوتوغرافية.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "مظاهر، إضاءة بنقرة، معاينة حية، تنقيح دون تصيير من جديد… في لوحة Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio، أداة التصيير الرئيسية في IngeTrazo منذ 0.6.5: مظاهر، إضاءة بنقرة، معاينة حية، مواد ومقاطع لـ Blender. الترجمة الكتالونية (#1497) وتبويب الموقع في معلومات النموذج (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "يحتاج Render Studio إلى Blender {need} أو أحدث وهذا Blender {have}: سيُفتح التصيير السريع بدلًا منه."
 }

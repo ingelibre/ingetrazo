@@ -5224,5 +5224,14 @@
  "Include the drone survey and the reference images": "Fotogrametri ağını ve referans görüntüleri dahil et",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "İHA'nın fotogrametri ağı ve modele yerleştirilen görüntüler (altında bir ortofoto, bir plan), görünümün gösterdiği yerde ve fotoğraflarının renkleriyle. Gizli olanlar dışarıda kalır.",
  "Swap with": "Şununla değiştir",
- "{name} (separate window)": "{name} (ayrı pencere)"
+ "{name} (separate window)": "{name} (ayrı pencere)",
+ "Included with IngeTrazo · v{version}": "IngeTrazo ile birlikte gelir · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Çalışan, IngeTrazo ile gelen kopyadır (v{version}).",
+ "Quick render": "Hızlı işleme",
+ "Quick render…": "Hızlı işleme…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Modeli Render Studio ile Blender'da işle: görünümler, ışıklar, canlı önizleme.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Yan paneldeki hızlı işleme: sahneler, kamera, ışıklar, fotoğraf ağı.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Görünümler, tek tıkla ışıklar, canlı önizleme, yeniden işlemeden rötuş… Render Studio panelinde",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, 0.6.5'ten beri IngeTrazo'nun ana işleyicisi: Blender için görünümler, tek tıkla ışıklar, canlı önizleme, malzemeler ve kesitler. Katalanca çeviri (#1497) ve Model Bilgisi'nin Konum sekmesi (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio için Blender {need} veya daha yenisi gerekir, bu Blender {have}: bunun yerine hızlı işleme açılır."
 }

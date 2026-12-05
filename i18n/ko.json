@@ -5225,5 +5225,14 @@
  "Include the drone survey and the reference images": "사진측량 메시와 참조 이미지 포함",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "드론의 사진측량 메시와 모델에 배치한 이미지(아래에 깐 정사영상, 도면)를 뷰에 보이는 위치에 사진의 색 그대로 포함합니다. 숨긴 것은 포함하지 않습니다.",
  "Swap with": "다음과 바꾸기",
- "{name} (separate window)": "{name} (별도 창)"
+ "{name} (separate window)": "{name} (별도 창)",
+ "Included with IngeTrazo · v{version}": "IngeTrazo에 포함됨 · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo에 포함된 사본(v{version})이 실행됩니다.",
+ "Quick render": "빠른 렌더링",
+ "Quick render…": "빠른 렌더링…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render Studio로 Blender에서 모델 렌더링: 룩, 조명, 실시간 미리보기.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "사이드 패널의 빠른 렌더링: 장면, 카메라, 조명, 사진 메시.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "룩, 원클릭 조명, 실시간 미리보기, 다시 렌더링하지 않는 보정… Render Studio 패널에서",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "0.6.5부터 IngeTrazo의 기본 렌더링인 Render Studio: Blender용 룩, 원클릭 조명, 실시간 미리보기, 재질과 단면. 카탈루냐어 번역 (#1497)과 모델 정보의 위치 탭 (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio에는 Blender {need} 이상이 필요하지만 이것은 Blender {have}입니다. 대신 빠른 렌더링을 엽니다."
 }

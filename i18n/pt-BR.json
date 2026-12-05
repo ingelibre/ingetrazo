@@ -5231,5 +5231,14 @@
  "Include the drone survey and the reference images": "Incluir a malha fotogramétrica e as imagens de referência",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "A malha fotogramétrica do drone e as imagens colocadas no modelo (uma ortofoto embaixo, uma planta), onde a vista as mostra e com as cores da sua foto. As ocultas ficam de fora.",
  "Swap with": "Trocar com",
- "{name} (separate window)": "{name} (janela separada)"
+ "{name} (separate window)": "{name} (janela separada)",
+ "Included with IngeTrazo · v{version}": "Incluída no IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "A que funciona é a cópia incluída no IngeTrazo (v{version}).",
+ "Quick render": "Render rápido",
+ "Quick render…": "Render rápido…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Renderiza o modelo no Blender com o Render Studio: looks, luzes, prévia ao vivo.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "O render rápido do painel lateral: cenas, câmera, luzes, malha fotográfica.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, luzes em um clique, prévia ao vivo, retoques sem renderizar de novo… no painel do Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, o render principal do IngeTrazo desde a 0.6.5: looks, luzes em um clique, prévia ao vivo, materiais e cortes para o Blender. A tradução para o catalão (#1497) e a aba Localização das Informações do modelo (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "O Render Studio precisa do Blender {need} ou mais recente e este é o Blender {have}: o render rápido abre no lugar."
 }

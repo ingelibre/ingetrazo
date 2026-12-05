@@ -5233,5 +5233,14 @@
  "Include the drone survey and the reference images": "Uwzględnij siatkę fotogrametryczną i obrazy referencyjne",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Siatka fotogrametryczna z drona i obrazy umieszczone w modelu (ortofotomapa pod nim, plan) tam, gdzie pokazuje je widok, i w kolorach ich zdjęcia. Ukryte zostają pominięte.",
  "Swap with": "Zamień z",
- "{name} (separate window)": "{name} (osobne okno)"
+ "{name} (separate window)": "{name} (osobne okno)",
+ "Included with IngeTrazo · v{version}": "Dołączone do IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Działa kopia dołączona do IngeTrazo (v{version}).",
+ "Quick render": "Szybki render",
+ "Quick render…": "Szybki render…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Renderuj model w Blenderze za pomocą Render Studio: looki, światło, podgląd na żywo.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Szybki render z panelu bocznego: sceny, kamera, światła, siatka fotograficzna.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looki, światło jednym kliknięciem, podgląd na żywo, poprawki bez ponownego renderowania… w panelu Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, główny render IngeTrazo od wersji 0.6.5: looki, światło jednym kliknięciem, podgląd na żywo, materiały i przekroje dla Blendera. Tłumaczenie na kataloński (#1497) i karta Lokalizacja w Informacjach o modelu (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio wymaga Blendera {need} lub nowszego, a to jest Blender {have}: zamiast niego otwiera się szybki render."
 }

@@ -5228,5 +5228,14 @@
  "Include the drone survey and the reference images": "包含攝影測量網格與參考影像",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "無人機的攝影測量網格與放置在模型中的影像（下方的正射影像、平面圖），依視圖中顯示的位置並保留照片原有的顏色。隱藏的不會包含。",
  "Swap with": "交換為",
- "{name} (separate window)": "{name}（獨立視窗）"
+ "{name} (separate window)": "{name}（獨立視窗）",
+ "Included with IngeTrazo · v{version}": "隨 IngeTrazo 提供 · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "執行的是隨 IngeTrazo 提供的副本 (v{version})。",
+ "Quick render": "快速算圖",
+ "Quick render…": "快速算圖…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "使用 Render Studio 在 Blender 中算圖：風格、燈光、即時預覽。",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "側邊面板的快速算圖：場景、相機、燈光、照片網格。",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "風格、一鍵燈光、即時預覽、不必重新算圖的後製……見 Render Studio 面板",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio，自 0.6.5 起 IngeTrazo 的主要算圖：為 Blender 提供風格、一鍵燈光、即時預覽、材質和剖切。加泰隆尼亞語翻譯 (#1497) 和模型資訊的「位置」分頁 (#1502)。",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio 需要 Blender {need} 或更新版本，而這是 Blender {have}：改為開啟快速算圖。"
 }

@@ -101,6 +101,41 @@ os.environ.setdefault("INGETRAZO_CATEGORIES_DB",
 import pytest  # noqa: E402
 
 
+# The community extensions that ship inside IngeTrazo as packages
+# (plugins/render_studio) stay out of the suite's windows, like the user's
+# own extensions above: Render Studio's setup adds ~0.75 s to every
+# MainWindow (1.3 s instead of 0.55 s, 05-12) and the suite builds
+# thousands, and a third party's panels and toolbar would make every
+# menu-, tab- and toolbar-counting test depend on them. Tests about them
+# ask for them with the ``vendored_extensions`` fixture.
+def _leave_vendored_out():
+    from core import extensions
+    from core.paths import app_root
+    real = extensions._candidates
+    shipped = (app_root() / "plugins").resolve()
+    vendored = {p.name for p in extensions.vendored_plugin_dirs()}
+
+    def candidates(p_dir):
+        for found in real(p_dir):
+            if found[0] in vendored and Path(p_dir).resolve() == shipped:
+                continue
+            yield found
+    extensions._candidates = candidates
+    return real
+
+
+from pathlib import Path  # noqa: E402
+
+_real_candidates = _leave_vendored_out()
+
+
+@pytest.fixture
+def vendored_extensions(monkeypatch):
+    """The extensions shipped as packages (Render Studio) load again."""
+    from core import extensions
+    monkeypatch.setattr(extensions, "_candidates", _real_candidates)
+
+
 @pytest.fixture(autouse=True)
 def _world_drawing_axes():
     """The drawing axes are process-wide (core.axes, issue #44): a test that

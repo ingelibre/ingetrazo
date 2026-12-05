@@ -5225,5 +5225,14 @@
  "Include the drone survey and the reference images": "Включить фотограмметрическую сетку и опорные изображения",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограмметрическая сетка с дрона и изображения, размещённые в модели (ортофотоплан под ней, план), там, где их показывает вид, и в цветах их фотографии. Скрытые не попадают.",
  "Swap with": "Поменять местами с",
- "{name} (separate window)": "{name} (отдельное окно)"
+ "{name} (separate window)": "{name} (отдельное окно)",
+ "Included with IngeTrazo · v{version}": "Входит в IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Работает копия, входящая в IngeTrazo (v{version}).",
+ "Quick render": "Быстрый рендер",
+ "Quick render…": "Быстрый рендер…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендер модели в Blender через Render Studio: образы, свет, живой предпросмотр.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Быстрый рендер боковой панели: сцены, камера, свет, фотосетка.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Образы, свет в один щелчок, живой предпросмотр, правка без повторного рендера… в панели Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio — основной рендер IngeTrazo с версии 0.6.5: образы, свет в один щелчок, живой предпросмотр, материалы и сечения для Blender. Каталанский перевод (#1497) и вкладка «Расположение» в сведениях о модели (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio нужен Blender {need} или новее, а это Blender {have}: вместо него открывается быстрый рендер."
 }

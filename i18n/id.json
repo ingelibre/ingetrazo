@@ -5228,5 +5228,14 @@
  "Include the drone survey and the reference images": "Sertakan mesh fotogrametri dan gambar referensi",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Mesh fotogrametri dari drone dan gambar yang ditempatkan di model (ortofoto di bawahnya, denah), di tempat tampilan menampilkannya dan dengan warna fotonya. Yang disembunyikan tidak disertakan.",
  "Swap with": "Tukar dengan",
- "{name} (separate window)": "{name} (jendela terpisah)"
+ "{name} (separate window)": "{name} (jendela terpisah)",
+ "Included with IngeTrazo · v{version}": "Disertakan dengan IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Salinan yang disertakan dengan IngeTrazo (v{version}) yang dijalankan.",
+ "Quick render": "Render cepat",
+ "Quick render…": "Render cepat…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render model di Blender dengan Render Studio: tampilan, cahaya, pratinjau langsung.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Render cepat di panel samping: adegan, kamera, cahaya, mesh foto.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Tampilan, cahaya sekali klik, pratinjau langsung, retus tanpa merender ulang… di panel Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, render utama IngeTrazo sejak 0.6.5: tampilan, cahaya sekali klik, pratinjau langsung, material dan potongan untuk Blender. Terjemahan bahasa Katalan (#1497) dan tab Lokasi di Info Model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio memerlukan Blender {need} atau lebih baru dan ini Blender {have}: render cepat dibuka sebagai gantinya."
 }

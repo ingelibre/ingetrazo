@@ -5225,5 +5225,14 @@
  "Include the drone survey and the reference images": "Photogrammetrie-Netz und Referenzbilder einbeziehen",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Das photogrammetrische Netz der Drohne und die im Modell platzierten Bilder (ein Orthofoto darunter, ein Plan), dort, wo die Ansicht sie zeigt, und in den Farben ihres Fotos. Ausgeblendete bleiben draußen.",
  "Swap with": "Tauschen mit",
- "{name} (separate window)": "{name} (eigenes Fenster)"
+ "{name} (separate window)": "{name} (eigenes Fenster)",
+ "Included with IngeTrazo · v{version}": "In IngeTrazo enthalten · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Es läuft die in IngeTrazo enthaltene Kopie (v{version}).",
+ "Quick render": "Schnelles Rendern",
+ "Quick render…": "Schnelles Rendern…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Das Modell mit Render Studio in Blender rendern: Looks, Licht, Live-Vorschau.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Das schnelle Rendern der Seitenleiste: Szenen, Kamera, Lichter, Fotonetz.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, Licht mit einem Klick, Live-Vorschau, Nachbearbeitung ohne neues Rendern… im Bereich von Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, seit 0.6.5 das Haupt-Rendering von IngeTrazo: Looks, Licht mit einem Klick, Live-Vorschau, Materialien und Schnitte für Blender. Die katalanische Übersetzung (#1497) und der Reiter Standort in den Modellinformationen (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio braucht Blender {need} oder neuer, dies ist Blender {have}: stattdessen öffnet sich das schnelle Rendern."
 }

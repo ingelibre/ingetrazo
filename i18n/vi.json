@@ -5252,5 +5252,14 @@
  "Include the drone survey and the reference images": "Bao gồm lưới trắc ảnh và các hình ảnh tham chiếu",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Lưới trắc ảnh từ drone và các hình ảnh đặt trong mô hình (một ảnh trực giao bên dưới, một bản vẽ), ở nơi khung nhìn hiển thị chúng và với màu sắc của ảnh. Những cái bị ẩn sẽ không được đưa vào.",
  "Swap with": "Hoán đổi với",
- "{name} (separate window)": "{name} (cửa sổ riêng)"
+ "{name} (separate window)": "{name} (cửa sổ riêng)",
+ "Included with IngeTrazo · v{version}": "Đi kèm với IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Bản đi kèm với IngeTrazo (v{version}) là bản đang chạy.",
+ "Quick render": "Kết xuất nhanh",
+ "Quick render…": "Kết xuất nhanh…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Kết xuất mô hình trong Blender bằng Render Studio: phong cách ảnh, ánh sáng, xem trước trực tiếp.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Kết xuất nhanh ở bảng bên: cảnh, máy ảnh, ánh sáng, lưới ảnh chụp.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, chỉnh sửa không cần kết xuất lại… trong bảng Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, công cụ kết xuất chính của IngeTrazo từ 0.6.5: phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, vật liệu và mặt cắt cho Blender. Bản dịch tiếng Catalan (#1497) và thẻ Vị trí trong Thông tin mô hình (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio cần Blender {need} trở lên và đây là Blender {have}: kết xuất nhanh sẽ mở thay thế."
 }

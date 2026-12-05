@@ -5228,5 +5228,14 @@
  "Include the drone survey and the reference images": "รวมเมชโฟโตแกรมเมทรีและภาพอ้างอิง",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "เมชโฟโตแกรมเมทรีจากโดรนและภาพที่วางไว้ในโมเดล (ภาพออร์โธอยู่ด้านล่าง, แบบแปลน) ในตำแหน่งที่มุมมองแสดง และด้วยสีของภาพถ่าย ภาพที่ซ่อนไว้จะไม่ถูกรวม",
  "Swap with": "สลับกับ",
- "{name} (separate window)": "{name} (หน้าต่างแยก)"
+ "{name} (separate window)": "{name} (หน้าต่างแยก)",
+ "Included with IngeTrazo · v{version}": "มาพร้อมกับ IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "สำเนาที่มาพร้อมกับ IngeTrazo (v{version}) คือตัวที่ทำงาน",
+ "Quick render": "เรนเดอร์ด่วน",
+ "Quick render…": "เรนเดอร์ด่วน…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "เรนเดอร์โมเดลใน Blender ด้วย Render Studio: ลุค แสง พรีวิวสด",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "เรนเดอร์ด่วนจากแผงด้านข้าง: ฉาก กล้อง แสง เมชภาพถ่าย",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ลุค ไฟคลิกเดียว พรีวิวสด รีทัชโดยไม่ต้องเรนเดอร์ใหม่… ในแผงของ Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio เรนเดอร์หลักของ IngeTrazo ตั้งแต่ 0.6.5: ลุค ไฟคลิกเดียว พรีวิวสด วัสดุและหน้าตัดสำหรับ Blender คำแปลภาษาคาตาลัน (#1497) และแท็บตำแหน่งในข้อมูลโมเดล (#1502)",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio ต้องใช้ Blender {need} ขึ้นไป แต่นี่คือ Blender {have}: จะเปิดเรนเดอร์ด่วนแทน"
 }

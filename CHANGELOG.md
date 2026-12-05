@@ -28,6 +28,7 @@ follow [SemVer](https://semver.org).
 
 #### Render y materiales
 
+- **Render Studio viene incluido y es el render principal:** Extensiones ▸ «Renderizar con Blender…» abre su panel (looks, luces de un clic, vista previa en vivo, materiales, luces, secciones y panorámicas 360°). El panel de siempre sigue al lado como «Render rápido…», con todo lo que tenía (escenas, cámara, luces de área, malla fotográfica), y es el que se abre si Render Studio no carga o si el Blender instalado es anterior al 4.2 que Render Studio necesita. El enlace «Más opciones» del render rápido abre ya el panel de Render Studio, y Render Studio también saca la malla fotográfica del dron, las imágenes de referencia y los colores en luz lineal — gracias a @moominot, su autor, que lo sigue manteniendo.
 - **Render con Blender:** pases para retocar la imagen (ID de material, ID de objeto, Cryptomatte, profundidad, luz…) guardados junto a la imagen (#1817); el panorama 360° de Estilos como cielo y luz (#1814); las sombras del sol siguen las sombras suaves de la vista (#1804); carpeta de salida a elección y «Render» siempre a la vista (#1816) — gracias a @canalsecuario-blip.
 - **«Material para el render…»:** acabado con deslizadores, barniz, especular, mapas de relieve, rugosidad, metálico y opacidad, vista previa en cubo, tela, suelo o habitación (#1807), y una **galería de acabados listos** (#1818) — gracias a @canalsecuario-blip.
 - **Cambiar la imagen de un material con textura** sin renombrarlo (#1775), y **el cuentagotas abre el panel** de materiales encuadrando el material tomado (#1806) — gracias a @canalsecuario-blip.
@@ -81,6 +82,7 @@ follow [SemVer](https://semver.org).
 - **Cortar hueco:** elegir el plano que queda a ras del muro, con una flecha, aunque sobresalga un alféizar o un marco (#1612) — gracias a @moominot.
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual. — gracias a @moominot (#1809).
 - La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente. — gracias a @moominot (#1831).
+- **Extensiones que vienen incluidas:** si en tu carpeta de extensiones tienes una versión más nueva de una que ya trae IngeTrazo, se usa la tuya; con la misma versión o una más vieja, la incluida. Nunca se cargan las dos, y si la apagas en el gestor queda apagada. El gestor la muestra como «Incluida» y solo ofrece descargarla si el catálogo tiene una más nueva.
 
 #### Láminas
 

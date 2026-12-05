@@ -1,0 +1,299 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
+"""Render Studio (moominot's extension, GPL-3.0-or-later) ships inside
+IngeTrazo since 0.6.5 and is the main render: Extensions ▸ «Render with
+Blender…» opens its panel, the old panel stays beside it as «Quick
+render…», and Render falls back to the quick one when Render Studio is not
+there. A user's own copy never makes it load twice."""
+from __future__ import annotations
+
+import json
+import shutil
+
+import pytest
+
+from core import extensions
+from core import render_blender as rb
+from core.paths import app_root
+
+SHIPPED = app_root() / "plugins"
+
+# The suite leaves the included packages out of its windows (conftest);
+# here they are the subject.
+pytestmark = pytest.mark.usefixtures("vendored_extensions")
+
+
+def test_the_included_copy_is_there_and_loads():
+    init = SHIPPED / "render_studio" / "__init__.py"
+    assert init.is_file()
+    assert extensions.builtin_plugin_version("render_studio") == "0.30.1"
+    for part in ("blender/studio_scene.py", "locales/es.json",
+                 "preset_thumbs/realistic.png"):
+        assert (SHIPPED / "render_studio" / part).is_file(), part
+    plugins, errors = extensions.discover_plugins([SHIPPED])
+    assert [e for e in errors if e.stem == "render_studio"] == []
+    (studio,) = [p for p in plugins if p.stem == "render_studio"]
+    assert studio.path == init and callable(studio.setup)
+
+
+def _user_copy(folder, version):
+    """The catalog's copy installed by the manager in the user's folder."""
+    target = folder / "render_studio"
+    shutil.copytree(SHIPPED / "render_studio", target,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (target / "extension.json").write_text(json.dumps(
+        {"id": "render_studio", "version": version, "sha256": "0" * 64}))
+    return target
+
+
+@pytest.mark.parametrize("version, wins", [("0.30.1", "shipped"),
+                                           ("0.29.0", "shipped"),
+                                           ("0.31.0", "user")])
+def test_a_user_copy_never_loads_it_twice(tmp_path, version, wins):
+    user = _user_copy(tmp_path, version)
+    plugins, _errors = extensions.discover_plugins([SHIPPED, tmp_path])
+    found = [p for p in plugins if p.stem == "render_studio"]
+    assert len(found) == 1
+    expected = (SHIPPED if wins == "shipped" else tmp_path) / "render_studio"
+    assert found[0].path.parent == expected
+    assert user.is_dir()
+
+
+def test_its_model_export_takes_what_write_job_passes():
+    """Its big-model export (copies shared) replaced IngeTrazo's save_glb
+    with one that took (scene, path, face_me, only) only; write_job also
+    passes by_object and linear_colors, so a big model failed with a
+    TypeError. The included copy passes them on."""
+    import importlib
+
+    import formats.gltf as gltf
+    plugins, _ = extensions.discover_plugins([SHIPPED])
+    assert any(p.stem == "render_studio" for p in plugins)
+    panel_mod = importlib.import_module("ingetrazo_plugin_render_studio.panel")
+    seen = {}
+
+    def real(scene, path, face_me=None, only=None, by_object=False,
+             linear_colors=False):
+        seen.update(face_me=face_me, by_object=by_object,
+                    linear_colors=linear_colors)
+
+    original = gltf.save_glb
+    gltf.save_glb = real
+    try:
+        shared = panel_mod._shared_copies.__new__(panel_mod._shared_copies)
+        shared.on, shared.saved = True, None
+        with shared:
+            gltf.save_glb(None, "x.glb", face_me=lambda a: a,
+                          by_object=True, linear_colors=True)
+    finally:
+        gltf.save_glb = original
+    assert seen == {"face_me": None, "by_object": True,
+                    "linear_colors": True}
+
+
+# ---- In the window --------------------------------------------------------------
+
+def _window(monkeypatch, dirs):
+    monkeypatch.setattr(extensions, "plugin_dirs", lambda: list(dirs))
+    monkeypatch.setattr(rb, "find_blender",
+                        lambda saved=None: rb.BlenderFound(["/x/blender"],
+                                                           "/x/blender"))
+    from views.main_window import MainWindow
+    win = MainWindow()
+    shown = []
+    real = type(win).set_tray_shown
+
+    def spy(self, dock, on, area=None):
+        shown.append(dock.objectName())
+        return real(self, dock, on, area)
+    monkeypatch.setattr(type(win), "set_tray_shown", spy)
+    return win, shown
+
+
+def _close(win):
+    for d in win._extension_docks:
+        sync = getattr(d.widget(), "_sync", None)
+        if sync is not None:
+            sync.stop()
+    win._saved_version = win.viewport.scene.version
+    win.close()
+
+
+def _actions(menu):
+    for a in menu.actions():
+        if a.menu() is not None:
+            yield from _actions(a.menu())
+        else:
+            yield a
+
+
+def _action(win, text):
+    found = [a for a in _actions(win._ext_menu) if a.text() == text]
+    assert len(found) == 1, [a.text() for a in _actions(win._ext_menu)]
+    return found[0]
+
+
+def _quick(win):
+    return next(d for d in win._extension_docks
+                if d.objectName() == "extension_render_blender")
+
+
+def test_render_opens_render_studio_and_quick_render_ours(monkeypatch):
+    win, shown = _window(monkeypatch, [SHIPPED])
+    try:
+        assert "render_studio" not in win._extension_load_errors
+        studio = win.extension_panels()["extension_render_studio"]
+        quick = _quick(win)
+        assert quick.windowTitle() == "Quick render"
+        render = _action(win, "Render with Blender…")
+        render.trigger()
+        assert shown[-1] == "extension_render_studio"
+        assert not studio.isHidden()
+        _action(win, "Quick render…").trigger()
+        assert shown[-1] == "extension_render_blender"
+        assert not quick.isHidden()
+        # Side by side in the menu, at its top level, as Render was.
+        top = win._ext_menu.actions()
+        i = top.index(render)
+        assert top[i + 1].text() == "Quick render…"
+        # Render Studio's own entries are there once.
+        assert len([a for a in _actions(win._ext_menu)
+                    if a.text() == "Render Studio…"]) == 1
+        # «More options: Render Studio extension…» opens its panel.
+        quick.widget()._open_studio()
+        assert shown[-1] == "extension_render_studio"
+    finally:
+        _close(win)
+
+
+def _only_ours(tmp_path):
+    """A plugins folder with the quick render and a Render Studio that
+    breaks on load."""
+    folder = tmp_path / "plugins"
+    folder.mkdir()
+    shutil.copy(SHIPPED / "render_blender.py", folder / "render_blender.py")
+    broken = folder / "render_studio"
+    broken.mkdir()
+    (broken / "__init__.py").write_text(
+        "raise RuntimeError('Render Studio broke')\n")
+    return folder
+
+
+def test_render_falls_back_to_the_quick_render(monkeypatch, tmp_path):
+    win, shown = _window(monkeypatch, [_only_ours(tmp_path)])
+    try:
+        assert "render_studio" in win._extension_load_errors
+        assert "extension_render_studio" not in win.extension_panels()
+        _action(win, "Render with Blender…").trigger()
+        assert shown[-1] == "extension_render_blender"
+        assert not _quick(win).isHidden()
+        seen = {}
+        monkeypatch.setattr(type(win), "_on_manage_extensions",
+                            lambda self, *a, search="": seen.update(s=search))
+        _quick(win).widget()._open_studio()
+        assert seen == {"s": "Render Studio"}
+    finally:
+        _close(win)
+
+
+def test_render_falls_back_when_its_setup_fails(monkeypatch):
+    """It loaded, made its panel, then its setup raised: a load error, and
+    Render goes to the quick render instead of a half-made panel."""
+    real_import = extensions._import_by_path
+
+    def import_by_path(stem, file):
+        mod = real_import(stem, file)
+        if stem == "render_studio":
+            setup = mod.setup
+
+            def broken(app):
+                setup(app)
+                raise RuntimeError("late failure")
+            mod.setup = broken
+        return mod
+    monkeypatch.setattr(extensions, "_import_by_path", import_by_path)
+    win, shown = _window(monkeypatch, [SHIPPED])
+    try:
+        assert "render_studio" in win._extension_load_errors
+        _action(win, "Render with Blender…").trigger()
+        assert shown[-1] == "extension_render_blender"
+    finally:
+        _close(win)
+
+
+def test_switched_off_by_the_user_render_is_the_quick_render(monkeypatch,
+                                                             tmp_path):
+    user = _user_copy(tmp_path / "user", "0.30.1")
+    (user / ".disabled").write_text("")
+    win, shown = _window(monkeypatch, [SHIPPED, tmp_path / "user"])
+    try:
+        assert "extension_render_studio" not in win.extension_panels()
+        _action(win, "Render with Blender…").trigger()
+        assert shown[-1] == "extension_render_blender"
+    finally:
+        _close(win)
+
+
+def test_with_a_user_copy_one_panel_and_one_menu(monkeypatch, tmp_path):
+    _user_copy(tmp_path / "user", "0.30.1")
+    win, _shown = _window(monkeypatch, [SHIPPED, tmp_path / "user"])
+    try:
+        docks = [d for d in win._extension_docks
+                 if d.objectName() == "extension_render_studio"]
+        assert len(docks) == 1
+        assert len([a for a in _actions(win._ext_menu)
+                    if a.text() == "Render Studio…"]) == 1
+        assert "render_studio" not in win._extension_load_errors
+    finally:
+        _close(win)
+
+
+@pytest.mark.parametrize("version, opens", [((4, 0), "extension_render_blender"),
+                                            ((3, 6), "extension_render_blender"),
+                                            ((4, 2), "extension_render_studio"),
+                                            ((5, 0), "extension_render_studio"),
+                                            (None, "extension_render_studio")])
+def test_an_older_blender_than_render_studio_needs_opens_the_quick_render(
+        monkeypatch, version, opens):
+    """Render Studio's scene script needs Blender 4.2 (Ubuntu 24.04
+    installs 4.0); the quick render works from 3.6, so Render goes there
+    and says why."""
+    win, shown = _window(monkeypatch, [SHIPPED])
+    try:
+        quick = _quick(win).widget()
+        mod = __import__(type(quick).__module__, fromlist=["x"])
+        monkeypatch.setattr(mod, "blender_version", lambda command: version)
+        _action(win, "Render with Blender…").trigger()
+        assert shown[-1] == opens
+        if opens == "extension_render_blender":
+            assert "Blender 4.2 or newer" in win.statusBar().currentMessage()
+    finally:
+        _close(win)
+
+
+@pytest.mark.skipif(shutil.which("blender") is None,
+                    reason="no Blender on this machine")
+def test_the_blender_version_is_read_from_blender_itself():
+    plugins, _ = extensions.discover_plugins([SHIPPED])
+    (rb_plugin,) = [p for p in plugins if p.stem == "render_blender"]
+    import sys
+    mod = sys.modules[f"ingetrazo_plugin_{rb_plugin.stem}"]
+    version = mod.blender_version([shutil.which("blender")])
+    assert version is not None and version >= (2, 80)
+    assert mod.blender_version(["/no/such/blender"]) is None
+
+
+def test_its_blender_script_builds_the_survey_and_the_images():
+    """Render Studio builds its scene with a script of its own that used
+    IngeTrazo's pieces but never the job's ``backdrop``: the drone survey
+    and the reference images write_job sends were left out of its renders
+    (checked with the plaza, 05-12). The included copy calls IngeTrazo's
+    ``add_backdrop``, whose signature is pinned here on both sides."""
+    import ast
+    studio = (SHIPPED / "render_studio" / "blender" /
+              "studio_scene.py").read_text(encoding="utf-8")
+    assert 'core["add_backdrop"](scene, job["backdrop"], ' in studio
+    ours = ast.parse(rb.render_script().read_text(encoding="utf-8"))
+    (fn,) = [n for n in ours.body if isinstance(n, ast.FunctionDef)
+             and n.name == "add_backdrop"]
+    assert [a.arg for a in fn.args.args] == ["scene", "cfg", "ambience"]
