@@ -786,6 +786,18 @@ class GLSetupMixin:
         self._fbo_size = (0, 0)
         if getattr(self, "_proto_draw", None):
             self._proto_draw = {}
+        # The model's buffers (edges, faces, textured faces...) are new and
+        # empty in the new context, but the sync still remembered having
+        # sent the geometry — same version, same content key, same parts
+        # held — and skipped it: the loose model vanished until the next
+        # edit. Qt remakes the context on its own, not only when the
+        # viewport changes parent (a main window shown with a model
+        # already in it, 05-12).
+        parts = getattr(self, "_vbo_parts", None)
+        if parts:
+            parts.clear()
+        self._edges_version = -1
+        self._edges_content_key = None
         self._forget_frame_records()
 
     def _forget_frame_records(self) -> None:
