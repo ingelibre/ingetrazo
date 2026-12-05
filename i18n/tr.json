@@ -5222,5 +5222,7 @@
  "Open the other views in a separate window": "Diğer görünümleri ayrı bir pencerede aç",
  "Return the other views to the main window": "Diğer görünümleri ana pencereye geri döndür",
  "Include the drone survey and the reference images": "Fotogrametri ağını ve referans görüntüleri dahil et",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "İHA'nın fotogrametri ağı ve modele yerleştirilen görüntüler (altında bir ortofoto, bir plan), görünümün gösterdiği yerde ve fotoğraflarının renkleriyle. Gizli olanlar dışarıda kalır."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "İHA'nın fotogrametri ağı ve modele yerleştirilen görüntüler (altında bir ortofoto, bir plan), görünümün gösterdiği yerde ve fotoğraflarının renkleriyle. Gizli olanlar dışarıda kalır.",
+ "Swap with": "Şununla değiştir",
+ "{name} (separate window)": "{name} (ayrı pencere)"
 }

@@ -5222,5 +5222,7 @@
  "Open the other views in a separate window": "Отвори ги другите погледи во посебен прозорец",
  "Return the other views to the main window": "Врати ги другите погледи во главниот прозорец",
  "Include the drone survey and the reference images": "Вклучи ја фотограметриската мрежа и референтните слики",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметриската мрежа од дронот и сликите поставени во моделот (ортофото под него, план), таму каде што ги прикажува погледот и во боите на нивната фотографија. Скриените остануваат надвор."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметриската мрежа од дронот и сликите поставени во моделот (ортофото под него, план), таму каде што ги прикажува погледот и во боите на нивната фотографија. Скриените остануваат надвор.",
+ "Swap with": "Замени со",
+ "{name} (separate window)": "{name} (посебен прозорец)"
 }

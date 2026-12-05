@@ -5223,5 +5223,7 @@
  "Open the other views in a separate window": "Apri le altre viste in una finestra separata",
  "Return the other views to the main window": "Riporta le altre viste nella finestra principale",
  "Include the drone survey and the reference images": "Includi la mesh fotogrammetrica e le immagini di riferimento",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La mesh fotogrammetrica del drone e le immagini collocate nel modello (un'ortofoto sotto, una pianta), dove le mostra la vista e con i colori della loro foto. Quelle nascoste restano fuori."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La mesh fotogrammetrica del drone e le immagini collocate nel modello (un'ortofoto sotto, una pianta), dove le mostra la vista e con i colori della loro foto. Quelle nascoste restano fuori.",
+ "Swap with": "Scambia con",
+ "{name} (separate window)": "{name} (finestra separata)"
 }

@@ -5222,5 +5222,7 @@
  "Open the other views in a separate window": "Ireki beste ikuspegiak leiho bereizi batean",
  "Return the other views to the main window": "Itzuli beste ikuspegiak leiho nagusira",
  "Include the drone survey and the reference images": "Sartu sare fotogrametrikoa eta erreferentziako irudiak",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Dronearen sare fotogrametrikoa eta ereduan jarritako irudiak (ortoargazki bat azpian, plano bat), bistak erakusten dituen lekuan eta beren argazkiaren koloreekin. Ezkutatutakoak kanpoan geratzen dira."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Dronearen sare fotogrametrikoa eta ereduan jarritako irudiak (ortoargazki bat azpian, plano bat), bistak erakusten dituen lekuan eta beren argazkiaren koloreekin. Ezkutatutakoak kanpoan geratzen dira.",
+ "Swap with": "Trukatu honekin",
+ "{name} (separate window)": "{name} (leiho bereizia)"
 }

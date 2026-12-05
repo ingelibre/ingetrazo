@@ -5259,5 +5259,7 @@
  "Open the other views in a separate window": "فتح العروض الأخرى في نافذة منفصلة",
  "Return the other views to the main window": "إعادة العروض الأخرى إلى النافذة الرئيسية",
  "Include the drone survey and the reference images": "تضمين الشبكة الفوتوغرامترية والصور المرجعية",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "الشبكة الفوتوغرامترية من الطائرة المسيّرة والصور الموضوعة في النموذج (صورة جوية مصححة تحته، مخطط)، حيث يعرضها المشهد وبألوان صورتها. المخفية تبقى خارجاً."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "الشبكة الفوتوغرامترية من الطائرة المسيّرة والصور الموضوعة في النموذج (صورة جوية مصححة تحته، مخطط)، حيث يعرضها المشهد وبألوان صورتها. المخفية تبقى خارجاً.",
+ "Swap with": "تبديل مع",
+ "{name} (separate window)": "{name} (نافذة منفصلة)"
 }

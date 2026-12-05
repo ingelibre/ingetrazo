@@ -5231,5 +5231,7 @@
  "Open the other views in a separate window": "Otwórz pozostałe widoki w osobnym oknie",
  "Return the other views to the main window": "Przywróć pozostałe widoki do okna głównego",
  "Include the drone survey and the reference images": "Uwzględnij siatkę fotogrametryczną i obrazy referencyjne",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Siatka fotogrametryczna z drona i obrazy umieszczone w modelu (ortofotomapa pod nim, plan) tam, gdzie pokazuje je widok, i w kolorach ich zdjęcia. Ukryte zostają pominięte."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Siatka fotogrametryczna z drona i obrazy umieszczone w modelu (ortofotomapa pod nim, plan) tam, gdzie pokazuje je widok, i w kolorach ich zdjęcia. Ukryte zostają pominięte.",
+ "Swap with": "Zamień z",
+ "{name} (separate window)": "{name} (osobne okno)"
 }

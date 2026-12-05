@@ -5223,5 +5223,7 @@
  "Open the other views in a separate window": "Ouvrir les autres vues dans une fenêtre séparée",
  "Return the other views to the main window": "Ramener les autres vues dans la fenêtre principale",
  "Include the drone survey and the reference images": "Inclure le maillage photogrammétrique et les images de référence",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Le maillage photogrammétrique du drone et les images placées dans le modèle (une orthophoto dessous, un plan), là où la vue les montre et avec les couleurs de leur photo. Celles qui sont masquées restent dehors."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Le maillage photogrammétrique du drone et les images placées dans le modèle (une orthophoto dessous, un plan), là où la vue les montre et avec les couleurs de leur photo. Celles qui sont masquées restent dehors.",
+ "Swap with": "Échanger avec",
+ "{name} (separate window)": "{name} (fenêtre séparée)"
 }

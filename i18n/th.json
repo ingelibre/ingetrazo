@@ -5226,5 +5226,7 @@
  "Open the other views in a separate window": "เปิดมุมมองอื่นในหน้าต่างแยก",
  "Return the other views to the main window": "นำมุมมองอื่นกลับไปที่หน้าต่างหลัก",
  "Include the drone survey and the reference images": "รวมเมชโฟโตแกรมเมทรีและภาพอ้างอิง",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "เมชโฟโตแกรมเมทรีจากโดรนและภาพที่วางไว้ในโมเดล (ภาพออร์โธอยู่ด้านล่าง, แบบแปลน) ในตำแหน่งที่มุมมองแสดง และด้วยสีของภาพถ่าย ภาพที่ซ่อนไว้จะไม่ถูกรวม"
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "เมชโฟโตแกรมเมทรีจากโดรนและภาพที่วางไว้ในโมเดล (ภาพออร์โธอยู่ด้านล่าง, แบบแปลน) ในตำแหน่งที่มุมมองแสดง และด้วยสีของภาพถ่าย ภาพที่ซ่อนไว้จะไม่ถูกรวม",
+ "Swap with": "สลับกับ",
+ "{name} (separate window)": "{name} (หน้าต่างแยก)"
 }

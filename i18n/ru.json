@@ -5223,5 +5223,7 @@
  "Open the other views in a separate window": "Открыть другие виды в отдельном окне",
  "Return the other views to the main window": "Вернуть другие виды в главное окно",
  "Include the drone survey and the reference images": "Включить фотограмметрическую сетку и опорные изображения",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограмметрическая сетка с дрона и изображения, размещённые в модели (ортофотоплан под ней, план), там, где их показывает вид, и в цветах их фотографии. Скрытые не попадают."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограмметрическая сетка с дрона и изображения, размещённые в модели (ортофотоплан под ней, план), там, где их показывает вид, и в цветах их фотографии. Скрытые не попадают.",
+ "Swap with": "Поменять местами с",
+ "{name} (separate window)": "{name} (отдельное окно)"
 }

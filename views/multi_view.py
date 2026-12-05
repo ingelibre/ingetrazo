@@ -204,6 +204,10 @@ class _CellHeader(QToolButton):
             self._main_action = menu.addAction(tr("Make this the main view"))
             self._main_action.triggered.connect(
                 lambda _c=False: self._cell.grid.make_main(self._cell))
+            # The same from the main view: which of the others comes here,
+            # in the grid or out in a window.
+            self._swap_menu = menu.addMenu(tr("Swap with"))
+            self._swap_menu.aboutToShow.connect(self._fill_swap)
             # …the view in a window of its own (a second monitor) and back…
             self._detach_action = menu.addAction("")
             self._detach_action.triggered.connect(
@@ -270,6 +274,8 @@ class _CellHeader(QToolButton):
         own = self._cell.viewport is grid.main
         self._main_action.setVisible(not own and self._cell.viewport is not None
                                      and grid.is_enabled())
+        self._swap_menu.menuAction().setVisible(
+            own and bool(grid.swap_candidates()))
         together = grid.group_window() is not None
         self._others_action.setText(
             tr("Return the other views to the main window") if together
@@ -289,6 +295,20 @@ class _CellHeader(QToolButton):
         self._lock_action.setChecked(self._cell.is_locked())
         self._style_menu.menuAction().setEnabled(
             hasattr(self.window(), "_apply_display_style"))
+
+    def _fill_swap(self) -> None:
+        """The other views by name: the one picked trades places with the
+        main view, as «Make this the main view» does from it."""
+        menu = self._swap_menu
+        menu.clear()
+        grid = self._cell.grid
+        for cell in grid.swap_candidates():
+            name = cell.header.text()
+            if cell.detached_window is not None:
+                name = tr("{name} (separate window)", name=name)
+            act = menu.addAction(name)
+            act.triggered.connect(
+                lambda _c=False, c=cell: grid.make_main(c))
 
     def _fill_projections(self) -> None:
         """Parallel, perspective or two-point, the view's own one checked:
@@ -1354,6 +1374,7 @@ class ViewGrid(QWidget):
         self._windows_hidden = False
         self._moved_timer = None
         self._swapped = None
+        self._exchanged = False
         #: The project's name, for the title of a view's own window: the
         #: main window says it (MainWindow._view_grid_of).
         self.project_name = lambda: "IngeTrazo"
@@ -1835,27 +1856,33 @@ class ViewGrid(QWidget):
 
     # ---- which view is the main one ------------------------------------------
     def swapped_index(self):
-        """The cell showing what the window's view showed, since that cell's
-        view was made the main one (None: as they came)."""
+        """The cell that last traded places with the main view (None: none
+        has since the views were made)."""
         return self._swapped
+
+    def swap_candidates(self) -> list:
+        """The views that may trade places with the main one: the others
+        the layout shows, in the grid or out in a window."""
+        if not self.is_enabled():
+            return []
+        shown = _layout_cells(self._layout)
+        return [c for c in self.cells
+                if c.viewport is not None and c.viewport is not self.main
+                and c.index in shown]
 
     def make_main(self, cell) -> None:
         """Show ``cell``'s view — its camera, projection, style, locks and
         standard view — in the window's own view, the one with all the
-        controls, and the window's in ``cell``. Picked again on the same
-        cell it is undone; on another, that one's view goes to the window
-        (and the first comes back). The viewports stay where they are (the
-        panels and extensions hold the window's), and the document is not
-        changed."""
+        controls, and the window's in ``cell``: the two trade places, so
+        picked again on the same cell it is undone, and on another the view
+        in the window goes to that one's place. The viewports stay where
+        they are (the panels and extensions hold the window's), and the
+        document is not changed."""
         if cell.viewport is None or cell.viewport is self.main:
             return
-        before = self._swapped
-        if before is not None:
-            self._exchange(self.cells[before])
-            self._swapped = None
-        if before != cell.index:
-            self._exchange(cell)
-            self._swapped = cell.index
+        self._exchange(cell)
+        self._swapped = cell.index
+        self._exchanged = True
         self.set_active_cell(self.cells[1])
         sync = getattr(self.window(), "on_active_view_changed", None)
         if sync is not None:
@@ -1912,33 +1939,48 @@ class ViewGrid(QWidget):
             vp.update()
 
     def main_swap_state(self):
-        """What :meth:`restore_main_swap` needs, for the settings."""
-        k = self._swapped
-        if k is None:
+        """What :meth:`restore_main_swap` needs, for the settings: every
+        view's view, camera and locks, once some view traded places with
+        the main one (None before)."""
+        if not self._exchanged:
             return None
-        return {"cell": k, "main": self._view_state(self.cells[1]),
-                "other": self._view_state(self.cells[k])}
+        return {"last": self._swapped,
+                "cells": {str(c.index): self._view_state(c)
+                          for c in self.cells if c.viewport is not None}}
 
     def restore_main_swap(self, entry) -> bool:
         """Put back :meth:`main_swap_state` (not the styles: they come with
-        the document). Anything odd in it is left alone."""
-        try:
-            k = entry["cell"]
+        the document) — or the first form, one view traded with the main
+        one. Anything odd in it is left alone."""
+        def index(k):
             if (isinstance(k, bool) or not isinstance(k, int)
-                    or not 0 <= k < len(self.cells) or k == 1
+                    or not 0 <= k < len(self.cells)
                     or self.cells[k].viewport is None):
+                raise ValueError(k)
+            return k
+        try:
+            if isinstance(entry.get("cells"), dict):
+                states = [(self.cells[index(int(i))], st)
+                          for i, st in entry["cells"].items()]
+                last = entry.get("last")
+                k = index(last) if last is not None else None
+            else:
+                k = index(entry["cell"])
+                states = [(self.cells[1], entry["main"]),
+                          (self.cells[k], entry["other"])]
+            if k == 1 or not states:
                 return False
-            main, other = entry["main"], entry["other"]
-            states = [(self.cells[1], main), (self.cells[k], other)]
             for _cell, st in states:
                 if not isinstance(st.get("view"), str) \
-                        or not isinstance(st.get("camera"), dict):
+                        or not isinstance(st.get("camera"), dict) \
+                        or "target" not in st["camera"]:
                     return False
             for cell, st in states:
                 self._put_view_state(cell, st)
         except (KeyError, TypeError, ValueError, AttributeError):
             return False
         self._swapped = k
+        self._exchanged = True
         return True
 
     def detached_moved(self) -> None:
@@ -2000,6 +2042,7 @@ class ViewGrid(QWidget):
         main = self.main
         if any(vp.scene is not main.scene for vp in self.extras()):
             self._swapped = None            # another document: as it comes
+            self._exchanged = False
         for vp in self.extras():
             if vp.scene is not main.scene or vp.history is not main.history:
                 vp.set_document(main.scene, main.history)

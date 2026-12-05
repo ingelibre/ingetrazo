@@ -5226,5 +5226,7 @@
  "Open the other views in a separate window": "ເປີດມຸມມອງອື່ນໃນໜ້າຕ່າງແຍກ",
  "Return the other views to the main window": "ສົ່ງມຸມມອງອື່ນກັບໄປໜ້າຕ່າງຫຼັກ",
  "Include the drone survey and the reference images": "ລວມເອົາເມັດຊ໌ໂຟໂຕແກຣມເມທຣີ ແລະ ຮູບອ້າງອີງ",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ເມັດຊ໌ໂຟໂຕແກຣມເມທຣີຈາກໂດຣນ ແລະ ຮູບທີ່ວາງໄວ້ໃນແບບຈຳລອງ (ຮູບອໍໂທຢູ່ລຸ່ມ, ແຜນຜັງ) ໃນບ່ອນທີ່ມຸມມອງສະແດງ ແລະ ດ້ວຍສີຂອງຮູບຖ່າຍ. ອັນທີ່ເຊື່ອງໄວ້ຈະບໍ່ຖືກລວມ."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ເມັດຊ໌ໂຟໂຕແກຣມເມທຣີຈາກໂດຣນ ແລະ ຮູບທີ່ວາງໄວ້ໃນແບບຈຳລອງ (ຮູບອໍໂທຢູ່ລຸ່ມ, ແຜນຜັງ) ໃນບ່ອນທີ່ມຸມມອງສະແດງ ແລະ ດ້ວຍສີຂອງຮູບຖ່າຍ. ອັນທີ່ເຊື່ອງໄວ້ຈະບໍ່ຖືກລວມ.",
+ "Swap with": "ສັບປ່ຽນກັບ",
+ "{name} (separate window)": "{name} (ໜ້າຕ່າງແຍກ)"
 }
