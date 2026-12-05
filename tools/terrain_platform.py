@@ -427,7 +427,7 @@ def _tag(painter, x, y, text, dark=False) -> None:
 def hint(kind) -> str:
     """The status line while hovering a handle."""
     return {
-        CORNER: tr("Drag to move this corner of the platform"),
+        CORNER: tr("Drag to move this corner of the platform; Delete takes it away"),
         ADD: tr("Drag to add a corner here"),
         SIDE: tr("Drag to push this side out or in, or type the distance"),
         HEIGHT: tr("Drag up or down to raise the platform, or type the rise"),

@@ -149,7 +149,8 @@ class TerrainGridTool(Tool):
 
     name = "Terrain from Scratch"
     description = ("Lay a grid of triangles to shape into terrain, flat or "
-                   "irregular. Type the cell size first.")
+                   "irregular — in a rectangle, or filling the face "
+                   "selected. Type the cell size first.")
     vcb_label = "Cell size"
     allow_inferences = False
 
@@ -161,6 +162,10 @@ class TerrainGridTool(Tool):
     def __init__(self) -> None:
         self.start_point: QVector3D | None = None
         self.hover_point: QVector3D | None = None
+        #: The shape the selection gave, ``(world points, level)``, and
+        #: the command that filled it — typed values lay it again.
+        self._shape = None
+        self._last = None
 
     def vcb_caption(self) -> str:
         return "Dimensions" if self.start_point is not None else "Cell size"
@@ -168,9 +173,49 @@ class TerrainGridTool(Tool):
     def on_activate(self, viewport) -> None:
         self.start_point = None
         self.hover_point = None
+        self._shape = None
+        self._last = None
+        from core.terrain_outline import selected_shape
+        shape = selected_shape(viewport.scene)
+        if shape is not None:
+            self._shape = shape
+            if self._fill(viewport):
+                viewport.flash_status(tr(
+                    "Terrain laid in the selected shape: type cell or "
+                    "cell;relief to lay it again"), 6000)
 
     def on_deactivate(self, viewport) -> None:
-        self.on_activate(viewport)
+        self.start_point = None
+        self.hover_point = None
+        self._shape = None
+        self._last = None
+
+    def _fill(self, viewport) -> bool:
+        """Fill the selection's shape with a terrain, one undo step."""
+        from core.history import InsertGroupCommand
+        from core.terrain_outline import outline_group
+        pts, level, _face = self._shape
+        group = outline_group([(p.x(), p.y()) for p in pts], level,
+                              self.cell, self.relief)
+        if group is None:
+            viewport.flash_status(tr("The terrain needs some width and depth."))
+            return False
+        # The shape stays as it was: the terrain is a group of its own.
+        cmd = InsertGroupCommand(group)
+        viewport.history.execute(cmd)
+        self._last = cmd
+        viewport.update()
+        return True
+
+    def _refill(self, viewport) -> None:
+        """Lay the shape's terrain again with the cell and relief typed,
+        while it is still the last thing done."""
+        stack = getattr(viewport.history, "undo_stack", None)
+        if (self._shape is None or self._last is None or not stack
+                or stack[-1] is not self._last):
+            return
+        viewport.history.undo()
+        self._fill(viewport)
 
     def on_cancel(self, viewport) -> None:
         self.start_point = None
@@ -207,6 +252,7 @@ class TerrainGridTool(Tool):
             if value < MIN_SIZE:
                 return False
             self.cell, self.relief = float(value), float(relief)
+            self._refill(viewport)
             if self.relief > 0.0:
                 viewport.flash_status(tr(
                     "Cell size: {size}, relief: {relief}",
@@ -240,8 +286,12 @@ class TerrainGridTool(Tool):
             viewport.flash_status(tr("The terrain needs some width and depth."))
             return
         from core.history import InsertGroupCommand
-        viewport.history.execute(InsertGroupCommand(
-            terrain_group(vertices, triangles)))
+        from core.terrain_outline import set_outline
+        group = terrain_group(vertices, triangles)
+        a, b = self.start_point, far
+        set_outline(group, [(a.x(), a.y()), (b.x(), a.y()), (b.x(), b.y()),
+                            (a.x(), b.y())], self.cell)
+        viewport.history.execute(InsertGroupCommand(group))
         self.start_point = None
         viewport.update()
 

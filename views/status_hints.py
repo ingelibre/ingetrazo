@@ -122,7 +122,7 @@ HINTS: dict = {
     "protractor": ("Click the vertex of the angle.",
                    "Click the start of the angle, then the end; or type the degrees."),
     "guide_point": "Click to leave a guide point, or type x;y;z and Enter.",
-    "terrain_grid": ("Click the first corner. Type cell or cell;relief first.",
+    "terrain_grid": ("Click the first corner, or select a face beforehand. Type cell or cell;relief first.",
                      "Click the opposite corner, or type width;height and Enter."),
     "terrain_deform": ("Click the ground to push. Type the radius first.",
                        "Move up or down and click, or type the height and Enter."),
