@@ -68,9 +68,9 @@ from views.fold_section import FoldSection, narrow, wrapping_form
 _SETTINGS = "render/"
 
 
-def _work_dir() -> Path:
+def _work_dir(tag: str = "") -> Path:
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    return rb.work_base() / stamp
+    return rb.work_base() / (stamp + tag)
 
 
 def _soft_shadows(app) -> tuple:
@@ -286,6 +286,7 @@ def _state(app) -> dict:
             "panorama_light": light,
             "panorama_sun": raw.get("panorama_sun") is True,
             "style_sky": raw.get("style_sky") is True,
+            "camera": rb.clean_camera(raw.get("camera")),
             "lights": rb.clean_lights(raw.get("lights", []))}
 
 
@@ -300,14 +301,26 @@ def _store(app, st: dict) -> None:
         data["panorama_sun"] = True
     if st.get("style_sky"):
         data["style_sky"] = True
+    # The camera's settings, only those away from the render of always.
+    cam = rb.clean_camera(st.get("camera"))
+    neutral = rb.clean_camera(None)
+    own = {k: v for k, v in cam.items() if v != neutral[k]}
+    if own:
+        data["camera"] = own
     app.set_document_data(data)
 
 
-def _kelvin_groove() -> str:
-    """The temperature slider's groove painted with the colours it picks."""
+#: Where the Extension manager is not at hand.
+STUDIO_URL = "https://ingetrazo.com/extensiones"
+
+
+def _kelvin_groove(lo: int = rb.MIN_KELVIN, hi: int = rb.MAX_KELVIN,
+                   flip: bool = False) -> str:
+    """The temperature slider's groove painted with the colours it picks;
+    ``flip`` for a white balance, whose low end turns the picture blue."""
     stops = []
     for i in range(9):
-        k = rb.MIN_KELVIN + (rb.MAX_KELVIN - rb.MIN_KELVIN) * i / 8
+        k = lo + (hi - lo) * (8 - i if flip else i) / 8
         r, g, b = rb.kelvin_to_rgb(k)
         stops.append(f"stop:{i / 8:.3f} rgb({int(r * 255)},{int(g * 255)},"
                      f"{int(b * 255)})")
@@ -330,6 +343,11 @@ def _kelvin_name(k: int) -> str:
     if k < 7000:
         return tr("Daylight")
     return tr("Cool — a blue sky")
+
+
+def _kind_name(kind: str) -> str:
+    return {"spot": tr("Spot"), "area": tr("Area light")}.get(
+        kind, tr("Point light"))
 
 
 # ---- A larger look at the image -------------------------------------------------
@@ -570,7 +588,7 @@ def _make_pick_tool(prompt: str, done, cancelled):
 
         def on_click(self, ctx) -> None:
             face = ctx.snap is not None and ctx.snap.kind == "on_face"
-            done(QVector3D(ctx.world), face)
+            done(QVector3D(ctx.world), face, _facing(ctx))
 
         def on_key(self, viewport, key, modifiers) -> bool:
             if key == Qt.Key_Escape:
@@ -582,6 +600,24 @@ def _make_pick_tool(prompt: str, done, cancelled):
             return []
 
     return _PickPoint()
+
+
+def _facing(ctx):
+    """The normal of the face under the click, turned to the side the
+    camera sees, or ``None`` off any face: where an area light put on a
+    ceiling or a wall shines."""
+    vp = ctx.viewport
+    try:
+        face = vp.pick_face(ctx.screen.x(), ctx.screen.y())
+        n = QVector3D(face.normal) if face is not None else None
+    except Exception:                          # noqa: BLE001 — no face then
+        return None
+    if n is None or n.length() < 1e-9:
+        return None
+    n = n.normalized()
+    if QVector3D.dotProduct(vp.camera.eye() - ctx.world, n) < 0.0:
+        n = -n
+    return n
 
 
 # ---- The panel ---------------------------------------------------------------------
@@ -684,7 +720,8 @@ class SyncSession(QObject):
                 soft_spread=_soft_shadows(panel.app)[1],
                 panorama_light=st["panorama_light"],
                 panorama_sun=st["panorama_sun"], serve=True,
-                style_sky=st["style_sky"], section=_section(panel.app))
+                style_sky=st["style_sky"], section=_section(panel.app),
+                camera_settings=st["camera"])
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             self.state.emit(str(exc))
             self._timer.stop()
@@ -1017,11 +1054,17 @@ class RenderPanel(QWidget):
         add_point.clicked.connect(lambda: self._begin_pick("new", "point"))
         add_spot = QPushButton(tr("+ Spot"))
         add_spot.clicked.connect(lambda: self._begin_pick("new", "spot"))
+        # A rectangle that shines one way: a ceiling panel, a light box.
+        add_area = QPushButton(tr("+ Area light"))
+        add_area.setToolTip(tr("A rectangle of light, as a ceiling panel or "
+                               "a light box: click the ceiling or the wall "
+                               "it goes on"))
+        add_area.clicked.connect(lambda: self._begin_pick("new", "area"))
         self._del = QPushButton(tr("Delete"))
         self._del.clicked.connect(self._delete_light)
-        for b in (add_point, add_spot):
+        for b in (add_point, add_spot, add_area):
             row.addWidget(b)
-        _narrow(add_point, add_spot)
+        _narrow(add_point, add_spot, add_area)
         ll.addLayout(row)
         self._editor = QWidget()
         ef = _form(self._editor)
@@ -1063,6 +1106,25 @@ class RenderPanel(QWidget):
         self._angle.editingFinished.connect(self._on_light_edited)
         self._angle_label = QLabel(tr("Opening:"))
         ef.addRow(self._angle_label, self._angle)
+        # An area light's rectangle: across (east–west when it faces down)
+        # and deep.
+        zrow = QHBoxLayout()
+        lo, hi = rb.AREA_SIZE_RANGE
+        self._size_w, self._size_d = QDoubleSpinBox(), QDoubleSpinBox()
+        for w in (self._size_w, self._size_d):
+            w.setRange(lo, hi)
+            w.setDecimals(2)
+            w.setSingleStep(0.1)
+            w.setSuffix(" m")
+            w.editingFinished.connect(self._on_light_edited)
+        zrow.addWidget(self._size_w, 1)
+        zrow.addWidget(QLabel("×"))
+        zrow.addWidget(self._size_d, 1)
+        self._size_label = QLabel(tr("Size:"))
+        self._size_box = QWidget()
+        self._size_box.setLayout(zrow)
+        zrow.setContentsMargins(0, 0, 0, 0)
+        ef.addRow(self._size_label, self._size_box)
         # A spot's aim in numbers: its compass heading and how far it
         # tilts down (90° = straight down); Aim… does it with a click.
         self._heading = QDoubleSpinBox()
@@ -1096,6 +1158,7 @@ class RenderPanel(QWidget):
         row.addWidget(self._aim)
         row.addWidget(self._del)
         ef.addRow(row)
+        _narrow(self._size_w, self._size_d)
         _narrow(self._kelvin, self._power, self._angle, self._heading,
                 self._tilt, self._move, self._aim, self._del,
                 self._kelvin_name)
@@ -1108,6 +1171,21 @@ class RenderPanel(QWidget):
         _narrow(hint)
         ll.addWidget(hint)
         lay.addWidget(sec)
+
+        # -- Camera: exposure, white balance, depth of field
+        lay.addWidget(self._build_camera())
+        # -- Scenes: several in a row, one image each
+        lay.addWidget(self._build_scenes())
+        # Where the rest is: an extension with much more for the render.
+        more = QLabel('<a href="#studio">' + tr(
+            "More options: Render Studio extension…") + "</a>")
+        more.setToolTip(tr("Looks, one-click lights, a live preview, "
+                           "retouching without rendering again… in the "
+                           "Extension manager"))
+        more.setTextFormat(Qt.RichText)
+        more.linkActivated.connect(lambda _l: self._open_studio())
+        _narrow(more)
+        lay.addWidget(more)
 
         lay.addStretch(1)
 
@@ -1233,6 +1311,208 @@ class RenderPanel(QWidget):
         _narrow(self._pano_btn, self._pano_rotation, self._pano_light,
                 self._pano_sun)
         return self._pano_box
+
+    def _build_camera(self) -> FoldSection:
+        """Exposure and white balance as on a photo camera, and an optional
+        depth of field focused with a click on the model. Saved with the
+        document, only when changed: nothing set renders as always."""
+        sec = FoldSection(tr("Camera"), _SETTINGS + "open_camera", None,
+                          default_open=False)
+        form = _form(sec.body)
+        self._exposure = QDoubleSpinBox()
+        lo, hi = rb.EXPOSURE_RANGE
+        self._exposure.setRange(lo, hi)
+        self._exposure.setDecimals(1)
+        self._exposure.setSingleStep(0.1)
+        self._exposure.setSuffix(" EV")
+        self._exposure.setToolTip(tr(
+            "Brighter or darker, in stops of light: +1 doubles the light, "
+            "−1 halves it. 0 is the ambience's own"))
+        self._exposure.editingFinished.connect(self._on_camera_edited)
+        form.addRow(tr("Exposure:"), self._exposure)
+        wrow = QHBoxLayout()
+        self._wb = QSlider(Qt.Horizontal)
+        self._wb_spin = QSpinBox()
+        lo, hi = rb.WHITE_BALANCE_RANGE
+        for w in (self._wb, self._wb_spin):
+            w.setRange(lo, hi)
+            w.setSingleStep(100)
+        self._wb.setPageStep(500)
+        self._wb.setStyleSheet(_kelvin_groove(lo, hi, flip=True))
+        self._wb_spin.setSuffix(" K")
+        self._wb.valueChanged.connect(self._wb_spin.setValue)
+        self._wb_spin.valueChanged.connect(self._wb.setValue)
+        self._wb.sliderReleased.connect(self._on_camera_edited)
+        self._wb_spin.editingFinished.connect(self._on_camera_edited)
+        tip = tr("The light of this temperature comes out white, as with a "
+                 "camera's white balance. 6500 K (daylight) changes nothing; "
+                 "less makes the picture cooler, more warmer")
+        self._wb.setToolTip(tip)
+        self._wb_spin.setToolTip(tip)
+        wrow.addWidget(self._wb, 1)
+        wrow.addWidget(self._wb_spin)
+        form.addRow(tr("White balance:"), wrow)
+        self._dof = QCheckBox(tr("Depth of field"))
+        self._dof.setToolTip(tr("Only what is about as far as the point in "
+                                "focus is sharp; nearer and farther blur"))
+        self._dof.clicked.connect(self._on_dof)
+        form.addRow(self._dof)
+        self._fstop = QComboBox()
+        for f in rb.FSTOPS:
+            self._fstop.addItem(f"f/{f:g}", f)
+        self._fstop.setToolTip(tr("The aperture: the smaller the number, "
+                                  "the more blurs"))
+        self._fstop.activated.connect(lambda _i: self._on_camera_edited())
+        form.addRow(tr("Aperture:"), self._fstop)
+        frow = QHBoxLayout()
+        self._focus_btn = QPushButton(tr("Focus on…"))
+        self._focus_btn.setToolTip(tr("Click the point of the model that "
+                                      "must be sharp"))
+        self._focus_btn.clicked.connect(lambda: self._begin_pick("focus"))
+        frow.addWidget(self._focus_btn)
+        self._focus_lbl = QLabel()
+        self._focus_lbl.setWordWrap(True)
+        self._focus_lbl.setStyleSheet("color: palette(mid);")
+        frow.addWidget(self._focus_lbl, 1)
+        form.addRow(frow)
+        _narrow(self._exposure, self._wb, self._wb_spin, self._dof,
+                self._fstop, self._focus_btn, self._focus_lbl)
+        return sec
+
+    def _update_camera(self, st: dict) -> None:
+        cam = st["camera"]
+        for w, v in ((self._exposure, cam["exposure"]),
+                     (self._wb, cam["white_balance"]),
+                     (self._wb_spin, cam["white_balance"])):
+            w.blockSignals(True)
+            w.setValue(v)
+            w.blockSignals(False)
+        self._dof.setChecked(cam["dof"])
+        i = min(range(len(rb.FSTOPS)),
+                key=lambda k: abs(rb.FSTOPS[k] - cam["fstop"]))
+        self._fstop.setCurrentIndex(i)
+        for w in (self._fstop, self._focus_btn, self._focus_lbl):
+            w.setEnabled(cam["dof"])
+        if cam["focus"] is None:
+            self._focus_lbl.setText(tr("No point yet: without one, all is "
+                                       "sharp"))
+        else:
+            cfg = rb.camera_dict(self.app.viewport.camera)
+            d = rb.focus_distance(cfg["eye"], cfg["target"], cam["focus"])
+            self._focus_lbl.setText(tr("{d} m ahead of this view",
+                                       d=f"{d:.2f}"))
+
+    def _on_camera_edited(self, *_a) -> None:
+        st = _state(self.app)
+        cam = dict(st["camera"], exposure=round(self._exposure.value(), 1),
+                   white_balance=int(self._wb_spin.value()),
+                   fstop=float(self._fstop.currentData()))
+        if rb.clean_camera(cam) != st["camera"]:
+            st["camera"] = cam
+            _store(self.app, st)
+
+    def _on_dof(self, on: bool) -> None:
+        st = _state(self.app)
+        st["camera"] = dict(st["camera"], dof=bool(on))
+        _store(self.app, st)
+        if on and st["camera"]["focus"] is None:
+            self._begin_pick("focus")
+
+    def _build_scenes(self) -> FoldSection:
+        """The saved scenes, ticked to render one after another — each with
+        its camera, style, layers, section and hidden objects — into the
+        folder of «Save in», one image named after each."""
+        sec = FoldSection(tr("Scenes"), _SETTINGS + "open_scenes", None,
+                          default_open=False)
+        sl = QVBoxLayout(sec.body)
+        self._scene_list = QListWidget()
+        self._scene_list.setMinimumHeight(60)
+        self._scene_list.setMaximumHeight(160)
+        self._scene_list.itemChanged.connect(lambda _i: self._count_scenes())
+        sl.addWidget(self._scene_list)
+        row = QHBoxLayout()
+        every = QPushButton(tr("All"))
+        every.clicked.connect(lambda: self._tick_scenes(True))
+        none = QPushButton(tr("None"))
+        none.clicked.connect(lambda: self._tick_scenes(False))
+        _narrow(every, none)
+        row.addWidget(every)
+        row.addWidget(none)
+        sl.addLayout(row)
+        self._scenes_go = QPushButton(tr("Render the scenes"))
+        self._scenes_go.setToolTip(tr(
+            "One image per ticked scene, with the scene's camera, style, "
+            "layers and section, saved in the folder of «Save in» with the "
+            "scene's name"))
+        self._scenes_go.clicked.connect(self._start_scenes)
+        sl.addWidget(self._scenes_go)
+        self._scenes_hint = QLabel()
+        self._scenes_hint.setWordWrap(True)
+        self._scenes_hint.setStyleSheet("color: palette(mid);")
+        sl.addWidget(self._scenes_hint)
+        _narrow(self._scene_list, every, none, self._scenes_go,
+                self._scenes_hint)
+        self._scenes_off: set = set()          # names the user unticked
+        return sec
+
+    def refresh_scenes(self) -> None:
+        """The document's scenes, ticked unless the user unticked them."""
+        views = list(getattr(self.app.scene, "saved_views", []) or [])
+        lst = self._scene_list
+        lst.blockSignals(True)
+        lst.clear()
+        for view in views:
+            item = QListWidgetItem(view.name)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Unchecked if view.name in self._scenes_off
+                               else Qt.Checked)
+            lst.addItem(item)
+        lst.blockSignals(False)
+        self._count_scenes(remember=False)
+
+    def _tick_scenes(self, on: bool) -> None:
+        lst = self._scene_list
+        lst.blockSignals(True)
+        for i in range(lst.count()):
+            lst.item(i).setCheckState(Qt.Checked if on else Qt.Unchecked)
+        lst.blockSignals(False)
+        self._count_scenes()
+
+    def _count_scenes(self, remember: bool = True) -> None:
+        lst = self._scene_list
+        if remember:
+            for i in range(lst.count()):
+                item = lst.item(i)
+                if item.checkState() == Qt.Checked:
+                    self._scenes_off.discard(item.text())
+                else:
+                    self._scenes_off.add(item.text())
+        n = len(self.ticked_scenes())
+        self._scenes_go.setEnabled(n > 0 and self._found is not None
+                                   and self._proc is None)
+        self._scenes_hint.setText(
+            tr("This model has no scenes yet: keep a view as a scene in the "
+               "Scenes panel.") if not lst.count()
+            else tr("{n} scene(s) ticked.", n=n))
+
+    def ticked_scenes(self) -> list:
+        """The saved scenes ticked in the list, in the document's order."""
+        views = list(getattr(self.app.scene, "saved_views", []) or [])
+        lst = self._scene_list
+        if lst.count() != len(views):
+            return [v for v in views if v.name not in self._scenes_off]
+        return [v for i, v in enumerate(views)
+                if lst.item(i).checkState() == Qt.Checked]
+
+    def _open_studio(self) -> None:
+        """The Extension manager, looking for Render Studio; where it cannot
+        open, the extensions page of the website."""
+        win = self.app.window
+        opener = getattr(win, "_on_manage_extensions", None)
+        try:
+            opener(search="Render Studio")
+        except TypeError:
+            open_url(STUDIO_URL)
 
     # ---- Blender -------------------------------------------------------------
     def _update_where(self) -> None:
@@ -1551,7 +1831,7 @@ class RenderPanel(QWidget):
         self._lights.blockSignals(True)
         self._lights.clear()
         for n, lt in enumerate(st["lights"], 1):
-            kind = tr("Spot") if lt["kind"] == "spot" else tr("Point light")
+            kind = _kind_name(lt["kind"])
             label = lt["name"] or f"{kind} {n}"
             item = QListWidgetItem(f"{label} · {int(lt['power'])} W")
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
@@ -1563,6 +1843,8 @@ class RenderPanel(QWidget):
         self._lights.blockSignals(False)
         self._on_light_selected(self._lights.currentRow())
         self._update_sun()
+        self._update_camera(st)
+        self.refresh_scenes()
         self.app.viewport.update()
 
     def _on_light_selected(self, row: int) -> None:
@@ -1588,9 +1870,17 @@ class RenderPanel(QWidget):
         self._heading.setValue(heading)
         self._tilt.setValue(tilt)
         spot = lt["kind"] == "spot"
-        for w in (self._angle, self._angle_label, self._aim, self._heading,
-                  self._heading_label, self._tilt, self._tilt_label):
+        area = lt["kind"] == "area"
+        size = lt.get("size", rb.DEFAULT_AREA_SIZE)
+        self._size_w.setValue(size[0])
+        self._size_d.setValue(size[1])
+        for w in (self._angle, self._angle_label):
             w.setVisible(spot)
+        for w in (self._size_box, self._size_label):
+            w.setVisible(area)
+        for w in (self._aim, self._heading, self._heading_label, self._tilt,
+                  self._tilt_label):
+            w.setVisible(spot or area)
         self.app.viewport.update()
 
     def _name_kelvin(self, k: int) -> None:
@@ -1625,6 +1915,9 @@ class RenderPanel(QWidget):
         new = dict(lt, kelvin=k, color=list(rb.kelvin_to_rgb(k)),
                    power=float(self._power.value()),
                    angle=float(self._angle.value()))
+        if lt["kind"] == "area":
+            new["size"] = [round(self._size_w.value(), 2),
+                           round(self._size_d.value(), 2)]
         if new != lt:
             st["lights"][i] = new
             _store(self.app, st)
@@ -1663,27 +1956,39 @@ class RenderPanel(QWidget):
             del st["lights"][i]
             _store(self.app, st)
 
-    def add_light(self, kind: str, point, on_face: bool = False) -> None:
+    def add_light(self, kind: str, point, on_face: bool = False,
+                  normal=None) -> None:
         """A new light at ``point``: a point light a hand above a face it
-        was clicked on (not buried in it); a spot aiming straight down."""
+        was clicked on (not buried in it); a spot aiming straight down; an
+        area light 2 cm off the face it was clicked on (``normal``, toward
+        the camera), shining away from it — down from a ceiling, into the
+        room from a wall — or straight down off any face."""
         st = _state(self.app)
         pos = [point.x(), point.y(), point.z() + (0.1 if on_face
                                                   and kind == "point" else 0.0)]
-        st["lights"].append({
-            "kind": kind, "pos": pos, "dir": [0.0, 0.0, -1.0],
+        aim = [0.0, 0.0, -1.0]
+        if kind == "area" and normal is not None:
+            aim = [normal.x(), normal.y(), normal.z()]
+            pos = [c + 0.02 * a for c, a in zip(pos, aim)]
+        light = {
+            "kind": kind, "pos": pos, "dir": aim,
             "kelvin": rb.DEFAULT_KELVIN,
             "power": rb.DEFAULT_POWER[kind], "angle": 60.0, "on": True,
-            "name": ""})
+            "name": ""}
+        if kind == "area":
+            light["size"] = list(rb.DEFAULT_AREA_SIZE)
+        st["lights"].append(light)
         _store(self.app, st)
         self._lights.setCurrentRow(len(st["lights"]) - 1)
 
     def _begin_pick(self, purpose: str, kind: str | None = None) -> None:
-        if purpose != "new" and self.selected_index() is None:
+        if purpose not in ("new", "focus") and self.selected_index() is None:
             return
         self._picking = (purpose, kind)
         prompts = {"new": tr("Click where the light goes"),
                    "move": tr("Click the light's new place"),
-                   "aim": tr("Click the point the spot looks at")}
+                   "aim": tr("Click the point the spot looks at"),
+                   "focus": tr("Click the point that must be sharp")}
         tool = _make_pick_tool(prompts[purpose], self._picked, self._end_pick)
         vp = self.app.viewport
         vp.set_active_tool(tool)
@@ -1692,11 +1997,16 @@ class RenderPanel(QWidget):
                                     tr("Esc cancels"))
         vp.setFocus()
 
-    def _picked(self, point, on_face: bool) -> None:
+    def _picked(self, point, on_face: bool, normal=None) -> None:
         purpose, kind = self._picking or (None, None)
         i = self.selected_index()
-        if purpose == "new":
-            self.add_light(kind, point, on_face)
+        if purpose == "focus":
+            st = _state(self.app)
+            st["camera"] = dict(st["camera"], dof=True,
+                                focus=[point.x(), point.y(), point.z()])
+            _store(self.app, st)
+        elif purpose == "new":
+            self.add_light(kind, point, on_face, normal)
         elif purpose in ("move", "aim") and i is not None:
             st = _state(self.app)
             lt = st["lights"][i]
@@ -1719,6 +2029,13 @@ class RenderPanel(QWidget):
             activate("select")
 
     # ---- Rendering -----------------------------------------------------------
+    #: The scenes still to render in a row, and how it is going.
+    _queue: list = []
+    _queue_total = 0
+    _queue_view = None
+    _queue_stopped = False
+    _no_wb = False
+
     def _start(self) -> None:
         if self._found is None or self._proc is not None:
             return
@@ -1727,12 +2044,85 @@ class RenderPanel(QWidget):
                                     "first."))
             return
         self._remember_settings()
+        self._queue, self._queue_total, self._queue_view = [], 0, None
+        self._run(self.app.viewport.camera, self._render_name())
+
+    def _start_scenes(self) -> None:
+        """Render the ticked scenes one after another, each into the
+        folder of «Save in» under its own name."""
+        if self._found is None or self._proc is not None:
+            return
+        views = self.ticked_scenes()
+        if not views:
+            self._say(tr("Tick the scenes to render first."))
+            return
+        if self._folder is None:
+            self._pick_folder()
+            if self._folder is None:
+                self._say(tr("Choose the folder for the images first."))
+                return
+        self._remember_settings()
+        self._queue = list(views)
+        self._queue_total = len(views)
+        self._queue_made: list = []            # (scene, image) saved
+        self._queue_lost: list = []            # scenes without an image
+        self._queue_names: list = []
+        self._queue_stopped = False
+        self._next_scene()
+
+    def _next_scene(self) -> None:
+        if not self._queue:
+            self._end_scenes()
+            return
+        view = self._queue.pop(0)
+        self._queue_view = view
+        doc = getattr(self.app.window, "_current_path", None)
+        name = rb.scene_file_stem(Path(doc).stem if doc else "", view.name,
+                                  self._queue_names)
+        self._queue_names.append(name)
+        n = self._queue_total - len(self._queue)
+        # The model shows the scene only while its job is written.
+        with rb.SceneShown(self.app.scene, view) as camera:
+            started = self._run(camera, name, tag=f"-{n:02d}")
+        if not started:
+            self._queue_lost.append(view.name)
+            self._queue = []
+            self._end_scenes()
+
+    def _scene_prefix(self) -> str:
+        if self._queue_view is None:
+            return ""
+        n = self._queue_total - len(self._queue)
+        return tr("Scene {n} of {total}: {name}", n=n,
+                  total=self._queue_total,
+                  name=self._queue_view.name) + " — "
+
+    def _end_scenes(self) -> None:
+        import html
+        made, lost = self._queue_made, self._queue_lost
+        self._queue_view, self._queue_total = None, 0
+        self._count_scenes(remember=False)
+        text = tr("{n} scene(s) rendered and saved in {folder}.",
+                  n=len(made), folder=self._folder)
+        if self._queue_stopped:
+            text = tr("Cancelled.") + " " + text
+        out = html.escape(text)
+        if made:
+            out += ' <a href="#show">' + tr("Show image") + "</a>"
+        if lost:
+            out += "<br>" + html.escape(tr("Without an image: {names}.",
+                                           names=", ".join(lost)))
+        self._say(out)
+
+    def _run(self, camera, name: str, tag: str = "") -> bool:
+        """Write the job for ``camera`` and start Blender on it; the image
+        will be kept as ``name``. False when the job could not be written."""
         st = _state(self.app)
-        self._work = _work_dir()
-        self._keep_name = self._render_name()
+        self._work = _work_dir(tag) if tag else _work_dir()
+        self._keep_name = name
         try:
             job = rb.write_job(
-                self.app.scene, self.app.viewport.camera, self._work,
+                self.app.scene, camera, self._work,
                 engine=self._engine.currentData(),
                 quality=self._quality.currentIndex(),
                 width=self._width.value(),
@@ -1747,10 +2137,10 @@ class RenderPanel(QWidget):
                 passes=self._passes.wanted(),
                 style_sky=st["style_sky"],
                 transparent=self._transparent.isChecked(),
-                section=_section(self.app))
+                section=_section(self.app), camera_settings=st["camera"])
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
-            return
+            return False
         argv = rb.command(self._found, job)
         proc = QProcess(self)
         env = QProcessEnvironment()
@@ -1767,14 +2157,16 @@ class RenderPanel(QWidget):
         self._asked = self._passes.wanted()
         self._made = []
         self._on_passes = False
+        self._no_wb = False
         self._set_running(True)
         cycles = self._engine.currentData() == "cycles"
         self._say(
-            tr("Blender is preparing the scene…") + (
+            self._scene_prefix() + tr("Blender is preparing the scene…") + (
                 "<br>" + tr("The first Cycles render on a graphics card can "
                           "take a few minutes while Blender prepares it; "
                           "the next ones are fast.") if cycles else ""))
         proc.start(argv[0], argv[1:])
+        return True
 
     def _set_running(self, running: bool) -> None:
         self._bar.setVisible(running)
@@ -1783,8 +2175,9 @@ class RenderPanel(QWidget):
         self._stop.setVisible(running)
         for w in (self._engine, self._quality, self._width, self._ground,
                   self._blend, self._folder_btn, self._folder_clear,
-                  self._passes.body):
+                  self._passes.body, self._scene_list):
             w.setEnabled(not running)
+        self._scenes_go.setEnabled(not running and bool(self.ticked_scenes()))
 
     def _read(self) -> None:
         if self._proc is None:
@@ -1802,7 +2195,10 @@ class RenderPanel(QWidget):
                 continue
             elif frac is not None:
                 self._bar.setValue(int(frac * 1000))
-                self._say(tr("Rendering… {p} %", p=int(frac * 100)))
+                self._say(self._scene_prefix()
+                          + tr("Rendering… {p} %", p=int(frac * 100)))
+            elif line.startswith("INGETRAZO no white balance"):
+                self._no_wb = True
             elif "Loading render kernels" in line or "Compiling" in line:
                 self._say(tr("Blender is preparing the graphics "
                              "card (only the first time)…"))
@@ -1819,6 +2215,10 @@ class RenderPanel(QWidget):
         self._set_running(False)
         out = (self._work / "render.png") if self._work else None
         import html
+        if self._queue_view is not None:
+            self._scene_finished(code == 0 and out is not None
+                                 and out.is_file())
+            return
         if code == 0 and out is not None and out.is_file():
             self._image = out
             names = _pass_names()
@@ -1831,13 +2231,41 @@ class RenderPanel(QWidget):
                 html.escape(self._keep()) + ' <a href="#show">' + tr("Show image") + "</a>"
                 + ("<br>" + tr("Blender could not make these passes: "
                                "{names}.", names=", ".join(lost))
-                   if lost else ""))
+                   if lost else "")
+                + ("<br>" + html.escape(tr(
+                    "This Blender has no white balance (it needs 4.3 or "
+                    "newer): the image has none.")) if self._no_wb else ""))
             self._open_viewer()
             return
         tail = "\n".join(line for line in self._log[-12:] if line.strip())
         self._say(html.escape(
             tr("Blender stopped without an image.")
             + ("\n\n" + tail if tail else "")).replace("\n", "<br>"))
+
+    def _scene_finished(self, ok: bool) -> None:
+        """One scene of the row is done: keep its image, go on with the
+        next — unless the row was cancelled."""
+        view = self._queue_view
+        if ok:
+            self._image = self._work / "render.png"
+            names = _pass_names()
+            self._made = [(names[k], rb.pass_path(self._work, k))
+                          for k in self._asked
+                          if rb.pass_path(self._work, k).is_file()]
+            said = self._keep()
+            if self._kept is not None:
+                self._queue_made.append((view.name, self._kept))
+            else:
+                self._queue_lost.append(view.name)
+                self._say(said)
+                self._queue = []               # the folder does not take them
+            if self._viewer is not None:
+                self._viewer.set_image(self._image, view.name)
+        else:
+            self._queue_lost.append(view.name)
+        if self._queue_stopped:
+            self._queue = []
+        QTimer.singleShot(0, self._next_scene)
 
     def _open_viewer(self) -> None:
         """The image in its own window — one, reused: a second render
@@ -1920,6 +2348,9 @@ class RenderPanel(QWidget):
             self._say(text)
 
     def _cancel(self) -> None:
+        if self._queue_view is not None:
+            self._queue_stopped = True
+            self._queue = []
         if self._proc is not None:
             self._proc.kill()
 
@@ -1952,6 +2383,11 @@ class RenderPanel(QWidget):
         it: ``house.png``, ``house-depth.png``…, ``house-passes.exr``."""
         import shutil
         files = [(source, path)]
+        # «Also keep the .blend file»: it goes with the image, not left in
+        # the cache folder (a user report).
+        blend = source.parent / "render.blend"
+        if source.name == "render.png" and blend.is_file():
+            files.append((blend, path.with_suffix(".blend")))
         if together:
             preview = rb.pass_path(source.parent, "cryptomatte")
             own = [p for _name, p in self._made if p != preview]
@@ -1959,13 +2395,13 @@ class RenderPanel(QWidget):
             files += [(p, path.with_name(
                 path.stem + p.name[len("render"):]))
                 for p in own + [exr] if p.is_file()]
-            # The dialog asked about the image only.
-            there = [to.name for _p, to in files[1:] if to.exists()]
-            if there and QMessageBox.question(
-                    self._viewer, tr("Save image…"),
-                    tr("These files already exist. Replace them?")
-                    + "\n\n" + "\n".join(there)) != QMessageBox.Yes:
-                return
+        # The dialog asked about the image only.
+        there = [to.name for _p, to in files[1:] if to.exists()]
+        if there and QMessageBox.question(
+                self._viewer or self, tr("Save image…"),
+                tr("These files already exist. Replace them?")
+                + "\n\n" + "\n".join(there)) != QMessageBox.Yes:
+            return
         try:
             for p, to in files:
                 shutil.copyfile(p, to)
@@ -2015,7 +2451,18 @@ def draw_lights(app, panel, viewport, painter) -> None:
         c = QPointF(px[0], px[1])
         tint = (QColor.fromRgbF(*lt["color"]) if lt["on"]
                 else QColor(150, 150, 150))
-        if lt["kind"] == "spot":
+        if lt["kind"] == "area":
+            # Its rectangle, as Blender lays it.
+            ax, ay = (QVector3D(*v) for v in rb.area_axes(lt["dir"]))
+            w, h = (v / 2.0 for v in lt.get("size", rb.DEFAULT_AREA_SIZE))
+            corners = [viewport._world_to_pixel(p + ax * sx * w + ay * sy * h)
+                       for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if all(c is not None for c in corners):
+                painter.setPen(QPen(tint.darker(130), 1.6))
+                painter.setBrush(Qt.NoBrush)
+                for a, b in zip(corners, corners[1:] + corners[:1]):
+                    painter.drawLine(QPointF(*a[:2]), QPointF(*b[:2]))
+        if lt["kind"] in ("spot", "area"):
             d = QVector3D(*lt["dir"]).normalized()
             tip = viewport._world_to_pixel(p + d * 0.8)
             if tip is not None:
@@ -2041,7 +2488,7 @@ def draw_lights(app, panel, viewport, painter) -> None:
             painter.setBrush(Qt.NoBrush)
             painter.setPen(QPen(QColor(54, 137, 230), 2.0))
             painter.drawEllipse(c, 14.0, 14.0)
-            kind = tr("Spot") if lt["kind"] == "spot" else tr("Point light")
+            kind = _kind_name(lt["kind"])
             painter.setPen(QPen(QColor(20, 20, 20)))
             painter.drawText(QPointF(c.x() + 16, c.y() - 10),
                              f"{lt['name'] or kind} · {int(lt['power'])} W")

@@ -27,6 +27,10 @@ follow [SemVer](https://semver.org).
 - **Render con Blender, el corte de la vista:** el plano de sección y la caja de sección activos cortan también el render, y cada corte sale relleno como en la vista (su color, o el fondo claro de un rayado) (#289).
 - **Render con Blender, fondo transparente:** en Imagen, «Fondo transparente» da un PNG con solo el modelo y las sombras que caen al suelo, para ponerlo sobre una foto o una lámina; con Cycles y con EEVEE (#100). Exportar imagen ya lo tenía para la vista.
 - **Render con Blender, cielo del estilo:** con el ambiente «Día», «Cielo y suelo con los colores del estilo» usa el cielo, el horizonte y el suelo de Estilos en lugar del cielo azul físico, con una luz neutra (#1698).
+- **Render con Blender, varias escenas de una vez:** en la nueva sección «Escenas» del panel Render se marcan las escenas guardadas (todas de serie) y «Renderizar las escenas» las renderiza una tras otra, cada una con su cámara, estilo, capas, sección y objetos ocultos, en la carpeta de «Guardar en» con el nombre de la escena; con progreso («Escena 2 de 5») y «Cancelar render» para toda la cola. La vista no se mueve mientras tanto.
+- **Render con Blender, la cámara:** nueva sección «Cámara» con exposición en pasos (EV) sobre la del ambiente, balance de blancos en kelvin como en una cámara (Blender 4.3 o posterior; uno anterior lo avisa y renderiza como siempre) y profundidad de campo opcional, con apertura f/ y «Enfocar en…» para elegir con un clic el punto nítido. Todo sale apagado o neutro: un render con los ajustes de serie no cambia, y solo se guarda en el .igz lo que se toca.
+- **Render con Blender, luces de área:** «+ Luz de área» añade un rectángulo de luz (un panel de techo, una caja de luz) con su ancho y fondo; se pone a 2 cm de la cara pulsada y alumbra hacia fuera de ella, y se dibuja en la vista con su rectángulo. Un material que brilla («Material para el render» con emisión, el acabado «Luz propia») ilumina ahora también con EEVEE, que antes solo lo mostraba encendido sin alumbrar nada fuera de cuadro.
+- **Render con Blender, «Más opciones: extensión Render Studio…»:** un enlace al final del panel abre el Gestor de extensiones buscando esa extensión, que añade looks, luces de un clic y vista previa en vivo.
 - **Opacidad de un material** en Materiales ▸ Editar textura: un deslizador que vuelve translúcido un color o una textura del modelo en todas las caras que lo llevan, de una vez y con un solo deshacer; la vista, las exportaciones y el render lo ven (#1326).
 - **Texturas:** girar la imagen 90° desde el clic derecho en las caras seleccionadas (#1826); en Posicionar textura, chinchetas que dicen qué hacen y ángulo tecleado (#1827) — gracias a @canalsecuario-blip.
 
@@ -84,6 +88,8 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Render con Blender, colores desvaídos:** los colores llegaban a Blender tal como se ven en pantalla, pero Blender los lee como luz lineal y salían más claros y lavados (un rojo 200, 50, 50 salía rosado). Ahora van convertidos, solo para el render; el glTF para otros programas no cambia (a user report).
+- **Render con Blender, «Guardar también el archivo .blend»:** sin carpeta de «Guardar en», el .blend se quedaba en la caché; ahora «Guardar imagen…» lo guarda junto a la imagen con su mismo nombre, y pregunta antes de reemplazar uno que ya exista (a user report).
 - **Láminas:** editando una vista de la lámina, hacer zoom con la rueda ya no sale de la edición (#1536) — gracias a @davidsmavrov-debug.
 - **Barras de fábrica:** una barra que no cabe pasa a la fila siguiente en vez de quedarse en su primer botón (#1784, #1177) — gracias a @canalsecuario-blip.
 - **La barra de Cámara desde foto** viene oculta de serie; sigue en Cámara ▸ Cámara desde foto y en el clic derecho de las barras (#1744) — gracias a @canalsecuario-blip.
