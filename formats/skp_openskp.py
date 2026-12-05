@@ -235,6 +235,22 @@ def _dimension_entry(dm, world=None):
     return entry
 
 
+def _leader_label_point(point, stored):
+    """Where a leader text's label floats, from its anchor and the stored
+    3-vector. Files saved by the original application store the leader
+    as a vector FROM the anchor; files written by openskp before 1.8
+    (IngeTrazo's .skp export up to 0.5.4, and anything re-saved from
+    one) store the label's absolute position. Both shapes are in the
+    wild, so take the reading with the shorter leader: a label sits next
+    to what it points at. When the anchor is near the origin the two
+    readings land close together and either is fine."""
+    rel = math.dist((0.0, 0.0, 0.0), stored)
+    absolute = math.dist(point, stored)
+    if absolute < rel:
+        return tuple(stored)
+    return tuple(p + d for p, d in zip(point, stored))
+
+
 def _text_entry(tx, world=None):
     """One payload leader text (metres, world space) for an OpenSKP text;
     ``world`` lifts a definition-local one by one placement. A text
@@ -248,6 +264,8 @@ def _text_entry(tx, world=None):
              "text": (getattr(tx, "text", "") or "").strip(),
              "hidden": bool(getattr(tx, "hidden", False))}
     if lp is not None and pt is not None:
+        if not getattr(tx, "vff_recovered", False):
+            lp = _leader_label_point(pt, lp)
         entry["label"] = [c * _INCH for c in lp]
     if world is not None:
         entry["anchor"] = list(world.map(QVector3D(*entry["anchor"]))
