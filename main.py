@@ -416,9 +416,9 @@ def _self_check() -> int:
     if broken:
         problems.append("extensions")
 
-    # openskp ships a blank .skp template that its writer builds files on
-    # top of. IngeTrazo does not distribute it and has no .skp export: a
-    # bundle that still carries it is a packaging regression.
+    # openskp before 1.8 shipped a blank .skp template that its writer
+    # built files on top of. IngeTrazo never distributes it (1.8 builds the
+    # document in code): a bundle that carries it is a packaging regression.
     try:
         from importlib import resources
 

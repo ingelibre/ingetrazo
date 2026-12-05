@@ -70,9 +70,9 @@ jobs:
           # openskp NATIVO: UPSTREAM main — todos nuestros parches están
           # mergeados allá (corpus legacy 186/186 PRs #194/#199, cotas y
           # textos guía PR #203). Pineado por SHA para builds
-          # reproducibles; avanzar el SHA cuando upstream traiga algo
-          # que necesitemos.
-          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@1d8c759a0a2a1313a9f7dc66b0e0fee0a46dba72#subdirectory=packages/python"
+          # reproducibles (= tag v1.8.0, el mismo de requirements.txt);
+          # avanzar el SHA cuando upstream traiga algo que necesitemos.
+          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@fe47a09662e7847621a5752e514fe03f1b692d8a#subdirectory=packages/python"
           python -c "import openskp, openskp.legacy; print('openskp OK:', openskp.__name__)" 
 
       # El motor Rust (rust/ingetrazo_core, Preferencias ▸
@@ -135,10 +135,11 @@ jobs:
           test -f dist/ingetrazo/_internal/resources/shaders/basic.vert
           test -f dist/ingetrazo/_internal/i18n/es.json
           test -f dist/ingetrazo/_internal/resources/components/components.json
-          # La plantilla .skp en blanco de openskp la generó una herramienta
-          # propietaria: desde el 2026-09-28 NO se distribuye (ingetrazo.spec
-          # la excluye y no hay exportación a .skp). Si
-          # un paquete la trae otra vez, falla aquí — y también --check.
+          # La plantilla .skp en blanco de los openskp anteriores a la 1.8
+          # la generó una herramienta propietaria: NO se distribuye
+          # (ingetrazo.spec la excluye; la 1.8 ya no la trae, construye el
+          # documento en código). Si un paquete la trae otra vez, falla
+          # aquí — y también --check.
           test ! -e dist/ingetrazo/_internal/openskp/_scaffold
           # El conversor DWG y sus DLL (#101).
           for f in dwg2dxf.exe libredwg-0.dll libiconv-2.dll; do

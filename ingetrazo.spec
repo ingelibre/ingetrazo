@@ -242,8 +242,9 @@ hiddenimports += _app_imports(
 from PyInstaller.utils.hooks import collect_data_files
 hiddenimports += collect_submodules('openskp')
 # ...except _scaffold/blank_v17.skp, the blank document openskp's writer
-# builds its files on top of. IngeTrazo does not distribute it and has no
-# .skp export; main.py --check fails a frozen bundle that still carries it.
+# built its files on top of before 1.8. IngeTrazo never distributes it;
+# 1.8 builds the document in code and ships no template, so the filter is
+# only a guard. main.py --check fails a frozen bundle that carries it.
 datas += [(src, dst) for src, dst in collect_data_files('openskp')
           if '_scaffold' not in src.replace('\\', '/')]
 # openskp 1.3.0 triangulates with mapbox_earcut instead of Shapely, so the

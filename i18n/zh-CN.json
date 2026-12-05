@@ -4986,5 +4986,8 @@
  "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "指针位于三维视图上时按住该键（默认为 V，除非在键盘快捷键中为“径向菜单（按住）”指定了其他键）：八个工具会出现在指针周围，位置始终不变。朝其中一个移动后松开按键，或直接点击它。按 Esc 关闭。",
  "Radial menu tools:": "径向菜单的工具：",
  "The idea of the interface contest and its most voted proposal: the radial menu.": "界面竞赛的创意及其得票最多的提案：径向菜单。",
- "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "安装未经审核的扩展前的确认、更安全的外部压缩包、带组和标签的 COLLADA 导出，以及副本和已撤销导入的修复。 以及径向菜单的设计：固定的扇区和按住即用的工具键。"
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "安装未经审核的扩展前的确认、更安全的外部压缩包、带组和标签的 COLLADA 导出，以及副本和已撤销导入的修复。 以及径向菜单的设计：固定的扇区和按住即用的工具键。",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "将模型保存为 2017 格式的 .skp 文件，2017 版及之后的所有版本都能打开，并保留其组、组件、材质、纹理和标记。",
+ "The model has no visible faces to export as .skp.": "模型中没有可导出为 .skp 的可见面。"
 }

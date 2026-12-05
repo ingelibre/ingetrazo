@@ -14,10 +14,13 @@ follow [SemVer](https://semver.org).
 - **Escalas imperiales y «Personalizada…»** en la escala de las vistas de la lámina: 1/16" a 3" = 1'-0" y 1" = 10' a 100', y una entrada «Personalizada…» al final de la lista que pide cualquier escala (1:N, N:1 o en pulgadas = pies); también se pueden escribir directamente en el cuadro (#1799, #1479).
 - **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299).
 
+- **Exportar ▸ SKP 2017 (.skp)** vuelve: guarda el modelo como `.skp` en el formato 2017, que abren la versión 2017 y todas las posteriores, con grupos, componentes, materiales, texturas, etiquetas, cotas y textos. El lector y escritor de `.skp` pasa a la versión oficial openskp 1.8.0, que construye el documento en código, sin ninguna plantilla.
+
 - **Pantalla táctil en la vista 3D** (etapa 1): con dos dedos se desplaza la vista y, separándolos o juntándolos, se acerca o aleja hacia el punto entre los dedos; con tres dedos se orbita. Un dedo sigue siendo el botón izquierdo del ratón (dibujar, seleccionar, doble toque = doble clic), y los dedos de un gesto nunca llegan a la herramienta como clics. Respeta el bloqueo de órbita, desplazamiento o zoom de cada vista (#1772). Solo se activa si el equipo tiene pantalla táctil; el ratón, la rueda y el trackpad no cambian.
 
 ### Corregido
 
+- Los textos guía de un `.skp` guardado por el programa de origen aparecen junto a lo que señalan (la etiqueta se colocaba lejos, como si su desplazamiento fuera una posición absoluta); los de archivos exportados por IngeTrazo hasta la 0.5.4 siguen en su sitio.
 - Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
 - Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
 

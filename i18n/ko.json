@@ -4986,5 +4986,8 @@
  "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "포인터를 3D 보기 위에 두고 키(키보드 단축키에서 「원형 메뉴(길게 누르기)」에 다른 키를 지정하지 않았다면 V)를 길게 누르세요. 주위에 도구 여덟 개가 항상 같은 자리에 나타납니다. 하나를 향해 움직인 뒤 키를 놓거나 클릭하세요. Esc로 닫습니다.",
  "Radial menu tools:": "원형 메뉴 도구:",
  "The idea of the interface contest and its most voted proposal: the radial menu.": "인터페이스 공모전의 아이디어와 가장 많은 표를 받은 제안: 원형 메뉴.",
- "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "아무도 검토하지 않은 확장 기능 설치 전 확인, 외부에서 받은 더 안전한 압축 파일, 그룹과 태그를 포함한 COLLADA 내보내기, 복사본과 실행 취소된 가져오기 수정. 그리고 원형 메뉴의 디자인: 고정된 구역과 도구용으로 길게 누르는 키."
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "아무도 검토하지 않은 확장 기능 설치 전 확인, 외부에서 받은 더 안전한 압축 파일, 그룹과 태그를 포함한 COLLADA 내보내기, 복사본과 실행 취소된 가져오기 수정. 그리고 원형 메뉴의 디자인: 고정된 구역과 도구용으로 길게 누르는 키.",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "모델을 2017 형식의 .skp 파일로 저장합니다. 2017 버전과 이후 모든 버전에서 열리며 그룹, 컴포넌트, 재질, 텍스처, 태그가 유지됩니다.",
+ "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다."
 }

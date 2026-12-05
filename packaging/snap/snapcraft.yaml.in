@@ -77,7 +77,8 @@ parts:
     override-build: |
       mkdir -p "$CRAFT_PART_INSTALL/opt/ingetrazo"
       cp -a "$CRAFT_PART_SRC/." "$CRAFT_PART_INSTALL/opt/ingetrazo/"
-      # never ship openskp's SDK-written blank template (see ingetrazo.spec)
+      # never ship the SDK-written blank template of openskp before 1.8
+      # (1.8 ships none; see ingetrazo.spec)
       find "$CRAFT_PART_INSTALL" -type d -name _scaffold -path '*openskp*' -prune -exec rm -rf {} +
     stage-packages:
       - libgl1

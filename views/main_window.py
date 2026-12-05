@@ -5262,6 +5262,11 @@ class MainWindow(QMainWindow):
             (tr("Wavefront OBJ (.obj)…"),
              tr("Save the model as Wavefront OBJ with its materials."),
              self._on_export_obj),
+            (tr("SKP 2017 (.skp)…"),
+             tr("Save the model as a .skp file in the 2017 format, which "
+                "the 2017 version and every later one opens, with its "
+                "groups, components, materials, textures and tags."),
+             self._on_export_skp),
             (tr("Current view as DXF…"),
              tr("Save the view on screen as a 2D line drawing for CAD, with "
                 "the hidden lines removed."),
@@ -13624,6 +13629,12 @@ class MainWindow(QMainWindow):
 
     def _on_export_obj(self) -> None:
         self._export("OBJ", "obj", tr("Wavefront OBJ (*.obj)"), obj_format.save_obj)
+
+    def _on_export_skp(self) -> None:
+        """.skp in the classic 2017 format, written by openskp (1.8 and
+        later build the whole document in code, with no template file)."""
+        from formats import skp_out as skp_out_format
+        self._export("SKP", "skp", tr("SKP (*.skp)"), skp_out_format.save_skp)
 
     def _on_export_glb(self) -> None:
         """Single-file 3D export (geometry + materials + textures embedded).

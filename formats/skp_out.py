@@ -1292,8 +1292,21 @@ def save_skp(scene, path) -> None:
         raise RuntimeError("OpenSKP is required for SKP export") from exc
 
     import tempfile
-    with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
-        _write_skp(scene, path, openskp, SkpWriteError, Path(stage))
+    path = Path(path)
+    existed = path.exists()
+    try:
+        with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
+            _write_skp(scene, path, openskp, SkpWriteError, Path(stage))
+    except SkpWriteError as exc:
+        # The writer opens the file before it knows it has nothing to
+        # write: do not leave a 0-byte .skp behind.
+        if not existed or (path.exists() and path.stat().st_size == 0):
+            path.unlink(missing_ok=True)
+        if "no geometry" in str(exc):
+            from core.i18n import tr
+            raise RuntimeError(tr(
+                "The model has no visible faces to export as .skp.")) from exc
+        raise
 
 
 def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:

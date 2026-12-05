@@ -4986,5 +4986,8 @@
  "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "ポインターを3Dビューに置いたままキー（キーボードショートカットで「ラジアルメニュー（長押し）」に別のキーを割り当てない限り V）を長押しすると、周りに8つのツールが常に同じ位置に表示されます。いずれかの方向へ動かしてキーを離すか、クリックします。Escで閉じます。",
  "Radial menu tools:": "ラジアルメニューのツール：",
  "The idea of the interface contest and its most voted proposal: the radial menu.": "インターフェースコンテストのアイデアと、最も票を集めた提案：ラジアルメニュー。",
- "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "誰もレビューしていない拡張機能をインストールする前の確認、外部からのより安全なアーカイブ、グループとタグ付きの COLLADA エクスポート、コピーと取り消したインポートの修正。 そしてラジアルメニューのデザイン：固定されたセクターと、ツール用の長押しキー。"
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "誰もレビューしていない拡張機能をインストールする前の確認、外部からのより安全なアーカイブ、グループとタグ付きの COLLADA エクスポート、コピーと取り消したインポートの修正。 そしてラジアルメニューのデザイン：固定されたセクターと、ツール用の長押しキー。",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "モデルを 2017 形式の .skp ファイルとして保存します。2017 以降のすべてのバージョンで開け、グループ、コンポーネント、マテリアル、テクスチャ、タグも保たれます。",
+ "The model has no visible faces to export as .skp.": ".skp として書き出せる表示中の面がモデルにありません。"
 }
