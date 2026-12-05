@@ -739,20 +739,32 @@ def set_camera(scene, cam_cfg, width, height, dof=None):
     true_up = right.cross(fwd).normalized()
     # A Blender camera looks down its local -Z with +Y up.
     rot = Matrix((right, true_up, -fwd)).transposed()
-    cam.matrix_world = Matrix.Translation(eye) @ rot.to_4x4()
+    near = float(cam_cfg.get("near", 0.05))
+    far = float(cam_cfg.get("far", 1e5))
+    persp = cam_cfg.get("perspective", True)
+    where = eye
+    if not persp:
+        # A parallel view reaches in front of AND behind the eye (``near``
+        # is negative then): Blender's camera only sees ahead of itself, so
+        # it stands back by that much, and the picture is the same.
+        where = eye + fwd * near
+    cam.matrix_world = Matrix.Translation(where) @ rot.to_4x4()
     data.sensor_fit = "VERTICAL"
-    if cam_cfg.get("perspective", True):
+    if persp:
         data.type = "PERSP"
         data.angle_y = math.radians(cam_cfg["fov_deg"])
+        data.clip_start = max(near, 1e-4)
+        data.clip_end = max(far, data.clip_start * 10)
     else:
         data.type = "ORTHO"
-        data.ortho_scale = 2.0 * cam_cfg["half_height"] * max(
-            1.0, width / max(height, 1))
-    data.clip_start = max(cam_cfg.get("near", 0.05), 1e-4)
-    data.clip_end = max(cam_cfg.get("far", 1e5), data.clip_start * 10)
+        # Fitted to its height (sensor_fit above): ``ortho_scale`` is the
+        # frame's HEIGHT whatever its shape, as ``half_height`` is.
+        data.ortho_scale = 2.0 * cam_cfg["half_height"]
+        data.clip_start = 1e-3
+        data.clip_end = max(far - near, 0.01)
     if dof:
         # Along the view, not straight to the point: a plane is in focus.
-        ahead = (Vector(dof["focus"]) - eye).dot(fwd)
+        ahead = (Vector(dof["focus"]) - where).dot(fwd)
         data.dof.use_dof = True
         data.dof.focus_distance = max(ahead, 0.01)
         data.dof.aperture_fstop = float(dof.get("fstop", 2.8))
@@ -1375,6 +1387,12 @@ def _ground_light(scene, ground=None):
 SURVEY_CLAY = (0.33, 0.31, 0.27)
 #: The day curve's light, divided by this, fits a curve node's 0..1.
 BACKDROP_CURVE_TOP = 13.0
+#: The name of the photo's day curve node (see :func:`tune_backdrop`).
+DAY_CURVE_NODE = "IngeTrazo day curve"
+#: The lights :func:`tune_backdrop` measures the look with.
+TUNE_LIGHTS = (0.0, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2,
+               0.3, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0,
+               13.0)
 
 
 def _load_picture(path):
@@ -1388,6 +1406,7 @@ def _load_picture(path):
 def _day_curve(nodes, links, color, points):
     """``color`` (linear texel) → the light that shows it as it is."""
     curve = nodes.new("ShaderNodeRGBCurve")
+    curve.name = curve.label = DAY_CURVE_NODE
     mapping = curve.mapping
     combined = mapping.curves[3]
     pts = [(float(x), max(0.0, min(1.0, float(y) / BACKDROP_CURVE_TOP)))
@@ -1533,8 +1552,8 @@ def _no_shadow(obj):
 
 
 def add_backdrop(scene, cfg, ambience):
-    """Build the survey and the reference images of the job's
-    ``backdrop``; the objects made."""
+    """Build the survey, the reference images and the base map or the
+    3D terrain of the job's ``backdrop``; the objects made."""
     if not cfg:
         return []
     day = ambience == "day"
@@ -1565,6 +1584,12 @@ def add_backdrop(scene, cfg, ambience):
         obj = _survey_object(scene, survey, cfg, day, full)
         if obj is not None:
             made.append(obj)
+    # The base map or the 3D terrain under it all: meshes in the survey's
+    # form, with a name and the map's opacity.
+    for ground in cfg.get("maps") or []:
+        obj = _survey_object(scene, ground, cfg, day, full)
+        if obj is not None:
+            made.append(obj)
     say("backdrop", len(made))
     return made
 
@@ -1576,7 +1601,9 @@ def _survey_object(scene, cfg, backdrop, day, full):
     tri = np.fromfile(cfg["tri"], dtype="<u4").reshape(-1, 3)
     if not len(tri):
         return None
-    mesh = bpy.data.meshes.new("IngeTrazo survey")
+    name = cfg.get("name") or "IngeTrazo survey"
+    opacity = float(cfg.get("opacity", 1.0))
+    mesh = bpy.data.meshes.new(name)
     mesh.vertices.add(len(pos) // 3)
     mesh.vertices.foreach_set("co", pos)
     mesh.loops.add(tri.size)
@@ -1595,11 +1622,11 @@ def _survey_object(scene, cfg, backdrop, day, full):
     for i, part in enumerate(cfg.get("materials") or []):
         image = _load_picture(part["texture"]) if part.get("texture") else None
         mesh.materials.append(backdrop_material(
-            f"IngeTrazo survey {i}", image, backdrop, day, full, True))
+            f"{name} {i}", image, backdrop, day, full, True, opacity))
         index[part["start"]:part["start"] + part["count"]] = i
     mesh.polygons.foreach_set("material_index", index)
     mesh.update()
-    obj = bpy.data.objects.new("IngeTrazo survey", mesh)
+    obj = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(obj)
     _no_shadow(obj)
     ratio = float(cfg.get("decimate", 1.0))
@@ -1608,6 +1635,167 @@ def _survey_object(scene, cfg, backdrop, day, full):
         mod.ratio = ratio
         say("survey decimated", ratio)
     return obj
+
+
+def _look_response(scene, scale=1.0):
+    """What the scene's colour management (view transform, look,
+    exposure, white balance: all of it as it is now) shows each light of
+    :data:`TUNE_LIGHTS` (times ``scale``) as: ``[(r, g, b)]`` on the
+    screen, 0..1. A tiny
+    render of a row of glowing patches, alone and without the compositor
+    (a vignette would darken them). Restores everything it changes."""
+    import numpy as np
+    r, n = scene.render, len(TUNE_LIGHTS)
+    kept = (scene.camera, r.resolution_x, r.resolution_y,
+            r.resolution_percentage, r.filepath, r.image_settings.file_format,
+            r.image_settings.color_mode, r.image_settings.color_depth,
+            r.film_transparent, getattr(r, "use_compositing", None))
+    cyc = getattr(scene, "cycles", None)
+    kept_cycles = ((cyc.samples, cyc.use_denoising)
+                   if cyc is not None and scene.render.engine == "CYCLES" else None)
+    hidden = [o for o in scene.objects if not o.hide_render
+              and o.type in ("MESH", "CURVE", "FONT", "SURFACE", "META",
+                             "VOLUME", "POINTCLOUD", "CURVES")]
+    for o in hidden:
+        o.hide_render = True
+    mesh = bpy.data.meshes.new("IngeTrazo look probe")
+    verts, faces = [], []
+    for i in range(n):
+        k = len(verts)
+        verts += [(i, 0, 0), (i + 1, 0, 0), (i + 1, 1, 0), (i, 1, 0)]
+        faces.append((k, k + 1, k + 2, k + 3))
+    mesh.from_pydata(verts, [], faces)
+    mats = []
+    for i, light in enumerate(TUNE_LIGHTS):
+        mat = bpy.data.materials.new(f"IngeTrazo look probe {i}")
+        if hasattr(mat, "use_nodes"):
+            mat.use_nodes = True
+        nodes = mat.node_tree.nodes
+        for node in list(nodes):
+            nodes.remove(node)
+        emit = nodes.new("ShaderNodeEmission")
+        emit.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        emit.inputs["Strength"].default_value = float(light) * scale
+        out = nodes.new("ShaderNodeOutputMaterial")
+        mat.node_tree.links.new(emit.outputs[0], out.inputs["Surface"])
+        mesh.materials.append(mat)
+        mats.append(mat)
+    mesh.polygons.foreach_set("material_index", list(range(n)))
+    probe = bpy.data.objects.new("IngeTrazo look probe", mesh)
+    probe.location = (0.0, 0.0, -1e4)
+    scene.collection.objects.link(probe)
+    data = bpy.data.cameras.new("IngeTrazo look probe")
+    data.type, data.ortho_scale, data.sensor_fit = "ORTHO", float(n), "HORIZONTAL"
+    cam = bpy.data.objects.new("IngeTrazo look probe", data)
+    cam.location = (n / 2.0, 0.5, -1e4 + 1.0)
+    scene.collection.objects.link(cam)
+    path = os.path.join(os.path.dirname(kept[4]) or ".", "look-probe.png")
+    out = []
+    try:
+        scene.camera = cam
+        r.resolution_x, r.resolution_y, r.resolution_percentage = 8 * n, 8, 100
+        r.filepath = path
+        r.image_settings.file_format = "PNG"
+        r.image_settings.color_mode = "RGB"
+        r.image_settings.color_depth = "16"
+        r.film_transparent = False
+        if kept[9] is not None:
+            r.use_compositing = False
+        if kept_cycles is not None:
+            cyc.samples, cyc.use_denoising = 4, False
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path)
+        try:
+            img.colorspace_settings.name = "Non-Color"     # the screen's values as they are
+        except TypeError:
+            pass
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)
+        bpy.data.images.remove(img)
+        for i in range(n):
+            out.append(tuple(float(v) for v in px[h // 2, 8 * i + 4, :3]))
+    finally:
+        (scene.camera, r.resolution_x, r.resolution_y, r.resolution_percentage,
+         r.filepath, r.image_settings.file_format, r.image_settings.color_mode,
+         r.image_settings.color_depth, r.film_transparent) = kept[:9]
+        if kept[9] is not None:
+            r.use_compositing = kept[9]
+        if kept_cycles is not None:
+            cyc.samples, cyc.use_denoising = kept_cycles
+        for o in hidden:
+            o.hide_render = False
+        bpy.data.objects.remove(probe)
+        bpy.data.objects.remove(cam)
+        bpy.data.meshes.remove(mesh)
+        bpy.data.cameras.remove(data)
+        for mat in mats:
+            bpy.data.materials.remove(mat)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    return out
+
+
+def _srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def tune_backdrop(scene):
+    """The photo's day curves (see :func:`backdrop_material`) made again for
+    the colour management the scene has now: a program that builds the
+    scene with a look, an exposure or a white balance of its own (Render
+    Studio) shows the photo in its colours too, not darker. Per channel, so
+    a white balance is undone on it as well. Returns how many it tuned."""
+    curves = [n for m in bpy.data.materials if m.node_tree is not None
+              for n in m.node_tree.nodes if n.name == DAY_CURVE_NODE]
+    if not curves:
+        return 0
+    # The lights the day curve was made for are for an exposure of -0.6;
+    # another exposure (Render Studio's automatic one went to -3.3 under a
+    # bright sky) needs them as many stops brighter or darker.
+    scale = 2.0 ** (-float(scene.view_settings.exposure) - 0.6)
+    shown = _look_response(scene, scale)
+    top = BACKDROP_CURVE_TOP
+    channels = []
+    for c in range(3):
+        pts, last = [], -1.0
+        for light, rgb in zip(TUNE_LIGHTS, shown):
+            x = _srgb_to_linear(max(0.0, min(1.0, rgb[c])))
+            if x > last + 1e-4:
+                pts.append((x, min(1.0, light / top)))
+                last = x
+        if not pts or pts[0][0] > 0.0:
+            pts.insert(0, (0.0, 0.0))
+        if pts[-1][0] < 1.0:
+            pts.append((1.0, min(1.0, TUNE_LIGHTS[-1] / top)))
+        channels.append(pts)
+    for node in curves:
+        for link in node.outputs["Color"].links:        # the light is the curve's 0..1 times this
+            after = link.to_node
+            if after.bl_idname == "ShaderNodeVectorMath" and after.operation == "SCALE":
+                after.inputs["Scale"].default_value = top * scale
+        mapping = node.mapping
+        for c, pts in enumerate(channels):
+            curve = mapping.curves[c]
+            while len(curve.points) > 2:
+                curve.points.remove(curve.points[-1])
+            while len(curve.points) < len(pts):
+                curve.points.new(0.5, 0.5)
+            for point, (x, y) in zip(curve.points, pts):
+                point.location = (x, y)
+                point.handle_type = "VECTOR"
+        combined = mapping.curves[3]
+        while len(combined.points) > 2:
+            combined.points.remove(combined.points[-1])
+        combined.points[0].location = (0.0, 0.0)
+        combined.points[1].location = (1.0, 1.0)
+        mapping.update()
+    say("backdrop tuned to the look", len(curves),
+        "white shows", tuple(round(v, 3) for v in shown[-1]))
+    return len(curves)
 
 
 def _white_floor_light(scene, z):

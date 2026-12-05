@@ -24,7 +24,9 @@ _log = logging.getLogger(__name__)
 def setup(app):
     if getattr(app, "api_version", 0) < 2:
         raise RuntimeError("Requires IngeTrazo with Extension API 2")
-    from .i18n import tr, translate_on_show
+    from .i18n import show_name_as, tr, translate_on_show
+    # A program that includes Render Studio may show it by a name of its own (IngeTrazo: «Render»).
+    show_name_as("Render Studio", getattr(app, "display_name", None), keep=("Render Studio Library",))
     from .icons import panel_icon
     from .panel import StudioPanel
     panel = StudioPanel(app)

@@ -189,7 +189,7 @@ def test_the_survey_and_the_images_go_to_the_job(tmp_path):
     # Dropped as the view's polygon offset: what lies ON it shows.
     assert image["corners"][0] == pytest.approx([-50, -1, -rb.BACKDROP_DROP])
     picture = QImage(image["texture"])
-    assert max(picture.width(), picture.height()) == rb.BACKDROP_MAX_TEXTURE
+    assert max(picture.width(), picture.height()) == 5000   # kept whole
     survey = around["survey"]
     assert (survey["vertices"], survey["triangles"]) == (4, 2)
     pos = np.fromfile(survey["pos"], dtype="<f4").reshape(-1, 3)
@@ -249,6 +249,28 @@ def test_an_image_held_by_a_group_goes_where_the_group_puts_it(tmp_path):
     around = rb.backdrop_dict(scene, tmp_path)
     assert around["images"][0]["flat"] is False
     assert around["images"][0]["corners"][2] == pytest.approx([11, 0, 1])
+
+
+def test_an_orthophoto_goes_to_the_render_sharper_than_a_survey_sheet(tmp_path):
+    """A reference image is one picture under the whole site (Marco's plaza,
+    05-12: a 4630 px orthophoto came out blurred at 4096): it keeps up to
+    IMAGE_MAX_TEXTURE pixels; only a bigger one is cut down, to that."""
+    assert rb.IMAGE_MAX_TEXTURE > rb.BACKDROP_MAX_TEXTURE
+    work = tmp_path / "work"
+    work.mkdir()
+    for name, w, want in (("odm.png", rb.BACKDROP_MAX_TEXTURE + 534,
+                           rb.BACKDROP_MAX_TEXTURE + 534),
+                          ("huge.png", rb.IMAGE_MAX_TEXTURE + 808,
+                           rb.IMAGE_MAX_TEXTURE)):
+        img = QImage(w, 8, QImage.Format_RGB32)
+        img.fill(QColor(120, 90, 60))
+        img.save(str(tmp_path / name))
+        scene = Scene()
+        scene.image_planes.append(ImagePlane(str(tmp_path / name),
+                                             V(0, 0, 0), V(100, 0, 0),
+                                             V(0, 1, 0), aspect=0.01))
+        (image,) = rb.backdrop_dict(scene, work)["images"]
+        assert QImage(image["texture"]).width() == want, name
 
 
 # ---- In Blender: the photo's own colours, the model's shadows on it ---------------
@@ -399,3 +421,78 @@ def test_the_panel_sends_its_backdrop_switch(spanish_window, monkeypatch):
     panel._backdrop.setChecked(False)
     assert panel._run(spanish_window.viewport.camera, "x") is False
     assert seen["backdrop"] is False
+
+
+# ---- Under another program's look (Render Studio) -----------------------------------
+
+_TUNE_SCRIPT = r'''
+import bpy, json, os, sys
+args = sys.argv[sys.argv.index("--") + 1:]
+cfg_path, out, tune = args[0], args[1], args[2] == "1"
+path = os.path.join(os.environ["INGETRAZO_RS"])
+src = open(path, encoding="utf-8").read().rstrip().rsplit("\nmain()", 1)[0]
+core = {"__name__": "x", "__file__": path}
+exec(compile(src + "\n", path, "exec"), core)
+scene = bpy.context.scene
+for o in list(scene.objects):
+    bpy.data.objects.remove(o)
+scene.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE_NEXT"
+scene.render.filepath = out
+core["add_backdrop"](scene, json.load(open(cfg_path)), "day")
+cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+cam.data.type, cam.data.ortho_scale = "ORTHO", 1.0
+cam.location = (0.0, 0.0, 5.0)
+scene.collection.objects.link(cam)
+scene.camera = cam
+view = scene.view_settings
+view.view_transform = "AgX"
+for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
+    try:
+        view.look = look
+        break
+    except TypeError:
+        pass
+view.exposure = -3.3                 # Render Studio's automatic exposure under a bright sky
+if hasattr(view, "use_white_balance"):
+    view.use_white_balance, view.white_balance_temperature = True, 7000.0
+if tune:
+    core["tune_backdrop"](scene)
+r = scene.render
+r.resolution_x = r.resolution_y = 16
+r.image_settings.file_format = "PNG"
+bpy.ops.render.render(write_still=True)
+'''
+
+
+@pytest.mark.slow
+@needs_blender
+def test_the_photo_keeps_its_colours_under_render_studios_look(tmp_path):
+    """Render Studio builds the photo with IngeTrazo's add_backdrop but
+    renders under a look, a white balance and an automatic exposure of its
+    own (-3.3 EV under the plaza's sky): the photo came out much darker and
+    browner than in the quick render. tune_backdrop makes its day curves
+    again for the colour management in force: a grey photo shows grey."""
+    import os
+    shade = (150, 120, 90)
+    img = QImage(8, 8, QImage.Format_RGB32)
+    img.fill(QColor(*shade))
+    img.save(str(tmp_path / "photo.png"))
+    scene = Scene()
+    scene.image_planes.append(ImagePlane(str(tmp_path / "photo.png"),
+                                         V(-2, -2, 0), V(4, 0, 0),
+                                         V(0, 4, 0), aspect=1.0))
+    work = tmp_path / "work"
+    work.mkdir()
+    cfg = rb.backdrop_dict(scene, work)
+    (tmp_path / "cfg.json").write_text(json.dumps(cfg))
+    script = tmp_path / "tune.py"
+    script.write_text(_TUNE_SCRIPT)
+    env = dict(rb.clean_env(), INGETRAZO_RS=str(app_root() / "resources" / "blender" / "render_scene.py"))
+    out = tmp_path / "out.png"
+    run = subprocess.run([shutil.which("blender"), "-b", "--factory-startup", "--python", str(script), "--",
+                          str(tmp_path / "cfg.json"), str(out), "1"],
+                         capture_output=True, text=True, env=env, timeout=600)
+    assert run.returncode == 0 and out.is_file(), run.stdout[-2000:] + run.stderr[-2000:]
+    got = QImage(str(out)).pixelColor(8, 8)
+    for g, want in zip((got.red(), got.green(), got.blue()), shade):
+        assert abs(g - want) <= 14, (got.name(), shade)

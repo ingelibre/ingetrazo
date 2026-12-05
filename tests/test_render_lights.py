@@ -116,7 +116,7 @@ def test_the_extensions_entry_brings_back_the_render_tab(window):
     dock = next(d for d in window._extension_docks if d.widget() is panel)
     window.set_tray_shown(dock, False)
     entry = next(a for a in window._ext_menu.actions()
-                 if "Blender" in a.text())
+                 if a.text() == "Render…")
     entry.trigger()
     assert not dock.isHidden()
 

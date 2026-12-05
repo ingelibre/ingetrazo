@@ -16,7 +16,7 @@ EXPORT_SHARE = 0.85
 class PrepDialog(QProgressDialog):
     def __init__(self, parent=None, text="Preparing the model…"):
         super().__init__(tr(text), tr("Cancel"), 0, 100, parent)
-        self.setWindowTitle("Render Studio")
+        self.setWindowTitle(tr("Render Studio"))
         self.setWindowModality(Qt.WindowModal)
         self.setMinimumDuration(0)
         self.setAutoClose(False)

@@ -387,7 +387,7 @@ def open_render(app, quick_dock) -> None:
         dock = None
         try:
             app.window.statusBar().showMessage(tr(
-                "Render Studio needs Blender {need} or newer and this is "
+                "Render needs Blender {need} or newer and this is "
                 "Blender {have}: the quick render opens instead.",
                 need="{}.{}".format(*STUDIO_MIN_BLENDER), have=old), 10000)
         except Exception:  # noqa: BLE001 — the message is a courtesy
@@ -1069,12 +1069,14 @@ class RenderPanel(QWidget):
             str(st.value(_SETTINGS + "transparent", "0")) == "1")
         form.addRow(self._transparent)
         # The drone photo around the model, as the view shows it.
-        self._backdrop = QCheckBox(tr("Include the drone survey and the "
-                                      "reference images"))
+        self._backdrop = QCheckBox(tr("Include the drone survey, the "
+                                      "reference images and the base map"))
         self._backdrop.setToolTip(tr(
-            "The photogrammetric survey and the images placed in the model "
-            "(an orthophoto under it, a plan), where the view shows them "
-            "and in the colours of their photo. Hidden ones stay out."))
+            "The photogrammetric survey, the images placed in the model "
+            "(an orthophoto under it, a plan) and the base map or the 3D "
+            "terrain, where the view shows them and in the colours of "
+            "their photo. Hidden ones stay out; the map takes only the "
+            "tiles already downloaded."))
         self._backdrop.setChecked(
             str(st.value(_SETTINGS + "backdrop", "1")) != "0")
         form.addRow(self._backdrop)
@@ -1287,10 +1289,10 @@ class RenderPanel(QWidget):
         lay.addWidget(self._build_scenes())
         # Where the rest is: an extension with much more for the render.
         more = QLabel('<a href="#studio">' + tr(
-            "More options: Render Studio extension…") + "</a>")
+            "More options: Render…") + "</a>")
         more.setToolTip(tr("Looks, one-click lights, a live preview, "
                            "retouching without rendering again… in "
-                           "Render Studio's panel"))
+                           "the Render panel"))
         more.setTextFormat(Qt.RichText)
         more.linkActivated.connect(lambda _l: self._open_studio())
         _narrow(more)
@@ -2620,10 +2622,14 @@ def setup(app) -> None:
     dock = app.add_panel(tr("Quick render"), panel, icon="panel_render")
     # Render opens Render Studio's panel (found when clicked: it loads
     # after this one), and this tab when Render Studio is not there.
-    app.add_menu_action(tr("Render with Blender…"),
+    # «Render…» (in Spanish «Renderizar…», the verb, as «Renderizar con
+    # Blender…» was): Render Studio is shown as «Render» (core.extensions
+    # SHOWN_NAMES) and its own submenu «Render ▸» starts with «Render…»;
+    # the verb keeps this entry apart from it where the language allows.
+    app.add_menu_action(tr("Render…"),
                         lambda: open_render(app, dock), tip=tr(
-                            "Render the model in Blender with Render "
-                            "Studio: looks, lights, live preview."))
+                            "Render the model in Blender: looks, lights, "
+                            "live preview."))
     quick = app.add_menu_action(tr("Quick render…"),
                                 lambda: app.show_panel(dock), tip=tr(
                                     "The quick render of the side tray: "

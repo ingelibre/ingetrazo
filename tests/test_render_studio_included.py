@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Render Studio (moominot's extension, GPL-3.0-or-later) ships inside
-IngeTrazo since 0.6.5 and is the main render: Extensions ▸ «Render with
-Blender…» opens its panel, the old panel stays beside it as «Quick
+IngeTrazo since 0.6.5 and is the main render, shown as «Render»:
+Extensions ▸ «Render…» opens its panel, the old panel stays beside it as «Quick
 render…», and Render falls back to the quick one when Render Studio is not
 there. A user's own copy never makes it load twice."""
 from __future__ import annotations
@@ -133,6 +133,16 @@ def _action(win, text):
     return found[0]
 
 
+def _render_entry(win):
+    """Extensions ▸ «Render…»: ours (Render Studio's own «Render…», in its
+    submenu, is another)."""
+    owners = win.__dict__.get("_ext_action_owner", {})
+    found = [a for a in _actions(win._ext_menu) if a.text() == "Render…"
+             and owners.get(a) == "render_blender"]
+    assert len(found) == 1, [a.text() for a in _actions(win._ext_menu)]
+    return found[0]
+
+
 def _quick(win):
     return next(d for d in win._extension_docks
                 if d.objectName() == "extension_render_blender")
@@ -145,7 +155,7 @@ def test_render_opens_render_studio_and_quick_render_ours(monkeypatch):
         studio = win.extension_panels()["extension_render_studio"]
         quick = _quick(win)
         assert quick.windowTitle() == "Quick render"
-        render = _action(win, "Render with Blender…")
+        render = _render_entry(win)
         render.trigger()
         assert shown[-1] == "extension_render_studio"
         assert not studio.isHidden()
@@ -156,10 +166,10 @@ def test_render_opens_render_studio_and_quick_render_ours(monkeypatch):
         top = win._ext_menu.actions()
         i = top.index(render)
         assert top[i + 1].text() == "Quick render…"
-        # Render Studio's own entries are there once.
+        # Render Studio's own entries are there once (shown as «Render»).
         assert len([a for a in _actions(win._ext_menu)
-                    if a.text() == "Render Studio…"]) == 1
-        # «More options: Render Studio extension…» opens its panel.
+                    if a.text() == "Render…"]) == 2
+        # «More options: Render…» opens its panel.
         quick.widget()._open_studio()
         assert shown[-1] == "extension_render_studio"
     finally:
@@ -184,7 +194,7 @@ def test_render_falls_back_to_the_quick_render(monkeypatch, tmp_path):
     try:
         assert "render_studio" in win._extension_load_errors
         assert "extension_render_studio" not in win.extension_panels()
-        _action(win, "Render with Blender…").trigger()
+        _render_entry(win).trigger()
         assert shown[-1] == "extension_render_blender"
         assert not _quick(win).isHidden()
         seen = {}
@@ -215,7 +225,7 @@ def test_render_falls_back_when_its_setup_fails(monkeypatch):
     win, shown = _window(monkeypatch, [SHIPPED])
     try:
         assert "render_studio" in win._extension_load_errors
-        _action(win, "Render with Blender…").trigger()
+        _render_entry(win).trigger()
         assert shown[-1] == "extension_render_blender"
     finally:
         _close(win)
@@ -228,7 +238,7 @@ def test_switched_off_by_the_user_render_is_the_quick_render(monkeypatch,
     win, shown = _window(monkeypatch, [SHIPPED, tmp_path / "user"])
     try:
         assert "extension_render_studio" not in win.extension_panels()
-        _action(win, "Render with Blender…").trigger()
+        _render_entry(win).trigger()
         assert shown[-1] == "extension_render_blender"
     finally:
         _close(win)
@@ -242,7 +252,7 @@ def test_with_a_user_copy_one_panel_and_one_menu(monkeypatch, tmp_path):
                  if d.objectName() == "extension_render_studio"]
         assert len(docks) == 1
         assert len([a for a in _actions(win._ext_menu)
-                    if a.text() == "Render Studio…"]) == 1
+                    if a.text() == "Render…"]) == 2
         assert "render_studio" not in win._extension_load_errors
     finally:
         _close(win)
@@ -263,7 +273,7 @@ def test_an_older_blender_than_render_studio_needs_opens_the_quick_render(
         quick = _quick(win).widget()
         mod = __import__(type(quick).__module__, fromlist=["x"])
         monkeypatch.setattr(mod, "blender_version", lambda command: version)
-        _action(win, "Render with Blender…").trigger()
+        _render_entry(win).trigger()
         assert shown[-1] == opens
         if opens == "extension_render_blender":
             assert "Blender 4.2 or newer" in win.statusBar().currentMessage()
@@ -297,3 +307,117 @@ def test_its_blender_script_builds_the_survey_and_the_images():
     (fn,) = [n for n in ours.body if isinstance(n, ast.FunctionDef)
              and n.name == "add_backdrop"]
     assert [a.arg for a in fn.args.args] == ["scene", "cfg", "ambience"]
+
+
+def test_its_blender_script_tunes_the_photo_to_its_exposure():
+    """The photo came out darker under its own look and automatic exposure
+    (-3.3 EV with the plaza's sky): once the exposure is set it asks
+    IngeTrazo's ``tune_backdrop(scene)`` to show the photo in its colours."""
+    import ast
+    studio = (SHIPPED / "render_studio" / "blender" /
+              "studio_scene.py").read_text(encoding="utf-8")
+    tree = ast.parse(studio)
+    (expose,) = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+                 and n.name == "_expose"]
+    body = ast.get_source_segment(studio, expose)
+    assert body.index('core["tune_backdrop"](scene)') > body.index("scene.view_settings.exposure =")
+    ours = ast.parse(rb.render_script().read_text(encoding="utf-8"))
+    (fn,) = [n for n in ours.body if isinstance(n, ast.FunctionDef)
+             and n.name == "tune_backdrop"]
+    assert [a.arg for a in fn.args.args] == ["scene"]
+
+
+# ---- Shown as «Render» (Marco, 05-12) ------------------------------------------------
+
+def test_it_is_shown_as_render_and_credited_as_render_studio(monkeypatch):
+    """Its panel, windows, menu and messages say «Render»; the Extension
+    manager, About and AUTHORS keep «Render Studio» (moominot's)."""
+    win, _shown = _window(monkeypatch, [SHIPPED])
+    try:
+        studio = win.extension_panels()["extension_render_studio"]
+        assert studio.windowTitle() == "Render"
+        assert win._extension_name("render_studio") == "Render"
+        texts = [a.text() for a in _actions(win._ext_menu)]
+        assert "Render materials…" in texts and "Render lights…" in texts
+        assert not [t for t in texts if "Render Studio" in t], texts
+        subs = [a.text() for a in win._ext_menu.actions() if a.menu()]
+        assert "Render Studio" not in subs
+        panel = studio.widget()
+        import importlib
+        i18n = importlib.import_module(
+            type(panel).__module__.rsplit(".", 1)[0] + ".i18n")
+        assert i18n.tr("Blender was not found: choose it in the Render "
+                       "Studio panel.").endswith("in the Render panel.")
+        # another extension's name is left as it is
+        assert i18n.named("Render Studio Library is not installed.") == \
+            "Render Studio Library is not installed."
+        from PySide6.QtWidgets import QWidget
+        seen = [w.windowTitle() for w in [panel, *panel.findChildren(QWidget)]]
+        assert not [t for t in seen if "Render Studio" in t], seen
+        about = (app_root() / "AUTHORS").read_text(encoding="utf-8")
+        assert "Render Studio" in about and "moominot" in about
+    finally:
+        _close(win)
+
+
+def test_without_a_name_from_the_program_it_keeps_its_own():
+    """The hook is for a program that gives one (``app.display_name``):
+    without it, Render Studio as its author publishes it."""
+    plugins, _ = extensions.discover_plugins([SHIPPED])
+    assert any(p.stem == "render_studio" for p in plugins)
+    import importlib
+    i18n = importlib.import_module("ingetrazo_plugin_render_studio.i18n")
+    keep = i18n._shown_as
+    try:
+        i18n.show_name_as("Render Studio", None)
+        assert i18n.tr("Render Studio…") == "Render Studio…"
+        i18n.show_name_as("Render Studio", "Render",
+                          keep=("Render Studio Library",))
+        assert i18n.tr("Render Studio…") == "Render…"
+        assert i18n.named("Render Studio Library") == "Render Studio Library"
+    finally:
+        i18n._shown_as = keep
+    from views.extension_api import ExtensionApp
+    assert ExtensionApp(None, "render_studio").display_name == "Render"
+    assert ExtensionApp(None, "planarq").display_name is None
+
+
+# ---- It wears IngeTrazo's theme (Marco, 05-12: «adáptalo parecido a Estilos») ---------
+
+def test_its_cards_and_buttons_follow_the_apps_theme(monkeypatch):
+    """No colour of its own: a card's header is the app palette's button
+    shade (not the accent, which made it wine red), its buttons the app's
+    button with a darker frame, and a change of theme reaches them."""
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QApplication
+    from views import theme
+    import importlib
+    app = QApplication.instance()
+    before = theme._applied or theme.saved_theme()
+    win, _shown = _window(monkeypatch, [SHIPPED])
+    try:
+        panel = win.extension_panels()["extension_render_studio"].widget()
+        pkg = type(panel).__module__.rsplit(".", 1)[0]
+        widgets = importlib.import_module(pkg + ".widgets")
+        flat = widgets.flat_style()
+        assert "background: palette(button)" in flat
+        assert "rgba(128,128,128" not in flat + widgets.SPLIT_STYLE
+        accent = theme.accent_color()
+        assert f"rgba({accent.red()},{accent.green()},{accent.blue()}" not in flat
+        card = panel.findChildren(widgets.Card)[0]
+        card.resize(300, 120)
+        seen = []
+        for mode in ("dark", "light"):
+            theme.apply_theme(app, mode)
+            QApplication.processEvents()
+            img = card.grab().toImage()
+            header = img.pixelColor(card.width() // 2, 4)
+            want = app.palette().color(QPalette.Button)
+            assert abs(header.red() - want.red()) <= 3, (mode, header.name(), want.name())
+            assert abs(header.green() - want.green()) <= 3
+            assert abs(header.blue() - want.blue()) <= 3
+            seen.append(header.name())
+        assert seen[0] != seen[1]
+    finally:
+        theme.apply_theme(app, before)
+        _close(win)

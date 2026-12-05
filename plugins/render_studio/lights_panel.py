@@ -227,7 +227,7 @@ class LightEditor(QDialog):
 
     def __init__(self, tab, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Render Studio — lights")
+        self.setWindowTitle(tr("Render Studio — lights"))
         self.resize(820, 700)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(_MARGIN, _MARGIN, _MARGIN, _MARGIN)
@@ -450,9 +450,9 @@ class LightsTab(QWidget):
         self.unlock_btn.setMinimumHeight(44)
         accent = icons._accent()
         self.unlock_btn.setStyleSheet(
-            "QToolButton {{ border: 1px solid rgb({r},{g},{b}); border-radius: 5px; background: rgba({r},{g},{b},70); "
+            "QToolButton {{ border: 1px solid rgb({r},{g},{b}); border-radius: 3px; background: palette(button); "
             "font-weight: bold; color: palette(button-text); }}"
-            "QToolButton:hover {{ background: rgba({r},{g},{b},110); }}".format(r=accent.red(), g=accent.green(),
+            "QToolButton:hover {{ background: palette(light); }}".format(r=accent.red(), g=accent.green(),
                                                                                  b=accent.blue()))
         self.unlock_btn.clicked.connect(self.unlock)
         lbx.addWidget(self.lock_label)

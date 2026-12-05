@@ -3705,6 +3705,12 @@ def _expose(scene, job):
                      float(st.get("fog", 0.0)), float(st.get("fog_start", 30.0)), float(st.get("exposure_target", 0.2)) < 0.1,
                      float(st.get("ao", 0.0)), float(st.get("ao_distance", 1.0)), st.get("fog_drawing"))
     say("exposure", round(scene.view_settings.exposure, 2))
+    if job.get("backdrop") and "tune_backdrop" in core:
+        # IngeTrazo 0.6.5+: the drone photo shows in its own colours under this look, exposure and white balance.
+        try:
+            core["tune_backdrop"](scene)
+        except Exception as exc:                       # never lose the render over it
+            say("photo not tuned", exc)
 
 
 def replace_studio_lights(scene, lights):

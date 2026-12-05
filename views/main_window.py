@@ -5064,7 +5064,7 @@ class MainWindow(QMainWindow):
 
     def _on_manage_extensions(self, *_a, search: str = "") -> None:
         """The Extension manager; with ``search``, already looking for it in
-        its pages (Render ▸ «More options: Render Studio extension…»)."""
+        its pages (Quick render ▸ «More options: Render…»)."""
         dialog = self._extension_manager_dialog
         if dialog is None:
             # An exception in a menu slot goes to stderr, and a windowed
@@ -7682,8 +7682,10 @@ class MainWindow(QMainWindow):
     def _extension_name(self, key: str) -> str:
         """An extension's name for a submenu of its entries: the catalog's,
         in the app's language; else the title of its own Extensions
-        submenu; else its id, readable."""
-        name = self._extension_catalog().get(key, ("", ()))[0]
+        submenu; else its id, readable. An extension IngeTrazo includes
+        under a name of its own (Render Studio: «Render») goes by that."""
+        from core.extensions import shown_name
+        name = shown_name(key) or self._extension_catalog().get(key, ("", ()))[0]
         if name:
             return name
         title = self.__dict__.get("_ext_menu_titles", {}).get(key)

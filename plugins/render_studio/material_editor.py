@@ -337,7 +337,7 @@ class MaterialEditor(QDialog):
         super().__init__(parent)
         self.app = app
         self.lang = lang
-        self.setWindowTitle("Render Studio — materials")
+        self.setWindowTitle(tr("Render Studio — materials"))
         self.resize(820, 700)
         self._loading = False
         self._pending = None
@@ -550,9 +550,9 @@ class MaterialEditor(QDialog):
         self.unlock_btn.setMinimumHeight(44)
         accent = icons._accent()                      # the one thing to do here: tinted with the accent
         self.unlock_btn.setStyleSheet(
-            "QToolButton {{ border: 1px solid rgb({r},{g},{b}); border-radius: 5px; background: rgba({r},{g},{b},70); "
+            "QToolButton {{ border: 1px solid rgb({r},{g},{b}); border-radius: 3px; background: palette(button); "
             "font-weight: bold; color: palette(button-text); }}"
-            "QToolButton:hover {{ background: rgba({r},{g},{b},110); }}".format(r=accent.red(), g=accent.green(),
+            "QToolButton:hover {{ background: palette(light); }}".format(r=accent.red(), g=accent.green(),
                                                                                  b=accent.blue()))
         self.unlock_btn.setToolTip("Drop the material made in Blender and go back to this editor's settings: the render "
                                    "makes the material from them again. The Blender version is lost (Undo brings it back).")

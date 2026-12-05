@@ -49,12 +49,12 @@ QFrame#rs_window_bar QToolButton::menu-button {{ border: none; border-left: 1px 
 QFrame#rs_window_bar QToolButton::menu-button:hover {{ background: rgba(128,128,128,60); }}
 QFrame#rs_window_bar QToolButton::menu-arrow {{ width: 8px; height: 8px; }}
 QFrame#rs_window_bar QToolButton[primary="true"], QFrame#rs_window_bar QPushButton[primary="true"] {{
-    background: rgba({r},{g},{b},70); }}
+    background: palette(button); border: 1px solid rgb({r},{g},{b}); }}
 QFrame#rs_window_bar QToolButton[primary="true"]:hover, QFrame#rs_window_bar QPushButton[primary="true"]:hover {{
-    background: rgba({r},{g},{b},120); }}
-QFrame#rs_window_bar QToolButton[primary="true"]:disabled {{ background: rgba(128,128,128,20); }}
-QFrame#rs_window_bar QToolButton:checked {{ background: rgba({r},{g},{b},80); }}
-QFrame#rs_window_bar QToolButton:checked:hover {{ background: rgba({r},{g},{b},120); }}
+    background: palette(light); }}
+QFrame#rs_window_bar QToolButton[primary="true"]:disabled {{ background: transparent; border: 1px solid palette(mid); }}
+QFrame#rs_window_bar QToolButton:checked {{ background: palette(button); border: 1px solid rgb({r},{g},{b}); }}
+QFrame#rs_window_bar QToolButton:checked:hover {{ background: palette(light); }}
 QFrame#rs_window_bar QToolButton[square="true"] {{ padding: 0px; }}
 """
 #: The narrowest the window goes; below what the bar's words need, the quality and «New scene…» show their icons alone.
@@ -77,7 +77,7 @@ class ImageWindow(QWidget):
     def __init__(self, parent=None, panel=None):
         super().__init__(parent, Qt.Window)
         self.panel = panel
-        self.setWindowTitle("Render Studio")
+        self.setWindowTitle(tr("Render Studio"))
         self.setMinimumWidth(MIN_WINDOW_WIDTH)
         self._compact, self._full_bar, self._scene_words = False, 0, ""
         self.resize(1100, 780)
