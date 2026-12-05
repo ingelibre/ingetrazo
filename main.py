@@ -998,7 +998,10 @@ def main() -> int:
         # the next launch.
         app.aboutToQuit.connect(lambda: QLocalServer.removeServer(_SOCKET))
 
-    window.show()
+    if getattr(window, "starts_maximized", False):
+        window.showMaximized()
+    else:
+        window.show()
     from PySide6.QtCore import QTimer
 
     def _first_frame_drawn():
@@ -1028,6 +1031,10 @@ def main() -> int:
         # association's double-click hands it as argv[1]): an extension may
         # register the opener for its own file type.
         window.load_extensions()
+        if not arg:
+            # The first document starts from the default template, when
+            # Preferences name one (#221); a file opened takes its place.
+            window.start_from_default_template()
         if arg:
             doc = Path(arg)
             if doc.exists():
@@ -1043,8 +1050,12 @@ def main() -> int:
         # came up in the middle of it, and the document stayed frozen at
         # 5 % behind it, the view blank, until it was answered.
         from views.workspace_profiles import offer_intro
-        if arg or not offer_intro(window):
+        if arg:
             QTimer.singleShot(0, window.offer_units_at_start)
+        elif not offer_intro(window):
+            # No file: the templates window, or the units question when
+            # the user turned it off (#221).
+            QTimer.singleShot(0, window.offer_start_choice)
         QTimer.singleShot(4000, window.check_updates_quietly)
 
     QTimer.singleShot(0, _after_first_frame)

@@ -316,6 +316,26 @@ class PreferencesDialog(QDialog):
         form.addRow("", self._scale_figure)
         self._build_figure_rows(form, st)
 
+        # What File ▸ New starts from (#221): a plain document, or one of
+        # the templates. A template's own units and figure win over the
+        # two settings above.
+        from core import templates as _templates
+        from views.templates_dialog import shown_name
+        self._default_template = QComboBox()
+        self._default_template.addItem(tr("None (a plain new document)"), "")
+        for t in _templates.all_templates():
+            self._default_template.addItem(shown_name(t), t.key)
+        at = self._default_template.findData(_templates.default_key(st))
+        self._default_template.setCurrentIndex(max(0, at))
+        self._default_template.setToolTip(tr(
+            "File ▸ New and the start of IngeTrazo begin from this "
+            "template. File ▸ New from Template… shows them all."))
+        form.addRow(tr("Default template:"), self._default_template)
+        self._templates_at_start = QCheckBox(tr(
+            "Show the templates when IngeTrazo starts"))
+        self._templates_at_start.setChecked(_templates.show_at_start(st))
+        form.addRow("", self._templates_at_start)
+
         self._invert = QCheckBox(tr("Invert mouse wheel zoom"))
         self._invert.setChecked(str(st.value("nav/invert_wheel", "0"))
                                 != "0")
@@ -1136,6 +1156,8 @@ class PreferencesDialog(QDialog):
         self._check_updates.setChecked(True)
         self._scale_figure.setChecked(True)
         pick(self._figure, sf.DEFAULT_PICK)
+        pick(self._default_template, "")
+        self._templates_at_start.setChecked(True)
         self._invert.setChecked(False)
         self._invert_orbit.setChecked(False)
         self._free_orbit.setChecked(False)
@@ -1277,6 +1299,9 @@ class PreferencesDialog(QDialog):
         st.setValue("new_document/scale_figure",
                     "1" if self._scale_figure.isChecked() else "0")
         self._save_figure(st)
+        from core import templates as _templates
+        _templates.set_default(self._default_template.currentData(), st)
+        _templates.set_show_at_start(self._templates_at_start.isChecked(), st)
         _gs.set_value("undo_steps", int(self._undo_steps.value()), st)
         history = getattr(getattr(self._window, "viewport", None), "history", None)
         if history is not None:
