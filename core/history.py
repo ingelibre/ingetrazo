@@ -7597,6 +7597,40 @@ class RebuildPlaneFacesCommand(Command):
         def ring(loop):
             return frozenset(_key(p) for p in loop)
 
+        def slit_openings(face):
+            """CW sub-loops carried inside a slit face's outer loop (a holed
+            face cut open by one line has no ``holes`` entry, yet still frames
+            the opening it walked around)."""
+            verts = face.vertices
+            keys = [_key(p) for p in verts]
+            if len(set(keys)) == len(keys):
+                return ()
+            from core.triangulate import _newell
+
+            normal = face.normal()
+            stack: list[tuple[tuple, QVector3D]] = []
+            pos: dict[tuple, int] = {}
+            found = []
+
+            def collect(sub):
+                if (len(sub) >= 3
+                        and QVector3D.dotProduct(_newell(sub), normal) < -1e-12):
+                    found.append(sub)
+
+            for k, p in zip(keys, verts):
+                if k in pos:
+                    idx = pos[k]
+                    sub = [q for _kk, q in stack[idx:]]
+                    for kk, _q in stack[idx + 1:]:
+                        del pos[kk]
+                    del stack[idx + 1:]
+                    collect(sub)
+                else:
+                    pos[k] = len(stack)
+                    stack.append((k, p))
+            collect([q for _kk, q in stack])
+            return found
+
         # The openings the plane's faces already have, and the outlines a
         # face was drawn exactly along. A region that is one of those
         # openings stays open unless a face traces it (capping a hole on
@@ -7607,7 +7641,7 @@ class RebuildPlaneFacesCommand(Command):
         outlines = Counter(ring(f.vertices) for f in plane_faces)
         openings: dict = {}
         for f in plane_faces:
-            for h in f.holes:
+            for h in (*f.holes, *slit_openings(f)):
                 openings.setdefault(ring(h), set()).add(ring(f.vertices))
 
         def stays_open(outer) -> bool:
