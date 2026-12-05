@@ -2415,9 +2415,23 @@ def parse(path, progress=None):
         progress(0.1, "Parsing .skp (OpenSKP)…")
     from formats import skp_rust
     model = skp_rust.parse_model(openskp_compat, path)
-    if model is None:
+    if model is None or getattr(model, "_ingetrazo_partial", False):
+        partial = model
         openskp_compat.reset_group_definitions()
-        model = _parse_raw(openskp, openskp_compat, path)
+        try:
+            model = _parse_raw(openskp, openskp_compat, path)
+        except Exception:
+            if partial is None:
+                raise
+            # The Python reader cannot read it at all: what the Rust one
+            # read is better than nothing.
+            import logging
+            logging.getLogger(__name__).warning(
+                "Python .skp reader failed on %s; keeping the Rust reader's "
+                "partial model", path, exc_info=True)
+            model = skp_rust.parse_model(openskp_compat, path)
+            if model is None:
+                raise
     if progress is not None:
         progress(0.6, "Building geometry…")
     # This model is private to this parse. Direct _adapt callers keep the

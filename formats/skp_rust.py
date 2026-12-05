@@ -69,7 +69,10 @@ def _as_python_reader(model, info) -> None:
 def parse_model(openskp_compat, path):
     """The model of ``path`` read by the Rust port, ready for ``_adapt``
     (the same state :func:`formats.skp_openskp._parse_raw` leaves the Python
-    parse in), or ``None`` to let the Python reader read it."""
+    parse in), or ``None`` to let the Python reader read it. A model that
+    left part of a classic file's root unread comes back marked
+    ``_ingetrazo_partial``: the Python reader reads the file, and the
+    partial model is used only if that fails."""
     read = reader()
     if read is None:
         return None
@@ -88,10 +91,11 @@ def parse_model(openskp_compat, path):
             gc.enable()
     if getattr(model, "unread_root_entities", 0):
         # The Rust port stopped before the end of a classic file's root: the
-        # Python reader carries IngeTrazo's fixes for such records.
+        # Python reader carries IngeTrazo's fixes for such records, so it
+        # reads the file — this partial model only stands in when it fails.
         log.info("Rust .skp reader left %d root entities of %s unread; "
                  "using the Python reader", model.unread_root_entities, path)
-        return None
+        model._ingetrazo_partial = True
     _as_python_reader(model, info)
     model._ingetrazo_source = str(path)
     model._ingetrazo_reader = "rust"

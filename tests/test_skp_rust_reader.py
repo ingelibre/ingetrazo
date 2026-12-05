@@ -166,7 +166,7 @@ def test_a_rust_failure_falls_back_to_python(monkeypatch, tmp_path, caplog):
     assert "using the Python reader" in caplog.text
 
 
-def test_unread_root_entities_fall_back_to_python(monkeypatch, tmp_path):
+def _partial_reader(monkeypatch):
     read = _rust_read()
     monkeypatch.setenv("INGETRAZO_SKP_RUST", "1")
 
@@ -175,6 +175,39 @@ def test_unread_root_entities_fall_back_to_python(monkeypatch, tmp_path):
         model.unread_root_entities = 3
         return model, info
     monkeypatch.setattr(skp_rust, "reader", lambda: partial)
-    assert skp_rust.parse_model(openskp_compat, _sample(tmp_path)) is None
+
+
+def test_unread_root_entities_fall_back_to_python(monkeypatch, tmp_path):
+    _partial_reader(monkeypatch)
+    path = _sample(tmp_path)
+    model = skp_rust.parse_model(openskp_compat, path)
+    assert model._ingetrazo_partial
+    seen = []
+    real = skp_openskp._parse_raw
+
+    def python(*args):
+        seen.append(1)
+        return real(*args)
+    monkeypatch.setattr(skp_openskp, "_parse_raw", python)
+    payload = skp_openskp.parse(path)
+    assert seen and payload and payload["groups"]
+
+
+def test_a_partial_rust_model_beats_a_python_failure(monkeypatch, tmp_path):
+    _partial_reader(monkeypatch)
+
+    def python(*args):
+        raise RuntimeError("legacy .skp parse failed")
+    monkeypatch.setattr(skp_openskp, "_parse_raw", python)
     payload = skp_openskp.parse(_sample(tmp_path))
     assert payload and payload["groups"]
+
+
+def test_no_reader_at_all_still_raises(monkeypatch, tmp_path):
+    monkeypatch.setenv("INGETRAZO_SKP_RUST", "0")
+
+    def python(*args):
+        raise RuntimeError("legacy .skp parse failed")
+    monkeypatch.setattr(skp_openskp, "_parse_raw", python)
+    with pytest.raises(RuntimeError):
+        skp_openskp.parse(_sample(tmp_path))
