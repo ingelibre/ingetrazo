@@ -739,20 +739,32 @@ def set_camera(scene, cam_cfg, width, height, dof=None):
     true_up = right.cross(fwd).normalized()
     # A Blender camera looks down its local -Z with +Y up.
     rot = Matrix((right, true_up, -fwd)).transposed()
-    cam.matrix_world = Matrix.Translation(eye) @ rot.to_4x4()
+    near = float(cam_cfg.get("near", 0.05))
+    far = float(cam_cfg.get("far", 1e5))
+    persp = cam_cfg.get("perspective", True)
+    where = eye
+    if not persp:
+        # A parallel view reaches in front of AND behind the eye (``near``
+        # is negative then): Blender's camera only sees ahead of itself, so
+        # it stands back by that much, and the picture is the same.
+        where = eye + fwd * near
+    cam.matrix_world = Matrix.Translation(where) @ rot.to_4x4()
     data.sensor_fit = "VERTICAL"
-    if cam_cfg.get("perspective", True):
+    if persp:
         data.type = "PERSP"
         data.angle_y = math.radians(cam_cfg["fov_deg"])
+        data.clip_start = max(near, 1e-4)
+        data.clip_end = max(far, data.clip_start * 10)
     else:
         data.type = "ORTHO"
-        data.ortho_scale = 2.0 * cam_cfg["half_height"] * max(
-            1.0, width / max(height, 1))
-    data.clip_start = max(cam_cfg.get("near", 0.05), 1e-4)
-    data.clip_end = max(cam_cfg.get("far", 1e5), data.clip_start * 10)
+        # Fitted to its height (sensor_fit above): ``ortho_scale`` is the
+        # frame's HEIGHT whatever its shape, as ``half_height`` is.
+        data.ortho_scale = 2.0 * cam_cfg["half_height"]
+        data.clip_start = 1e-3
+        data.clip_end = max(far - near, 0.01)
     if dof:
         # Along the view, not straight to the point: a plane is in focus.
-        ahead = (Vector(dof["focus"]) - eye).dot(fwd)
+        ahead = (Vector(dof["focus"]) - where).dot(fwd)
         data.dof.use_dof = True
         data.dof.focus_distance = max(ahead, 0.01)
         data.dof.aperture_fstop = float(dof.get("fstop", 2.8))

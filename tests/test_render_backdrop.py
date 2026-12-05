@@ -189,7 +189,7 @@ def test_the_survey_and_the_images_go_to_the_job(tmp_path):
     # Dropped as the view's polygon offset: what lies ON it shows.
     assert image["corners"][0] == pytest.approx([-50, -1, -rb.BACKDROP_DROP])
     picture = QImage(image["texture"])
-    assert max(picture.width(), picture.height()) == rb.BACKDROP_MAX_TEXTURE
+    assert max(picture.width(), picture.height()) == 5000   # kept whole
     survey = around["survey"]
     assert (survey["vertices"], survey["triangles"]) == (4, 2)
     pos = np.fromfile(survey["pos"], dtype="<f4").reshape(-1, 3)
@@ -249,6 +249,28 @@ def test_an_image_held_by_a_group_goes_where_the_group_puts_it(tmp_path):
     around = rb.backdrop_dict(scene, tmp_path)
     assert around["images"][0]["flat"] is False
     assert around["images"][0]["corners"][2] == pytest.approx([11, 0, 1])
+
+
+def test_an_orthophoto_goes_to_the_render_sharper_than_a_survey_sheet(tmp_path):
+    """A reference image is one picture under the whole site (Marco's plaza,
+    05-12: a 4630 px orthophoto came out blurred at 4096): it keeps up to
+    IMAGE_MAX_TEXTURE pixels; only a bigger one is cut down, to that."""
+    assert rb.IMAGE_MAX_TEXTURE > rb.BACKDROP_MAX_TEXTURE
+    work = tmp_path / "work"
+    work.mkdir()
+    for name, w, want in (("odm.png", rb.BACKDROP_MAX_TEXTURE + 534,
+                           rb.BACKDROP_MAX_TEXTURE + 534),
+                          ("huge.png", rb.IMAGE_MAX_TEXTURE + 808,
+                           rb.IMAGE_MAX_TEXTURE)):
+        img = QImage(w, 8, QImage.Format_RGB32)
+        img.fill(QColor(120, 90, 60))
+        img.save(str(tmp_path / name))
+        scene = Scene()
+        scene.image_planes.append(ImagePlane(str(tmp_path / name),
+                                             V(0, 0, 0), V(100, 0, 0),
+                                             V(0, 1, 0), aspect=0.01))
+        (image,) = rb.backdrop_dict(scene, work)["images"]
+        assert QImage(image["texture"]).width() == want, name
 
 
 # ---- In Blender: the photo's own colours, the model's shadows on it ---------------

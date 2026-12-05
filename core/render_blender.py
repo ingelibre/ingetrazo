@@ -291,6 +291,21 @@ def camera_dict(camera) -> dict:
     """The viewport camera, in the terms the Blender script uses."""
     eye, target, up = camera.eye(), camera.target, camera.up_vector()
     half_h = camera.distance * math.tan(math.radians(camera.fov_deg) / 2.0)
+    near = float(min(getattr(camera, "znear", 0.1),
+                     max(camera.distance * 0.02, 1e-4)))
+    far = float(getattr(camera, "zfar", 1e5))
+    if not camera.perspective:
+        # A parallel view shows what lies behind the eye too, as far as the
+        # 3D view reaches (Camera ▸ clipping, or its own depth either way):
+        # ``near`` is then negative, metres behind the eye.
+        depth = _parallel_depth(camera)
+        if depth is not None:
+            clip_near = getattr(camera, "clip_near", None)
+            clip_far = getattr(camera, "clip_far", None)
+            near = -depth if clip_near is None else float(clip_near)
+            far = depth if clip_far is None else float(clip_far)
+            if far <= near:
+                near, far = -depth, depth
     return {
         "eye": [eye.x(), eye.y(), eye.z()],
         "target": [target.x(), target.y(), target.z()],
@@ -298,10 +313,21 @@ def camera_dict(camera) -> dict:
         "perspective": bool(camera.perspective),
         "fov_deg": float(camera.fov_deg),
         "half_height": float(half_h),
-        "near": float(min(getattr(camera, "znear", 0.1),
-                          max(camera.distance * 0.02, 1e-4))),
-        "far": float(getattr(camera, "zfar", 1e5)),
+        "near": near,
+        "far": far,
     }
+
+
+def _parallel_depth(camera) -> Optional[float]:
+    """How far in front of and behind the eye the 3D view's parallel
+    projection reaches (None: a camera that does not say)."""
+    fn = getattr(camera, "parallel_depth", None)
+    try:
+        depth = float(fn()) if callable(fn) else None
+    except Exception:  # noqa: BLE001 - a stand-in camera: Blender's default
+        return None
+    return depth if depth is not None and math.isfinite(depth) \
+        and depth > 0.0 else None
 
 
 def ground_dict(scene) -> Optional[dict]:
@@ -405,6 +431,11 @@ def style_sky_dict(scene) -> dict:
 #: 4K each is plenty for a render and keeps the job folder and Blender's
 #: memory sane (Marco's plaza: 7 sheets of 4096 and 68 smaller).
 BACKDROP_MAX_TEXTURE = 4096
+#: The longest side of a reference image (an orthophoto under the model) the
+#: render takes. One picture spread under the whole site: cut to 4K, a
+#: 4630 px orthophoto of Marco's plaza lost a fifth of its detail, and a
+#: render that comes close shows every pixel of it several times over.
+IMAGE_MAX_TEXTURE = 8192
 #: Triangles of the survey Blender renders at most; above, it simplifies
 #: the mesh (a Decimate modifier) instead of choking on it.
 SURVEY_MAX_TRIANGLES = 1_500_000
@@ -523,11 +554,13 @@ def _flat(corners) -> bool:
 
 
 def backdrop_dict(scene, work: Path,
-                  limit: int = BACKDROP_MAX_TEXTURE) -> Optional[dict]:
+                  limit: int = BACKDROP_MAX_TEXTURE,
+                  image_limit: int = IMAGE_MAX_TEXTURE) -> Optional[dict]:
     """The survey and the reference images the view shows, for the job:
     ``{"images": [...], "survey": {...} | None, "low": z}`` or ``None``
     when there are none. Their pictures go to ``work`` (at most ``limit``
-    pixels a side); the survey's arrays to raw little-endian files.
+    pixels a side for the survey's sheets, ``image_limit`` for the
+    reference images); the survey's arrays to raw little-endian files.
 
     Each image: its four corners (UV (0,0) at the first, as the view lays
     the picture), the picture, its opacity and whether it lies level —
@@ -538,7 +571,7 @@ def backdrop_dict(scene, work: Path,
     low = None
     for i, (image, corners) in enumerate(shown_image_planes(scene)):
         picture = _picture_for_blender(image.path, work,
-                                       f"backdrop-image-{i}", limit)
+                                       f"backdrop-image-{i}", image_limit)
         if picture is None:
             continue
         flat = _flat(corners)
