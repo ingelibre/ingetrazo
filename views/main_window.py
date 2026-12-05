@@ -902,6 +902,8 @@ class MainWindow(QMainWindow):
         # A first run: the side tray takes the factory width once the
         # window is up (see showEvent), not the one the blob was saved at.
         self._tray_width_pending = state is None
+        # The factory toolbars are laid out whole on this screen (#1177).
+        self._factory_toolbars = state is None
         if state is None:
             from core.paths import app_root
             factory = app_root() / "resources" / "ui" / "default_layout.state"
@@ -1100,46 +1102,105 @@ class MainWindow(QMainWindow):
         the catalog installed, 34 toolbars shared the top row and the window
         could not be narrower than 2205 px on a 1477 px screen — Marco
         could not resize it (18-10). A row that fits is left as it is, so
-        the factory layout and the user's own never move."""
+        the user's own layout never moves.
+
+        The factory layout is the exception (a fresh profile, or Restore
+        default toolbars): there the window's own bars count whole, so one
+        that does not fit starts the next row instead of shrinking to its
+        first button. At 1366 × 768 the top row held them all squeezed —
+        Panels showed only Styles and Layers its first button, with the
+        layer list behind the overflow arrow (#1177). An extension's bar
+        still counts by its minimum, or the catalog would fill the window
+        with rows."""
         from PySide6.QtCore import Qt
+        whole = (self._own_toolbars()
+                 if getattr(self, "_factory_toolbars", False) else set())
         screen = self.screen()
         if screen is None or not self.isVisible():
             return
         self.layout().activate()
         avail = screen.availableGeometry()
         frame_w = self.frameGeometry().width() - self.width()
-        frame_h = self.frameGeometry().height() - self.height()
+        # Whether a row does not fit even squeezed, which is what keeps the
+        # window wider than the screen. A factory bar moved to the next row
+        # only to be seen whole is no reason to resize the window: the side
+        # tray paid for it with its width.
+        held_wide = False
         wrapped = False
         for area in (Qt.TopToolBarArea, Qt.BottomToolBarArea,
                      Qt.LeftToolBarArea, Qt.RightToolBarArea):
             vertical = area in (Qt.LeftToolBarArea, Qt.RightToolBarArea)
-            limit = (avail.height() - frame_h - self.menuBar().height()
-                     if vertical else avail.width() - frame_w) - 8
+            limit = self._toolbar_row_limit(vertical)
             bars = [tb for tb in self.findChildren(QToolBar)
                     if not tb.isFloating() and tb.isVisibleTo(self)
                     and self.toolBarArea(tb) == area]
             bars.sort(key=self._toolbar_seat_key(vertical))
-            row = None
-            used = 0
+
+            def length(tb, vertical=vertical):
+                hint = (tb.sizeHint() if tb in whole
+                        else tb.minimumSizeHint())
+                return hint.height() if vertical else hint.width()
+            rows = []
             for tb in bars:
                 g = tb.geometry()
                 line = g.x() if vertical else g.y()
-                hint = tb.minimumSizeHint()
-                size = hint.height() if vertical else hint.width()
-                if line != row:
-                    row, used = line, size
-                    continue
-                if used + size > limit:
+                if not rows or rows[-1][0] != line:
+                    rows.append((line, []))
+                rows[-1][1].append(tb)
+            rows = [r for _line, r in rows]
+            if not vertical:
+                held_wide = held_wide or any(
+                    sum(tb.minimumSizeHint().width() for tb in row) > limit
+                    for row in rows)
+            for i, row in enumerate(rows):
+                used = 0
+                for j, tb in enumerate(row):
+                    size = length(tb)
+                    if j == 0 or used + size <= limit:
+                        used += size
+                        continue
                     self.insertToolBarBreak(tb)
                     wrapped = True
                     used = size
-                else:
-                    used += size
+                    # In the factory layout the bars pushed out open the
+                    # next row only when it has no room for them: Panels
+                    # alone on a row of its own, above Solids and Layers,
+                    # at 1536 px (#1177).
+                    rest = row[j:]
+                    nxt = rows[i + 1] if i + 1 < len(rows) else None
+                    if (whole and nxt and self.toolBarBreak(nxt[0])
+                            and sum(map(length, rest + nxt)) <= limit):
+                        self.removeToolBarBreak(nxt[0])
+                        rows[i + 1] = rest + nxt
+                        break
         if wrapped:
             self.layout().activate()
-            if not self.isMaximized() and not self.isFullScreen() \
+            if held_wide and not self.isMaximized() \
+                    and not self.isFullScreen() \
                     and self.frameGeometry().width() > avail.width():
                 self.resize(avail.width() - frame_w, self.height())
+
+    def _toolbar_row_limit(self, vertical: bool) -> int:
+        """How long a row (a column, on a side) of toolbars may be on the
+        window's screen."""
+        screen = self.screen()
+        if screen is None:
+            return 1 << 30
+        avail = screen.availableGeometry()
+        if vertical:
+            frame_h = self.frameGeometry().height() - self.height()
+            return avail.height() - frame_h - self.menuBar().height() - 8
+        return avail.width() - (self.frameGeometry().width() - self.width()) - 8
+
+    def _own_toolbars(self) -> set:
+        """The window's own toolbars — the ones the factory layout places —
+        not an extension's."""
+        own = set(getattr(self, "toolbars", {}).values())
+        for name in ("panels_toolbar", "photo_match_toolbar"):
+            tb = self.findChild(QToolBar, name)
+            if tb is not None:
+                own.add(tb)
+        return own
 
     def restore_default_toolbars(self) -> None:
         """Window ▸ Restore default toolbars (and the right-click menu over
@@ -1158,6 +1219,8 @@ class MainWindow(QMainWindow):
         factory = app_root() / "resources" / "ui" / "default_layout.state"
         if not factory.is_file():
             return
+        # Laid out whole again on this screen (see _wrap_toolbar_rows).
+        self._factory_toolbars = True
         own = list(self.toolbars.values())
         panels_tb = self.findChild(QToolBar, "panels_toolbar")
         if panels_tb is not None:
