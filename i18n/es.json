@@ -4925,5 +4925,9 @@
  "could not be read": "no se pudo leer",
  "Custom size": "Tamaño personalizado",
  "Paper width": "Ancho del papel",
- "Paper height": "Alto del papel"
+ "Paper height": "Alto del papel",
+ "Custom scale…": "Personalizada…",
+ "Custom scale": "Escala personalizada",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Escala (1:N, N:1 o 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Elige una escala o escríbela: 1:75, 10:1, 1/4\" = 1'-0\""
 }

@@ -42,7 +42,7 @@ from core.composition import (COMMON_SCALES, CUSTOM_PAPER, CUSTOM_PAPER_MAX_MM,
                               ImagenItem, IndiceLaminas, Leyenda, MarcoVista,
                               PerfilTerreno, RemoveItemCommand, TextoItem,
                               apply_frame_camera, cota_line_deg,
-                              format_scale, parse_scale,
+                              IMPERIAL_SCALES, format_scale, parse_scale,
                               readable_deg, snap_mm)
 from views.color_dialog import get_color
 from core.i18n import tr
@@ -8162,8 +8162,14 @@ class ComposerWindow(QMainWindow):
         form.addRow(tr("View"), self.view_combo)
         self.scale_combo = QComboBox()
         self.scale_combo.setEditable(True)
+        # Enter keeps the typed scale in the box; the document's list takes
+        # it (_on_scale_committed), not the combo's own list after «Custom…».
+        self.scale_combo.setInsertPolicy(QComboBox.NoInsert)
+        self.scale_combo.setToolTip(tr(
+            "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\""))
         self._reload_scale_options()
         self.scale_combo.currentTextChanged.connect(self._on_frame_props)
+        self.scale_combo.activated.connect(self._on_scale_activated)
         # A typed scale beyond the presets joins the document's list once
         # committed (Enter / focus out), so every frame offers it again.
         self.scale_combo.lineEdit().editingFinished.connect(
@@ -10267,7 +10273,7 @@ class ComposerWindow(QMainWindow):
                 f: MarcoVista = item.model
                 idx = self.view_combo.findData(f.view_key)
                 self.view_combo.setCurrentIndex(max(idx, 0))
-                self.scale_combo.setCurrentText(format_scale(f.scale_n))
+                self._show_scale(f.scale_n)
                 self.persp_check.setChecked(
                     bool(getattr(f, "perspective", False)))
                 self.fov_spin.setValue(
@@ -12667,28 +12673,95 @@ class ComposerWindow(QMainWindow):
         self.history.execute(AddItemCommand(self.comp, c))
 
     # ---- property edits ------------------------------------------------------
+    #: The data of the scale list's «Custom…» entry.
+    _CUSTOM_SCALE = "custom"
+
     def _scale_options(self) -> list:
-        """1:N presets plus the scales this document has collected."""
+        """1:N presets plus the scales this document has collected (those
+        an imperial entry already offers are listed there instead)."""
         custom = getattr(self._scene(), "custom_scales", None) or []
+        imperial = [n for _l, n in IMPERIAL_SCALES]
         return sorted(set(float(n) for n in COMMON_SCALES)
-                      | set(float(n) for n in custom))
+                      | {float(n) for n in custom
+                         if not any(abs(float(n) - k) < 1e-6
+                                    for k in imperial)})
+
+    def _known_scale(self, n: float) -> bool:
+        return any(abs(n - k) < 1e-6 for k in self._scale_options()) or \
+            any(abs(n - k) < 1e-6 for _l, k in IMPERIAL_SCALES)
 
     def _reload_scale_options(self) -> None:
+        """Metric 1:N, then the imperial scales (#1799), then «Custom…»,
+        which asks for any other one — typing it in the box works too,
+        but nothing said so (#1479)."""
         combo = self.scale_combo
         combo.blockSignals(True)
         current = combo.currentText()
         combo.clear()
-        combo.addItems([format_scale(n) for n in self._scale_options()])
-        if current:
+        for n in self._scale_options():
+            combo.addItem(format_scale(n), float(n))
+        combo.insertSeparator(combo.count())
+        for label, n in IMPERIAL_SCALES:
+            combo.addItem(label, float(n))
+            combo.setItemData(combo.count() - 1, format_scale(n),
+                              Qt.ToolTipRole)
+        combo.insertSeparator(combo.count())
+        combo.addItem(tr("Custom scale…"), self._CUSTOM_SCALE)
+        if current and current != tr("Custom scale…"):
             combo.setCurrentText(current)
         combo.blockSignals(False)
+
+    def _show_scale(self, n: float) -> None:
+        """Put the scale ``n`` in the box: its entry in the list when it has
+        one (an imperial scale reads as such), else ``1:N`` typed in."""
+        combo = self.scale_combo
+        for i in range(combo.count()):
+            d = combo.itemData(i)
+            if isinstance(d, float) and abs(d - float(n)) < 1e-6:
+                combo.setCurrentIndex(i)
+                if combo.currentText() != combo.itemText(i):
+                    combo.setCurrentText(combo.itemText(i))
+                return
+        combo.setCurrentText(format_scale(n))
+
+    def _frame_scale_now(self) -> float:
+        item = self._selected_item()
+        if isinstance(item, FrameItem):
+            return float(item.model.scale_n)
+        return 100.0
+
+    def _ask_custom_scale(self, current: float) -> Optional[float]:
+        """The scale the user types in the «Custom…» dialog, or None."""
+        from PySide6.QtWidgets import QInputDialog
+        text, ok = QInputDialog.getText(
+            self, tr("Custom scale"),
+            tr("Scale (1:N, N:1 or 1/4\" = 1'-0\"):"),
+            text=format_scale(current))
+        if not ok:
+            return None
+        n = parse_scale(text, -1.0)
+        return n if n > 0 else None
+
+    def _on_scale_activated(self, index: int) -> None:
+        """«Custom…» picked: ask for the scale, then take it as if typed."""
+        if self.scale_combo.itemData(index) != self._CUSTOM_SCALE:
+            return
+        before = self._frame_scale_now()
+        n = self._ask_custom_scale(before)
+        if n is None:
+            self.scale_combo.blockSignals(True)
+            self._show_scale(before)
+            self.scale_combo.blockSignals(False)
+            return
+        self._show_scale(n)
+        self._on_scale_committed()
 
     def _on_scale_committed(self) -> None:
         """Enter / focus-out on the scale box: remember a new 1:N in the
         document (not only the presets; here a project's odd
         scale, say 1:75, is one click away on the next frame)."""
         n = round(self._current_scale_n(), 3)
-        if any(abs(n - k) < 1e-6 for k in self._scale_options()):
+        if self._known_scale(n):
             return
         scales = getattr(self._scene(), "custom_scales", None)
         if scales is None:
@@ -12698,7 +12771,10 @@ class ComposerWindow(QMainWindow):
         self._reload_scale_options()
 
     def _current_scale_n(self) -> float:
-        return parse_scale(self.scale_combo.currentText(), 100.0)
+        text = self.scale_combo.currentText()
+        if text == tr("Custom scale…"):          # asking: the frame keeps its own
+            return self._frame_scale_now()
+        return parse_scale(text, 100.0)
 
     def _sync_paper_panel(self) -> None:
         """The Paper row, the custom size and Landscape as the sheet has

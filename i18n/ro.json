@@ -4925,5 +4925,9 @@
  "could not be read": "nu a putut fi citit",
  "Custom size": "Dimensiune personalizată",
  "Paper width": "Lățimea hârtiei",
- "Paper height": "Înălțimea hârtiei"
+ "Paper height": "Înălțimea hârtiei",
+ "Custom scale…": "Scară personalizată…",
+ "Custom scale": "Scară personalizată",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Scară (1:N, N:1 sau 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Alegeți o scară sau tastați-o: 1:75, 10:1, 1/4\" = 1'-0\""
 }

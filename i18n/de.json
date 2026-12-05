@@ -4926,5 +4926,9 @@
  "could not be read": "konnte nicht gelesen werden",
  "Custom size": "Benutzerdefinierte Größe",
  "Paper width": "Papierbreite",
- "Paper height": "Papierhöhe"
+ "Paper height": "Papierhöhe",
+ "Custom scale…": "Eigener Maßstab…",
+ "Custom scale": "Eigener Maßstab",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Maßstab (1:N, N:1 oder 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Maßstab wählen oder eingeben: 1:75, 10:1, 1/4\" = 1'-0\""
 }

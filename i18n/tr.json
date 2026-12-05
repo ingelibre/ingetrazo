@@ -4925,5 +4925,9 @@
  "could not be read": "okunamadı",
  "Custom size": "Özel boyut",
  "Paper width": "Kâğıt genişliği",
- "Paper height": "Kâğıt yüksekliği"
+ "Paper height": "Kâğıt yüksekliği",
+ "Custom scale…": "Özel ölçek…",
+ "Custom scale": "Özel ölçek",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "Ölçek (1:N, N:1 veya 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "Bir ölçek seçin veya yazın: 1:75, 10:1, 1/4\" = 1'-0\""
 }

@@ -4929,5 +4929,9 @@
  "could not be read": "無法讀取",
  "Custom size": "自訂尺寸",
  "Paper width": "紙張寬度",
- "Paper height": "紙張高度"
+ "Paper height": "紙張高度",
+ "Custom scale…": "自訂比例…",
+ "Custom scale": "自訂比例",
+ "Scale (1:N, N:1 or 1/4\" = 1'-0\"):": "比例 (1:N、N:1 或 1/4\" = 1'-0\"):",
+ "Pick a scale, or type one: 1:75, 10:1, 1/4\" = 1'-0\"": "選擇比例或輸入: 1:75、10:1、1/4\" = 1'-0\""
 }

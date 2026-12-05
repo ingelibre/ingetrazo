@@ -15,6 +15,7 @@ Model units are METRES; composer units are MILLIMETRES of paper.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -73,6 +74,40 @@ COMMON_SCALES = (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25,
                  50, 100, 200, 250, 500, 1000, 2000)
 
 
+#: Imperial architectural and engineering scales, ``(label, 1:N)``: the
+#: drawing's inches on paper to the model's feet (#1799, #1479).
+IMPERIAL_SCALES = (
+    ('1/16" = 1\'-0"', 192.0), ('3/32" = 1\'-0"', 128.0),
+    ('1/8" = 1\'-0"', 96.0), ('3/16" = 1\'-0"', 64.0),
+    ('1/4" = 1\'-0"', 48.0), ('3/8" = 1\'-0"', 32.0),
+    ('1/2" = 1\'-0"', 24.0), ('3/4" = 1\'-0"', 16.0),
+    ('1" = 1\'-0"', 12.0), ('1 1/2" = 1\'-0"', 8.0),
+    ('3" = 1\'-0"', 4.0),
+    ('1" = 10\'', 120.0), ('1" = 20\'', 240.0), ('1" = 30\'', 360.0),
+    ('1" = 40\'', 480.0), ('1" = 50\'', 600.0), ('1" = 100\'', 1200.0),
+)
+
+_IMPERIAL_RE = re.compile(
+    r"""^\s*(?P<paper>[\d./ ]+?)\s*(?:"|''|in)\s*=\s*"""
+    r"""(?P<ft>\d+(?:\.\d+)?)\s*(?:'|ft)\s*"""
+    r"""(?:-?\s*(?P<inch>[\d./ ]+?)\s*(?:"|''|in))?\s*$""")
+
+
+def _inches(text: str) -> float:
+    """``1 1/2`` → 1.5, ``3/4`` → 0.75, ``2`` → 2.0; ValueError if not."""
+    total = 0.0
+    parts = text.split()
+    if not parts:
+        raise ValueError(text)
+    for part in parts:
+        if "/" in part:
+            a, _, b = part.partition("/")
+            total += float(a) / float(b)
+        else:
+            total += float(part)
+    return total
+
+
 def format_scale(n: float) -> str:
     """A scale the way a drawing writes it: ``1:50`` when it reduces,
     ``10:1`` when it enlarges, ``1:1`` at full size. Never ``1:0.1``, which
@@ -93,8 +128,29 @@ def format_scale(n: float) -> str:
 def parse_scale(text: str, default: float = 100.0) -> float:
     """The denominator a typed scale means. ``1:50`` → 50, ``10:1`` → 0.1,
     ``50`` → 50. Reading only what follows the colon turned a typed
-    ``10:1`` into 1:1 — silently, on a technical drawing."""
-    s = str(text or "").strip().replace(",", ".")
+    ``10:1`` into 1:1 — silently, on a technical drawing.
+
+    Imperial scales read too: ``1/4" = 1'-0"`` → 48, ``1" = 20'`` → 240;
+    so does a list entry that carries its ratio, ``… (1:48)``."""
+    s = str(text or "").strip()
+    m = re.search(r"\(([^()]*)\)\s*$", s)
+    if m:
+        inner = parse_scale(m.group(1), -1.0)
+        if inner > 0:
+            return inner
+        s = s[:m.start()].strip()
+    m = _IMPERIAL_RE.match(s.replace("”", '"').replace("’", "'"))
+    if m:
+        try:
+            paper_in = _inches(m.group("paper"))
+            real_in = float(m.group("ft")) * 12.0 + (
+                _inches(m.group("inch")) if m.group("inch") else 0.0)
+        except (ValueError, ZeroDivisionError):
+            return default
+        if paper_in <= 0 or real_in <= 0:
+            return default
+        return real_in / paper_in
+    s = s.replace(",", ".")
     if ":" in s:
         left, _, right = s.partition(":")
         try:
