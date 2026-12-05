@@ -19,13 +19,12 @@ together by task:
 Each card shows the everyday controls; the **Expert** switch at the top
 adds the finer ones and a search box over every setting.
 
-PHASE 1 (mock-up): nothing here replaces the old tab yet. The controls hand
-their work to the very same code the old tab and the window run — the
-window's tool actions for the terrain tools, the window's import slots, and
-the old ``BaseMapPanel``'s own widgets and slots for the map — so a click
-here does what the same click there does. Where that is not trivial the
-control is marked ``# MAQUETA`` and only shows how it would look. Phase 2
-moves ``BaseMapPanel``'s logic in here and retires it.
+The old ``BaseMapPanel`` (and ``SurveyPointsPanel``) stay alive, hidden
+inside this panel, as the code behind it: their widgets hold the state, their
+slots do the work, and ``GeorefTray.base_map`` / ``.survey`` keep pointing at
+them for one or two releases, so extensions and tests that reach them keep
+working. This panel writes into their widgets and calls their slots, and
+mirrors them back (``sync``) whenever they say something changed.
 """
 from __future__ import annotations
 
@@ -41,37 +40,21 @@ from core.i18n import tr
 from views.icons import tool_icon
 from views.theme import style as theme_style
 
-#: The card frame and its header: a soft tint of the accent behind the
-#: title (the look Marco liked), the rest on the panel's own colours, so
-#: it reads the same on every theme, light or dark.
-_CARD_SHEET = (
-    "QFrame#siteCard {{ border: 1px solid palette(mid); border-radius: 6px;"
-    " background: transparent; }}"
-    "QToolButton#siteCardHead {{ border: none; border-top-left-radius: 6px;"
-    " border-top-right-radius: 6px; padding: 6px 8px; font-weight: bold;"
-    " text-align: left; background: rgba({accent_rgb}, 0.16); }}"
-    "QToolButton#siteCardHead:hover {{ background: rgba({accent_rgb}, 0.26); }}"
+#: The skin is the Styles panel's and the other trays': the app's own
+#: widgets as the theme draws them (buttons, combos, sliders), no colours of
+#: our own. A card's header is a tray section's header — a plain bold title
+#: on the panel, a hairline under it, a soft hover — with its icon in the
+#: theme's ink. Only palette roles and theme tokens, so every theme and
+#: accent, light or dark, dresses it.
+_HEAD_SHEET = (
+    "QToolButton { font-weight: bold; padding: 6px 4px; border: none;"
+    " border-bottom: 1px solid palette(mid); text-align: left; }"
+    "QToolButton:hover { background: palette(midlight); }"
 )
-#: Big flat buttons: an icon over a short name, a soft fill, the accent
-#: when on (a checkable one, like «From the map (3D)»).
-_BIG_SHEET = (
-    "QToolButton {{ border: 1px solid palette(mid); border-radius: 6px;"
-    " background: palette(button); padding: 6px 2px 4px 2px; }}"
-    "QToolButton:hover {{ background: rgba({accent_rgb}, 0.18); }}"
-    "QToolButton:checked {{ background: rgba({accent_rgb}, 0.34);"
-    " border: 1px solid rgb({accent_rgb}); }}"
-    "QToolButton:disabled {{ color: {muted}; }}"
-)
-#: A wide flat button (an action with a name, not a tool).
-_FLAT_SHEET = (
-    "QPushButton {{ border: 1px solid palette(mid); border-radius: 5px;"
-    " background: palette(button); padding: 5px 8px; }}"
-    "QPushButton:hover {{ background: rgba({accent_rgb}, 0.18); }}"
-    "QPushButton:disabled {{ color: {muted}; }}"
-)
-_LABEL_SHEET = "color:{muted}; font-size:11px;"
-_SUBHEAD_SHEET = "color:{muted}; font-size:11px; font-weight:bold;" \
-                 " margin-top:4px;"
+#: Hints and values: the Styles panel's small muted text.
+_HINT_SHEET = "color:{muted}; font-size:11px;"
+#: A group's name inside a card: the Styles panel's category title.
+_SUBHEAD_SHEET = "font-weight:bold; margin-top:4px;"
 
 
 def _plain(text: str) -> str:
@@ -114,10 +97,10 @@ class _Row(QWidget):
             head = QHBoxLayout()
             head.setContentsMargins(0, 0, 0, 0)
             name = QLabel(label)
-            theme_style(name, _LABEL_SHEET)
+            name.setWordWrap(True)       # a long name must not widen the tray
             head.addWidget(name, 1)
             if value is not None:
-                theme_style(value, _LABEL_SHEET)
+                theme_style(value, _HINT_SHEET)
                 head.addWidget(value)
             lay.addLayout(head)
         if field is not None:
@@ -143,7 +126,9 @@ def _big_button(icon_key: str, text: str, tip: str = "",
     btn.setAutoRaise(False)
     btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     btn.setMinimumHeight(62)
-    theme_style(btn, _BIG_SHEET)
+    # Long names (Russian, Vietnamese…) must not widen the trays past
+    # their 240 px floor: the button narrows, its tooltip keeps the name.
+    btn.setMinimumWidth(48)
     return btn
 
 
@@ -153,9 +138,8 @@ def _flat_button(text: str, icon_key: str | None = None,
     if icon_key:
         _icon(btn, icon_key)
         btn.setIconSize(QSize(18, 18))
-    if tip:
-        btn.setToolTip(tip)
-    theme_style(btn, _FLAT_SHEET)
+    btn.setToolTip(tip or text)
+    btn.setMinimumWidth(60)          # as the big buttons: never the floor
     return btn
 
 
@@ -171,7 +155,20 @@ def _grid_of(buttons, columns: int) -> QWidget:
     return box
 
 
+def _narrow(widget: QWidget) -> QWidget:
+    """A number box as narrow as the tray allows: its hint is sized to its
+    largest value (10 000 000.00 m for UTM north), which made a pair of
+    them wider than the trays' 240 px floor."""
+    from PySide6.QtWidgets import QAbstractSpinBox
+    for box in [widget] + widget.findChildren(QAbstractSpinBox):
+        if isinstance(box, QAbstractSpinBox):
+            box.setMinimumWidth(60)
+    return widget
+
+
 def _pair(left: QWidget, right: QWidget) -> QWidget:
+    _narrow(left)
+    _narrow(right)
     box = QWidget()
     lay = QHBoxLayout(box)
     lay.setContentsMargins(0, 0, 0, 0)
@@ -182,9 +179,10 @@ def _pair(left: QWidget, right: QWidget) -> QWidget:
 
 
 def _subhead(text: str) -> QLabel:
-    label = QLabel(text.upper())
+    label = QLabel(text)
     label.subhead = True
     theme_style(label, _SUBHEAD_SHEET)
+    label.setWordWrap(True)
     return label
 
 
@@ -196,7 +194,7 @@ class _Card(QFrame):
     def __init__(self, icon_key: str, title: str) -> None:
         super().__init__()
         self.setObjectName("siteCard")
-        theme_style(self, _CARD_SHEET)
+        self.setFrameShape(QFrame.NoFrame)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -208,9 +206,11 @@ class _Card(QFrame):
         self.head.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.head.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.head.setCheckable(True)
+        self.head.setStyleSheet(_HEAD_SHEET)
         self.head.toggled.connect(self._on_toggle)
-        # The fold arrow on the right, as the cards Marco liked.
+        # The fold arrow on the right, in the hints' muted colour.
         self._arrow = QLabel("▸")
+        theme_style(self._arrow, "color:{muted};")
         self._arrow.setAttribute(Qt.WA_TransparentForMouseEvents)
         head_row = QHBoxLayout(self.head)
         head_row.setContentsMargins(0, 0, 10, 0)
@@ -219,8 +219,8 @@ class _Card(QFrame):
         lay.addWidget(self.head)
         self.body = QWidget()
         self._body = QVBoxLayout(self.body)
-        self._body.setContentsMargins(10, 8, 10, 10)
-        self._body.setSpacing(8)
+        self._body.setContentsMargins(6, 10, 6, 12)
+        self._body.setSpacing(10)
         self.body.setVisible(False)
         lay.addWidget(self.body)
         self.rows: list[QWidget] = []
@@ -250,31 +250,77 @@ class _Card(QFrame):
 
 
 # ---- the panel ---------------------------------------------------------------
-class SiteTerrainPanel(QWidget):
-    """The «Site and terrain» tab (mock-up). ``window`` is the main window;
-    ``base_map`` the old Base map tab whose code the map controls reuse
-    (the window's own when not given)."""
+#: Settings of the panel (QSettings): the card left open ("" = none), Expert
+#: on or off, and whether opening a card folds the others.
+OPEN_KEY = "site_terrain/open_card"
+EXPERT_KEY = "site_terrain/expert"
+ACCORDION_KEY = "site_terrain/accordion"
 
-    def __init__(self, window=None, base_map=None) -> None:
+
+def _initial_card() -> str:
+    """The card to open at start: the one left open; on the first start
+    after the old «Terrain» tab, the one that matches the section the user
+    had open there (Base map → Location, else Survey points → Survey) —
+    the old tab's choice is carried over, not lost. The old keys stay, so
+    an older version still finds them."""
+    from PySide6.QtCore import QSettings
+    st = QSettings()
+    if st.contains(OPEN_KEY):
+        return str(st.value(OPEN_KEY, "") or "")
+    folded = lambda name: str(  # noqa: E731
+        st.value(f"tray/collapsed/{name}", "0")) == "1"
+    order = [str(n) for n in (st.value(
+        "tray/section_order/BaseMapPanel|SurveyPointsPanel", [], type=list)
+        or [])]
+    open_old = [n for n in (order or ["BaseMapPanel", "SurveyPointsPanel"])
+                if n in ("BaseMapPanel", "SurveyPointsPanel")
+                and not folded(n)]
+    card = {"BaseMapPanel": "location",
+            "SurveyPointsPanel": "survey"}.get(open_old[0], "") \
+        if open_old else ""
+    st.setValue(OPEN_KEY, card)
+    return card
+
+
+class SiteTerrainPanel(QWidget):
+    """The «Site and terrain» tab. ``window`` is the main window;
+    ``base_map`` / ``survey`` the old Base map and Survey points panels
+    whose code the controls reuse (the window's own when not given).
+    ``title``: show the panel's name over it (a dock's header already does
+    in the window)."""
+
+    def __init__(self, window=None, base_map=None, survey=None,
+                 title: bool = False) -> None:
         super().__init__()
+        from PySide6.QtCore import QSettings
         self._window = window
-        if base_map is None and window is not None:
-            tray = getattr(window, "georef_tray", None)
+        tray = getattr(window, "georef_tray", None)
+        if base_map is None:
             base_map = getattr(tray, "base_map", None)
+        if survey is None:
+            survey = getattr(tray, "survey", None)
         self._bm = base_map
+        self._survey = survey
         self._expert = False
-        self.accordion = True
+        self._dirty = False
+        self._sync_queued = False
+        self.accordion = str(QSettings().value(ACCORDION_KEY, "1")) != "0"
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(6, 6, 6, 6)
-        outer.setSpacing(6)
+        # The margins go inside: the scroll area alone sets the tray's
+        # floor (240 px, as every tray), not it plus a frame around it.
+        outer.setContentsMargins(0, 10, 0, 0)
+        outer.setSpacing(10)
 
         # Top bar: the Expert switch; in Expert, a search over every row.
         top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        title = QLabel(tr("Site and terrain"))
-        title.setStyleSheet("font-weight:bold;")
-        top.addWidget(title, 1)
+        top.setContentsMargins(10, 0, 10, 0)
+        if title:
+            name = QLabel(tr("Site and terrain"))
+            name.setStyleSheet("font-weight:bold;")
+            top.addWidget(name, 1)
+        else:
+            top.addStretch(1)
         self.expert_btn = QToolButton()
         self.expert_btn.setText(tr("Expert"))
         _icon(self.expert_btn, "panel_options")
@@ -283,9 +329,7 @@ class SiteTerrainPanel(QWidget):
         self.expert_btn.setCheckable(True)
         self.expert_btn.setToolTip(tr(
             "Show every setting, the fine ones too, with a search box"))
-        theme_style(self.expert_btn, _BIG_SHEET.replace(
-            "padding: 6px 2px 4px 2px", "padding: 3px 8px"))
-        self.expert_btn.toggled.connect(self.set_expert)
+        self.expert_btn.toggled.connect(lambda on: self.set_expert(on))
         top.addWidget(self.expert_btn)
         outer.addLayout(top)
 
@@ -294,12 +338,15 @@ class SiteTerrainPanel(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._apply_filter)
         self.search.setVisible(False)
-        outer.addWidget(self.search)
+        find_row = QHBoxLayout()
+        find_row.setContentsMargins(10, 0, 10, 0)
+        find_row.addWidget(self.search)
+        outer.addLayout(find_row)
 
         content = QWidget()
         self._stack = QVBoxLayout(content)
-        self._stack.setContentsMargins(0, 0, 0, 0)
-        self._stack.setSpacing(6)
+        self._stack.setContentsMargins(10, 0, 10, 10)
+        self._stack.setSpacing(2)
         self.cards: dict[str, _Card] = {}
         for key, build in (("location", self._build_location),
                            ("map", self._build_map),
@@ -310,14 +357,37 @@ class SiteTerrainPanel(QWidget):
             self.cards[key] = card
             self._stack.addWidget(card)
         self._stack.addStretch(1)
+        # As narrow as the other trays (240 px): combos ask for a few
+        # characters, not their longest item.
+        from views.tray import _let_narrow
+        _let_narrow(content)
         self.scroll = QScrollArea()
+        self.scroll.setMinimumWidth(240)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll, 1)
         self._content = content
 
-        self.set_expert(False)
+        for card in self.cards.values():
+            card.head.setContextMenuPolicy(Qt.CustomContextMenu)
+            card.head.customContextMenuRequested.connect(
+                lambda _pos, c=card: self._card_menu(c))
+            card.head.toggled.connect(self._remember_open)
+
+        self.set_expert(str(QSettings().value(EXPERT_KEY, "0")) == "1",
+                        remember=False)
+        start = _initial_card()
+        if start in self.cards:
+            self._restoring = True
+            self.cards[start].set_open(True)
+            self._restoring = False
+        # The old panels say when what they show changed (a document
+        # opened, an import, an undo, a scene recalled, the locator).
+        for old in (self._bm, self._survey):
+            signal = getattr(old, "changed", None)
+            if signal is not None:
+                signal.connect(self.queue_sync)
         self.sync()
 
     # ---- the window's pieces, when there is a window ----------------------
@@ -335,10 +405,20 @@ class SiteTerrainPanel(QWidget):
         if not big:
             btn.setIconSize(QSize(22, 22))
             btn.setMinimumHeight(54)
-        if act is not None:
-            btn.clicked.connect(act.trigger)
-        else:
+        if act is None:
             btn.setEnabled(False)
+            return btn
+        if act.isCheckable():
+            # Lit while its tool is the active one, as on the toolbar.
+            btn.setCheckable(True)
+            btn.setChecked(act.isChecked())
+            act.toggled.connect(btn.setChecked)
+
+        def run(*_a, a=act, b=btn):
+            a.trigger()
+            if b.isCheckable():
+                b.setChecked(a.isChecked())
+        btn.clicked.connect(run)
         return btn
 
     def _call(self, name: str):
@@ -436,7 +516,7 @@ class SiteTerrainPanel(QWidget):
         card.add(_Row(tr("North"), _pair(self.north, north_tool),
                       words="north angle compass"))
 
-        straighten = _flat_button(tr("Straighten model on the map"), "rotate",
+        straighten = _flat_button(tr("Straighten model on the map"), None,
                                   self._bm._straighten.toolTip()
                                   if self._bm is not None else "")
         straighten.clicked.connect(self._bm_call("_on_straighten"))
@@ -446,9 +526,10 @@ class SiteTerrainPanel(QWidget):
     # ---- Base map ----------------------------------------------------------
     def _build_map(self) -> _Card:
         card = _Card("image", tr("Base map"))
-        self.show_map = QCheckBox(tr("Show the base map"))
+        from views.tray import _wrapping_check
+        self.show_map, show_row = _wrapping_check(tr("Show base map"))
         self.show_map.toggled.connect(self._on_show_map)
-        card.add(_Row(None, self.show_map, words="show base map visible"))
+        card.add(_Row(None, show_row, words="show base map visible"))
 
         self.opacity = QSlider(Qt.Horizontal)
         self.opacity.setRange(10, 100)
@@ -476,12 +557,13 @@ class SiteTerrainPanel(QWidget):
         card.add(_Row(tr("Map detail (zoom)"), self.zoom, expert=True,
                       words="zoom tiles resolution"))
 
-        # MAQUETA: «Remove this source» of a saved custom source — the old
-        # tab's button, here only in Expert; phase 2 wires it.
-        remove = _flat_button(tr("Remove this source"))
-        remove.setEnabled(False)
-        card.add(_Row(None, remove, expert=True,
-                      words="remove custom source xyz"))
+        # «Remove this source»: only under a saved custom XYZ source, as
+        # in the old tab.
+        self.remove_source = _flat_button(tr("Remove this source"))
+        self.remove_source.clicked.connect(self._on_remove_source)
+        row = card.add(_Row(None, self.remove_source,
+                            words="remove custom source xyz"))
+        row.when = self._custom_source_selected
 
         self.attribution = QLabel("")
         self.attribution.setWordWrap(True)
@@ -507,11 +589,11 @@ class SiteTerrainPanel(QWidget):
         card.add(_Row(None, _grid_of(create, 2),
                       words="create terrain 3d map contours points grid"))
 
-        card.add(_subhead(tr("Model")))
-        model = [self._tool("terrain_height", tr("Height"), big=False),
+        card.add(_subhead(tr("Sculpt")))
+        model = [self._tool("terrain_height", tr("Heights"), big=False),
                  self._tool("terrain_deform", tr("Deform"), big=False),
                  self._tool("terrain_stamp", tr("Pad"), big=False),
-                 self._tool("terrain_drape", tr("Drape"), big=False),
+                 self._tool("terrain_drape", tr("Project"), big=False),
                  self._tool("terrain_detail", tr("Detail"), big=False),
                  self._tool("terrain_flip", tr("Flip"), big=False)]
         card.add(_Row(None, _grid_of(model, 3),
@@ -533,10 +615,7 @@ class SiteTerrainPanel(QWidget):
         surface.setMinimumHeight(54)
         surface.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(surface)
-        for text, mode in ((tr("Flat (single slope)"), "flat"),
-                           (tr("Draped (follow relief)"), "draped"),
-                           (tr("None (line only)"), None)):
-            menu.addAction(text, lambda m=mode: self._set_surface(m))
+        menu.aboutToShow.connect(self._fill_surface_menu)
         surface.setMenu(menu)
         self._surface_menu = menu
         card.add(_Row(None, _grid_of([path, profile, surface], 3),
@@ -556,7 +635,7 @@ class SiteTerrainPanel(QWidget):
         card = _Card("photo_new", tr("Survey"))
 
         card.add(_subhead(tr("Photo mesh (drone)")))
-        self.photo_mesh = QCheckBox(tr("Show the photo mesh"))
+        self.photo_mesh = QCheckBox(tr("Show"))
         self.photo_mesh.toggled.connect(self._on_photo_mesh)
         imp_mesh = _flat_button(tr("Import…"), "file_import",
                                 tr("Bring in a WebODM drone survey in its "
@@ -573,6 +652,7 @@ class SiteTerrainPanel(QWidget):
 
         card.add(_subhead(tr("Reference images")))
         self.images_count = QLabel("")
+        self.images_count.setWordWrap(True)
         imp_img = _flat_button(tr("Image…"), "image",
                                tr("Place a picture in the model to trace "
                                   "over."))
@@ -587,7 +667,7 @@ class SiteTerrainPanel(QWidget):
                       words="reference image orthomosaic geotiff plan"))
 
         card.add(_subhead(tr("Point clouds")))
-        self.clouds = QCheckBox(tr("Show the point clouds"))
+        self.clouds = QCheckBox(tr("Show"))
         self.clouds.toggled.connect(self._on_clouds)
         imp_cloud = _flat_button(tr("Import…"), "file_import",
                                  tr("Bring in a laser scan or a "
@@ -618,10 +698,10 @@ class SiteTerrainPanel(QWidget):
         card.add(_Row(None, self.cloud_remove, expert=True,
                       words="remove point clouds delete"))
 
-        card.add(_subhead(tr("Surveyed points")))
-        survey = getattr(getattr(self._window, "georef_tray", None),
-                         "survey", None)
+        card.add(_subhead(tr("Survey points")))
+        survey = self._survey
         self.survey_count = QLabel("")
+        self.survey_count.setWordWrap(True)
         imp_csv = _flat_button(tr("Import CSV…"), "file_import",
                                tr("Survey CSV in UTM: point, north, east, "
                                   "elevation, description"))
@@ -642,8 +722,11 @@ class SiteTerrainPanel(QWidget):
         return card
 
     # ---- Expert mode and the search ----------------------------------------
-    def set_expert(self, on: bool) -> None:
+    def set_expert(self, on: bool, remember: bool = True) -> None:
         self._expert = bool(on)
+        if remember:
+            from PySide6.QtCore import QSettings
+            QSettings().setValue(EXPERT_KEY, "1" if self._expert else "0")
         with QSignalBlocker(self.expert_btn):
             self.expert_btn.setChecked(self._expert)
         self.search.setVisible(self._expert)
@@ -659,6 +742,9 @@ class SiteTerrainPanel(QWidget):
                 expert = getattr(row, "expert", False)
                 words = getattr(row, "words", None)
                 show = self._expert or not expert
+                when = getattr(row, "when", None)
+                if when is not None and not when():
+                    show = False
                 if text and words is not None:
                     show = show and text in _plain(" ".join((
                         words, getattr(row, "section", ""),
@@ -674,6 +760,30 @@ class SiteTerrainPanel(QWidget):
                     card._on_toggle(True)
         self._coord_rows()
 
+    def _remember_open(self, *_a) -> None:
+        """The card left open, for the next start (the first open one; none
+        when all are folded). Not while a search opens cards for it."""
+        if self.search.text() or getattr(self, "_restoring", False):
+            return
+        from PySide6.QtCore import QSettings
+        key = next((k for k, c in self.cards.items() if c.is_open()), "")
+        QSettings().setValue(OPEN_KEY, key)
+
+    def _card_menu(self, card) -> None:
+        """Right-click on a card's header: one card at a time or several."""
+        from PySide6.QtGui import QCursor
+        menu = QMenu(self)
+        act = menu.addAction(tr("Open one card at a time"))
+        act.setCheckable(True)
+        act.setChecked(self.accordion)
+        act.toggled.connect(self.set_accordion)
+        menu.exec(QCursor.pos())
+
+    def set_accordion(self, on: bool) -> None:
+        from PySide6.QtCore import QSettings
+        self.accordion = bool(on)
+        QSettings().setValue(ACCORDION_KEY, "1" if on else "0")
+
     def _on_card_opened(self, card) -> None:
         """Accordion: opening a card folds the others (unless searching)."""
         if not self.accordion or self.search.text():
@@ -683,9 +793,45 @@ class SiteTerrainPanel(QWidget):
                 other.set_open(False)
 
     # ---- mirror the document (from the old tab's widgets) ------------------
+    def queue_sync(self) -> None:
+        """Mirror the old panels once the burst of changes is over (an open
+        fires several syncs in a row); a panel out of sight waits until it
+        is shown."""
+        if not self.isVisible():
+            self._dirty = True
+            return
+        if self._sync_queued:
+            return
+        self._sync_queued = True
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._queued_sync)
+
+    def _queued_sync(self) -> None:
+        self._sync_queued = False
+        try:
+            self.sync()
+        except RuntimeError:            # closing: a widget already gone
+            pass
+
+    def changeEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        """A theme change: the slider's track is drawn from the palette
+        (views.tray.style_slider), so it is drawn again."""
+        super().changeEvent(ev)
+        from PySide6.QtCore import QEvent
+        if ev.type() == QEvent.PaletteChange and hasattr(self, "opacity"):
+            from views.tray import style_slider
+            style_slider(self.opacity)
+
+    def showEvent(self, ev) -> None:    # noqa: N802 — Qt override
+        super().showEvent(ev)
+        if self._dirty:
+            self._dirty = False
+            self.sync()
+
     def sync(self) -> None:
         """Copy the state the old Base map tab shows (it reads the document)
         into these controls, signals blocked: a passive mirror."""
+        self._dirty = False
         bm = self._bm
         widgets = (self.coord_mode, self.lat, self.lon, self.utm_zone,
                    self.utm_hemi, self.utm_e, self.utm_n, self.north,
@@ -734,15 +880,13 @@ class SiteTerrainPanel(QWidget):
         self.images_count.setText(
             tr("No reference images in the model") if not images else
             tr("{n} reference images in the model", n=images))
-        points = len(getattr(scene, "survey_points", None) or ())
-        self.survey_count.setText(
-            tr("No surveyed points") if not points else
-            tr("{n} surveyed points", n=points))
+        points = len(getattr(scene, "geo_points", None) or ())
+        self.survey_count.setText(tr("{n} points loaded", n=points))
         del blockers
         self._apply_filter()
 
     def on_scene_changed(self) -> None:
-        self.sync()
+        self.queue_sync()
 
     # ---- hand-offs to the old tab's code -----------------------------------
     def _coord_rows(self) -> None:
@@ -802,6 +946,39 @@ class SiteTerrainPanel(QWidget):
     def _on_terrain3d(self, on: bool) -> None:
         if self._bm is not None:
             self._bm._terrain3d.setChecked(on)   # → set_terrain_enabled
+
+    def _custom_source_selected(self) -> bool:
+        bm = self._bm
+        return bm is not None and \
+            bm._source.currentData() in bm._custom_entries
+
+    def _on_remove_source(self) -> None:
+        if self._bm is not None:
+            self._bm._remove_current_custom()
+            self.sync()
+
+    def _surface_paths(self) -> list:
+        from georef.geopath import GeoPath
+        scene = getattr(getattr(self._window, "viewport", None), "scene",
+                        None)
+        return [p for p in (getattr(scene, "selection", None) or ())
+                if isinstance(p, GeoPath) and len(p.points) >= 3]
+
+    def _fill_surface_menu(self) -> None:
+        """The three fills, or why there is nothing to fill: they act on
+        the selected closed paths only."""
+        menu = self._surface_menu
+        menu.clear()
+        have = bool(self._surface_paths())
+        if not have:
+            hint = menu.addAction(tr("Select a closed path first"))
+            hint.setEnabled(False)
+            menu.addSeparator()
+        for text, mode in ((tr("Flat (single slope)"), "flat"),
+                           (tr("Draped (follow relief)"), "draped"),
+                           (tr("None (line only)"), None)):
+            act = menu.addAction(text, lambda m=mode: self._set_surface(m))
+            act.setEnabled(have)
 
     def _set_surface(self, mode) -> None:
         fn = getattr(self._window, "_on_set_surface", None)

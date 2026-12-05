@@ -18,6 +18,10 @@ follow [SemVer](https://semver.org).
 - **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo.
 
 ### Añadido
+- **Pestaña «Sitio y terreno»**, en el sitio de la pestaña Terreno y con su mismo icono. Reúne en tarjetas plegables la ubicación, el mapa base, el terreno y el levantamiento:
+  - **Terreno:** las herramientas de crear (desde el mapa en 3D, desde curvas de nivel, desde puntos, rejilla), modelar (altura, deformar, plataforma, proyectar, detalle, invertir) y analizar (trazado, perfil, superficie). La barra Terreno y Dibujo ▸ Terreno siguen igual.
+  - **Levantamiento:** la malla fotográfica del dron, las imágenes de referencia, las nubes de puntos y los puntos topográficos, cada uno con su botón de importar.
+  - **Modo Experto** con los ajustes finos y un buscador. Recuerda la tarjeta abierta; la primera vez abre la que correspondía a la sección que tenías abierta en la pestaña anterior.
 - **Ventana «Empezar un proyecto» al abrir IngeTrazo** sin archivo (#1801, #221, #1798). Tiene tres grupos:
   - **Plantillas listas:** Arquitectura (m), Construcción (cm, con capas), Urbanismo (m), Piezas pequeñas (mm) e Imperial (pies y pulgadas).
   - **Tus plantillas:** las que guardas tú.
