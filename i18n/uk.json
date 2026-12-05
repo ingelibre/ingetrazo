@@ -5229,5 +5229,7 @@
  "Full Screen": "На весь екран",
  "Make this the main view": "Зробити цей вид основним",
  "Open the other views in a separate window": "Відкрити інші види в окремому вікні",
- "Return the other views to the main window": "Повернути інші види в головне вікно"
+ "Return the other views to the main window": "Повернути інші види в головне вікно",
+ "Include the drone survey and the reference images": "Включити фотограмметричну сітку та опорні зображення",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограмметрична сітка з дрона та зображення, розміщені в моделі (ортофотоплан під нею, план), там, де їх показує вигляд, і в кольорах їхнього фото. Приховані не потрапляють."
 }

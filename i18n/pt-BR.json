@@ -5227,5 +5227,7 @@
  "Full Screen": "Tela cheia",
  "Make this the main view": "Tornar esta a vista principal",
  "Open the other views in a separate window": "Abrir as outras vistas em uma janela separada",
- "Return the other views to the main window": "Voltar as outras vistas à janela principal"
+ "Return the other views to the main window": "Voltar as outras vistas à janela principal",
+ "Include the drone survey and the reference images": "Incluir a malha fotogramétrica e as imagens de referência",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "A malha fotogramétrica do drone e as imagens colocadas no modelo (uma ortofoto embaixo, uma planta), onde a vista as mostra e com as cores da sua foto. As ocultas ficam de fora."
 }

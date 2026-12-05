@@ -5224,5 +5224,7 @@
  "Full Screen": "Цял екран",
  "Make this the main view": "Направи този изглед основен",
  "Open the other views in a separate window": "Отваряне на другите изгледи в отделен прозорец",
- "Return the other views to the main window": "Връщане на другите изгледи в главния прозорец"
+ "Return the other views to the main window": "Връщане на другите изгледи в главния прозорец",
+ "Include the drone survey and the reference images": "Включване на фотограметричната мрежа и референтните изображения",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметричната мрежа от дрона и изображенията, поставени в модела (ортофото под него, план), там, където изгледът ги показва, и в цветовете на тяхната снимка. Скритите остават извън."
 }

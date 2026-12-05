@@ -5224,5 +5224,7 @@
  "Full Screen": "全螢幕",
  "Make this the main view": "設為主視圖",
  "Open the other views in a separate window": "在獨立視窗中開啟其他視圖",
- "Return the other views to the main window": "將其他視圖返回主視窗"
+ "Return the other views to the main window": "將其他視圖返回主視窗",
+ "Include the drone survey and the reference images": "包含攝影測量網格與參考影像",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "無人機的攝影測量網格與放置在模型中的影像（下方的正射影像、平面圖），依視圖中顯示的位置並保留照片原有的顏色。隱藏的不會包含。"
 }

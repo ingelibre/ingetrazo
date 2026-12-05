@@ -721,7 +721,8 @@ class SyncSession(QObject):
                 panorama_light=st["panorama_light"],
                 panorama_sun=st["panorama_sun"], serve=True,
                 style_sky=st["style_sky"], section=_section(panel.app),
-                camera_settings=st["camera"])
+                camera_settings=st["camera"],
+                backdrop=panel._backdrop.isChecked())
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             self.state.emit(str(exc))
             self._timer.stop()
@@ -810,6 +811,12 @@ def _Section(title: str, key: str, parent=None) -> FoldSection:
 
 _narrow = narrow
 _form = wrapping_form
+
+
+def _text_share(button: QPushButton) -> int:
+    """The stretch that gives ``button`` a share of its row as wide as
+    its words and the style's margins around them, next to the others."""
+    return max(1, button.sizeHint().width())
 
 
 class _FolderButton(QPushButton):
@@ -972,13 +979,23 @@ class RenderPanel(QWidget):
         self._transparent.setChecked(
             str(st.value(_SETTINGS + "transparent", "0")) == "1")
         form.addRow(self._transparent)
+        # The drone photo around the model, as the view shows it.
+        self._backdrop = QCheckBox(tr("Include the drone survey and the "
+                                      "reference images"))
+        self._backdrop.setToolTip(tr(
+            "The photogrammetric survey and the images placed in the model "
+            "(an orthophoto under it, a plan), where the view shows them "
+            "and in the colours of their photo. Hidden ones stay out."))
+        self._backdrop.setChecked(
+            str(st.value(_SETTINGS + "backdrop", "1")) != "0")
+        form.addRow(self._backdrop)
         self._blend = QCheckBox(tr("Also keep the .blend file"))
         self._blend.setToolTip(tr("To retouch the scene in Blender "
                                   "afterwards"))
         self._blend.setChecked(str(st.value(_SETTINGS + "blend", "0")) == "1")
         form.addRow(self._blend)
         _narrow(self._engine, self._quality, self._width, self._ground,
-                self._transparent, self._blend)
+                self._transparent, self._backdrop, self._blend)
         lay.addWidget(sec)
 
         # -- Passes: the pictures to retouch the image with
@@ -1062,8 +1079,11 @@ class RenderPanel(QWidget):
         add_area.clicked.connect(lambda: self._begin_pick("new", "area"))
         self._del = QPushButton(tr("Delete"))
         self._del.clicked.connect(self._delete_light)
-        for b in (add_point, add_spot, add_area):
-            row.addWidget(b)
+        # Each takes the share of the row its words need: shared evenly,
+        # «+ Punto de luz» came out cut while «+ Foco» had room to spare.
+        self._add_buttons = (add_point, add_spot, add_area)
+        for b in self._add_buttons:
+            row.addWidget(b, _text_share(b))
         _narrow(add_point, add_spot, add_area)
         ll.addLayout(row)
         self._editor = QWidget()
@@ -1608,6 +1628,8 @@ class RenderPanel(QWidget):
                     "1" if self._transparent.isChecked() else "0")
         st.setValue(_SETTINGS + "blend", "1" if self._blend.isChecked()
                     else "0")
+        st.setValue(_SETTINGS + "backdrop",
+                    "1" if self._backdrop.isChecked() else "0")
 
     def _say(self, text: str) -> None:
         self._status.setText(text)
@@ -2137,7 +2159,8 @@ class RenderPanel(QWidget):
                 passes=self._passes.wanted(),
                 style_sky=st["style_sky"],
                 transparent=self._transparent.isChecked(),
-                section=_section(self.app), camera_settings=st["camera"])
+                section=_section(self.app), camera_settings=st["camera"],
+                backdrop=self._backdrop.isChecked())
         except Exception as exc:  # noqa: BLE001 - say it, do not crash
             QMessageBox.critical(self, tr("Render with Blender"), str(exc))
             return False
@@ -2174,6 +2197,7 @@ class RenderPanel(QWidget):
         self._go.setVisible(not running)
         self._stop.setVisible(running)
         for w in (self._engine, self._quality, self._width, self._ground,
+                  self._backdrop,
                   self._blend, self._folder_btn, self._folder_clear,
                   self._passes.body, self._scene_list):
             w.setEnabled(not running)
@@ -2321,6 +2345,8 @@ class RenderPanel(QWidget):
         style = getattr(scene, "display_style", None)
         return (id(scene), scene.content_version, self._engine.currentData(),
                 self._ground.isChecked(), round(self._aspect(), 3),
+                self._backdrop.isChecked(),
+                getattr(getattr(scene, "photo_mesh", None), "visible", None),
                 _soft_shadows(self.app)[0],
                 rb.style_panorama(scene)
                 if st["ambience"] == "panorama" else "",

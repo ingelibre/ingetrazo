@@ -126,14 +126,38 @@ def _shown(face, paint) -> dict:
     return effective_attrs(face.attrs, paint) or {}
 
 
-def _placements_facing(group, toward, figures: bool = True):
+def _shown_placements(scene, group):
+    """The ids of the placements of ``group`` the viewport draws
+    (:func:`core.group.visible_placements`), or ``None`` when ``scene``
+    cannot say (a bare mesh holder): then every placement counts."""
+    if scene is None or not hasattr(scene, "layer"):
+        return None
+    from core.group import visible_placements
+    return {id(p) for p, _m in visible_placements(scene, group)}
+
+
+def _drawn(face) -> bool:
+    """Whether a face is drawn: Hide on a face (``attrs["hidden"]``) takes
+    it out of the view, and so out of every file and render made from it.
+    A render showed a hidden 470 m² face, upside down and so nearly black,
+    that the view never drew (Marco's plaza, 05-12)."""
+    attrs = face.attrs
+    return not (attrs and attrs.get("hidden"))
+
+
+def _placements_facing(group, toward, figures: bool = True, scene=None):
     """Every placement of ``group`` in world space as ``(face, attrs)``,
     face-me figures (at any depth) turned toward the camera: a cut-out
     outline (``"mesh"``) by :func:`_turned_toward`, a simple quad rebuilt by
     :func:`_facing_quad`. ``figures=False`` leaves the figures out
-    (:func:`faceme_figures`)."""
+    (:func:`faceme_figures`). With ``scene``, what the view leaves out
+    stays out: a hidden nested piece, one on a hidden layer, a hidden
+    face."""
     from core.group import iter_painted_placements, transformed_mesh
+    shown = _shown_placements(scene, group)
     for g, m, paint in iter_painted_placements(group):
+        if shown is not None and id(g) not in shown:
+            continue
         kind = getattr(g, "billboard", False)
         if kind and not figures:
             continue
@@ -143,10 +167,11 @@ def _placements_facing(group, toward, figures: bool = True):
         elif kind:
             mesh = _facing_quad(mesh, toward)
         for f in mesh.faces:
-            yield f, _shown(f, paint)
+            if _drawn(f):
+                yield f, _shown(f, paint)
 
 
-def _group_faces(group):
+def _group_faces(group, scene=None):
     """A group's faces in world space as ``(face, attrs)``, each with the
     paint it shows: the face's own, else its piece's, else the nearest
     painted container's above it.
@@ -155,18 +180,30 @@ def _group_faces(group):
     paint and comes through :func:`core.group.world_mesh` in a single
     vectorized pass; only a group with painted pieces is walked piece by
     piece (each through its own transform), since the merged mesh no longer
-    knows which piece a face came from."""
+    knows which piece a face came from.
+
+    With ``scene``, only what the view draws: no nested piece it leaves out
+    (hidden, or on a hidden layer) and no hidden face."""
     from core.group import iter_painted_placements, transformed_mesh, world_mesh
     pieces = list(iter_painted_placements(group))
+    shown = _shown_placements(scene, group)
+    placements = None                   # all of them
+    if shown is not None and len(shown) < len(pieces):
+        pieces = [piece for piece in pieces if id(piece[0]) in shown]
+        placements = [(p, m) for p, m, _paint in pieces]
+    if not pieces:
+        return
     if not any(getattr(p, "material", None) for p, _m, _paint in pieces[1:]):
         paint = getattr(group, "material", None)
-        for f in world_mesh(group).faces:
-            yield f, _shown(f, paint)
+        for f in world_mesh(group, placements).faces:
+            if _drawn(f):
+                yield f, _shown(f, paint)
         return
     for p, m, paint in pieces:
         mesh = p.mesh if m is None else transformed_mesh(p.mesh, m)
         for f in mesh.faces:
-            yield f, _shown(f, paint)
+            if _drawn(f):
+                yield f, _shown(f, paint)
 
 
 def _feet(mesh):
@@ -194,9 +231,10 @@ def faceme_figures(scene, toward):
     for group in getattr(scene, "groups", []):
         if not scene.entity_visible(group) or not _has_billboard(group):
             continue
+        shown = _shown_placements(scene, group)
         for g, m in iter_placements(group):
             kind = getattr(g, "billboard", False)
-            if not kind:
+            if not kind or (shown is not None and id(g) not in shown):
                 continue
             mesh = g.mesh if m is None else transformed_mesh(g.mesh, m)
             feet = _feet(mesh)
@@ -242,11 +280,11 @@ def world_faces_painted(scene, face_me=None, figures: bool = True):
         if not scene.entity_visible(g):
             continue
         if face_me is not None and _has_billboard(g):
-            yield from _placements_facing(g, face_me, figures)
+            yield from _placements_facing(g, face_me, figures, scene)
         elif face_me is None and getattr(g, "billboard", False):
             continue             # a file has no camera for a figure to face
         else:
-            yield from _group_faces(g)
+            yield from _group_faces(g, scene)
 
 
 def objects_painted(scene, face_me):
@@ -270,8 +308,8 @@ def objects_painted(scene, face_me):
         yield tr("Loose geometry"), loose
     if loose or len(groups) != 1 or not getattr(groups[0], "children", None):
         for g in groups:
-            yield name(g), (_placements_facing(g, face_me, False)
-                            if _has_billboard(g) else _group_faces(g))
+            yield name(g), (_placements_facing(g, face_me, False, scene)
+                            if _has_billboard(g) else _group_faces(g, scene))
         return
     # One group holds it all: open it, and any other that only wraps one.
     group, world, paint = groups[0], None, None
@@ -284,14 +322,19 @@ def objects_painted(scene, face_me):
         if group.mesh.faces or len(kids) != 1 or not kids[0].children:
             break
         group = kids[0]
+    shown = _shown_placements(scene, groups[0])
     mesh = group.mesh if world is None else transformed_mesh(group.mesh, world)
-    yield name(group), [(f, _shown(f, paint)) for f in mesh.faces]
+    yield name(group), [(f, _shown(f, paint)) for f in mesh.faces
+                        if _drawn(f)]
     for kid in kids:
         faces = []
         for p, m, worn in iter_painted_placements(kid, world, paint):
+            if shown is not None and id(p) not in shown:
+                continue
             if not getattr(p, "billboard", False):
                 mesh = p.mesh if m is None else transformed_mesh(p.mesh, m)
-                faces += [(f, _shown(f, worn)) for f in mesh.faces]
+                faces += [(f, _shown(f, worn)) for f in mesh.faces
+                          if _drawn(f)]
         yield name(kid), faces
 
 

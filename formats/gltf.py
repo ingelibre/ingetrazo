@@ -89,9 +89,9 @@ def _file_hierarchy(scene, only=None):
     from core.group import transformed_mesh
     from core.i18n import tr
     from core.materials import material_sig
-    from .meshexport import (SmoothNormals, _add_face, _facing_quad, _feet,
-                             _resolve_finishes, _shown,
-                             _turned_toward)
+    from .meshexport import (SmoothNormals, _add_face, _drawn,
+                             _facing_quad, _feet, _resolve_finishes,
+                             _shown, _shown_placements, _turned_toward)
     smoother = SmoothNormals()
     materials: dict = {}
     meshes: dict = {}
@@ -112,7 +112,11 @@ def _file_hierarchy(scene, only=None):
         roots.append({"name": tr("Loose geometry"), "matrix": None,
                       "mesh": "loose", "children": []})
 
-    def part(g, base, above):
+    def part(g, base, above, shown):
+        # What the view leaves out stays out of the file: a hidden nested
+        # piece, one on a hidden layer, a hidden face.
+        if shown is not None and id(g) not in shown:
+            return None
         m = getattr(g, "xform", None)
         world = m if base is None else (base if m is None else base * m)
         # What the piece's unpainted faces show: its own paint, else the
@@ -128,7 +132,9 @@ def _file_hierarchy(scene, only=None):
                       else _facing_quad(mesh, toward))
             prims = {}
             for f in turned.faces:
-                _add_face(f, materials, prims, _shown(f, paint), smoother)
+                if _drawn(f):
+                    _add_face(f, materials, prims, _shown(f, paint),
+                              smoother)
             if prims:
                 key = ("figure", len(figures))
                 meshes[key] = prims
@@ -145,13 +151,15 @@ def _file_hierarchy(scene, only=None):
         if key not in meshes:
             prims = {}
             for f in g.mesh.faces:
-                _add_face(f, materials, prims, _shown(f, paint), smoother)
+                if _drawn(f):
+                    _add_face(f, materials, prims, _shown(f, paint),
+                              smoother)
             meshes[key] = prims
         node = {"name": getattr(g, "name", "") or tr("Group"),
                 "matrix": m, "mesh": key if meshes[key] else None,
                 "children": []}
         for child in getattr(g, "children", None) or ():
-            sub = part(child, world, paint)
+            sub = part(child, world, paint, shown)
             if sub is not None:
                 node["children"].append(sub)
         return node
@@ -161,7 +169,7 @@ def _file_hierarchy(scene, only=None):
             continue
         if only is not None and g not in only:
             continue
-        node = part(g, None, None)
+        node = part(g, None, None, _shown_placements(scene, g))
         if node is not None:
             roots.append(node)
     roots.extend(figures)

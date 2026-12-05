@@ -5220,5 +5220,7 @@
  "Full Screen": "Πλήρης οθόνη",
  "Make this the main view": "Ορισμός ως κύρια όψη",
  "Open the other views in a separate window": "Άνοιγμα των άλλων όψεων σε ξεχωριστό παράθυρο",
- "Return the other views to the main window": "Επιστροφή των άλλων όψεων στο κύριο παράθυρο"
+ "Return the other views to the main window": "Επιστροφή των άλλων όψεων στο κύριο παράθυρο",
+ "Include the drone survey and the reference images": "Συμπερίληψη του φωτογραμμετρικού πλέγματος και των εικόνων αναφοράς",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Το φωτογραμμετρικό πλέγμα του drone και οι εικόνες που έχουν τοποθετηθεί στο μοντέλο (μια ορθοφωτογραφία από κάτω, ένα σχέδιο), εκεί που τις δείχνει η προβολή και με τα χρώματα της φωτογραφίας τους. Οι κρυφές μένουν εκτός."
 }

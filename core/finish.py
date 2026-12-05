@@ -301,7 +301,12 @@ def guess(name: str | None, picture: str | None = None,
         for finish, rx in _RX:
             if rx.search(low):
                 return finish
-    if opacity is not None and opacity < 0.999:
+    # Translucent PAINT reads as glass. A translucent PICTURE is a faded
+    # picture, as the view draws it — paving laid at 45 % over a drone
+    # photo — and not a sheet of glass: guessed as glass it refracted the
+    # ground into a black slab in the render (Marco's plaza, 05-12). A
+    # picture of glass still says so in its name ("glass", "vidrio"…).
+    if opacity is not None and opacity < 0.999 and not picture:
         return "glass"
     return "matte"
 

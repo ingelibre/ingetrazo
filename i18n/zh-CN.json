@@ -5221,5 +5221,7 @@
  "Full Screen": "全屏",
  "Make this the main view": "设为主视图",
  "Open the other views in a separate window": "在单独的窗口中打开其他视图",
- "Return the other views to the main window": "将其他视图返回主窗口"
+ "Return the other views to the main window": "将其他视图返回主窗口",
+ "Include the drone survey and the reference images": "包含摄影测量网格和参考图像",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "无人机的摄影测量网格和放置在模型中的图像（下方的正射影像、平面图），按视图中显示的位置并保持照片原有的颜色。隐藏的不包含在内。"
 }
