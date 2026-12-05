@@ -2512,6 +2512,8 @@
  "Click where the light goes": "点击放置灯光的位置",
  "Click the light's new place": "点击灯光的新位置",
  "Day — the sun of the Shadows panel": "白天 — “阴影”面板的太阳",
+ "Section plane placed in «{group}» — it cuts only this group": "剖切面已放在“{group}”中 — 只剖切此组",
+ "Cuts only «{group}» and what it holds": "只剖切“{group}”及其内容",
  "Night — your lights": "夜晚 — 您的灯光",
  "Overcast — soft light": "阴天 — 柔和光线",
  "Warm (2 700 K)": "暖光 (2 700 K)",

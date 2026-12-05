@@ -154,6 +154,23 @@ def _active_cut(scene):
     return CutSet(planes) if planes else None
 
 
+def _open_group_cut(scene):
+    """The groups' own planes (#1776) that cut the group open for editing
+    — its own and those of the groups around it — as one
+    ``core.section.CutSet``, or None. Inside a group its faces and edges
+    are the loose geometry, picked and snapped from the mesh rather than
+    from its clipped chunk; this is what filters them."""
+    group = getattr(scene, "edit_group", None)
+    if group is None:
+        return None
+    planes = getattr(scene, "section_planes", None) or ()
+    if not any(getattr(sp, "owner", None) is not None for sp in planes):
+        return None
+    from core.section import CutSet, cuts_by_group
+    cuts = cuts_by_group(scene).get(id(group), ())
+    return CutSet(cuts) if cuts else None
+
+
 class _SnapEdge:
     """Lightweight edge stand-in fed to the snap engine for group geometry —
     ``compute_snap`` only reads ``.a``/``.b`` (world endpoints). ``center``

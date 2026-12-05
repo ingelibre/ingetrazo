@@ -731,6 +731,7 @@ class GLSetupMixin:
         self._sil_groups = None
         self._billboard_groups = None
         self._placements_memo = None
+        self._group_cuts_memo = None      # the groups' own cuts, by id()
         self._epoch_same = None
         self._pick_lazy_memo = None
         self._pick_near_memo = self._edge_near_memo = None

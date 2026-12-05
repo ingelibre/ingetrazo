@@ -2514,6 +2514,8 @@
  "Warm — a house, a street lamp": "ໂທນອຸ່ນ — ໄຟໃນບ້ານ, ໄຟເສົາຖະໜົນ",
  "Neutral white": "ສີຂາວທຳມະຊາດ",
  "Daylight": "ແສງກາງເວັນ",
+ "Section plane placed in «{group}» — it cuts only this group": "ວາງລະນາບຕັດໃນ “{group}” ແລ້ວ — ຕັດສະເພາະກຸ່ມນີ້",
+ "Cuts only «{group}» and what it holds": "ຕັດສະເພາະ “{group}” ແລະ ສິ່ງທີ່ຢູ່ໃນມັນ",
  "Sun strength:": "ຄວາມເຂັ້ມແສງຕາເວັນ:",
  "Change date and time…": "ປ່ຽນວັນທີ ແລະ ເວລາ…",
  "The Shadows panel: with the sun low, the sky turns to a sunset": "ແຜງຄວບຄຸມເງົາ: ເມື່ອຕາເວັນຄ້ອຍຕ່ຳລົງ, ທ້ອງຟ້າຈະປ່ຽນເປັນຍາມແລງ",

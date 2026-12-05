@@ -1923,7 +1923,58 @@ class ChunkCacheMixin:
             if len(entry[kk]):
                 entry[kk] = entry[kk] + dx
 
+    def _group_cuts_for(self, group) -> tuple:
+        """The groups' own planes that cut ``group`` (#1776): its own active
+        one and those of the groups around it — ``()`` for nearly every
+        group. ``group`` may be a placement proxy: its real group decides."""
+        sc = self.scene
+        planes = getattr(sc, "section_planes", None) or ()
+        if not any(getattr(sp, "owner", None) is not None for sp in planes):
+            return ()
+        key = (sc.version, getattr(self, "_frozen_cache_version", None))
+        memo = getattr(self, "_group_cuts_memo", None)
+        if memo is None or memo[0] != key:
+            from core.section import cuts_by_group
+            memo = self._group_cuts_memo = (key, cuts_by_group(sc))
+        real = (getattr(self, "_proxy_real", None) or {}).get(id(group),
+                                                              group)
+        return memo[1].get(id(real), ())
+
     def _group_chunk(self, group):
+        """The chunk of ``group`` as it is drawn and picked: its cached
+        chunk (:meth:`_group_chunk_raw`), cut by the group's own section
+        planes when some cut it (#1776) — a clipped copy, kept while the
+        chunk and the planes stay as they are."""
+        # Stub viewports in tests bind ``_group_chunk`` alone: the two
+        # helpers come from the class then.
+        raw_of = getattr(self, "_group_chunk_raw", None)
+        if raw_of is None:
+            raw_of = ChunkCacheMixin._group_chunk_raw.__get__(self)
+        raw = raw_of(group)
+        cuts_of = getattr(self, "_group_cuts_for", None)
+        if cuts_of is None:
+            cuts_of = ChunkCacheMixin._group_cuts_for.__get__(self)
+        cuts = cuts_of(group)
+        if not cuts:
+            return raw
+        sig = tuple((sp.uid, sp.point.x(), sp.point.y(), sp.point.z(),
+                     sp.normal.x(), sp.normal.y(), sp.normal.z())
+                    for sp in cuts)
+        key = (id(raw), raw.get("uid"), raw.get("rev"), sig)
+        cache = getattr(self, "_cut_chunks", None)
+        if cache is None:
+            cache = self._cut_chunks = {}
+        hit = cache.get(id(group))
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        from core.section_clip import clip_chunk
+        cut = clip_chunk(raw, cuts)
+        cut["uid"] = next(_chunk_uid)
+        cut["raw"] = raw
+        cache[id(group)] = (key, cut)
+        return cut
+
+    def _group_chunk_raw(self, group):
         """Cached render + pick payload of one group, keyed by its content
         fingerprint. A big imported reference model (17k faces) made EVERY
         stroke beside it pay a full VBO + pick-index rebuild (~1.5 s); with

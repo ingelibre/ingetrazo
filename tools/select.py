@@ -962,7 +962,8 @@ class SelectTool(Tool):
         if isinstance(entity, SectionPlane):
             # Double-clicking a section plane toggles the active cut.
             viewport.history.execute(SetActiveSectionCommand(
-                None if entity.active else entity))
+                None if entity.active else entity,
+                owner=getattr(entity, "owner", None)))
             viewport.scene.select([entity])
             viewport.update()
             return

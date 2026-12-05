@@ -2512,6 +2512,8 @@
  "Candle, fire": "촛불, 불",
  "Warm — a house, a street lamp": "따뜻함 — 집, 가로등",
  "Neutral white": "중성 흰색",
+ "Section plane placed in «{group}» — it cuts only this group": "단면을 “{group}” 안에 배치했습니다 — 이 그룹만 자릅니다",
+ "Cuts only «{group}» and what it holds": "“{group}”과(와) 그 안의 것만 자릅니다",
  "Daylight": "주광",
  "Sun strength:": "태양 세기:",
  "Change date and time…": "날짜와 시각 변경…",

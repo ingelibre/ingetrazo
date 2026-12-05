@@ -2512,6 +2512,8 @@
  "The Shadows panel: with the sun low, the sky turns to a sunset": "Il pannello Ombre: con il sole basso, il cielo diventa un tramonto",
  "0° north (green axis), 90° east (red axis)": "0° nord (asse verde), 90° est (asse rosso)",
  "Heading:": "Direzione:",
+ "Section plane placed in «{group}» — it cuts only this group": "Piano di sezione posizionato in «{group}» — taglia solo questo gruppo",
+ "Cuts only «{group}» and what it holds": "Taglia solo «{group}» e ciò che contiene",
  "90° straight down, 0° level, negative upward": "90° verso il basso, 0° orizzontale, negativo verso l'alto",
  "Tilt down:": "Inclinazione:",
  "Show image": "Mostra immagine",

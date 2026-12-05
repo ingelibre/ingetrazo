@@ -2512,6 +2512,8 @@
  "Click on the model to place a light — on a lamp post, a ceiling, a bench. At night they are the only light besides a faint moon.": "Кликните по модели, чтобы разместить светильник — на столбе, потолке, скамейке. Ночью они будут единственным светом, кроме слабой луны.",
  "Click where the light goes": "Кликните, куда поставить источник света",
  "Click the light's new place": "Кликните на новое место для света",
+ "Section plane placed in «{group}» — it cuts only this group": "Плоскость сечения размещена в «{group}» — режет только эту группу",
+ "Cuts only «{group}» and what it holds": "Режет только «{group}» и её содержимое",
  "Day — the sun of the Shadows panel": "День — солнце из панели Теней",
  "Night — your lights": "Ночь — ваши источники света",
  "Overcast — soft light": "Пасмурно — мягкий свет",

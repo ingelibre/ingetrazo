@@ -2516,6 +2516,8 @@
  "Day — the sun of the Shadows panel": "День — сонце з панелі «Тіні»",
  "Night — your lights": "Ніч — ваші світильники",
  "Overcast — soft light": "Хмарно — м'яке світло",
+ "Section plane placed in «{group}» — it cuts only this group": "Площину перерізу розміщено в «{group}» — ріже лише цю групу",
+ "Cuts only «{group}» and what it holds": "Ріже лише «{group}» і її вміст",
  "Warm (2 700 K)": "Теплий (2 700 K)",
  "Neutral (4 000 K)": "Нейтральний (4 000 K)",
  "Cool (6 500 K)": "Холодний (6 500 K)",

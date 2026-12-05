@@ -2512,6 +2512,8 @@
  "Open the guide to writing plugins for IngeTrazo.": "IngeTrazo pluginak idazteko gida irekitzen du.",
  "Place a copy of the selected items a little below and to the right.": "Jarri hautatutako elementuen kopia pixka bat beherago eta eskuinera.",
  "Place a dimension that shows the distance between two points.": "Bi punturen arteko distantzia erakusten duen dimentsio bat jartzen du.",
+ "Section plane placed in «{group}» — it cuts only this group": "Sekzio-planoa «{group}» taldean jarria — talde hau bakarrik mozten du",
+ "Cuts only «{group}» and what it holds": "«{group}» eta bere edukia bakarrik mozten ditu",
  "Place a picture in the model to trace over.": "Jarri irudi bat ereduan gainean marrazteko.",
  "Place a plane that cuts the model open to show its inside.": "Eredua zeharkatzen duen plano bat jartzen du bere barrualdea erakusteko.",
  "Place a text with a leader pointing at the model; it suggests the length, area or coordinates of what you click.": "Testu bat jartzen du eredua adierazten duen gida-lerro batekin; sakatzen duzunaren luzera, azalera edo koordenatuak proposatzen ditu.",

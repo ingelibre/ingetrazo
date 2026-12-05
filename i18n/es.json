@@ -2512,6 +2512,8 @@
  "Click the point the spot looks at": "Haz clic en el punto hacia donde mira el foco",
  "Click on the model to place a light — on a lamp post, a ceiling, a bench. At night they are the only light besides a faint moon.": "Haz clic en el modelo para colocar una luz: en un poste, un techo, una banca. De noche son la única luz, además de una luna tenue.",
  "Click where the light goes": "Haz clic donde va la luz",
+ "Section plane placed in «{group}» — it cuts only this group": "Plano de sección colocado en «{group}» — solo corta este grupo",
+ "Cuts only «{group}» and what it holds": "Solo corta «{group}» y lo que contiene",
  "Click the light's new place": "Haz clic en el nuevo lugar de la luz",
  "Day — the sun of the Shadows panel": "Día — el sol del panel Sombras",
  "Night — your lights": "Noche — tus luces",

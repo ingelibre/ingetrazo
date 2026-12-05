@@ -2512,6 +2512,8 @@
  "Done. The image is open in its own window; «Show image» brings it back.": "完了。画像は専用ウィンドウで開いています。「画像を表示」で再表示できます。",
  "Also keep the .blend file": ".blend ファイルも保持",
  "To retouch the scene in Blender afterwards": "後で Blender でシーンを調整できます",
+ "Section plane placed in «{group}» — it cuts only this group": "断面を「{group}」内に配置しました — このグループだけを切断します",
+ "Cuts only «{group}» and what it holds": "「{group}」とその中身だけを切断します",
  "The height follows the view's proportions": "高さはビューの縦横比に合わせます",
  "Show all panels": "すべてのパネルを表示",
  "AI": "AI",

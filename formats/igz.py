@@ -1187,6 +1187,15 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if back:
         payload["back_face_color"] = list(back)
     splanes = getattr(scene, "section_planes", None)
+    if splanes and any(getattr(sp, "owner", None) is not None
+                       for sp in splanes):
+        # A group's planes are written where the group stands now, and go
+        # with it: a group deleted takes its planes out of the file (#1776).
+        from core.section import sync_owned_planes
+        frames = sync_owned_planes(scene)
+        splanes = [sp for sp in splanes
+                   if getattr(sp, "owner", None) is None
+                   or sp.owner in frames]
     sboxes = getattr(scene, "section_boxes", None)
     if sboxes:
         payload["section_boxes"] = [b.to_dict() for b in sboxes]
@@ -2359,12 +2368,15 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         from core.section import SectionPlane
         scene.section_planes = [SectionPlane.from_dict(r)
                                 for r in raw_planes]
-        # One active cut max: keep the FIRST marked active.
-        seen_active = False
+        # One active cut max per context — the model's, each group's
+        # (#1776): keep the FIRST marked active.
+        seen_active: set = set()
         for sp in scene.section_planes:
-            if sp.active and seen_active:
+            owner = getattr(sp, "owner", None)
+            if sp.active and owner in seen_active:
                 sp.active = False
-            seen_active = seen_active or sp.active
+            if sp.active:
+                seen_active.add(owner)
     raw_boxes = payload.get("section_boxes")
     if isinstance(raw_boxes, list):
         from core.section import SectionBox

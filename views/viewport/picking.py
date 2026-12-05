@@ -7,7 +7,8 @@ import math
 import time as _time_mod
 from PySide6.QtGui import QFont, QFontMetrics, QVector3D, QVector4D
 from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
-                                     _plog, _active_cut, _snap_context_of,
+                                     _plog, _active_cut, _open_group_cut,
+                                     _snap_context_of,
                                      _inst_proto_of, _PickWarm,
                                      _pick_warm_take, _entity_owner,
                                      _split_chunk_spans, _ray_aabb,
@@ -2189,6 +2190,33 @@ class PickingMixin:
                 pts = o + d * hits.t[:, None]
                 hidden = sp.hidden(pts)
             hits.t = np.where(hidden, np.inf, hits.t)
+        Viewport._drop_past_group_cut(self, hits, origin, direction)
+
+    def _drop_past_group_cut(self, hits, origin, direction) -> None:
+        """Inside a group its own faces are picked as loose geometry, not
+        from its (clipped) chunk: the hits on them past the group's own
+        cut (#1776) are dropped here, in place. Closed groups need nothing
+        — their chunks are cut already."""
+        oc = _open_group_cut(self.scene)
+        if oc is None or hits is None or not len(hits.t):
+            return
+        import numpy as np
+        loose = getattr(hits, "loose", None)
+        live = np.isfinite(hits.t)
+        if loose is not None and len(loose) == len(hits.t):
+            live &= np.asarray(loose, dtype=bool)
+        rows = np.nonzero(live)[0]
+        if not len(rows):
+            return
+        o = np.array([origin.x(), origin.y(), origin.z()])
+        d = np.array([direction.x(), direction.y(), direction.z()])
+        pts = o + d * hits.t[rows][:, None]
+        t = np.array(hits.t, dtype=np.float64, copy=True)
+        for k in rows[oc.hidden(pts)].tolist():
+            _face, owner = hits.ent(int(k))
+            if owner is None:                  # the open group's own face
+                t[k] = np.inf
+        hits.t = t
 
     def edge_point_under_cursor(self, edge, screen_x: float, screen_y: float):
         """The world point of ``edge`` nearest the cursor (closest point of
@@ -2258,6 +2286,14 @@ class PickingMixin:
         sp = _active_cut(self.scene)
         if sp is not None:
             ok &= ~(sp.hidden(idx.edge_a) & sp.hidden(idx.edge_b))
+        oc = _open_group_cut(self.scene)
+        if oc is not None:
+            # The open group's own edges come first (#1776); the rest of
+            # the model's loose edges after them are not its geometry.
+            n = min(len(getattr(self.scene, "edges", ()) or ()), len(ok))
+            if n:
+                ok[:n] &= ~(oc.hidden(idx.edge_a[:n])
+                            & oc.hidden(idx.edge_b[:n]))
         if not ok.any():
             return None
         # core.edge_grid's pass is this one's arithmetic (native past

@@ -2514,6 +2514,8 @@
  "Night — your lights": "夜晚 — 使用您的燈光",
  "Overcast — soft light": "陰天 — 柔和光線",
  "Warm (2 700 K)": "暖色 (2 700 K)",
+ "Section plane placed in «{group}» — it cuts only this group": "剖切面已放在「{group}」中 — 只剖切此群組",
+ "Cuts only «{group}» and what it holds": "只剖切「{group}」及其內容",
  "Neutral (4 000 K)": "中性 (4 000 K)",
  "Cool (6 500 K)": "冷色 (6 500 K)",
  "No sun: a dark sky, a faint moon and your {n} light(s) switched on.": "沒有太陽：深色天空、微弱月光，以及已開啟的 {n} 盞燈光。",
