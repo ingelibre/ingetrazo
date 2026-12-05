@@ -282,6 +282,8 @@ Help ▸ About; those who have given the most are marked with a ★ there.
   UV mapping, image entities, style colors, back-side materials, edge display
   flags, and a full reader for the classic pre-2021 MFC container format. If
   you need to read `.skp` files from Python, use OpenSKP — and give it a star.
+  Its Rust port is compiled into IngeTrazo's engine (`ingetrazo_core`) as a
+  faster reader; its MIT notice is in `rust/ingetrazo_core/LICENSE-openskp`.
 - **[dafrobozao](https://github.com/dafrobozao)** — the Brazilian Portuguese
   translation of the interface (#54), IngeTrazo's third language.
 - **[liuandy](https://github.com/liujvnes)** — the Simplified Chinese

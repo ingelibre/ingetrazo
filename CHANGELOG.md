@@ -85,12 +85,14 @@ follow [SemVer](https://semver.org).
 - **39 clases IFC más** (partes del edificio, instalaciones, electricidad); una clase que sale como proxy conserva su nombre (#1293) — gracias a @BastelBaus (#1707).
 - **El CSV de metrados BIM** añade el área neta junto a la bruta (#1736) — gracias a @canalsecuario-blip (#1765).
 - **Exportar ▸ SKP 2017 (.skp)** vuelve: guarda el modelo como `.skp` en el formato 2017, que abren la versión 2017 y todas las posteriores, con grupos, componentes, materiales, texturas, etiquetas, cotas y textos. El lector y escritor de `.skp` pasa a la versión oficial openskp 1.8.0, que construye el documento en código, sin ninguna plantilla.
+- **Lector de `.skp` en Rust:** el motor Rust trae el port oficial a Rust de openskp 1.8.0 (MIT), que lee el `.skp` entre 2 y 4 veces más rápido: abrir un `.skp` grande tarda un 25–45 % menos (un proyecto de 65 MB, de 23 s a 12 s). Da el mismo modelo que el lector Python, comprobado en 1 164 archivos de todas las versiones; si falla o deja algo sin leer, lee el de siempre. Se apaga con `INGETRAZO_SKP_RUST=0`; sin el motor Rust no se usa.
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
 
 - **Render con Blender, colores desvaídos:** los colores llegaban a Blender tal como se ven en pantalla, pero Blender los lee como luz lineal y salían más claros y lavados (un rojo 200, 50, 50 salía rosado). Ahora van convertidos, solo para el render; el glTF para otros programas no cambia (a user report).
 - **Render con Blender, «Guardar también el archivo .blend»:** sin carpeta de «Guardar en», el .blend se quedaba en la caché; ahora «Guardar imagen…» lo guarda junto a la imagen con su mismo nombre, y pregunta antes de reemplazar uno que ya exista (a user report).
+- **Importar `.skp`:** la geometría más fina que la tolerancia de soldadura (0,1 mm: el redondeo de un peldaño, un tornillo) sale siempre igual. Antes, qué puntos se unían dependía del orden en que el lector listaba las caras, y el mismo archivo podía dar unas decenas de aristas de más o de menos.
 - **Láminas:** editando una vista de la lámina, hacer zoom con la rueda ya no sale de la edición (#1536) — gracias a @davidsmavrov-debug.
 - **Barras de fábrica:** una barra que no cabe pasa a la fila siguiente en vez de quedarse en su primer botón (#1784, #1177) — gracias a @canalsecuario-blip.
 - **La barra de Cámara desde foto** viene oculta de serie; sigue en Cámara ▸ Cámara desde foto y en el clic derecho de las barras (#1744) — gracias a @canalsecuario-blip.
