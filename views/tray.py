@@ -6817,6 +6817,13 @@ class EntityInfoPanel(QWidget):
         self._array = None               # the array the fields are showing
         self._array_row = self._build_array_row()
         lay.addWidget(self._array_row)
+        # A 3D text (core/text3d.py): its letters, font and sizes, changed
+        # here — the dialog's fields without the dialog (#731).
+        self._text3d = None              # the text the fields are showing
+        self._text3d_row = self._build_text3d_row()
+        # Right under the name, where the boceto of #731 put it: the
+        # letters are what a text is about, before its paint or layer.
+        lay.insertWidget(lay.indexOf(self._def_page) + 1, self._text3d_row)
         # Object flags (a group or component): hide and lock as checkboxes,
         # the way Entity Info shows them. Checking one runs the undo command;
         # as hide/lock deselect their object, the panel empties afterwards.
@@ -6845,12 +6852,14 @@ class EntityInfoPanel(QWidget):
             tr("Name:"), tr("Instance:"), tr("Definition:"), tr("Sides:"),
             tr("Segments:"), tr("Radius:"), tr("Front:"), tr("Back:"),
             tr("Material:"), tr("Layer:"), tr("Copies:"), tr("Distance:"),
-            tr("Total:"), tr("Angle:"))) + 4
+            tr("Total:"), tr("Angle:"), tr("Text:"), tr("Font:"),
+            tr("Height:"), tr("Thickness:"))) + 4
         for cap in (self._name_caption, self._def_caption,
                     self._seg_caption, self._radius_caption,
                     self._front_caption, self._back_caption,
                     self._mat_caption, self._layer_caption,
-                    self._copies_caption, self._step_caption):
+                    self._copies_caption, self._step_caption,
+                    *self._t3d_captions):
             cap.setFixedWidth(cap_w)
         # A steady height. Selecting something used to resize this panel —
         # one line for nothing, two for an edge, four and a layer row for a
@@ -6872,6 +6881,7 @@ class EntityInfoPanel(QWidget):
         self._first_row.hide()
         self._opening_box.hide()
         self._array_row.hide()
+        self._text3d_row.hide()
         self._radius_caption.hide()
         self._radius_box.hide()
         self._front_caption.hide()
@@ -6935,9 +6945,132 @@ class EntityInfoPanel(QWidget):
         self._refresh_layer(sel)
         self._refresh_opening(sel)
         self._refresh_array(sel)
+        self._refresh_text3d(sel)
         self._refresh_flags(sel)
         self._refresh_soft(sel)
         self._update_minimum_height()
+
+    # ---- 3D text --------------------------------------------------------------
+    def _build_text3d_row(self) -> QWidget:
+        from PySide6.QtWidgets import (QComboBox, QFontComboBox, QGridLayout,
+                                       QHBoxLayout, QLineEdit)
+        from views.length_field import LengthSpinBox
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        captions = [QLabel(tr(t)) for t in ("Text:", "Font:", "Height:",
+                                            "Thickness:")]
+        self._t3d_captions = captions
+        self._t3d_text = QLineEdit()
+        self._t3d_text.setToolTip(tr(
+            "The letters of this 3D text — Enter lays them out again"))
+        self._t3d_text.editingFinished.connect(self._on_text3d_text)
+        self._t3d_font = QFontComboBox()
+        # The font list's widest name must not widen the panel (245 px).
+        self._t3d_font.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self._t3d_font.setMinimumContentsLength(6)
+        self._t3d_font.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        # ``activated``, not ``currentFontChanged``: arrowing through the
+        # closed list must not lay the letters out at every step.
+        self._t3d_font.activated.connect(self._on_text3d_font)
+        style_row = QHBoxLayout()
+        style_row.setContentsMargins(0, 0, 0, 0)
+        self._t3d_bold = QCheckBox(tr("Bold"))
+        self._t3d_bold.toggled.connect(
+            lambda on: self._edit_text3d({"bold": bool(on)}))
+        self._t3d_italic = QCheckBox(tr("Italic"))
+        self._t3d_italic.toggled.connect(
+            lambda on: self._edit_text3d({"italic": bool(on)}))
+        style_row.addWidget(self._t3d_bold)
+        style_row.addWidget(self._t3d_italic)
+        style_row.addStretch(1)
+        self._t3d_height = LengthSpinBox(minimum=0.001, maximum=1000.0)
+        self._t3d_height.setKeyboardTracking(False)   # one layout per entry
+        self._t3d_height.valueChanged.connect(
+            lambda v: self._edit_text3d({"height": float(v)}))
+        self._t3d_depth = LengthSpinBox(minimum=0.0, maximum=1000.0)
+        self._t3d_depth.setKeyboardTracking(False)
+        self._t3d_depth.setToolTip(tr("0 leaves flat faces (no extrusion)"))
+        self._t3d_depth.valueChanged.connect(
+            lambda v: self._edit_text3d({"thickness": float(v)}))
+        grid.addWidget(captions[0], 0, 0)
+        grid.addWidget(self._t3d_text, 0, 1)
+        grid.addWidget(captions[1], 1, 0)
+        grid.addWidget(self._t3d_font, 1, 1)
+        # Under the captions too: beside them, two long words (Russian) made
+        # the panel wider than its 245 px.
+        grid.addLayout(style_row, 2, 0, 1, 2)
+        grid.addWidget(captions[2], 3, 0)
+        grid.addWidget(self._t3d_height, 3, 1)
+        grid.addWidget(captions[3], 4, 0)
+        grid.addWidget(self._t3d_depth, 4, 1)
+        grid.setColumnStretch(1, 1)
+        return box
+
+    def _text3d_of(self, sel: list):
+        """The one 3D text the selection is — the text itself, or a letter
+        picked inside it while it is open — else ``None``."""
+        if not (len(sel) == 1 and isinstance(sel[0], Group)):
+            return None
+        if getattr(sel[0], "text3d", None):
+            return sel[0]
+        finder = getattr(self._window, "_selected_text3d", None)
+        return finder() if callable(finder) else None
+
+    def _refresh_text3d(self, sel: list) -> None:
+        from PySide6.QtGui import QFont
+        from core.text3d import text_is_pristine
+        text = self._text3d_of(sel)
+        changed = text is not self._text3d
+        self._text3d = text
+        self._text3d_row.setVisible(text is not None)
+        if text is None:
+            return
+        rec = text.text3d
+        editable = text_is_pristine(text)
+        self._text3d_row.setEnabled(editable)
+        self._text3d_row.setToolTip("" if editable else tr(
+            "This text's letters were edited by hand, so it can no "
+            "longer be regenerated as text."))
+        self._updating = True
+        try:
+            if changed or not self._t3d_text.hasFocus():
+                self._t3d_text.setText(rec.get("text", ""))
+            if rec.get("font"):
+                self._t3d_font.setCurrentFont(QFont(rec["font"]))
+            self._t3d_bold.setChecked(bool(rec.get("bold", True)))
+            self._t3d_italic.setChecked(bool(rec.get("italic", False)))
+            self._t3d_height.setValue(float(rec.get("height", 0.25)))
+            self._t3d_depth.setValue(float(rec.get("thickness", 0.05)))
+        finally:
+            self._updating = False
+
+    def _edit_text3d(self, changes: dict) -> None:
+        """Lay the text out again with ``changes`` over its parameters —
+        one undo step, the same command as the dialog's."""
+        if self._updating or self._text3d is None:
+            return
+        from core.text3d import TEXT_KEYS, text_params
+        rec = self._text3d.text3d or {}
+        old = {k: rec.get(k) for k in TEXT_KEYS}
+        params = text_params(**{**{k: v for k, v in old.items()
+                                   if v is not None}, **changes})
+        if params != old:
+            apply = getattr(self._window, "apply_text3d", None)
+            if callable(apply):
+                apply(self._text3d, params)
+        self.refresh()
+
+    def _on_text3d_text(self) -> None:
+        text = self._t3d_text.text().strip()
+        if not text:                     # blank: keep the letters there are
+            self.refresh()
+            return
+        self._edit_text3d({"text": text})
+
+    def _on_text3d_font(self, _index: int) -> None:
+        self._edit_text3d({"font": self._t3d_font.currentFont().family()})
 
     # ---- Live array ---------------------------------------------------------
     def _build_array_row(self) -> QWidget:
@@ -7999,11 +8132,15 @@ class EntityInfoPanel(QWidget):
         ])
 
     def _describe_text3d(self, e) -> str:
-        return "<br>".join([
-            f"<b>{tr('3D Text')}</b>",
-            f"{tr('Height')}: {fmt_len(e.text3d.get('height', 0.0))}",
-            f"{tr('Thickness')}: {fmt_len(e.text3d.get('thickness', 0.0))}",
-        ])
+        """The heading of a 3D text; its letters, font and sizes are the
+        editable fields below (#731). A text whose letters were reshaped
+        by hand says why those fields are greyed."""
+        from core.text3d import text_is_pristine
+        rows = [f"<b>{tr('3D Text')}</b>"]
+        if not text_is_pristine(e):
+            rows.append(tr("This text's letters were edited by hand, so it "
+                           "can no longer be regenerated as text."))
+        return "<br>".join(rows)
 
     @staticmethod
     def _describe_section(e) -> str:

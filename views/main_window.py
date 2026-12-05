@@ -11970,10 +11970,9 @@ class MainWindow(QMainWindow):
         """Reopen the 3D Text dialog on an existing text and lay the letters
         out again in place — the right-click's «Edit 3D Text…» (Rafael,
         2026-09-16: «... tampoco»; double-click keeps its usual
-        meaning and enters the group). Letters pushed or painted by hand
-        are regenerated."""
-        from core.history import EditText3DCommand
-        from core.text3d import make_text_group, text_is_pristine
+        meaning and enters the group). Letters reshaped by hand refuse;
+        painted ones keep their paint (#731)."""
+        from core.text3d import text_is_pristine
         group = group if group is not None else self._selected_text3d()
         if group is None or not getattr(group, "text3d", None):
             return
@@ -11986,15 +11985,27 @@ class MainWindow(QMainWindow):
         params = self._text3d_dialog(group.text3d)
         if params is None or params == {k: group.text3d.get(k) for k in TEXT_KEYS}:
             return
+        self.apply_text3d(group, params)
+
+    def apply_text3d(self, group, params: dict) -> bool:
+        """Lay ``group``'s letters out again from ``params`` in one undo
+        step — what the dialog and the Properties fields both end in
+        (#731). ``False`` (with a warning) when the text would have no
+        geometry, or when its letters were reshaped by hand."""
+        from core.history import EditText3DCommand
+        from core.text3d import make_text_group, text_is_pristine
+        if not getattr(group, "text3d", None) or not text_is_pristine(group):
+            return False
         if make_text_group(params) is None:
             QMessageBox.warning(self, tr("3D Text"),
                                 tr("Could not build geometry for that text."))
-            return
+            return False
         if self.viewport.scene.edit_group is group:
             self.viewport.end_group_edit()
         self.viewport.history.execute(EditText3DCommand(group, params))
         self.viewport.scene.select([group])
         self.viewport.update()
+        return True
 
     def _start_place(self, group, align_to_face: bool = False,
                      anchor=None) -> None:
