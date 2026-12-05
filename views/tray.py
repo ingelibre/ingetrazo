@@ -886,6 +886,9 @@ class BaseMapPanel(QWidget):
     """
 
     _ADD = "__add__"
+    #: What it shows changed (a document opened, an import, the locator, a
+    #: source added or removed): the «Site and terrain» tab mirrors it.
+    changed = Signal()
 
     def __init__(self, window) -> None:
         super().__init__()
@@ -1184,6 +1187,7 @@ class BaseMapPanel(QWidget):
     def _refresh_remove_btn(self) -> None:
         self._remove_btn.setVisible(
             self._source.currentData() in self._custom_entries)
+        self.changed.emit()
 
     def add_custom_source(self, name: str, url: str) -> bool:
         """Save a named XYZ source (upsert by name) and select it. Headless —
@@ -1318,6 +1322,7 @@ class BaseMapPanel(QWidget):
         self._utm_e.setValue(east)
         self._utm_n.setValue(north)
         del blockers
+        self.changed.emit()
 
     def _sync_ll_from_utm(self, *_a) -> None:
         from georef.datum import utm_inverse
@@ -1331,6 +1336,7 @@ class BaseMapPanel(QWidget):
         self._lat.setValue(lat)
         self._lon.setValue(lon)
         del blockers
+        self.changed.emit()
 
     def _open_locator(self) -> None:
         """Open the map locator; on accept, drop the chosen lat/lon and go."""
@@ -1403,6 +1409,7 @@ class BaseMapPanel(QWidget):
         self._attribution.setText(src.attribution)
         self._window.viewport.reset_tiles()
         self._frame_camera(max(self._capture_w, self._capture_l) / 2.0)
+        self.changed.emit()
 
     def setup_for_import(self, datum, geo_paths) -> None:
         """After a georef import: anchor the base map at the imported data with a
@@ -1452,6 +1459,7 @@ class BaseMapPanel(QWidget):
         del blockers
         self._sync_utm_from_ll()
         self._window.viewport.reset_tiles()
+        self.changed.emit()
 
     def _frame_camera(self, radius: float) -> None:
         from PySide6.QtGui import QVector3D
@@ -1552,6 +1560,7 @@ class BaseMapPanel(QWidget):
 
     def _on_toggle_terrain(self, on: bool) -> None:
         self._window.set_terrain_enabled(on)
+        self.changed.emit()
 
     def _on_toggle_photo_mesh(self, on: bool) -> None:
         mesh = getattr(self._window.viewport.scene, "photo_mesh", None)
@@ -1624,9 +1633,16 @@ class BaseMapPanel(QWidget):
         else:
             self._clouds.setChecked(False)
         del blockers
+        self.changed.emit()
 
     def sync_photo_mesh(self) -> None:
         """Enable the survey controls after an import (or on load)."""
+        try:
+            self._sync_photo_mesh()
+        finally:
+            self.changed.emit()
+
+    def _sync_photo_mesh(self) -> None:
         from PySide6.QtCore import QSignalBlocker
         from core.layers import DEFAULT_LAYER
         scene = self._window.viewport.scene
@@ -1706,7 +1722,7 @@ class BaseMapPanel(QWidget):
             self._attribution.setText(self._current_source().attribution
                                       if self._current_source() else "")
         del blockers  # release the signal blockers
-        self._refresh_remove_btn()
+        self._refresh_remove_btn()               # says «changed» too
 
     def on_scene_changed(self) -> None:
         self._sync_from_scene()
@@ -10643,6 +10659,9 @@ class SurveyPointsPanel(QWidget):
     markers. When the scene has no datum yet, the first point anchors it
     (the user supplies the UTM zone + hemisphere the CSV was surveyed in)."""
 
+    #: The count changed: the «Site and terrain» tab mirrors it.
+    changed = Signal()
+
     def __init__(self, window) -> None:
         super().__init__()
         from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
@@ -10737,16 +10756,21 @@ class SurveyPointsPanel(QWidget):
     def refresh(self) -> None:
         n = len(getattr(self._scene(), "geo_points", []) or [])
         self._count.setText(tr("{n} points loaded", n=n))
+        self.changed.emit()
 
 
 class GeorefTray(QDockWidget):
-    """Right-side **Terrain** dock: the location workspace — base map source,
-    search/locate, capture area, 3D terrain (kept apart from properties).
-    Renamed from "Georef" 2026-07-14: the trade's word, per the unified-flow
-    architecture (terreno → trazo → BIM → presupuesto)."""
+    """Right-side **Site and terrain** dock: the location, the base map, the
+    terrain tools and the survey, as cards (views.site_terrain_panel).
+    Renamed from "Georef" 2026-07-14 and from "Terrain" in 0.6.5, when the
+    terrain tools joined it.
+
+    ``base_map`` and ``survey`` are the panels this tab showed until 0.6.5:
+    they live on, hidden inside the new one, as the code behind it — and
+    for extensions and scripts that reach them (one or two releases)."""
 
     def __init__(self, window) -> None:
-        super().__init__(tr("Terrain"), window)
+        super().__init__(tr("Site and terrain"), window)
         self.setObjectName("tray_georef")
         self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
         # Closable: without it Qt greys out the Window-menu entry, and a
@@ -10757,9 +10781,15 @@ class GeorefTray(QDockWidget):
                          | QDockWidget.DockWidgetClosable)
         self.base_map = BaseMapPanel(window)
         self.survey = SurveyPointsPanel(window)
-        self.setWidget(_scrolled([(tr("Base map"), self.base_map),
-                                  (tr("Survey points"), self.survey)]))
+        from views.site_terrain_panel import SiteTerrainPanel
+        self.site = SiteTerrainPanel(window, base_map=self.base_map,
+                                     survey=self.survey)
+        for old in (self.base_map, self.survey):
+            old.setParent(self.site)       # their dialogs open on the window
+            old.hide()
+        self.setWidget(self.site)
 
     def on_scene_changed(self) -> None:
         self.base_map.on_scene_changed()
         self.survey.refresh()
+        self.site.on_scene_changed()
