@@ -14,6 +14,7 @@ follow [SemVer](https://semver.org).
 ### Corregido
 
 - El aviso «Guardado con texturas faltantes» dice qué imágenes faltan, por qué y en qué ruta se esperaban, con el material que las usa; también las de los mapas de un material (relieve, rugosidad, metálico, opacidad) (#1742).
+- Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
 
 ## [0.6.4.2] — 2026-11-29
 
