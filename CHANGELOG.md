@@ -37,6 +37,9 @@ follow [SemVer](https://semver.org).
 - **Sombras de los materiales translúcidos** (#1387): en Sombras, «Los materiales translúcidos dejan pasar la luz» hace que el vidrio, una imagen PNG semitransparente o una capa transparente proyecten una sombra tan clara como transparentes son, y que una imagen recortada proyecte su silueta. Apagado (de serie) queda la regla de siempre: por debajo del 70 % de opacidad no hay sombra y desde ahí es completa.
 - **Color propio del tipo de línea en 3D** y un color nuevo «Por capa» para las aristas (#1755) — gracias a @canalsecuario-blip.
 - **Guías de composición** en Ajustes de cámara, en el color que elijas (#1805) — gracias a @canalsecuario-blip.
+- **Aristas a mano alzada** en Estilos ▸ Aristas: boceto, técnica o suelta, con su intensidad; cada arista conserva su trazo al mover la cámara, siguiendo el trazo de la extensión Croquis de @vicc3d (#1753) — gracias a @canalsecuario-blip.
+- **Órbita libre (opcional):** en Preferencias, la cámara puede pasar por encima y por debajo del modelo sin pararse a 89° (#1762) — gracias a @canalsecuario-blip.
+- **Menús de las vistas:** «Guías de composición» se ilumina como «Estilo» y los desplegables se abren dentro de la zona de vistas (#1752) — gracias a @canalsecuario-blip.
 - **Bloquear la órbita, el desplazamiento o el zoom de cada vista** por separado (#1772, #1774) — gracias a @canalsecuario-blip.
 - **Pantalla táctil en la vista 3D** (etapa 1): con dos dedos se desplaza la vista y, separándolos o juntándolos, se acerca o aleja hacia el punto entre los dedos; con tres dedos se orbita. Un dedo sigue siendo el botón izquierdo del ratón (dibujar, seleccionar, doble toque = doble clic), y los dedos de un gesto nunca llegan a la herramienta como clics. Respeta el bloqueo de órbita, desplazamiento o zoom de cada vista (#1772). Solo se activa si el equipo tiene pantalla táctil; el ratón, la rueda y el trackpad no cambian.
 - **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299). Idea de @Felipe-Breia y diseño de @vicc3d (#299).
@@ -49,6 +52,11 @@ follow [SemVer](https://semver.org).
 
 #### Modelado y terreno
 
+- **Partir con plano:** un plano de corte que se coloca con Mover, Girar y Escalar como cualquier geometría y parte en dos los sólidos que atraviesa (#1760, #888) — gracias a @canalsecuario-blip.
+- **Planos de sección de un grupo:** un plano puesto dentro de un grupo o componente abierto corta solo ese grupo, viaja con él y sale también en las láminas con su relleno (#1783, #1788, #1776) — gracias a @canalsecuario-blip.
+- **Terreno:** la rejilla se ve al editarlo, sus aristas se pueden seleccionar y «Deformar terreno» parte de la selección (#1747); las plataformas estampadas siguen editables, con taludes en porcentaje por lado y asas para moverlas (#1751) — gracias a @canalsecuario-blip.
+- **Pintar con modificadores:** Ctrl, Ctrl+Mayús y Mayús reemplazan un material en las caras conectadas, en el objeto o en todo el modelo (#1787, #1199) — gracias a @canalsecuario-blip.
+- **Texto 3D editable desde Propiedades** (texto, fuente, altura, grosor), y pintarlo ya no lo convierte en geometría (#1757) — gracias a @canalsecuario-blip.
 - **Booleanas vivas:** unión, resta e intersección que siguen editables. La pieza queda oculta y sigue actuando: al moverla, girarla o escalarla, el resultado la sigue; con un doble clic se edita, y se puede sacar, aplicar o quitar. La herramienta Hueco dibuja una abertura en una cara. Están en Herramientas ▸ Herramientas de sólidos y en una barra «Booleanas vivas» que sale oculta de serie (se enciende con el clic derecho sobre las barras). Si se borra o se explota el objeto, sus piezas vuelven a verse, y deshacer lo deja todo como estaba (#1773) — gracias a @canalsecuario-blip.
 - **Terreno desde una forma y borde editable:** la rejilla de terreno puede rellenar la cara seleccionada, y al seleccionar un terreno sus esquinas se arrastran, se añaden en el medio de un lado o se quitan con Supr, conservando el relieve. Solo en los grupos marcados como terreno (los que hacen las herramientas de Terreno, o los que tienen «Mostrar rejilla»): una superficie importada no cambia (#1754) — gracias a @canalsecuario-blip.
 
@@ -56,6 +64,7 @@ follow [SemVer](https://semver.org).
 
 - **Siempre de cara a la cámara** para los componentes, en el clic derecho: un árbol o una persona dibujados planos giran hacia la cámara, todas las copias del componente a la vez, con luz, texturas y aristas; abierto para editar, se queda quieto (#1648, #1778) — gracias a @canalsecuario-blip.
 - **Recargar un componente desde su archivo** (#1756) — gracias a @canalsecuario-blip.
+- **Guardar la selección en un .igz aparte:** Archivo ▸ Exportar y clic derecho «Guardar selección como .igz…» (#1746) — gracias a @canalsecuario-blip.
 - **Cortar hueco:** elegir el plano que queda a ras del muro, con una flecha, aunque sobresalga un alféizar o un marco (#1612) — gracias a @moominot.
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual. — gracias a @moominot (#1809).
 - La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente. — gracias a @moominot (#1831).
@@ -75,6 +84,9 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Láminas:** editando una vista de la lámina, hacer zoom con la rueda ya no sale de la edición (#1536) — gracias a @davidsmavrov-debug.
+- **Barras de fábrica:** una barra que no cabe pasa a la fila siguiente en vez de quedarse en su primer botón (#1784, #1177) — gracias a @canalsecuario-blip.
+- **La barra de Cámara desde foto** viene oculta de serie; sigue en Cámara ▸ Cámara desde foto y en el clic derecho de las barras (#1744) — gracias a @canalsecuario-blip.
 - **Render con Blender, ambiente «Día» azulado** (#1698): el cielo físico iluminaba el modelo casi tanto como el sol, y con EEVEE el suelo de 4 km perdía la sombra del sol cerca de la cámara y quedaba en una sombra falsa, iluminado solo por el cielo azul. Ahora el sol pesa unas cuatro veces más que el cielo (el azul queda en la sombra, como en un día claro) y el suelo se hace de cuadros que EEVEE sombrea bien. El panorama 360° conserva su equilibrio.
 - **Vista 3D:** cuando el sistema rehace el contexto OpenGL de la vista (lo hace por su cuenta, por ejemplo al mostrarse la ventana con un modelo ya cargado), el modelo suelto ya no desaparece hasta la siguiente edición: se vuelve a enviar a la tarjeta gráfica.
 - **Selector de rayados de las capas:** en una pantalla baja con un idioma de letra más alta (árabe, lao, tailandés…), el selector ya no se sale de la pantalla: el catálogo y los ajustes se desplazan y «Hecho» y «Cancelar» quedan a la vista. Donde cabe, no cambia nada.
