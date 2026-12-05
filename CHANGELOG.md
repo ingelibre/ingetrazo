@@ -18,6 +18,13 @@ follow [SemVer](https://semver.org).
 - **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo.
 
 ### Añadido
+- **Ventana «Empezar un proyecto» al abrir IngeTrazo** sin archivo (#1801, #221, #1798). Tiene tres grupos:
+  - **Plantillas listas:** Arquitectura (m), Construcción (cm, con capas), Urbanismo (m), Piezas pequeñas (mm) e Imperial (pies y pulgadas).
+  - **Tus plantillas:** las que guardas tú.
+  - **Los archivos recientes.**
+
+  Se puede apagar con una casilla, también en Preferencias, y entonces vuelve la pregunta de unidades de siempre. Gracias a @canalsecuario-blip.
+- **Expandir todo / Contraer todo** en los paneles de Escenas, las escenas del Compositor, el explorador de Láminas y el árbol de metrados BIM; lo plegado se guarda en el .igz (#1719, #1694). Gracias a @BastelBaus.
 
 #### Render y materiales
 
@@ -89,6 +96,9 @@ follow [SemVer](https://semver.org).
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
+- **Cortar con dos líneas hacia una esquina interior** ya no deja vacía la franja entre los dos cortes, en cualquier orden (#1739, #1723). Gracias a @mvanhorn.
+- **Intersecar caras ▸ Con el modelo** en dos cajas que se cruzan corta siempre todas las paredes que toca, sea cual sea el orden de las caras (#1768, #1732). Gracias a @canalsecuario-blip.
+- **Rectángulo:** el ajuste a un punto ya no lo mueve la sugerencia de cuadrado; el bloqueo explícito de cuadrado sigue mandando (#1794, #1738). Gracias a @pacaeiro.
 
 - **Render con Blender, colores desvaídos:** los colores llegaban a Blender tal como se ven en pantalla, pero Blender los lee como luz lineal y salían más claros y lavados (un rojo 200, 50, 50 salía rosado). Ahora van convertidos, solo para el render; el glTF para otros programas no cambia (a user report).
 - **Render con Blender, «Guardar también el archivo .blend»:** sin carpeta de «Guardar en», el .blend se quedaba en la caché; ahora «Guardar imagen…» lo guarda junto a la imagen con su mismo nombre, y pregunta antes de reemplazar uno que ya exista (a user report).
