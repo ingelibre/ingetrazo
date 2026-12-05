@@ -48,6 +48,8 @@ class InteractionMixin:
         orbit, or the first stroke of a line, in the Plaza)."""
         if getattr(self, "_middle_drag_active", False):
             return True
+        if getattr(self, "_touch_gesture", None) is not None:
+            return True                 # fingers on the glass (touch.py)
         now = _time_mod.monotonic()
         for t in (getattr(self, "_cam_moved_t", None),
                   getattr(self, "_hand_t", None)):
@@ -878,7 +880,8 @@ class InteractionMixin:
             _plog("hover.move", self._hover_cost * 1000.0, floor=80.0)
 
     def _process_hover(self, pos, modifiers) -> None:
-        if self._last_pos is not None or self._box_active:
+        if (self._last_pos is not None or self._box_active
+                or getattr(self, "_touch_gesture", None) is not None):
             return          # a camera drag / box select started meanwhile
         self._tick = getattr(self, "_tick", 0) + 1     # a new epoch memo
         ev = _HoverEvent(pos, modifiers)
