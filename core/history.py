@@ -5835,6 +5835,42 @@ class ReplaceComponentCommand(Command):
         scene.version += 1
 
 
+class ReloadComponentCommand(ReplaceComponentCommand):
+    """Reload a component from its file: every copy of the definition
+    (``targets``, see :func:`core.insert.placements_of`) takes ``source``,
+    the definition read again from the file, and stays where it is.
+
+    A replacement that keeps the definition's identity in the model: the
+    copies keep their names, and the BIM tag or extensions' data given here
+    when the file brings none. Each copy then remembers ``path``, the file
+    it was read from — a new one after Reload From…"""
+
+    def __init__(self, targets, source, path=None) -> None:
+        super().__init__(targets, source)
+        self.path = None if path is None else str(path)
+        self._sources: list = []
+
+    def do(self, scene) -> None:
+        import copy
+        kept = [(g.name, g.definition, g.ifc, g.ext) for g in self.targets]
+        self._sources = [g.source for g in self.targets]
+        super().do(scene)
+        for g, (name, definition, ifc, ext) in zip(self.targets, kept):
+            g.name = name
+            g.definition = definition
+            if g.ifc is None and ifc:
+                g.ifc = dict(ifc)
+            if g.ext is None and ext:
+                g.ext = copy.deepcopy(ext)
+            if self.path is not None:
+                g.source = self.path
+
+    def undo(self, scene) -> None:
+        super().undo(scene)
+        for g, src in zip(self.targets, self._sources):
+            g.source = src
+
+
 class KeepComponentCommand(Command):
     """Keep in File, on or off, for the definition ``instance`` uses
     (``instance`` may be a kept template itself). On: a placement-free

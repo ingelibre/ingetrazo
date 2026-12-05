@@ -2212,6 +2212,15 @@ class ComponentsPanel(QWidget):
                         definition, kept is None), kept is not None,
                     tr("Keep this definition in the file even with no copy "
                        "placed, to place it or swap copies for it later")))
+        found = self._window.reload_source(definition)
+        out.append((tr("Reload · {name}", name=found.name)
+                    if found is not None else tr("Reload"),
+                    lambda: self._window.reload_component(definition), None,
+                    tr("Read its file again: every copy takes the new "
+                       "definition and stays where it is")))
+        out.append((tr("Reload From…"),
+                    lambda: self._window.reload_component_from(definition),
+                    None, tr("Choose the file to read this component from")))
         out.append((tr("Rename…"),
                     lambda: self._window.rename_component(definition),
                     None, tr("Renames every copy of this component")))

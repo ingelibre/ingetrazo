@@ -118,9 +118,11 @@ class Group:
         # Structure plugin of #87 kept it outside the document: «the
         # padlock function is not saved in the .igz file»).
         self.locked = False
-        #: The external file this component was loaded from — its file
-        #: name, from Insert (a document), the component library or the
-        #: kept components of another document — or ``None`` for one
+        #: The external file this component was loaded from — its whole
+        #: path, from Insert (a document), My Library or the kept
+        #: components of another document (Reload reads it again, see
+        #: core/insert.py); its file name alone from the component library
+        #: and in documents written before — or ``None`` for one
         #: modelled here. A Tape Measure resize of the whole model leaves
         #: such a component at its real size and only moves it
         #: (core/resize.py): a chair placed in a plan stays a chair when
