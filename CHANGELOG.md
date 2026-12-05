@@ -445,6 +445,12 @@ follow [SemVer](https://semver.org).
 - Rendimiento, memoria y fugas contra la 0.6.3.3 (`release_check`): sin regresiones en la vista y sin fugas de memoria (`benchmarks/results/0.6.4.json`).
 - Extensiones del catálogo, cada una en su propio perfil, con los dos motores: las 141 extensiones del catálogo dan con los dos motores el mismo resultado que con la 0.6.3.3.
 - Ronda en Windows con los dos motores, por la interfaz real y comparada con un modelador de referencia: ronda amplia y ronda final sobre el build de la release, con la gráfica integrada Radeon 780M: dibujo, Empujar, rotar, láminas, impresión a PDF, DWG, IFC y guardar y reabrir, sin cierres; los arreglos del motor, iguales o más limpios que en la referencia.
+- **BIM: 39 clases IFC más** (#1293): placas, chimeneas, muros cortina, tramos de escalera y rampa, muebles, conjuntos, accesorios, elementos geográficos y del terreno, y las instalaciones (tuberías, válvulas, bombas, depósitos, calderas, radiadores, equipos, paneles solares, conductos, rejillas, aparatos sanitarios, cables, cuadros eléctricos, enchufes, luminarias…). Se exportan con su propia clase en IFC4 e IFC4.3 en vez de como `IfcBuildingElementProxy`.
+- **Una clase que sigue sin soporte ya no se pierde** (#1293): el proxy guarda el nombre de la clase pedida en `ObjectType` y el registro avisa una vez por clase.
+
+### Corregido
+
+- **IFC: el tipo predefinido de una barra de armadura va en su sitio**: en `IfcReinforcingBar` se escribía en el atributo del grado de acero (`SteelGrade`).
 
 ## [0.6.3.3] — 2026-11-26
 
