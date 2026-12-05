@@ -76,10 +76,12 @@ def test_the_entry_sits_under_maximize(win):
     cell = _grid(win).cells[0]
     acts = _menu_actions(cell)
     assert acts[0].text().startswith("Maximize")
-    assert acts[1].text() == "Open in a separate window"
-    assert acts[1].isVisible()
+    assert [a.text() for a in acts[1:4]] == [
+        "Make this the main view", "Open in a separate window",
+        "Open the other views in a separate window"]
+    assert all(a.isVisible() for a in acts[1:4])
     # The rest as before: Style and Perspective right after.
-    assert acts[2].text() == "Style" and acts[3].text() == "Perspective"
+    assert acts[4].text() == "Style" and acts[5].text() == "Perspective"
 
 
 def test_the_windows_own_view_does_not_go_out(win):
@@ -88,7 +90,8 @@ def test_the_windows_own_view_does_not_go_out(win):
     main_cell = grid.cells[1]
     assert main_cell.viewport is win.viewport
     acts = _menu_actions(main_cell)
-    assert not acts[1].isVisible()
+    assert not acts[1].isVisible() and not acts[2].isVisible()
+    assert acts[3].isVisible()          # the others, from the main view too
     assert not grid.can_detach(main_cell)
     assert grid.detach(main_cell) is None
 
@@ -125,9 +128,9 @@ def test_out_to_a_window_and_the_others_share_the_grid(win):
     assert not grid.shows_two(grid.col_a) and grid.shows_two(grid.col_b)
     assert win.view_layout() == "four"
     acts = _menu_actions(cell)
-    assert acts[1].text() == "Return to the main window"
+    assert acts[2].text() == "Return to the main window"
     assert not acts[0].isEnabled()          # the window maximizes itself
-    acts[1].trigger()
+    acts[2].trigger()
     _wait()
     assert cell.detached_window is None
     assert cell.window() is win
@@ -138,7 +141,7 @@ def test_out_to_a_window_and_the_others_share_the_grid(win):
 def test_the_entry_takes_it_out(win):
     win.set_view_layout("four")
     cell = _grid(win).cells[3]
-    _menu_actions(cell)[1].trigger()
+    _menu_actions(cell)[2].trigger()
     _wait()
     assert cell.detached_window is not None
     assert cell.detached_window.windowTitle() == "Untitled — Right"
@@ -495,3 +498,384 @@ def test_the_radial_menu_opens_over_the_view_out_there(win, monkeypatch):
         ctl = win.__dict__.get("_radial_menu")
         if ctl is not None:
             ctl.shutdown()
+
+
+# ---- which view is the main one ------------------------------------------------
+def _cam(vp):
+    c = vp.camera
+    return (round(c.yaw, 6), round(c.pitch, 6), bool(c.perspective),
+            round(c.distance, 6))
+
+
+def test_make_this_the_main_view_trades_the_views(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    top, main_cell = grid.cells[0], grid.cells[1]
+    top.set_part_locked("orbit", True)
+    was_top, was_main = _cam(top.viewport), _cam(win.viewport)
+    viewports = [c.viewport for c in grid.cells]
+    acts = _menu_actions(top)
+    assert acts[1].text() == "Make this the main view"
+    acts[1].trigger()
+    assert [c.viewport for c in grid.cells] == viewports   # nothing moved
+    assert _cam(win.viewport) == was_top and _cam(top.viewport) == was_main
+    assert main_cell.view == "top" and top.view == "perspective"
+    assert main_cell.header.text() == "Top (orbit locked)"
+    assert main_cell.part_locked("orbit") and not top.part_locked("orbit")
+    assert grid.swapped_index() == 0
+    assert grid.active_cell() is main_cell
+    assert not win._is_dirty(), "not an edit of the document"
+    # Again on the same view: as it was.
+    _menu_actions(top)[1].trigger()
+    assert _cam(win.viewport) == was_main and _cam(top.viewport) == was_top
+    assert main_cell.view == "perspective" and top.view == "top"
+    assert top.part_locked("orbit") and grid.swapped_index() is None
+
+
+def test_another_view_made_main_gives_the_first_one_back(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    top, front = grid.cells[0], grid.cells[2]
+    grid.make_main(top)
+    grid.make_main(front)
+    assert grid.swapped_index() == 2
+    assert top.view == "top" and front.view == "perspective"
+    assert grid.cells[1].view == "front"
+    grid.make_main(front)
+    assert [c.view for c in grid.cells] == ["top", "perspective", "front",
+                                            "right"]
+
+
+def test_the_main_view_is_not_offered_to_itself(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    assert not _menu_actions(grid.cells[1])[1].isVisible()
+    grid.make_main(grid.cells[1])
+    assert grid.swapped_index() is None
+
+
+def test_the_styles_trade_places_too(win):
+    from core.style import BUILTIN_STYLES
+    win.set_view_layout("four")
+    grid = _grid(win)
+    top = grid.cells[0]
+    doc_style = win.viewport.scene.display_style
+    other = next(p for p in BUILTIN_STYLES if p.name != doc_style.name).copy()
+    top.viewport.view_style = other
+    grid.make_main(top)
+    assert win.viewport.scene.display_style is other
+    assert top.viewport._view_style().name == doc_style.name
+    # The other views keep the style they showed.
+    assert grid.cells[2].viewport._view_style().name == doc_style.name
+    assert win.active_style() is other
+    grid.make_main(top)
+    assert win.viewport.scene.display_style.name == doc_style.name
+    assert top.viewport.view_style.name == other.name
+    assert not win._is_dirty()
+
+
+def test_the_projection_trades_places(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    front = grid.cells[2]
+    front.viewport.camera.set_projection("two_point") \
+        if hasattr(front.viewport.camera, "set_projection") else None
+    mode = front.projection_mode()
+    main_mode = grid.cells[1].projection_mode()
+    grid.make_main(front)
+    assert grid.cells[1].projection_mode() == mode
+    assert front.projection_mode() == main_mode
+
+
+def test_the_view_made_main_stays_through_layouts(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.make_main(grid.cells[0])
+    win.set_view_layout("three")
+    win.set_view_layout("four")
+    assert grid.cells[1].view == "top" and grid.cells[0].view == "perspective"
+
+
+# ---- the other views together in one window -----------------------------------
+def test_the_other_views_go_out_together(win):
+    from PySide6.QtWidgets import QSplitter
+    win.set_view_layout("four")
+    grid = _grid(win)
+    acts = _menu_actions(grid.cells[1])
+    assert acts[3].text() == "Open the other views in a separate window"
+    acts[3].trigger()
+    _wait()
+    out = grid.group_window()
+    assert out is not None and out.group and out.isVisible()
+    assert [c.index for c in out.cells] == [0, 2, 3]
+    assert all(c.window() is out for c in out.cells)
+    assert out.windowTitle() == "Untitled — Top, Front, Right"
+    # Laid out as in the grid: Top over Front, Right beside them.
+    outer = out.findChildren(QSplitter)
+    assert any(s.orientation() == Qt.Horizontal and s.count() == 2
+               for s in outer)
+    assert any(s.orientation() == Qt.Vertical and s.count() == 2
+               for s in outer)
+    # The window keeps its own view alone, the whole area.
+    assert _in_grid(grid) == [1]
+    QApplication.processEvents()
+    assert grid.cells[1].width() >= grid.width() - 2
+    # From the main view's label: back; from one out there too.
+    acts = _menu_actions(grid.cells[1])
+    assert acts[3].text() == "Return the other views to the main window"
+    assert not _menu_actions(grid.cells[0])[3].isVisible()
+    _menu_actions(grid.cells[2])[2].trigger()       # Return to the main…
+    _wait()
+    assert grid.group_window() is None
+    assert all(c.detached_window is None for c in grid.cells)
+    assert _in_grid(grid) == [0, 1, 2, 3]
+    assert all(c.window() is win for c in grid.cells)
+
+
+@pytest.mark.parametrize("layout, cells", [
+    ("three", [0, 2]), ("two", [0]), ("two_stacked", [3]),
+    ("three_mirror", [0, 2]), ("two_wide", [0])])
+def test_the_other_views_of_each_layout(win, layout, cells):
+    win.set_view_layout(layout)
+    grid = _grid(win)
+    out = grid.detach_others()
+    _wait()
+    assert [c.index for c in out.cells] == cells
+    assert _in_grid(grid) == [1]
+    grid.attach(out.cell)
+    _wait()
+    assert sorted(i for i in _in_grid(grid)) == sorted(cells + [1])
+
+
+def test_closing_the_window_of_the_others_brings_them_all_back(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    out = grid.detach_others()
+    _wait()
+    out.close()
+    _wait(60)
+    assert grid.group_window() is None
+    assert _in_grid(grid) == [0, 1, 2, 3]
+
+
+def test_views_out_one_by_one_join_the_others(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.detach(grid.cells[3])
+    _wait()
+    out = grid.detach_others()
+    _wait()
+    assert [c.index for c in out.cells] == [0, 2, 3]
+    assert len(grid.windows()) == 1
+
+
+def test_the_main_view_can_be_picked_from_the_other_window(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    out = grid.detach_others()
+    _wait()
+    _menu_actions(grid.cells[3])[1].trigger()        # Right as the main
+    assert grid.cells[1].view == "right"
+    assert grid.cells[3].view == "perspective"
+    assert grid.cells[3].window() is out             # nothing moved
+
+
+def test_the_others_window_follows_its_tab_and_quitting(win):
+    first = win._doc
+    win.set_view_layout("four")
+    out = _grid(win).detach_others()
+    _wait()
+    win.viewport.scene.version += 1
+    win._new_document()
+    _wait()
+    assert not out.isVisible()
+    win.activate_document(first)
+    _wait()
+    assert out.isVisible()
+    win._doc.saved_content = win.viewport.scene.content_version
+    win._saved_version = win.viewport.scene.version
+    for doc in win._documents:
+        doc.saved_content = doc.viewport.scene.content_version
+    assert win.close()
+    _wait()
+    assert not any(w.objectName() == "detached_view" and w.isVisible()
+                   for w in QApplication.topLevelWidgets())
+
+
+def test_a_layout_change_brings_the_others_back(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.detach_others()
+    _wait()
+    win.set_view_layout("two")
+    _wait()
+    assert grid.group_window() is None
+    win.set_view_layout("single")
+    assert _in_grid(grid) == [1]
+
+
+def test_the_others_window_and_the_main_view_are_remembered(win, tmp_path):
+    from views.multi_view import detached_for, main_view_for
+    path = tmp_path / "plaza.igz"
+    win._doc.path = path
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.make_main(grid.cells[0])
+    out = grid.detach_others()
+    _wait()
+    out.setGeometry(100, 80, 420, 320)
+    _wait(500)
+    where = out.pos()
+    entries = detached_for(path)
+    assert [e.get("cells") for e in entries] == [[0, 2, 3]]
+    main = main_view_for(path)
+    assert main["cell"] == 0 and main["main"]["view"] == "top"
+    # As if the file were opened again: views as they come, then put back.
+    from views.multi_view import DETACHED_KEY
+    kept = QSettings().value(DETACHED_KEY)
+    grid.attach(out.cell)
+    grid.make_main(grid.cells[0])
+    assert grid.swapped_index() is None
+    QSettings().setValue(DETACHED_KEY, kept)
+    win._restore_detached(win._doc)
+    _wait()
+    assert grid.swapped_index() == 0
+    assert grid.cells[1].view == "top" and grid.cells[0].view == "perspective"
+    again = grid.group_window()
+    assert again is not None and again.pos() == where
+
+
+def test_odd_main_entries_are_left_alone(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    for entry in ({"cell": 1, "main": {}, "other": {}}, {"cell": 7},
+                  {"cell": 0, "main": {"view": 3}, "other": {}},
+                  {"cell": True}, {}):
+        assert not grid.restore_main_swap(entry)
+    assert grid.swapped_index() is None
+
+
+def test_the_first_form_of_the_store_still_reads(win):
+    import json
+    from views.multi_view import DETACHED_KEY, detached_for, main_view_for
+    QSettings().setValue(DETACHED_KEY, json.dumps(
+        {"/x.igz": [{"cell": 0, "geometry": "", "screen": ""}]}))
+    assert detached_for("/x.igz") == [{"cell": 0, "geometry": "",
+                                       "screen": ""}]
+    assert main_view_for("/x.igz") is None
+
+
+def test_reopening_brings_the_main_view_and_the_others_back(win, tmp_path):
+    path = tmp_path / "casa.igz"
+    win.viewport.scene.mesh.add_face(
+        [V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+    win.viewport.scene.version += 1
+    win.set_view_layout("four")
+    win._do_save(path)
+    win._doc.path = path
+    grid = _grid(win)
+    grid.make_main(grid.cells[3])
+    grid.detach_others()
+    _wait()
+    doc = win._doc
+    win._new_document()
+    win.close_document(doc, ask=False)
+    _wait(60)
+    win.open_path(path)
+    _wait()
+    grid = _grid(win)
+    assert grid.swapped_index() == 3 and grid.cells[1].view == "right"
+    out = grid.group_window()
+    assert out is not None
+    assert out.windowTitle() == "casa.igz — Top, Front, Perspective"
+    assert not win._is_dirty()
+
+
+def test_the_others_share_their_window_evenly(win):
+    from PySide6.QtWidgets import QSplitter
+    win.set_view_layout("four")
+    grid = _grid(win)
+    out = grid.detach_others()
+    out.resize(900, 600)
+    _wait(60)
+    across = next(s for s in out.findChildren(QSplitter)
+                  if s.orientation() == Qt.Horizontal)
+    down = next(s for s in out.findChildren(QSplitter)
+                if s.orientation() == Qt.Vertical)
+    a, b = across.sizes()
+    assert abs(a - b) <= 0.1 * (a + b), "two columns of the same width"
+    a, b = down.sizes()
+    assert abs(a - b) <= 0.1 * (a + b), "Top and Front in halves"
+
+
+# ---- the label's menu after a trip out and back (Marco's log, 05-12) ----------
+def _open_all(cell):
+    """Open the label's menu and each submenu, as a click does."""
+    menu = cell.header.menu()
+    menu.popup(cell.header.mapToGlobal(cell.header.rect().bottomLeft()))
+    _wait(20)
+    for act in menu.actions():
+        if act.menu() is not None:
+            act.menu().popup(menu.pos())
+            _wait(10)
+            act.menu().hide()
+    menu.hide()
+    _wait(10)
+
+
+@pytest.mark.parametrize("together", [False, True])
+def test_the_labels_menu_still_opens_after_going_out_and_back(
+        win, monkeypatch, together):
+    """Back from its window, a view's label menu raised «Internal C++
+    object (QMenu) already deleted» each time it opened: deleting the
+    window let go of its Style and Perspective submenus and of the
+    composition guides' entries."""
+    from shiboken6 import isValid
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *a: errors.append(a[1]))
+    win.set_view_layout("four")
+    grid = _grid(win)
+    for cell in grid.cells:
+        _open_all(cell)
+    for _ in range(2):
+        out = (grid.detach_others() if together
+               else grid.detach(grid.cells[0]))
+        _wait(60)
+        for cell in out.cells:
+            _open_all(cell)                 # out there too
+        grid.attach(out.cell)
+        _wait(60)
+        gc.collect()
+        for cell in grid.cells:
+            _open_all(cell)
+    win.set_view_layout("two")
+    win.set_view_layout("four")
+    for cell in grid.cells:
+        _open_all(cell)
+    assert errors == []
+    for cell in grid.cells:
+        h = cell.header
+        assert isValid(h._style_menu) and isValid(h._projection_menu)
+        row = getattr(h._composition_action, "row", None)
+        assert row is None or all(isValid(a)
+                                  for a in row.guide_actions.values())
+
+
+def test_a_label_menu_missing_a_submenu_is_made_again(win, monkeypatch):
+    """Whatever takes one of its submenus away, the menu is made again at
+    its next opening instead of raising on the dead one."""
+    import shiboken6
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *a: errors.append(a[1]))
+    win.set_view_layout("four")
+    cell = _grid(win).cells[0]
+    _open_all(cell)
+    shiboken6.delete(cell.header._style_menu)
+    _open_all(cell)
+    _open_all(cell)
+    assert errors == []
+    assert shiboken6.isValid(cell.header._style_menu)
+    subs = [a.text() for a in cell.header.menu().actions()
+            if a.menu() is not None]
+    assert subs.count("Style") == 1 and subs.count("Perspective") == 1
+    assert len(cell.header.menu().actions()) == 19      # once, not twice

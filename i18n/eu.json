@@ -5217,5 +5217,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender honek ez du zuri-balantzerik (4.3 edo berriagoa behar da): irudia hura gabe ateratzen da.",
  "Open in a separate window": "Ireki leiho bereizi batean",
  "Return to the main window": "Itzuli leiho nagusira",
- "Full Screen": "Pantaila osoa"
+ "Full Screen": "Pantaila osoa",
+ "Make this the main view": "Egin hau ikuspegi nagusia",
+ "Open the other views in a separate window": "Ireki beste ikuspegiak leiho bereizi batean",
+ "Return the other views to the main window": "Itzuli beste ikuspegiak leiho nagusira"
 }

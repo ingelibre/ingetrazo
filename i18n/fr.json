@@ -5218,5 +5218,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Ce Blender n'a pas de balance des blancs (il faut la 4.3 ou plus récente) : l'image n'en a pas.",
  "Open in a separate window": "Ouvrir dans une fenêtre séparée",
  "Return to the main window": "Revenir à la fenêtre principale",
- "Full Screen": "Plein écran"
+ "Full Screen": "Plein écran",
+ "Make this the main view": "En faire la vue principale",
+ "Open the other views in a separate window": "Ouvrir les autres vues dans une fenêtre séparée",
+ "Return the other views to the main window": "Ramener les autres vues dans la fenêtre principale"
 }

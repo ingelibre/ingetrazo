@@ -5221,5 +5221,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ini tidak punya white balance (perlu 4.3 atau lebih baru): gambarnya tanpa itu.",
  "Open in a separate window": "Buka di jendela terpisah",
  "Return to the main window": "Kembali ke jendela utama",
- "Full Screen": "Layar penuh"
+ "Full Screen": "Layar penuh",
+ "Make this the main view": "Jadikan tampilan utama",
+ "Open the other views in a separate window": "Buka tampilan lain di jendela terpisah",
+ "Return the other views to the main window": "Kembalikan tampilan lain ke jendela utama"
 }

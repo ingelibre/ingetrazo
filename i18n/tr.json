@@ -5217,5 +5217,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Bu Blender'da beyaz dengesi yok (4.3 ya da daha yenisi gerekir): resim onsuz çıkar.",
  "Open in a separate window": "Ayrı bir pencerede aç",
  "Return to the main window": "Ana pencereye geri döndür",
- "Full Screen": "Tam ekran"
+ "Full Screen": "Tam ekran",
+ "Make this the main view": "Bunu ana görünüm yap",
+ "Open the other views in a separate window": "Diğer görünümleri ayrı bir pencerede aç",
+ "Return the other views to the main window": "Diğer görünümleri ana pencereye geri döndür"
 }

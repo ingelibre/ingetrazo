@@ -5218,5 +5218,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "此 Blender 没有白平衡（需要 4.3 或更高版本）：图像未应用白平衡。",
  "Open in a separate window": "在单独的窗口中打开",
  "Return to the main window": "返回主窗口",
- "Full Screen": "全屏"
+ "Full Screen": "全屏",
+ "Make this the main view": "设为主视图",
+ "Open the other views in a separate window": "在单独的窗口中打开其他视图",
+ "Return the other views to the main window": "将其他视图返回主窗口"
 }

@@ -5217,5 +5217,8 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Αυτό το Blender δεν έχει ισορροπία λευκού (χρειάζεται 4.3 ή νεότερο): η εικόνα βγαίνει χωρίς αυτή.",
  "Open in a separate window": "Άνοιγμα σε ξεχωριστό παράθυρο",
  "Return to the main window": "Επιστροφή στο κύριο παράθυρο",
- "Full Screen": "Πλήρης οθόνη"
+ "Full Screen": "Πλήρης οθόνη",
+ "Make this the main view": "Ορισμός ως κύρια όψη",
+ "Open the other views in a separate window": "Άνοιγμα των άλλων όψεων σε ξεχωριστό παράθυρο",
+ "Return the other views to the main window": "Επιστροφή των άλλων όψεων στο κύριο παράθυρο"
 }
