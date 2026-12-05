@@ -5151,5 +5151,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "此 Blender 沒有白平衡（需要 4.3 或更新版本）：影像未套用白平衡。",
  "Open in a separate window": "在獨立視窗中開啟",
  "Return to the main window": "返回主視窗",
- "Full Screen": "全螢幕"
+ "Full Screen": "全螢幕",
+ "Include the drone survey and the reference images": "包含攝影測量網格與參考影像",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "無人機的攝影測量網格與放置在模型中的影像（下方的正射影像、平面圖），依視圖中顯示的位置並保留照片原有的顏色。隱藏的不會包含。"
 }

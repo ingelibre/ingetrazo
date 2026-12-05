@@ -5148,5 +5148,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Dieses Blender hat keinen Weißabgleich (dafür ist 4.3 oder neuer nötig): das Bild hat keinen.",
  "Open in a separate window": "In einem eigenen Fenster öffnen",
  "Return to the main window": "Zurück ins Hauptfenster",
- "Full Screen": "Vollbild"
+ "Full Screen": "Vollbild",
+ "Include the drone survey and the reference images": "Photogrammetrie-Netz und Referenzbilder einbeziehen",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Das photogrammetrische Netz der Drohne und die im Modell platzierten Bilder (ein Orthofoto darunter, ein Plan), dort, wo die Ansicht sie zeigt, und in den Farben ihres Fotos. Ausgeblendete bleiben draußen."
 }

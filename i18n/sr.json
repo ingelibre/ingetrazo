@@ -5147,5 +5147,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Овај Blender нема баланс беле боје (потребна је 4.3 или новија): слика је без њега.",
  "Open in a separate window": "Отвори у засебном прозору",
  "Return to the main window": "Врати у главни прозор",
- "Full Screen": "Цео екран"
+ "Full Screen": "Цео екран",
+ "Include the drone survey and the reference images": "Укључи фотограметријску мрежу и референтне слике",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметријска мрежа са дрона и слике постављене у модел (ортофото испод њега, план), тамо где их приказ показује и у бојама њихове фотографије. Скривене остају ван."
 }

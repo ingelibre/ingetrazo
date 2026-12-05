@@ -5184,5 +5184,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "لا يحتوي Blender هذا على توازن الأبيض (يلزم 4.3 أو أحدث): الصورة تخرج من دونه.",
  "Open in a separate window": "فتح في نافذة منفصلة",
  "Return to the main window": "العودة إلى النافذة الرئيسية",
- "Full Screen": "ملء الشاشة"
+ "Full Screen": "ملء الشاشة",
+ "Include the drone survey and the reference images": "تضمين الشبكة الفوتوغرامترية والصور المرجعية",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "الشبكة الفوتوغرامترية من الطائرة المسيّرة والصور الموضوعة في النموذج (صورة جوية مصححة تحته، مخطط)، حيث يعرضها المشهد وبألوان صورتها. المخفية تبقى خارجاً."
 }

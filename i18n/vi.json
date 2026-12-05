@@ -5175,5 +5175,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender này không có cân bằng trắng (cần bản 4.3 trở lên): ảnh không có nó.",
  "Open in a separate window": "Mở trong cửa sổ riêng",
  "Return to the main window": "Trở về cửa sổ chính",
- "Full Screen": "Toàn màn hình"
+ "Full Screen": "Toàn màn hình",
+ "Include the drone survey and the reference images": "Bao gồm lưới trắc ảnh và các hình ảnh tham chiếu",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Lưới trắc ảnh từ drone và các hình ảnh đặt trong mô hình (một ảnh trực giao bên dưới, một bản vẽ), ở nơi khung nhìn hiển thị chúng và với màu sắc của ảnh. Những cái bị ẩn sẽ không được đưa vào."
 }

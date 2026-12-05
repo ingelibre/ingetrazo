@@ -5148,5 +5148,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "이 Blender에는 화이트 밸런스가 없습니다(4.3 이상 필요): 이미지에 적용되지 않습니다.",
  "Open in a separate window": "별도 창에서 열기",
  "Return to the main window": "주 창으로 돌아가기",
- "Full Screen": "전체 화면"
+ "Full Screen": "전체 화면",
+ "Include the drone survey and the reference images": "사진측량 메시와 참조 이미지 포함",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "드론의 사진측량 메시와 모델에 배치한 이미지(아래에 깐 정사영상, 도면)를 뷰에 보이는 위치에 사진의 색 그대로 포함합니다. 숨긴 것은 포함하지 않습니다."
 }

@@ -5147,5 +5147,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Αυτό το Blender δεν έχει ισορροπία λευκού (χρειάζεται 4.3 ή νεότερο): η εικόνα βγαίνει χωρίς αυτή.",
  "Open in a separate window": "Άνοιγμα σε ξεχωριστό παράθυρο",
  "Return to the main window": "Επιστροφή στο κύριο παράθυρο",
- "Full Screen": "Πλήρης οθόνη"
+ "Full Screen": "Πλήρης οθόνη",
+ "Include the drone survey and the reference images": "Συμπερίληψη του φωτογραμμετρικού πλέγματος και των εικόνων αναφοράς",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Το φωτογραμμετρικό πλέγμα του drone και οι εικόνες που έχουν τοποθετηθεί στο μοντέλο (μια ορθοφωτογραφία από κάτω, ένα σχέδιο), εκεί που τις δείχνει η προβολή και με τα χρώματα της φωτογραφίας τους. Οι κρυφές μένουν εκτός."
 }

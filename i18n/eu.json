@@ -5147,5 +5147,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender honek ez du zuri-balantzerik (4.3 edo berriagoa behar da): irudia hura gabe ateratzen da.",
  "Open in a separate window": "Ireki leiho bereizi batean",
  "Return to the main window": "Itzuli leiho nagusira",
- "Full Screen": "Pantaila osoa"
+ "Full Screen": "Pantaila osoa",
+ "Include the drone survey and the reference images": "Sartu sare fotogrametrikoa eta erreferentziako irudiak",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Dronearen sare fotogrametrikoa eta ereduan jarritako irudiak (ortoargazki bat azpian, plano bat), bistak erakusten dituen lekuan eta beren argazkiaren koloreekin. Ezkutatutakoak kanpoan geratzen dira."
 }

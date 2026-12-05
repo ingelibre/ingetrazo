@@ -5151,5 +5151,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ini tidak punya white balance (perlu 4.3 atau lebih baru): gambarnya tanpa itu.",
  "Open in a separate window": "Buka di jendela terpisah",
  "Return to the main window": "Kembali ke jendela utama",
- "Full Screen": "Layar penuh"
+ "Full Screen": "Layar penuh",
+ "Include the drone survey and the reference images": "Sertakan mesh fotogrametri dan gambar referensi",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Mesh fotogrametri dari drone dan gambar yang ditempatkan di model (ortofoto di bawahnya, denah), di tempat tampilan menampilkannya dan dengan warna fotonya. Yang disembunyikan tidak disertakan."
 }

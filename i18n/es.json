@@ -5147,5 +5147,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Este Blender no tiene balance de blancos (hace falta la 4.3 o posterior): la imagen sale sin él.",
  "Open in a separate window": "Abrir en una ventana aparte",
  "Return to the main window": "Volver a la ventana principal",
- "Full Screen": "Pantalla completa"
+ "Full Screen": "Pantalla completa",
+ "Include the drone survey and the reference images": "Incluir la malla fotográfica y las imágenes de referencia",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La malla fotográfica del dron y las imágenes colocadas en el modelo (una ortofoto debajo, un plano), donde las muestra la vista y con los colores de su foto. Las ocultas no van."
 }

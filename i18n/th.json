@@ -5151,5 +5151,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender นี้ไม่มีสมดุลแสงขาว (ต้องเป็น 4.3 ขึ้นไป): ภาพจึงไม่มี",
  "Open in a separate window": "เปิดในหน้าต่างแยก",
  "Return to the main window": "กลับไปที่หน้าต่างหลัก",
- "Full Screen": "เต็มหน้าจอ"
+ "Full Screen": "เต็มหน้าจอ",
+ "Include the drone survey and the reference images": "รวมเมชโฟโตแกรมเมทรีและภาพอ้างอิง",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "เมชโฟโตแกรมเมทรีจากโดรนและภาพที่วางไว้ในโมเดล (ภาพออร์โธอยู่ด้านล่าง, แบบแปลน) ในตำแหน่งที่มุมมองแสดง และด้วยสีของภาพถ่าย ภาพที่ซ่อนไว้จะไม่ถูกรวม"
 }

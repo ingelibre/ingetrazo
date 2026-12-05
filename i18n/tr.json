@@ -5147,5 +5147,7 @@
  "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Bu Blender'da beyaz dengesi yok (4.3 ya da daha yenisi gerekir): resim onsuz çıkar.",
  "Open in a separate window": "Ayrı bir pencerede aç",
  "Return to the main window": "Ana pencereye geri döndür",
- "Full Screen": "Tam ekran"
+ "Full Screen": "Tam ekran",
+ "Include the drone survey and the reference images": "Fotogrametri ağını ve referans görüntüleri dahil et",
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "İHA'nın fotogrametri ağı ve modele yerleştirilen görüntüler (altında bir ortofoto, bir plan), görünümün gösterdiği yerde ve fotoğraflarının renkleriyle. Gizli olanlar dışarıda kalır."
 }
