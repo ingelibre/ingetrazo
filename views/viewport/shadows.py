@@ -48,6 +48,12 @@ class ShadowMixin:
     #: shadow — the sun passes through glass.
     _SHADOW_OPACITY_MIN = 0.7
 
+    def _translucent_shadows(self) -> bool:
+        """Whether translucent casters let the sun through (#1387): the
+        scene's Shadows setting."""
+        return bool(getattr(getattr(self.scene, "shadows", None),
+                            "translucent", False))
+
     def _sun_dir_now(self):
         """Unit vector toward the sun for the scene's shadow settings —
         ``None`` when there is nothing to cast (shadows off, kill switch
@@ -276,7 +282,8 @@ class ShadowMixin:
                tuple((round(c.x(), 4), round(c.y(), 4), round(c.z(), 4),
                       round(c.w(), 4)) for c in clips),
                round(lo.x(), 2), round(lo.y(), 2), round(lo.z(), 2),
-               round(hi.x(), 2), round(hi.y(), 2), round(hi.z(), 2))
+               round(hi.x(), 2), round(hi.y(), 2), round(hi.z(), 2),
+               self._translucent_shadows())
         # The light matrix is a pure function of the sun and the bounds —
         # all of them in the key — so deriving it every frame costs two
         # matrix builds and keeps it in step with the map. It must NOT hang
@@ -486,6 +493,11 @@ class ShadowMixin:
         prog.bind()
         prog.setUniformValue(self._loc_d_mvp, light_vp)
         prog.setUniformValue(self._loc_d_use_tex, 0)
+        # Translucent shadows (#1387): every caster covers the map as much
+        # as it is opaque; off, the classic rule below.
+        dither = self._translucent_shadows()
+        prog.setUniformValue(self._loc_d_cast_dither, int(dither))
+        prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
         const, slope_max, _recv = self._shadow_biases(light_vp, size)
         prog.setUniformValue1f(self._loc_d_bias_const, const)
         prog.setUniformValue1f(self._loc_d_bias_slope_max, slope_max)
@@ -506,10 +518,15 @@ class ShadowMixin:
                 self._gl.glDrawArrays(GL_TRIANGLES, 0, self._faces_count)
             # The .skp translucency rule: under 70 % opacity a material
             # casts NO shadow (glass lets the sun through); at or above it,
-            # it casts like a solid.
+            # it casts like a solid. With translucent shadows each run
+            # casts as much as it is opaque instead.
             for a, _fc, start, count in self._tcol_runs:
-                if a >= self._SHADOW_OPACITY_MIN:
+                if dither:
+                    prog.setUniformValue1f(self._loc_d_cast_opacity, float(a))
                     self._gl.glDrawArrays(GL_TRIANGLES, start, count)
+                elif a >= self._SHADOW_OPACITY_MIN:
+                    self._gl.glDrawArrays(GL_TRIANGLES, start, count)
+            prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
             self._faces_vao.release()
         if self._tex_runs or self._ttex_runs:
             # Textured faces cast with their ALPHA CUTOUT: a chain-link
@@ -533,8 +550,12 @@ class ShadowMixin:
             for (path, _shade), start, count in self._tex_runs:
                 _cast_run(path, start, count)
             for (path, _shade), a, _fc, start, count in self._ttex_runs:
-                if a >= self._SHADOW_OPACITY_MIN:
+                if dither:
+                    prog.setUniformValue1f(self._loc_d_cast_opacity, float(a))
                     _cast_run(path, start, count)
+                elif a >= self._SHADOW_OPACITY_MIN:
+                    _cast_run(path, start, count)
+            prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
             prog.setUniformValue(self._loc_d_use_tex, 0)
             self._tex_faces_vao.release()
         saved = getattr(self, "_frame_planes", None)
@@ -576,6 +597,7 @@ class ShadowMixin:
         # They have a map of their own (_ensure_figure_shadow_map).
         for i in range(len(clips)):
             self._gl.glDisable(GL_CLIP_DISTANCE0 + i)
+        prog.setUniformValue(self._loc_d_cast_dither, 0)
         prog.release()
         fbo.release()
         self._gl.glEnable(GL_BLEND)
@@ -700,6 +722,8 @@ class ShadowMixin:
         prog.setUniformValue(self._loc_d_mvp, light_vp)
         prog.setUniformValue1f(self._loc_d_bias_const, 0.0)
         prog.setUniformValue1f(self._loc_d_bias_slope_max, 0.0)
+        # The figures keep their hard cut-out (a person is not glass).
+        prog.setUniformValue(self._loc_d_cast_dither, 0)
         for i, c in enumerate(clips):
             prog.setUniformValue(self._loc_d_clip_planes[i], c)
             self._gl.glEnable(GL_CLIP_DISTANCE0 + i)

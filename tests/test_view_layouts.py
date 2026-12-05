@@ -1471,9 +1471,16 @@ def test_the_perspective_menu_offers_the_projections(win):
     sub = _submenu(top.header, tr("Perspective")).menu()
     names = [a.text() for a in sub.actions()]
     assert names == [tr("Parallel Projection"), tr("Perspective"),
-                     tr("Two-Point Perspective")]
+                     tr("Two-Point Perspective"), tr("Oblique Projection")]
     checked = [a.text() for a in sub.actions() if a.isChecked()]
     assert checked == [tr("Parallel Projection")]
+    # An oblique view from the label: that view only (#1257).
+    next(a for a in sub.actions()
+         if a.text() == tr("Oblique Projection")).trigger()
+    assert top.viewport.camera.projection_mode() == "oblique"
+    assert all(c.viewport.camera.projection_mode() != "oblique"
+               for c in _grid(win).cells[1:])
+    assert win._projection_actions["parallel"].isChecked()
 
 
 def test_a_projection_picked_from_a_label_stays_in_that_view(win):

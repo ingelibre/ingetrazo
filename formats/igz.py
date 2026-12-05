@@ -1000,10 +1000,15 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                 tag = _ifc_json(g.ifc, g.name)
                 if tag is not None:
                     entry["ifc"] = tag
-            if getattr(g, "billboard", False):
-                # True = legacy textured-quad face-me; "mesh" = imported
-                # silhouette whose real geometry turns toward the camera.
-                entry["billboard"] = g.billboard
+            # True = legacy textured-quad face-me; "mesh" = a component whose
+            # real geometry turns toward the camera — also while it stands
+            # still for an open edit (Scene.stands_open), for an auto-save.
+            bb = getattr(g, "billboard", False)
+            if not bb and getattr(scene, "stands_open", None) is not None \
+                    and scene.stands_open(g):
+                bb = "mesh"
+            if bb:
+                entry["billboard"] = bb
             if getattr(g, "material", None):
                 # The container's own paint (issue #47); older readers
                 # ignore the key and show the faces in the default.
@@ -1187,6 +1192,15 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if back:
         payload["back_face_color"] = list(back)
     splanes = getattr(scene, "section_planes", None)
+    if splanes and any(getattr(sp, "owner", None) is not None
+                       for sp in splanes):
+        # A group's planes are written where the group stands now, and go
+        # with it: a group deleted takes its planes out of the file (#1776).
+        from core.section import sync_owned_planes
+        frames = sync_owned_planes(scene)
+        splanes = [sp for sp in splanes
+                   if getattr(sp, "owner", None) is None
+                   or sp.owner in frames]
     sboxes = getattr(scene, "section_boxes", None)
     if sboxes:
         payload["section_boxes"] = [b.to_dict() for b in sboxes]
@@ -1201,7 +1215,8 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         if vis:
             payload["section_view"] = vis
     shown = {}
-    if getattr(scene, "show_hidden_objects", False):
+    from core.live_cut import ghosts_shown
+    if ghosts_shown(scene):          # not the live-cut tools' passing ghosts
         shown["objects"] = True
     if getattr(scene, "show_hidden_geometry", False):
         shown["geometry"] = True
@@ -2062,6 +2077,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.show_section_planes = True
     scene.show_section_cuts = True
     scene.show_hidden_objects = False
+    scene._live_cut_ghosts = False
     scene.show_hidden_geometry = False
     scene.show_axes = True
     scene.grid = None
@@ -2359,12 +2375,15 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         from core.section import SectionPlane
         scene.section_planes = [SectionPlane.from_dict(r)
                                 for r in raw_planes]
-        # One active cut max: keep the FIRST marked active.
-        seen_active = False
+        # One active cut max per context — the model's, each group's
+        # (#1776): keep the FIRST marked active.
+        seen_active: set = set()
         for sp in scene.section_planes:
-            if sp.active and seen_active:
+            owner = getattr(sp, "owner", None)
+            if sp.active and owner in seen_active:
                 sp.active = False
-            seen_active = seen_active or sp.active
+            if sp.active:
+                seen_active.add(owner)
     raw_boxes = payload.get("section_boxes")
     if isinstance(raw_boxes, list):
         from core.section import SectionBox

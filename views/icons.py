@@ -2801,19 +2801,171 @@ def _solid_split(p, ink):
     _solid_keep(p, ink, a.intersected(b), 200)
 
 
+def _solid_split_plane(p, ink):
+    # Split with Plane: one solid in two halves, drawn a little apart
+    # either side of the cutting plane, seen edge-on as a dashed line.
+    disc = _solid_path((24.0, 24.0, 15.0))
+    gap = 2.2                       # each half moves this far off the line
+    for side, corner, alpha in ((1, QPointF(52, 52), 150),
+                                (-1, QPointF(-4, -4), 70)):
+        half = QPainterPath()
+        half.addPolygon(QPolygonF([QPointF(-4, 52), QPointF(52, -4),
+                                   corner]))
+        half.closeSubpath()
+        piece = disc.intersected(half).translated(gap * side, gap * side)
+        _solid_keep(p, ink, piece, alpha)
+    p.save()
+    p.setPen(_dotted(ink, 2.0))
+    p.drawLine(QPointF(5, 43), QPointF(43, 5))
+    p.restore()
+
+
+def _solid_live_ghost(p, path):
+    # The live piece, on every Live Booleans icon: still there, hidden,
+    # acting — a dashed outline in the accent, not the faint ink of what a
+    # plain boolean throws away.
+    pen = _Pen(_accent(), 2.2, Qt.DashLine)
+    pen.setCapStyle(Qt.FlatCap)
+    p.save()
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(path)
+    p.restore()
+
+
+#: The Live Booleans draw another picture than the plain ones (two discs
+#: in a Venn): an OBJECT, a block like a wall, and the round PIECE that
+#: keeps acting on it, dashed in the accent. The block and the piece read
+#: as «this thing, and what works on it», not as two equal solids.
+def _live_body():
+    from PySide6.QtCore import QRectF
+    body = QPainterPath()
+    body.addRect(QRectF(5.0, 17.0, 30.0, 26.0))
+    return body
+
+
+def _live_piece():
+    return _solid_path((33.0, 16.0, 11.5))
+
+
+def _solid_live_union(p, ink):
+    # Live Union: the piece grows out of the block, one with it.
+    body, piece = _live_body(), _live_piece()
+    _solid_keep(p, ink, body.united(piece), 150)
+    _solid_live_ghost(p, piece)
+
+
+def _solid_live_cut(p, ink):
+    # Live Subtract: the piece takes a round bite out of the block's edge.
+    body, piece = _live_body(), _live_piece()
+    _solid_keep(p, ink, body.subtracted(piece), 150)
+    _solid_live_ghost(p, piece)
+
+
+def _solid_live_intersect(p, ink):
+    # Live Intersect: of the block, only what the piece covers stays.
+    body, piece = _live_body(), _live_piece()
+    _solid_gone(p, ink, body)
+    _solid_keep(p, ink, body.intersected(piece), 170)
+    _solid_live_ghost(p, piece)
+
+
+def _live_opening(p, ink):
+    # Opening: a wall with an opening drawn in it, and the box that keeps
+    # cutting it as a live ghost (the accent dashes of the Live Booleans)
+    # standing a little proud of the hole.
+    from PySide6.QtCore import QRectF
+    wall = QPainterPath()
+    wall.addRect(QRectF(6.0, 10.0, 36.0, 28.0))
+    hole = QPainterPath()
+    hole.addRect(QRectF(17.0, 17.0, 14.0, 14.0))
+    _solid_keep(p, ink, wall.subtracted(hole))
+    ghost = QPainterPath()
+    ghost.addRect(QRectF(14.0, 14.0, 20.0, 20.0))
+    _solid_live_ghost(p, ghost)
+
+
+def _live_edit_piece(p, ink):
+    # Edit Piece: the live ghost, and a pencil going into it.
+    a = _solid_path((20.0, 22.0, 13.0))
+    _solid_live_ghost(p, a)
+    p.save()
+    p.setPen(_Pen(ink, 2.6))
+    p.setBrush(Qt.NoBrush)
+    pencil = QPainterPath()
+    pencil.moveTo(41.0, 9.0)
+    pencil.lineTo(45.0, 13.0)
+    pencil.lineTo(28.0, 30.0)
+    pencil.lineTo(23.0, 31.0)
+    pencil.lineTo(24.0, 26.0)
+    pencil.closeSubpath()
+    p.drawPath(pencil)
+    p.restore()
+
+
+def _live_take_out(p, ink):
+    # Take Out: the object whole again, and the piece out of it, solid
+    # now, with the way it went.
+    body = _live_body()
+    _solid_keep(p, ink, body, 150)
+    piece = QPainterPath()
+    piece.addEllipse(QPointF(37.0, 10.0), 8.0, 8.0)
+    p.save()
+    p.setPen(_Pen(ink, 2.6))
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(piece)
+    p.setPen(_Pen(_accent(), 2.4))
+    p.drawLine(QPointF(17.0, 30.0), QPointF(28.0, 19.5))
+    p.drawLine(QPointF(28.0, 19.5), QPointF(21.5, 20.0))
+    p.drawLine(QPointF(28.0, 19.5), QPointF(27.5, 26.0))
+    p.restore()
+
+
+def _live_apply(p, ink):
+    # Apply: the bite stays in the block for good — no piece any more —
+    # and a tick.
+    body, piece = _live_body(), _live_piece()
+    _solid_keep(p, ink, body.subtracted(piece), 150)
+    p.save()
+    pen = _Pen(_accent(), 3.0)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    p.drawPolyline([QPointF(26.0, 13.0), QPointF(32.0, 19.0),
+                    QPointF(44.0, 5.0)])
+    p.restore()
+
+
+def _live_remove(p, ink):
+    # Remove: everything as it was before — the block whole and the piece
+    # where it stood, a plain solid outline: nothing live left. (Take Out
+    # shows ONE piece leaving, with its arrow.)
+    _solid_keep(p, ink, _live_body(), 150)
+    p.save()
+    p.setPen(_Pen(ink, 2.6))
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(_live_piece())
+    p.restore()
+
+
 _SOLID_ICONS = {
     "outer_shell": _solid_outer_shell, "solid_union": _solid_union,
     "solid_subtract": _solid_subtract, "solid_trim": _solid_trim,
     "solid_intersect": _solid_intersect, "solid_split": _solid_split,
+    "solid_split_plane": _solid_split_plane,
+    "solid_live_union": _solid_live_union,
+    "solid_live_cut": _solid_live_cut,
+    "solid_live_intersect": _solid_live_intersect,
 }
 
 
-def solid_cursor(state: str):
+def solid_cursor(state: str, op: str | None = None):
     """The Solid Tools pointer: an arrow with a grey «×» badge over anything
     that is not a solid, and a «1» or «2» on an accent disc over a solid,
-    for the pick it will be."""
+    for the pick it will be. Live Boolean adds its operation (``op``) as a
+    small + − ∩ mark at the top right."""
     from PySide6.QtGui import QCursor, QPainterPath, QPixmap
-    key = ("solid", state)
+    key = ("solid", state, op)
     cached = _cursor_cache.get(key)
     if cached is not None:
         return cached
@@ -2852,10 +3004,37 @@ def solid_cursor(state: str):
         font.setBold(True)
         p.setFont(font)
         p.drawText(QRectF(14.5, 14.5, 15, 15), Qt.AlignCenter, state)
+    if op is not None:
+        _op_mark(p, op)
     p.end()
     cur = QCursor(pm, 1, 1)
     _cursor_cache[key] = cur
     return cur
+
+
+def _op_mark(p, op: str) -> None:
+    """The + − ∩ of a live boolean on a dark tile, drawn as strokes (a font
+    glyph blurs at this size): top right of a 32 px pointer."""
+    p.save()
+    p.setPen(_Pen(Qt.white, 1.0))
+    p.setBrush(QColor(40, 44, 52))
+    p.drawRoundedRect(QRectF(17, 1, 12, 12), 3, 3)
+    pen = _Pen(Qt.white, 1.8)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    if op == "intersect":
+        arch = QPainterPath()
+        arch.moveTo(19.8, 10.5)
+        arch.lineTo(19.8, 7.0)
+        arch.arcTo(QRectF(19.8, 3.8, 6.4, 6.4), 180.0, -180.0)
+        arch.lineTo(26.2, 10.5)
+        p.drawPath(arch)
+    else:
+        p.drawLine(QPointF(19.5, 7.0), QPointF(26.5, 7.0))
+        if op == "union":
+            p.drawLine(QPointF(23.0, 3.5), QPointF(23.0, 10.5))
+    p.restore()
 
 
 def _first_person(p, ink):
@@ -3217,7 +3396,64 @@ def _edge_endpoint(p, ink, mode):
         p.drawPolygon(QPolygonF([QPointF(16, 15), QPointF(7, 32), QPointF(25, 32)]))
 
 
+def _hand_double(p, ink):
+    """Double stroke: a freehand line gone over again, a little off."""
+    for width, alpha, shift, bow in ((2.2, 255, 0.0, -3.0), (1.4, 130, 4.0, 2.5)):
+        color = QColor(ink)
+        color.setAlpha(alpha)
+        p.setPen(_rpen(color, width))
+        p.setBrush(Qt.NoBrush)
+        path = QPainterPath(QPointF(6, 30 + shift))
+        path.quadTo(QPointF(24, 22 + shift + bow), QPointF(43, 18 + shift))
+        p.drawPath(path)
+
+
+def _hand_sketch(p, ink):
+    """Sketch: two loose strokes meeting in a corner, each running past it."""
+    p.setPen(_rpen(ink, 2.2))
+    p.setBrush(Qt.NoBrush)
+    across = QPainterPath(QPointF(4, 35))
+    across.quadTo(QPointF(24, 31), QPointF(44, 35))
+    up = QPainterPath(QPointF(13, 44))
+    up.quadTo(QPointF(10, 24), QPointF(14, 5))
+    p.drawPath(across)
+    p.drawPath(up)
+
+
+def _hand_loose(p, ink):
+    """Loose: two quick strokes of different weight, each running on past
+    the corner as a faint construction line."""
+    faint = QColor(ink)
+    faint.setAlpha(110)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(_rpen(faint, 1.0))
+    p.drawLine(QPointF(2, 36), QPointF(46, 34))
+    p.drawLine(QPointF(14, 46), QPointF(12, 2))
+    p.setPen(_rpen(ink, 2.6))
+    across = QPainterPath(QPointF(10, 36))
+    across.quadTo(QPointF(24, 33), QPointF(38, 35))
+    p.drawPath(across)
+    p.setPen(_rpen(ink, 1.5))
+    up = QPainterPath(QPointF(13, 40))
+    up.quadTo(QPointF(11, 24), QPointF(13, 10))
+    p.drawPath(up)
+
+
+def _hand_technical(p, ink):
+    """Technical: two ruled lines in a square corner, crossing it a little."""
+    p.setPen(_rpen(ink, 2.2))
+    p.drawLine(QPointF(8, 36), QPointF(42, 36))
+    p.drawLine(QPointF(13, 41), QPointF(13, 8))
+    p.setPen(_rpen(ink, 1.4))
+    p.drawLine(QPointF(13, 20), QPointF(36, 20))
+    p.drawLine(QPointF(30, 41), QPointF(30, 16))
+
+
 _DRAW = {
+    "hand_double": _hand_double,
+    "hand_sketch": _hand_sketch,
+    "hand_technical": _hand_technical,
+    "hand_loose": _hand_loose,
     **{"face_" + mode: (lambda p, ink, mode=mode: _face_mode(p, ink, mode))
        for mode in ("wireframe", "hidden_line", "shaded", "textures", "monochrome", "xray")},
     **{key: (lambda p, ink, mode=mode: _edge_cap(p, ink, mode))
@@ -3225,6 +3461,9 @@ _DRAW = {
     **{key: (lambda p, ink, mode=mode: _edge_endpoint(p, ink, mode))
        for mode, key in enumerate(("endpoint_default", "endpoint_round", "endpoint_square", "endpoint_triangle"))},
     **_SOLID_ICONS,
+    "live_opening": _live_opening,
+    "live_edit_piece": _live_edit_piece, "live_take_out": _live_take_out,
+    "live_apply": _live_apply, "live_remove": _live_remove,
     "select": _select, "lasso": _lasso, "line": _line, "freehand": _freehand,
     "side_collapse": _side_collapse, "plus": _plus,
     "overflow_h": _overflow_h, "overflow_v": _overflow_v,

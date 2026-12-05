@@ -329,6 +329,112 @@ EXPOSURE = {"day": -0.6, "night": 0.0, "overcast": -0.3, "panorama": 0.0}
 #: How far the panorama's light can be turned down and up (1 = as it is).
 PANORAMA_LIGHT_RANGE = (0.1, 3.0)
 
+#: The Sun lamp's strength at 100 %, per ambience. Against the physical sky
+#: (resources/blender/render_scene.py, SKY_LIGHT) the day's sun lights a
+#: level floor at midday about four times as much as the whole sky does, as
+#: on a clear day: the sunlit side comes out neutral and only the shade
+#: blue (#1698). The panorama's added sun keeps its own balance (#1814).
+SUN_STRENGTH = {"day": 4.0, "panorama": 3.0}
+
+#: Under the render's look (AgX, a daylit exposure of -0.6): the light a
+#: background gives → the grey it shows as, measured in Blender 5.0. Read
+#: backwards by :func:`backdrop_light`, so the style's sky shows in the
+#: render in about the tones it has in the view.
+_AGX_DAY = ((0.0, 0.0), (0.01, 0.02), (0.03, 0.086), (0.05, 0.137),
+            (0.1, 0.235), (0.2, 0.38), (0.3, 0.482), (0.4, 0.557),
+            (0.5, 0.608), (0.75, 0.694), (1.0, 0.745), (1.5, 0.808),
+            (2.0, 0.847), (3.36, 0.902), (4.5, 0.929), (6.0, 0.953),
+            (8.0, 0.973), (12.0, 0.996))
+
+#: How strongly the style's sky lights the model, per unit of its linear
+#: colour: a nearly white sky gives a floor about a quarter of the light
+#: the day's sun gives it at midday, as the physical sky does.
+STYLE_SKY_LIGHT = 0.33
+
+
+def srgb_to_linear(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def backdrop_light(rgb) -> list:
+    """The light per channel a Blender background needs to show as the
+    screen colour ``rgb`` (0–1) under the day's look."""
+    out = []
+    for c in rgb[:3]:
+        c = max(0.0, min(_AGX_DAY[-1][1], float(c)))
+        for (e0, d0), (e1, d1) in zip(_AGX_DAY, _AGX_DAY[1:]):
+            if c <= d1:
+                t = (c - d0) / (d1 - d0) if d1 > d0 else 0.0
+                out.append(round(e0 + t * (e1 - e0), 5))
+                break
+    return out
+
+
+def style_sky_dict(scene) -> dict:
+    """The style's sky, horizon and ground as the render's world (#1698):
+    ``{"seen": [sky, horizon, ground], "light": [...], "ground": albedo}``
+    — what the camera sees (in the tones of the view) and what lights the
+    model (pale, so the sun still leads), as Blender's linear RGB. A style
+    without a sky shows its flat background all round."""
+    style = getattr(scene, "display_style", None)
+    if style is None:
+        from core.style import Style
+        style = Style()
+    if getattr(style, "sky", True):
+        sky = tuple(style.sky_color)[:3]
+        ground = tuple(style.ground_color)[:3]
+        horizon = (tuple(style.horizon_color)[:3]
+                   if style.horizon_color is not None
+                   else tuple((a + b) / 2.0 for a, b in zip(sky, ground)))
+    else:
+        sky = horizon = ground = tuple(style.background)[:3]
+    tones = (sky, horizon, ground)
+    return {
+        "seen": [backdrop_light(t) for t in tones],
+        "light": [[round(srgb_to_linear(c) * STYLE_SKY_LIGHT, 5)
+                   for c in t] for t in tones],
+        "ground": [round(srgb_to_linear(c), 5) for c in ground],
+    }
+
+
+# ---- The section cut ----------------------------------------------------------
+
+def section_cuts(scene, chords_of=None) -> list:
+    """The cuts the view shows, for the render (#289): ``[{"point",
+    "normal", "color", "tris"}]`` — the active section plane and the faces
+    of the active section box, each with the fill the view paints in it
+    (``tris``: an (N, 3, 3) array, or ``None`` when the cut is not filled)
+    in the colour it paints it, as linear RGB. ``chords_of(plane)`` gives
+    the plane's cut through the model as the view has it
+    (views.viewport ``_section_cut_segments``); without it nothing is
+    filled. ``[]`` when nothing cuts."""
+    from core.section import cut_planes, effective_fill, fill_triangles
+    style = getattr(scene, "display_style", None)
+    out = []
+    for sp in cut_planes(scene):
+        n, p = sp.normal, sp.point
+        cut = {"point": [p.x(), p.y(), p.z()],
+               "normal": [n.x(), n.y(), n.z()], "color": None, "tris": None}
+        pattern, color, _spacing = (effective_fill(sp, style)
+                                    if style is not None
+                                    else ("solid", (0.35, 0.37, 0.41), 0))
+        if pattern != "none" and chords_of is not None:
+            try:
+                chords = chords_of(sp)
+            except Exception:                  # noqa: BLE001 — cut unfilled
+                chords = None
+            tris = fill_triangles(chords, n) if chords is not None else None
+            if tris is not None and len(tris):
+                # A hatched cut sits on a pale ground of its colour, as in
+                # the view; the render shows that ground.
+                if pattern != "solid":
+                    color = tuple(c + (1.0 - c) * 0.78 for c in color[:3])
+                cut["tris"] = tris
+                cut["color"] = [srgb_to_linear(c) for c in color[:3]]
+        out.append(cut)
+    return out
+
 
 def style_panorama(scene) -> str:
     """The path of the style's 360° picture, or "" when it has none or the
@@ -492,7 +598,8 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               ambience: str = "day", lights=(),
               sun_scale: float = 1.0, soft_spread: float = 0.0,
               panorama_light: float = 1.0, panorama_sun: bool = False,
-              serve: bool = False, passes=()) -> Path:
+              serve: bool = False, passes=(), style_sky: bool = False,
+              transparent: bool = False, section=()) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
@@ -503,7 +610,12 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     for the picture and ``panorama_sun`` adds the day's sun to it.
     ``serve`` = Blender builds the scene and
     waits for cameras (:func:`sync_request`) instead of rendering once.
-    ``passes`` (of :data:`PASSES`) are made after the image."""
+    ``passes`` (of :data:`PASSES`) are made after the image.
+    ``style_sky``: the day's sky and ground in the style's colours instead
+    of the physical sky (#1698). ``transparent``: no background — the
+    image's alpha is 0 where no model is, and the ground only catches the
+    shadows (#100). ``section``: :func:`section_cuts`, the cut of the view
+    with its fill (#289)."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
@@ -533,6 +645,13 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         # Only the shadows show, over the picture's own ground (EEVEE
         # cannot: there it stays a grey plane).
         floor["shadows_only"] = True
+    if floor is not None and transparent:
+        # Over a transparent background only the shadows can show.
+        floor["shadows_only"] = True
+    sky_colors = (style_sky_dict(scene)
+                  if style_sky and ambience == "day" else None)
+    if floor is not None and sky_colors is not None:
+        floor["color"] = sky_colors["ground"]
     job = {
         "glb": str(glb),
         "output": str(work / "render.png"),
@@ -544,12 +663,20 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         "ambience": ambience,
         "exposure": EXPOSURE[ambience],
         "sun": sun_toward(scene) if sunny else None,
-        "sun_strength": 3.0 * max(0.0, min(float(sun_scale), 4.0)),
+        "sun_strength": SUN_STRENGTH.get(ambience, 3.0) * max(
+            0.0, min(float(sun_scale), 4.0)),
         "sun_angle": sun_angle(soft_spread),
         "lights": [lt for lt in clean_lights(list(lights)) if lt["on"]],
         "ground": floor,
         "panorama": panorama,
     }
+    if sky_colors is not None:
+        job["style_sky"] = sky_colors
+    if transparent:
+        job["transparent"] = True
+    cuts = _write_cuts(section, work)
+    if cuts:
+        job["section"] = cuts
     if passes:
         job["passes"] = {
             "wanted": passes, "exr": str(passes_exr(work)),
@@ -560,6 +687,24 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     path = work / "job.json"
     path.write_text(json.dumps(job, indent=2), encoding="utf-8")
     return path
+
+
+def _write_cuts(section, work: Path) -> list:
+    """The cuts of :func:`section_cuts` for the job: each fill's triangles
+    in a file of float32 beside it (a cut plaza can make a few MB)."""
+    import numpy as np
+    out = []
+    for i, cut in enumerate(section or ()):
+        entry = {"point": [float(v) for v in cut["point"]],
+                 "normal": [float(v) for v in cut["normal"]]}
+        tris = cut.get("tris")
+        if tris is not None and len(tris):
+            path = work / f"section-{i}.bin"
+            np.asarray(tris, dtype="<f4").reshape(-1).tofile(path)
+            entry["fill"] = str(path)
+            entry["color"] = [float(c) for c in cut["color"]]
+        out.append(entry)
+    return out
 
 
 def work_base() -> Path:

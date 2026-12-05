@@ -643,3 +643,100 @@ class SolidOperationCommand(Command):
             owner.insert(min(i, len(owner)), g)
         scene.selection = set(self._selection or ())
         scene.version += 1
+
+
+# ---- Split by a plane ----------------------------------------------------------
+
+def _half_space(origin, normal, reach: float, fid: int):
+    """A box ``reach`` wide every way that has one face on the plane
+    through ``origin`` and lies on the side ``normal`` points to. Every
+    triangle carries ``fid``: the cut faces it leaves are told apart from
+    the solid's own by that id."""
+    import manifold3d as m3d
+    n = np.asarray(normal, dtype=np.float64)
+    n = n / np.linalg.norm(n)
+    helper = (np.array((1.0, 0.0, 0.0)) if abs(n[0]) < 0.9
+              else np.array((0.0, 1.0, 0.0)))
+    u = np.cross(n, helper)
+    u /= np.linalg.norm(u)
+    w = np.cross(n, u)
+    o = np.asarray(origin, dtype=np.float64)
+    v = np.array([o + reach * (su * u + sw * w) + reach * h * n
+                  for h in (0.0, 1.0) for su in (-1, 1) for sw in (-1, 1)])
+    # Corners: index = 4*h + 2*(su>0) + (sw>0).
+    quads = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1),
+             (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    t = []
+    for a, b, c, d in quads:
+        t += [(a, b, c), (a, c, d)]
+    t = np.asarray(t, dtype=np.uint64)
+    pa, pb, pc = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    if np.einsum("ij,ij->i", pa - o, np.cross(pb - o, pc - o)).sum() < 0:
+        t = t[:, ::-1].copy()
+    f = np.full(len(t), fid, dtype=np.uint64)
+    return m3d.Manifold(m3d.Mesh64(vert_properties=v, tri_verts=t, face_id=f))
+
+
+def _cut_face_attrs(group, paint, effective_attrs) -> dict:
+    """What the faces a plane cut opens wear: the group's paint, else the
+    material that covers most of its surface — a red box cut in two shows
+    red inside, not the default white."""
+    if paint:
+        return dict(effective_attrs({}, paint))
+    keys = ("color", "texture", "opacity", "mat")
+    area: dict = {}
+    first: dict = {}
+    for f in world_mesh(group).faces:
+        if getattr(f, "interior", False):
+            continue
+        attrs = f.attrs or {}
+        mine = {k: attrs[k] for k in keys if k in attrs}
+        key = repr(sorted(mine.items()))
+        area[key] = area.get(key, 0.0) + f.area()
+        first.setdefault(key, mine)
+    if not area:
+        return {}
+    best = max(area, key=area.get)
+    return {k: (dict(v) if isinstance(v, dict) else
+                list(v) if isinstance(v, list) else v)
+            for k, v in first[best].items()}
+
+
+def split_by_plane(group, origin, normal) -> list:
+    """The two pieces a plane cuts a solid group or component into, as new
+    groups: the piece on the side ``normal`` points to first. Both keep the
+    group's name and layer and every face its material; the faces the cut
+    opens take the group's paint, else its most used material. Raises :class:`SolidError` when it is no
+    solid or the plane does not go through it (a plane lying on one of its
+    faces does not cut it either)."""
+    from core.group import effective_material
+    from core.materials import effective_attrs
+    _need_solid(group)
+    sources = _Sources()
+    man = _to_manifold(group, sources)
+    cap = len(sources.attrs)
+    sources.attrs.append(_cut_face_attrs(group, effective_material(group),
+                                         effective_attrs))
+    o = np.array((origin.x(), origin.y(), origin.z()), dtype=np.float64)
+    n = np.array((normal.x(), normal.y(), normal.z()), dtype=np.float64)
+    if np.linalg.norm(n) < 1e-12:
+        raise SolidError("no cut")
+    lo, hi = man.bounding_box()[:3], man.bounding_box()[3:]
+    corners = np.array([(x, y, z) for x in (lo[0], hi[0])
+                        for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    reach = 4.0 * float(np.abs(corners - o).max()) + 1.0
+    box = _half_space(o, n, reach, cap)
+    tiny = 1e-9 * max(1.0, reach) ** 3
+    pieces = []
+    for part in (man ^ box, man - box):
+        if part.is_empty() or part.volume() <= tiny:
+            raise SolidError("no cut")
+        pieces.append(part)
+    layer = getattr(group, "layer", None)
+    made = []
+    for part in pieces:
+        loops = _loops_from(part, sources)
+        if not loops:
+            raise SolidError("no cut")
+        made.append(_group_from_loops(loops, sources, group.name, layer))
+    return made

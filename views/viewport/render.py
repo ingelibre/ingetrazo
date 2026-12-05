@@ -232,6 +232,10 @@ class RenderMixin:
         self._program.setUniformValue1f(self._loc_shade, 1.0)
         self._program.setUniformValue(self._loc_hard_cutout, 0)
         self._program.setUniformValue1f(self._loc_fade, 0.0)
+        # The baked light until a face pass asks for the style's (#606).
+        self._program.setUniformValue(self._loc_light_mode, 0)
+        self._program.setUniformValue(self._loc_color_baked, 0)
+        self._face_light_on = False
         # The backdrop is at infinity and has no world-space depth.  Fog is
         # armed only after it has drawn, for the actual 3D scene below.
         self._program.setUniformValue(self._loc_fog_enable, 0)
@@ -587,6 +591,7 @@ class RenderMixin:
             if not self._style_ground_visible(style):
                 self._draw_shadow_ground(style)
             self._program.setUniformValue(self._loc_shadow_enable, 1)
+        self._set_face_lighting(True, style, mode)
         self._program.setUniformValue(self._loc_material_opaque, int(not style.material_transparency))
         self._program.setUniformValue1f(self._loc_xray_opacity, style.xray_opacity / 100.0 if xray else 1.0)
         self._gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
@@ -796,6 +801,8 @@ class RenderMixin:
         if mode in ("textures", "shaded") and not _NO_BACK_TINT:
             self._program.setUniformValue(self._loc_back_shade, 1)
         self._draw_instanced_faces(mode, style)
+        # Components that face the camera: drawn as these, turned (#1648).
+        self._draw_turning_faces(mode, style)
         self._program.setUniformValue(self._loc_back_shade, 0)
         # Shadows stop at the face passes: edges, overlays, previews and
         # billboards stay unlit (v1 scope).
@@ -842,7 +849,10 @@ class RenderMixin:
 
         if not style.material_transparency or mode == "hidden_line":
             self._draw_face_material_runs(mode, style)
+        # The cut's fill is a flat colour of the style, not a face.
+        self._set_face_lighting(False)
         self._draw_section_fill(mode, style)
+        self._draw_group_cut_fills(mode, style)    # each group's own (#1776)
         # Ambient occlusion (#954): onto the opaque faces only — the glass
         # below, the billboards, highlights and every edge come after it.
         if (not self._style_ground_visible(style)
@@ -853,6 +863,7 @@ class RenderMixin:
         # Translucent material runs (.skp trans with useTrans): drawn
         # after everything opaque, blended, depth-tested but not depth-
         # written, so glass/mesh screens show what's behind them.
+        self._set_face_lighting(True, style, mode)
         if (style.material_transparency and (style.transparency_quality == "nicer" or mode == "shaded")
                 and mode in ("textures", "shaded", "xray")):
             self._draw_face_material_runs(mode, style,
@@ -941,6 +952,7 @@ class RenderMixin:
             self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
             self._gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
 
+        self._set_face_lighting(False)
         self._program.setUniformValue(self._loc_material_opaque, 0)
         self._program.setUniformValue1f(self._loc_xray_opacity, 1.0)
         self._gl.glDepthMask(GL_TRUE)
@@ -1011,6 +1023,7 @@ class RenderMixin:
             self._draw_preview_faces()
             self._draw_groups_preview(mvp)
         self._draw_hidden_ghosts(mvp)
+        self._draw_terrain_grids(mvp, style, mode)
 
         self._draw_scaffold(mvp, w, h)
 
@@ -1079,6 +1092,7 @@ class RenderMixin:
             if show_edges:
                 self._set_color(*_ecol, 1.0)
                 self._draw_instanced_edges()
+                self._draw_turning_edges()
         if show_edges and getattr(style, "model_linetypes", True):
             self._draw_model_linetype_dashes()
         if xray_edges:
@@ -1141,6 +1155,7 @@ class RenderMixin:
             self._hover_edges_vao.release()
         self._set_section_clip(False)
         self._draw_section_cut_edges()   # ON the planes — each by the others
+        self._draw_group_cut_edges()     # each group's own cut (#1776)
 
     def _draw_scaffold(self, mvp, w, h) -> None:
         """The axes, the guides and the dashed box of the group being
@@ -1583,6 +1598,34 @@ class RenderMixin:
             self._view_style(), self.scene)
         self._program.setUniformValue(self._loc_back_color,
                                       QVector4D(r, g, b, 1.0))
+
+    #: Styles ▸ Faces ▸ Lighting (#606, #1273) → ``u_light_mode``.
+    _FACE_LIGHT_CODES = {"camera": 1, "none": 2}
+
+    def _set_face_lighting(self, on: bool, style=None, mode=None,
+                           baked_color: bool = False) -> None:
+        """The style's lighting on the face passes (basic.frag
+        ``u_light_mode``), or back to the baked light with ``on`` False.
+        Only the looks that draw the materials' colours take it: Hidden
+        line and Monochrome stay flat. ``baked_color``: the plain colour
+        of the draws to come carries the bake (a tool's preview)."""
+        code = 0
+        if on:
+            style = style if style is not None else self._effective_style()
+            mode = mode if mode is not None else base_face_mode(style)
+            if mode in ("textures", "shaded", "xray"):
+                code = self._FACE_LIGHT_CODES.get(
+                    getattr(style, "face_lighting", "default"), 0)
+        if code == 0 and not getattr(self, "_face_light_on", False):
+            return                              # nothing set: nothing to undo
+        if code:
+            f = self.camera.forward()
+            self._program.setUniformValue(
+                self._loc_view_dir, QVector3D(-f.x(), -f.y(), -f.z()))
+        self._program.setUniformValue(self._loc_light_mode, code)
+        self._program.setUniformValue(self._loc_color_baked,
+                                      int(bool(code) and baked_color))
+        self._face_light_on = bool(code)
 
     def _shade_factor(self, normal) -> float:
         """Diffuse factor (0.62..1.0) of a face normal against the fixed
@@ -2291,6 +2334,7 @@ class RenderMixin:
             return
         m = self._groups_preview_transform()
         self._program.setUniformValue(self._loc_mvp, mvp * m)
+        self._set_face_lighting(True)
         n = getattr(self, "_pv_vcol_count", 0)
         if n:
             self._program.setUniformValue(self._loc_use_vcolor, 1)
@@ -2320,6 +2364,7 @@ class RenderMixin:
             self._set_cutout(False)
             self._pv_tex_vao.release()
             self._program.setUniformValue(self._loc_use_tex, 0)
+        self._set_face_lighting(False)
         n = getattr(self, "_pv_edges_count", 0)
         if n:
             self._set_color(1.0, 0.45, 0.0, 1.0)   # selection orange: moving
@@ -2483,6 +2528,84 @@ class RenderMixin:
             self._gl.glDrawArrays(GL_LINES, 0, n_edges)
             self._ghost_edges_vao.release()
         self._program.setUniformValue(self._loc_stipple, 0)
+
+    # ---- Terrain grids (right-click ▸ Show Grid) ----------------------------
+    #: How strongly a terrain's grid is drawn over its faces (0–1): enough to
+    #: count the cells, faint beside the model's own edges.
+    TERRAIN_GRID_ALPHA = 0.35
+
+    def _terrain_grid_points(self):
+        """World ends ``(n, 6)`` float32 of the soft edges of the terrain
+        open for editing, when its grid is on
+        (:func:`core.terrain_mesh.grid_shown`) — read off its chunk, so a
+        terrain inside another group comes out where it stands. Closed,
+        a terrain reads smooth: the grid is for shaping it (Marco,
+        2026-11-29: «que la malla se vea solo cuando la edito»). ``None``
+        with no grid to draw."""
+        import numpy as np
+        from core.terrain_mesh import grid_shown
+        sc = self.scene
+        ctx = getattr(sc, "edit_group", None)
+        if ctx is None or not grid_shown(ctx):
+            return None
+        parts = []
+        for g in self._placements():
+            # The open group itself, or the proxy that draws it nested.
+            if g is not ctx and not (getattr(g, "owner", None) is ctx
+                                     and g.mesh is ctx.mesh):
+                continue
+            ch = self._group_chunk(g)
+            sp = ch.get("soft_pts") if hasattr(ch, "get") else None
+            if sp is not None and len(sp):
+                parts.append(np.asarray(sp, dtype=np.float32).reshape(-1, 6))
+        if not parts:
+            return None
+        return np.concatenate(parts)
+
+    def _sync_terrain_grids(self) -> int:
+        """The scratch VBO of the terrain grids, rebuilt only when the
+        placements or the model change. Returns how many vertices to draw."""
+        key = (self._placements_epoch(), _cache_ver(self), id(self.scene.mesh),
+               id(getattr(self.scene, "edit_group", None)))
+        # A GL re-init drops the buffer (_LAZY_GL) and keeps the key.
+        if (getattr(self, "_terrain_grid_key", None) == key
+                and (not self._terrain_grid_count
+                     or getattr(self, "_terrain_grid_vao", None) is not None)):
+            return self._terrain_grid_count
+        pts = self._terrain_grid_points()
+        self._terrain_grid_key = key
+        self._terrain_grid_count = 0 if pts is None else len(pts) * 2
+        if not self._terrain_grid_count:
+            return 0
+        if getattr(self, "_terrain_grid_vao", None) is None:
+            self._terrain_grid_vao, self._terrain_grid_vbo = \
+                self._create_dynamic()
+            # Making a buffer releases the shader program (see the stretched
+            # edges' buffer): made mid-frame, everything drawn after it —
+            # the open group's edges, the axes — went missing.
+            self._program.bind()
+        raw = pts.tobytes()
+        self._terrain_grid_vbo.bind()
+        self._terrain_grid_vbo.allocate(raw, len(raw))
+        self._terrain_grid_vbo.release()
+        return self._terrain_grid_count
+
+    def _draw_terrain_grids(self, mvp, style, mode) -> None:
+        """The open terrain's soft inner edges as fine see-through lines,
+        while they stay soft: the ground shades smooth and its cells still
+        read (the Terrain tools turn it on; right-click ▸ Show Grid).
+        Follows the style's edges — no edges, no grid."""
+        if not (getattr(style, "edges", True) or mode == "wireframe"):
+            return
+        n = self._sync_terrain_grids()
+        if not n:
+            return
+        ec = style.edge_color
+        self._program.setUniformValue(self._loc_mvp, mvp)
+        self._set_color(ec[0], ec[1], ec[2], self.TERRAIN_GRID_ALPHA)
+        self._terrain_grid_vao.bind()
+        self._gl.glDrawArrays(GL_LINES, 0, n)
+        self._terrain_grid_vao.release()
 
     @staticmethod
     def _hover_face_data(face: Face, placement=None) -> array:
@@ -3068,6 +3191,9 @@ class RenderMixin:
             return
         self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
         self._gl.glPolygonOffset(1.0, 1.0)
+        # The style's lighting as on the model; the colours of the runs
+        # below carry the bake.
+        self._set_face_lighting(True, baked_color=True)
         if data:
             self._preview_faces_vbo.bind()
             raw = data.tobytes()
@@ -3118,6 +3244,7 @@ class RenderMixin:
             self._program.setUniformValue(self._loc_use_tex, 0)
             if opacity < 1.0:
                 self._program.setUniformValue1f(self._loc_opacity, 1.0)
+        self._set_face_lighting(False)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
 
     def _bake_preview_faces(self, faces, tool=None):
@@ -3730,8 +3857,14 @@ class RenderMixin:
         scene = self.scene
         idx = self._pick_flat(self._pick_index(near="all"))
         ttags = htags = stags = None
+        # The groups their own planes cut (#1776): their rows stay as drawn
+        # (cut) and are marked; a drawing takes them whole from the parts.
+        cut_places = self._hlr_cut_placements()
+        t_cut = h_cut = None
         if getattr(idx, "tri_v0", None) is not None and len(idx.tri_v0):
             keep = idx.ent_vis[idx.tri_ent]
+            if cut_places:
+                t_cut = self._hlr_cut_tri_rows(idx, cut_places)[keep]
             v0 = idx.tri_v0[keep]
             tris = np.stack([v0, v0 + idx.tri_e1[keep],
                              v0 + idx.tri_e2[keep]], axis=1)
@@ -3755,6 +3888,14 @@ class RenderMixin:
                  else np.zeros(len(idx.gedge_a), dtype=bool))
             hard_parts.append(np.stack([idx.gedge_a[m], idx.gedge_b[m]],
                                        axis=1).astype(np.float64))
+            if cut_places:
+                places = getattr(idx, "gedge_places", None) or ()
+                gcut = np.array([id(p) in cut_places for p in places]
+                                if len(places) == len(idx.gedge_groups)
+                                else [False] * len(idx.gedge_groups),
+                                dtype=bool)
+                h_cut = (gcut[idx.gedge_gi[m]] if len(gcut)
+                         else np.zeros(int(m.sum()), dtype=bool))
             if tags:
                 # Its placement's layer — the nearest container's, not the
                 # top-level object's (#1503) — unless the edge carries one
@@ -3815,6 +3956,7 @@ class RenderMixin:
             soft_parts.append(np.asarray(ls, dtype=np.float64))
             n_parts.append(np.asarray(ln, dtype=np.float64))
             stag_parts.append(np.asarray(lst, dtype=object))
+        soft_cut: list = [np.zeros(len(p), dtype=bool) for p in soft_parts]
         for g in self._placements():
             if (getattr(g, "billboard", False)
                     or not scene.entity_visible(g)):
@@ -3825,6 +3967,8 @@ class RenderMixin:
                 continue
             soft_parts.append(
                 np.asarray(sp, dtype=np.float64).reshape(-1, 2, 3))
+            soft_cut.append(np.full(len(soft_parts[-1]), id(g) in cut_places,
+                                    dtype=bool))
             n1 = np.where(np.asarray(ch["soft_single"])[:, None], np.nan,
                           np.asarray(ch["soft_n1"], dtype=np.float64))
             n_parts.append(np.stack(
@@ -3844,13 +3988,119 @@ class RenderMixin:
                 else np.empty((0, 2, 3)))
         soft_n = (np.concatenate(n_parts) if n_parts
                   else np.empty((0, 2, 3)))
-        if not tags:
-            return tris, hard, soft, soft_n
-        htags = (np.concatenate(htag_parts) if htag_parts
-                 else np.empty(0, dtype=object))
-        stags = (np.concatenate(stag_parts) if stag_parts
-                 else np.empty(0, dtype=object))
-        return tris, hard, soft, soft_n, ttags, htags, stags
+        if tags:
+            htags = (np.concatenate(htag_parts) if htag_parts
+                     else np.empty(0, dtype=object))
+            stags = (np.concatenate(stag_parts) if stag_parts
+                     else np.empty(0, dtype=object))
+            arrays = (tris, hard, soft, soft_n, ttags, htags, stags)
+        else:
+            arrays = (tris, hard, soft, soft_n)
+        if not cut_places:
+            return arrays
+        from core.hlr import HlrGeometry
+        n_loose = len(hard) - (len(h_cut) if h_cut is not None else 0)
+        rows = (t_cut if t_cut is not None
+                else np.zeros(len(tris), dtype=bool),
+                np.concatenate([h_cut if h_cut is not None
+                                else np.zeros(0, dtype=bool),
+                                np.zeros(n_loose, dtype=bool)]),
+                np.concatenate(soft_cut) if soft_cut
+                else np.zeros(0, dtype=bool))
+        return HlrGeometry(arrays, self._hlr_group_parts(cut_places, tags),
+                           rows)
+
+    def _hlr_cut_placements(self) -> dict:
+        """``{id(placement): placement}`` of the visible placements a
+        group's own plane cuts (#1776) — ``{}`` for nearly every model."""
+        scene = self.scene
+        if not any(getattr(sp, "owner", None) is not None
+                   for sp in getattr(scene, "section_planes", None) or ()):
+            return {}
+        out = {}
+        for g in self._placements():
+            if (getattr(g, "billboard", False)
+                    or not scene.entity_visible(g)):
+                continue
+            if self._group_cuts_for(g):
+                out[id(g)] = g
+        return out
+
+    @staticmethod
+    def _hlr_cut_tri_rows(idx, cut_places):
+        """Per pick-index triangle: whether it is of a cut placement."""
+        import numpy as np
+        places = getattr(idx, "ent_placements", None) or []
+        pidx = getattr(idx, "ent_place_idx", None)
+        if pidx is None or not len(places):
+            return np.zeros(len(idx.tri_ent), dtype=bool)
+        cut = np.array([id(p) in cut_places for p in places] + [False],
+                       dtype=bool)
+        # -1 (loose) reads the last entry: never cut.
+        return cut[np.asarray(pidx)[idx.tri_ent]]
+
+    def _hlr_group_parts(self, cut_places, tags: bool) -> list:
+        """Each cut placement WHOLE, as :class:`core.hlr.GroupPart` with
+        the planes that cut it: its chunk before the cut (#1776)."""
+        import numpy as np
+        from core.hlr import GroupPart
+        from core.layers import DEFAULT_LAYER, inherited_layer, layer_of
+        nan = float("nan")
+        out = []
+        for g in cut_places.values():
+            ch = self._group_chunk(g)
+            raw = ch.get("raw", ch)
+            v0 = raw.get("v0")
+            if v0 is not None and len(v0):
+                v0 = np.asarray(v0, dtype=np.float64)
+                tris = np.stack(
+                    [v0, v0 + np.asarray(raw["e1"], dtype=np.float64),
+                     v0 + np.asarray(raw["e2"], dtype=np.float64)], axis=1)
+            else:
+                tris = np.empty((0, 3, 3))
+            hard = (np.frombuffer(raw["edges"], dtype=np.float32)
+                    .reshape(-1, 2, 3).astype(np.float64)
+                    if raw.get("edges") else np.empty((0, 2, 3)))
+            sp = raw.get("soft_pts")
+            if sp is not None and len(sp):
+                soft = np.asarray(sp, dtype=np.float64).reshape(-1, 2, 3)
+                n1 = np.where(np.asarray(raw["soft_single"])[:, None], nan,
+                              np.asarray(raw["soft_n1"], dtype=np.float64))
+                soft_n = np.stack(
+                    [np.asarray(raw["soft_n0"], dtype=np.float64), n1],
+                    axis=1)
+            else:
+                soft = soft_n = np.empty((0, 2, 3))
+            ttags = htags = stags = None
+            if tags:
+                owner = inherited_layer(g)
+                faces = raw.get("faces") or ()
+                ttags = np.empty(len(tris), dtype=object)
+                ttags[:] = owner
+                ents = raw.get("tri_ent")
+                if ents is not None and len(ents) == len(tris):
+                    by_face: dict = {}
+                    for k, fi in enumerate(np.asarray(ents).tolist()):
+                        tag = by_face.get(fi)
+                        if tag is None:
+                            try:
+                                own = layer_of(faces[fi])
+                            except (IndexError, TypeError, AttributeError):
+                                own = DEFAULT_LAYER
+                            tag = by_face[fi] = (own if own != DEFAULT_LAYER
+                                                 else owner)
+                        ttags[k] = tag
+                own = raw.get("edge_layer")
+                htags = np.array([(o or owner) for o in own]
+                                 if own is not None and len(own) == len(hard)
+                                 else [owner] * len(hard), dtype=object)
+                own = raw.get("soft_layer")
+                stags = np.array([(o or owner) for o in own]
+                                 if own is not None and len(own) == len(soft)
+                                 else [owner] * len(soft), dtype=object)
+            out.append(GroupPart(tris, hard, soft, soft_n, ttags, htags,
+                                 stags, self._group_cuts_for(g)))
+        return out
 
     def hlr_geometry_now(self):
         """:meth:`hlr_geometry` (without tags) with the layers as they are
@@ -3914,12 +4164,17 @@ class RenderMixin:
         # maps, term by term, so the arrays are the ones a bake makes.
         batches: dict = {}
         inst_cache = getattr(self, "_inst_chunks", None) or {}
+        # The groups their own planes cut (#1776): drawn cut here, never
+        # batched whole, and marked for a drawing to take them whole.
+        cut_places = self._hlr_cut_placements()
+        cut_parts: set = set()           # id() of the arrays of cut groups
         for g in self._placements():
             if (getattr(g, "billboard", False)
                     or not scene.entity_visible(g)):
                 continue
             xf = getattr(g, "xform", None)
-            if xf is not None and getattr(g, "mesh", None) is not None:
+            if (xf is not None and getattr(g, "mesh", None) is not None
+                    and id(g) not in cut_places):
                 base = self._group_chunk(
                     _proto_wrapper(self, g.mesh, _paint_of(self, g)))
                 cur = inst_cache.get(id(g))
@@ -3927,6 +4182,7 @@ class RenderMixin:
                         base["uid"], tuple(xf.data()), base.get("rev")):
                     batches.setdefault(id(base), (base, []))[1].append(xf)
                     continue
+            before = (len(tri_parts), len(hard_parts), len(soft_parts))
             ch = self._group_chunk(g)
             v0 = ch.get("v0")
             if v0 is not None and len(v0):
@@ -3948,6 +4204,10 @@ class RenderMixin:
                 n_parts.append(np.stack(
                     [np.asarray(ch["soft_n0"], dtype=np.float64), n1],
                     axis=1))
+            if id(g) in cut_places:
+                for arrs, n0 in zip((tri_parts, hard_parts, soft_parts),
+                                    before):
+                    cut_parts.update(id(a) for a in arrs[n0:])
 
         for base, xfs in batches.values():
             _batch_instances(base, xfs, tri_parts, hard_parts, soft_parts,
@@ -3955,8 +4215,19 @@ class RenderMixin:
 
         def cat(parts, shape):
             return np.concatenate(parts) if parts else np.empty(shape)
-        return (cat(tri_parts, (0, 3, 3)), cat(hard_parts, (0, 2, 3)),
-                cat(soft_parts, (0, 2, 3)), cat(n_parts, (0, 2, 3)))
+        arrays = (cat(tri_parts, (0, 3, 3)), cat(hard_parts, (0, 2, 3)),
+                  cat(soft_parts, (0, 2, 3)), cat(n_parts, (0, 2, 3)))
+        if not cut_places:
+            return arrays
+
+        def marks(parts):
+            return (np.concatenate([np.full(len(a), id(a) in cut_parts,
+                                            dtype=bool) for a in parts])
+                    if parts else np.zeros(0, dtype=bool))
+        from core.hlr import HlrGeometry
+        return HlrGeometry(arrays, self._hlr_group_parts(cut_places, False),
+                           (marks(tri_parts), marks(hard_parts),
+                            marks(soft_parts)))
 
     def _effective_style(self):
         """The display style this frame draws with (Styles): the
@@ -3973,7 +4244,15 @@ class RenderMixin:
                          background=(1.0, 1.0, 1.0))
         if self.style_override is not None:
             return self.style_override
-        return self._view_style() or Style()
+        style = self._view_style() or Style()
+        # A live piece open for editing (a hole's box, a cylinder) sits in
+        # the wall it cuts: X-ray while it is open, so its edges show. Only
+        # this frame's style — the document's stays as the user set it.
+        from core.live_cut import editing_piece
+        if editing_piece(self.scene) and not xray_enabled(style):
+            style = style.copy()
+            style.xray = True
+        return style
 
     def _view_style(self):
         """The style this view shows outside the composer: its own when it

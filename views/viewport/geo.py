@@ -125,7 +125,10 @@ class GeoMixin:
                         # «transported» into an opened file (issue #75).
                         "_billboard_world", "_placement_proxies",
                         "_placement_tops", "_arc_mid_by_mesh",
-                        "_billboard_extents", "_figure_tokens")
+                        "_billboard_extents", "_figure_tokens",
+                        # A group's own cut (#1776): the clipped chunks and
+                        # the real group behind each placement proxy.
+                        "_cut_chunks", "_proxy_real")
 
     def reset_tiles(self) -> None:
         """Drop cached GL textures + pending images (source/datum changed)."""

@@ -35,7 +35,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
                                QPushButton, QScrollArea, QStyle, QToolButton,
                                QVBoxLayout, QWidget)
 
-from core.camera import (FOV_RANGE, MAX_SHIFT, SENSOR_RANGE_MM, SENSORS,
+from core.camera import (FOV_RANGE, MAX_SHIFT, OBLIQUE_ANGLE_RANGE,
+                         OBLIQUE_SCALE_RANGE, SENSOR_RANGE_MM, SENSORS,
                          focal_from_fov)
 from core.i18n import tr
 from views.composition_guides import (FLIP_H, FLIP_V, GUIDE_COLOURS, GUIDES,
@@ -53,6 +54,13 @@ SENSOR_CHOICES = (
     ("aps_c", "APS-C (23.6 × 15.6 mm)"),
     ("micro_four_thirds", "Micro 4/3 (17.3 × 13 mm)"),
     ("super_35", "Super 35 (24.9 × 18.7 mm)"),
+)
+
+#: The oblique projections (#1257), as the list names them.
+OBLIQUE_CHOICES = (
+    ("cavalier", "Cavalier"),
+    ("cabinet", "Cabinet"),
+    ("military", "Military"),
 )
 
 #: Picture frames offered, as (width / height, label). ``None`` = no frame.
@@ -171,9 +179,33 @@ class CameraSettingsDialog(QDialog):
         self.projection = QComboBox()
         for mode, label in (("perspective", tr("Perspective")),
                             ("two_point", tr("Two-Point Perspective")),
-                            ("parallel", tr("Parallel Projection"))):
+                            ("parallel", tr("Parallel Projection")),
+                            ("oblique", tr("Oblique Projection"))):
             self.projection.addItem(label, mode)
         form.addRow(tr("Projection:"), self.projection)
+        # The oblique projection's own settings, shown with it (#1257).
+        self.oblique_kind = QComboBox()
+        for key, label in OBLIQUE_CHOICES:
+            self.oblique_kind.addItem(tr(label), key)
+        self.oblique_kind.setToolTip(tr(
+            "Cavalier, cabinet and military views: parallel, with the depth "
+            "drawn slanted, as by hand with a set square."))
+        alo, ahi = OBLIQUE_ANGLE_RANGE
+        self.oblique_angle = _spin(alo, ahi, 0, "°")
+        self.oblique_angle.setSingleStep(15.0)   # 30°, 45°, 60° in a click
+        self.oblique_angle.setToolTip(tr(
+            "The slant of the depth; in a military, how far the plan turns."))
+        self.oblique_side = QComboBox()
+        self.oblique_side.addItem(tr("To the right"), 1)
+        self.oblique_side.addItem(tr("To the left"), -1)
+        self.oblique_side.setToolTip(tr(
+            "The side the depth runs off to (the X axis, in a military)."))
+        form.addRow(tr("Oblique type:"), self.oblique_kind)
+        form.addRow(tr("Angle:"), self.oblique_angle)
+        form.addRow(tr("Side:"), self.oblique_side)
+        self._oblique_rows = (self.oblique_kind, self.oblique_angle,
+                              self.oblique_side)
+        self._oblique_form = form
         lo, hi = getattr(window, "FOV_RANGE", FOV_RANGE)
         self.preset = QComboBox()
         self.preset.addItem(tr("Custom"), None)
@@ -267,6 +299,15 @@ class CameraSettingsDialog(QDialog):
         self.shift_x.setToolTip(tr(
             "Slides the picture sideways without turning the camera."))
         form.addRow(tr("Horizontal shift:"), self.shift_x)
+        slo, shi = OBLIQUE_SCALE_RANGE
+        self.oblique_scale = _spin(slo, shi, 2)
+        self.oblique_scale.setSingleStep(0.05)
+        self.oblique_scale.setToolTip(tr(
+            "How much of the depth an oblique view draws (of the heights, "
+            "in a military): 1 is whole, 0.5 half. Choosing the type puts "
+            "back its own."))
+        form.addRow(tr("Reduction:"), self.oblique_scale)
+        self._scale_form = form
         adv.addWidget(lens)
         clip, form = section(tr("Clipping"), "clipping")
         self.near_on = QCheckBox(tr("Manual"))
@@ -304,6 +345,10 @@ class CameraSettingsDialog(QDialog):
         # ---- Wiring ----------------------------------------------------------
         self.more.toggled.connect(self.set_advanced)
         self.projection.currentIndexChanged.connect(self._on_projection)
+        self.oblique_kind.currentIndexChanged.connect(self._on_oblique_kind)
+        self.oblique_angle.valueChanged.connect(self._on_oblique_angle)
+        self.oblique_side.currentIndexChanged.connect(self._on_oblique_side)
+        self.oblique_scale.valueChanged.connect(self._on_oblique_scale)
         for box in self.eye + self.target:
             box.valueChanged.connect(self._on_position)
         self.preset.currentIndexChanged.connect(self._on_preset)
@@ -552,6 +597,7 @@ class CameraSettingsDialog(QDialog):
                 put(box, v)
             i = self.projection.findData(cam.projection_mode())
             self.projection.setCurrentIndex(max(0, i))
+            self._show_oblique(cam)
             persp = cam.perspective
             for w in (self.focal, self.fov, self.preset, self.sensor,
                       self.sensor_w, self.sensor_h):
@@ -574,8 +620,10 @@ class CameraSettingsDialog(QDialog):
             if i < 0 or abs(cam.focal_mm - round(cam.focal_mm)) > 0.05:
                 i = 0
             self.preset.setCurrentIndex(i)
-            # Two-point keeps its verticals: no roll there.
-            self.roll.setEnabled(cam.projection_mode() != "two_point")
+            # Two-point keeps its verticals, an oblique view its picture
+            # plane square to the world: no roll there.
+            self.roll.setEnabled(cam.projection_mode()
+                                 not in ("two_point", "oblique"))
             put(self.roll, cam.roll_deg)
             put(self.shift_x, cam.shift_x * 100.0)
             put(self.shift_y, cam.shift_y * 100.0)
@@ -601,6 +649,55 @@ class CameraSettingsDialog(QDialog):
                              and bool(cam.composition_turn & part))
         finally:
             self._syncing = False
+
+    def _show_oblique(self, cam) -> None:
+        """The oblique rows, only while the view is oblique, showing it."""
+        ob = getattr(cam, "oblique", None) if not cam.perspective else None
+        on = ob is not None
+        changed = False
+        for w in self._oblique_rows:
+            if self._oblique_form.isRowVisible(w) != on:
+                self._oblique_form.setRowVisible(w, on)
+                changed = True
+        if self._scale_form.isRowVisible(self.oblique_scale) != on:
+            self._scale_form.setRowVisible(self.oblique_scale, on)
+            changed = True
+        if changed:
+            self._refit_soon()
+        if not on:
+            return
+        self.oblique_kind.setCurrentIndex(
+            max(0, self.oblique_kind.findData(ob.kind)))
+        self.oblique_side.setCurrentIndex(
+            max(0, self.oblique_side.findData(ob.side)))
+        if not self.oblique_angle.hasFocus():
+            self.oblique_angle.setValue(ob.angle_deg)
+        if not self.oblique_scale.hasFocus():
+            self.oblique_scale.setValue(ob.reduction)
+
+    def _change_oblique(self, **changes) -> None:
+        """An oblique setting typed or picked here."""
+        if self._syncing:
+            return
+        vp, cam = self._viewport(), self._camera()
+        ob = getattr(cam, "oblique", None)
+        if vp is None or ob is None:
+            return
+        vp.set_oblique(ob.replaced(**changes))
+        self._repaint()
+
+    def _on_oblique_kind(self, _i=None) -> None:
+        # The type brings its own reduction (a cabinet halves the depth).
+        self._change_oblique(kind=self.oblique_kind.currentData(), scale=None)
+
+    def _on_oblique_angle(self, _v=None) -> None:
+        self._change_oblique(angle_deg=self.oblique_angle.value())
+
+    def _on_oblique_side(self, _i=None) -> None:
+        self._change_oblique(side=self.oblique_side.currentData())
+
+    def _on_oblique_scale(self, _v=None) -> None:
+        self._change_oblique(scale=self.oblique_scale.value())
 
     # ---- Edits ----------------------------------------------------------------
     def _on_projection(self, _i=None) -> None:
@@ -689,6 +786,9 @@ class CameraSettingsDialog(QDialog):
                # The two-point slide has no box here: it stays as it is.
                "pan_shift_x": getattr(cam, "pan_shift_x", 0.0),
                "pan_shift_y": getattr(cam, "pan_shift_y", 0.0)}
+        if getattr(cam, "oblique", None) is not None:
+            # Not one of these fields either: the projection stays oblique.
+            raw["oblique"] = cam.oblique.to_dict()
         if self.near_on.isChecked():
             raw["clip_near"] = self.near.value()
         if self.far_on.isChecked():

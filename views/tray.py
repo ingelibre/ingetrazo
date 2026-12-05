@@ -2944,6 +2944,30 @@ class MaterialsPanel(QWidget):
             "selected, re-stamps them (undoable)"))
         apply_btn.clicked.connect(self._on_apply_texture_edit)
         tint_row.addWidget(apply_btn)
+        # How see-through the material is (#1326), a colour or a texture:
+        # the view, the exports and the render show it. A material of the
+        # model changes on every face that wears it, as the slider is let
+        # go (one undo step); any other, for what is painted next.
+        op_row = QHBoxLayout()
+        edit_col.addLayout(op_row)
+        op_row.setContentsMargins(0, 0, 0, 0)
+        op_row.addWidget(QLabel(tr("Opacity")))
+        self._opacity_slider = QSlider(Qt.Horizontal)
+        self._opacity_slider.setObjectName("material_opacity_slider")
+        style_slider(self._opacity_slider)
+        self._opacity_slider.setRange(5, 100)
+        self._opacity_slider.setSingleStep(5)
+        self._opacity_slider.setPageStep(10)
+        self._opacity_slider.setValue(100)
+        self._opacity_slider.setToolTip(tr(
+            "How see-through the material is: 100 % is opaque. It changes "
+            "on every face that wears it."))
+        self._opacity_label = QLabel("100 %")
+        self._opacity_label.setMinimumWidth(40)
+        self._opacity_slider.valueChanged.connect(self._on_opacity_moved)
+        self._opacity_slider.sliderReleased.connect(self._on_opacity_set)
+        op_row.addWidget(self._opacity_slider, 1)
+        op_row.addWidget(self._opacity_label)
         self._edit_body.setVisible(False)
 
         def _toggle_edit(on):
@@ -4004,6 +4028,45 @@ class MaterialsPanel(QWidget):
             "Active material named '{name}' — click faces to paint it",
             name=new), 3000)
 
+    def _on_opacity_moved(self, value: int) -> None:
+        self._opacity_label.setText(f"{value} %")
+        if not self._opacity_slider.isSliderDown():
+            self._on_opacity_set()           # the keyboard, the wheel
+
+    def _on_opacity_set(self) -> None:
+        """The Opacity slider of «Edit texture» was let go (#1326)."""
+        if PaintTool.current_is_default:
+            return
+        value = _normal_opacity(self._opacity_slider.value() / 100.0)
+        if value == _normal_opacity(PaintTool.current_opacity):
+            return
+        mat = PaintTool.current_material
+        scene = self._window.viewport.scene
+        if mat is not None and mat.name in scene.materials:
+            from core.history import SetMaterialOpacityCommand
+            if self._executed(SetMaterialOpacityCommand(mat.name, value)):
+                self._restamped(mat.name, scene.materials[mat.name])
+            return
+        PaintTool.current_opacity = value
+        if mat is not None:
+            from dataclasses import replace
+            PaintTool.current_material = replace(mat, opacity=value)
+        self._refresh_preview()
+        self._window.statusBar().showMessage(
+            tr("Active material changed — click faces to paint it"), 3000)
+
+    def _sync_opacity_slider(self) -> None:
+        slider = self._opacity_slider
+        if slider.isSliderDown():
+            return
+        slider.setEnabled(not PaintTool.current_is_default)
+        value = _normal_opacity(PaintTool.current_opacity)
+        pct = 100 if value is None else int(round(value * 100))
+        slider.blockSignals(True)
+        slider.setValue(pct)
+        slider.blockSignals(False)
+        self._opacity_label.setText(f"{slider.value()} %")
+
     def _on_pick_active_color(self) -> None:
         """The colour button of «Active:»."""
         if PaintTool.current_is_default or PaintTool.current_texture:
@@ -4492,6 +4555,7 @@ class MaterialsPanel(QWidget):
                 and PaintTool.current_texture is not None) else None)
 
     def _refresh_preview(self) -> None:
+        self._sync_opacity_slider()
         self._refresh_name_bar()
         self._sync_image_row()
         self._mark_active()
@@ -4938,14 +5002,52 @@ class StylesPanel(QWidget):
             ("triangle", "endpoint_triangle", "Triangle")))
         edges.addLayout(endpoint_row, 5, 1)
 
+        # Hand-drawn edges: an architect's freehand sketch (each edge bows a
+        # little and runs past its ends) or a technical drawing inked by
+        # hand; the last button goes over the sketch's edges twice.
+        self._hand_drawn = QCheckBox(tr("Hand-drawn"))
+        self._hand_drawn.setToolTip(tr(
+            "Draw the edges as a freehand sketch. Geometry stays unchanged."))
+        self._hand_drawn.toggled.connect(self._apply_edits)
+        edges.addWidget(self._hand_drawn, 6, 0)
+        self._hand_amount = self._edge_pixels(self._hand_drawn, "hand_amount", (1, 10))
+        self._hand_amount.setToolTip(tr(
+            "How far a stroke strays from its edge, in screen pixels."))
+        hand_row = QHBoxLayout()
+        hand_row.setSpacing(3)
+        hand_row.addWidget(self._hand_amount)
+        self._hand_styles = self._edge_shapes(hand_row, (
+            ("sketch", "hand_sketch",
+             "Sketch: loose strokes that bow and run past the corners"),
+            ("technical", "hand_technical",
+             "Technical: straight inked lines with a hand-drawn finish"),
+            ("loose", "hand_loose",
+             "Loose: quick strokes of varied weight with long, faint construction lines")))
+        # _edge_shapes ends its row with a stretch: the double stroke
+        # button goes before it, beside the two hands.
+        hand_row.takeAt(hand_row.count() - 1)
+        from views.icons import tool_icon
+        self._hand_double = QToolButton()
+        self._hand_double.setCheckable(True)
+        self._hand_double.setIcon(tool_icon("hand_double"))
+        self._hand_double.setProperty("icon_key", "hand_double")
+        self._hand_double.setToolTip(tr("Double stroke: go over some edges a second time"))
+        self._hand_double.setAccessibleName(tr("Double stroke"))
+        self._hand_double.setFixedSize(26, 26)
+        self._hand_double.setIconSize(QSize(20, 20))
+        self._hand_double.toggled.connect(self._apply_edits)
+        hand_row.addWidget(self._hand_double)
+        hand_row.addStretch(1)
+        edges.addLayout(hand_row, 6, 1)
+
         self._dashes = QCheckBox(tr("Layer line"))
         self._dashes.setToolTip(tr(
             "Show the line patterns assigned in Layers. Continuous layers stay solid. "
             "Turn off to draw all layer lines solid; back edges keep their own dashes."))
         self._dashes.toggled.connect(self._apply_edits)
-        edges.addWidget(self._dashes, 6, 0, 1, 2)
+        edges.addWidget(self._dashes, 7, 0, 1, 2)
 
-        edges.addWidget(QLabel(tr("Color:")), 7, 0)
+        edges.addWidget(QLabel(tr("Color:")), 8, 0)
         color_row = QHBoxLayout()
         self._edge_color_mode = QComboBox()
         self._edge_color_mode.setToolTip(tr(
@@ -4959,9 +5061,9 @@ class StylesPanel(QWidget):
         self._edge_c = self._swatch(tr("Edge color"), "edge_color")
         self._edge_c.setFixedWidth(28)
         color_row.addWidget(self._edge_c)
-        edges.addLayout(color_row, 7, 1)
+        edges.addLayout(color_row, 8, 1)
         self._edge_material_help = self._notice(self._edge_color_mode.toolTip())
-        edges.addWidget(self._edge_material_help, 8, 0, 1, 2)
+        edges.addWidget(self._edge_material_help, 9, 0, 1, 2)
         # Hidden Geometry (#831): the same switch as Camera ▸ Hidden
         # Geometry — the hidden edges and faces, and the soft edges of a
         # curved surface (a cylinder's facets), drawn dotted. A scene flag,
@@ -4973,7 +5075,7 @@ class StylesPanel(QWidget):
             "surfaces (a cylinder's facets), dotted — the same as Camera ▸ "
             "Hidden Geometry."))
         self._hidden_geo.toggled.connect(self._on_hidden_geometry)
-        edges.addWidget(self._hidden_geo, 9, 0, 1, 2)
+        edges.addWidget(self._hidden_geo, 10, 0, 1, 2)
 
         faces.addWidget(QLabel(tr("Front color:")), 1, 0)
         self._front_c = self._swatch(
@@ -5295,6 +5397,23 @@ class StylesPanel(QWidget):
         self._shadow_outline_width.setToolTip(tr("Size in screen pixels, independent of zoom."))
         self._shadow_outline_width.valueChanged.connect(self._apply_edits)
         faces.addWidget(self._shadow_outline_width, 13, 1, alignment=Qt.AlignLeft)
+        # How the faces are lit (#606, #1273): the fixed light from above,
+        # a light from the camera, or none — white faces stay white. The
+        # cast shadows keep drawing over any of them.
+        faces.addWidget(QLabel(tr("Lighting:")), 14, 0)
+        self._face_lighting = QComboBox()
+        self._face_lighting.setToolTip(tr(
+            "How the faces are lit: from above, as always; from the camera, "
+            "so a face seen head-on shows its true color; or not at all, "
+            "every face in its true color. Cast shadows still draw when "
+            "they are on."))
+        for key, title in (("default", "From above"),
+                           ("camera", "From the camera"),
+                           ("none", "None (true colors)")):
+            self._face_lighting.addItem(tr(title), key)
+        self._face_lighting.setAccessibleName(tr("Lighting:"))
+        self._face_lighting.currentIndexChanged.connect(self._apply_edits)
+        faces.addWidget(self._face_lighting, 14, 1)
 
         from views.watermarks_panel import WatermarksPanel
         self._watermarks = WatermarksPanel(self._style, self._watermark_changed, self)
@@ -5442,8 +5561,15 @@ class StylesPanel(QWidget):
         for toggle, field in ((self._profiles, self._profile_width),
                               (self._depth_cue, self._depth_cue_width),
                               (self._extensions, self._extension_length),
-                              (self._endpoints, self._endpoint_length)):
+                              (self._endpoints, self._endpoint_length),
+                              (self._hand_drawn, self._hand_amount)):
             field.setEnabled(toggle.isChecked())
+        for button in self._hand_styles.buttons():
+            button.setEnabled(self._hand_drawn.isChecked())
+        # A technical drawing is inked once.
+        self._hand_double.setEnabled(
+            self._hand_drawn.isChecked()
+            and self._hand_styles.checkedButton().property("shape") in ("sketch", "loose"))
         for button in self._profile_caps.buttons():
             button.setEnabled(self._profiles.isChecked())
         for button in self._endpoint_types.buttons():
@@ -5461,6 +5587,10 @@ class StylesPanel(QWidget):
         xray = self._xray.isChecked()
         for widget in (self._xray_label, self._xray_slider, self._xray_opacity):
             widget.setEnabled(xray)
+        # Hidden line and Monochrome draw every face flat: no light to pick.
+        lighting = getattr(self, "_face_lighting", None)
+        if lighting is not None:
+            lighting.setEnabled(self._mode.currentData() in ("textures", "shaded"))
 
     def _shown_color(self, attr: str):
         """The colour a swatch shows for ``attr``. Optional colours use a
@@ -5553,6 +5683,11 @@ class StylesPanel(QWidget):
             self._endpoint_size.setValue(style.endpoint_size)
             for button in self._endpoint_types.buttons():
                 button.setChecked(button.property("shape") == style.endpoint_type)
+            self._hand_drawn.setChecked(style.hand_drawn)
+            self._hand_amount.setValue(style.hand_amount)
+            for button in self._hand_styles.buttons():
+                button.setChecked(button.property("shape") == style.hand_style)
+            self._hand_double.setChecked(style.hand_double)
             self._dashes.setChecked(style.dashes)
             self._edge_color_mode.setCurrentIndex(
                 self._edge_color_mode.findData(style.edge_color_mode))
@@ -5595,6 +5730,8 @@ class StylesPanel(QWidget):
             self._shadow_line_width.setValue(getattr(style, "shadow_hatch_width", 1))
             self._fill_shadow_linetypes(getattr(style, "shadow_linetype", "continuous"))
             self._sync_shadow_look_controls()
+            self._face_lighting.setCurrentIndex(max(0, self._face_lighting.findData(
+                getattr(style, "face_lighting", "default"))))
             self._ao_dist.setValue(
                 self._ao_dist_pos(getattr(style, "ao_distance", 0.5)))
             self._ao_int.setValue(round(getattr(style, "ao_intensity", 1.0)
@@ -5663,6 +5800,10 @@ class StylesPanel(QWidget):
         style.endpoint_length = self._endpoint_length.value()
         style.endpoint_type = self._endpoint_types.checkedButton().property("shape")
         style.endpoint_size = self._endpoint_size.value()
+        style.hand_drawn = self._hand_drawn.isChecked()
+        style.hand_amount = self._hand_amount.value()
+        style.hand_style = self._hand_styles.checkedButton().property("shape")
+        style.hand_double = self._hand_double.isChecked()
         style.dashes = self._dashes.isChecked()
         style.edge_color_mode = self._edge_color_mode.currentData()
         self._sync_edge_controls()
@@ -5693,6 +5834,7 @@ class StylesPanel(QWidget):
         style.shadow_hatch_angle = self._shadow_angle.value()
         style.shadow_hatch_width = self._shadow_line_width.value()
         style.shadow_linetype = self._shadow_linetype.currentData() or "continuous"
+        style.face_lighting = self._face_lighting.currentData() or "default"
         self._sync_shadow_look_controls()
         style.ao_intensity = self._ao_int.value() / 10.0
         self._sync_ao_controls()
@@ -6421,6 +6563,15 @@ class ShadowsPanel(QWidget):
         self._locate_btn.clicked.connect(self._on_add_location)
         grid.addWidget(self._locate_btn, 12, 0, 1, 2)
 
+        # Translucent shadows (#1387): document data, like the date.
+        self._translucent = QCheckBox(tr("Translucent materials let light through"))
+        self._translucent.setToolTip(tr(
+            "Glass and see-through images cast a lighter shadow, the more "
+            "transparent the lighter; a cut-out image casts its outline. "
+            "Off: below 70 % opacity no shadow, from it a full one."))
+        self._translucent.toggled.connect(self._apply)
+        grid.addWidget(self._translucent, 13, 0, 1, 2)
+
         self.refresh()
 
     def _shadows(self):
@@ -6552,6 +6703,7 @@ class ShadowsPanel(QWidget):
             self._time.setValue(sh.hour * 60 + sh.minute)
             self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
             self._dark.setValue(round((1.0 - sh.darkness) * 100))
+            self._translucent.setChecked(bool(getattr(sh, "translucent", False)))
             idx = self._tz.findData(sh.utc_offset)
             self._tz.setCurrentIndex(idx if idx >= 0 else 0)
             from core.sun import scene_north_deg
@@ -6647,6 +6799,7 @@ class ShadowsPanel(QWidget):
         v = self._time.value()
         sh.hour, sh.minute = v // 60, v % 60
         sh.darkness = 1.0 - self._dark.value() / 100.0
+        sh.translucent = self._translucent.isChecked()
         sh.utc_offset = self._tz.currentData()
         self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
         # A date/zone/site change moves the daylight window; the slider
@@ -6817,6 +6970,13 @@ class EntityInfoPanel(QWidget):
         self._array = None               # the array the fields are showing
         self._array_row = self._build_array_row()
         lay.addWidget(self._array_row)
+        # A 3D text (core/text3d.py): its letters, font and sizes, changed
+        # here — the dialog's fields without the dialog (#731).
+        self._text3d = None              # the text the fields are showing
+        self._text3d_row = self._build_text3d_row()
+        # Right under the name, where the boceto of #731 put it: the
+        # letters are what a text is about, before its paint or layer.
+        lay.insertWidget(lay.indexOf(self._def_page) + 1, self._text3d_row)
         # Object flags (a group or component): hide and lock as checkboxes,
         # the way Entity Info shows them. Checking one runs the undo command;
         # as hide/lock deselect their object, the panel empties afterwards.
@@ -6845,12 +7005,14 @@ class EntityInfoPanel(QWidget):
             tr("Name:"), tr("Instance:"), tr("Definition:"), tr("Sides:"),
             tr("Segments:"), tr("Radius:"), tr("Front:"), tr("Back:"),
             tr("Material:"), tr("Layer:"), tr("Copies:"), tr("Distance:"),
-            tr("Total:"), tr("Angle:"))) + 4
+            tr("Total:"), tr("Angle:"), tr("Text:"), tr("Font:"),
+            tr("Height:"), tr("Thickness:"))) + 4
         for cap in (self._name_caption, self._def_caption,
                     self._seg_caption, self._radius_caption,
                     self._front_caption, self._back_caption,
                     self._mat_caption, self._layer_caption,
-                    self._copies_caption, self._step_caption):
+                    self._copies_caption, self._step_caption,
+                    *self._t3d_captions):
             cap.setFixedWidth(cap_w)
         # A steady height. Selecting something used to resize this panel —
         # one line for nothing, two for an edge, four and a layer row for a
@@ -6872,6 +7034,7 @@ class EntityInfoPanel(QWidget):
         self._first_row.hide()
         self._opening_box.hide()
         self._array_row.hide()
+        self._text3d_row.hide()
         self._radius_caption.hide()
         self._radius_box.hide()
         self._front_caption.hide()
@@ -6935,9 +7098,132 @@ class EntityInfoPanel(QWidget):
         self._refresh_layer(sel)
         self._refresh_opening(sel)
         self._refresh_array(sel)
+        self._refresh_text3d(sel)
         self._refresh_flags(sel)
         self._refresh_soft(sel)
         self._update_minimum_height()
+
+    # ---- 3D text --------------------------------------------------------------
+    def _build_text3d_row(self) -> QWidget:
+        from PySide6.QtWidgets import (QComboBox, QFontComboBox, QGridLayout,
+                                       QHBoxLayout, QLineEdit)
+        from views.length_field import LengthSpinBox
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        captions = [QLabel(tr(t)) for t in ("Text:", "Font:", "Height:",
+                                            "Thickness:")]
+        self._t3d_captions = captions
+        self._t3d_text = QLineEdit()
+        self._t3d_text.setToolTip(tr(
+            "The letters of this 3D text — Enter lays them out again"))
+        self._t3d_text.editingFinished.connect(self._on_text3d_text)
+        self._t3d_font = QFontComboBox()
+        # The font list's widest name must not widen the panel (245 px).
+        self._t3d_font.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self._t3d_font.setMinimumContentsLength(6)
+        self._t3d_font.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        # ``activated``, not ``currentFontChanged``: arrowing through the
+        # closed list must not lay the letters out at every step.
+        self._t3d_font.activated.connect(self._on_text3d_font)
+        style_row = QHBoxLayout()
+        style_row.setContentsMargins(0, 0, 0, 0)
+        self._t3d_bold = QCheckBox(tr("Bold"))
+        self._t3d_bold.toggled.connect(
+            lambda on: self._edit_text3d({"bold": bool(on)}))
+        self._t3d_italic = QCheckBox(tr("Italic"))
+        self._t3d_italic.toggled.connect(
+            lambda on: self._edit_text3d({"italic": bool(on)}))
+        style_row.addWidget(self._t3d_bold)
+        style_row.addWidget(self._t3d_italic)
+        style_row.addStretch(1)
+        self._t3d_height = LengthSpinBox(minimum=0.001, maximum=1000.0)
+        self._t3d_height.setKeyboardTracking(False)   # one layout per entry
+        self._t3d_height.valueChanged.connect(
+            lambda v: self._edit_text3d({"height": float(v)}))
+        self._t3d_depth = LengthSpinBox(minimum=0.0, maximum=1000.0)
+        self._t3d_depth.setKeyboardTracking(False)
+        self._t3d_depth.setToolTip(tr("0 leaves flat faces (no extrusion)"))
+        self._t3d_depth.valueChanged.connect(
+            lambda v: self._edit_text3d({"thickness": float(v)}))
+        grid.addWidget(captions[0], 0, 0)
+        grid.addWidget(self._t3d_text, 0, 1)
+        grid.addWidget(captions[1], 1, 0)
+        grid.addWidget(self._t3d_font, 1, 1)
+        # Under the captions too: beside them, two long words (Russian) made
+        # the panel wider than its 245 px.
+        grid.addLayout(style_row, 2, 0, 1, 2)
+        grid.addWidget(captions[2], 3, 0)
+        grid.addWidget(self._t3d_height, 3, 1)
+        grid.addWidget(captions[3], 4, 0)
+        grid.addWidget(self._t3d_depth, 4, 1)
+        grid.setColumnStretch(1, 1)
+        return box
+
+    def _text3d_of(self, sel: list):
+        """The one 3D text the selection is — the text itself, or a letter
+        picked inside it while it is open — else ``None``."""
+        if not (len(sel) == 1 and isinstance(sel[0], Group)):
+            return None
+        if getattr(sel[0], "text3d", None):
+            return sel[0]
+        finder = getattr(self._window, "_selected_text3d", None)
+        return finder() if callable(finder) else None
+
+    def _refresh_text3d(self, sel: list) -> None:
+        from PySide6.QtGui import QFont
+        from core.text3d import text_is_pristine
+        text = self._text3d_of(sel)
+        changed = text is not self._text3d
+        self._text3d = text
+        self._text3d_row.setVisible(text is not None)
+        if text is None:
+            return
+        rec = text.text3d
+        editable = text_is_pristine(text)
+        self._text3d_row.setEnabled(editable)
+        self._text3d_row.setToolTip("" if editable else tr(
+            "This text's letters were edited by hand, so it can no "
+            "longer be regenerated as text."))
+        self._updating = True
+        try:
+            if changed or not self._t3d_text.hasFocus():
+                self._t3d_text.setText(rec.get("text", ""))
+            if rec.get("font"):
+                self._t3d_font.setCurrentFont(QFont(rec["font"]))
+            self._t3d_bold.setChecked(bool(rec.get("bold", True)))
+            self._t3d_italic.setChecked(bool(rec.get("italic", False)))
+            self._t3d_height.setValue(float(rec.get("height", 0.25)))
+            self._t3d_depth.setValue(float(rec.get("thickness", 0.05)))
+        finally:
+            self._updating = False
+
+    def _edit_text3d(self, changes: dict) -> None:
+        """Lay the text out again with ``changes`` over its parameters —
+        one undo step, the same command as the dialog's."""
+        if self._updating or self._text3d is None:
+            return
+        from core.text3d import TEXT_KEYS, text_params
+        rec = self._text3d.text3d or {}
+        old = {k: rec.get(k) for k in TEXT_KEYS}
+        params = text_params(**{**{k: v for k, v in old.items()
+                                   if v is not None}, **changes})
+        if params != old:
+            apply = getattr(self._window, "apply_text3d", None)
+            if callable(apply):
+                apply(self._text3d, params)
+        self.refresh()
+
+    def _on_text3d_text(self) -> None:
+        text = self._t3d_text.text().strip()
+        if not text:                     # blank: keep the letters there are
+            self.refresh()
+            return
+        self._edit_text3d({"text": text})
+
+    def _on_text3d_font(self, _index: int) -> None:
+        self._edit_text3d({"font": self._t3d_font.currentFont().family()})
 
     # ---- Live array ---------------------------------------------------------
     def _build_array_row(self) -> QWidget:
@@ -7999,11 +8285,15 @@ class EntityInfoPanel(QWidget):
         ])
 
     def _describe_text3d(self, e) -> str:
-        return "<br>".join([
-            f"<b>{tr('3D Text')}</b>",
-            f"{tr('Height')}: {fmt_len(e.text3d.get('height', 0.0))}",
-            f"{tr('Thickness')}: {fmt_len(e.text3d.get('thickness', 0.0))}",
-        ])
+        """The heading of a 3D text; its letters, font and sizes are the
+        editable fields below (#731). A text whose letters were reshaped
+        by hand says why those fields are greyed."""
+        from core.text3d import text_is_pristine
+        rows = [f"<b>{tr('3D Text')}</b>"]
+        if not text_is_pristine(e):
+            rows.append(tr("This text's letters were edited by hand, so it "
+                           "can no longer be regenerated as text."))
+        return "<br>".join(rows)
 
     @staticmethod
     def _describe_section(e) -> str:

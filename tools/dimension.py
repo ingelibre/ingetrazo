@@ -71,7 +71,11 @@ class DimensionTool(AxisMagnet, Tool):
         cam = getattr(ctx.viewport, "camera", None)
         if cam is None:
             return p
-        return project_to_view_plane(p, self.a, cam.target - cam.eye())
+        # ``sight``: an oblique view (#1257) faces a side square but
+        # projects slanted — no elevation to flatten the dimension into.
+        sight = getattr(cam, "sight", None)
+        forward = sight() if sight is not None else cam.target - cam.eye()
+        return project_to_view_plane(p, self.a, forward)
 
     def _locked_dir(self) -> QVector3D | None:
         """The direction a held arrow pins the placement to, as in Line."""

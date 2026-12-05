@@ -346,14 +346,36 @@ class History:
         # looks for its own command on top of the stack (a hot retype)
         # still finds it.
         self._follow_openings(cmd, openings_before)
+        self._follow_platforms(cmd)
+        self._follow_live_pieces(cmd)
         self._keep_paint_cv(cmd, before)
         self.undo_stack.append(cmd)
         cap = int(getattr(self, "max_steps", 0) or 0)
         if cap > 0 and len(self.undo_stack) > cap:
             del self.undo_stack[:len(self.undo_stack) - cap]
         self.redo_stack.clear()
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
+
+    def _follow_platforms(self, cmd) -> None:
+        """Terrains with live platforms (core/terrain_platform.py): made
+        again when a platform changed, settled when something else edited
+        the ground - in this same undo step."""
+        from core import terrain_platform
+        try:
+            made = terrain_platform.follow(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        if not made:
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + made
+        if callable(self.on_notice) and any(m.settled for m in made):
+            from core.i18n import tr
+            self.on_notice(tr(
+                "The terrain was edited by hand: its platforms stay where "
+                "they are, and are no longer editable"))
 
     def _follow_openings(self, cmd, openings_before) -> None:
         from core import openings
@@ -377,6 +399,33 @@ class History:
             self.on_notice(tr(
                 "{name} is a component with other copies: Make Unique to "
                 "cut an opening in it", name=follow.refused[0]))
+
+    def _follow_live_pieces(self, cmd) -> None:
+        """Live pieces (core/live_cut.py) whose object this command took
+        away show again, in this same undo step: undo hides them and they
+        act on their object again."""
+        from core import live_cut
+        try:
+            pieces = live_cut.stray_pieces(self.scene)
+            if not pieces:
+                return
+            release = live_cut.ReleasePiecesCommand(pieces)
+            release.do(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + [
+            release]
+
+    def _sync_live_cuts(self) -> None:
+        """After every command, undo and redo: the holes of live cuts
+        (core/live_cut.py) follow whatever just changed. Never the reason a
+        command fails: at worst a hole is out of date."""
+        from core import live_cut
+        try:
+            live_cut.sync(self.scene)
+        except Exception as exc:  # noqa: BLE001
+            self._log_failure(self, exc)
 
     def _rebind_dimensions(self) -> None:
         """After every command, undo and redo: a dimension whose vertex
@@ -425,6 +474,7 @@ class History:
         self._in_command_mesh(cmd, back)
         self._keep_paint_cv(cmd, before)
         self.redo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 
@@ -443,6 +493,7 @@ class History:
         self._keep_paint_cv(cmd, before)
         self._tag_new_objects(objs_before)
         self.undo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 
@@ -2144,6 +2195,55 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
         scene.version += 1
 
 
+class SetMaterialOpacityCommand(RestampMaterialCommand):
+    """Change how see-through a registry material is — a colour or a
+    texture — on every face, group, component and edge that wears it, in
+    one undo step (#1326). Only the opacity changes: each face keeps its
+    own texture placement. ``opacity`` 1 (or ``None``) is opaque, and an
+    opaque material says nothing about it, as before."""
+
+    def __init__(self, name, opacity) -> None:
+        super().__init__(name, None)
+        value = None if opacity is None else max(0.0, min(1.0, float(opacity)))
+        self._opacity = None if value is None or value >= 0.99995 else value
+
+    def _with(self, paint):
+        out = dict(paint)
+        if self._opacity is None:
+            out.pop("opacity", None)
+        else:
+            out["opacity"] = self._opacity
+        return out
+
+    def do(self, scene) -> None:
+        from dataclasses import replace
+        old = scene.materials.get(self._name)
+        if old is None:
+            return
+        if self._old_faces is None:
+            self._old_material = old
+            self._old_faces = [
+                (f, {k: f.attrs.get(k) for k in self._KEYS})
+                for f in self._targets(scene)]
+            self._old_groups = [(g, g.material)
+                                for g in self._painted_groups(scene)]
+            self._new = replace(old, opacity=self._opacity)
+        scene.materials[self._name] = self._new
+        for f, _before in self._old_faces:
+            if self._opacity is None:
+                f.attrs.pop("opacity", None)
+            else:
+                f.attrs["opacity"] = self._opacity
+        for g, before in self._old_groups or []:
+            if isinstance(before, dict):
+                g.material = self._with(before)
+        self._count_meshes(scene)
+        _dirty_group_chunks(scene)
+        scene.version += 1
+
+    undo = EditTexturedMaterialCommand.undo
+
+
 class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
     """Change the IMAGE of a textured registry material, keeping its name,
     on every face, group, component and edge that wears it (#1771).
@@ -2619,14 +2719,16 @@ class AddGuideCommand(Command):
 
 class PlaceSectionPlaneCommand(Command):
     """Place a section plane. The new plane immediately becomes
-    the ACTIVE cut of the context; undo restores the previous one."""
+    the ACTIVE cut of the context — the model's, or its group's when it
+    belongs to one (#1776); undo restores the previous one."""
 
     def __init__(self, plane) -> None:
         self.plane = plane
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        owner = getattr(self.plane, "owner", None)
+        self._prev_active = scene.active_section(owner)
         scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
         scene.selection.clear()
@@ -2639,7 +2741,8 @@ class PlaceSectionPlaneCommand(Command):
         scene.selection.discard(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.bump_sections()
 
 
@@ -2685,19 +2788,24 @@ class SetActiveSectionCommand(Command):
     """Make ``plane`` the active cut (or ``None`` to deactivate) — the
     Active Cut toggle / double-click."""
 
-    def __init__(self, plane) -> None:
+    def __init__(self, plane, owner=None) -> None:
         self.plane = plane
+        #: Whose cut: the plane's context, or — deactivating, ``plane``
+        #: ``None`` — the model's unless a group's uid is given (#1776).
+        self.owner = (getattr(plane, "owner", None) if plane is not None
+                      else owner)
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = scene.active_section()
-        scene.set_active_section(self.plane)
+        self._prev = scene.active_section(self.owner)
+        scene.set_active_section(self.plane, owner=self.owner)
         scene.bump_sections()
 
     def undo(self, scene) -> None:
         prev = self._prev
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=self.owner)
         scene.bump_sections()
 
 
@@ -2713,12 +2821,13 @@ class SetSectionModeCommand(Command):
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = (scene.active_section(),
+        owner = getattr(self.plane, "owner", None)
+        self._prev = (scene.active_section(owner),
                       bool(getattr(self.plane, "hidden", False)))
         if self.cut:
             scene.set_active_section(self.plane)
         elif self.plane.active:
-            scene.set_active_section(None)
+            scene.set_active_section(None, owner=owner)
         self.plane.hidden = not self.frame
         if self.plane.hidden:
             scene.selection.discard(self.plane)
@@ -2727,7 +2836,8 @@ class SetSectionModeCommand(Command):
     def undo(self, scene) -> None:
         active, hidden = self._prev
         scene.set_active_section(
-            active if active in scene.section_planes else None)
+            active if active in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         self.plane.hidden = hidden
         scene.bump_sections()
 
@@ -3045,7 +3155,8 @@ class CreatePlanCommand(Command):
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        self._prev_active = scene.active_section(
+            getattr(self.plane, "owner", None))
         if self.add_plane:
             scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
@@ -3063,7 +3174,8 @@ class CreatePlanCommand(Command):
             scene.section_planes.remove(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.selection.discard(self.plane)
         scene.version += 1
 
@@ -6356,6 +6468,88 @@ class LockCommand(Command):
         for g, prev in zip(self._groups, self._prev):
             g.locked = prev
         scene.version += 1
+
+
+def face_camera_targets(scene, selection) -> tuple[list, bool]:
+    """``(components, possible)`` for «Always Face Camera» (#1648): the
+    selected components with every copy of each (the turn belongs to the
+    component, as its definition does), and whether the option can be
+    given to them. It cannot to a component holding groups of its own: the
+    face-me pass turns the component's own geometry only, and the groups
+    inside would stay still. Image cutouts (a person picture) are left out:
+    they face the camera already, and always."""
+    from core.group import Group
+    from core.openings import siblings
+    out: list = []
+    seen: set = set()
+    for e in selection:
+        if (not isinstance(e, Group) or not e.is_component()
+                or getattr(e, "billboard", False) is True):
+            continue
+        for g in siblings(scene, e):
+            if id(g) not in seen:
+                seen.add(id(g))
+                out.append(g)
+    # Turning it OFF is always possible (an imported face-me may hold groups).
+    possible = bool(out) and (
+        all(getattr(g, "billboard", False) == "mesh" for g in out)
+        or all(not g.children and g.mesh is not None and g.mesh.faces
+               for g in out))
+    return out, possible
+
+
+class FaceCameraCommand(Command):
+    """Turn «Always Face Camera» on or off for components (#1648). On, the
+    component is a mesh face-me: the viewport turns its geometry about the
+    vertical axis through its feet toward the camera every frame, the way
+    an imported face-me figure turns. Previous flags are kept, so a mixed
+    set undoes exactly."""
+
+    def __init__(self, groups, on: bool = True) -> None:
+        self._groups = list(groups)
+        self._on = bool(on)
+        self._prev: list = []
+
+    def do(self, scene) -> None:
+        self._prev = [self._flag(scene, g) for g in self._groups]
+        for g in self._groups:
+            self._set(scene, g, "mesh" if self._on else False)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, prev in zip(self._groups, self._prev):
+            self._set(scene, g, prev)
+        scene.version += 1
+
+    @staticmethod
+    def _open_level(scene, g):
+        """The edit level that holds ``g`` open, or ``None``."""
+        for lvl in getattr(scene, "_edit_stack", None) or ():
+            if lvl.get("group") is g:
+                return lvl
+        return None
+
+    @classmethod
+    def _flag(cls, scene, g):
+        """``g``'s option as the user sees it: an open component stands
+        still (``billboard`` off) but turns again on leaving."""
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and lvl.get("turning"):
+            return "mesh"
+        return getattr(g, "billboard", False)
+
+    @classmethod
+    def _set(cls, scene, g, flag) -> None:
+        # An open component keeps standing still: what it does on leaving
+        # is what its edit level remembers (Scene.end_one_group_edit). An
+        # undo with the component open used to change the flag only, and
+        # leaving turned it on again (#1778 review).
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and flag in ("mesh", False):
+            lvl["turning"] = flag == "mesh"
+            g.billboard = False
+            return
+        g.billboard = flag
 
 
 class MakeComponentOfCommand(Command):

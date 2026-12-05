@@ -671,7 +671,7 @@ TERRAIN_TOOLS = ("terrain_grid", "terrain_contours", "terrain_points",
                  "terrain_drape", "terrain_detail", "terrain_flip")
 #: The window's own toolbars that start hidden — a new window, and Restore
 #: default toolbars, leave them off; turned on, the saved layout keeps them.
-TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain",)
+TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live")
 
 
 class MainWindow(QMainWindow):
@@ -756,6 +756,8 @@ class MainWindow(QMainWindow):
         from tools.solid_tools import SOLID_TOOLS
         for key, cls in SOLID_TOOLS:
             self._tools[key] = cls()
+        from tools.live_cut_tool import OpeningTool
+        self._tools["live_opening"] = OpeningTool()
         # Right-click ▸ Change Axes (issue #44) — no toolbar button, the
         # usual convention.
         from tools.change_axes import ChangeAxesTool
@@ -902,6 +904,8 @@ class MainWindow(QMainWindow):
         # A first run: the side tray takes the factory width once the
         # window is up (see showEvent), not the one the blob was saved at.
         self._tray_width_pending = state is None
+        # The factory toolbars are laid out whole on this screen (#1177).
+        self._factory_toolbars = state is None
         if state is None:
             from core.paths import app_root
             factory = app_root() / "resources" / "ui" / "default_layout.state"
@@ -1100,46 +1104,105 @@ class MainWindow(QMainWindow):
         the catalog installed, 34 toolbars shared the top row and the window
         could not be narrower than 2205 px on a 1477 px screen — Marco
         could not resize it (18-10). A row that fits is left as it is, so
-        the factory layout and the user's own never move."""
+        the user's own layout never moves.
+
+        The factory layout is the exception (a fresh profile, or Restore
+        default toolbars): there the window's own bars count whole, so one
+        that does not fit starts the next row instead of shrinking to its
+        first button. At 1366 × 768 the top row held them all squeezed —
+        Panels showed only Styles and Layers its first button, with the
+        layer list behind the overflow arrow (#1177). An extension's bar
+        still counts by its minimum, or the catalog would fill the window
+        with rows."""
         from PySide6.QtCore import Qt
+        whole = (self._own_toolbars()
+                 if getattr(self, "_factory_toolbars", False) else set())
         screen = self.screen()
         if screen is None or not self.isVisible():
             return
         self.layout().activate()
         avail = screen.availableGeometry()
         frame_w = self.frameGeometry().width() - self.width()
-        frame_h = self.frameGeometry().height() - self.height()
+        # Whether a row does not fit even squeezed, which is what keeps the
+        # window wider than the screen. A factory bar moved to the next row
+        # only to be seen whole is no reason to resize the window: the side
+        # tray paid for it with its width.
+        held_wide = False
         wrapped = False
         for area in (Qt.TopToolBarArea, Qt.BottomToolBarArea,
                      Qt.LeftToolBarArea, Qt.RightToolBarArea):
             vertical = area in (Qt.LeftToolBarArea, Qt.RightToolBarArea)
-            limit = (avail.height() - frame_h - self.menuBar().height()
-                     if vertical else avail.width() - frame_w) - 8
+            limit = self._toolbar_row_limit(vertical)
             bars = [tb for tb in self.findChildren(QToolBar)
                     if not tb.isFloating() and tb.isVisibleTo(self)
                     and self.toolBarArea(tb) == area]
             bars.sort(key=self._toolbar_seat_key(vertical))
-            row = None
-            used = 0
+
+            def length(tb, vertical=vertical):
+                hint = (tb.sizeHint() if tb in whole
+                        else tb.minimumSizeHint())
+                return hint.height() if vertical else hint.width()
+            rows = []
             for tb in bars:
                 g = tb.geometry()
                 line = g.x() if vertical else g.y()
-                hint = tb.minimumSizeHint()
-                size = hint.height() if vertical else hint.width()
-                if line != row:
-                    row, used = line, size
-                    continue
-                if used + size > limit:
+                if not rows or rows[-1][0] != line:
+                    rows.append((line, []))
+                rows[-1][1].append(tb)
+            rows = [r for _line, r in rows]
+            if not vertical:
+                held_wide = held_wide or any(
+                    sum(tb.minimumSizeHint().width() for tb in row) > limit
+                    for row in rows)
+            for i, row in enumerate(rows):
+                used = 0
+                for j, tb in enumerate(row):
+                    size = length(tb)
+                    if j == 0 or used + size <= limit:
+                        used += size
+                        continue
                     self.insertToolBarBreak(tb)
                     wrapped = True
                     used = size
-                else:
-                    used += size
+                    # In the factory layout the bars pushed out open the
+                    # next row only when it has no room for them: Panels
+                    # alone on a row of its own, above Solids and Layers,
+                    # at 1536 px (#1177).
+                    rest = row[j:]
+                    nxt = rows[i + 1] if i + 1 < len(rows) else None
+                    if (whole and nxt and self.toolBarBreak(nxt[0])
+                            and sum(map(length, rest + nxt)) <= limit):
+                        self.removeToolBarBreak(nxt[0])
+                        rows[i + 1] = rest + nxt
+                        break
         if wrapped:
             self.layout().activate()
-            if not self.isMaximized() and not self.isFullScreen() \
+            if held_wide and not self.isMaximized() \
+                    and not self.isFullScreen() \
                     and self.frameGeometry().width() > avail.width():
                 self.resize(avail.width() - frame_w, self.height())
+
+    def _toolbar_row_limit(self, vertical: bool) -> int:
+        """How long a row (a column, on a side) of toolbars may be on the
+        window's screen."""
+        screen = self.screen()
+        if screen is None:
+            return 1 << 30
+        avail = screen.availableGeometry()
+        if vertical:
+            frame_h = self.frameGeometry().height() - self.height()
+            return avail.height() - frame_h - self.menuBar().height() - 8
+        return avail.width() - (self.frameGeometry().width() - self.width()) - 8
+
+    def _own_toolbars(self) -> set:
+        """The window's own toolbars — the ones the factory layout places —
+        not an extension's."""
+        own = set(getattr(self, "toolbars", {}).values())
+        for name in ("panels_toolbar", "photo_match_toolbar"):
+            tb = self.findChild(QToolBar, name)
+            if tb is not None:
+                own.add(tb)
+        return own
 
     def restore_default_toolbars(self) -> None:
         """Window ▸ Restore default toolbars (and the right-click menu over
@@ -1158,6 +1221,8 @@ class MainWindow(QMainWindow):
         factory = app_root() / "resources" / "ui" / "default_layout.state"
         if not factory.is_file():
             return
+        # Laid out whole again on this screen (see _wrap_toolbar_rows).
+        self._factory_toolbars = True
         own = list(self.toolbars.values())
         panels_tb = self.findChild(QToolBar, "panels_toolbar")
         if panels_tb is not None:
@@ -1199,13 +1264,12 @@ class MainWindow(QMainWindow):
         if self.size() != size:
             self.layout().activate()
             self.resize(size)
-        # Not in the factory layout: shown, as it starts, and back in its
-        # first place beside the camera buttons.
+        # Not in the factory layout: hidden, as it starts; shown again, it
+        # goes back to its first place beside the camera buttons.
         photo_tb = getattr(self, "_photo_toolbar", None)
         if photo_tb is not None:
             QSettings().remove(self._PHOTO_TOOLBAR_PLACED)
             photo_tb.hide()
-            photo_tb.show()
         QTimer.singleShot(0, self, self._pack_toolbars)
 
     def _dock_tab_rows(self, docks) -> list:
@@ -1268,6 +1332,7 @@ class MainWindow(QMainWindow):
         Walkthrough (2026-09-19) goes at the left, under Annotate — below
         the 3D Text button, where Marco asked for it."""
         from PySide6.QtCore import Qt
+        self._hide_photo_toolbar_once(st)
         key = "ui/placed/walkthrough"
         tb = self.toolbars.get("walkthrough")
         if tb is None or st.value(key) is not None:
@@ -1277,6 +1342,20 @@ class MainWindow(QMainWindow):
             self.addToolBar(Qt.LeftToolBarArea, tb)
             tb.show()
         st.setValue(key, 1)
+
+    #: Set once the Camera from Photo toolbar has been hidden for a layout
+    #: saved while it started shown (0.6.2 to 0.6.4).
+    _PHOTO_TOOLBAR_HIDDEN = "ui/hidden_by_default/photo_match_toolbar"
+
+    def _hide_photo_toolbar_once(self, st) -> None:
+        """The Camera from Photo toolbar used to start shown, and a layout
+        saved since keeps it shown though nobody asked for it. Hidden once,
+        like a fresh start; shown again by the user, it stays."""
+        tb = getattr(self, "_photo_toolbar", None)
+        if tb is None or st.value(self._PHOTO_TOOLBAR_HIDDEN) is not None:
+            return
+        st.setValue(self._PHOTO_TOOLBAR_HIDDEN, 1)
+        tb.hide()
 
     # ---- Auto-save (Preferences ▸ General) ----------------------------------
     def _setup_autosave(self) -> None:
@@ -1581,7 +1660,13 @@ class MainWindow(QMainWindow):
             # The Solid Tools toolbar, in the usual order.
             ("solids", tr("Solid Tools"),
              ["outer_shell", "solid_union", "solid_subtract", "solid_trim",
-              "solid_intersect", "solid_split"]),
+              "solid_intersect", "solid_split", "solid_split_plane"]),
+            # Live Booleans (core/live_cut.py): one button per operation and
+            # Opening to make them; the buttons after it act on what is
+            # selected or open (_build_live_actions).
+            ("live", tr("Live Booleans"),
+             ["solid_live_union", "solid_live_cut", "solid_live_intersect",
+              "live_opening"]),
             # The Walkthrough toolbar, in the usual order.
             ("walkthrough", tr("Walkthrough"),
              ["position_camera", "walk", "look_around", "first_person"]),
@@ -1594,10 +1679,12 @@ class MainWindow(QMainWindow):
             for key in keys:
                 self._add_tool_button(tb, key)
         # Off until the user turns it on (right-click over a toolbar, or
-        # F3 ▸ Toolbars): most models never touch a terrain.
+        # F3 ▸ Toolbars): most models never touch a terrain, nor a live
+        # boolean (whose tools are in Tools ▸ Solid Tools as well).
         for oname in TOOLBARS_HIDDEN_BY_DEFAULT:
             self.toolbars[oname].hide()
 
+        self._build_live_actions(self.toolbars["live"])
         # Bridge (issue #614): a one-shot command, not a tool, so a plain
         # button after Fillet; Tools ▸ Bridge is this same action. No key
         # of its own: Repeat (Shift+R) does the next one, and Preferences
@@ -1896,8 +1983,68 @@ class MainWindow(QMainWindow):
                 if tip and tip not in act.toolTip():
                     act.setToolTip(f"{act.toolTip()}\n{tip}")
 
+    #: Camera ▸ Oblique Projection (#1257): (object name, label, kind,
+    #: angle). The usual set squares; Camera Settings takes any other.
+    OBLIQUE_PRESETS = (
+        ("oblique_cavalier_45", "Cavalier 45°", "cavalier", 45.0),
+        ("oblique_cabinet_30", "Cabinet 30°", "cabinet", 30.0),
+        ("oblique_cabinet_45", "Cabinet 45°", "cabinet", 45.0),
+        ("oblique_cabinet_60", "Cabinet 60°", "cabinet", 60.0),
+        ("oblique_military_45", "Military 45°", "military", 45.0),
+        ("oblique_military_30", "Military 30°/60°", "military", 30.0),
+    )
+
+    def _build_oblique_menu(self, camera_menu) -> None:
+        """Camera ▸ Oblique Projection: the classic oblique views a click
+        away (#1257); the angle, side and reduction of any of them are in
+        Camera Settings."""
+        from core.camera import Oblique
+        menu = camera_menu.addMenu(tr("Oblique Projection"))
+        menu.menuAction().setObjectName("oblique_projection_menu")
+        menu.menuAction().setStatusTip(tr(
+            "Cavalier, cabinet and military views: parallel, with the depth "
+            "drawn slanted, as by hand with a set square."))
+        self._oblique_menu = menu
+        self._oblique_actions: list[tuple[QAction, object]] = []
+        tips = {
+            "cavalier": "The face turned to you true; the depth slanted and "
+                        "drawn whole.",
+            "cabinet": "The face turned to you true; the depth slanted and "
+                       "drawn at half.",
+            "military": "The plan true and turned; the heights drawn "
+                        "straight up.",
+        }
+        for name, label, kind, angle in self.OBLIQUE_PRESETS:
+            act = QAction(tr(label), self)
+            act.setObjectName(name)
+            act.setCheckable(True)
+            act.setStatusTip(tr(tips[kind]))
+            preset = Oblique(kind, angle)
+            act.triggered.connect(
+                lambda _c=False, o=preset: self._set_oblique(o))
+            menu.addAction(act)
+            self._oblique_actions.append((act, preset))
+        menu.aboutToShow.connect(self._sync_oblique_menu)
+
+    def _sync_oblique_menu(self) -> None:
+        """Tick the preset the active view shows, if it shows one."""
+        cam = self._active_view().camera
+        shown = cam.oblique if cam.is_oblique() else None
+        for act, preset in getattr(self, "_oblique_actions", ()):
+            act.setChecked(shown == preset)
+
+    def _set_oblique(self, oblique) -> None:
+        """An oblique projection in the active view only."""
+        vp = self._active_view()
+        vp.set_oblique(oblique)
+        self._sync_projection_buttons(vp.camera.projection_mode())
+        self._sync_oblique_menu()
+
     def _sync_projection_buttons(self, mode: str) -> None:
-        act = self._projection_actions.get(mode)
+        # An oblique view is a parallel one, drawn slanted: that button
+        # stays down, and a click on it gives the plain parallel view.
+        act = self._projection_actions.get(
+            "parallel" if mode == "oblique" else mode)
         if act is not None and not act.isChecked():
             act.setChecked(True)
 
@@ -2305,6 +2452,7 @@ class MainWindow(QMainWindow):
         # Standard Views bar, so a shortcut given to one is the other's.
         for mode in ("parallel", "perspective", "two_point"):
             camera_menu.addAction(self._projection_actions[mode])
+        self._build_oblique_menu(camera_menu)
 
         # The lens of the 3D view (#826, Alvaro Celis: «lo pongo en 70 para
         # perspectivas más fugadas»). The document's camera and its scenes
@@ -2364,14 +2512,15 @@ class MainWindow(QMainWindow):
                           (self._act_reset_photo_lines, "photo_reset")):
             act.setIcon(tool_icon(icon))
             self._icon_actions.append((act, icon))
-        # The same three as a toolbar of their own, shown from the start;
-        # hidden from the toolbars' right-click list, the saved layout
-        # keeps it hidden. Its first place is beside the camera buttons
+        # The same three as a toolbar of their own, hidden from the start:
+        # shown from the toolbars' right-click list, the saved layout
+        # keeps it shown. Its first place is beside the camera buttons
         # (_on_photo_toolbar_shown), not where Qt leaves a new bar.
         tb = self._new_toolbar(tr("Camera from Photo"), "photo_match_toolbar")
         tb.addAction(self._act_camera_from_photo)
         tb.addAction(self._act_edit_photo_lines)
         tb.addAction(self._act_reset_photo_lines)
+        tb.hide()
         self._photo_toolbar = tb
         tb.visibilityChanged.connect(self._on_photo_toolbar_shown)
 
@@ -2631,8 +2780,14 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self._tool_actions["outer_shell"])
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
         for key in ("solid_intersect", "solid_union", "solid_subtract",
-                    "solid_trim", "solid_split"):
+                    "solid_trim", "solid_split", "solid_split_plane"):
             solids_menu.addAction(self._tool_actions[key])
+        solids_menu.addSeparator()
+        for key in ("solid_live_union", "solid_live_cut",
+                    "solid_live_intersect", "live_opening"):
+            solids_menu.addAction(self._tool_actions[key])
+        for act in self._live_actions.values():
+            solids_menu.addAction(act)
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
         tools_menu.addSeparator()
@@ -5294,6 +5449,21 @@ class MainWindow(QMainWindow):
             act.setStatusTip(tip)
             act.triggered.connect(handler)
             export_menu.addAction(act)
+        # The selection as a document of its own (#483): to take a piece of
+        # furniture to another project, or keep it for later. Greyed with
+        # nothing selected.
+        export_menu.addSeparator()
+        self._export_selection_action = QAction(
+            tr("IngeTrazo (.igz), selection only…"), self)
+        self._export_selection_action.setStatusTip(tr(
+            "Save what is selected to a separate .igz file, to open it or "
+            "import it into another model."))
+        self._export_selection_action.triggered.connect(
+            self._on_save_selection)
+        export_menu.addAction(self._export_selection_action)
+        export_menu.aboutToShow.connect(
+            lambda: self._export_selection_action.setEnabled(
+                bool(self.viewport.scene.selection)))
         actions.append(export_menu)
 
         # Components moved to the Properties tray (a panel with
@@ -5621,6 +5791,17 @@ class MainWindow(QMainWindow):
             tr("{name} is not available here.", name=tr(name)), 3000)
         return False
 
+    def split_with_plane(self, plane) -> list:
+        """Right-click ▸ Split with This Plane (#888): cut the solids the
+        plane goes through — only the selected ones when solids are
+        selected with it — and take the plane away."""
+        from core.group import Group
+        from core.solids import is_solid
+        from tools.solid_tools import split_with_plane
+        others = [g for g in self.viewport.scene.selection
+                  if isinstance(g, Group) and g is not plane and is_solid(g)]
+        return split_with_plane(self.viewport, plane, others or None)
+
     def _activate_tool(self, key: str) -> None:
         if not self._tool_allowed(key, self._tools[key].name):
             return
@@ -5933,6 +6114,33 @@ class MainWindow(QMainWindow):
             self.viewport.flash_status(tr(
                 "No face under it to cut: that side has to be flush with "
                 "the wall's face"), 6000)
+        self.viewport.update()
+
+    def set_terrain_grid(self, groups, on: bool) -> None:
+        """Show (or hide) the grid of the terrains ``groups``, one undo
+        step (right-click ▸ Show Grid)."""
+        from core.terrain_mesh import SetTerrainGridCommand
+        groups = list(groups)
+        if not groups:
+            return
+        self.viewport.history.execute(SetTerrainGridCommand(groups, on))
+        self.viewport.update()
+
+    def set_face_camera(self, on: bool) -> None:
+        """«Always Face Camera» (#1648) on or off for the selected
+        components and every copy of each, in one undoable step. An open
+        edit of one of them is left first: inside it the geometry is
+        edited where it stands, not turned."""
+        from core.history import FaceCameraCommand, face_camera_targets
+        from core import outliner
+        scene = self.viewport.scene
+        targets, possible = face_camera_targets(scene, scene.selection)
+        if not targets or not possible:
+            return
+        if any(g is scene.edit_group or g in outliner.open_path(scene)
+               for g in targets):
+            self.viewport.end_group_edit()
+        self.viewport.history.execute(FaceCameraCommand(targets, on))
         self.viewport.update()
 
     def _on_scale_dialog(self, group) -> None:
@@ -6718,6 +6926,177 @@ class MainWindow(QMainWindow):
         self.viewport.set_hide_similar_components(on)
         self._sync_component_edit_menu()
 
+    # ---- Live Booleans toolbar: what acts on a piece or a result ---------
+    #: key → (label, status tip): the buttons after the tools.
+    _LIVE_ACTIONS = (
+        ("live_edit_piece", "Edit Piece",
+         "Open the selected live piece, or the one being edited, in X-ray"),
+        ("live_take_out", "Take Out of the Live Boolean",
+         "The piece comes back as an ordinary object; the rest stays live"),
+        ("live_apply", "Apply Live Boolean",
+         "Keep the result as plain geometry; its pieces are deleted"),
+        ("live_remove", "Remove Live Boolean",
+         "The object whole again and every piece back as an ordinary object"),
+    )
+
+    def _build_live_actions(self, toolbar) -> None:
+        from views.shortcuts import set_tooltip
+        toolbar.addSeparator()
+        self._live_actions = {}
+        handlers = {"live_edit_piece": self._on_live_edit_piece,
+                    "live_take_out": self._on_live_take_out,
+                    "live_apply": self._on_live_apply,
+                    "live_remove": self._on_live_remove}
+        for key, label, tip in self._LIVE_ACTIONS:
+            act = QAction(tool_icon(key), tr(label), self)
+            act.setStatusTip(tr(tip))
+            set_tooltip(act, tr(label))
+            act.triggered.connect(lambda _=False, fn=handlers[key]: fn())
+            act.setEnabled(False)
+            toolbar.addAction(act)
+            self._icon_actions.append((act, key))
+            self._live_actions[key] = act
+
+    def _live_context(self):
+        """``(piece, target)`` the Live Booleans buttons act on: a piece
+        selected or open for editing (and its object), or an object with
+        live pieces selected (piece ``None``, unless it has only one)."""
+        from core import live_cut
+        from core.group import Group
+        scene = self.viewport.scene
+        for node in reversed(getattr(scene, "_edit_stack", ())):
+            t = live_cut.target_of(scene, node["group"])
+            if t is not None:
+                return node["group"], t
+        sel = [g for g in scene.selection if isinstance(g, Group)]
+        if len(sel) != 1:
+            return None, None
+        one = sel[0]
+        t = live_cut.target_of(scene, one)
+        if t is not None:
+            return one, t
+        if live_cut.cut_of(one) is not None:
+            pieces = live_cut.cutters_of(scene, one)
+            return (pieces[0] if len(pieces) == 1 else None), one
+        return None, None
+
+    def _sync_live_actions(self) -> None:
+        acts = getattr(self, "_live_actions", None)
+        if not acts:
+            return
+        piece, target = self._live_context()
+        acts["live_edit_piece"].setEnabled(piece is not None)
+        acts["live_take_out"].setEnabled(piece is not None)
+        acts["live_apply"].setEnabled(target is not None)
+        acts["live_remove"].setEnabled(target is not None)
+
+    def _leave_live_piece(self) -> None:
+        """Out of a piece open for editing, before acting on it."""
+        from core import live_cut
+        vp = self.viewport
+        while any(live_cut.cutter_info(n["group"]) is not None
+                  for n in getattr(vp.scene, "_edit_stack", ())):
+            vp.end_group_edit()
+
+    def _on_live_edit_piece(self) -> None:
+        from tools.live_cut_tool import open_piece
+        piece, _target = self._live_context()
+        if piece is not None and self.viewport.scene.edit_group is not piece:
+            open_piece(self.viewport, piece)
+
+    def _on_live_take_out(self) -> None:
+        from core import live_cut
+        piece, _target = self._live_context()
+        if piece is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.TakeOutPieceCommand(piece))
+
+    def _on_live_apply(self) -> None:
+        from core import live_cut
+        _piece, target = self._live_context()
+        if target is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.ApplyCutCommand(target))
+
+    def _on_live_remove(self) -> None:
+        from core import live_cut
+        _piece, target = self._live_context()
+        if target is None:
+            return
+        self._leave_live_piece()
+        self._run_live_cut(live_cut.RemoveCutCommand(target))
+
+    def _add_live_cut_entries(self, menu, group) -> None:
+        """What a live boolean adds to the right-click (core/live_cut.py):
+        on its object, Live Pieces ▸ one entry per piece (edit it, change
+        what it does, take it out), Apply and Remove; on a piece, the same
+        for that piece. A result that could not follow its pieces says so
+        here."""
+        from core import live_cut
+        scene = self.viewport.scene
+        if live_cut.target_of(scene, group) is not None:
+            self._add_piece_entries(menu, group)
+            return
+        data = live_cut.cut_of(group)
+        if data is None:
+            return
+        names = self._live_op_names()
+        pieces = menu.addMenu(tr("Live Pieces"))
+        for piece in live_cut.cutters_of(scene, group):
+            op = live_cut.op_of(data, piece.uid)
+            sub = pieces.addMenu(f"{piece.name} — {tr(names[op])}")
+            self._add_piece_entries(sub, piece)
+        menu.addAction(
+            tr("Apply Live Boolean"),
+            lambda: self._run_live_cut(live_cut.ApplyCutCommand(group)))
+        menu.addAction(
+            tr("Remove Live Boolean"),
+            lambda: self._run_live_cut(live_cut.RemoveCutCommand(group)))
+        if data.get("error"):
+            off = menu.addAction(tr("The live result could not be updated"))
+            off.setEnabled(False)
+
+    @staticmethod
+    def _live_op_names() -> dict:
+        from core import solids
+        return {solids.UNION: "Union", solids.SUBTRACT: "Subtract",
+                solids.INTERSECT: "Intersect"}
+
+    def _add_piece_entries(self, menu, piece) -> None:
+        """One live piece: Edit Piece (opens it, in X-ray), Live Operation ▸
+        and Take Out of the Live Boolean — the way back from one piece,
+        the rest staying."""
+        from core import live_cut
+        from tools.live_cut_tool import open_piece
+        menu.addAction(tr("Edit Piece"),
+                       lambda: open_piece(self.viewport, piece))
+        self._add_piece_op_menu(menu, piece)
+        menu.addAction(
+            tr("Take Out of the Live Boolean"),
+            lambda: self._run_live_cut(live_cut.TakeOutPieceCommand(piece)))
+
+    def _add_piece_op_menu(self, menu, piece) -> None:
+        """Live Operation ▸ Union / Subtract / Intersect, the one the piece
+        does now checked: changing it remakes the result."""
+        from core import live_cut
+        target = live_cut.target_of(self.viewport.scene, piece)
+        now = live_cut.op_of(live_cut.cut_of(target), piece.uid)
+        sub = menu.addMenu(tr("Live Operation"))
+        names = self._live_op_names()
+        for op in live_cut.OPS:
+            act = sub.addAction(tr(names[op]))
+            act.setCheckable(True)
+            act.setChecked(op == now)
+            act.triggered.connect(
+                lambda _=False, op=op: self._run_live_cut(
+                    live_cut.SetPieceOpCommand(piece, op)))
+
+    def _run_live_cut(self, cmd) -> None:
+        self.viewport.history.execute(cmd)
+        self.viewport.update()
+
     def _set_hidden_view(self, attr: str, on: bool) -> None:
         """View ▸ Hidden Objects / Geometry: a scene flag (it travels in the
         document and in scenes), a version bump so the pick index learns
@@ -6806,7 +7185,8 @@ class MainWindow(QMainWindow):
             return
         plane = planes[0]
         self.viewport.history.execute(
-            SetActiveSectionCommand(None if plane.active else plane))
+            SetActiveSectionCommand(None if plane.active else plane,
+                                    owner=getattr(plane, "owner", None)))
         self.viewport.update()
 
     def _on_align_view_to_section(self) -> None:
@@ -7509,6 +7889,7 @@ class MainWindow(QMainWindow):
                 from core.group import edit_label
                 menu.addAction(tr(edit_label(one)),
                                lambda: self.viewport.begin_group_edit(one))
+                self._add_live_cut_entries(menu, one)
             text = self._selected_text3d()
             if text is not None:
                 from core.text3d import text_is_pristine
@@ -7606,6 +7987,23 @@ class MainWindow(QMainWindow):
                 plane_menu.addAction(
                     tr("Flip Cut Direction"),
                     lambda: self.set_cut_plane("flip"))
+            # Always Face Camera (#1648): trees and people drawn flat turn
+            # toward the camera, every copy of the component with them.
+            from core.history import face_camera_targets
+            facing, possible = face_camera_targets(self.viewport.scene, sel)
+            if facing and possible:
+                act = menu.addAction(tr("Always Face Camera"))
+                act.setCheckable(True)
+                act.setChecked(all(getattr(g, "billboard", False) == "mesh"
+                                   for g in facing))
+                act.triggered.connect(
+                    lambda on: self.set_face_camera(bool(on)))
+            elif facing:
+                # The face-me pass turns the component's own geometry only:
+                # the entry stays, greyed, saying why (menus show no tips).
+                off = menu.addAction(
+                    tr("Always Face Camera (has groups inside)"))
+                off.setEnabled(False)
             scale_one = groups[0] if len(groups) == 1 and len(sel) == 1 else None
             scale_act = menu.addAction(
                 tr("Scale…"), lambda: self._on_scale_dialog(scale_one))
@@ -7617,6 +8015,19 @@ class MainWindow(QMainWindow):
             # selected groups in one undoable step.
             menu.addAction(tr("Lock"),
                            lambda gs=groups: self._lock_groups(gs))
+            # A terrain's soft inner edges drawn as a grid (the Terrain
+            # tools turn it on), on the selected terrains in one step.
+            from core.terrain_mesh import grid_applies, grid_shown
+            grids = [g for g in groups if grid_applies(g)]
+            if grids:
+                act = menu.addAction(tr("Show Grid"))
+                act.setCheckable(True)
+                act.setChecked(all(grid_shown(g) for g in grids))
+                act.setToolTip(tr(
+                    "Draws the terrain's cells as fine lines while you edit "
+                    "it; the ground stays smooth"))
+                act.triggered.connect(
+                    lambda on, gs=grids: self.set_terrain_grid(gs, bool(on)))
             # The Solid Tools are offered on a selection of solids.
             from core.solids import is_solid
             solid = ([g for g in groups if is_solid(g)]
@@ -7628,14 +8039,30 @@ class MainWindow(QMainWindow):
                 keys = ["solid_intersect", "solid_union"]
                 if len(solid) == 2:
                     keys.append("solid_split")
+                keys.append("solid_split_plane")
                 for key in keys:
                     sm.addAction(tool_icon(key), tr(self._tools[key].name),
                                  lambda k=key: self._activate_tool(k))
+            # Split with Plane (#888): on a cut plane, the split itself;
+            # on anything else, the tool that puts one through it (it says
+            # so when nothing selected is a solid).
+            from tools.solid_tools import selected_cut_plane
+            plane = selected_cut_plane(self.viewport.scene)
+            if plane is not None:
+                menu.addAction(tool_icon("solid_split_plane"),
+                               tr("Split with This Plane"),
+                               lambda p=plane: self.split_with_plane(p))
+            elif not (len(solid) >= 2 and len(solid) == len(groups)):
+                menu.addAction(tool_icon("solid_split_plane"),
+                               tr("Split with Plane"),
+                               lambda: self._activate_tool(
+                                   "solid_split_plane"))
         if any(isinstance(e, Face) for e in sel) or has_group:
             self._fill_intersect_menu(menu.addMenu(tr("Intersect Faces")))
         if has_mesh or has_group:
             menu.addAction(tr("Cut"), lambda: self.viewport.cut_selection())
             menu.addAction(tr("Copy"), lambda: self.viewport.copy_selection())
+            menu.addAction(tr("Save Selection as .igz…"), self._on_save_selection)
         if sel:
             menu.addAction(tr("Zoom Selection"), self._on_zoom_selection)
             menu.addAction(tr("Delete"), self._on_delete_selection)
@@ -11907,10 +12334,9 @@ class MainWindow(QMainWindow):
         """Reopen the 3D Text dialog on an existing text and lay the letters
         out again in place — the right-click's «Edit 3D Text…» (Rafael,
         2026-09-16: «... tampoco»; double-click keeps its usual
-        meaning and enters the group). Letters pushed or painted by hand
-        are regenerated."""
-        from core.history import EditText3DCommand
-        from core.text3d import make_text_group, text_is_pristine
+        meaning and enters the group). Letters reshaped by hand refuse;
+        painted ones keep their paint (#731)."""
+        from core.text3d import text_is_pristine
         group = group if group is not None else self._selected_text3d()
         if group is None or not getattr(group, "text3d", None):
             return
@@ -11923,15 +12349,27 @@ class MainWindow(QMainWindow):
         params = self._text3d_dialog(group.text3d)
         if params is None or params == {k: group.text3d.get(k) for k in TEXT_KEYS}:
             return
+        self.apply_text3d(group, params)
+
+    def apply_text3d(self, group, params: dict) -> bool:
+        """Lay ``group``'s letters out again from ``params`` in one undo
+        step — what the dialog and the Properties fields both end in
+        (#731). ``False`` (with a warning) when the text would have no
+        geometry, or when its letters were reshaped by hand."""
+        from core.history import EditText3DCommand
+        from core.text3d import make_text_group, text_is_pristine
+        if not getattr(group, "text3d", None) or not text_is_pristine(group):
+            return False
         if make_text_group(params) is None:
             QMessageBox.warning(self, tr("3D Text"),
                                 tr("Could not build geometry for that text."))
-            return
+            return False
         if self.viewport.scene.edit_group is group:
             self.viewport.end_group_edit()
         self.viewport.history.execute(EditText3DCommand(group, params))
         self.viewport.scene.select([group])
         self.viewport.update()
+        return True
 
     def _start_place(self, group, align_to_face: bool = False,
                      anchor=None) -> None:
@@ -12456,6 +12894,51 @@ class MainWindow(QMainWindow):
         if not comps or len({id(g.mesh) for g in comps}) != 1:
             return None
         return comps[0]
+
+    def _on_save_selection(self) -> None:
+        """File ▸ Export ▸ IngeTrazo (.igz), selection only and
+        the right click's Save Selection as .igz (#483)."""
+        sel = list(self.viewport.scene.selection)
+        if not sel:
+            self.statusBar().showMessage(tr("Select something to save"), 4000)
+            return
+        from core import user_library as lib
+        one = lib.selection_component(sel)
+        if one is None and len(sel) == 1 and isinstance(sel[0], Group):
+            one = sel[0]
+        name = (one.name if one is not None and one.name
+                else tr("Selection"))
+        # Beside the open document (a new one: the dialog's own folder).
+        suggested = lib.safe_name(name) + lib.SUFFIX
+        if self._current_path is not None:
+            suggested = str(self._current_path.parent / suggested)
+        path_str, _ = file_dialogs.getSaveFileName(
+            self, tr("Save Selection As"), suggested, IGZ_FILE_FILTER)
+        if path_str:
+            self.save_selection_to(Path(path_str))
+
+    def save_selection_to(self, path):
+        """Write the selection to ``path`` as a document of its own; the
+        path written, or ``None`` when it failed (said in a message)."""
+        from core import user_library as lib
+        from views import document_thumbnail
+        # The picture the file manager shows, of the selection alone. Hiding
+        # the rest for it bumps the version: a saved model stays saved.
+        clean = self.viewport.scene.version == self._saved_version
+        picture = document_thumbnail.for_selection(self.viewport)
+        if clean:
+            self._saved_version = self.viewport.scene.version
+        try:
+            path = lib.save_selection(self.viewport.scene.selection,
+                                      self.viewport.scene, path,
+                                      thumbnail=picture)
+        except Exception as exc:  # noqa: BLE001 - disk full, no permission…
+            QMessageBox.warning(self, tr("Save Selection As"),
+                                tr("Could not save {p}: {e}", p=path, e=exc))
+            return None
+        self.statusBar().showMessage(
+            tr("Selection saved as {name}", name=path.name), 6000)
+        return path
 
     def save_component_to_library(self, definition, folder=None):
         """Write ``definition``'s component to a file of its own in «My
@@ -14050,6 +14533,10 @@ class MainWindow(QMainWindow):
         return self._doc.viewport.scene.content_version != self._saved_content
 
     def _on_scene_version_changed(self, _version: int) -> None:
+        # The live-cut ghosts go off by themselves once nothing needs them.
+        from tools.live_cut_tool import release_ghosts
+        release_ghosts(self.viewport)
+        self._sync_live_actions()
         # Something came into the blank project behind the empty area (an
         # import, a paste, an extension, the AI bridge): it is on show.
         if self.__dict__.get("_empty_on") and not self._doc_is_blank():

@@ -2448,6 +2448,10 @@ def apply_frame_camera(camera, frame: MarcoVista,
     elif frame.view_key.startswith("std:"):
         key = frame.view_key[4:]
         camera.set_view(key)
+        if getattr(camera, "oblique", None) is not None:
+            # A standard view on a sheet is the plain elevation or plan,
+            # whatever oblique view the live camera shows (#1257).
+            camera.oblique = None
         if key in ("top", "bottom"):
             # The interactive preset stops at 89° to dodge the lookAt
             # singularity with up = +Z. On paper that 1° writes double

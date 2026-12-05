@@ -2206,8 +2206,8 @@ def sync_composer(window) -> None:
     if reload is not None:
         reload()
     if comp_win.isVisible():
-        # A view placed or taken away from here, on the open sheet.
-        comp_win._rebuild_canvas()
+        # A view placement or an in-place scale change can refresh the sheet.
+        comp_win._rebuild_preserving_view_edit()
         QTimer.singleShot(0, comp_win._auto_render_stale)
 
 

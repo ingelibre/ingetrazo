@@ -28,6 +28,17 @@ from views.viewport._support import (_NO_INSTANCING, _NO_BACK_TINT, GL_FLOAT,
 _FLIP_FLAGS = bytes.maketrans(b"\x00\x01", b"\x01\x00")
 
 
+def _group_cut_sig(scene) -> tuple:
+    """The groups' own cuts as they stand (#1776) — ``()`` at once while
+    no plane belongs to a group, which is the common case asked per
+    frame."""
+    planes = getattr(scene, "section_planes", None) or ()
+    if not any(getattr(sp, "owner", None) is not None for sp in planes):
+        return ()
+    from core.section import group_cut_signature
+    return group_cut_signature(scene)
+
+
 class InstancingMixin:
     """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 
@@ -41,6 +52,11 @@ class InstancingMixin:
     def _instanced_eligible(self, g) -> bool:
         if (_NO_INSTANCING or getattr(g, "xform", None) is None
                 or getattr(g, "billboard", False)):
+            return False
+        # A placement its group's own plane cuts (#1776) draws from its
+        # clipped chunk, which the shared prototype cannot be.
+        cuts = getattr(self, "_group_cuts_for", None)
+        if callable(cuts) and cuts(g):
             return False
         # Not the mesh open for editing, which takes the consolidated path
         # like an open top-level group. A nested group or a container, opened,
@@ -128,7 +144,10 @@ class InstancingMixin:
                  bool(getattr(sc, "show_hidden_geometry", False)),
                  tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                  _layer_look_sig(sc, _paint_style(self)),
-                 len(sc.groups))
+                 len(sc.groups),
+                 # A group's own cut changes what its placement draws and
+                 # whether it draws instanced (#1776).
+                 _group_cut_sig(sc))
         # A vertex drag (``begin_verts_preview``: a face moved inside a big
         # group) freezes the version too, but moves no placement and
         # mutates no mesh until its commit, which bumps the version: what
@@ -161,7 +180,9 @@ class InstancingMixin:
                        tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                        # Colour by layer and each layer's colour and
                        # transparency change the paint a placement draws in.
-                       _layer_look_sig(sc, _paint_style(self))]
+                       _layer_look_sig(sc, _paint_style(self)),
+                       # Each group's own cut (#1776).
+                       _group_cut_sig(sc)]
 
         loose = sc.mesh
 
@@ -520,10 +541,12 @@ class InstancingMixin:
         if len(cache) > len(seen) and not getattr(self, "_preview_groups",
                                                   None):
             tops = getattr(self, "_placement_tops", None) or {}
+            real = getattr(self, "_proxy_real", None) or {}
             for k in [k for k in cache if k not in seen]:
                 gone = cache.pop(k, None)
                 if gone is not None:
                     tops.pop(id(gone), None)
+                    real.pop(id(gone), None)
         self._placements_memo = (key, out)
         return out
 
@@ -587,6 +610,9 @@ class InstancingMixin:
                 proxy.layer = forced or child.layer or inherited or node.layer
                 proxy.billboard = child.billboard
                 proxy.images = child.images
+                # Switches kept in ``ext`` that drawing reads (a terrain's
+                # grid, core.terrain_mesh.grid_shown) go with the proxy.
+                proxy.ext = getattr(child, "ext", None)
                 # Hide on an object takes its whole subtree along, and a
                 # hidden child stays hidden inside a visible parent.
                 proxy.hidden = hidden or bool(child.hidden)
@@ -608,6 +634,12 @@ class InstancingMixin:
                 else:
                     proxy.owner, proxy.context = group, None
                 proxy.xform = m
+                # The real group behind the proxy: what a group's own cut
+                # is looked up by (#1776).
+                real = getattr(self, "_proxy_real", None)
+                if real is None:
+                    real = self._proxy_real = {}
+                real[id(proxy)] = child
                 out.append(proxy)
                 if child.children:
                     kid_forced = forced
@@ -1609,6 +1641,10 @@ class InstancingMixin:
                 if flat or (run.path is not None and not textured):
                     rgb = (style.front_color if flat else
                            tuple(c * run.shade for c in self._texture_avg_color(run.path)))
+                    # The average colour carries the run's shade, which the
+                    # style's own lighting undoes (#606).
+                    self._program.setUniformValue(self._loc_color_baked,
+                                                  int(not flat))
                     self._set_color(*rgb, alpha)
                     if mode == "monochrome":
                         self._set_back_face_color()
@@ -1635,6 +1671,7 @@ class InstancingMixin:
             self._program.setUniformValue(self._loc_use_vcolor, 0)
             self._program.setUniformValue1f(self._loc_opacity, 1.0)
             self._program.setUniformValue1f(self._loc_shade, 1.0)
+            self._program.setUniformValue(self._loc_color_baked, 0)
             self._set_back_face_color()
 
     def _draw_instanced_faces(self, mode, style) -> None:
@@ -1777,6 +1814,7 @@ class InstancingMixin:
                 self._gl.glDrawArrays(GL_LINES, _vs, _vc)
             self._edges_vao.release()
         self._draw_instanced_edges()
+        self._draw_turning_edges()
         self._gl.glDepthFunc(GL_LEQUAL)
         self._gl.glDepthMask(GL_TRUE)
         self._program.setUniformValue(self._loc_stipple, 0)

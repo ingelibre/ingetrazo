@@ -117,11 +117,14 @@ def texture_average(path, cache={}) -> tuple | None:
 
 class _Parallel:
     def __init__(self, camera):
-        from core.hlr import camera_basis
-        self.eye, self.right, self.up, self.fwd = camera_basis(camera)
+        from core.hlr import _sight, drawing_basis
+        self.eye, self.right, self.up, self.fwd = drawing_basis(camera)
+        # An oblique view (#1257) projects slanted: what faces away is
+        # judged along that slant.
+        self.sight = _sight(camera, self.fwd)
 
     def facing_back(self, normal, centre) -> bool:
-        return float(np.asarray(normal) @ self.fwd) > 0.0
+        return float(np.asarray(normal) @ self.sight) > 0.0
 
     def ring(self, pts):
         """World (M,3) → plane (K,2) and depths (K,); clipping-free."""

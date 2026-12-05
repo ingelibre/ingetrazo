@@ -543,10 +543,12 @@ class Scene:
         return {g.uid: g for g in iter_groups(self.groups)}
 
     # ---- Sections (section planes) -------------------------------------------
-    def active_section(self):
-        """The section plane currently cutting the model, or ``None``."""
+    def active_section(self, owner=None):
+        """The section plane currently cutting the model, or ``None``.
+        ``owner``: a group's uid — that group's own active cut instead
+        (#1776); each group has one, apart from the model's."""
         for sp in self.section_planes:
-            if sp.active:
+            if sp.active and getattr(sp, "owner", None) == owner:
                 # A plane on a hidden layer cuts nothing (#316).
                 return sp if self._layer_state(sp)[0] else None
         return None
@@ -563,11 +565,16 @@ class Scene:
         for b in self.section_boxes:
             b.active = b is box
 
-    def set_active_section(self, plane) -> None:
-        """Make ``plane`` the ONE active cut (None deactivates all) —
-        one active cut per context."""
+    def set_active_section(self, plane, owner=None) -> None:
+        """Make ``plane`` the ONE active cut of its context — the model's,
+        or its group's (``plane.owner``, #1776) — and leave the other
+        contexts' cuts alone. ``None`` deactivates the cut of ``owner``'s
+        context: the model's unless a group's uid is given."""
+        if plane is not None:
+            owner = getattr(plane, "owner", None)
         for sp in self.section_planes:
-            sp.active = sp is plane
+            if getattr(sp, "owner", None) == owner:
+                sp.active = sp is plane
 
     # ---- Group-edit context (Groups v2) --------------------------------------
     def _ancestor_chain(self, group) -> list:
@@ -628,6 +635,8 @@ class Scene:
                         and group in (getattr(self.edit_group, "children", None)
                                       or ()))
         self._refresh_dimension_holds()
+        from core.live_cut import open_base
+        open_base(group)
         anterior = self.mesh
         self._edit_share = None
         # The context's own axes (issue #44), read BEFORE anything below
@@ -687,14 +696,28 @@ class Scene:
             open_instance_images(self._edit_share)
         if not self._edit_stack:
             self._loose_mesh = anterior
+        # A component that always faces the camera (#1648) stands still while
+        # it is open: its geometry is edited where it really stands, with its
+        # edges, not turned toward the eye away from the edit box and axes.
+        # It turns again on leaving; nothing is saved meanwhile (saving and
+        # exporting close every edit first — see end_group_edit).
+        turning = getattr(group, "billboard", False) == "mesh"
+        if turning:
+            group.billboard = False
         self._edit_stack.append(
             {"group": group, "mesh": anterior, "share": self._edit_share,
-             "frame": frame, "definition": definition})
+             "frame": frame, "definition": definition, "turning": turning})
         self.mesh = group.mesh
         self.edit_group = group
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+
+    def stands_open(self, group) -> bool:
+        """True when ``group`` always faces the camera (#1648) but stands
+        still now because it is open for editing: what a save must write."""
+        return any(lvl["group"] is group and lvl.get("turning")
+                   for lvl in self._edit_stack)
 
     def _refresh_dimension_holds(self) -> None:
         """Read every dimension's endpoints once, either side of an edit
@@ -742,6 +765,9 @@ class Scene:
             from core.group import transformed_mesh
             group.mesh = transformed_mesh(group.mesh, xform)
         group.xform = QMatrix4x4()
+        # A terrain with live platforms keeps its base in its own frame.
+        from core.terrain_platform import rebase_frame as _rebase_terrain
+        _rebase_terrain(group, xform)
 
     def end_one_group_edit(self) -> None:
         """Leave the INNERMOST group only — Esc, which steps out
@@ -760,6 +786,8 @@ class Scene:
             return
         self._refresh_dimension_holds()
         nivel = self._edit_stack.pop()
+        if nivel.get("turning"):
+            nivel["group"].billboard = "mesh"
         share = nivel["share"]
         nivel["share"] = None
         self._edit_share = None
@@ -786,6 +814,13 @@ class Scene:
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+        from core import live_cut
+        live_cut.close_edit(nivel["group"])
+        if share is not None:
+            # Shared back above, so the group is whole again and its cut can
+            # be worked out. The viewport takes the share first and comes
+            # here with none: it syncs once it has shared back itself.
+            live_cut.sync(self)
 
     def take_edit_share(self):
         """The pending instance share-back ``(group, proto, xform, state0)``
@@ -941,8 +976,31 @@ class Scene:
     def geometry_version(self) -> int:
         """``content_version`` without the section planes' own bumps, and
         with the objects a frame showed or hid (``shown_version``): what the
-        faces, edges and objects drawn are."""
-        return self.version - self.view_version - self.section_version
+        faces, edges and objects drawn are.
+
+        A GROUP's cut is part of that (#1776): its faces are drawn cut, so a
+        plane of a group moved, turned, switched on or off changes what the
+        faces are, and the caches that ride this version follow it."""
+        return (self.version - self.view_version - self.section_version
+                + self._group_cut_generation())
+
+    def _group_cut_generation(self) -> int:
+        """A counter that moves each time the group cuts change (see
+        :func:`core.section.group_cut_signature`) — read once per scene
+        version; nothing to look at while no plane belongs to a group."""
+        memo = getattr(self, "_group_cut_memo", None)
+        if memo is not None and memo[0] == self.version:
+            return memo[1]
+        last_sig, count = getattr(self, "_group_cut_state", ((), 0))
+        if any(getattr(sp, "owner", None) is not None
+               for sp in self.section_planes) or last_sig:
+            from core.section import group_cut_signature
+            sig = group_cut_signature(self)
+            if sig != last_sig:
+                count += 1
+                self._group_cut_state = (sig, count)
+        self._group_cut_memo = (self.version, count)
+        return count
 
     @property
     def content_version(self) -> int:

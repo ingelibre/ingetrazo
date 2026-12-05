@@ -811,10 +811,15 @@ class InteractionMixin:
             else:
                 pivot = getattr(self, "_orbit_pivot", None)
                 ody = -dy if self._invert_orbit_y else dy
+                # Free orbit (#1743) only when it is on: off, the call is
+                # the one it always was, for whoever stands in for it.
+                free = ({"free": True}
+                        if getattr(self, "_free_orbit", False) else {})
                 if pivot is not None:
-                    self.camera.orbit_about(pivot, dx, ody, self.height())
+                    self.camera.orbit_about(pivot, dx, ody, self.height(),
+                                            **free)
                 else:
-                    self.camera.orbit(dx, ody, self.height())
+                    self.camera.orbit(dx, ody, self.height(), **free)
             self.update()
             return
 

@@ -154,6 +154,23 @@ def _active_cut(scene):
     return CutSet(planes) if planes else None
 
 
+def _open_group_cut(scene):
+    """The groups' own planes (#1776) that cut the group open for editing
+    — its own and those of the groups around it — as one
+    ``core.section.CutSet``, or None. Inside a group its faces and edges
+    are the loose geometry, picked and snapped from the mesh rather than
+    from its clipped chunk; this is what filters them."""
+    group = getattr(scene, "edit_group", None)
+    if group is None:
+        return None
+    planes = getattr(scene, "section_planes", None) or ()
+    if not any(getattr(sp, "owner", None) is not None for sp in planes):
+        return None
+    from core.section import CutSet, cuts_by_group
+    cuts = cuts_by_group(scene).get(id(group), ())
+    return CutSet(cuts) if cuts else None
+
+
 class _SnapEdge:
     """Lightweight edge stand-in fed to the snap engine for group geometry —
     ``compute_snap`` only reads ``.a``/``.b`` (world endpoints). ``center``
@@ -1070,6 +1087,11 @@ def _front_tint(style):
         return None
     front = tuple(float(c) for c in
                   (getattr(style, "front_color", None) or (1.0, 1.0, 1.0))[:3])
+    if getattr(style, "face_lighting", "default") != "default":
+        # Lit from the camera or not at all (#606, #1273): the faces show
+        # their true colour, and a face wearing no material the Front
+        # color itself — white paper by default, not the warm cardstock.
+        return tuple(round(c, 4) for c in front)
     if all(c >= 0.999 for c in front):
         return None
     from core.style import DEFAULT_FACE_COLOR
@@ -2290,6 +2312,18 @@ def _load_invert_orbit_y() -> bool:
     """
     from PySide6.QtCore import QSettings
     return str(QSettings().value("nav/invert_orbit_y", "0")) != "0"
+
+
+def _load_free_orbit() -> bool:
+    """Preferences ▸ free orbit (#1743): the orbit goes on over the top
+    and under the bottom of the model, which may come out upside down.
+
+    Off by default: the orbit stops a degree short of looking straight
+    down or up, so the horizon is never lost — what drawing buildings
+    wants nearly always. Any standard view puts the model upright again.
+    """
+    from PySide6.QtCore import QSettings
+    return str(QSettings().value("nav/free_orbit", "0")) != "0"
 
 
 def _load_middle_drag_pans() -> bool:

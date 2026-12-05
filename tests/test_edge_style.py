@@ -29,6 +29,8 @@ def test_edge_settings_survive_copy_library_scene_and_saved_view(tmp_path, monke
                   depth_cue=True, depth_cue_width=6,
                   extensions=True, extension_length=-8, endpoints=True,
                   endpoint_length=7, endpoint_type="triangle", endpoint_size=12,
+                  hand_drawn=True, hand_style="technical", hand_amount=7,
+                  hand_double=False,
                   dashes=False, edge_color_mode="axis")
     library.save_user_style(style)
     assert library.style_by_name("Ink").to_dict() == style.to_dict()
@@ -61,6 +63,14 @@ def test_old_documents_keep_defaults_and_malformed_sizes_are_bounded():
     assert odd.profile_cap == "butt" and odd.endpoint_type == "default"
     assert odd.endpoint_size == 1
     assert Style.from_dict({"extension_length": -999}).extension_length == -50
+    assert not old.hand_drawn and old.hand_amount == 3 and old.hand_double
+    assert old.hand_style == "sketch"
+    assert not ({"hand_drawn", "hand_style", "hand_amount", "hand_double"}
+                & set(Style().to_dict()))
+    assert Style.from_dict({"hand_style": "unknown"}).hand_style == "sketch"
+    assert Style.from_dict({"hand_style": "loose"}).hand_style == "loose"
+    assert Style.from_dict({"hand_amount": 99}).hand_amount == 10
+    assert Style.from_dict({"hand_amount": "x"}).hand_amount == 3
 
 
 def test_default_fast_path_and_layer_dash_switch():
@@ -75,6 +85,10 @@ def test_default_fast_path_and_layer_dash_switch():
     assert needs_edge_renderer(style, scene)
     style.profile_width = 1
     style.profile_cap = "round"
+    assert needs_edge_renderer(style, scene)
+    style.profile_cap = "butt"
+    assert not needs_edge_renderer(style, scene)
+    style.hand_drawn = True
     assert needs_edge_renderer(style, scene)
 
 
@@ -202,6 +216,25 @@ def test_edge_controls_apply_live_and_disabled_values_survive_refresh(tmp_path, 
     assert not panel._extension_length.isEnabled()
     panel._extensions.setChecked(True)
     assert panel._extension_length.value() == -12
+    assert not panel._hand_amount.isEnabled() and not panel._hand_double.isEnabled()
+    assert not any(b.isEnabled() for b in panel._hand_styles.buttons())
+    panel._hand_drawn.setChecked(True)
+    panel._hand_amount.setValue(6)
+    panel._hand_double.setChecked(False)
+    assert style.hand_drawn and style.hand_amount == 6 and not style.hand_double
+    assert style.hand_style == "sketch" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(1).click()
+    assert style.hand_style == "technical"
+    # A technical drawing is inked once: no double stroke to choose.
+    assert not panel._hand_double.isEnabled()
+    panel._hand_styles.button(0).click()
+    assert style.hand_style == "sketch" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(2).click()
+    assert style.hand_style == "loose" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(0).click()
+    panel._hand_drawn.setChecked(False)
+    panel.refresh()
+    assert style.hand_amount == 6 and not panel._hand_amount.isEnabled()
     panel.close()
 
 
