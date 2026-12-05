@@ -47,6 +47,7 @@ from core.version import __version__
 from core.group import Group
 from core.history import (
     ExplodeGroupCommand,
+    ExplodeGroupsCommand,
     HealOverlapsCommand,
     MakeGroupCommand,
     MakeImageGroupCommand,
@@ -6356,8 +6357,12 @@ class MainWindow(QMainWindow):
         if not self._can_make_here():
             return
         groups = [g for g in self.viewport.scene.selection if isinstance(g, Group)]
-        for g in groups:
-            self._execute_make(ExplodeGroupCommand(g))
+        if len(groups) == 1:
+            self._execute_make(ExplodeGroupCommand(groups[0]))
+        elif groups:
+            # Several at once: one step, one snapshot (400 boxes went from
+            # 5 s to a fraction), each group exploded as on its own.
+            self._execute_make(ExplodeGroupsCommand(groups))
         if groups:
             self.viewport.update()
         elif any(type(e).__name__ == "ImagePlane"

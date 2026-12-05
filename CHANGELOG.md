@@ -86,6 +86,7 @@ follow [SemVer](https://semver.org).
 - **«Cambiar imagen…» sobre un material recortado** mantiene el recorte.
 - **Puente de IA:** al registrarse borra los registros de ventanas que ya no existen, y `get_takeoff` dice si el modelo tiene cambios sin guardar.
 - Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
+- **Explotar muchos grupos a la vez** ya no se vuelve cada vez más lento, con el mismo resultado: 400 cajas pasan de ~5 s a 0,15 s, 1000 de ~34 s a 0,35 s, y los 1035 grupos de un modelo de plaza de unos 14 minutos a ~14 s. Explotar una selección de varios grupos es ahora un solo paso de deshacer (antes, uno por grupo).
 
 ### Compatibilidad
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import gc
 import os as _os
 import time as _time_mod
 from abc import ABC, abstractmethod
@@ -6242,17 +6243,30 @@ class GroupInContextCommand(Command):
             scene.groups = top
 
     def do(self, scene) -> None:
-        from PySide6.QtGui import QMatrix4x4
         ctx = self.context
         self._state = (ctx.xform, ctx.component)
-        self._run(scene, self.inner.do)
+        if hasattr(self.inner, "each_step"):
+            # Explode of several groups: the open group becomes a group
+            # holding groups as soon as one of them lets some out, as when
+            # each was a command of its own.
+            self.inner.each_step = lambda: self._settle(scene)
+        try:
+            self._run(scene, self.inner.do)
+        finally:
+            if hasattr(self.inner, "each_step"):
+                self.inner.each_step = None
+        self._settle(scene)
+        scene.version += 1
+
+    def _settle(self, scene) -> None:
+        from PySide6.QtGui import QMatrix4x4
+        ctx = self.context
         open_copy = any(lvl.get("group") is ctx
                         and getattr(lvl.get("share"), "parts", None) is not None
                         for lvl in getattr(scene, "_edit_stack", None) or ())
         if ctx.children and ctx.xform is None and not open_copy:
             ctx.xform = QMatrix4x4()
             ctx.component = False
-        scene.version += 1
 
     def undo(self, scene) -> None:
         self._run(scene, self.inner.undo)
@@ -6495,11 +6509,18 @@ class ExplodeGroupCommand(Command):
         self._selection = None
 
     def do(self, scene) -> None:
+        self.snapshot = scene.mesh.capture_state()
+        self._explode(scene)
+
+    def _explode(self, scene, faces=None) -> None:
+        """Everything Explode does but the snapshot: :class:`ExplodeGroupsCommand`
+        runs it once per group under ONE snapshot. ``faces`` is its
+        :class:`_FaceBoxes` of the loose mesh, so the merge of overlapping
+        planes looks only at the faces near the group instead of at all."""
         from core.group import transformed_attrs
         from core.materials import effective_attrs
         m = scene.mesh
         g = self.group
-        self.snapshot = m.capture_state()
         self.index = scene.groups.index(g)
         self._selection = set(scene.selection)
         P = getattr(g, "xform", None)
@@ -6509,7 +6530,7 @@ class ExplodeGroupCommand(Command):
             # Instance prototypes hold LOCAL coords — explode in world.
             return P.map(p) if P is not None else QVector3D(p)
 
-        before = list(m.faces) if m.faces else []
+        before = (list(m.faces) if m.faces else []) if faces is None else None
         added: list = []
         for f in g.mesh.faces:
             nf = m.add_face([W(v) for v in f.vertices],
@@ -6528,10 +6549,13 @@ class ExplodeGroupCommand(Command):
                 drawn = transformed_attrs(drawn, P)
             for key, val in drawn.items():
                 nf.attrs[key] = dict(val) if isinstance(val, dict) else val
+        ends: list = []
         for e in g.mesh.edges:
             v0, v1 = m.vertex_at(W(e.a)), m.vertex_at(W(e.b))
             if v0 is None or v1 is None or m.find_edge(v0, v1) is None:
-                m.add_edge(W(e.a), W(e.b))
+                k = m.add_edge(W(e.a), W(e.b))
+                v0, v1 = k.v0, k.v1
+            ends += (v0, v1)
         # Edge flags travel back out of the group (the mirror of
         # MakeGroupCommand): an exploded cylinder must stay smooth, its rims
         # keep selecting as whole curves, and a hidden edge stay hidden.
@@ -6543,11 +6567,19 @@ class ExplodeGroupCommand(Command):
                  if v0 is not None and v1 is not None else None)
             if k is not None:
                 stamp_edge_flags(k, edge_flags(e))
-        m.resplit_curves()
+        if faces is None or not faces.curves_settled or _touches_curve(
+                ends, added):
+            m.resplit_curves()
+            if faces is not None:
+                # Every curve is one contour now, and stays so until lines
+                # meet one of its vertices or bring a curve along: until
+                # then the re-partition finds nothing to change — a pass
+                # over every line of the model per group.
+                faces.curves_settled = True
         # A face that lands on faces already there merges with them, as a
         # pasted one does (#73): two boxes that touch share ONE wall instead
         # of two coincident faces (issue #721).
-        _merge_overlapping_planes(scene, before, added)
+        _merge_overlapping_planes(scene, before, added, index=faces)
 
         # The nested objects come out one level up, whole: their placement
         # composes with the parent's (a shared prototype is never touched),
@@ -6584,6 +6616,12 @@ class ExplodeGroupCommand(Command):
         scene.version += 1
 
     def undo(self, scene) -> None:
+        self._put_back(scene, restore_mesh=True)
+        if self._selection is not None:
+            scene.selection = set(self._selection)
+        scene.version += 1
+
+    def _put_back(self, scene, *, restore_mesh: bool) -> None:
         for image in self._lifted_images:
             if image in scene.image_planes:
                 scene.image_planes.remove(image)
@@ -6592,15 +6630,260 @@ class ExplodeGroupCommand(Command):
                 scene.groups.remove(c)
             c.xform, c.mesh, c.material, c.axes = xform, mesh, material, axes
             c.explode_offset = offset
-        scene.mesh.restore_state(self.snapshot)
+        if restore_mesh:
+            scene.mesh.restore_state(self.snapshot)
         scene.groups.insert(self.index, self.group)
+
+
+class ExplodeGroupsCommand(Command):
+    """Explode every group of a selection as ONE step: each group in turn
+    exactly as :class:`ExplodeGroupCommand` explodes it — in the same
+    order, welding to and merging with what the ones before it left — but
+    under a single snapshot of the loose mesh, and with the merge of
+    overlapping planes looking only at the faces near each group. One
+    command per group copied the whole mesh twice per group and boxed every
+    loose face once per group: 400 boxes took 5 s, 1 000 half a minute.
+
+    ``each_step`` (set by :class:`GroupInContextCommand`) runs after every
+    group, as the end of a command used to."""
+
+    def __init__(self, groups) -> None:
+        self.groups = list(groups)
+        self.snapshot: Optional[dict] = None
+        self._parts: list = []
+        self._selection = None
+        self.each_step = None
+
+    @property
+    def group(self):
+        return self.groups[0] if self.groups else None
+
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (_rollback_snapshot if _rollback_snapshot is not None
+                         else scene.mesh.capture_state())
+        self._selection = set(scene.selection)
+        self._parts = []
+        # Thousands of faces, lines and lists made and none freed: the
+        # cycle collector's passes over the whole model find nothing (as in
+        # Mesh.capture_state) and grew with every group.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            self._explode_all(scene)
+        finally:
+            if paused:
+                gc.enable()
+        scene.version += 1
+
+    def _explode_all(self, scene) -> None:
+        faces = _FaceBoxes(scene.mesh)
+        for g in self.groups:
+            if g not in scene.groups:
+                # A command of its own failed here, at ``groups.index``,
+                # before touching anything — and the failure cleared the
+                # selection. The rest went on.
+                scene.selection.clear()
+                continue
+            part = ExplodeGroupCommand(g)
+            part._explode(scene, faces)
+            self._parts.append(part)
+            if self.each_step is not None:
+                self.each_step()
+
+    def undo(self, scene) -> None:
+        for part in reversed(self._parts):
+            part._put_back(scene, restore_mesh=False)
+        scene.mesh.restore_state(self.snapshot)
         if self._selection is not None:
             scene.selection = set(self._selection)
         scene.version += 1
 
 
+def _touches_curve(ends, added) -> bool:
+    """Whether a curve edge stands at any vertex an explode just used:
+    the ends of the group's lines and the corners of its faces."""
+    for v in ends:
+        for k in v.edges:
+            if k.curve is not None:
+                return True
+    for f in added:
+        for loop in (f.loop, *f.hole_loops):
+            for v in loop:
+                for k in v.edges:
+                    if k.curve is not None:
+                        return True
+    return False
 
-def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
+
+class _FaceBoxes:
+    """The box of every face of a mesh, kept up to date along a run of
+    explodes: a face's box is taken once, when the face appears, instead of
+    once per group. ``near`` gives the faces whose box comes within reach
+    of a box, in the mesh's order — the order the merge went through them —
+    each with its box.
+
+    Only faces are added and removed meanwhile (``add_face``, the plane
+    rebuild) and no vertex moves; none has its loop changed in place, so a
+    box taken once stays true. ``near`` pads its reach well past the
+    merge's tolerance, and the merge runs its own tests on what it gets."""
+
+    _PAD = 1e-3
+    #: Faces from which a grid pays (below, one pass over all is cheaper).
+    _GRID_FROM = 2048
+    #: Cells a box may span and still be filed or asked by cell.
+    _MAX_CELLS = 64
+
+    def __init__(self, mesh) -> None:
+        import numpy as np
+        self.mesh = mesh
+        self.faces: list = []
+        self.rows: dict = {}
+        self.lo = np.empty((0, 3))
+        self.hi = np.empty((0, 3))
+        self.alive = np.empty(0, dtype=bool)
+        self.count = 0
+        #: Set once the run has re-partitioned the curves (see _explode).
+        self.curves_settled = False
+        # A grid of cells over the boxes, sized after the boxes asked about,
+        # once there are enough faces for a pass over all to cost: the
+        # cell → rows lists, the rows too big to file by cell, the cell.
+        self._grid = None
+        self._big: list = []
+        self._cell = 1.0
+        self._asked: list = []
+        self._regrid_at = self._GRID_FROM
+        self.add(mesh.faces)
+
+    @staticmethod
+    def box(f):
+        ps = f.vertices
+        xs = [p.x() for p in ps]
+        ys = [p.y() for p in ps]
+        zs = [p.z() for p in ps]
+        return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+    def add(self, faces) -> None:
+        import numpy as np
+        faces = [f for f in faces if id(f) not in self.rows]
+        if not faces:
+            return
+        need = self.count + len(faces)
+        if need > len(self.alive):
+            cap = max(need, 2 * len(self.alive), 64)
+            for name in ("lo", "hi"):
+                grown = np.empty((cap, 3))
+                grown[:self.count] = getattr(self, name)[:self.count]
+                setattr(self, name, grown)
+            alive = np.zeros(cap, dtype=bool)
+            alive[:self.count] = self.alive[:self.count]
+            self.alive = alive
+        for f in faces:
+            lo, hi = self.box(f)
+            i = self.count
+            self.lo[i] = lo
+            self.hi[i] = hi
+            self.alive[i] = True
+            self.rows[id(f)] = i
+            self.faces.append(f)
+            self.count += 1
+            if self._grid is not None:
+                self._file(i, lo, hi)
+
+    def _cells(self, lo, hi):
+        """The cell ranges a box spans, or None past ``_MAX_CELLS``."""
+        import math
+        c = self._cell
+        rng = [range(math.floor(lo[k] / c), math.floor(hi[k] / c) + 1)
+               for k in range(3)]
+        if len(rng[0]) * len(rng[1]) * len(rng[2]) > self._MAX_CELLS:
+            return None
+        return rng
+
+    def _file(self, i, lo, hi) -> None:
+        rng = self._cells(lo, hi)
+        if rng is None:
+            self._big.append(i)
+            return
+        grid = self._grid
+        for x in rng[0]:
+            for y in rng[1]:
+                for z in rng[2]:
+                    grid.setdefault((x, y, z), []).append(i)
+
+    def _regrid(self) -> None:
+        """File every face again in cells the size of the boxes asked about
+        so far (their median largest side): a box asked spans a cell or
+        two, whatever the model's units."""
+        asked = sorted(self._asked)
+        self._cell = max(asked[len(asked) // 2], 1e-3) if asked else 1.0
+        self._grid, self._big = {}, []
+        lo, hi = self.lo[:self.count].tolist(), self.hi[:self.count].tolist()
+        for i in range(self.count):
+            if self.alive[i]:
+                self._file(i, lo[i], hi[i])
+        self._regrid_at = 4 * self.count
+
+    def near(self, glo, ghi, tol) -> list:
+        import numpy as np
+        n = self.count
+        if not n:
+            return []
+        reach = tol + self._PAD
+        qlo = [v - reach for v in glo]
+        qhi = [v + reach for v in ghi]
+        self._asked.append(max(b - a for a, b in zip(qlo, qhi)))
+        if n >= self._regrid_at:
+            self._regrid()
+        rng = self._cells(qlo, qhi) if self._grid is not None else None
+        if rng is None:
+            # No grid yet, or a box too big to ask by cell: every face.
+            rows = np.arange(n)
+        else:
+            grid = self._grid
+            found = set(self._big)
+            for x in rng[0]:
+                for y in rng[1]:
+                    for z in rng[2]:
+                        found.update(grid.get((x, y, z), ()))
+            rows = np.array(sorted(found), dtype=np.int64)
+        hit = (self.alive[rows]
+               & (self.lo[rows] <= np.asarray(qhi)).all(axis=1)
+               & (np.asarray(qlo) <= self.hi[rows]).all(axis=1))
+        faces, lo, hi = self.faces, self.lo, self.hi
+        rows = rows[hit]
+        los = lo[rows].tolist()
+        his = hi[rows].tolist()
+        return [(faces[i], tuple(a), tuple(b))
+                for i, a, b in zip(rows.tolist(), los, his)]
+
+    def sync(self, added, rebuilt) -> None:
+        """After a group's merge: its faces join. ``rebuilt`` is the faces
+        the plane rebuild was given — it took every one of them away — and
+        what it made in their place stands at the end of the mesh's list,
+        after the group's own: the faces from the end back to the first
+        one already held."""
+        if not rebuilt:
+            self.add(added)
+            return
+        rows, alive = self.rows, self.alive
+        for f in rebuilt:
+            i = rows.get(id(f))
+            if i is not None:
+                alive[i] = False
+        tail = []
+        for f in reversed(self.mesh.faces):
+            i = rows.get(id(f))
+            if i is not None and alive[i]:
+                break
+            tail.append(f)
+        tail.reverse()
+        self.add(tail)
+
+
+
+def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None,
+                              index=None) -> int:
     """Rebuild, plane by plane, where faces just ``added`` to the mesh
     overlap faces it already had (``before``): each region of the plane
     ends up covered by ONE face, as when a face is drawn or pasted there
@@ -6610,13 +6893,84 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
     holds a snapshot of the mesh, so it takes none. Returns how many planes
     were rebuilt. ``on_rebuild`` lets a caller take its snapshot lazily,
     immediately before the first mutation, only if a rebuild is needed.
+
+    ``index`` (a :class:`_FaceBoxes` of the mesh as it was before ``added``;
+    ``before`` is then not used) stands for «every face already there»:
+    only the faces it finds near the added ones are looked at, in the same
+    order, and it takes in what the merge leaves.
     """
-    if not before or not added:
+    if index is not None:
+        given: list = []
+        rebuilt = _merge_planes(scene, None, added, on_rebuild, index, given)
+        index.sync(added, given)
+        return rebuilt
+    return _merge_planes(scene, before, added, on_rebuild, None, None)
+
+
+def _match_near(near, new, glo, ghi, tol, planes, unit_normal) -> None:
+    """The pairing loop of :func:`_merge_planes` over the faces a
+    :class:`_FaceBoxes` found near the added ones — the same tests in the
+    same order, with the box overlap of one old face against all the new
+    ones taken at once (a group of a thousand faces made it a million
+    calls), and membership kept by identity sets."""
+    import numpy as np
+    nlo = np.array([e[2] for e in new], dtype=np.float64)
+    nhi = np.array([e[3] for e in new], dtype=np.float64)
+    nflat = np.abs(nhi - nlo) < tol
+    nhi_t = nhi - tol
+    members: dict = {}         # id(entry) → (ids of its old, of its new)
+    for f, lo, hi in near:
+        if not all(lo[i] <= ghi[i] + tol and glo[i] <= hi[i] + tol
+                   for i in range(3)):
+            continue
+        alo = np.asarray(lo)
+        ahi = np.asarray(hi)
+        hit = (((alo < nhi_t) & (nlo < ahi - tol))
+               | ((np.abs(ahi - alo) < tol) & nflat)).all(axis=1)
+        n = None
+        for j in np.flatnonzero(hit).tolist():
+            nf, nn, _nlo, _nhi = new[j]
+            if n is None:
+                n = unit_normal(f)
+                if n is None:
+                    break
+            if abs(QVector3D.dotProduct(n, nn)) < 1.0 - 1e-6:
+                continue
+            o = nf.vertices[0]
+            if any(abs(QVector3D.dotProduct(p - o, nn)) > tol
+                   for p in f.vertices):
+                continue
+            for entry in planes:
+                if (abs(QVector3D.dotProduct(entry[1], nn)) > 1.0 - 1e-6
+                        and abs(QVector3D.dotProduct(o - entry[0],
+                                                     entry[1])) < tol):
+                    break
+            else:
+                entry = [QVector3D(o), QVector3D(nn), [], []]
+                planes.append(entry)
+            olds, news = members.setdefault(id(entry), (set(), set()))
+            if id(f) not in olds:
+                olds.add(id(f))
+                entry[2].append(f)
+            if id(nf) not in news:
+                news.add(id(nf))
+                entry[3].append(nf)
+
+
+def _merge_planes(scene, before, added, on_rebuild, index, given) -> int:
+    if index is None and not before or not added:
+        return 0
+    if index is not None and not index.count:
         return 0
     mesh = scene.mesh
     tol = RebuildPlaneFacesCommand._TOL
-    live = set(map(id, mesh.faces))
-    added = [f for f in added if id(f) in live]
+    if index is None:
+        live = set(map(id, mesh.faces))
+        added = [f for f in added if id(f) in live]
+    else:
+        # Every face the index holds alive is in the mesh, and the added
+        # ones were just put there: nothing to weed out.
+        live = None
     if not added:
         return 0
 
@@ -6654,8 +7008,12 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
         return 0
     added_ids = set(map(id, added))
     planes: list = []          # [origin, normal, [old faces], [new faces]]
+    if index is not None:
+        _match_near(index.near(glo, ghi, tol), new, glo, ghi, tol, planes,
+                    unit_normal)
+        before = ()
     for f in before:
-        if id(f) not in live or id(f) in added_ids:
+        if (live is not None and id(f) not in live) or id(f) in added_ids:
             continue
         lo, hi = box(f)
         if not all(lo[i] <= ghi[i] + tol and glo[i] <= hi[i] + tol
@@ -6699,11 +7057,16 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
                                        faces=old_faces + new_faces)
         cmd.take_snapshot = False
         cmd.do(scene)
-    live = set(map(id, mesh.faces))
-    live_e = set(map(id, mesh.edges))
-    scene.selection = {s for s in keep
-                       if not isinstance(s, (Face, Edge))
-                       or id(s) in (live if isinstance(s, Face) else live_e)}
+        if given is not None:
+            given += old_faces + new_faces
+    if any(isinstance(s, (Face, Edge)) for s in keep):
+        live = set(map(id, mesh.faces))
+        live_e = set(map(id, mesh.edges))
+        scene.selection = {
+            s for s in keep if not isinstance(s, (Face, Edge))
+            or id(s) in (live if isinstance(s, Face) else live_e)}
+    else:
+        scene.selection = set(keep)
     return len(planes)
 
 
@@ -7738,4 +8101,5 @@ _ROLLBACK_AS_BEFORE = {c: c.do for c in (
     SnapshotMutation, SimplifyMeshCommand, SnapshotImport, SnapshotCompound,
     MeshSnapshotCommand, MakeGroupCommand, HealOverlapsCommand,
     RebuildPlanarFacesCommand, RebuildPlaneFacesCommand,
+    ExplodeGroupsCommand,
 )}
