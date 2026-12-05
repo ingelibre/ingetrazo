@@ -85,6 +85,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Importar `.skp`:** la geometría más fina que la tolerancia de soldadura (0,1 mm: el redondeo de un peldaño, un tornillo) sale siempre igual. Antes, qué puntos se unían dependía del orden en que el lector listaba las caras, y el mismo archivo podía dar unas decenas de aristas de más o de menos.
 - **Láminas:** editando una vista de la lámina, hacer zoom con la rueda ya no sale de la edición (#1536) — gracias a @davidsmavrov-debug.
 - **Barras de fábrica:** una barra que no cabe pasa a la fila siguiente en vez de quedarse en su primer botón (#1784, #1177) — gracias a @canalsecuario-blip.
 - **La barra de Cámara desde foto** viene oculta de serie; sigue en Cámara ▸ Cámara desde foto y en el clic derecho de las barras (#1744) — gracias a @canalsecuario-blip.

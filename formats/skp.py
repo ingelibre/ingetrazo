@@ -235,6 +235,162 @@ def _soften_bulk_edges(mesh, vertices, edge_map, segments, tick):
             edge.soft = True
 
 
+def _face_order(pos, ring_sizes, ring_counts):
+    """The corners of ``pos`` regrouped face by face in a canonical face
+    order (see :func:`_weld_canonical`): an index array into ``pos``.
+
+    Faces go by the low corner of their bounding box, then their size, then
+    a hash of their corners' values (which ignores where the rings start):
+    all taken from the geometry, so the order is the same whatever order a
+    reader lists the faces in. Each face keeps its own corner order; two
+    faces with the same corners weld alike in either order."""
+    import numpy as np
+    sizes = np.asarray(ring_sizes, dtype=np.int64)
+    counts = np.asarray(ring_counts, dtype=np.int64)
+    face_size = np.add.reduceat(sizes, np.cumsum(counts) - counts)
+    face_end = np.cumsum(face_size)
+    face_start = face_end - face_size
+    # +0.0 folds -0.0 into 0.0: one point, one key.
+    bits = (pos + np.float32(0.0)).view(np.uint32).astype(np.uint64)
+    with np.errstate(over="ignore"):
+        h = (bits[:, 0] * np.uint64(0x9E3779B97F4A7C15)
+             ^ bits[:, 1] * np.uint64(0xC2B2AE3D27D4EB4F)
+             ^ bits[:, 2] * np.uint64(0x165667B19E3779F9))
+        h ^= h >> np.uint64(29)
+        h *= np.uint64(0xBF58476D1CE4E5B9)
+        h ^= h >> np.uint64(32)
+        key = np.add.reduceat(h, face_start)
+    # Faces swept by the low corner of their box: neighbours weld one after
+    # another, as a modeller draws them. (A face order from a hash alone,
+    # or sorting the single points, merges more of such fine geometry.)
+    low = [np.minimum.reduceat(pos[:, axis].astype(np.float64) + 0.0,
+                               face_start) for axis in range(3)]
+    faces = np.lexsort((key, face_size, low[2], low[1], low[0]))
+    lengths = face_size[faces]
+    starts = face_start[faces]
+    offsets = np.cumsum(lengths) - lengths
+    return np.repeat(starts - offsets, lengths) + np.arange(int(lengths.sum()))
+
+
+def _weld_canonical(mesh, pos, ring_sizes, ring_counts):
+    """``mesh.bulk_weld(pos)``, with the faces welded in a canonical order.
+
+    A weld is greedy: the first point to reach a 0.1 mm cell owns it, and a
+    later one within reach of it joins it. On geometry finer than that —
+    a stair's rounded nosing, a tiny screw — WHICH points merge then hangs
+    on the order the reader listed the faces in, and two readers of the same
+    file (the Python and the Rust one list a definition's faces in different
+    orders) built different meshes: 23 more edges in one house, thousands in
+    another. Welding face by face in an order taken from the geometry
+    itself (:func:`_face_order`) makes the mesh a function of the faces
+    alone. Returns ``(vertices, inverse)`` in ``pos``'s order, as
+    :meth:`Mesh.bulk_weld` does."""
+    import numpy as np
+    pos = np.ascontiguousarray(pos, dtype=np.float32)
+    if len(ring_counts) < 2:
+        return mesh.bulk_weld(pos)
+    order = _face_order(pos, ring_sizes, ring_counts)
+    vertices, ids = mesh.bulk_weld(pos[order])
+    inverse = np.empty_like(ids)
+    inverse[order] = ids
+    return vertices, inverse
+
+
+def _canonical_corners(mesh, corners, ring_sizes, ring_counts):
+    """The small-group form of :func:`_weld_canonical`: weld ``corners``
+    (QVector3D, rings concatenated face by face) face by face in a
+    canonical order, and return each corner as the position of the vertex
+    it welded to — :meth:`Mesh.add_face` then finds those vertices again,
+    whatever order the faces come in."""
+    spans = []
+    ci = ri = 0
+    for nr in ring_counts:
+        n = sum(ring_sizes[ri:ri + nr])
+        ri += nr
+        spans.append((ci, ci + n))
+        ci += n
+
+    def key(span):
+        pts = sorted((p.x() + 0.0, p.y() + 0.0, p.z() + 0.0)
+                     for p in corners[span[0]:span[1]])
+        low = tuple(min(q[axis] for q in pts) for axis in range(3))
+        return (low, span[1] - span[0], pts)
+
+    vertex = mesh.vertex
+    out = list(corners)
+    for a, b in sorted(spans, key=key):
+        for i in range(a, b):
+            out[i] = vertex(corners[i]).position
+    return out
+
+
+def _canonical_segments(segments):
+    """Loose edges ``(a, b[, layer])`` in a canonical order (see
+    :func:`_weld_canonical`): line after line along each chain of lines
+    that share an end, each line's ends in the order it is walked, chains
+    taken from their free end, the lowest first. Sorting the lines by value
+    alone also gives one order, but it hops across a drawing, and the weld
+    then merges more of what is finer than its reach (lettering from a
+    drawing scaled down) than when a polyline comes end after end, the way
+    a file lists it."""
+    if not segments:
+        return ()
+
+    def xyz(p):
+        if hasattr(p, "x"):                    # QVector3D
+            return (p.x() + 0.0, p.y() + 0.0, p.z() + 0.0)
+        return (float(p[0]) + 0.0, float(p[1]) + 0.0, float(p[2]) + 0.0)
+
+    ends = []
+    keys = []
+    for segment in segments:
+        a, b = xyz(segment[0]), xyz(segment[1])
+        ends.append((a, b))
+        layer = segment[2] if len(segment) > 2 else None
+        keys.append((min(a, b), max(a, b), a, str(layer or "")))
+    order = sorted(range(len(segments)), key=keys.__getitem__)
+    rank = [0] * len(order)
+    for r, i in enumerate(order):
+        rank[i] = r
+    at: dict = {}
+    for i in order:                     # each end's lines, lowest first
+        a, b = ends[i]
+        at.setdefault(a, []).append(i)
+        if b != a:
+            at.setdefault(b, []).append(i)
+    done = [False] * len(segments)
+    out = []
+
+    def walk(i, here):
+        # Line after line along the chain, from the end ``here`` of ``i``.
+        while i is not None:
+            done[i] = True
+            a, b = ends[i]
+            seg = segments[i]
+            if here == a:
+                out.append(seg)
+                here = b
+            else:               # walked backwards: its ends in walk order
+                out.append((seg[1], seg[0]) + tuple(seg[2:]))
+                here = a
+            i = next((j for j in at[here] if not done[j]), None)
+
+    # Chains first from a free end (an end no other line shares), then
+    # what is left: closed loops, and branches.
+    for start in order:
+        if done[start]:
+            continue
+        a, b = ends[start]
+        if len(at[a]) == 1:
+            walk(start, a)
+        elif len(at[b]) == 1:
+            walk(start, b)
+    for start in order:
+        if not done[start]:
+            walk(start, ends[start][0])
+    return out
+
+
 def _scene_hidden_objects(entity_ids, by_skp_id, saves=None):
     """A .skp scene's hidden entities → ``SavedView.hidden_objects``.
 
@@ -319,8 +475,10 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         return p if hasattr(p, "x") else QVector3D(p[0], p[1], p[2])
 
     def _add_lines(mesh, loose_edges):
-        """Add loose edges, preserving their optional layer name."""
-        for segment in loose_edges or ():
+        """Add loose edges, preserving their optional layer name — in a
+        canonical order (see :func:`_weld_canonical`), so the welds and the
+        layer a repeated line keeps do not hang on the reader's order."""
+        for segment in _canonical_segments(loose_edges):
             if len(segment) == 3:
                 a, b, layer = segment
             else:
@@ -374,8 +532,9 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             bulk = None
             if ring_counts:
                 if corner_count >= 1024:          # corners; bulk wins above ~700
-                    vertices, inverse = mesh.bulk_weld(
-                        flatten_rings(flat_rings, corner_count))
+                    vertices, inverse = _weld_canonical(
+                        mesh, flatten_rings(flat_rings, corner_count),
+                        ring_sizes, ring_counts)
                     edge_map = {}
                     mesh.add_faces_welded(vertices, inverse, ring_sizes,
                                           ring_counts, attrs_list, edge_map=edge_map)
@@ -384,7 +543,9 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
                     # Small group: the bulk pass's fixed NumPy cost loses to
                     # the plain per-face walk (a file with a thousand small
                     # groups pays that fixed cost a thousand times).
-                    corners = [_q(p) for ring in flat_rings for p in ring]
+                    corners = _canonical_corners(
+                        mesh, [_q(p) for ring in flat_rings for p in ring],
+                        ring_sizes, ring_counts)
                     ci = 0
                     ri = 0
                     for fi, nr in enumerate(ring_counts):
