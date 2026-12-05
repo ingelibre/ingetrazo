@@ -3856,21 +3856,24 @@ class MoveGeoPathNodeCommand(Command):
 class SetFaceTextureCommand(Command):
     """Apply an image texture (``{"path","sw","sh"}``) to a set of faces, or
     clear it with ``None`` — stored in each face's ``attrs["texture"]`` (rides
-    the rebuild like the colour). Topology-free, so the attrs swap inverts it."""
+    the rebuild like the colour). Topology-free, so the attrs swap inverts it.
+    A list gives each face its own texture."""
 
     def __init__(self, faces, texture) -> None:
         self._faces = list(faces)
-        self._tex = dict(texture) if texture is not None else None
+        if not isinstance(texture, (list, tuple)):
+            texture = [texture] * len(self._faces)
+        self._texs = [dict(t) if t is not None else None for t in texture]
         self._old: Optional[list] = None
 
     def do(self, scene) -> None:
         if self._old is None:
             self._old = [f.attrs.get("texture") for f in self._faces]
-        for f in self._faces:
-            if self._tex is None:
+        for f, tex in zip(self._faces, self._texs):
+            if tex is None:
                 f.attrs.pop("texture", None)
             else:
-                f.attrs["texture"] = dict(self._tex)
+                f.attrs["texture"] = dict(tex)
         _dirty_group_chunks(scene, self._faces)
         scene.version += 1
 
