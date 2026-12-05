@@ -88,6 +88,7 @@ from views.viewport import (_support, interaction, value_input, snapping,
                             billboards, chunks, image_planes, geo, shadows,
                             gl_setup)
 from views.viewport.interaction import InteractionMixin
+from views.viewport.touch import TouchMixin
 from views.viewport.value_input import ValueInputMixin
 from views.viewport.snapping import SnappingMixin
 from views.viewport.picking import PickingMixin
@@ -108,7 +109,8 @@ from views.viewport.shadows import ShadowMixin
 from views.viewport.gl_setup import GLSetupMixin
 
 
-class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
+class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
+               PickingMixin,
                OcclusionMixin, ProjectionMixin, GroupEditMixin, ClipboardMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,

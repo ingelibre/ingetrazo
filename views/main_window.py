@@ -1302,6 +1302,7 @@ class MainWindow(QMainWindow):
         if sys.getallocatedblocks() > 40_000_000:
             self._gc_too_slow = True       # tens of millions of objects: ~5 s
         if getattr(self.viewport, "_last_pos", None) is None \
+                and getattr(self.viewport, "_touch_gesture", None) is None \
                 and not getattr(self, "_gc_too_slow", False):
             import gc
             import time
