@@ -3016,7 +3016,6 @@
  "Frame the selection in the view.": "Bingkai pilihan dalam tampilan.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Tempel salinan tepat di tempat aslinya berada, di dalam grup yang terbuka — untuk memindahkan benda ke dalam atau ke luar grup tanpa menggesernya.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Pilih tepi, bidang, dan objek. Shift+klik menambah atau mengurangi, Ctrl+klik menambah, Shift+Ctrl+klik mengurangi; sama halnya dengan kotak pilihan.",
- "Render the model in Blender, from the Render tab of the side tray.": "Render model di Blender, dari tab Render pada panel samping.",
  "Show or hide this tab of the side tray.": "Tampilkan atau sembunyikan tab ini pada panel samping.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Mulai jembatan lokal tempat agen AI (MCP) menjalankan dokumen yang terbuka.",
  "{n} attempts in a row failed — stopping here. Rephrase the request or type \"continue\" to let it try again.": "{n} percobaan berturut-turut gagal — berhenti di sini. Ubah permintaan atau ketik \"lanjut\" untuk mencoba lagi.",
@@ -4714,7 +4713,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Satu mata dari pasangan stereo dari kamera (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "File .igz besar bisa kehilangan muka sebuah mesh saat dibuka: penyebab dan perbaikannya (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Impor .skp dan penyimpanan .igz lebih cepat dengan memori lebih sedikit (#938, #1145, #1146, #1147), dan menggambar di dalam satu set sampai ke salinannya (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Terjemahan bahasa Katalan (#1497) dan tab Lokasi di Info Model (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Alas yang dipertahankan dengan Ctrl pada Dorong/Tarik tetap utuh dan hasil yang retak ditolak (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Putaran kamera (roll) dengan mouse 3D (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Preferensi untuk menukar orbit dan geser pada tombol tengah (#467).",
@@ -5195,7 +5193,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} adegan dirender dan disimpan di {folder}.",
  "+ Area light": "+ Lampu bidang",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Persegi panjang cahaya, seperti panel plafon atau kotak lampu: klik plafon atau dinding tempatnya",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Tampilan, cahaya sekali klik, pratinjau langsung, retus tanpa merender ulang… di Pengelola ekstensi",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Lebih terang atau lebih gelap, dalam stop cahaya: +1 menggandakan cahaya, −1 membaginya dua. 0 milik suasananya",
  "White balance:": "White balance:",
  "Depth of field": "Kedalaman ruang tajam",
@@ -5228,5 +5225,12 @@
  "Include the drone survey and the reference images": "Sertakan mesh fotogrametri dan gambar referensi",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Mesh fotogrametri dari drone dan gambar yang ditempatkan di model (ortofoto di bawahnya, denah), di tempat tampilan menampilkannya dan dengan warna fotonya. Yang disembunyikan tidak disertakan.",
  "Included with IngeTrazo · v{version}": "Disertakan dengan IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Salinan yang disertakan dengan IngeTrazo (v{version}) yang dijalankan."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Salinan yang disertakan dengan IngeTrazo (v{version}) yang dijalankan.",
+ "Quick render": "Render cepat",
+ "Quick render…": "Render cepat…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render model di Blender dengan Render Studio: tampilan, cahaya, pratinjau langsung.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Render cepat di panel samping: adegan, kamera, cahaya, mesh foto.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Tampilan, cahaya sekali klik, pratinjau langsung, retus tanpa merender ulang… di panel Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, render utama IngeTrazo sejak 0.6.5: tampilan, cahaya sekali klik, pratinjau langsung, material dan potongan untuk Blender. Terjemahan bahasa Katalan (#1497) dan tab Lokasi di Info Model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio memerlukan Blender {need} atau lebih baru dan ini Blender {have}: render cepat dibuka sebagai gantinya."
 }

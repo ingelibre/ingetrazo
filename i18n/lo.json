@@ -2783,7 +2783,6 @@
  "Frame the selection in the view.": "ຈັດວາງມຸມມອງໃຫ້ພໍດີກັບສ່ວນທີ່ເລືອກ.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "ວາງສຳເນົາລົງໃນຕຳແໜ່ງດຽວກັນກັບຕົ້ນສະບັບຢ່າງຊັດເຈນ, ພາຍໃນກຸ່ມທີ່ເປີດຢູ່ — ເພື່ອຍ້າຍວັດຖຸເຂົ້າ ຫຼື ອອກຈາກກຸ່ມ ໂດຍບໍ່ໃຫ້ຕຳແໜ່ງຄາດເຄື່ອນ.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "ເລືອກຂອບເສັ້ນ, ໜ້າພື້ນຜິວ ແລະ ວັດຖຸ. Shift+ຄລິກ ເພື່ອເພີ່ມ ຫຼື ເອົາອອກ, Ctrl+ຄລິກ ເພື່ອເພີ່ມ, Shift+Ctrl+ຄລິກ ເພື່ອເອົາອອກ; ໃຊ້ກັບການລາກກອບໄດ້ຄືກັນ.",
- "Render the model in Blender, from the Render tab of the side tray.": "ປະມວນຜົນພາບໂມເດວໃນ Blender, ຈາກແທັບ Render ຂອງຖາດແຜງຂ້າງ.",
  "Show or hide this tab of the side tray.": "ສະແດງ ຫຼື ເຊື່ອງແທັບນີ້ຂອງຖາດແຜງຂ້າງ.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "ເລີ່ມຂົວຕໍ່ພາຍໃນເຄື່ອງ ເພື່ອໃຫ້ຕົວແທນ AI (MCP) ສັ່ງການເອກະສານທີ່ເປີດຢູ່.",
  "Flip Along": "ພິກກັບດ້ານຕາມແນວ",
@@ -4714,7 +4713,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "ຕາຂ້າງດຽວຂອງຄູ່ສະເຕຣິໂອຈາກກ້ອງ (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "ໄຟລ໌ .igz ຂະໜາດໃຫຍ່ອາດສູນເສຍໜ້າຂອງເມຊເມື່ອເປີດ: ສາເຫດ ແລະ ການແກ້ໄຂ (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "ນຳເຂົ້າ .skp ແລະ ບັນທຶກ .igz ໄວຂຶ້ນ ແລະ ໃຊ້ໜ່ວຍຄວາມຈຳໜ້ອຍລົງ (#938, #1145, #1146, #1147), ແລະ ການແຕ້ມພາຍໃນຊຸດໄປຮອດສຳເນົາຂອງມັນ (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "ການແປພາສາກາຕາລັນ (#1497) ແລະ ແຖບທີ່ຕັ້ງໃນຂໍ້ມູນແບບຈຳລອງ (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "ຖານທີ່ຮັກສາໄວ້ດ້ວຍ Ctrl ໃນການດັນ/ດຶງ ຍັງສົມບູນ ແລະ ຜົນທີ່ແຕກຮ້າວຈະຖືກປະຕິເສດ (#1155).",
  "Camera roll with a 3D mouse (#1406).": "ໝຸນກ້ອງດ້ວຍເມົາສ໌ 3 ມິຕິ (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "ຕົວເລືອກສະຫຼັບການໂຄຈອນ ແລະ ການເລື່ອນໃນປຸ່ມກາງ (#467).",
@@ -5195,7 +5193,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "ປະມວນຜົນ ແລະ ບັນທຶກ {n} ສາກໄວ້ໃນ {folder} ແລ້ວ.",
  "+ Area light": "+ ແສງພື້ນທີ່",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "ສີ່ຫຼ່ຽມແສງ ເຊັ່ນແຜງໄຟເພດານ ຫຼື ກ່ອງໄຟ: ຄລິກເພດານ ຫຼື ຝາທີ່ມັນຈະຕິດ",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "ຮູບແບບພາບ, ແສງຄລິກດຽວ, ເບິ່ງຕົວຢ່າງສົດ, ແຕ່ງພາບໂດຍບໍ່ຕ້ອງປະມວນຜົນໃໝ່… ໃນຕົວຈັດການສ່ວນເສີມ",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "ສະຫວ່າງຂຶ້ນ ຫຼື ມືດລົງ ເປັນຂັ້ນແສງ: +1 ເພີ່ມແສງສອງເທົ່າ, −1 ຫຼຸດລົງເຄິ່ງໜຶ່ງ. 0 ແມ່ນແສງຂອງບັນຍາກາດເອງ",
  "White balance:": "ການດຸ່ນດ່ຽງສີຂາວ:",
  "Depth of field": "ຄວາມເລິກຂອງຄວາມຄົມຊັດ",
@@ -5228,5 +5225,12 @@
  "Include the drone survey and the reference images": "ລວມເອົາເມັດຊ໌ໂຟໂຕແກຣມເມທຣີ ແລະ ຮູບອ້າງອີງ",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ເມັດຊ໌ໂຟໂຕແກຣມເມທຣີຈາກໂດຣນ ແລະ ຮູບທີ່ວາງໄວ້ໃນແບບຈຳລອງ (ຮູບອໍໂທຢູ່ລຸ່ມ, ແຜນຜັງ) ໃນບ່ອນທີ່ມຸມມອງສະແດງ ແລະ ດ້ວຍສີຂອງຮູບຖ່າຍ. ອັນທີ່ເຊື່ອງໄວ້ຈະບໍ່ຖືກລວມ.",
  "Included with IngeTrazo · v{version}": "ມານຳ IngeTrazo ແລ້ວ · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "ສຳເນົາທີ່ມານຳ IngeTrazo (v{version}) ແມ່ນອັນທີ່ເຮັດວຽກ."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "ສຳເນົາທີ່ມານຳ IngeTrazo (v{version}) ແມ່ນອັນທີ່ເຮັດວຽກ.",
+ "Quick render": "ປະມວນຜົນພາບດ່ວນ",
+ "Quick render…": "ປະມວນຜົນພາບດ່ວນ…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "ປະມວນຜົນພາບແບບຈຳລອງໃນ Blender ດ້ວຍ Render Studio: ຮູບແບບພາບ, ແສງ, ເບິ່ງຕົວຢ່າງສົດ.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "ການປະມວນຜົນພາບດ່ວນຂອງແຖບຂ້າງ: ສາກ, ກ້ອງ, ແສງ, ຕາໜ່າງພາບຖ່າຍ.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ຮູບແບບພາບ, ແສງຄລິກດຽວ, ເບິ່ງຕົວຢ່າງສົດ, ແຕ່ງພາບໂດຍບໍ່ຕ້ອງປະມວນຜົນໃໝ່… ໃນແຜງຂອງ Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, ການປະມວນຜົນພາບຫຼັກຂອງ IngeTrazo ຕັ້ງແຕ່ 0.6.5: ຮູບແບບພາບ, ແສງຄລິກດຽວ, ເບິ່ງຕົວຢ່າງສົດ, ວັດສະດຸ ແລະ ຮູບຕັດສຳລັບ Blender. ການແປພາສາກາຕາລັນ (#1497) ແລະ ແຖບທີ່ຕັ້ງໃນຂໍ້ມູນແບບຈຳລອງ (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio ຕ້ອງການ Blender {need} ຫຼື ໃໝ່ກວ່າ ແລະ ນີ້ແມ່ນ Blender {have}: ຈະເປີດການປະມວນຜົນພາບດ່ວນແທນ."
 }

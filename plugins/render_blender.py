@@ -313,6 +313,95 @@ def _store(app, st: dict) -> None:
 #: Where the Extension manager is not at hand.
 STUDIO_URL = "https://ingetrazo.com/extensiones"
 
+#: Render Studio (moominot's extension, included with IngeTrazo since
+#: 0.6.5): the main render. Its panel's object name, as
+#: ExtensionApp.add_panel makes it from the extension's name.
+STUDIO_KEY = "render_studio"
+STUDIO_DOCK = "extension_" + STUDIO_KEY
+
+
+def studio_dock(window):
+    """Render Studio's panel, or None when it is not there: not installed,
+    switched off, or it failed to load."""
+    if STUDIO_KEY in (getattr(window, "_extension_load_errors", None) or {}):
+        return None
+    try:
+        return window.extension_panels().get(STUDIO_DOCK)
+    except Exception:  # noqa: BLE001 — no panel: the quick render does
+        return None
+
+
+#: The oldest Blender Render Studio's scene script works with (its own
+#: MIN_BLENDER); the quick render works from 3.6.
+STUDIO_MIN_BLENDER = (4, 2)
+_blender_versions: dict = {}
+
+
+def blender_version(command) -> tuple | None:
+    """``(major, minor)`` of the Blender ``command`` starts, asked once
+    per command; None when it cannot be told."""
+    key = tuple(command or ())
+    if key not in _blender_versions:
+        import re
+        import subprocess
+        version = None
+        try:
+            r = subprocess.run(
+                [*key, "--version"], capture_output=True, text=True,
+                timeout=30, env=rb.clean_env(),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            m = re.search(r"Blender\s+(\d+)\.(\d+)",
+                          (r.stdout or "") + (r.stderr or ""))
+            if m:
+                version = (int(m.group(1)), int(m.group(2)))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            version = None
+        _blender_versions[key] = version
+    return _blender_versions[key]
+
+
+def studio_blender_too_old():
+    """The Blender found, as ``"4.0"``, when it is older than Render Studio
+    needs; None when it will do, or there is none (Render Studio's panel
+    says how to get one)."""
+    try:
+        found = rb.find_blender(
+            str(QSettings().value(rb.SETTINGS_KEY, "") or "") or None)
+    except Exception:  # noqa: BLE001 — not known: Render Studio decides
+        return None
+    if found is None or not getattr(found, "command", None):
+        return None
+    version = blender_version(found.command)
+    if version is None or version >= STUDIO_MIN_BLENDER:
+        return None
+    return f"{version[0]}.{version[1]}"
+
+
+def open_render(app, quick_dock) -> None:
+    """Render: Render Studio's panel; ours (the quick render) when it is
+    not there, cannot be shown, or the Blender found is older than it
+    needs (Ubuntu 24.04 installs 4.0)."""
+    dock = studio_dock(app.window)
+    old = studio_blender_too_old() if dock is not None else None
+    if old is not None:
+        dock = None
+        try:
+            app.window.statusBar().showMessage(tr(
+                "Render Studio needs Blender {need} or newer and this is "
+                "Blender {have}: the quick render opens instead.",
+                need="{}.{}".format(*STUDIO_MIN_BLENDER), have=old), 10000)
+        except Exception:  # noqa: BLE001 — the message is a courtesy
+            pass
+    if dock is not None:
+        try:
+            app.show_panel(dock)
+            return
+        except Exception:  # noqa: BLE001 — never a dead Render entry
+            import logging
+            logging.getLogger("ingetrazo.plugins").exception(
+                "Render Studio's panel could not open")
+    app.show_panel(quick_dock)
+
 
 def _kelvin_groove(lo: int = rb.MIN_KELVIN, hi: int = rb.MAX_KELVIN,
                    flip: bool = False) -> str:
@@ -1200,8 +1289,8 @@ class RenderPanel(QWidget):
         more = QLabel('<a href="#studio">' + tr(
             "More options: Render Studio extension…") + "</a>")
         more.setToolTip(tr("Looks, one-click lights, a live preview, "
-                           "retouching without rendering again… in the "
-                           "Extension manager"))
+                           "retouching without rendering again… in "
+                           "Render Studio's panel"))
         more.setTextFormat(Qt.RichText)
         more.linkActivated.connect(lambda _l: self._open_studio())
         _narrow(more)
@@ -1525,9 +1614,17 @@ class RenderPanel(QWidget):
                 if lst.item(i).checkState() == Qt.Checked]
 
     def _open_studio(self) -> None:
-        """The Extension manager, looking for Render Studio; where it cannot
-        open, the extensions page of the website."""
+        """Render Studio's panel; without it, the Extension manager looking
+        for it, and where that cannot open, the extensions page of the
+        website."""
         win = self.app.window
+        dock = studio_dock(win)
+        if dock is not None:
+            try:
+                self.app.show_panel(dock)
+                return
+            except Exception:  # noqa: BLE001 — the manager, as before
+                pass
         opener = getattr(win, "_on_manage_extensions", None)
         try:
             opener(search="Render Studio")
@@ -2524,14 +2621,24 @@ def draw_lights(app, panel, viewport, painter) -> None:
 
 def setup(app) -> None:
     panel = RenderPanel(app)
-    dock = app.add_panel(tr("Render"), panel, icon="panel_render")
-    # The tab is the render tool; this entry only brings it forward —
-    # shown again if hidden from Window ▸ Panels (Marco: «no aparece en el
-    # menú Extensiones»).
+    # Since 0.6.5 Render Studio is the main render; this tab is the quick
+    # one, with all it had. Same object name: it stays where it was.
+    dock = app.add_panel(tr("Quick render"), panel, icon="panel_render")
+    # Render opens Render Studio's panel (found when clicked: it loads
+    # after this one), and this tab when Render Studio is not there.
     app.add_menu_action(tr("Render with Blender…"),
-                        lambda: app.show_panel(dock), tip=tr(
-                            "Render the model in Blender, from the Render "
-                            "tab of the side tray."))
+                        lambda: open_render(app, dock), tip=tr(
+                            "Render the model in Blender with Render "
+                            "Studio: looks, lights, live preview."))
+    quick = app.add_menu_action(tr("Quick render…"),
+                                lambda: app.show_panel(dock), tip=tr(
+                                    "The quick render of the side tray: "
+                                    "scenes, camera, lights, photo mesh."))
+    # Right under Render, loose: two entries of one extension would go
+    # into a submenu of their own and move Render with it.
+    owners = getattr(app.window, "__dict__", {}).get("_ext_action_owner")
+    if quick is not None and owners is not None:
+        owners.pop(quick, None)
     app.on_document_changed(panel.refresh_lights)
     app.on_style_changed(panel._update_sun)      # the panorama is there
     app.add_overlay(lambda vp, painter: draw_lights(app, panel, vp, painter))

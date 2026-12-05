@@ -2769,7 +2769,6 @@
  "Frame the selection in the view.": "選択範囲をビューに収めます。",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "開いているグループ内で、コピーを元の位置に正確に貼り付けます。位置を変えずに対象をグループ内外へ移動できます。",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "エッジ・面・オブジェクトを選択します。Shift+クリックで追加 / 解除、Ctrl+クリックで追加、Shift+Ctrl+クリックで解除。枠選択でも同様です。",
- "Render the model in Blender, from the Render tab of the side tray.": "サイドトレイのレンダリングタブから、Blender でモデルをレンダリングします。",
  "Show or hide this tab of the side tray.": "サイドトレイのこのタブの表示を切り替えます。",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "AI エージェント（MCP）が開いているドキュメントを操作するローカルブリッジを開始します。",
  "Flip Along": "軸方向に反転",
@@ -4711,7 +4710,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "カメラからのステレオペアの片目 (#1174, #1311)。",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "大きな .igz を開くとメッシュの面が失われることがあった問題：原因と修正 (#1533)。",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "より速く省メモリな .skp の読み込みと .igz の保存 (#938, #1145, #1146, #1147)、およびセット内での描画がそのコピーにも届くように (#1148)。",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "カタルーニャ語訳 (#1497) とモデル情報の「位置」タブ (#1502)。",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "プッシュ/プルで Ctrl により残したベースが健全に保たれ、ひびの入った結果は拒否されます (#1155)。",
  "Camera roll with a 3D mouse (#1406).": "3D マウスによるカメラのロール (#1406)。",
  "A preference to swap orbit and pan on the middle button (#467).": "中ボタンのオービットとパンを入れ替える設定 (#467)。",
@@ -5192,7 +5190,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} シーンをレンダリングして {folder} に保存しました。",
  "+ Area light": "+ エリアライト",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "天井パネルやライトボックスのような光の長方形：取り付ける天井か壁をクリックします",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "ルック、ワンクリックのライティング、ライブプレビュー、再レンダリングなしのレタッチ…は拡張機能マネージャーで",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "明るく・暗く、段数で：+1 で光が2倍、−1 で半分。0 は環境光のまま",
  "White balance:": "ホワイトバランス:",
  "Depth of field": "被写界深度",
@@ -5225,5 +5222,12 @@
  "Include the drone survey and the reference images": "写真測量メッシュと参照画像を含める",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ドローンの写真測量メッシュとモデルに配置した画像（下に敷いたオルソ画像、図面）を、ビューに表示されている位置に、写真の色のまま含めます。非表示のものは含めません。",
  "Included with IngeTrazo · v{version}": "IngeTrazo に同梱 · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "動作するのは IngeTrazo に同梱のコピー (v{version}) です。"
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "動作するのは IngeTrazo に同梱のコピー (v{version}) です。",
+ "Quick render": "クイックレンダリング",
+ "Quick render…": "クイックレンダリング…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render Studio で Blender レンダリング：ルック、ライティング、ライブプレビュー。",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "サイドパネルのクイックレンダリング：シーン、カメラ、ライト、フォトメッシュ。",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ルック、ワンクリックのライティング、ライブプレビュー、再レンダリングなしのレタッチ…は Render Studio のパネルで",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio（0.6.5 以降の IngeTrazo の主なレンダリング）：Blender 向けのルック、ワンクリックのライティング、ライブプレビュー、マテリアル、断面。カタルーニャ語訳 (#1497) とモデル情報の「位置」タブ (#1502)。",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio には Blender {need} 以降が必要ですが、これは Blender {have} です。代わりにクイックレンダリングを開きます。"
 }

@@ -2782,7 +2782,6 @@
  "Frame the selection in the view.": "จัดมุมมองให้ครอบคลุมส่วนที่เลือก",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "วางสำเนาไว้ที่ตำแหน่งเดียวกับต้นฉบับ ในกลุ่มที่กำลังเปิดอยู่ — เพื่อย้ายสิ่งต่างๆ เข้าหรือออกจากกลุ่มโดยไม่เปลี่ยนตำแหน่ง",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "เลือกเส้นขอบ ระนาบหน้า และวัตถุ กด Shift+คลิก เพื่อเพิ่มหรือยกเลิกการเลือก, Ctrl+คลิก เพื่อเพิ่ม, Shift+Ctrl+คลิก เพื่อยกเลิกการเลือก เช่นเดียวกับการลากกรอบเลือก",
- "Render the model in Blender, from the Render tab of the side tray.": "เรนเดอร์โมเดลใน Blender จากแท็บเรนเดอร์ของถาดข้าง",
  "Show or hide this tab of the side tray.": "แสดงหรือซ่อนแท็บนี้ของถาดข้าง",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "เริ่มการเชื่อมต่อภายในเครื่องเพื่อให้ตัวแทน AI (MCP) ควบคุมเอกสารที่เปิดอยู่",
  "Flip Along": "กลับด้านตามแกน",
@@ -4714,7 +4713,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "ภาพตาข้างเดียวของคู่สเตอริโอจากกล้อง (#1174, #1311)",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "ไฟล์ .igz ขนาดใหญ่อาจสูญเสียหน้าของเมชเมื่อเปิด: สาเหตุและการแก้ไข (#1533)",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "นำเข้า .skp และบันทึก .igz เร็วขึ้นและใช้หน่วยความจำน้อยลง (#938, #1145, #1146, #1147) และการวาดภายในชุดไปถึงสำเนาของมัน (#1148)",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "คำแปลภาษาคาตาลัน (#1497) และแท็บตำแหน่งในข้อมูลโมเดล (#1502)",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "ฐานที่คงไว้ด้วย Ctrl ในการดัน/ดึงยังสมบูรณ์ และผลลัพธ์ที่แตกร้าวจะถูกปฏิเสธ (#1155)",
  "Camera roll with a 3D mouse (#1406).": "หมุนกล้องรอบแกนมุมมองด้วยเมาส์ 3 มิติ (#1406)",
  "A preference to swap orbit and pan on the middle button (#467).": "ตัวเลือกสลับการโคจรและการเลื่อนบนปุ่มกลาง (#467)",
@@ -5195,7 +5193,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "เรนเดอร์และบันทึก {n} ฉากไว้ใน {folder} แล้ว",
  "+ Area light": "+ ไฟพื้นที่",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "สี่เหลี่ยมแสง เช่นแผงไฟเพดานหรือกล่องไฟ: คลิกเพดานหรือผนังที่จะติด",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "ลุค ไฟคลิกเดียว พรีวิวสด รีทัชโดยไม่ต้องเรนเดอร์ใหม่… ในตัวจัดการส่วนขยาย",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "สว่างขึ้นหรือมืดลง เป็นสต็อปแสง: +1 เพิ่มแสงสองเท่า −1 ลดลงครึ่งหนึ่ง 0 คือแสงของบรรยากาศเอง",
  "White balance:": "สมดุลแสงขาว:",
  "Depth of field": "ระยะชัดลึก",
@@ -5228,5 +5225,12 @@
  "Include the drone survey and the reference images": "รวมเมชโฟโตแกรมเมทรีและภาพอ้างอิง",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "เมชโฟโตแกรมเมทรีจากโดรนและภาพที่วางไว้ในโมเดล (ภาพออร์โธอยู่ด้านล่าง, แบบแปลน) ในตำแหน่งที่มุมมองแสดง และด้วยสีของภาพถ่าย ภาพที่ซ่อนไว้จะไม่ถูกรวม",
  "Included with IngeTrazo · v{version}": "มาพร้อมกับ IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "สำเนาที่มาพร้อมกับ IngeTrazo (v{version}) คือตัวที่ทำงาน"
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "สำเนาที่มาพร้อมกับ IngeTrazo (v{version}) คือตัวที่ทำงาน",
+ "Quick render": "เรนเดอร์ด่วน",
+ "Quick render…": "เรนเดอร์ด่วน…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "เรนเดอร์โมเดลใน Blender ด้วย Render Studio: ลุค แสง พรีวิวสด",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "เรนเดอร์ด่วนจากแผงด้านข้าง: ฉาก กล้อง แสง เมชภาพถ่าย",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ลุค ไฟคลิกเดียว พรีวิวสด รีทัชโดยไม่ต้องเรนเดอร์ใหม่… ในแผงของ Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio เรนเดอร์หลักของ IngeTrazo ตั้งแต่ 0.6.5: ลุค ไฟคลิกเดียว พรีวิวสด วัสดุและหน้าตัดสำหรับ Blender คำแปลภาษาคาตาลัน (#1497) และแท็บตำแหน่งในข้อมูลโมเดล (#1502)",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio ต้องใช้ Blender {need} ขึ้นไป แต่นี่คือ Blender {have}: จะเปิดเรนเดอร์ด่วนแทน"
 }

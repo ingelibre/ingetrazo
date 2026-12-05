@@ -2923,7 +2923,6 @@
  "Frame the selection in the view.": "Enquadra la selecció a la vista.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Enganxa la còpia exactament on era l'original, al grup obert: per posar o treure coses dels grups sense desplaçar-les.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Tria arestes, cares i objectes. Maj+clic afegeix o treu, Ctrl+clic afegeix, Maj+Ctrl+clic treu; igual amb la caixa de selecció.",
- "Render the model in Blender, from the Render tab of the side tray.": "Renderitza el model a Blender, des de la pestanya Render del tauler lateral.",
  "Show or hide this tab of the side tray.": "Mostra o amaga aquesta pestanya del tauler lateral.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Inicia el pont local pel qual un agent d'IA (MCP) maneja el document obert.",
  "Flip Along": "Inverteix en",
@@ -4713,7 +4712,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Un ull d'un parell estèreo des de la càmera (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Un .igz gran podia perdre les cares d'una malla en obrir-se: causa i correcció (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Importar .skp i desar .igz més ràpid i amb menys memòria (#938, #1145, #1146, #1147), i dibuixar dins d'un conjunt arriba a les seves còpies (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "La traducció al català (#1497) i la pestanya Ubicació de la Informació del model (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Les bases que es conserven amb Ctrl a Empènyer/Estirar queden sanes i es rebutgen els resultats esquerdats (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Gir de càmera amb un ratolí 3D (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Una preferència per intercanviar òrbita i desplaçament al botó central (#467).",
@@ -5194,7 +5192,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} escena(es) renderitzades i desades a {folder}.",
  "+ Area light": "+ Llum d'àrea",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Un rectangle de llum, com un panell de sostre o una caixa de llum: fes clic al sostre o a la paret on va",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Looks, llums d'un clic, previsualització en directe, retoc sense tornar a renderitzar… al Gestor d'extensions",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Més clara o més fosca, en passos de llum: +1 duplica la llum, −1 la redueix a la meitat. 0 és la de l'ambient",
  "White balance:": "Balanç de blancs:",
  "Depth of field": "Profunditat de camp",
@@ -5227,5 +5224,12 @@
  "Include the drone survey and the reference images": "Inclou la malla fotogramètrica i les imatges de referència",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La malla fotogramètrica del dron i les imatges col·locades al model (una ortofoto a sota, un plànol), on les mostra la vista i amb els colors de la seva foto. Les ocultes en queden fora.",
  "Included with IngeTrazo · v{version}": "Inclosa amb IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "La que funciona és la còpia inclosa amb IngeTrazo (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "La que funciona és la còpia inclosa amb IngeTrazo (v{version}).",
+ "Quick render": "Render ràpid",
+ "Quick render…": "Render ràpid…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Renderitza el model a Blender amb Render Studio: looks, llums, previsualització en directe.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "El render ràpid del plafó lateral: escenes, càmera, llums, malla fotogràfica.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, llums d'un clic, previsualització en directe, retoc sense tornar a renderitzar… al plafó de Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, el render principal d'IngeTrazo des de la 0.6.5: looks, llums d'un clic, previsualització en directe, materials i seccions per a Blender. La traducció al català (#1497) i la pestanya Ubicació de la Informació del model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio necessita Blender {need} o posterior i aquest és Blender {have}: s'obre el render ràpid."
 }

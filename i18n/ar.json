@@ -2787,7 +2787,6 @@
  "Frame the selection in the view.": "قم بتأطير التحديد في طريقة العرض.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "قم بلصق النسخة في المكان الذي كانت فيه النسخة الأصلية بالضبط، في المجموعة المفتوحة — لنقل الأشياء إلى المجموعات أو خارجها دون نقلها.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "اختيار الحواف والوجوه والأشياء. Shift+click يضيف أو يزيل، Ctrl+click يضيف، Shift+Ctrl+click يزيل؛ نفس الشيء مع الصندوق.",
- "Render the model in Blender, from the Render tab of the side tray.": "قم بتجسيد النموذج في Blender، من علامة التبويب Render في الدرج الجانبي.",
  "Show or hide this tab of the side tray.": "إظهار أو إخفاء علامة التبويب هذه في الدرج الجانبي.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "ابدأ تشغيل الجسر المحلي الذي من خلاله يقوم وكيل الذكاء الاصطناعي (MCP) بقيادة المستند المفتوح.",
  "Flip Along": "انعكاس على طول المحور (Flip Along)",
@@ -4747,7 +4746,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "عين واحدة من زوج مجسم من الكاميرا (#1174، #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "كان ملف .igz كبير قد يفقد أوجه شبكة عند فتحه: السبب والإصلاح (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "استيراد .skp وحفظ .igz أسرع وبذاكرة أقل (#938، #1145، #1146، #1147)، والرسم داخل مجموعة يصل إلى نسخها (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "الترجمة الكتالونية (#1497) وتبويب الموقع في معلومات النموذج (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "القواعد المحتفظ بها بـ Ctrl في الدفع/السحب تبقى سليمة وتُرفض النتائج المتشققة (#1155).",
  "Camera roll with a 3D mouse (#1406).": "دوران الكاميرا حول محورها بفأرة ثلاثية الأبعاد (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "تفضيل لتبديل الدوران والتحريك على الزر الأوسط (#467).",
@@ -5228,7 +5226,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "عدد المشاهد التي صُيّرت وحُفظت في {folder}: {n}.",
  "+ Area light": "+ ضوء مساحي",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "مستطيل من الضوء، مثل لوح سقف أو صندوق ضوئي: انقر السقف أو الجدار الذي يوضع عليه",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "مظاهر، إضاءة بنقرة، معاينة حية، تنقيح دون تصيير من جديد… في مدير الامتدادات",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "أفتح أو أغمق، بدرجات الضوء: +1 يضاعف الضوء، −1 ينصّفه. 0 هو ضوء الأجواء نفسه",
  "White balance:": "توازن الأبيض:",
  "Depth of field": "عمق الميدان",
@@ -5261,5 +5258,12 @@
  "Include the drone survey and the reference images": "تضمين الشبكة الفوتوغرامترية والصور المرجعية",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "الشبكة الفوتوغرامترية من الطائرة المسيّرة والصور الموضوعة في النموذج (صورة جوية مصححة تحته، مخطط)، حيث يعرضها المشهد وبألوان صورتها. المخفية تبقى خارجاً.",
  "Included with IngeTrazo · v{version}": "متضمن مع IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "النسخة المضمّنة مع IngeTrazo (v{version}) هي التي تعمل."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "النسخة المضمّنة مع IngeTrazo (v{version}) هي التي تعمل.",
+ "Quick render": "تصيير سريع",
+ "Quick render…": "تصيير سريع…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "تصيير النموذج في Blender باستخدام Render Studio: مظاهر وإضاءة ومعاينة حية.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "التصيير السريع في اللوحة الجانبية: المشاهد والكاميرا والإضاءة والشبكة الفوتوغرافية.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "مظاهر، إضاءة بنقرة، معاينة حية، تنقيح دون تصيير من جديد… في لوحة Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio، أداة التصيير الرئيسية في IngeTrazo منذ 0.6.5: مظاهر، إضاءة بنقرة، معاينة حية، مواد ومقاطع لـ Blender. الترجمة الكتالونية (#1497) وتبويب الموقع في معلومات النموذج (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "يحتاج Render Studio إلى Blender {need} أو أحدث وهذا Blender {have}: سيُفتح التصيير السريع بدلًا منه."
 }

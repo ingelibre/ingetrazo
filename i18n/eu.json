@@ -2641,7 +2641,6 @@
  "Frame the selection in the view.": "Hautapena ikuspegian markatzen du.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Itsatsi kopia jatorrizkoa zegoen lekuan zehatz-mehatz, talde irekian: gauzak mugitu gabe jarri edo taldeetatik kanpo.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Aukeratu ertzak, aurpegiak eta objektuak. Shift+klik gehitzen edo kentzen du, Ctrl+klik gehitzen du, Shift+Ctrl+klik kentzen du; berdin aukeraketa-koadroarekin.",
- "Render the model in Blender, from the Render tab of the side tray.": "Errendatu eredua Blender-en, alboko paneleko Errendatu fitxatik.",
  "Show or hide this tab of the side tray.": "Erakutsi edo ezkutatu alboko paneleko fitxa hau.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "AI agente batek (MCP) irekitako dokumentua kudeatzen duen tokiko zubia abiarazten du.",
  "Flip Along": "Irauli",
@@ -4671,7 +4670,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Bikote estereo baten begi bat kameratik (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": ".igz handi batek sare baten aurpegiak gal zitzakeen irekitzean: kausa eta konponketa (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": ".skp inportazio eta .igz gordetze azkarragoak memoria gutxiagorekin (#938, #1145, #1146, #1147), eta multzo baten barruan marrazteak bere kopietara heltzen da (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Katalanerako itzulpena (#1497) eta Ereduaren informazioa leihoko Kokapena fitxa (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Bultzatu/Tiratu tresnan Ctrl-rekin mantendutako oinarriak osasuntsu geratzen dira eta emaitza pitzatuak baztertzen dira (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Kameraren biraketa 3D sagu batekin (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Erdiko botoian orbita eta mugitu trukatzeko hobespen bat (#467).",
@@ -5191,7 +5189,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} eszena errendatu eta {folder} karpetan gorde dira.",
  "+ Area light": "+ Azalera-argia",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Argi-laukizuzen bat, sabaiko panel edo argi-kutxa bat bezala: egin klik doan sabaian edo horman",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Itxurak, klik bakarreko argiak, zuzeneko aurrebista, berriz errendatu gabe ukitzea… Luzapen-kudeatzailean",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Argiago edo ilunago, argi-urratsetan: +1ek argia bikoizten du, −1ek erdira jaisten. 0 ingurumenarena da",
  "White balance:": "Zuri-balantzea:",
  "Depth of field": "Eremu-sakonera",
@@ -5224,5 +5221,12 @@
  "Include the drone survey and the reference images": "Sartu sare fotogrametrikoa eta erreferentziako irudiak",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Dronearen sare fotogrametrikoa eta ereduan jarritako irudiak (ortoargazki bat azpian, plano bat), bistak erakusten dituen lekuan eta beren argazkiaren koloreekin. Ezkutatutakoak kanpoan geratzen dira.",
  "Included with IngeTrazo · v{version}": "IngeTrazo-rekin barne · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo-rekin datorren kopia (v{version}) da exekutatzen dena."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo-rekin datorren kopia (v{version}) da exekutatzen dena.",
+ "Quick render": "Errendatze azkarra",
+ "Quick render…": "Errendatze azkarra…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Eredua Blender-en errendatu Render Studio-rekin: itxurak, argiak, zuzeneko aurrebista.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Alboko paneleko errendatze azkarra: eszenak, kamera, argiak, sare fotografikoa.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Itxurak, klik bakarreko argiak, zuzeneko aurrebista, berriz errendatu gabe ukitzea… Render Studio-ren panelean",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, IngeTrazo-ren errendatze nagusia 0.6.5-etik: itxurak, klik bakarreko argiak, zuzeneko aurrebista, Blender-erako materialak eta sekzioak. Katalanerako itzulpena (#1497) eta Ereduaren informazioa leihoko Kokapena fitxa (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio-k Blender {need} edo berriagoa behar du eta hau Blender {have} da: errendatze azkarra irekiko da."
 }

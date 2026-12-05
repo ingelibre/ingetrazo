@@ -2783,7 +2783,6 @@
  "Frame the selection in the view.": "Đóng khung lựa chọn trong chế độ xem.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Dán bản sao chính xác vào vị trí của bản gốc, trong nhóm đang mở — để di chuyển mọi thứ vào hoặc ra khỏi nhóm mà không cần dịch chuyển chúng.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Chọn cạnh, bề mặt và đối tượng: Shift+nhấp để thêm hoặc bớt, Ctrl+nhấp để thêm, Shift+Ctrl+nhấp để bớt; tương tự khi quét khung chọn.",
- "Render the model in Blender, from the Render tab of the side tray.": "Kết xuất (Render) mô hình trong Blender từ tab Render của khay tiện ích bên.",
  "Show or hide this tab of the side tray.": "Hiển thị hoặc ẩn tab này của khay tiện ích bên.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Bắt đầu cầu nối cục bộ qua đó tác nhân AI (MCP) điều khiển tài liệu đang mở.",
  "Flip Along": "lật dọc",
@@ -4738,7 +4737,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Một mắt của cặp ảnh nổi từ camera (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Một tệp .igz lớn có thể mất các mặt của lưới khi mở: nguyên nhân và cách sửa (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Nhập .skp và lưu .igz nhanh hơn, tốn ít bộ nhớ hơn (#938, #1145, #1146, #1147), và vẽ bên trong một tập hợp đến được các bản sao của nó (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Bản dịch tiếng Catalan (#1497) và thẻ Vị trí trong Thông tin mô hình (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Các đáy giữ lại bằng Ctrl khi Đẩy/Kéo vẫn nguyên vẹn và kết quả bị nứt bị từ chối (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Nghiêng camera bằng chuột 3D (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Tùy chọn hoán đổi xoay quỹ đạo và kéo trên nút giữa (#467).",
@@ -5219,7 +5217,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "Đã kết xuất và lưu {n} cảnh vào {folder}.",
  "+ Area light": "+ Đèn mặt",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Một hình chữ nhật phát sáng, như tấm đèn trần hay hộp đèn: nhấp vào trần hoặc tường nơi đặt nó",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, chỉnh sửa không cần kết xuất lại… trong Trình quản lý tiện ích",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Sáng hơn hoặc tối hơn, theo nấc sáng: +1 gấp đôi ánh sáng, −1 giảm một nửa. 0 là của khung cảnh",
  "White balance:": "Cân bằng trắng:",
  "Depth of field": "Độ sâu trường ảnh",
@@ -5252,5 +5249,12 @@
  "Include the drone survey and the reference images": "Bao gồm lưới trắc ảnh và các hình ảnh tham chiếu",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Lưới trắc ảnh từ drone và các hình ảnh đặt trong mô hình (một ảnh trực giao bên dưới, một bản vẽ), ở nơi khung nhìn hiển thị chúng và với màu sắc của ảnh. Những cái bị ẩn sẽ không được đưa vào.",
  "Included with IngeTrazo · v{version}": "Đi kèm với IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Bản đi kèm với IngeTrazo (v{version}) là bản đang chạy."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Bản đi kèm với IngeTrazo (v{version}) là bản đang chạy.",
+ "Quick render": "Kết xuất nhanh",
+ "Quick render…": "Kết xuất nhanh…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Kết xuất mô hình trong Blender bằng Render Studio: phong cách ảnh, ánh sáng, xem trước trực tiếp.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Kết xuất nhanh ở bảng bên: cảnh, máy ảnh, ánh sáng, lưới ảnh chụp.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, chỉnh sửa không cần kết xuất lại… trong bảng Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, công cụ kết xuất chính của IngeTrazo từ 0.6.5: phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, vật liệu và mặt cắt cho Blender. Bản dịch tiếng Catalan (#1497) và thẻ Vị trí trong Thông tin mô hình (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio cần Blender {need} trở lên và đây là Blender {have}: kết xuất nhanh sẽ mở thay thế."
 }

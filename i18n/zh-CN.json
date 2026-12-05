@@ -2795,7 +2795,6 @@
  "Frame the selection in the view.": "在视图中显示所选内容。",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "将副本粘贴到原件所在的确切位置，放入当前打开的组中 — 用于在不移动位置的情况下将对象移入或移出组。",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "选取边、面和对象。Shift+点击添加或移除，Ctrl+点击添加，Shift+Ctrl+点击移除；矩形框也一样。",
- "Render the model in Blender, from the Render tab of the side tray.": "从侧边面板的渲染选项卡中，用 Blender 渲染模型。",
  "Show or hide this tab of the side tray.": "显示或隐藏侧边面板的此选项卡。",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "启动本地网桥，AI 代理 (MCP) 通过它操作打开的文档。",
  "Flip Along": "沿轴翻转",
@@ -4711,7 +4710,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "相机立体像对中的一只眼 (#1174, #1311)。",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "大型 .igz 打开时可能丢失网格的面：原因与修复 (#1533)。",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "更快、更省内存的 .skp 导入和 .igz 保存 (#938, #1145, #1146, #1147)，以及在集合内绘制会同步到其副本 (#1148)。",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "加泰罗尼亚语翻译 (#1497) 和模型信息的“位置”选项卡 (#1502)。",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "推/拉中用 Ctrl 保留的底面保持完好，出现裂缝的结果会被拒绝 (#1155)。",
  "Camera roll with a 3D mouse (#1406).": "用 3D 鼠标横滚相机 (#1406)。",
  "A preference to swap orbit and pan on the middle button (#467).": "在中键上交换环绕和平移的偏好设置 (#467)。",
@@ -5192,7 +5190,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "已渲染 {n} 个场景并保存到 {folder}。",
  "+ Area light": "+ 面光源",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "一个发光的矩形，如吸顶灯板或灯箱：点击它所在的天花板或墙面",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "风格、一键灯光、实时预览、无需重新渲染的后期调整……见扩展管理器",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "更亮或更暗，以档为单位：+1 使光线加倍，−1 减半。0 为环境本身的亮度",
  "White balance:": "白平衡:",
  "Depth of field": "景深",
@@ -5225,5 +5222,12 @@
  "Include the drone survey and the reference images": "包含摄影测量网格和参考图像",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "无人机的摄影测量网格和放置在模型中的图像（下方的正射影像、平面图），按视图中显示的位置并保持照片原有的颜色。隐藏的不包含在内。",
  "Included with IngeTrazo · v{version}": "随 IngeTrazo 附带 · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "运行的是随 IngeTrazo 附带的副本 (v{version})。"
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "运行的是随 IngeTrazo 附带的副本 (v{version})。",
+ "Quick render": "快速渲染",
+ "Quick render…": "快速渲染…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "用 Render Studio 在 Blender 中渲染模型：风格、灯光、实时预览。",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "侧边面板的快速渲染：场景、相机、灯光、照片网格。",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "风格、一键灯光、实时预览、无需重新渲染的后期调整……见 Render Studio 面板",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio，自 0.6.5 起 IngeTrazo 的主要渲染：为 Blender 提供风格、一键灯光、实时预览、材质和剖切。加泰罗尼亚语翻译 (#1497) 和模型信息的“位置”选项卡 (#1502)。",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio 需要 Blender {need} 或更高版本，而这是 Blender {have}：改为打开快速渲染。"
 }

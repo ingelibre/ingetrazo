@@ -2792,7 +2792,6 @@
  "Frame the selection in the view.": "Die Auswahl in die Ansicht einpassen.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Die Kopie genau dort einfügen, wo das Original war, in der geöffneten Gruppe — um Dinge in Gruppen hinein oder heraus zu bewegen, ohne sie zu verschieben.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Kanten, Flächen und Objekte auswählen. Umschalt+Klick fügt hinzu oder entfernt, Strg+Klick fügt hinzu, Umschalt+Strg+Klick entfernt; dasselbe mit einem Rahmen.",
- "Render the model in Blender, from the Render tab of the side tray.": "Das Modell in Blender rendern, über die Registerkarte Rendern der Seitenleiste.",
  "Show or hide this tab of the side tray.": "Diese Registerkarte der Seitenleiste ein- oder ausblenden.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Die lokale Brücke starten, über die ein KI-Agent (MCP) das geöffnete Dokument steuert.",
  "Flip Along": "Spiegeln entlang",
@@ -4711,7 +4710,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Ein Auge eines Stereopaars aus der Kamera (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Eine große .igz-Datei konnte beim Öffnen die Flächen eines Netzes verlieren: Ursache und Korrektur (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Schnellerer .skp-Import und .igz-Speichern mit weniger Speicher (#938, #1145, #1146, #1147), und Zeichnen in einem Set erreicht seine Kopien (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Die katalanische Übersetzung (#1497) und der Reiter Standort in den Modellinformationen (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Mit Strg beibehaltene Basen bei Drücken/Ziehen bleiben intakt und rissige Ergebnisse werden abgelehnt (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Kamerarollen mit einer 3D-Maus (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Eine Einstellung, um Orbit und Schwenken auf der mittleren Taste zu tauschen (#467).",
@@ -5192,7 +5190,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} Szene(n) gerendert und in {folder} gespeichert.",
  "+ Area light": "+ Flächenlicht",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Ein Lichtrechteck wie ein Deckenpanel oder ein Leuchtkasten: Klicken Sie auf die Decke oder die Wand, an die es kommt",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Looks, Licht mit einem Klick, Live-Vorschau, Nachbearbeitung ohne neues Rendern… in der Erweiterungsverwaltung",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Heller oder dunkler, in Blendenstufen: +1 verdoppelt das Licht, −1 halbiert es. 0 ist das der Stimmung",
  "White balance:": "Weißabgleich:",
  "Depth of field": "Tiefenschärfe",
@@ -5225,5 +5222,12 @@
  "Include the drone survey and the reference images": "Photogrammetrie-Netz und Referenzbilder einbeziehen",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Das photogrammetrische Netz der Drohne und die im Modell platzierten Bilder (ein Orthofoto darunter, ein Plan), dort, wo die Ansicht sie zeigt, und in den Farben ihres Fotos. Ausgeblendete bleiben draußen.",
  "Included with IngeTrazo · v{version}": "In IngeTrazo enthalten · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Es läuft die in IngeTrazo enthaltene Kopie (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Es läuft die in IngeTrazo enthaltene Kopie (v{version}).",
+ "Quick render": "Schnelles Rendern",
+ "Quick render…": "Schnelles Rendern…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Das Modell mit Render Studio in Blender rendern: Looks, Licht, Live-Vorschau.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Das schnelle Rendern der Seitenleiste: Szenen, Kamera, Lichter, Fotonetz.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, Licht mit einem Klick, Live-Vorschau, Nachbearbeitung ohne neues Rendern… im Bereich von Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, seit 0.6.5 das Haupt-Rendering von IngeTrazo: Looks, Licht mit einem Klick, Live-Vorschau, Materialien und Schnitte für Blender. Die katalanische Übersetzung (#1497) und der Reiter Standort in den Modellinformationen (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio braucht Blender {need} oder neuer, dies ist Blender {have}: stattdessen öffnet sich das schnelle Rendern."
 }

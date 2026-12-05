@@ -1,0 +1,368 @@
+
+<a name="panel"></a>
+<h3>Render Studio: com funciona</h3>
+<p>El Render Studio fa una imatge realista del teu model. Tries un <b>aspecte</b> (la llum i l'ambient), el mires en una
+<b>vista prèvia</b> en directe, prems <b>Renderitza</b>, i després afines la imatge acabada <i>sense tornar a renderitzar</i>. Fa servir
+Blender (gratuït, 4.2 o posterior) en segon pla. Quan IngeTrazo no en troba cap, el tauler ho diu a dalt de tot: tria
+allà el programa Blender (escriu-ne la ruta o <b>Explora…</b>; en un Mac, l'aplicació Blender mateixa), o segueix l'enllaç per
+baixar-lo de blender.org, instal·la'l i tria'l. La ruta es comprova (ha de ser Blender 4.2 o posterior) i es conserva
+allà on la pestanya Render d'IngeTrazo la conserva, de manera que totes dues usen el mateix Blender.</p>
+
+<h4>En quatre passos</h4>
+<ol>
+<li>Tria un <b>Aspecte</b> i mou els controls lliscants (l'escena), i fixa el <b>Motor</b>, la <b>Qualitat</b> i l'<b>Amplada</b> del render final.</li>
+<li>Prem <b>Obre la vista prèvia…</b>: una finestra amb una <b>vista prèvia en directe</b> de la vista 3D que pots ampliar i moure.</li>
+<li>Prem <b>Renderitza</b> per a la imatge final. Llavors apareixen els controls de retoc i <b>Desa la imatge…</b>. O prem
+<b>Renderitza i desa…</b> per triar un fitxer i que la imatge es desi de seguida, sense retoc.</li>
+<li>A les eines de retoc, ajusta la imatge a l'instant i <b>Desa la imatge…</b>; <b>Torna a la vista prèvia</b> torna a la vista en directe.</li>
+</ol>
+
+<h4>Dues menes de controls lliscants</h4>
+<p>Alguns noms apareixen dues vegades (exposició, saturació, calidesa, vinyeta) perquè fan dues coses diferents:
+els controls del <b>tauler</b> canvien l'<b>escena</b> (la llum, el cel), de manera que la vista prèvia i Renderitza els dibuixen, i
+un canvi fa que la vista prèvia s'actualitzi; els controls de <b>retoc</b> de la finestra de vista prèvia canvien només la <b>imatge acabada</b>,
+a l'instant, sense tornar a renderitzar. Cada control mostra el seu valor i una línia que diu què fa.</p>
+
+<h4>El tauler</h4>
+<p>El tauler té pàgines: <b>Principal</b> (els teus predefinits, l'aspecte, el motor i la qualitat), <b>Imatge</b> (exposició, escalfor, saturació; <i>Efectes</i>: vinyeta i profunditat de camp), <b>Entorn</b> (fons, núvols i sol, terra, i el lloc i la data del sol), <b>Secció</b> i <b>Sortida</b> (les llums i els materials tenen finestra pròpia: <b>Llums…</b>, <b>Materials…</b>). Els controls senzills són a la vista; el <b>Mode expert</b> afegeix una pestanya amb tots els ajustaments, on un ull tria què mostra cada pestanya. Només Renderitza usa el motor, la qualitat i l'amplada; la vista prèvia és sempre un esborrany ràpid. <b>Predefinits</b>: <i>Desa com a predefinit…</i> guarda els ajustaments amb un nom per fer-los servir en qualsevol dibuix; <i>⋯</i> esborra un predefinit o els exporta i importa com a fitxers per compartir-los. <b>Restableix tots els ajustaments</b> posa tots els ajustaments als valors per defecte (els predefinits desats no es toquen).</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Aspecte</b></td><td>La llum i l'ambient: vegeu la llista de sota. Canviar-lo posa els valors propis d'aquest aspecte
+als controls que fixa.</td></tr>
+<tr><td valign='top'><b>Exposició</b></td><td>Com de clar és el render, en passos (EV) de -3 a +3, a sobre de l'exposició
+automàtica que aplica cada aspecte. 0 és el que mesura l'aspecte.</td></tr>
+<tr><td valign='top'><b>Núvols</b></td><td>Cobertura de núvols, de 0 a 100 %. No disponible mentre un fons de 360° il·lumina
+l'escena (el seu propi cel substitueix el de l'aspecte).</td></tr>
+<tr><td valign='top'><b>Sol</b></td><td>La intensitat del sol com a múltiple de la de l'aspecte: 0 cap, 1 com la té l'aspecte,
+fins a 2. No disponible mentre un fons de 360° il·lumina l'escena.</td></tr>
+<tr><td valign='top'><b>Calidesa</b></td><td>Color de la llum, de freda i blavosa (-1) a càlida i groguenca (+1).</td></tr>
+<tr><td valign='top'><b>Saturació</b></td><td>Intensitat dels colors al render: 0 és blanc i negre, 1,6 és viu.</td></tr>
+<tr><td valign='top'><b>Vinyeta</b></td><td>Enfosqueix les cantonades del render per portar la mirada al centre.</td></tr>
+<tr><td valign='top'><b>Profunditat de camp</b></td><td>Esvaeix el que és més a prop o més lluny del centre de la vista, de 0 a 100 % (0 = tot nítid). Enfoca el punt cap on mira la càmera.</td></tr>
+<tr><td valign='top'><b>Punt focal</b></td><td>La distància, en metres, que és enfocada. <i>Auto</i>: el centre de la vista. Només importa amb profunditat de camp.</td></tr>
+<tr><td valign='top'><b>Oclusió ambiental</b></td><td>Enfosqueix les cantonades i el contacte de les coses, on les superfícies es troben i la llum gairebé no arriba, de 0 a 100 % (0 = apagada).</td></tr>
+<tr><td valign='top'><b>Abast de l'oclusió</b></td><td>Fins a quina distància d'una superfície arriba l'oclusió, en metres: petit per a escletxes, gran per a ombres amples.</td></tr>
+<tr><td valign='top'><b>Projecció, Angle de visió</b></td><td>Els de la càmera, com al tauler Càmera de l'IngeTrazo: <b>paral·lela</b>, <b>perspectiva</b> o <b>dos punts</b> (les verticals es mantenen verticals), i l'angle de visió (una vista paral·lela no en té). Canvien la vista 3D mateixa.</td></tr>
+<tr><td valign='top'><b>Boira</b></td><td>Com d'espessa és la boira, de 0 a 100 % (0 = cap): vela el que és lluny amb el color de la llum del cel, i com més espessa és, més aviat es tanca.</td></tr>
+<tr><td valign='top'><b>La boira comença a</b></td><td>A quina distància de la càmera comença la boira, en metres: més a prop, tot és clar.</td></tr>
+<tr><td valign='top'><b>Estrelles</b></td><td>Quantes estrelles té el cel de nit, de 0 a 200 % (0 = cap). Només es mostra de nit: l'aspecte Nit, o qualsevol aspecte de dia quan el sol s'ha post al lloc, la data i l'hora del lloc (llavors el render és de nit, sense sol).</td></tr>
+<tr><td valign='top'><b>Horitzó, Perfil</b></td><td><b>Muntanyes</b>, <b>turons</b>, un <b>bosc llunyà</b> o un <b>skyline de ciutat</b> que amaguen la línia on el terra generat es troba amb el cel. Són en capes al voltant de l'escena (la més propera nítida, la més llunyana més pàl·lida, fosa amb el color de l'horitzó del cel), no projecten ombra i de nit són fosques. <b>Alçada</b> és l'angle que arriben els cims més alts per sobre de l'horitzó. Després, la <b>Distància</b> de la capa més llunyana (Automàtic: la vora del terra), la <b>Forma</b> (un altre número, un altre contorn) i un <b>Color</b> propi. Cal el terra generat.</td></tr>
+<tr><td valign='top'><b>Estil</b></td><td>Com es dibuixa la imatge; tots els estils poden tenir <b>contorns</b> (el gruix en píxels, 0 = cap, i el color). <b>Cap</b>: tal com és. <b>Blanc</b>: tots els materials blancs. <b>Maqueta</b>: una maqueta, cada objecte amb un sol material (un color, o un material del dibuix). <b>Llum</b>: la imatge mostra els <b>lux</b> que rep cada superfície, en fals color amb una escala dibuixada a la dreta (números rodons triats a partir de la imatge, o fixats amb <i>Escala fins a</i>); aproximat: superfícies blanques mat, el sol d'un dia clar (100 000 lx) i els lúmens de les llums. <b>Esbós</b>: línies de llapis sobre paper, sense el cel; <i>Traç irregular</i> fa tremolar la línia i la repassa dues vegades, <i>Extensió de les línies</i> deixa que passin de les cantonades. <b>Aquarel·la</b>: rentats de color; <i>Humitat</i> com s'escampa el color, <i>Vores</i> com de fosc s'acumula el pigment, <i>Paper</i> com de rugós és.</td></tr>
+<tr><td valign='top'><b>Lluna</b></td><td>Com de brillant és la llum de la lluna, de 0 a 200 %. No es calcula una lluna real (la fase i el lloc): és un ajustament lliure. Només es mostra de nit.</td></tr>
+<tr><td valign='top'><b>Interior</b></td><td>Marca-ho per a la imatge d'una sala: s'exposa per a l'interior (la finestra es pot cremar) i es renderitza amb Cycles. El dia o la nit segueixen el sol.</td></tr>
+<tr><td valign='top'><b>Data, Hora</b></td><td>Dos lliscadors sempre a la vista: la data al llarg de l'any (l'etiqueta diu l'estació, tal com la viu el lloc) i l'hora al llarg del dia (l'etiqueta diu la part del dia: nit, alba, matí, migdia, tarda, vespre); tots dos tenen marques (les quatre estacions; nit, alba, hora daurada, migdia, hora daurada, vespre) on s'enganxa el control. El calendari, l'hora exacta, el fus horari i el lloc són plegats sota <i>Lloc i data</i>.</td></tr>
+<tr><td valign='top'><b>Fons</b></td><td><b>Cel de l'aspecte</b>, un <b>panorama 360°</b> (vegeu a sota) o una <b>Imatge fixa</b>: una imatge plana darrere del model que no es mou quan gira la vista; omple el marc (retallada), es veu sencera (amb el cel de l'aspecte al voltant) o s'estira. Si la pestanya Sortida deixa el cel transparent, no es veu cap fons.</td></tr>
+<tr><td valign='top'><b>Render, Vista prèvia</b></td><td>Al <b>Mode expert</b> (o a Qualitat, amb l'ull obert): el motor del render final i el de la vista prèvia. <b>EEVEE</b> és ràpid (uns 3 segons). <b>Cycles</b> dona la millor
+qualitat (uns 5 segons en una targeta gràfica RTX, més lent sense), amb un rebot de llum més veritable.</td></tr>
+<tr><td valign='top'><b>Qualitat</b></td><td>Esborrany, Mitjana o Alta: el nombre de mostres. EEVEE usa 16 / 64 / 128 i
+Cycles 32 / 128 / 512. Més mostres vol dir menys soroll i un render més lent. Usa Esborrany mentre ajustes i Alta per a la
+imatge final.</td></tr>
+<tr><td valign='top'><b>Amplada</b></td><td>L'amplada de la imatge en píxels (de 320 a 7680). L'alçada segueix les
+proporcions de la vista 3D.</td></tr>
+<tr><td valign='top'><b>Materials…</b></td><td>Obre l'editor de materials (vegeu més avall).</td></tr>
+<tr><td valign='top'><b>Obre la vista prèvia…</b></td><td>Obre la finestra de vista prèvia (vegeu més avall). La línia de sota diu què
+passa, o per què no s'ha pogut iniciar (per exemple, no s'ha trobat Blender).</td></tr>
+</table>
+<h4>Els ajustos es desen al document</h4>
+<p>L'aspecte, el motor, la qualitat, l'amplada, els controls lliscants i el fons de 360° es conserven <b>dins del document d'IngeTrazo</b>
+(al costat dels ajustos de render dels materials), un moment després de cada canvi, un pas de desfer per pausa. Desa el dibuix i
+tornen amb ell; una altra pestanya o fitxer mostra els seus. Desfer i refer també els mouen. El format és públic
+(vegeu el README), de manera que altres eines que llegeixin el document el poden usar.</p>
+
+<h4>Els aspectes</h4>
+{LOOKS}
+<p>Tots els aspectes comparteixen: <b>exposició automàtica</b> (es mesura un petit pre-render, protegint els llums alts), mapatge de tons <b>AgX</b>
+amb balanç de blancs, una <b>boirina de distància</b> que dilueix el terra a l'horitzó, superfícies blanc paper
+limitades a l'80 % perquè no brillin, i un lleuger acabat de saturació i vinyeta.</p>
+
+<a name="lights"></a>
+<h4>Llums</h4>
+<p>El botó <b>Llums…</b> del tauler obre la finestra de llums: la llista i l'afegir a l'esquerra; a la dreta un esbós de la llum triada, el nom, el tipus (botons grans) i els ajustos en grups plegables. El <b>Mode expert</b> afegeix la pestanya <b>Expert</b> amb tots els ajustos de la llum, un cercador i un <b>ull</b> cadascun: el lloc i la direcció exactes, la mida de la bombeta, la vora suau, l'obertura, el perfil IES i posar-la sobre un objecte hi comencen amagats. Una llum editada al Blender només mostra el nom i el lloc, amb <b>Desbloqueja</b>. <b>Edita al Blender…</b> (per a experts) obre les llums lliures al Blender sobre un terra i un cub; cada cop que desis (Ctrl+S) tornen aquí, en un sol pas de desfer.</p>
+<p>Les llums es col·loquen per al render, dels quatre tipus que té Blender. Es dibuixen a
+la vista 3D (una bombeta, el con d'un focus, el contorn d'una llum d'àrea i cap on mira, els raigs d'un sol), del seu color,
+grises quan són apagades; <b>Mostra a la vista 3D</b> les amaga. Clica'n una amb l'eina Selecciona per triar-la; Supr l'elimina.</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Llum puntual</b></td><td>Una bombeta que il·lumina tot al voltant. <b>Mida de la bombeta</b>: més gran, ombres més suaus.</td></tr>
+<tr><td valign='top'><b>Focus</b></td><td>Un con de llum: <b>Angle del feix</b> i <b>Vora suau</b> (0 una vora dura, 1 s'esvaeix
+des del centre). Els seus lúmens van al con: un focus estret és més brillant al feix.</td></tr>
+<tr><td valign='top'><b>Llum d'àrea</b></td><td>Un quadrat, rectangle, disc o el·lipse lluminós: un panell LED, un tub, una tira,
+la llum d'una finestra. <b>Amplada</b>, <b>Llargada</b>, <b>Gir</b> al voltant de cap on mira, <b>Dispersió</b> (180° per tot arreu, menys com
+una reixeta; només Cycles).</td></tr>
+<tr><td valign='top'><b>Sol</b></td><td>Llum paral·lela de molt lluny, en W/m²: un segon sol, llum de lluna. <b>Disc</b>: més gran,
+ombres més suaus. S'afegeix sobre el model a l'instant (no té lloc, només una direcció).</td></tr>
+</table>
+<p><b>Afegir.</b> <b>+ Puntual</b>, <b>+ Focus</b>, <b>+ Àrea</b>, o <b>Afegeix una llum predefinida…</b> (una espelma, bombetes,
+un downlight, un carril amb focus, un fanal de carrer, un projector, un panell LED, un tub fluorescent, una tira LED, una il·luminació de finestra,
+un disc de sostre, llum de lluna), i després un clic a la vista 3D, amb ajust com qualsevol eina. En una cara, una bombeta se situa a un pam
+d'ella, i un focus o una llum d'àrea il·lumina cap a fora: un downlight clicat en un sostre penja per sota i il·lumina cap avall,
+un panell clicat en una paret s'hi recolza. A l'aire, il·luminen cap avall. Esc cancel·la.</p>
+<p><b>Sobre un objecte.</b> Amb <b>A l'objecte clicat</b>, la llum va al grup o component la cara del qual
+cliquis: moure, girar o copiar l'objecte s'endu la seva llum; cada còpia d'un component té la seva. Amb
+<b>Cada còpia del component</b> un canvi (potència, color, feix…) arriba a la llum de cada còpia, cadascuna on és;
+moure-la dins de l'objecte la mou a totes les còpies. <b>Posa-la a l'objecte seleccionat</b> i <b>Allibera-la</b> posen i treuen una llum
+d'un objecte sense moure-la. Una llum sobre un objecte amagat, o sobre una etiqueta amagada, no il·lumina el render.</p>
+<p><b>Potència</b> en <b>lúmens</b>, com diu la caixa d'una làmpada, o en <b>W</b> propis de Blender (potència radiant, no els watts
+elèctrics d'una bombeta); canviar-ho conserva la brillantor. Els lúmens es converteixen en watts de Blender a 381 lm/W (el manual de Blender situa una
+bombeta de 800 lm en 2,1 W): un punt de partida, no una veritat fotomètrica. L'exposició automàtica continua fixant la
+brillantor de la imatge, de manera que el que més compta és com es comparen les llums. <b>Color</b>: una temperatura, d'una espelma (1000 K) a un cel
+blau (12 000 K), o un color propi (<b>…</b>). <b>Direcció</b>: un rumb (0° nord, 90° est) i una inclinació per sota de
+l'horitzó (90° recte cap avall), o <b>Apunta…</b> i un clic al punt cap on ha de mirar. <b>Lloc</b>: X, Y, Z, o <b>Mou…</b>
+i un clic. <b>Projecta ombres</b> es pot desactivar per a una llum de reforç.</p>
+<p><b>Perfil IES</b> (llums puntuals i focus): un fitxer fotomètric del fabricant dona a la llum la seva forma real (els
+festons d'un downlight en una paret). La potència fixada aquí continua sent el total; el perfil només la dona forma. Només <b>Cycles</b>
+el llegeix: EEVEE il·lumina la mateixa làmpada uniformement.</p>
+<p><b>Les llums de la pestanya Render.</b> Les llums puntuals i els focus col·locats a la pestanya Render d'IngeTrazo també es llisten,
+amb traç discontinu a la vista 3D, i totes dues renders les usen. Aquí només es pot canviar el que aquella pestanya coneix (lloc, direcció, potència,
+color, feix); <b>Fes-ne una llum del Render Studio</b> en porta una aquí, amb tots els ajustos (la pestanya Render ja no
+la renderitza).</p>
+<p>Les llums es desen al document (les lliures a les seves dades, les altres als seus objectes); cada canvi és un pas de
+desfer. La vista prèvia les segueix.</p>
+
+<a name="sun"></a>
+<h4>Sol</h4>
+<p>La pestanya <b>Sol</b> fixa on és el model i la data i l'hora del sol. Són les d'IngeTrazo (la data i
+l'hora del tauler Ombres, la ubicació i el nord del model), de manera que les ombres de la vista 3D, la pestanya Render i
+el Render Studio mostren sempre el mateix sol. Cada canvi és un pas de desfer.</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Latitud, longitud</b></td><td>Escrites, o <b>Mapa…</b> per triar el lloc en un mapa. Passa a ser la
+ubicació del model: el mapa i el terreny també la segueixen. Sense una, el sol és al lloc
+per defecte d'IngeTrazo.</td></tr>
+<tr><td valign='top'><b>Nord</b></td><td>On és el nord real, en sentit horari des de l'eix verd. Les ombres giren;
+el model no es mou.</td></tr>
+<tr><td valign='top'><b>Data</b></td><td>Dia i mes; <b>Primavera</b>, <b>Estiu</b>, <b>Tardor</b> i <b>Hivern</b> donen els equinoccis i solsticis tal com
+els viu el lloc (l'estiu és al juny al nord, al desembre al sud).</td></tr>
+<tr><td valign='top'><b>Hora</b></td><td>El control lliscant i el quadre; <b>Matí</b> (una hora després de la sortida del sol), <b>Migdia</b> (migdia
+solar) i <b>Vespre</b> (una hora abans de la posta) hi salten. La llum de dia mostra les hores en què el sol és dalt aquell dia.</td></tr>
+<tr><td valign='top'><b>Fus horari</b></td><td>El rellotge en què es llegeix l'hora: segons la longitud (hora solar), o un fus
+real (inclòs l'horari d'estiu) per coincidir amb un rellotge.</td></tr>
+<tr><td valign='top'><b>Ombres a la vista 3D</b></td><td>Les ombres de sol pròpies d'IngeTrazo al model, amb aquesta data
+i hora.</td></tr>
+</table>
+<p><b>El sol llavors</b> diu com d'alt és, d'on ve i com de llargues són les ombres. Alguns aspectes el canvien:
+<b>Hora daurada</b> el baixa a 7° (mateixa direcció de brúixola), <b>Cobert</b> i <b>Nit</b> no en tenen, i un fons de 360°
+que il·lumina l'escena en porta un de propi.</p>
+
+<a name="output"></a>
+<h4>Sortida</h4>
+<p>La pestanya <b>Sortida</b> fixa la mida de la imatge final i el seu fitxer. Es desen al document.</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Mida</b></td><td><b>Mateixa forma que la vista 3D</b> (una amplada; l'alçada segueix la vista), una
+mida predefinida (HD, Full HD, QHD, 4K UHD, quadrat, vertical 4:5, vertical 9:16, A4, A3, A2 i A1 a la resolució d'impressió)
+o <b>Personalitzada</b>. Escriure una amplada o una alçada la fa Personalitzada; <b>Mantén les proporcions</b> canvia l'altra amb ella;
+<b>⇄</b> la gira entre apaïsat i vertical. La vista prèvia enquadra la mateixa imatge: l'alçada de la vista es conserva,
+els costats canvien.</td></tr>
+<tr><td valign='top'><b>Projecció</b></td><td><b>Vista normal</b> és la càmera de la vista 3D. <b>Panoràmica plana</b> és una imatge ampla on les línies verticals es mantenen verticals (com una foto cosida) sobre l'<b>Angle</b> que triïs; <b>Panoràmica 360°</b> és tota l'esfera, 2:1, per a un visor de panoràmiques o de RV. Les dues es renderitzen des del lloc de la càmera amb Cycles (el motor triat s'ignora).</td></tr>
+<tr><td valign='top'><b>Què renderitzar, Desa</b></td><td><b>Vista actual</b> renderitza el que mostra la finestra 3D (o la vista prèvia); <b>Escenes</b> llista les escenes del dibuix: marca'n algunes i <b>Renderitza</b> (o la seva fletxa, <i>Renderitza les escenes seleccionades</i>) les renderitza una darrere l'altra amb aquesta projecció, mida i format. Totes dues es desen amb la <b>carpeta i el nom</b> de <b>Desa</b> ({document}, {scene}, {look}, {date}): les escenes sempre, la vista actual quan <i>Desa cada render</i> és activat. Cada escena es recupera com ho fa la seva pestanya; al final (o si cancel·les) el dibuix torna a la vista que tenia.</td></tr>
+<tr><td valign='top'><b>Resolució d'impressió</b></td><td>Punts per polzada: les mides de paper es calculen amb ella, i la línia de
+sota la mida diu com de gran és una impressió.</td></tr>
+<tr><td valign='top'><b>Format</b></td><td><b>PNG</b> i <b>JPEG</b> (amb la seva qualitat) conserven el retoc de la finestra de vista prèvia.
+<b>PNG, 16 bits</b>, <b>TIFF, 16 bits</b> i <b>OpenEXR</b> (coma flotant de 32 bits, llum lineal, per a composició)
+conserven més llum per editar-la en una altra part; es desen tal com els va escriure Blender, i Desa la imatge… els ofereix
+al costat del PNG i JPEG retocats.</td></tr>
+<tr><td valign='top'><b>Cel transparent</b></td><td>El cel es deixa transparent (el terra i el model es queden), per
+posar-hi un altre cel al darrere; l'exposició continua mesurant-se amb el cel. No per a JPEG. La finestra de vista prèvia el mostra sobre
+un escacat.</td></tr>
+<tr><td valign='top'><b>Desa cada render</b></td><td>Cada render final es desa també en una carpeta d'aquest ordinador,
+amb el nom <b>renderStudio-data-hora</b> si no n'escrius un altre.</td></tr>
+</table>
+
+<a name="hdri"></a>
+<h4>Fons de 360° (HDRI)</h4>
+<p>Qualsevol imatge equirectangular de 360° (.hdr, .exr, .jpg) pot ser el món al voltant del model. Tria <b>Cap</b>, una de
+les vuit pròpies de Blender (gratuïtes, 1K), o <b>Tria un fitxer…</b> (es recorden les darreres que has usat).</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Il·lumina l'escena</b></td><td><b>Activat</b>: la imatge il·lumina el model i el seu sol projecta les ombres;
+el cel i el sol de l'aspecte es substitueixen (l'exposició i l'acabat es queden). <b>Desactivat</b>: l'aspecte il·lumina el model i la imatge
+és només el que la càmera veu al darrere.</td></tr>
+<tr><td valign='top'><b>Rotació</b></td><td>Gira la imatge sobre la vertical, de 0 a 360°: usa-ho per posar el sol o una
+vista on vulguis.</td></tr>
+<tr><td valign='top'><b>Brillantor</b></td><td>La brillantor de la imatge en passos (-3 a +3), respecte a les làmpades i la llum de
+l'aspecte.</td></tr>
+</table>
+<p>Les imatges pròpies de Blender són d'1K: bona llum, però suaus darrere del model. Per a un fons nítid tria un fitxer de 4K o més gran,
+per exemple un de gratuït de polyhaven.com. El terra es fon amb l'horitzó de la imatge.</p>
+
+<a name="image"></a>
+<h4>La finestra de vista prèvia</h4>
+<p>Una finestra per mirar l'escena i fer la imatge. Té tres estats:</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Qualitat de la vista prèvia</b></td><td>Al <b>Mode expert</b>, o a Qualitat amb l'ull obert: <b>Ràpida</b> (imatges més petites i rugoses, respostes més ràpides), <b>Normal</b> o <b>Alta</b> (més grans i netes). Només afecta la vista prèvia; el Render té la seva qualitat.</td></tr>
+<tr><td valign='top'><b>Vista prèvia</b></td><td>La vista en directe: Blender es queda obert amb la teva escena i aspecte, i una imatge segueix el teu
+treball, digui el que digui el <b>Motor</b> i la <b>Qualitat</b> (són per a la captura). És un esbós: 960 px d'ample i
+poques mostres (amb la qualitat de vista prèvia <b>Alta</b>, tan ample com el mostra la finestra, fins a l'amplada de la
+captura). Amb el <b>Motor de la vista prèvia</b> en <b>Automàtic</b> usa <b>Cycles</b> si Blender troba una targeta gràfica
+(conserva l'escena a la targeta entre imatges, així que respon més aviat que EEVEE); si no, <b>EEVEE</b> amb els efectes més
+lents desactivats. L'aspecte <b>Interior</b> sempre usa Cycles. La gespa és tan densa com al render. El
+primer inici triga uns segons; després tot passa al mateix Blender. Tancar la finestra l'atura.
+<br><b>Segueix la càmera</b>: mentre orbites o camines, van arribant fotogrames petits i bastos (tres o quatre per segon, tan ràpid com
+Blender els renderitza); atura't, i arriba una imatge <b>ràpida</b>, després un <b>esborrany</b> més net. Desactivat: la imatge conserva la càmera
+que tenia, de manera que pots mirar cap a una altra banda a la vista 3D mentre veus canviar una sola vista.
+<br><b>Segueix els canvis</b>: una edició del model, d'una textura o dels ajustos de render d'un material es veu sola, en aproximadament
+un segon (l'escena es reconstrueix al mateix Blender; el model només s'exporta de nou quan ha canviat). Desactivat: la vista prèvia
+conserva el model i els materials que tenia mentre treballes; l'aspecte i els controls del tauler continuen aplicant-se. Torna-ho a marcar per portar-hi
+les teves edicions.
+<br><b>Renderitza</b> fa la imatge final amb el motor, la qualitat i l'amplada del tauler (mostrats al costat dels botons).
+<b>Renderitza i desa…</b> demana primer un fitxer (PNG o JPEG), fa la imatge, la desa exactament tal com s'ha renderitzat i torna a
+la vista prèvia.</td></tr>
+<tr><td valign='top'><b>Renderitzant</b></td><td>La barra de progrés i <b>Cancel·la</b>. El Blender en directe es tanca mentrestant. Si tanques la
+finestra el render continua, i la imatge s'obre quan és a punt.</td></tr>
+<tr><td valign='top'><b>Imatge final</b></td><td>El render acabat, amb els controls de retoc a sota; canvien la <b>imatge</b>
+a l'instant, sense tornar a renderitzar, i el que veus és el que desa. La vista en directe es queda apagada perquè no dibuixi a sobre;
+<b>Torna a la vista prèvia</b> la torna a portar.</td></tr>
+</table>
+<p><b>Moure la càmera</b> (vista prèvia): arrossega per orbitar, <b>Maj</b>+arrossegar per desplaçar, la roda fa zoom cap
+al cursor; el botó del mig funciona com a la vista 3D. Amb <b>Segueix la càmera</b> activat, la vista 3D també es mou;
+desactivat, només es mou la càmera de la vista prèvia (i és la que fan servir la captura i l'escena nova). <b>Ctrl</b>+roda
+i <b>Ctrl</b>+arrossegar serveixen per mirar de prop la imatge.</p>
+<p><b>Tauler</b> (a la barra de la finestra) mostra el tauler de Render Studio; si la finestra el tapa, s'aparta.</p>
+<p><b>La barra</b> (a dalt) també té els interruptors de la vista prèvia (seguir la càmera, sincronitzar els canvis i actualitzar, els mateixos de la barra d'eines) i la qualitat de la vista prèvia; en una finestra estreta alguns botons mostren només la icona.</p>
+<p><b>Desar la vista prèvia</b>: <b>Desa la imatge…</b> (o el botó dret sobre la imatge) desa exactament el que es
+veu, en PNG o JPEG, sense capturar de nou; <b>Copia la imatge</b> la posa al porta-retalls. La <b>captura</b> és una altra
+imatge, feta de nou a la mida del tauler amb més mostres i tots els efectes, encara que tinguin el mateix motor i qualitat
+alta.</p>
+<p><b>Zoom i moviment</b> (imatge final): la roda del ratolí amplia on és el cursor, arrossegar mou la imatge, un
+doble clic va entre <b>Ajust</b> i <b>100 %</b> (un píxel de la imatge per píxel de pantalla); les tecles <b>+</b> i <b>-</b> amplien,
+<b>0</b> ajusta i <b>1</b> és 100 %.</p>
+<p><b>Controls de retoc</b> (només la imatge final):</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Exposició (EV)</b></td><td>-2 a +2 passos; els llums alts s'esmorteeixen en lloc de retallar-se.</td></tr>
+<tr><td valign='top'><b>Contrast</b></td><td>0,6 pla a 1,6 contundent; 1 és tal com s'ha renderitzat.</td></tr>
+<tr><td valign='top'><b>Saturació</b></td><td>0 blanc i negre a 1,8; 1 és tal com s'ha renderitzat.</td></tr>
+<tr><td valign='top'><b>Calidesa</b></td><td>-1 més freda a +1 més càlida.</td></tr>
+<tr><td valign='top'><b>Vinyeta</b></td><td>0 a 0,8, enfosqueix les cantonades.</td></tr>
+<tr><td valign='top'><b>Restableix</b></td><td>Posa tots els controls lliscants a neutre.</td></tr>
+<tr><td valign='top'><b>Desa la imatge…</b></td><td>Desa la imatge retocada com a PNG o JPEG.</td></tr>
+<tr><td valign='top'><b>Torna a la vista prèvia</b></td><td>Torna a la vista en directe per canviar l'escena i renderitzar de nou.</td></tr>
+</table>
+<a name="materials"></a>
+<h3>L'editor de materials</h3>
+<p><b>La finestra.</b> A dalt, el <b>Tipus</b> (botons grans) i <b>Parteix de</b>; a sota, els ajustos en
+grups plegables, amb el nom damunt de cada control. Cada tipus mostra els seus grups. Sota la llista: cercar, triar, pintar, nou, duplicar, desar i carregar (i esborrar, quan el material no pinta res); al peu, <b>Torna a automàtic</b> i <b>Edita al Blender…</b>.</p>
+<p>El <b>Mode expert</b> afegeix la pestanya <b>Expert</b> (el <b>+</b> d'un grup l'obre allà): tots els ajustos que
+pertoquen al material, amb cercador i un <b>ull</b> cadascun. Amb l'ull obert, l'ajust també surt a la pestanya
+Material; <b>Vista per defecte</b> ho torna a deixar com al principi. Els ulls canvien què es veu, mai cap valor.
+Els ajustos fins comencen amagats i diuen <i>Automàtic</i> fins que els mous: <b>Índex de refracció (IDR)</b>,
+<b>Vernís</b> i la seva rugositat, <b>Llustre</b> i <b>Alçada del relleu</b> en mil·límetres. També: la <b>rugositat mínima i màxima</b> que representa un mapa de
+rugositat, la força de l'<b>oclusió ambiental</b> d'un joc de textures, la <b>Variació de to</b> i la
+<b>Translucidesa</b>. <b>Trenca la repetició</b> (grup Variació) dissimula la repetició de la imatge en superfícies
+irregulars; no és per a maons o rajoles amb juntes. El tipus <b>Fullatge</b> és per a fulles i teles primes: la llum
+les travessa. Un mapa de normals
+triat a mà té <b>Verd invertit (DirectX)</b>; si tries d'on surt el relleu amb la quantitat a 0, puja a 0,5. Amb el
+relleu d'un joc de textures, <b>Quantitat</b> n'és la força.</p>
+<p>Controla com es <b>renderitza</b> cada material del model, en uns quants ajustos senzills. La llista mostra els
+materials usats al model (posa-hi el cursor al damunt per veure'n el nombre de cares). La finestra s'obre amb el material del que hi ha <b>seleccionat</b> al model. Els canvis s'apliquen al <b>render següent</b>, es desen al document, i cadascun és un pas de desfer.
+L'editor només mostra els ajustos que canvien el render del material tal com és: els del seu <b>tipus</b> (Metall per als
+materials genèrics, Mida de l'ondulació per a l'aigua, Brillantor pròpia per als lluminosos, l'alçada i la densitat de la gespa per a la gespa), <b>Canvia la
+imatge…</b> només quan té una imatge, i cap control de Relleu mentre el seu joc de textures dona el relleu (tria un mapa de relleu
+i el control torna per escalar-lo).</p>
+<p><b>Reconegut pel nom.</b> Un material sense ajustos propis el nom del qual (o el nom del fitxer de la seva imatge) diu què
+és comença com aquell predefinit, a l'editor <i>i</i> al render: aigua (aigua, agua, water, piscina, mar, llac…),
+vidre (vidre, vidrio, glass, cristal…), gespa (gespa, césped, grass, herba, lawn…; «herba alta», «tall grass», prat o
+prado donen Herba alta) i llums (llum, luz, LED, neon, làmpada…), en diversos idiomes. La llista els marca amb ◦ i
+l'editor ho diu; canvia qualsevol ajust i passen a ser propis del material (●). La transparència del model no es canvia:
+per a aigua o vidre transparents, mou <b>Transparència</b>. A l'EEVEE de Blender (tots els aspectes menys Interior) el vidre es fa transparent per alfa, perquè EEVEE només pot refractar el cel, no l'escena darrere del vidre: Transparència és quanta, i conserva els seus reflexos; Cycles (l'aspecte Interior) refracta de veritat.</p>
+<table cellspacing='0' cellpadding='3' width='100%'>
+<tr><td valign='top'><b>Ajustos de la imatge</b></td><td>Desplega la secció sota els botons d'imatge: <b>To</b> (graus al voltant de la roda de colors), <b>Saturació</b>,
+<b>Brillantor</b>, <b>Contrast</b>, <b>Rotació</b> de la imatge sobre la superfície (graus, al voltant del seu centre), un <b>Tint</b> de color posat sobre
+la imatge amb una intensitat, o un <b>Color pla</b> en lloc de la imatge. Només es conserva el que canvies. El render i la vista prèvia els mostren
+(un canvi es fa en una fracció de segon a la vista prèvia); la vista 3D conserva la imatge original. Un material sense imatge
+pren el to, la saturació, la brillantor, el contrast i el tint sobre el seu color. <b>Restableix la imatge</b> hi torna.</td></tr>
+<tr><td valign='top'><b>Tria, pinta, nou, duplica</b></td><td>Sota la llista: <b>Tria des de la vista</b> és el comptagotes (clica una cara o un objecte a la vista 3D i se'n tria aquí el
+material); <b>Pinta-hi</b> és el pot de pintura (l'eina Pintar amb aquest material: clica una cara o un objecte per pintar-lo);
+<b>Nou…</b> crea un material (un nom, un color o una imatge i l'amplada de la rajola) i hi pinta la selecció si ho demanes; <b>Duplica</b>
+fa una còpia del material triat, amb els seus ajustos de render, com a <i>Nom (2)</i>. Crear i copiar són un pas de desfer.</td></tr>
+<tr><td valign='top'><b>Mapa d'opacitat</b></td><td>Sota <b>Transparència</b>: una imatge que diu on el material és transparent, per a un
+retall com fulles, una tanca o una punta. <b>El blanc és opac, el negre és transparent</b>, els grisos entremig; <b>Invertit</b> els
+intercanvia. Amb una imatge al material el mapa segueix la disposició de la imatge, de manera que un mapa fet per a aquella imatge quadra; sense
+una, es repeteix a la <i>mida del mapa</i>. El render i la vista prèvia el fan servir; la vista 3D només mostra el control Transparència.</td></tr>
+<tr><td valign='top'><b>Canvia la imatge…</b></td><td>Substitueix la imatge del material <b>al model mateix</b>, no només al
+render: la vista també canvia, a cada cara, component i objecte que porta el material, com a <b>un sol pas de
+desfer</b> (juntament amb <b>Transparència</b>, els controls d'aquí que editen el material propi d'IngeTrazo). Cada cara conserva on estava
+col·locada la seva textura, i un tint de color es manté sobre la imatge nova. <b>Mantén les proporcions</b> fa que l'alçada de la rajola segueixi la forma de la
+imatge nova (l'amplada de la rajola es queda); desactivat, la mida de la rajola es queda i una forma diferent s'estira. El material necessita
+ja una imatge; pinta'l primer amb una textura si només té un color. La imatge es copia a la memòria cau de textures d'IngeTrazo
+i viatja amb el document quan el deses.</td></tr>
+<tr><td valign='top'><b>Parteix de</b></td><td>Un punt de partida predefinit; després ajusta'l. Vegeu la llista de sota.</td></tr>
+<tr><td valign='top'><b>Tipus</b></td><td><b>Genèric</b> (opac), <b>Vidre</b> (transparent), <b>Aigua</b> (transparent, amb ondulacions),
+<b>Brillant</b> (brilla per si mateix i il·lumina el que l'envolta; l'exposímetre l'ignora perquè no enfosqueixi la
+imatge), o <b>Gespa</b> (hi creixen fulles d'herba al render).</td></tr>
+<tr><td valign='top'><b>Transparència</b></td><td>Quanta llum deixa passar el material: 0 és opac, fins al 95 %. Canvia el material propi d'IngeTrazo
+<b>al model</b> (cada cara i objecte que el porta, un pas de desfer, de manera que la vista 3D també ho mostra) i així el render ho veu: l'aigua i
+altres materials es tornen transparents (el terra es veu a sota), amb el tint del color o la imatge del material. Per al <b>Vidre</b> és quanta llum
+transmet el vidre refractant. Un material pintat opac continua opac per molt que s'escrigui: triar Aigua o Vidre li dona una transparència per
+començar, igual que els predefinits d'Aigua i Vidre.</td></tr>
+<tr><td valign='top'><b>Rugositat</b></td><td>0 és un poliment com un mirall, 1 totalment mat.</td></tr>
+<tr><td valign='top'><b>Metall</b></td><td>1 per als metalls: el reflex agafa el color del material.</td></tr>
+<tr><td valign='top'><b>Relleu</b></td><td>Com de fort sembla la superfície en relleu. Automàtic: de les parts clares i fosques de la
+imatge del material quan en té (junts de morter, veta de la fusta), si no un gra fi. Amb la imatge, el control és
+l'<b>alçada</b> del relleu (de 0 a 3 cm del negre al blanc). La imatge s'estova primer, perquè el seu gra no es converteixi en soroll
+i un junt es converteixi en una ranura que captura la llum. Es nota on la imatge canvia amb claredat (junts, vores), i gairebé gens on
+canvia suaument (veta de la fusta): per a això, augmenta el <b>Contrast</b> del mapa, o usa un <b>fitxer de mapa d'alçades</b>.</td></tr>
+<tr><td valign='top'><b>Mida de l'ondulació</b></td><td>Només aigua. La mida de les ondulacions a la superfície, de fines (esquerra) a ones amples (dreta); el control
+<b>Relleu</b> n'és l'alçada (0 dona una aigua plana com un mirall). Són un soroll 3D convertit en relleu sobre la superfície brillant, la
+recepta «d'aigua fàcil» habitual de Blender, plantejada en metres perquè una ondulació tingui la mateixa mida a tot arreu. Les ondulacions fines semblen gra de lluny,
+les amples es llegeixen com aigua; el sol hi fa llampegar.</td></tr>
+<tr><td valign='top'><b>Brillantor pròpia</b></td><td>0 a 50: com de fort brilla (tipus Brillant): pantalles, panells de llum.</td></tr>
+<tr><td valign='top'><b>Alçada de la gespa</b></td><td>Només gespa: com d'altes són les fulles, d'1 a 60 cm (una gespa tallada fa de 4 a 8 cm).
+Les fulles existeixen <b>només al render</b>: el model es queda pla i lleuger per treballar-hi. Creixen a cada cara que porta
+el material, drets sigui quin sigui el pendent, en petits flocs girats i amb mida aleatòria. El seu color és la <b>imatge</b> del
+material allà on és cada floc (una imatge de gespa dona les taques de la gespa), o el seu color, més fosc a l'arrel; la
+cara de sota omple els buits.</td></tr>
+<tr><td valign='top'><b>Densitat de la gespa</b></td><td>Només gespa: quants flocs (de unes quantes fulles cadascun) creixen per metre quadrat,
+de 20 a 2000. Una gespa espessa és de 250 a 400, herba llarga de 60 a 120 (els flocs més alts són més grans). La vista en directe i el render usen
+la mateixa densitat, vegi el que vegi la càmera. Només una gespa enorme (més de 600 000 flocs en total) s'aprima perquè Blender
+no es quedi sense memòria; el registre de Blender diu quant.</td></tr>
+<tr><td valign='top'><b>Mida de la imatge del mapa</b></td><td>Quant fa una imatge d'un fitxer de mapa sobre el model, en metres. S'usa quan
+el material no té imatge pròpia; amb una imatge, els mapes en segueixen la mida i la col·locació.</td></tr>
+<tr><td valign='top'><b>Torna a automàtic</b></td><td>Oblida aquests ajustos: l'acabat propi d'IngeTrazo per al material.</td></tr>
+</table>
+
+<h4>Mapes</h4>
+<p>Sota cada ajust, un <b>mapa</b> fa que variï per la superfície; el control lliscant de dalt llavors escala el mapa.</p>
+<ul>
+<li><b>Imatge (B/N)</b>: la textura pròpia del material en blanc i negre (la veta d'una fusta per a la seva rugositat i relleu).</li>
+<li><b>Fitxer d'imatge…</b>: un mapa de rugositat o de metall, o una màscara de on brilla (png, jpg, tif, bmp, exr, hdr, tga).</li>
+<li>Per al <b>Relleu</b>: <b>Automàtic</b>, <b>Gra fi</b>, <b>Imatge</b>, un <b>fitxer de mapa d'alçades</b> o un <b>fitxer de mapa de normals</b>.</li>
+<li><b>Invertit</b>: el blanc es torna negre, per a una imatge les parts fosques de la qual han de ser les rugoses, en relleu o lluminoses.</li>
+<li>El control de <b>Contrast</b>: 0 el mapa tal com és, 100 negre o blanc pur.</li>
+<li>La petita <b>vista prèvia</b> mostra el que llegirà el render. Un material sense imatge ignora un mapa d'Imatge.</li>
+</ul>
+<p>Els fitxers de mapa s'enllacen per la seva <b>ruta</b>, no s'incrusten al document: conserva'ls on són.</p>
+
+<a name="texture_sets"></a>
+<h4>Jocs de textures complets</h4>
+<p>Les biblioteques de materials donen més que una imatge: un mapa de <b>normals</b>, <b>rugositat</b>, <b>oclusió ambiental</b>,
+<b>desplaçament</b>, <b>metall</b>, <b>opacitat</b>. Quan la imatge del material en té al costat, el render els usa
+sol, col·locats exactament com la imatge (mateixa mida de rajola i rotació); no cal fixar res. Es troben:</p>
+<ol>
+<li>a partir d'un petit fitxer de descripció al costat de la imatge, <b>&lt;nom de la imatge&gt;.pbr.json</b> (l'escriu el tauler de recursos
+quan baixa un joc; els fitxers que llista han de ser a la carpeta de la imatge);</li>
+<li>si no, pels noms de fitxer propis de les biblioteques: <b>Poly Haven</b> (<i>wood_diff_1k.jpg</i> amb <i>wood_nor_gl_1k</i>,
+<i>wood_rough_1k</i>, <i>wood_ao_1k</i>, <i>wood_disp_1k</i>, <i>wood_metal_1k</i>, <i>wood_arm_1k</i>) i
+<b>ambientCG</b> (<i>Wood049_1K-JPG_Color.jpg</i> amb <i>_NormalGL</i>, <i>_Roughness</i>, <i>_AmbientOcclusion</i>,
+<i>_Displacement</i>, <i>_Metalness</i>, <i>_Opacity</i>).</li>
+</ol>
+<p>Una imatge sense cap es renderitza com abans. Amb un joc:</p>
+<ul>
+<li>El <b>mapa de normals</b> substitueix el relleu <b>automàtic</b> endevinat de la imatge; una font de relleu que hagis triat
+(gra, imatge, fitxer d'alçades o de normals) encara s'aplica, a sobre. Un mapa de normals dibuixat de l'altra manera habitual (amb el canal verd invertit) es gira sol.
+Sense mapa de normals, el mapa de <b>desplaçament</b> dona el relleu (1 cm del negre al blanc).</li>
+<li><b>Rugositat</b>: el mapa del joc, escalat pel control lliscant (0,5 el deixa com és; més baix el poleix, més alt l'arrugueix).
+Un mapa de rugositat que triïs aquí guanya.</li>
+<li><b>Metall</b>: el mapa del joc; el control en puja el valor més baix. Un mapa de metall que triïs aquí guanya.</li>
+<li>L'<b>oclusió ambiental</b> enfosqueix el color a les ranures; l'<b>opacitat</b> fa forats on és negra.</li>
+<li>El <b>Vidre</b> i l'<b>Aigua</b> només prenen el mapa de normals. La <b>Maqueta blanca</b> ignora els jocs.</li>
+</ul>
+<p>L'editor mostra el joc: una línia sota la imatge llista els mapes trobats, i la primera opció sota <b>Rugositat</b>,
+<b>Metall</b> i <b>Relleu</b> diu <b>Joc de textures: …</b> amb una petita vista prèvia d'aquell mapa (per a un mapa empaquetat, el canal usat).
+Tria-hi un altre mapa per substituir-lo.</p>
+
+<h4>Punts de partida</h4>
+{PRESETS}
+
+<h4>Consells</h4>
+<ul>
+<li>Prova idees en <b>Esborrany</b> amb EEVEE; renderitza la imatge final en <b>Alta</b>, amb Cycles per als interiors.</li>
+<li>Per a un interior, usa l'aspecte <b>Interior</b>: passa a Cycles sol.</li>
+<li>Per a una imatge de nit amb llums, fes que el material de la làmpada sigui <b>Brillant</b>.</li>
+<li>Si la imatge és massa fosca o clara, canvia l'<b>Exposició</b> al tauler (torna a mesurar) o a la finestra de la imatge (a l'instant).</li>
+</ul>

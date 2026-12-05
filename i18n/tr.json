@@ -2641,7 +2641,6 @@
  "Frame the selection in the view.": "Seçimi görünümün içine sığdır.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Kopyayı özgün konumuna, açık grubun içine yapıştır — öğeleri gruplar arasında kaydırmadan taşımak için.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Kenar, yüz ve nesne seç. Shift+tık ekler/çıkarır, Ctrl+tık ekler, Shift+Ctrl+tık çıkarır; seçim kutusu için de geçerlidir.",
- "Render the model in Blender, from the Render tab of the side tray.": "Yan paneldeki İşle sekmesinden Blender ile modeli görselleştir.",
  "Show or hide this tab of the side tray.": "Yan panelin bu sekmesini göster veya gizle.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Yapay zekâ aracısının (MCP) açık belgeyi yönetmesini sağlayan yerel köprüyü başlat.",
  "Flip Along": "Şu Eksende Aynala",
@@ -4671,7 +4670,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Kameradan bir stereo çiftinin tek gözü (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Büyük bir .igz açılırken bir ağın yüzlerini kaybedebiliyordu: neden ve düzeltme (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Daha hızlı .skp içe aktarma ve daha az bellekle .igz kaydetme (#938, #1145, #1146, #1147); bir küme içinde çizim kopyalarına da ulaşır (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Katalanca çeviri (#1497) ve Model Bilgisi'nin Konum sekmesi (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "İt/Çek'te Ctrl ile korunan tabanlar sağlam kalır ve çatlak sonuçlar reddedilir (#1155).",
  "Camera roll with a 3D mouse (#1406).": "3B fare ile kamera yuvarlanması (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Orta düğmede yörünge ile kaydırmayı değiştirme tercihi (#467).",
@@ -5191,7 +5189,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{folder} klasörüne işlenip kaydedilen sahne sayısı: {n}.",
  "+ Area light": "+ Alan ışığı",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Tavan paneli ya da ışıklı kutu gibi bir ışık dikdörtgeni: gideceği tavana ya da duvara tıklayın",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Görünümler, tek tıkla ışıklar, canlı önizleme, yeniden işlemeden rötuş… Eklenti yöneticisinde",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Daha aydınlık ya da daha karanlık, ışık adımlarıyla: +1 ışığı ikiye katlar, −1 yarıya indirir. 0 ortamın kendisidir",
  "White balance:": "Beyaz dengesi:",
  "Depth of field": "Alan derinliği",
@@ -5224,5 +5221,12 @@
  "Include the drone survey and the reference images": "Fotogrametri ağını ve referans görüntüleri dahil et",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "İHA'nın fotogrametri ağı ve modele yerleştirilen görüntüler (altında bir ortofoto, bir plan), görünümün gösterdiği yerde ve fotoğraflarının renkleriyle. Gizli olanlar dışarıda kalır.",
  "Included with IngeTrazo · v{version}": "IngeTrazo ile birlikte gelir · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Çalışan, IngeTrazo ile gelen kopyadır (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Çalışan, IngeTrazo ile gelen kopyadır (v{version}).",
+ "Quick render": "Hızlı işleme",
+ "Quick render…": "Hızlı işleme…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Modeli Render Studio ile Blender'da işle: görünümler, ışıklar, canlı önizleme.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Yan paneldeki hızlı işleme: sahneler, kamera, ışıklar, fotoğraf ağı.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Görünümler, tek tıkla ışıklar, canlı önizleme, yeniden işlemeden rötuş… Render Studio panelinde",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, 0.6.5'ten beri IngeTrazo'nun ana işleyicisi: Blender için görünümler, tek tıkla ışıklar, canlı önizleme, malzemeler ve kesitler. Katalanca çeviri (#1497) ve Model Bilgisi'nin Konum sekmesi (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio için Blender {need} veya daha yenisi gerekir, bu Blender {have}: bunun yerine hızlı işleme açılır."
 }

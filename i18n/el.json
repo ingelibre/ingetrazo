@@ -2641,7 +2641,6 @@
  "Frame the selection in the view.": "Πλαισιώστε την επιλογή στην προβολή.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Επικολλήστε το αντίγραφο ακριβώς εκεί που ήταν το πρωτότυπο, στην ομάδα που είναι ανοιχτή — για να μεταφέρετε στοιχεία μέσα ή έξω από ομάδες χωρίς να μετατοπιστούν.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Επιλέξτε ακμές, έδρες και αντικείμενα. Shift+click: προσθήκη ή αφαίρεση. Ctrl+click: προσθήκη. Shift+Ctrl+click: αφαίρεση. Το ίδιο ισχύει για επιλογή με πλαίσιο.",
- "Render the model in Blender, from the Render tab of the side tray.": "Αποδώστε το μοντέλο στο Blender, από την καρτέλα Απόδοση του πλευρικού πλαισίου.",
  "Show or hide this tab of the side tray.": "Εμφάνιση ή απόκρυψη αυτής της καρτέλας του πλευρικού πλαισίου.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Ξεκινήστε την τοπική γέφυρα μέσω της οποίας ένας πράκτορας AI (MCP) οδηγεί το ανοιχτό έγγραφο.",
  "Flip Along": "Αναστροφή κατά άξονα",
@@ -4671,7 +4670,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Το ένα μάτι ενός στερεοσκοπικού ζεύγους από την κάμερα (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Ένα μεγάλο .igz μπορούσε να χάσει τις έδρες ενός πλέγματος κατά το άνοιγμα: αιτία και διόρθωση (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Ταχύτερη εισαγωγή .skp και αποθήκευση .igz με λιγότερη μνήμη (#938, #1145, #1146, #1147) και σχεδίαση μέσα σε ένα σύνολο που φτάνει στα αντίγραφά του (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Η καταλανική μετάφραση (#1497) και η καρτέλα Τοποθεσία των Πληροφοριών μοντέλου (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Οι βάσεις της Ώθησης/Έλξης που διατηρούνται με Ctrl μένουν ακέραιες και τα ραγισμένα αποτελέσματα απορρίπτονται (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Κύλιση κάμερας με ποντίκι 3D (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Μια προτίμηση για εναλλαγή περιφοράς και μετατόπισης στο μεσαίο πλήκτρο (#467).",
@@ -5191,7 +5189,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "Αποδόθηκαν και αποθηκεύτηκαν σκηνές στο {folder}: {n}.",
  "+ Area light": "+ Φως επιφάνειας",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Ένα ορθογώνιο φωτός, όπως πάνελ οροφής ή φωτεινό κουτί: κάντε κλικ στην οροφή ή στον τοίχο όπου μπαίνει",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, ρετούς χωρίς νέα απόδοση… στη Διαχείριση επεκτάσεων",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Πιο φωτεινή ή πιο σκοτεινή, σε βήματα φωτός: +1 διπλασιάζει το φως, −1 το μειώνει στο μισό. 0 είναι αυτό της ατμόσφαιρας",
  "White balance:": "Ισορροπία λευκού:",
  "Depth of field": "Βάθος πεδίου",
@@ -5224,5 +5221,12 @@
  "Include the drone survey and the reference images": "Συμπερίληψη του φωτογραμμετρικού πλέγματος και των εικόνων αναφοράς",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Το φωτογραμμετρικό πλέγμα του drone και οι εικόνες που έχουν τοποθετηθεί στο μοντέλο (μια ορθοφωτογραφία από κάτω, ένα σχέδιο), εκεί που τις δείχνει η προβολή και με τα χρώματα της φωτογραφίας τους. Οι κρυφές μένουν εκτός.",
  "Included with IngeTrazo · v{version}": "Περιλαμβάνεται στο IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Εκτελείται το αντίγραφο που περιλαμβάνεται στο IngeTrazo (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Εκτελείται το αντίγραφο που περιλαμβάνεται στο IngeTrazo (v{version}).",
+ "Quick render": "Γρήγορη απόδοση",
+ "Quick render…": "Γρήγορη απόδοση…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Απόδοση του μοντέλου στο Blender με το Render Studio: όψεις, φωτισμός, ζωντανή προεπισκόπηση.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Η γρήγορη απόδοση του πλευρικού πάνελ: σκηνές, κάμερα, φώτα, φωτογραμμετρικό πλέγμα.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, ρετούς χωρίς νέα απόδοση… στο πάνελ του Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Το Render Studio, η κύρια απόδοση του IngeTrazo από την 0.6.5: όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, υλικά και τομές για το Blender. Η καταλανική μετάφραση (#1497) και η καρτέλα Τοποθεσία των Πληροφοριών μοντέλου (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Το Render Studio χρειάζεται Blender {need} ή νεότερο και αυτό είναι Blender {have}: ανοίγει η γρήγορη απόδοση."
 }

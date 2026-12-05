@@ -315,8 +315,10 @@ CONTRIBUTORS = [
      "copies (#1148).",
      "https://github.com/mle-gall"),
     ("moominot",
-     "The Catalan translation (#1497) and the Location tab of Model "
-     "Info (#1502).",
+     "Render Studio, IngeTrazo's main render since 0.6.5: looks, "
+     "one-click lights, a live preview, materials and sections for "
+     "Blender. The Catalan translation (#1497) and the Location tab of "
+     "Model Info (#1502).",
      "https://github.com/moominot"),
     ("renancadastros01-gif",
      "Push/Pull bases kept with Ctrl stay sound and cracked results "

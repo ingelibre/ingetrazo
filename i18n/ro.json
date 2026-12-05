@@ -2641,7 +2641,6 @@
  "Frame the selection in the view.": "Încadrează elementele selectate în vedere.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Lipește copia exact unde era originalul, în grupul deschis — pentru a muta elemente în sau din grupuri fără a le deplasa.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Alege muchii, fețe și obiecte. Shift+clic adaugă sau elimină, Ctrl+clic adaugă, Shift+Ctrl+clic elimină; la fel cu o casetă.",
- "Render the model in Blender, from the Render tab of the side tray.": "Randează modelul în Blender, din fila Randare a barei laterale.",
  "Show or hide this tab of the side tray.": "Afișează sau ascunde această filă din bara laterală.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Pornește puntea locală prin care un agent IA (MCP) controlează documentul deschis.",
  "Flip Along": "Oglindește față de axă",
@@ -4671,7 +4670,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Un ochi al unei perechi stereo de la cameră (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Un .igz mare putea pierde fețele unei rețele la deschidere: cauza și remedierea (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Import .skp și salvare .igz mai rapide, cu mai puțină memorie (#938, #1145, #1146, #1147), și desenarea în interiorul unui set care ajunge la copiile sale (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Traducerea în catalană (#1497) și fila Locație din Informații despre model (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Bazele Împinge/Trage păstrate cu Ctrl rămân corecte, iar rezultatele crăpate sunt refuzate (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Ruliul camerei cu un mouse 3D (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "O preferință pentru a inversa orbitarea și translatarea pe butonul din mijloc (#467).",
@@ -5191,7 +5189,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n} scenă(e) randată(e) și salvată(e) în {folder}.",
  "+ Area light": "+ Lumină de suprafață",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Un dreptunghi de lumină, ca un panou de tavan sau o casetă luminoasă: faceți clic pe tavanul sau peretele unde merge",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Look-uri, lumini dintr-un clic, previzualizare live, retușuri fără a randa din nou… în Managerul de extensii",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Mai luminoasă sau mai întunecată, în trepte de lumină: +1 dublează lumina, −1 o înjumătățește. 0 este cea a ambianței",
  "White balance:": "Balans de alb:",
  "Depth of field": "Profunzime de câmp",
@@ -5224,5 +5221,12 @@
  "Include the drone survey and the reference images": "Include rețeaua fotogrammetrică și imaginile de referință",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Rețeaua fotogrammetrică a dronei și imaginile plasate în model (o ortofotografie dedesubt, un plan), acolo unde le arată vederea și în culorile fotografiei lor. Cele ascunse rămân pe dinafară.",
  "Included with IngeTrazo · v{version}": "Inclus cu IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Rulează copia inclusă în IngeTrazo (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Rulează copia inclusă în IngeTrazo (v{version}).",
+ "Quick render": "Randare rapidă",
+ "Quick render…": "Randare rapidă…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Randează modelul în Blender cu Render Studio: look-uri, lumini, previzualizare live.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Randarea rapidă din panoul lateral: scene, cameră, lumini, plasă foto.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Look-uri, lumini dintr-un clic, previzualizare live, retușuri fără a randa din nou… în panoul Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, randarea principală a IngeTrazo din 0.6.5: look-uri, lumini dintr-un clic, previzualizare live, materiale și secțiuni pentru Blender. Traducerea în catalană (#1497) și fila Locație din Informații despre model (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio necesită Blender {need} sau mai nou, iar acesta este Blender {have}: se deschide randarea rapidă."
 }

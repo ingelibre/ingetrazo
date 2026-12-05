@@ -2641,7 +2641,6 @@
  "Frame the selection in the view.": "Уклопи избор у поглед.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "Налепи копију тачно где је био оригинал, у групу која је отворена — да се ствари премештају у групе или из њих без померања.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "Изаберите ивице, површи и објекте. Shift+click додаје или уклања, Ctrl+click додаје, а Shift+Ctrl+click уклања. Исто важи за избор оквиром.",
- "Render the model in Blender, from the Render tab of the side tray.": "Рендеруј модел у Блендеру, са картице Рендер бочне траке.",
  "Show or hide this tab of the side tray.": "Прикажи или сакриј ову картицу бочне траке.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "Покрени локални мост преко ког ИИ агент (MCP) управља отвореним документом.",
  "Flip Along": "Пресликај дуж осе",
@@ -4671,7 +4670,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "Једно око стерео пара из камере (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "Велика .igz датотека могла је при отварању да изгуби површи мреже: узрок и исправка (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "Бржи увоз .skp и чување .igz уз мање меморије (#938, #1145, #1146, #1147), и цртање унутар скупа које стиже до његових копија (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Каталонски превод (#1497) и картица Локација у Информацијама о моделу (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "Основе Потискивања/Извлачења задржане са Ctrl остају исправне, а напукли резултати се одбијају (#1155).",
  "Camera roll with a 3D mouse (#1406).": "Нагињање камере 3D мишем (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "Подешавање за замену орбитирања и померања приказа на средњем тастеру (#467).",
@@ -5191,7 +5189,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "Рендерованих и сачуваних сцена у {folder}: {n}.",
  "+ Area light": "+ Површинско светло",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "Правоугаоник светла, као плафонски панел или светлосна кутија: кликните на плафон или зид где иде",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "Изгледи, светла једним кликом, преглед уживо, дотеривање без поновног рендеровања… у Менаџеру проширења",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "Светлије или тамније, у корацима светла: +1 удвостручује светло, −1 га преполовљује. 0 је светло амбијента",
  "White balance:": "Баланс беле боје:",
  "Depth of field": "Дубина поља",
@@ -5224,5 +5221,12 @@
  "Include the drone survey and the reference images": "Укључи фотограметријску мрежу и референтне слике",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметријска мрежа са дрона и слике постављене у модел (ортофото испод њега, план), тамо где их приказ показује и у бојама њихове фотографије. Скривене остају ван.",
  "Included with IngeTrazo · v{version}": "Укључено уз IngeTrazo · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "Ради копија укључена уз IngeTrazo (v{version})."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Ради копија укључена уз IngeTrazo (v{version}).",
+ "Quick render": "Брзо рендеровање",
+ "Quick render…": "Брзо рендеровање…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендеруј модел у Блендеру помоћу Render Studio: изгледи, светла, преглед уживо.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Брзо рендеровање из бочног панела: сцене, камера, светла, фото-мрежа.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Изгледи, светла једним кликом, преглед уживо, дотеривање без поновног рендеровања… у панелу Render Studio",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, главно рендеровање у IngeTrazo од 0.6.5: изгледи, светла једним кликом, преглед уживо, материјали и пресеци за Блендер. Каталонски превод (#1497) и картица Локација у Информацијама о моделу (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio захтева Blender {need} или новији, а ово је Blender {have}: уместо тога отвара се брзо рендеровање."
 }

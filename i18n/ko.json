@@ -2782,7 +2782,6 @@
  "Frame the selection in the view.": "선택 항목을 뷰에 맞춥니다.",
  "Paste the copy exactly where the original was, in the group that is open — to move things into or out of groups without shifting them.": "사본을 원본이 있던 정확한 위치, 열린 그룹 안에 붙여 넣습니다 — 위치를 바꾸지 않고 그룹 안팎으로 옮길 때 사용합니다.",
  "Pick edges, faces and objects. Shift+click adds or takes away, Ctrl+click adds, Shift+Ctrl+click takes away; the same with a box.": "모서리, 면, 객체를 고릅니다. Shift+클릭은 추가 또는 제거, Ctrl+클릭은 추가, Shift+Ctrl+클릭은 제거. 상자 선택도 같습니다.",
- "Render the model in Blender, from the Render tab of the side tray.": "사이드 트레이의 렌더링 탭에서 Blender로 모델을 렌더링합니다.",
  "Show or hide this tab of the side tray.": "사이드 트레이의 이 탭을 표시하거나 숨깁니다.",
  "Start the local bridge through which an AI agent (MCP) drives the open document.": "AI 에이전트(MCP)가 열린 문서를 조작하는 로컬 브리지를 시작합니다.",
  "Flip Along": "축 따라 뒤집기",
@@ -4672,7 +4671,6 @@
  "One eye of a stereo pair from the camera (#1174, #1311).": "카메라에서 스테레오 쌍의 한쪽 눈 (#1174, #1311).",
  "A large .igz could lose a mesh's faces on opening: cause and fix (#1533).": "큰 .igz를 열 때 메시의 면이 사라질 수 있던 문제: 원인과 수정 (#1533).",
  "Faster .skp import and .igz saving with less memory (#938, #1145, #1146, #1147) and drawing inside a set reaching its copies (#1148).": "더 빠르고 메모리를 덜 쓰는 .skp 가져오기와 .igz 저장 (#938, #1145, #1146, #1147), 그리고 세트 안에서 그린 것이 그 사본에도 반영됨 (#1148).",
- "The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "카탈루냐어 번역 (#1497)과 모델 정보의 위치 탭 (#1502).",
  "Push/Pull bases kept with Ctrl stay sound and cracked results are refused (#1155).": "밀기/끌기에서 Ctrl로 남긴 밑면이 온전하게 유지되고 균열이 생긴 결과는 거부됩니다 (#1155).",
  "Camera roll with a 3D mouse (#1406).": "3D 마우스로 카메라 롤 (#1406).",
  "A preference to swap orbit and pan on the middle button (#467).": "가운데 버튼의 궤도 회전과 이동을 바꾸는 설정 (#467).",
@@ -5192,7 +5190,6 @@
  "{n} scene(s) rendered and saved in {folder}.": "{n}개 장면을 렌더링하여 {folder}에 저장했습니다.",
  "+ Area light": "+ 면 조명",
  "A rectangle of light, as a ceiling panel or a light box: click the ceiling or the wall it goes on": "천장 패널이나 라이트 박스 같은 빛의 직사각형: 달 천장이나 벽을 클릭하세요",
- "Looks, one-click lights, a live preview, retouching without rendering again… in the Extension manager": "룩, 원클릭 조명, 실시간 미리보기, 다시 렌더링하지 않는 보정… 확장 관리자에서",
  "Brighter or darker, in stops of light: +1 doubles the light, −1 halves it. 0 is the ambience's own": "더 밝게 또는 더 어둡게, 스톱 단위로: +1은 빛을 두 배로, −1은 절반으로. 0은 분위기 그대로",
  "White balance:": "화이트 밸런스:",
  "Depth of field": "피사계 심도",
@@ -5225,5 +5222,12 @@
  "Include the drone survey and the reference images": "사진측량 메시와 참조 이미지 포함",
  "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "드론의 사진측량 메시와 모델에 배치한 이미지(아래에 깐 정사영상, 도면)를 뷰에 보이는 위치에 사진의 색 그대로 포함합니다. 숨긴 것은 포함하지 않습니다.",
  "Included with IngeTrazo · v{version}": "IngeTrazo에 포함됨 · v{version}",
- "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo에 포함된 사본(v{version})이 실행됩니다."
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo에 포함된 사본(v{version})이 실행됩니다.",
+ "Quick render": "빠른 렌더링",
+ "Quick render…": "빠른 렌더링…",
+ "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render Studio로 Blender에서 모델 렌더링: 룩, 조명, 실시간 미리보기.",
+ "The quick render of the side tray: scenes, camera, lights, photo mesh.": "사이드 패널의 빠른 렌더링: 장면, 카메라, 조명, 사진 메시.",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "룩, 원클릭 조명, 실시간 미리보기, 다시 렌더링하지 않는 보정… Render Studio 패널에서",
+ "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "0.6.5부터 IngeTrazo의 기본 렌더링인 Render Studio: Blender용 룩, 원클릭 조명, 실시간 미리보기, 재질과 단면. 카탈루냐어 번역 (#1497)과 모델 정보의 위치 탭 (#1502).",
+ "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio에는 Blender {need} 이상이 필요하지만 이것은 Blender {have}입니다. 대신 빠른 렌더링을 엽니다."
 }
