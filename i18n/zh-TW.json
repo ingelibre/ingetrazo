@@ -4993,5 +4993,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "將模型儲存為 2017 格式的 .skp 檔案，2017 版及之後的所有版本都能開啟，並保留其群組、元件、材質、紋理和標籤。",
  "The model has no visible faces to export as .skp.": "模型中沒有可匯出為 .skp 的可見面。",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "圖紙：繪製圖形時輸入尺寸，圖片按比例縮放。"
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "圖紙：繪製圖形時輸入尺寸，圖片按比例縮放。",
+ "Lighting:": "照明：",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "面的照明方式：照常從上方；從相機，讓正面看到的面顯示其真實顏色；或不照明，每個面都顯示真實顏色。陰影開啟時仍會繪製投射陰影。",
+ "From above": "從上方",
+ "From the camera": "從相機",
+ "None (true colors)": "無（真實顏色）",
+ "Translucent materials let light through": "半透明材質透光",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "玻璃和透明影像投下較淡的陰影，越透明越淡；去背影像投下其輪廓。關閉：不透明度低於 70 % 沒有陰影，從此起為完整陰影。"
 }

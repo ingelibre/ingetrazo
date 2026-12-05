@@ -4998,5 +4998,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Зберігає модель у файл .skp формату 2017, який відкривають версія 2017 і всі новіші, з її групами, компонентами, матеріалами, текстурами й тегами.",
  "The model has no visible faces to export as .skp.": "У моделі немає видимих граней для експорту в .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Аркуші: розмір фігури вводиться під час малювання, а зображення масштабуються пропорційно."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Аркуші: розмір фігури вводиться під час малювання, а зображення масштабуються пропорційно.",
+ "Lighting:": "Освітлення:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Як освітлюються грані: згори, як завжди; від камери, щоб грань, видима прямо, показувала свій справжній колір; або без освітлення, кожна грань у своєму справжньому кольорі. Тіні, що відкидаються, і далі малюються, якщо ввімкнені.",
+ "From above": "Згори",
+ "From the camera": "Від камери",
+ "None (true colors)": "Немає (справжні кольори)",
+ "Translucent materials let light through": "Напівпрозорі матеріали пропускають світло",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Скло та прозорі зображення відкидають світлішу тінь — що прозоріші, то світліша; вирізане зображення відкидає свій контур. Вимкнено: за непрозорості нижче 70 % тіні немає, від неї — повна."
 }

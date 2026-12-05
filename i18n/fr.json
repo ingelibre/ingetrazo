@@ -4990,5 +4990,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Enregistre le modèle en fichier .skp au format 2017, que la version 2017 et toutes les suivantes ouvrent, avec ses groupes, composants, matériaux, textures et balises.",
  "The model has no visible faces to export as .skp.": "Le modèle n'a aucune face visible à exporter en .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planches : la taille d'une forme saisie pendant le tracé, et des images qui se redimensionnent en proportion."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planches : la taille d'une forme saisie pendant le tracé, et des images qui se redimensionnent en proportion.",
+ "Lighting:": "Éclairage :",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Comment les faces sont éclairées : d'en haut, comme toujours ; depuis la caméra, pour qu'une face vue de face montre sa vraie couleur ; ou pas du tout, chaque face dans sa vraie couleur. Les ombres portées restent dessinées si elles sont activées.",
+ "From above": "D'en haut",
+ "From the camera": "Depuis la caméra",
+ "None (true colors)": "Aucun (vraies couleurs)",
+ "Translucent materials let light through": "Les matériaux translucides laissent passer la lumière",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Le verre et les images transparentes projettent une ombre plus claire, d'autant plus claire qu'ils sont transparents ; une image détourée projette sa silhouette. Désactivé : sous 70 % d'opacité pas d'ombre, à partir de là une ombre pleine."
 }

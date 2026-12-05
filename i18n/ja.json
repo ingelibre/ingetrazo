@@ -4990,5 +4990,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "モデルを 2017 形式の .skp ファイルとして保存します。2017 以降のすべてのバージョンで開け、グループ、コンポーネント、マテリアル、テクスチャ、タグも保たれます。",
  "The model has no visible faces to export as .skp.": ".skp として書き出せる表示中の面がモデルにありません。",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "シート：図形を描きながらサイズを入力、画像は縦横比を保って拡大縮小。"
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "シート：図形を描きながらサイズを入力、画像は縦横比を保って拡大縮小。",
+ "Lighting:": "照明:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "面の照らし方: いつもどおり上から、正面から見た面が本来の色で見えるようにカメラから、または照明なしで各面を本来の色で。影がオンのときは投影された影も描かれます。",
+ "From above": "上から",
+ "From the camera": "カメラから",
+ "None (true colors)": "なし (本来の色)",
+ "Translucent materials let light through": "半透明の素材は光を通す",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "ガラスや透過画像は、透明なほど薄い影を落とします。切り抜き画像は輪郭の影を落とします。オフ: 不透明度 70 % 未満は影なし、それ以上は完全な影。"
 }

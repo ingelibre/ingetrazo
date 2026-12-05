@@ -4989,5 +4989,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Gorde eredua .skp fitxategi gisa 2017 formatuan, 2017 bertsioak eta ondorengo guztiek irekitzen dutena, bere talde, osagai, material, testura eta etiketekin.",
  "The model has no visible faces to export as .skp.": "Ereduak ez du .skp gisa esportatzeko aurpegi ikusgairik.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Orriak: irudi baten neurria marraztean idatzita, eta proportzioan eskalatzen diren irudiak."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Orriak: irudi baten neurria marraztean idatzita, eta proportzioan eskalatzen diren irudiak.",
+ "Lighting:": "Argiztapena:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Nola argiztatzen diren aurpegiak: goitik, beti bezala; kameratik, aurrez aurre ikusitako aurpegi batek bere benetako kolorea erakuts dezan; edo argirik gabe, aurpegi bakoitza bere benetako kolorean. Itzal proiektatuak marrazten jarraitzen dute aktibatuta badaude.",
+ "From above": "Goitik",
+ "From the camera": "Kameratik",
+ "None (true colors)": "Bat ere ez (benetako koloreak)",
+ "Translucent materials let light through": "Material zeharrargiek argia pasatzen uzten dute",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Beiraren eta irudi gardenen itzala argiagoa da, zenbat eta gardenagoak orduan eta argiagoa; irudi moztu batek bere silueta proiektatzen du. Desaktibatuta: % 70eko opakutasunetik behera ez dago itzalik, hortik aurrera osoa da."
 }

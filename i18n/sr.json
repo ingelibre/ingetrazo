@@ -4989,5 +4989,12 @@
  "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Чува модел као .skp датотеку у формату 2017, коју отвара верзија 2017 и свака каснија, са његовим групама, компонентама, материјалима, текстурама и ознакама.",
  "The model has no visible faces to export as .skp.": "Модел нема видљивих страна за извоз као .skp.",
- "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: величина облика се уноси током цртања, и слике које се пропорционално мењају."
+ "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: величина облика се уноси током цртања, и слике које се пропорционално мењају.",
+ "Lighting:": "Осветљење:",
+ "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Како се осветљавају лица: одозго, као и увек; из камере, да лице виђено спреда покаже своју праву боју; или без осветљења, свако лице у својој правој боји. Бачене сенке се и даље цртају када су укључене.",
+ "From above": "Одозго",
+ "From the camera": "Из камере",
+ "None (true colors)": "Без (праве боје)",
+ "Translucent materials let light through": "Провидни материјали пропуштају светлост",
+ "Glass and see-through images cast a lighter shadow, the more transparent the lighter; a cut-out image casts its outline. Off: below 70 % opacity no shadow, from it a full one.": "Стакло и провидне слике бацају светлију сенку, што провидније то светлију; исечена слика баца свој обрис. Искључено: испод 70 % непрозирности нема сенке, од тога пуна."
 }

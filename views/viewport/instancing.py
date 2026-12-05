@@ -1609,6 +1609,10 @@ class InstancingMixin:
                 if flat or (run.path is not None and not textured):
                     rgb = (style.front_color if flat else
                            tuple(c * run.shade for c in self._texture_avg_color(run.path)))
+                    # The average colour carries the run's shade, which the
+                    # style's own lighting undoes (#606).
+                    self._program.setUniformValue(self._loc_color_baked,
+                                                  int(not flat))
                     self._set_color(*rgb, alpha)
                     if mode == "monochrome":
                         self._set_back_face_color()
@@ -1635,6 +1639,7 @@ class InstancingMixin:
             self._program.setUniformValue(self._loc_use_vcolor, 0)
             self._program.setUniformValue1f(self._loc_opacity, 1.0)
             self._program.setUniformValue1f(self._loc_shade, 1.0)
+            self._program.setUniformValue(self._loc_color_baked, 0)
             self._set_back_face_color()
 
     def _draw_instanced_faces(self, mode, style) -> None:

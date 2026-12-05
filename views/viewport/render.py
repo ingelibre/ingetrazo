@@ -232,6 +232,10 @@ class RenderMixin:
         self._program.setUniformValue1f(self._loc_shade, 1.0)
         self._program.setUniformValue(self._loc_hard_cutout, 0)
         self._program.setUniformValue1f(self._loc_fade, 0.0)
+        # The baked light until a face pass asks for the style's (#606).
+        self._program.setUniformValue(self._loc_light_mode, 0)
+        self._program.setUniformValue(self._loc_color_baked, 0)
+        self._face_light_on = False
         # The backdrop is at infinity and has no world-space depth.  Fog is
         # armed only after it has drawn, for the actual 3D scene below.
         self._program.setUniformValue(self._loc_fog_enable, 0)
@@ -587,6 +591,7 @@ class RenderMixin:
             if not self._style_ground_visible(style):
                 self._draw_shadow_ground(style)
             self._program.setUniformValue(self._loc_shadow_enable, 1)
+        self._set_face_lighting(True, style, mode)
         self._program.setUniformValue(self._loc_material_opaque, int(not style.material_transparency))
         self._program.setUniformValue1f(self._loc_xray_opacity, style.xray_opacity / 100.0 if xray else 1.0)
         self._gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
@@ -842,6 +847,8 @@ class RenderMixin:
 
         if not style.material_transparency or mode == "hidden_line":
             self._draw_face_material_runs(mode, style)
+        # The cut's fill is a flat colour of the style, not a face.
+        self._set_face_lighting(False)
         self._draw_section_fill(mode, style)
         # Ambient occlusion (#954): onto the opaque faces only — the glass
         # below, the billboards, highlights and every edge come after it.
@@ -853,6 +860,7 @@ class RenderMixin:
         # Translucent material runs (.skp trans with useTrans): drawn
         # after everything opaque, blended, depth-tested but not depth-
         # written, so glass/mesh screens show what's behind them.
+        self._set_face_lighting(True, style, mode)
         if (style.material_transparency and (style.transparency_quality == "nicer" or mode == "shaded")
                 and mode in ("textures", "shaded", "xray")):
             self._draw_face_material_runs(mode, style,
@@ -941,6 +949,7 @@ class RenderMixin:
             self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
             self._gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
 
+        self._set_face_lighting(False)
         self._program.setUniformValue(self._loc_material_opaque, 0)
         self._program.setUniformValue1f(self._loc_xray_opacity, 1.0)
         self._gl.glDepthMask(GL_TRUE)
@@ -1583,6 +1592,34 @@ class RenderMixin:
             self._view_style(), self.scene)
         self._program.setUniformValue(self._loc_back_color,
                                       QVector4D(r, g, b, 1.0))
+
+    #: Styles ▸ Faces ▸ Lighting (#606, #1273) → ``u_light_mode``.
+    _FACE_LIGHT_CODES = {"camera": 1, "none": 2}
+
+    def _set_face_lighting(self, on: bool, style=None, mode=None,
+                           baked_color: bool = False) -> None:
+        """The style's lighting on the face passes (basic.frag
+        ``u_light_mode``), or back to the baked light with ``on`` False.
+        Only the looks that draw the materials' colours take it: Hidden
+        line and Monochrome stay flat. ``baked_color``: the plain colour
+        of the draws to come carries the bake (a tool's preview)."""
+        code = 0
+        if on:
+            style = style if style is not None else self._effective_style()
+            mode = mode if mode is not None else base_face_mode(style)
+            if mode in ("textures", "shaded", "xray"):
+                code = self._FACE_LIGHT_CODES.get(
+                    getattr(style, "face_lighting", "default"), 0)
+        if code == 0 and not getattr(self, "_face_light_on", False):
+            return                              # nothing set: nothing to undo
+        if code:
+            f = self.camera.forward()
+            self._program.setUniformValue(
+                self._loc_view_dir, QVector3D(-f.x(), -f.y(), -f.z()))
+        self._program.setUniformValue(self._loc_light_mode, code)
+        self._program.setUniformValue(self._loc_color_baked,
+                                      int(bool(code) and baked_color))
+        self._face_light_on = bool(code)
 
     def _shade_factor(self, normal) -> float:
         """Diffuse factor (0.62..1.0) of a face normal against the fixed
@@ -2291,6 +2328,7 @@ class RenderMixin:
             return
         m = self._groups_preview_transform()
         self._program.setUniformValue(self._loc_mvp, mvp * m)
+        self._set_face_lighting(True)
         n = getattr(self, "_pv_vcol_count", 0)
         if n:
             self._program.setUniformValue(self._loc_use_vcolor, 1)
@@ -2320,6 +2358,7 @@ class RenderMixin:
             self._set_cutout(False)
             self._pv_tex_vao.release()
             self._program.setUniformValue(self._loc_use_tex, 0)
+        self._set_face_lighting(False)
         n = getattr(self, "_pv_edges_count", 0)
         if n:
             self._set_color(1.0, 0.45, 0.0, 1.0)   # selection orange: moving
@@ -3068,6 +3107,9 @@ class RenderMixin:
             return
         self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
         self._gl.glPolygonOffset(1.0, 1.0)
+        # The style's lighting as on the model; the colours of the runs
+        # below carry the bake.
+        self._set_face_lighting(True, baked_color=True)
         if data:
             self._preview_faces_vbo.bind()
             raw = data.tobytes()
@@ -3118,6 +3160,7 @@ class RenderMixin:
             self._program.setUniformValue(self._loc_use_tex, 0)
             if opacity < 1.0:
                 self._program.setUniformValue1f(self._loc_opacity, 1.0)
+        self._set_face_lighting(False)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
 
     def _bake_preview_faces(self, faces, tool=None):
