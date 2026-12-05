@@ -5250,11 +5250,7 @@
  "Image…": "Irudia…",
  "Orthomosaic…": "Ortomosaikoa…",
  "Paths from KML / GeoJSON…": "KML / GeoJSON bideak…",
- "Open one card at a time": "Ireki txartel bat aldi bakoitzean",
  "Site and terrain": "Lekua eta lurra",
- "Coordinates": "Koordenatuak",
- "Map": "Mapa",
- "Map detail (zoom)": "Maparen xehetasuna (zooma)",
  "From\ncontours": "Sestra-\nkurbetatik",
  "From\npoints": "Puntuetatik",
  "Heights": "Altuera",
@@ -5269,9 +5265,5 @@
  "Reference images": "Erreferentzia-irudiak",
  "No reference images in the model": "Ez dago erreferentzia-irudirik ereduan",
  "{n} reference images in the model": "{n} erreferentzia-irudi ereduan",
- "Select a closed path first": "Hautatu lehenik bide itxi bat",
- "East (m)": "Ekialdea (m)",
- "North (m)": "Iparraldea (m)",
- "Latitude": "Latitudea",
- "Longitude": "Longitudea"
+ "Select a closed path first": "Hautatu lehenik bide itxi bat"
 }

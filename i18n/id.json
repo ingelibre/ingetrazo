@@ -5254,11 +5254,7 @@
  "Image…": "Gambar…",
  "Orthomosaic…": "Ortomosaik…",
  "Paths from KML / GeoJSON…": "Jalur dari KML / GeoJSON…",
- "Open one card at a time": "Buka satu kartu sekaligus",
  "Site and terrain": "Lokasi dan medan",
- "Coordinates": "Koordinat",
- "Map": "Peta",
- "Map detail (zoom)": "Detail peta (zoom)",
  "From\ncontours": "Dari garis\nkontur",
  "From\npoints": "Dari\ntitik",
  "Heights": "Tinggi",
@@ -5273,9 +5269,5 @@
  "Reference images": "Gambar referensi",
  "No reference images in the model": "Tidak ada gambar referensi di model",
  "{n} reference images in the model": "{n} gambar referensi di model",
- "Select a closed path first": "Pilih jalur tertutup terlebih dahulu",
- "East (m)": "Timur (m)",
- "North (m)": "Utara (m)",
- "Latitude": "Lintang",
- "Longitude": "Bujur"
+ "Select a closed path first": "Pilih jalur tertutup terlebih dahulu"
 }

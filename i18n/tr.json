@@ -5250,11 +5250,7 @@
  "Image…": "Görüntü…",
  "Orthomosaic…": "Ortomozaik…",
  "Paths from KML / GeoJSON…": "KML / GeoJSON yolları…",
- "Open one card at a time": "Aynı anda tek kart aç",
  "Site and terrain": "Arsa ve arazi",
- "Coordinates": "Koordinatlar",
- "Map": "Harita",
- "Map detail (zoom)": "Harita ayrıntısı (yakınlaştırma)",
  "From\ncontours": "Eş yükselti\neğrilerinden",
  "From\npoints": "Noktalardan",
  "Heights": "Yükseklik",
@@ -5269,9 +5265,5 @@
  "Reference images": "Referans görüntüler",
  "No reference images in the model": "Modelde referans görüntü yok",
  "{n} reference images in the model": "Modelde {n} referans görüntü",
- "Select a closed path first": "Önce kapalı bir yol seçin",
- "East (m)": "Doğu (m)",
- "North (m)": "Kuzey (m)",
- "Latitude": "Enlem",
- "Longitude": "Boylam"
+ "Select a closed path first": "Önce kapalı bir yol seçin"
 }

@@ -5257,11 +5257,7 @@
  "Image…": "Imagem…",
  "Orthomosaic…": "Ortomosaico…",
  "Paths from KML / GeoJSON…": "Traçados de KML / GeoJSON…",
- "Open one card at a time": "Abrir um cartão por vez",
  "Site and terrain": "Local e terreno",
- "Coordinates": "Coordenadas",
- "Map": "Mapa",
- "Map detail (zoom)": "Detalhe do mapa (zoom)",
  "From\ncontours": "De curvas\nde nível",
  "From\npoints": "De\npontos",
  "Heights": "Altura",
@@ -5276,9 +5272,5 @@
  "Reference images": "Imagens de referência",
  "No reference images in the model": "Nenhuma imagem de referência no modelo",
  "{n} reference images in the model": "{n} imagens de referência no modelo",
- "Select a closed path first": "Selecione primeiro um traçado fechado",
- "East (m)": "Leste (m)",
- "North (m)": "Norte (m)",
- "Latitude": "Latitude",
- "Longitude": "Longitude"
+ "Select a closed path first": "Selecione primeiro um traçado fechado"
 }

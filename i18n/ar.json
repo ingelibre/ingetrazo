@@ -5287,11 +5287,7 @@
  "Image…": "صورة…",
  "Orthomosaic…": "فسيفساء متعامدة…",
  "Paths from KML / GeoJSON…": "مسارات من KML / GeoJSON…",
- "Open one card at a time": "فتح بطاقة واحدة في كل مرة",
  "Site and terrain": "الموقع والتضاريس",
- "Coordinates": "الإحداثيات",
- "Map": "الخريطة",
- "Map detail (zoom)": "تفاصيل الخريطة (التكبير)",
  "From\ncontours": "من خطوط\nالكنتور",
  "From\npoints": "من\nالنقاط",
  "Heights": "الارتفاع",
@@ -5306,9 +5302,5 @@
  "Reference images": "صور مرجعية",
  "No reference images in the model": "لا توجد صور مرجعية في النموذج",
  "{n} reference images in the model": "{n} من الصور المرجعية في النموذج",
- "Select a closed path first": "حدد مساراً مغلقاً أولاً",
- "East (m)": "الشرق (م)",
- "North (m)": "الشمال (م)",
- "Latitude": "خط العرض",
- "Longitude": "خط الطول"
+ "Select a closed path first": "حدد مساراً مغلقاً أولاً"
 }

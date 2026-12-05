@@ -5254,11 +5254,7 @@
  "Image…": "รูปภาพ…",
  "Orthomosaic…": "ภาพออร์โธโมเสก…",
  "Paths from KML / GeoJSON…": "เส้นทางจาก KML / GeoJSON…",
- "Open one card at a time": "เปิดทีละการ์ด",
  "Site and terrain": "ที่ตั้งและภูมิประเทศ",
- "Coordinates": "พิกัด",
- "Map": "แผนที่",
- "Map detail (zoom)": "รายละเอียดแผนที่ (ซูม)",
  "From\ncontours": "จากเส้น\nชั้นความสูง",
  "From\npoints": "จาก\nจุด",
  "Heights": "ความสูง",
@@ -5273,9 +5269,5 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน",
- "East (m)": "ตะวันออก (ม.)",
- "North (m)": "เหนือ (ม.)",
- "Latitude": "ละติจูด",
- "Longitude": "ลองจิจูด"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน"
 }

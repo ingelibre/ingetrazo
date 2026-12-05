@@ -5250,11 +5250,7 @@
  "Image…": "Слика…",
  "Orthomosaic…": "Ортомозаик…",
  "Paths from KML / GeoJSON…": "Патеки од KML / GeoJSON…",
- "Open one card at a time": "Отворај една картичка одеднаш",
  "Site and terrain": "Локација и терен",
- "Coordinates": "Координати",
- "Map": "Карта",
- "Map detail (zoom)": "Детал на картата (зум)",
  "From\ncontours": "Од\nизохипси",
  "From\npoints": "Од\nточки",
  "Heights": "Висина",
@@ -5269,9 +5265,5 @@
  "Reference images": "Референтни слики",
  "No reference images in the model": "Нема референтни слики во моделот",
  "{n} reference images in the model": "Референтни слики во моделот: {n}",
- "Select a closed path first": "Прво изберете затворена патека",
- "East (m)": "Исток (м)",
- "North (m)": "Север (м)",
- "Latitude": "Геогр. ширина",
- "Longitude": "Геогр. должина"
+ "Select a closed path first": "Прво изберете затворена патека"
 }

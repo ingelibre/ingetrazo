@@ -5254,11 +5254,7 @@
  "Image…": "ຮູບພາບ…",
  "Orthomosaic…": "ພາບອໍໂທໂມເສກ…",
  "Paths from KML / GeoJSON…": "ເສັ້ນທາງຈາກ KML / GeoJSON…",
- "Open one card at a time": "ເປີດເທື່ອລະບັດ",
  "Site and terrain": "ສະຖານທີ່ ແລະ ພູມສັນຖານ",
- "Coordinates": "ພິກັດ",
- "Map": "ແຜນທີ່",
- "Map detail (zoom)": "ລາຍລະອຽດແຜນທີ່ (ຊູມ)",
  "From\ncontours": "ຈາກເສັ້ນ\nຊັ້ນຄວາມສູງ",
  "From\npoints": "ຈາກ\nຈຸດ",
  "Heights": "ຄວາມສູງ",
@@ -5273,9 +5269,5 @@
  "Reference images": "ຮູບອ້າງອີງ",
  "No reference images in the model": "ບໍ່ມີຮູບອ້າງອີງໃນໂມເດລ",
  "{n} reference images in the model": "ມີຮູບອ້າງອີງ {n} ຮູບໃນໂມເດລ",
- "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ",
- "East (m)": "ຕາເວັນອອກ (ມ)",
- "North (m)": "ເໜືອ (ມ)",
- "Latitude": "ເສັ້ນຂະໜານ",
- "Longitude": "ເສັ້ນແວງ"
+ "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ"
 }

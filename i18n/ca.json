@@ -5253,11 +5253,7 @@
  "Image…": "Imatge…",
  "Orthomosaic…": "Ortomosaic…",
  "Paths from KML / GeoJSON…": "Traçats de KML / GeoJSON…",
- "Open one card at a time": "Obre una targeta cada vegada",
  "Site and terrain": "Lloc i terreny",
- "Coordinates": "Coordenades",
- "Map": "Mapa",
- "Map detail (zoom)": "Detall del mapa (zoom)",
  "From\ncontours": "Des de corbes\nde nivell",
  "From\npoints": "Des de\npunts",
  "Heights": "Alçada",
@@ -5272,9 +5268,5 @@
  "Reference images": "Imatges de referència",
  "No reference images in the model": "Cap imatge de referència al model",
  "{n} reference images in the model": "{n} imatges de referència al model",
- "Select a closed path first": "Primer selecciona un traçat tancat",
- "East (m)": "Est (m)",
- "North (m)": "Nord (m)",
- "Latitude": "Latitud",
- "Longitude": "Longitud"
+ "Select a closed path first": "Primer selecciona un traçat tancat"
 }

@@ -81,8 +81,8 @@ def _buttons(panel):
     """The panel's tool buttons, not the cards' headers (the Terrain card
     wears the grid's icon too)."""
     from PySide6.QtWidgets import QToolButton
-    return [b for b in panel.findChildren(QToolButton)
-            if b.objectName() != "siteCardHead"]
+    heads = {c.header for c in panel.cards.values()}
+    return [b for b in panel.findChildren(QToolButton) if b not in heads]
 
 
 def test_every_terrain_tool_triggers_the_windows_action(panel):
@@ -137,11 +137,18 @@ def test_search_finds_a_setting_by_its_section(panel):
     assert p.cloud_size.isVisibleTo(p)
 
 
-def test_accordion_folds_the_other_cards(panel):
+def test_several_sections_open_at_once(panel):
+    """As the Render tab: no accordion, opening one leaves the others."""
     p, _old, _win = panel
     p.cards["location"].set_open(True)
     p.cards["terrain"].set_open(True)
-    assert not p.cards["location"].is_open()
+    assert p.cards["location"].is_open() and p.cards["terrain"].is_open()
+
+
+def test_the_sections_are_the_render_tabs_fold_sections(panel):
+    from views.fold_section import FoldSection
+    p, _old, _win = panel
+    assert all(isinstance(c, FoldSection) for c in p.cards.values())
 
 
 # ---- phase 2: the real tab -------------------------------------------------
@@ -203,47 +210,61 @@ def test_survey_points_count_follows_the_scene(panel):
     assert p2.survey_count.text() == tr("{n} points loaded", n=1)
 
 
-def test_expert_and_the_open_card_are_remembered():
+def test_expert_and_the_open_sections_are_remembered():
     win = _Win()
     p = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
     p.set_expert(True)
+    p.cards["location"].set_open(False)
     p.cards["terrain"].set_open(True)
+    p.cards["survey"].set_open(False)
     again = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
     assert again._expert and again.expert_btn.isChecked()
     assert again.cards["terrain"].is_open()
     assert not again.cards["location"].is_open()
+    assert not again.cards["survey"].is_open()
 
 
 def test_the_old_tabs_folds_carry_over():
-    """First start after the old Terrain tab: its open section decides the
-    card that opens — Base map folded and Survey points open → Survey."""
+    """First start after the old Terrain tab: its open sections decide —
+    Base map folded and Survey points open → Survey (and Terrain, new)."""
     st = QSettings()
     st.setValue("tray/collapsed/BaseMapPanel", "1")
     st.setValue("tray/collapsed/SurveyPointsPanel", "0")
     win = _Win()
     p = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
-    assert p.cards["survey"].is_open()
-    from views.site_terrain_panel import OPEN_KEY
-    assert st.value(OPEN_KEY) == "survey"
+    assert p.cards["survey"].is_open() and p.cards["terrain"].is_open()
+    assert not p.cards["location"].is_open()
+    assert not p.cards["map"].is_open()
     # The old keys stay, for an older version opened afterwards.
     assert st.value("tray/collapsed/BaseMapPanel") == "1"
 
 
-def test_the_old_tab_open_as_shipped_opens_location():
+def test_the_first_065_builds_open_card_carries_over():
+    from views.site_terrain_panel import OPEN_KEY
+    QSettings().setValue(OPEN_KEY, "map")
     win = _Win()
     p = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
-    assert p.cards["location"].is_open()
+    assert [k for k, c in p.cards.items() if c.is_open()] == ["map"]
 
 
-def test_accordion_can_be_turned_off_and_is_remembered():
+def test_the_old_tab_open_as_shipped_opens_location_and_map():
     win = _Win()
     p = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
-    p.set_accordion(False)
-    p.cards["location"].set_open(True)
-    p.cards["terrain"].set_open(True)
-    assert p.cards["location"].is_open()
-    again = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
-    assert again.accordion is False
+    assert p.cards["location"].is_open() and p.cards["map"].is_open()
+
+
+def test_a_search_does_not_change_the_open_sections():
+    win = _Win()
+    p = SiteTerrainPanel(win, base_map=BaseMapPanel(win))
+    for key in ("location", "map", "survey"):
+        p.cards[key].set_open(False)
+    p.set_expert(True)
+    p.search.setText("cloud")
+    assert p.cards["survey"].is_open()
+    p.search.clear()
+    assert not p.cards["survey"].is_open()
+    from views.site_terrain_panel import PREFIX
+    assert QSettings().value(PREFIX + "open_survey") == "0"
 
 
 def test_surface_menu_says_why_it_is_empty(panel):

@@ -40,8 +40,9 @@ for _scope in (QSettings.UserScope, QSettings.SystemScope):
 from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+_RENDER: list = []
 WIDTH = 350          # a side panel, as wide as the docks usually are
-PREFIX = "fase2-"
+PREFIX = "fase3-"
 
 
 def _wait(ms: int) -> None:
@@ -66,14 +67,14 @@ def _beside(left, right):
 
 
 def _shot(window, out: Path, name: str) -> None:
-    """The tab in its dock beside the Styles tab (the look it follows), and
-    its content at full height."""
+    """The tab in its dock beside the Quick render tab (the look it
+    follows), and its content at full height."""
     site = window.georef_tray.site
     _wait(80)
-    styles = window.styles_dock
-    styles.resize(window.georef_tray.width(), window.georef_tray.height())
+    beside = _RENDER[0]
+    beside.resize(window.georef_tray.width(), window.georef_tray.height())
     _wait(40)
-    _beside(window.georef_tray.grab(), styles.grab()).save(
+    _beside(window.georef_tray.grab(), beside.grab()).save(
         str(out / f"{PREFIX}dock-{name}.png"))
     content = site._content
     content.resize(site.scroll.viewport().width(),
@@ -87,18 +88,26 @@ def _shot(window, out: Path, name: str) -> None:
     print("·", name, flush=True)
 
 
+def _only(site, key) -> None:
+    """One section open, the others folded (several may be open)."""
+    for k, card in site.cards.items():
+        card.set_open(k == key)
+
+
 def _series(window, out: Path, prefix: str, search: str) -> None:
     site = window.georef_tray.site
     site.set_expert(False)
-    for card in site.cards.values():
-        card.set_open(False)
+    _only(site, None)
     _shot(window, out, f"{prefix}-0-cerradas")
-    for i, (key, card) in enumerate(site.cards.items(), 1):
-        card.set_open(True)                # the accordion folds the rest
+    for i, key in enumerate(site.cards, 1):
+        _only(site, key)
         _shot(window, out, f"{prefix}-{i}-{key}")
+    for card in site.cards.values():
+        card.set_open(True)
+    _shot(window, out, f"{prefix}-5-todas-abiertas")
     site.set_expert(True)
     for key in ("map", "terrain", "survey"):
-        site.cards[key].set_open(True)
+        _only(site, key)
         _shot(window, out, f"{prefix}-experto-{key}")
     site.search.setText(search)
     _shot(window, out, f"{prefix}-experto-buscar")
@@ -122,7 +131,7 @@ def main() -> int:
     theme.apply_theme(app, theme.SLATE)
 
     from views.main_window import MainWindow
-    window = MainWindow(defer_extensions=True)
+    window = MainWindow(defer_extensions=True)     # loaded below
     window.resize(1500, 950)
     window.show()
     window.set_tray_shown(window.georef_tray, True)
@@ -130,11 +139,16 @@ def main() -> int:
     # A side panel as wide as they usually are.
     from PySide6.QtCore import Qt
     window.resizeDocks([window.georef_tray], [WIDTH], Qt.Horizontal)
-    # The Styles tab, floating beside it for the comparison, on its Edit
-    # page (its sections and fields).
-    window.styles_dock.setFloating(True)
-    window.styles_dock.show()
-    window.styles_panel._tabs.setCurrentIndex(1)
+    # The Quick render tab (an extension of the app's own), floating beside
+    # it for the comparison.
+    window.load_extensions()
+    _wait(300)
+    from PySide6.QtWidgets import QDockWidget
+    render = next(d for d in window.findChildren(QDockWidget)
+                  if d.windowTitle() == i18n.tr("Quick render"))
+    render.setFloating(True)
+    render.show()
+    _RENDER.append(render)
     _wait(300)
     search = "nube" if args.lang == "es" else "cloud"
 
@@ -155,14 +169,15 @@ def main() -> int:
             theme.apply_theme(app, mode)
             site.set_expert(False)
             for key in ("location", "map", "terrain", "survey"):
-                site.cards[key].set_open(True)
+                _only(site, key)
                 _shot(window, out, f"{name}-{key}")
             site.set_expert(True)
-            site.cards["survey"].set_open(True)
+            _only(site, "survey")
             _shot(window, out, f"{name}-experto-survey")
             site.set_expert(False)
-        site.cards["location"].set_open(True)
-        window.styles_dock.hide()
+        for key in ("location", "map"):
+            site.cards[key].set_open(True)
+        _RENDER[0].hide()
         _wait(100)
         # The window's right side: the side tabs with «Site and terrain» in
         # the Terrain tab's place (the 3D view is noise offscreen, left out).

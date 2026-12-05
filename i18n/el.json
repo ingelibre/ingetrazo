@@ -5250,11 +5250,7 @@
  "Image…": "Εικόνα…",
  "Orthomosaic…": "Ορθομωσαϊκό…",
  "Paths from KML / GeoJSON…": "Διαδρομές από KML / GeoJSON…",
- "Open one card at a time": "Άνοιγμα μίας κάρτας κάθε φορά",
  "Site and terrain": "Τοποθεσία και έδαφος",
- "Coordinates": "Συντεταγμένες",
- "Map": "Χάρτης",
- "Map detail (zoom)": "Λεπτομέρεια χάρτη (ζουμ)",
  "From\ncontours": "Από\nισοϋψείς",
  "From\npoints": "Από\nσημεία",
  "Heights": "Ύψος",
@@ -5269,9 +5265,5 @@
  "Reference images": "Εικόνες αναφοράς",
  "No reference images in the model": "Καμία εικόνα αναφοράς στο μοντέλο",
  "{n} reference images in the model": "{n} εικόνες αναφοράς στο μοντέλο",
- "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή",
- "East (m)": "Ανατολή (m)",
- "North (m)": "Βορράς (m)",
- "Latitude": "Γεωγραφικό πλάτος",
- "Longitude": "Γεωγραφικό μήκος"
+ "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή"
 }

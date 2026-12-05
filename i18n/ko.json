@@ -5251,11 +5251,7 @@
  "Image…": "이미지…",
  "Orthomosaic…": "정사 모자이크…",
  "Paths from KML / GeoJSON…": "KML / GeoJSON 경로…",
- "Open one card at a time": "한 번에 카드 하나만 열기",
  "Site and terrain": "부지와 지형",
- "Coordinates": "좌표",
- "Map": "지도",
- "Map detail (zoom)": "지도 세부 수준(확대)",
  "From\ncontours": "등고선\n에서",
  "From\npoints": "점에서",
  "Heights": "높이",
@@ -5270,9 +5266,5 @@
  "Reference images": "참조 이미지",
  "No reference images in the model": "모델에 참조 이미지가 없습니다",
  "{n} reference images in the model": "모델의 참조 이미지 {n}개",
- "Select a closed path first": "먼저 닫힌 경로를 선택하세요",
- "East (m)": "동(m)",
- "North (m)": "북(m)",
- "Latitude": "위도",
- "Longitude": "경도"
+ "Select a closed path first": "먼저 닫힌 경로를 선택하세요"
 }

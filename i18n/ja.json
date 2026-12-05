@@ -5251,11 +5251,7 @@
  "Image…": "画像…",
  "Orthomosaic…": "オルソモザイク…",
  "Paths from KML / GeoJSON…": "KML / GeoJSON からのパス…",
- "Open one card at a time": "一度に1枚のカードだけ開く",
  "Site and terrain": "敷地と地形",
- "Coordinates": "座標",
- "Map": "地図",
- "Map detail (zoom)": "地図の詳細度（ズーム）",
  "From\ncontours": "等高線\nから",
  "From\npoints": "点から",
  "Heights": "高さ",
@@ -5270,9 +5266,5 @@
  "Reference images": "参照画像",
  "No reference images in the model": "モデルに参照画像はありません",
  "{n} reference images in the model": "モデル内の参照画像：{n} 枚",
- "Select a closed path first": "まず閉じたパスを選択してください",
- "East (m)": "東 (m)",
- "North (m)": "北 (m)",
- "Latitude": "緯度",
- "Longitude": "経度"
+ "Select a closed path first": "まず閉じたパスを選択してください"
 }

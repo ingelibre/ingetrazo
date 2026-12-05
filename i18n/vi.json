@@ -5278,11 +5278,7 @@
  "Image…": "Hình ảnh…",
  "Orthomosaic…": "Ảnh trực giao…",
  "Paths from KML / GeoJSON…": "Đường từ KML / GeoJSON…",
- "Open one card at a time": "Mở mỗi lần một thẻ",
  "Site and terrain": "Khu đất và địa hình",
- "Coordinates": "Tọa độ",
- "Map": "Bản đồ",
- "Map detail (zoom)": "Độ chi tiết bản đồ (thu phóng)",
  "From\ncontours": "Từ đường\nđồng mức",
  "From\npoints": "Từ\nđiểm",
  "Heights": "Cao độ",
@@ -5297,9 +5293,5 @@
  "Reference images": "Ảnh tham chiếu",
  "No reference images in the model": "Không có ảnh tham chiếu trong mô hình",
  "{n} reference images in the model": "{n} ảnh tham chiếu trong mô hình",
- "Select a closed path first": "Hãy chọn một đường khép kín trước",
- "East (m)": "Đông (m)",
- "North (m)": "Bắc (m)",
- "Latitude": "Vĩ độ",
- "Longitude": "Kinh độ"
+ "Select a closed path first": "Hãy chọn một đường khép kín trước"
 }

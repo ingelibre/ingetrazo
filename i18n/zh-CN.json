@@ -5251,11 +5251,7 @@
  "Image…": "图像…",
  "Orthomosaic…": "正射影像…",
  "Paths from KML / GeoJSON…": "来自 KML / GeoJSON 的路径…",
- "Open one card at a time": "一次只打开一张卡片",
  "Site and terrain": "场地与地形",
- "Coordinates": "坐标",
- "Map": "地图",
- "Map detail (zoom)": "地图细节（缩放）",
  "From\ncontours": "来自\n等高线",
  "From\npoints": "来自\n点",
  "Heights": "高度",
@@ -5270,9 +5266,5 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径",
- "East (m)": "东 (m)",
- "North (m)": "北 (m)",
- "Latitude": "纬度",
- "Longitude": "经度"
+ "Select a closed path first": "请先选择一条闭合路径"
 }
