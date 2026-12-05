@@ -4978,5 +4978,12 @@
  "IfcOutlet": "IfcOutlet",
  "IfcLightFixture": "IfcLightFixture",
  "IfcSystemFurnitureElement": "IfcSystemFurnitureElement",
- "IfcElectricAppliance": "IfcElectricAppliance"
+ "IfcElectricAppliance": "IfcElectricAppliance",
+ "Radial Menu (hold)": "Meniu radial (ține apăsat)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Ține apăsată această tastă cu indicatorul peste vizualizarea 3D pentru a deschide meniul radial de instrumente.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Meniu radial: ține apăsată o tastă peste vizualizarea 3D pentru a alege un instrument",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Ține apăsată tasta (V, dacă nu dai alta lui „Meniu radial (ține apăsat)” în Comenzi rapide de la tastatură) cu indicatorul peste vizualizarea 3D: în jurul lui apar opt instrumente, mereu în aceleași locuri. Deplasează-te spre unul și eliberează tasta sau fă clic pe el. Esc îl închide.",
+ "Radial menu tools:": "Instrumentele meniului radial:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Ideea concursului de interfață și propunerea sa cea mai votată: meniul radial.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "O confirmare înainte de a instala o extensie pe care nu a revizuit-o nimeni, arhive din exterior mai sigure, export COLLADA cu grupuri și etichete și remedieri pentru copii și importuri anulate. Și designul meniului radial: sectoare fixe și o tastă ținută apăsată pentru instrumente."
 }

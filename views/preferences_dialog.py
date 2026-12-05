@@ -349,6 +349,7 @@ class PreferencesDialog(QDialog):
         self._cursor_style.setCurrentIndex(max(0, self._cursor_style.findData(
             str(_gs.value("cursor_style", "tool", st)).lower())))
         form.addRow(tr("Tool cursor:"), self._cursor_style)
+        self._build_radial_rows(form, st)
 
         self._msaa = QComboBox()
         for n in (0, 2, 4, 8):
@@ -961,6 +962,41 @@ class PreferencesDialog(QDialog):
         self._figure_last = self._figure.currentIndex()
         self._sync_figure_rows()
 
+    def _build_radial_rows(self, form, st) -> None:
+        """The radial menu (#299): off by default, and its eight tools in
+        a compass, each box where its sector shows round the pointer."""
+        from PySide6.QtWidgets import QGridLayout
+        from views import radial_menu as rm
+        self._radial_on = QCheckBox(tr(
+            "Radial menu: hold a key over the 3D view to pick a tool"))
+        self._radial_on.setToolTip(tr(
+            "Hold the key (V, unless you give «Radial Menu (hold)» another "
+            "one in Keyboard shortcuts) with the pointer over the 3D view: "
+            "eight tools show round it, always in the same places. Move "
+            "toward one and let go of the key, or click it. Esc closes it."))
+        self._radial_on.setChecked(rm.is_enabled(st))
+        form.addRow("", self._radial_on)
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        choices = rm.tool_choices(self._window)
+        # N, NE, E, SE, S, SW, W, NW: clockwise from the top, as drawn.
+        cells = ((0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0),
+                 (0, 0))
+        self._radial_tools = []
+        for (row, col), key in zip(cells, rm.saved_tools(st)):
+            combo = QComboBox()
+            combo.addItem(tr("(empty)"), "")
+            for ckey, label, icon in choices:
+                combo.addItem(icon, label, ckey)
+            combo.setCurrentIndex(max(0, combo.findData(key)))
+            grid.addWidget(combo, row, col)
+            self._radial_tools.append(combo)
+        form.addRow(tr("Radial menu tools:"), box)
+        self._radial_box = box
+        self._radial_on.toggled.connect(box.setEnabled)
+        box.setEnabled(self._radial_on.isChecked())
+
     def _figure_is_custom(self) -> bool:
         from core import scale_figure as sf
         return self._figure.currentData() == sf.CUSTOM
@@ -1095,6 +1131,10 @@ class PreferencesDialog(QDialog):
         self._invert_orbit.setChecked(False)
         self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
         pick(self._cursor_style, "tool")
+        from views import radial_menu as rm
+        self._radial_on.setChecked(False)
+        for combo, key in zip(self._radial_tools, rm.DEFAULT_TOOLS):
+            pick(combo, key)
         pick(self._msaa, 4)
         self._soft_shadows.setChecked(False)
         pick(self._soft_level, 2)
@@ -1277,6 +1317,10 @@ class PreferencesDialog(QDialog):
         for v in viewports:
             v._invert_wheel = self._invert.isChecked()
         _gs.set_value("cursor_style", self._cursor_style.currentData(), st)
+        from views import radial_menu as rm
+        rm.save(self._radial_on.isChecked(),
+                [c.currentData() for c in self._radial_tools], st)
+        rm.sync(self._window, st)
         reapply = getattr(self._window.viewport, "_apply_tool_cursor", None)
         if callable(reapply):
             reapply()                  # the active tool's pointer at once

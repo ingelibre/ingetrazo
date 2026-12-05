@@ -4978,5 +4978,12 @@
  "IfcOutlet": "IfcOutlet",
  "IfcLightFixture": "IfcLightFixture",
  "IfcSystemFurnitureElement": "IfcSystemFurnitureElement",
- "IfcElectricAppliance": "IfcElectricAppliance"
+ "IfcElectricAppliance": "IfcElectricAppliance",
+ "Radial Menu (hold)": "Κυκλικό μενού (κράτημα)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Κρατήστε πατημένο αυτό το πλήκτρο με τον δείκτη πάνω από την τρισδιάστατη προβολή για να ανοίξει το κυκλικό μενού εργαλείων.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Κυκλικό μενού: κρατήστε ένα πλήκτρο πάνω από την τρισδιάστατη προβολή για να διαλέξετε εργαλείο",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Κρατήστε πατημένο το πλήκτρο (V, εκτός αν δώσετε άλλο στο «Κυκλικό μενού (κράτημα)» στις Συντομεύσεις πληκτρολογίου) με τον δείκτη πάνω από την τρισδιάστατη προβολή: οκτώ εργαλεία εμφανίζονται γύρω του, πάντα στις ίδιες θέσεις. Κινηθείτε προς ένα και αφήστε το πλήκτρο ή κάντε κλικ σε αυτό. Το Esc το κλείνει.",
+ "Radial menu tools:": "Εργαλεία του κυκλικού μενού:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Η ιδέα του διαγωνισμού διεπαφής και η πιο ψηφισμένη πρότασή του: το κυκλικό μενού.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Επιβεβαίωση πριν από την εγκατάσταση μιας επέκτασης που δεν έχει ελέγξει κανείς, ασφαλέστερα συμπιεσμένα αρχεία από έξω, εξαγωγή COLLADA με ομάδες και ετικέτες, και διορθώσεις για αντίγραφα και αναιρεμένες εισαγωγές. Και ο σχεδιασμός του κυκλικού μενού: σταθεροί τομείς και ένα πλήκτρο που κρατιέται για τα εργαλεία."
 }

@@ -4978,5 +4978,12 @@
  "IfcOutlet": "IfcOutlet",
  "IfcLightFixture": "IfcLightFixture",
  "IfcSystemFurnitureElement": "IfcSystemFurnitureElement",
- "IfcElectricAppliance": "IfcElectricAppliance"
+ "IfcElectricAppliance": "IfcElectricAppliance",
+ "Radial Menu (hold)": "Кружно мени (задржи)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Задржете го ова копче со покажувачот над 3D-приказот за да се отвори кружното мени со алатки.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Кружно мени: задржете копче над 3D-приказот за да изберете алатка",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Задржете го копчето (V, освен ако не му дадете друго на „Кружно мени (задржи)“ во Кратенки на тастатурата) со покажувачот над 3D-приказот: околу него се појавуваат осум алатки, секогаш на исти места. Поместете се кон една и пуштете го копчето, или кликнете на неа. Esc го затвора.",
+ "Radial menu tools:": "Алатки на кружното мени:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Идејата за натпреварот за интерфејс и неговиот предлог со најмногу гласови: кружното мени.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Потврда пред инсталирање проширување што никој не го проверил, побезбедни архиви однадвор, извоз во COLLADA со групи и ознаки, и поправки за копии и поништени увози. И дизајнот на кружното мени: неподвижни сектори и задржано копче за алатките."
 }
