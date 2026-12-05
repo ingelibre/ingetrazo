@@ -380,7 +380,7 @@ def test_the_labels_menu_says_maximize_or_restore(win):
     assert entry().text() == tr("Restore") + keys
     entry().trigger()
     assert _shown(win) == [0, 1, 2, 3]
-    # Maximize, Style, Perspective, the eight views, Lock view and
+    # Maximize, Style, Perspective, the eight views, Lock and
     # Composition Guides, with three separators.
     assert len(header.menu().actions()) == 16, "the views, once"
 
@@ -1223,12 +1223,21 @@ def test_a_scene_shows_in_the_active_view(win):
     assert right.camera.pitch == right_pitch
 
 
-# ---- the view's label: same in every view, readable, Style, Lock view -------
+# ---- the view's label: same in every view, readable, Style, Lock ------------
 def _menu(header):
     """The label's menu as it opens, by text (separators left out)."""
     header.menu().aboutToShow.emit()
     return {a.text(): a for a in header.menu().actions()
             if not a.isSeparator()}
+
+
+def _lock(header):
+    """The label's Lock submenu as it opens, by text (#1772)."""
+    from core.i18n import tr
+    entries = _menu(header)
+    sub = entries[tr("Lock")].menu()
+    sub.aboutToShow.emit()
+    return {a.text(): a for a in sub.actions() if not a.isSeparator()}
 
 
 def _pose(cam):
@@ -1322,13 +1331,13 @@ def test_lock_view_is_in_the_menu_and_marks_the_label(win):
     from core.i18n import tr
     win.set_view_layout("four")
     cell = _grid(win).cells[3]                       # Right
-    lock = _menu(cell.header)[tr("Lock view")]
+    lock = _lock(cell.header)[tr("Whole view")]
     assert lock.isCheckable() and not lock.isChecked()
     lock.trigger()
     assert cell.is_locked()
     assert cell.header.text() == tr("{name} (locked)", name=tr("Right"))
-    assert _menu(cell.header)[tr("Lock view")].isChecked()
-    _menu(cell.header)[tr("Lock view")].trigger()
+    assert _lock(cell.header)[tr("Whole view")].isChecked()
+    _lock(cell.header)[tr("Whole view")].trigger()
     assert not cell.is_locked()
     assert cell.header.text() == tr("Right")
 
@@ -1339,7 +1348,7 @@ def test_the_locked_label_in_spanish():
     es = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
     label = es["{name} (locked)"].format(name=es["Right"])
     assert label == "Derecha (bloqueada)"
-    assert es["Lock view"] == "Bloquear vista"
+    assert es["Whole view"] == "Toda la vista"
 
 
 def test_a_locked_view_keeps_its_camera(win):
@@ -1382,7 +1391,7 @@ def test_a_locked_view_offers_no_other_view_and_keeps_its_name(win):
     entries = _menu(cell.header)
     for _key, label in VIEWS:
         assert not entries[tr(label)].isEnabled()
-    assert entries[tr("Lock view")].isEnabled()
+    assert entries[tr("Lock")].isEnabled()
     win.set_view_layout("three_mirror")              # suggests other views
     win.set_view_layout("four")
     assert cell.view == "front"
@@ -1396,7 +1405,7 @@ def test_the_windows_view_can_be_locked_too(win):
     win.set_view_layout("four")
     cell = _grid(win).cells[1]
     assert cell.viewport is win.viewport
-    _menu(cell.header)[tr("Lock view")].trigger()
+    _lock(cell.header)[tr("Whole view")].trigger()
     before = _pose(win.viewport.camera)
     win.viewport.camera.fit_box(V(100, 100, 0), V(110, 110, 5))
     assert _pose(win.viewport.camera) == before
@@ -1452,7 +1461,7 @@ def test_style_and_perspective_come_right_under_maximize(win):
     assert acts[3].isSeparator()
     assert [a.text() for a in acts[4:12]] == [tr(l) for _k, l in VIEWS]
     assert acts[12].isSeparator()
-    assert acts[13].text() == tr("Lock view")
+    assert acts[13].text() == tr("Lock") and acts[13].menu() is not None
 
 
 def test_the_perspective_menu_offers_the_projections(win):

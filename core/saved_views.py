@@ -170,6 +170,10 @@ class SavedView:
         """Only the camera, its lens included (a scene transition glides it
         there first)."""
         from PySide6.QtGui import QVector3D
+        if getattr(camera, "lock_parts", None):
+            # Part of the view locked (#1772): a scene would move it by
+            # halves (zoomed, but not turned); it stays where it is.
+            return
         camera.target = QVector3D(*self.target)
         camera.distance = self.distance
         camera.yaw = self.yaw
