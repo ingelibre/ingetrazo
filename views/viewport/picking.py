@@ -2305,12 +2305,11 @@ class PickingMixin:
         for dim in reversed(dims):          # the one drawn last is on top
             if not self.scene.entity_selectable(dim):   # hidden / locked
                 continue
-            mid_world = dim.midpoint()
+            mid_world = dim.label_point()
             mid = self._world_to_pixel(mid_world)
             if mid is None or (occluded is not None and occluded(mid_world)):
                 continue
-            text = dim.display_text(
-                self._format_dim_value(dim.value(), style))
+            text = dim.display_text(dim.formatted_value(style))
             # The ink at (+4, -5) and its white halo at (+5, -4), 3 px slack.
             x0, base = mid[0] + 4, mid[1] - 5
             if (x0 - 3 <= screen_x <= x0 + fm.horizontalAdvance(text) + 4
@@ -2335,8 +2334,7 @@ class PickingMixin:
         for dim in dims:
             if not self.scene.entity_selectable(dim):   # hidden / locked
                 continue
-            ap, bp = dim.line_points()
-            for s, e in ((dim.a, ap), (dim.b, bp), (ap, bp)):
+            for s, e in dim.segments():
                 ps = self._world_to_pixel(s)
                 pe = self._world_to_pixel(e)
                 if ps is None or pe is None:

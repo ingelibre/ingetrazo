@@ -78,7 +78,7 @@ from core.version import __version__
 
 from PySide6.QtGui import QVector3D
 
-from core.dimension import Dimension
+from core.dimension import AngleDimension, Dimension
 from core.group import Group
 from core.mesh import Mesh
 from georef.datum import SceneDatum
@@ -1104,6 +1104,20 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if sheet_folders:
         payload["sheet_folders"] = [f.to_dict() for f in sheet_folders]
     dims = getattr(scene, "dimensions", None)
+    # Angular dimensions go under a key of their own: a reader from before
+    # them skips it, where the linear list would have turned each one into
+    # a wrong linear dimension.
+    angles = [d for d in dims or () if isinstance(d, AngleDimension)]
+    dims = [d for d in dims or () if not isinstance(d, AngleDimension)]
+    if angles:
+        payload["angle_dimensions"] = [
+            {**{k: [p.x(), p.y(), p.z()]
+                for k, p in (("a", d.a), ("b", d.b), ("c", d.c), ("d", d.d),
+                             ("offset", d.offset))},
+             **({"layer": d.layer} if getattr(d, "layer", None) else {}),
+             **({"text": d.text} if getattr(d, "text", None) else {})}
+            for d in angles
+        ]
     if dims:
         payload["dimensions"] = [
             {"a": [d.a.x(), d.a.y(), d.a.z()],
@@ -2265,6 +2279,19 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             QVector3D(*raw["offset"]), layer=raw.get("layer") or None,
             text=raw.get("text") or None, axis=raw.get("axis") or None)
         dim.bind(scene)         # the vertex at that spot is the one snapped to
+        scene.dimensions.append(dim)
+    for raw in payload.get("angle_dimensions", []):
+        key = json.dumps(raw, sort_keys=True, default=str)
+        if key in seen_dims:
+            continue
+        seen_dims.add(key)
+        try:
+            dim = AngleDimension(
+                *(QVector3D(*raw[k]) for k in ("a", "b", "c", "d", "offset")),
+                layer=raw.get("layer") or None, text=raw.get("text") or None)
+        except (KeyError, TypeError, ValueError):
+            continue                      # a damaged entry: leave it out
+        dim.bind(scene)
         scene.dimensions.append(dim)
 
     # A document from before the ends could be chosen drew oblique ticks:

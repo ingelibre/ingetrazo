@@ -1054,7 +1054,8 @@ class SnappingMixin:
         for dim in getattr(self.scene, "dimensions", None) or []:
             if not self.scene.entity_selectable(dim):
                 continue
-            near.append(_SnapEdge(*dim.line_points()))
+            for p, q in dim.box_segments():
+                near.append(_SnapEdge(p, q))
         # A guide circle's centre is a permanent snap target, like the centre
         # of a visited mesh circle (the rim is resolved in compute_snap).
         for c in circles:

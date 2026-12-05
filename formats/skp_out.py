@@ -1513,6 +1513,8 @@ def _emit_annotations(scene, builder) -> None:
     add_text = getattr(builder, "add_text", None)
     if add_dim is not None:
         for dim in getattr(scene, "dimensions", []) or []:
+            if getattr(dim, "arc_points", None) is not None:
+                continue                # the writer has linear ones only
             seg = dim.b - dim.a
             if seg.length() < 1e-9:
                 continue

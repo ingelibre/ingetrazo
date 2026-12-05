@@ -985,10 +985,8 @@ class SelectTool(Tool):
             from PySide6.QtWidgets import QInputDialog
             from core.i18n import tr
             from core.history import EditDimensionTextCommand
-            fmt = getattr(viewport, "_format_dim_value", None)
             style = getattr(viewport.scene, "dimension_style", {}) or {}
-            measured = (fmt(entity.value(), style) if fmt is not None
-                        else entity.label())
+            measured = entity.formatted_value(style)
             current = entity.text if entity.text else measured
             text, ok = _prompts.get_text(
                 viewport.window(), tr("Dimension"),
@@ -1199,14 +1197,13 @@ class SelectTool(Tool):
         for dim in getattr(viewport.scene, "dimensions", []):
             if not selectable(dim):
                 continue
-            ap, bp = dim.line_points()
-            pa, pb = w2p(ap), w2p(bp)
-            if pa is None or pb is None:
+            segs = [(w2p(p), w2p(q)) for p, q in dim.box_segments()]
+            if not segs or any(pa is None or pb is None for pa, pb in segs):
                 continue
             if crossing:
-                if region.touches(pa, pb):
+                if any(region.touches(pa, pb) for pa, pb in segs):
                     picked.append(dim)
-            elif region.encloses(pa, pb):
+            elif all(region.encloses(pa, pb) for pa, pb in segs):
                 picked.append(dim)
         for lab in getattr(viewport.scene, "text_labels", []):
             if not selectable(lab):

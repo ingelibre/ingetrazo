@@ -12074,6 +12074,10 @@ class ComposerWindow(QMainWindow):
             for dim in getattr(scene, "dimensions", []) or []:
                 if not scene.entity_visible(dim):
                     continue
+                if getattr(dim, "arc_points", None) is not None:
+                    out.extend(self._angle_dimension_marks(
+                        dim, pt, style, size))
+                    continue
                 ap, bp = dim.line_points()
                 a, b = pt(dim.a), pt(dim.b)
                 a2, b2 = pt(ap), pt(bp)
@@ -12113,6 +12117,39 @@ class ComposerWindow(QMainWindow):
                                 line, size))
             return out
         return self._with_frame_camera(frame, run)
+
+    @staticmethod
+    def _angle_dimension_marks(dim, pt, style: dict, size: float) -> list:
+        """A model angular dimension, projected onto the frame: extension
+        lines, the arc as short lines, its ends and the value at its
+        middle (sheet millimetres, the frame's own ``pt``)."""
+        import math
+        pts = [pt(p) for p in dim.arc_points()]
+        if len(pts) < 2:
+            return []
+        out = []
+        for p, q in dim.extension_lines():
+            (x0, y0), (x1, y1) = pt(p), pt(q)
+            out.append(("line", x0, y0, x1, y1))
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            out.append(("line", x0, y0, x1, y1))
+        ends = style.get("ends", "arrow") or "arrow"
+        for (x, y), (ix, iy) in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+            dx, dy = ix - x, iy - y
+            ln = math.hypot(dx, dy)
+            if ln < 1e-9:
+                continue
+            if ends == "tick":
+                ang = math.atan2(dy, dx)
+                t, k = 1.6, oblique_tick_angle(ang)
+                out.append(("line", x - t * math.cos(k), y - t * math.sin(k),
+                            x + t * math.cos(k), y + t * math.sin(k)))
+            elif ends != "none":
+                out.append(("arrow", x, y, dx / ln, dy / ln))
+        mx, my = pt(dim.label_point())
+        out.append(("text", mx, my, 0.0,
+                    dim.display_text(dim.formatted_value(style)), size))
+        return out
 
     def _extension_marks(self, frame: MarcoVista, scene, pt) -> list:
         """The extensions' own sheet items (``add_sheet_annotations``),

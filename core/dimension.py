@@ -32,6 +32,8 @@ tool should be able to measure aligned (as it does now), but also linear»).
 """
 from __future__ import annotations
 
+import math
+
 from PySide6.QtGui import QMatrix4x4, QVector3D
 
 
@@ -272,6 +274,10 @@ class Dimension:
     anchors; assigning them sets the frozen position (what a rigid
     transform of the whole model does) and keeps the anchor."""
 
+    #: The endpoints that read live through vertex anchors. The angular
+    #: dimension adds the second edge's two (``c``, ``d``).
+    _ENDS: tuple = ("a", "b")
+
     def __init__(self, a: QVector3D, b: QVector3D, offset: QVector3D,
                  layer: str | None = None, text: str | None = None,
                  axis: str | None = None) -> None:
@@ -293,7 +299,7 @@ class Dimension:
         self.anchor_a: VertexAnchor | None = None
         self.anchor_b: VertexAnchor | None = None
         #: Every hold each endpoint has had, oldest first (see _live).
-        self._holds: dict = {"a": [], "b": []}
+        self._holds: dict = {k: [] for k in self._ENDS}
         self._scene = None                   # set by bind(); re-binding
 
     # ---- endpoints ----------------------------------------------------------
@@ -311,8 +317,8 @@ class Dimension:
     def _holds_of(self, which: str) -> list:
         holds = getattr(self, "_holds", None)
         if holds is None:
-            holds = self._holds = {"a": [], "b": []}
-        return holds[which]
+            holds = self._holds = {k: [] for k in self._ENDS}
+        return holds.setdefault(which, [])
 
     def _live(self, which: str) -> QVector3D:
         holds = self._holds_of(which)
@@ -395,9 +401,10 @@ class Dimension:
         positions, and the vertex at that very position is the one the
         drafter snapped to)."""
         self._scene = scene
-        self._holds = {"a": [], "b": []}
-        self._hold("a", resolve_vertex_anchor(scene, self._a))
-        self._hold("b", resolve_vertex_anchor(scene, self._b))
+        self._holds = {k: [] for k in self._ENDS}
+        for which in self._ENDS:
+            self._hold(which, resolve_vertex_anchor(
+                scene, getattr(self, "_" + which)))
 
     def refresh_anchors(self, scene) -> None:
         """Re-take a hold that died — the vertex changed meshes — from the
@@ -405,7 +412,7 @@ class Dimension:
         every command, so a group made and scaled in one breath still
         carries its dimension. An endpoint never anchored stays static."""
         self._scene = scene
-        for which in ("a", "b"):
+        for which in self._ENDS:
             anchor = getattr(self, "anchor_" + which)
             if anchor is None and not self._holds_of(which):
                 continue
@@ -417,13 +424,15 @@ class Dimension:
 
     @property
     def anchored(self) -> bool:
-        """Both endpoints held by vertices."""
-        return self.anchor_a is not None and self.anchor_b is not None
+        """Every endpoint held by a vertex."""
+        return all(getattr(self, "anchor_" + w) is not None
+                   for w in self._ENDS)
 
     def anchor_points(self) -> list:
-        """The world positions of the anchored endpoints (0, 1 or 2)."""
-        return [p for p, an in ((self.a, self.anchor_a), (self.b, self.anchor_b))
-                if an is not None]
+        """The world positions of the anchored endpoints (0, 1 or 2; up
+        to 4 on an angular dimension)."""
+        return [getattr(self, w) for w in self._ENDS
+                if getattr(self, "anchor_" + w) is not None]
 
     # ---- geometry -----------------------------------------------------------
     def display_text(self, measured: str) -> str:
@@ -492,11 +501,11 @@ class Dimension:
         return (ap + bp) * 0.5
 
     def ends_riding(self, group_ids) -> tuple:
-        """Which endpoints (``"a"``, ``"b"``) hold a vertex placed by one of
-        the groups whose ``id`` is in *group_ids* — the ones a transform of
-        those groups carries along."""
+        """Which endpoints (``"a"``, ``"b"``…) hold a vertex placed by one
+        of the groups whose ``id`` is in *group_ids* — the ones a transform
+        of those groups carries along."""
         return tuple(
-            which for which in ("a", "b")
+            which for which in self._ENDS
             if (an := getattr(self, "anchor_" + which)) is not None
             and any(id(g) in group_ids for g in an.chain))
 
@@ -507,14 +516,65 @@ class Dimension:
         leaves it; :meth:`line_points` squares it to the new segment."""
         import copy
         c = copy.copy(self)
-        a, b = self.a, self.b
-        c._a = m.map(a) if "a" in ends else QVector3D(a)
-        c._b = m.map(b) if "b" in ends else QVector3D(b)
+        for w in self._ENDS:
+            p = getattr(self, w)
+            setattr(c, "_" + w, m.map(p) if w in ends else QVector3D(p))
+            setattr(c, "anchor_" + w, None)
         c.offset = QVector3D(self.offset)
-        c.anchor_a = c.anchor_b = None
-        c._holds = {"a": [], "b": []}
+        c._holds = {k: [] for k in self._ENDS}
         c._scene = None
         return c
+
+    def segments(self) -> list:
+        """The drawn lines, world ``[(p, q), …]``: what a click picks and
+        what the snap engine offers — the two extension lines and the
+        dimension line."""
+        ap, bp = self.line_points()
+        return [(self.a, ap), (self.b, bp), (ap, bp)]
+
+    def formatted_value(self, style: dict) -> str:
+        """The measurement as the dimension style writes it (no custom
+        text): a length, in the style's unit and precision (#374)."""
+        from core.units import format_length
+        return format_length(self.value(), style.get("units", "m"),
+                             int(style.get("decimals", 2)),
+                             bool(style.get("show_unit", True)))
+
+    def label_point(self) -> QVector3D:
+        """Where the value text sits: the dimension line's midpoint."""
+        return self.midpoint()
+
+    def box_segments(self) -> list:
+        """What a selection box must take in (or cross) to pick the
+        dimension, and what the snap engine offers on it: the dimension
+        line."""
+        return [self.line_points()]
+
+    def end_points(self) -> list:
+        """Every endpoint's position now, in ``_ENDS`` order."""
+        return [QVector3D(getattr(self, w)) for w in self._ENDS]
+
+    def set_ends(self, points) -> None:
+        """Set the frozen positions, in ``_ENDS`` order (anchors kept)."""
+        for w, p in zip(self._ENDS, points):
+            setattr(self, w, QVector3D(p))
+
+    def move_free_ends(self, fn) -> None:
+        """Send each endpoint NOT held by a vertex through ``fn``: a held
+        one follows its vertex by itself."""
+        for w in self._ENDS:
+            if getattr(self, "anchor_" + w) is None:
+                setattr(self, w, fn(getattr(self, w)))
+
+    def slide_line(self, step: QVector3D) -> None:
+        """Move the dimension line by ``step``, minus any component along
+        the measured segment — the line stays parallel to it."""
+        ab = self.b - self.a
+        length = ab.length()
+        if length > 1e-9:
+            d = ab / length
+            step = step - d * QVector3D.dotProduct(step, d)
+        self.offset = self.offset + step
 
     @staticmethod
     def offset_for_cursor(a: QVector3D, b: QVector3D,
@@ -581,3 +641,206 @@ class Dimension:
         if best is None or beyond > 1:
             return aligned, None
         return best[2], best[1]
+
+
+# ---- Angular dimension -------------------------------------------------------
+
+#: Two edges closer to parallel than this (degrees) make no angle to
+#: dimension: their meeting point runs off to infinity.
+ANGLE_MIN_DEG = 0.5
+
+#: Segments of the drawn arc per 90°.
+_ARC_STEPS_PER_QUARTER = 12
+
+
+def _closest_between_lines(p1: QVector3D, d1: QVector3D,
+                           p2: QVector3D, d2: QVector3D):
+    """The point where the lines ``p1 + s·d1`` and ``p2 + t·d2`` meet —
+    the midpoint of their closest approach when they are skew — or
+    ``None`` when they are parallel. ``d1``/``d2`` are unit vectors."""
+    k = QVector3D.dotProduct(d1, d2)
+    den = 1.0 - k * k
+    if den < 1e-12:
+        return None
+    w = p1 - p2
+    e1 = QVector3D.dotProduct(d1, w)
+    e2 = QVector3D.dotProduct(d2, w)
+    s = (k * e2 - e1) / den
+    t = (e2 - k * e1) / den
+    return (p1 + d1 * s + p2 + d2 * t) * 0.5
+
+
+class AngleDimension(Dimension):
+    """The angle between two edges (or two arms from one vertex), drawn as
+    an arc between them with the value on it.
+
+    The first edge runs ``a``→``b``, the second ``c``→``d``; all four read
+    live through vertex anchors like a linear dimension's ends, so the
+    angle follows the model when it is stretched, turned or scaled. The
+    vertex is where the two lines meet — extended past the edges when
+    they do not touch. ``offset`` is the vector from that vertex to the
+    point the arc passes through: its length is the arc's radius, and the
+    sector it falls in picks which of the four angles the two lines make
+    is dimensioned (the cursor at placement). A rigid transform carries
+    it like a linear dimension's offset.
+    """
+
+    _ENDS = ("a", "b", "c", "d")
+
+    def __init__(self, a: QVector3D, b: QVector3D, c: QVector3D,
+                 d: QVector3D, offset: QVector3D, layer: str | None = None,
+                 text: str | None = None) -> None:
+        self._c = QVector3D(c)
+        self._d = QVector3D(d)
+        self.anchor_c: VertexAnchor | None = None
+        self.anchor_d: VertexAnchor | None = None
+        super().__init__(a, b, offset, layer=layer, text=text)
+
+    @property
+    def c(self) -> QVector3D:
+        return self._live("c")
+
+    @c.setter
+    def c(self, value: QVector3D) -> None:
+        self._c = QVector3D(value)
+
+    @property
+    def d(self) -> QVector3D:
+        return self._live("d")
+
+    @d.setter
+    def d(self, value: QVector3D) -> None:
+        self._d = QVector3D(value)
+
+    # ---- geometry -----------------------------------------------------------
+    @staticmethod
+    def lines_angle_ok(a, b, c, d) -> bool:
+        """Whether the edges ``a–b`` and ``c–d`` make an angle to
+        dimension: both have a length and they are not parallel."""
+        u, v = b - a, d - c
+        if u.length() < 1e-9 or v.length() < 1e-9:
+            return False
+        k = abs(QVector3D.dotProduct(u.normalized(), v.normalized()))
+        return k < math.cos(math.radians(ANGLE_MIN_DEG))
+
+    def frame(self, offset: QVector3D | None = None):
+        """``(vertex, r1, r2, radius)``: the vertex, the unit directions of
+        the two arms the arc runs between, and the arc's radius — or
+        ``None`` when the edges have gone parallel or degenerate."""
+        a, b, c, d = self.a, self.b, self.c, self.d
+        if not self.lines_angle_ok(a, b, c, d):
+            return None
+        d1 = (b - a).normalized()
+        d2 = (d - c).normalized()
+        v = _closest_between_lines(a, d1, c, d2)
+        if v is None:
+            return None
+        w = QVector3D(self.offset if offset is None else offset)
+        n = QVector3D.crossProduct(d1, d2).normalized()
+        w = w - n * QVector3D.dotProduct(w, n)        # into the arms' plane
+        # w = x·d1 + y·d2: the signs say which sector the point is in.
+        k = QVector3D.dotProduct(d1, d2)
+        w1 = QVector3D.dotProduct(w, d1)
+        w2 = QVector3D.dotProduct(w, d2)
+        den = 1.0 - k * k
+        x = (w1 - k * w2) / den
+        y = (w2 - k * w1) / den
+        r1 = d1 if x >= 0.0 else -d1
+        r2 = d2 if y >= 0.0 else -d2
+        return v, r1, r2, w.length()
+
+    def vertex(self) -> QVector3D | None:
+        f = self.frame()
+        return None if f is None else f[0]
+
+    def value(self) -> float:
+        """The angle, in degrees (0–180)."""
+        f = self.frame()
+        if f is None:
+            return 0.0
+        k = max(-1.0, min(1.0, QVector3D.dotProduct(f[1], f[2])))
+        return math.degrees(math.acos(k))
+
+    def label(self) -> str:
+        from core.units import fmt_angle_deg
+        return fmt_angle_deg(self.value())
+
+    def formatted_value(self, style: dict) -> str:
+        """The angle in the document's angle unit and precision — what the
+        Protractor shows."""
+        return self.label()
+
+    @staticmethod
+    def _arc_at(t: float, f) -> QVector3D:
+        v, r1, r2, radius = f
+        perp = (r2 - r1 * QVector3D.dotProduct(r2, r1)).normalized()
+        return v + (r1 * math.cos(t) + perp * math.sin(t)) * radius
+
+    def arc_points(self) -> list:
+        """The arc, world points from the first arm to the second."""
+        f = self.frame()
+        if f is None or f[3] < 1e-9:
+            return []
+        theta = math.radians(self.value())
+        n = max(2, int(math.ceil(
+            theta / (math.pi / 2) * _ARC_STEPS_PER_QUARTER)))
+        return [self._arc_at(theta * i / n, f) for i in range(n + 1)]
+
+    @staticmethod
+    def _extension(p: QVector3D, q: QVector3D, v: QVector3D,
+                   ray: QVector3D, radius: float):
+        """The extension line along ``ray`` from the edge ``p–q`` out to
+        the arc (or from the arc in to the edge), or ``None`` when the arc
+        already crosses the edge."""
+        tp = QVector3D.dotProduct(p - v, ray)
+        tq = QVector3D.dotProduct(q - v, ray)
+        lo, hi = max(0.0, min(tp, tq)), max(0.0, tp, tq)
+        if radius > hi + 1e-9:
+            return v + ray * hi, v + ray * radius
+        if radius < lo - 1e-9:
+            return v + ray * radius, v + ray * lo
+        return None
+
+    def extension_lines(self) -> list:
+        """The lines that carry each edge out (or in) to the arc."""
+        f = self.frame()
+        if f is None:
+            return []
+        v, r1, r2, radius = f
+        out = []
+        for (p, q), ray in (((self.a, self.b), r1), ((self.c, self.d), r2)):
+            seg = self._extension(p, q, v, ray, radius)
+            if seg is not None:
+                out.append(seg)
+        return out
+
+    def segments(self) -> list:
+        pts = self.arc_points()
+        return self.extension_lines() + list(zip(pts, pts[1:]))
+
+    def line_points(self) -> tuple[QVector3D, QVector3D]:
+        """The arc's two ends (what a caller that only knows linear
+        dimensions reads as «the dimension line»)."""
+        pts = self.arc_points()
+        if not pts:
+            return QVector3D(self.a), QVector3D(self.c)
+        return pts[0], pts[-1]
+
+    def midpoint(self) -> QVector3D:
+        """The middle of the arc — where the value sits."""
+        f = self.frame()
+        if f is None:
+            return (self.a + self.c) * 0.5
+        return self._arc_at(math.radians(self.value()) * 0.5, f)
+
+    def perpendicular_offset(self) -> QVector3D:
+        return QVector3D(self.offset)
+
+    def box_segments(self) -> list:
+        pts = self.arc_points()
+        return list(zip(pts, pts[1:]))
+
+    def slide_line(self, step: QVector3D) -> None:
+        """Move the arc with the hand: the point it passes through goes
+        along by ``step`` (a larger or smaller radius, another sector)."""
+        self.offset = self.offset + step
