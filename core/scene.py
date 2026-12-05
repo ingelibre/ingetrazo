@@ -635,6 +635,8 @@ class Scene:
                         and group in (getattr(self.edit_group, "children", None)
                                       or ()))
         self._refresh_dimension_holds()
+        from core.live_cut import open_base
+        open_base(group)
         anterior = self.mesh
         self._edit_share = None
         # The context's own axes (issue #44), read BEFORE anything below
@@ -796,6 +798,13 @@ class Scene:
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+        from core import live_cut
+        live_cut.close_edit(nivel["group"])
+        if share is not None:
+            # Shared back above, so the group is whole again and its cut can
+            # be worked out. The viewport takes the share first and comes
+            # here with none: it syncs once it has shared back itself.
+            live_cut.sync(self)
 
     def take_edit_share(self):
         """The pending instance share-back ``(group, proto, xform, state0)``

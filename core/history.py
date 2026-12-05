@@ -353,6 +353,7 @@ class History:
         if cap > 0 and len(self.undo_stack) > cap:
             del self.undo_stack[:len(self.undo_stack) - cap]
         self.redo_stack.clear()
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 
@@ -397,6 +398,16 @@ class History:
             self.on_notice(tr(
                 "{name} is a component with other copies: Make Unique to "
                 "cut an opening in it", name=follow.refused[0]))
+
+    def _sync_live_cuts(self) -> None:
+        """After every command, undo and redo: the holes of live cuts
+        (core/live_cut.py) follow whatever just changed. Never the reason a
+        command fails: at worst a hole is out of date."""
+        from core import live_cut
+        try:
+            live_cut.sync(self.scene)
+        except Exception as exc:  # noqa: BLE001
+            self._log_failure(self, exc)
 
     def _rebind_dimensions(self) -> None:
         """After every command, undo and redo: a dimension whose vertex
@@ -445,6 +456,7 @@ class History:
         self._in_command_mesh(cmd, back)
         self._keep_paint_cv(cmd, before)
         self.redo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 
@@ -463,6 +475,7 @@ class History:
         self._keep_paint_cv(cmd, before)
         self._tag_new_objects(objs_before)
         self.undo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 

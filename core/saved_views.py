@@ -126,8 +126,7 @@ class SavedView:
                    hidden_objects=[uid for uid, g in
                                    scene.groups_by_uid().items() if g.hidden],
                    hidden_shown={
-                       "objects": bool(getattr(scene, "show_hidden_objects",
-                                               False)),
+                       "objects": _ghosts_shown(scene),
                        "geometry": bool(getattr(scene, "show_hidden_geometry",
                                                 False))})
 
@@ -561,3 +560,10 @@ class MoveSceneCommand(Command):
         scene.saved_views.remove(self.view)
         scene.saved_views.insert(self._from, self.view)
         scene.version += 1
+
+
+def _ghosts_shown(scene) -> bool:
+    """Hidden Objects as the user set it, not the live-cut tools' passing
+    ghosts (core/live_cut.py)."""
+    from core.live_cut import ghosts_shown
+    return ghosts_shown(scene)

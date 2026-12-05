@@ -1042,6 +1042,15 @@ class SelectTool(Tool):
         viewport = ctx.viewport
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         if isinstance(entity, Group):
+            # A live boolean's result: a double click on what one of its
+            # pieces made (a hole's side, what a union added) opens THAT
+            # piece, a box or a cylinder alike, and the result follows each
+            # change (core/live_cut.py). Its own surface opens it as before.
+            from core.live_cut import piece_at
+            piece = piece_at(viewport.scene, entity,
+                             getattr(ctx, "world", None))
+            if piece is not None:
+                entity = piece
             # A 3D text too: double-click ENTERS it, as users expect (its
             # letters are groups); re-editing the text is the right-click's
             # «Edit 3D Text…» (Marco, 2026-09-18).

@@ -1210,7 +1210,8 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         if vis:
             payload["section_view"] = vis
     shown = {}
-    if getattr(scene, "show_hidden_objects", False):
+    from core.live_cut import ghosts_shown
+    if ghosts_shown(scene):          # not the live-cut tools' passing ghosts
         shown["objects"] = True
     if getattr(scene, "show_hidden_geometry", False):
         shown["geometry"] = True
@@ -2071,6 +2072,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.show_section_planes = True
     scene.show_section_cuts = True
     scene.show_hidden_objects = False
+    scene._live_cut_ghosts = False
     scene.show_hidden_geometry = False
     scene.show_axes = True
     scene.grid = None
