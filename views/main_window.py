@@ -6039,6 +6039,16 @@ class MainWindow(QMainWindow):
                 "the wall's face"), 6000)
         self.viewport.update()
 
+    def set_terrain_grid(self, groups, on: bool) -> None:
+        """Show (or hide) the grid of the terrains ``groups``, one undo
+        step (right-click ▸ Show Grid)."""
+        from core.terrain_mesh import SetTerrainGridCommand
+        groups = list(groups)
+        if not groups:
+            return
+        self.viewport.history.execute(SetTerrainGridCommand(groups, on))
+        self.viewport.update()
+
     def _on_scale_dialog(self, group) -> None:
         tool = self._tools["scale_manager"]
         tool.target = group
@@ -7722,6 +7732,19 @@ class MainWindow(QMainWindow):
             # selected groups in one undoable step.
             menu.addAction(tr("Lock"),
                            lambda gs=groups: self._lock_groups(gs))
+            # A terrain's soft inner edges drawn as a grid (the Terrain
+            # tools turn it on), on the selected terrains in one step.
+            from core.terrain_mesh import grid_applies, grid_shown
+            grids = [g for g in groups if grid_applies(g)]
+            if grids:
+                act = menu.addAction(tr("Show Grid"))
+                act.setCheckable(True)
+                act.setChecked(all(grid_shown(g) for g in grids))
+                act.setToolTip(tr(
+                    "Draws the terrain's cells as fine lines while you edit "
+                    "it; the ground stays smooth"))
+                act.triggered.connect(
+                    lambda on, gs=grids: self.set_terrain_grid(gs, bool(on)))
             # The Solid Tools are offered on a selection of solids.
             from core.solids import is_solid
             solid = ([g for g in groups if is_solid(g)]

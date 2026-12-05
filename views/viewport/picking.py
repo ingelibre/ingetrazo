@@ -32,6 +32,18 @@ from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
 Viewport = None
 
 
+def _open_grid_shown(scene) -> bool:
+    """Whether the group open for editing draws its grid (a terrain,
+    :func:`core.terrain_mesh.grid_shown`): then its soft edges are on
+    screen, and a click takes them — a row of them is what Deform Terrain
+    raises."""
+    group = getattr(scene, "edit_group", None)
+    if group is None:
+        return False
+    from core.terrain_mesh import grid_shown
+    return grid_shown(group)
+
+
 class PickingMixin:
     """Picking: the pick index, ray hits and the pick_* queries."""
 
@@ -2287,7 +2299,8 @@ class PickingMixin:
         ok = ok & allowed
         soft = getattr(idx, "edge_soft", None)
         if (visible_only and not with_soft and soft is not None
-                and not getattr(self.scene, "show_hidden_geometry", False)):
+                and not getattr(self.scene, "show_hidden_geometry", False)
+                and not _open_grid_shown(self.scene)):
             ok &= ~soft
         sp = _active_cut(self.scene)
         if sp is not None:

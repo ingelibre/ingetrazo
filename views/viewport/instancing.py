@@ -610,6 +610,9 @@ class InstancingMixin:
                 proxy.layer = forced or child.layer or inherited or node.layer
                 proxy.billboard = child.billboard
                 proxy.images = child.images
+                # Switches kept in ``ext`` that drawing reads (a terrain's
+                # grid, core.terrain_mesh.grid_shown) go with the proxy.
+                proxy.ext = getattr(child, "ext", None)
                 # Hide on an object takes its whole subtree along, and a
                 # hidden child stays hidden inside a visible parent.
                 proxy.hidden = hidden or bool(child.hidden)
