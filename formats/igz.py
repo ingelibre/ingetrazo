@@ -247,6 +247,20 @@ def _pack_textures(payload, *, blobs=None, resolved=None,
             blobs[member] = data
         return member
 
+    # A material's maps hang one level below it ({"normal": {"texture": …,
+    # "flip": …}}), so the slot's parent has no "name": remember which
+    # material each map belongs to, or the warning would list its picture
+    # without saying whose it is (#1742).
+    map_owner = {}
+    mats = payload.get("materials") if isinstance(payload, dict) else None
+    for mat in mats if isinstance(mats, list) else ():
+        name = mat.get("name") if isinstance(mat, dict) else None
+        maps = mat.get("maps") if isinstance(mat, dict) else None
+        if isinstance(name, str) and isinstance(maps, dict):
+            for entry in maps.values():
+                if isinstance(entry, dict):
+                    map_owner[id(entry)] = name
+
     for parent, key in _texture_slots(payload):
         # Rewrite a copy, never the dict itself: the payload may still share
         # it with the live scene (a group's paint went in through a shallow
@@ -258,6 +272,7 @@ def _pack_textures(payload, *, blobs=None, resolved=None,
         # name of the material it wears in "mat".
         owner = parent.get("name") or parent.get("mat")
         owner = owner if isinstance(owner, str) else ""
+        owner = owner or map_owner.get(id(parent), "")
         src = tex.get("path")
         if src:
             member = _member_for(src, owner)

@@ -142,3 +142,31 @@ def test_saving_shows_the_list_in_the_warning(tmp_path, monkeypatch):
         win._saved_version = win.viewport.scene.version
         win._confirm_discard = lambda *a, **k: True
         win.close()
+
+
+def test_a_material_map_names_its_material(tmp_path):
+    # A map's picture hangs from {"normal": {"texture": …, "flip": …}}:
+    # its parent has no "name", and the warning listed it with no material.
+    from core.materials import Material
+    from formats import igz
+    scene = _square_scene()
+    gone = str(tmp_path / "gone" / "brick_normal.png")
+    scene.materials["Brick wall"] = Material(
+        name="Brick wall", color=(0.6, 0.3, 0.2),
+        maps={"normal": {"texture": {"path": gone}, "flip": True}})
+    stats = igz.save_scene(scene, tmp_path / "doc.igz")
+    assert stats["missing"] == 1
+    assert stats["missing_files"] == [
+        {"path": gone, "reason": "not_found", "material": "Brick wall"}]
+
+
+def test_a_material_library_names_the_map_too(tmp_path):
+    from core.materials import Material
+    from formats import igz, igmat
+    gone = str(tmp_path / "gone" / "leaf_opacity.png")
+    failed = {}
+    payload = {"materials": [Material(
+        name="Hoja", color=(0.2, 0.5, 0.1),
+        maps={"opacity": {"texture": {"path": gone}}}).to_dict()]}
+    _, missing = igz._pack_textures(payload, failed=failed)
+    assert missing == 1 and failed == {gone: "Hoja"}
