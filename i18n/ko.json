@@ -5145,5 +5145,8 @@
  "Choose the folder for the images first.": "먼저 이미지를 저장할 폴더를 고르세요.",
  "Cancelled.": "취소했습니다.",
  "Without an image: {names}.": "이미지 없음: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "이 Blender에는 화이트 밸런스가 없습니다(4.3 이상 필요): 이미지에 적용되지 않습니다."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "이 Blender에는 화이트 밸런스가 없습니다(4.3 이상 필요): 이미지에 적용되지 않습니다.",
+ "Open in a separate window": "별도 창에서 열기",
+ "Return to the main window": "주 창으로 돌아가기",
+ "Full Screen": "전체 화면"
 }

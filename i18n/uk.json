@@ -5153,5 +5153,8 @@
  "Choose the folder for the images first.": "Спершу виберіть теку для зображень.",
  "Cancelled.": "Скасовано.",
  "Without an image: {names}.": "Без зображення: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Цей Blender не має балансу білого (потрібна версія 4.3 або новіша): зображення без нього."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Цей Blender не має балансу білого (потрібна версія 4.3 або новіша): зображення без нього.",
+ "Open in a separate window": "Відкрити в окремому вікні",
+ "Return to the main window": "Повернути в головне вікно",
+ "Full Screen": "На весь екран"
 }

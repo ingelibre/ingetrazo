@@ -380,9 +380,9 @@ def test_the_labels_menu_says_maximize_or_restore(win):
     assert entry().text() == tr("Restore") + keys
     entry().trigger()
     assert _shown(win) == [0, 1, 2, 3]
-    # Maximize, Style, Perspective, the eight views, Lock and
-    # Composition Guides, with three separators.
-    assert len(header.menu().actions()) == 16, "the views, once"
+    # Maximize, Open in a separate window, Style, Perspective, the eight
+    # views, Lock and Composition Guides, with three separators.
+    assert len(header.menu().actions()) == 17, "the views, once"
 
 
 def test_a_double_click_on_the_label_maximizes_nothing(win):
@@ -1456,12 +1456,14 @@ def test_style_and_perspective_come_right_under_maximize(win):
     header = _grid(win).cells[0].header
     header.menu().aboutToShow.emit()
     acts = header.menu().actions()
-    assert acts[1].menu() is not None and acts[1].text() == tr("Style")
-    assert acts[2].menu() is not None and acts[2].text() == tr("Perspective")
-    assert acts[3].isSeparator()
-    assert [a.text() for a in acts[4:12]] == [tr(l) for _k, l in VIEWS]
-    assert acts[12].isSeparator()
-    assert acts[13].text() == tr("Lock") and acts[13].menu() is not None
+    # Between them, the view in a window of its own (a second monitor).
+    assert acts[1].text() == tr("Open in a separate window")
+    assert acts[2].menu() is not None and acts[2].text() == tr("Style")
+    assert acts[3].menu() is not None and acts[3].text() == tr("Perspective")
+    assert acts[4].isSeparator()
+    assert [a.text() for a in acts[5:13]] == [tr(l) for _k, l in VIEWS]
+    assert acts[13].isSeparator()
+    assert acts[14].text() == tr("Lock") and acts[14].menu() is not None
 
 
 def test_the_perspective_menu_offers_the_projections(win):

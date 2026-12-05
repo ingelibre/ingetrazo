@@ -10382,6 +10382,10 @@ class MainWindow(QMainWindow):
         doc.composer_shown = bool(comp is not None and comp.isVisible())
         if doc.composer_shown:
             comp.hide()
+        # Its views in windows of their own go to the back with it.
+        grid = doc.view_grid
+        if grid is not None:
+            grid.hide_windows()
 
     #: Width of the picture a tab in the back shows on hover (px).
     TAB_PREVIEW_PX = 280
@@ -10467,6 +10471,8 @@ class MainWindow(QMainWindow):
         self.viewport.notify_scene_changed()    # panels, title, extensions
         if doc.composer is not None and doc.composer_shown:
             doc.composer.show()
+        if doc.view_grid is not None:
+            doc.view_grid.show_windows()
         self.documentChanged.emit()
         self._refresh_scene_tabs()
         self._light_views_button()
@@ -10649,9 +10655,38 @@ class MainWindow(QMainWindow):
         self._before_viewport_moves(doc.viewport)
         grid = ViewGrid(doc.viewport)
         grid.setObjectName("view_grid")
+        # A view taken to a window of its own: titled after the project,
+        # and remembered with its file.
+        grid.project_name = doc.display_name
+        grid.detachedChanged.connect(
+            lambda d=doc: self._remember_detached(d))
         doc.view_grid = grid
         self._put_in_slot(doc, None, grid)
         return grid
+
+    def _remember_detached(self, doc) -> None:
+        """Keep, by ``doc``'s file, which of its views are in windows of
+        their own and where (views/multi_view.py): reopening it brings them
+        back there. A project never saved has nothing kept."""
+        grid = getattr(doc, "view_grid", None)
+        if doc.path is None:
+            return
+        from views.multi_view import remember_detached
+        remember_detached(doc.path,
+                          grid.detached_state() if grid is not None else [])
+
+    def _restore_detached(self, doc) -> None:
+        """The views of ``doc``'s file that were in windows of their own,
+        out again where they were — on a screen still there; the others
+        stay in the window."""
+        grid = getattr(doc, "view_grid", None)
+        if grid is None or doc.path is None or not grid.is_enabled():
+            return
+        from views.multi_view import detached_for
+        entries = detached_for(doc.path)
+        if entries:
+            grid.restore_detached(entries)
+            self._remember_detached(doc)    # the ones that stayed in: gone
 
     @staticmethod
     def _before_viewport_moves(vp) -> None:
@@ -11205,7 +11240,11 @@ class MainWindow(QMainWindow):
         if stand_in is not None:
             self._doc_stack.removeWidget(stand_in)
             stand_in.hide()
-        # Its grid of views goes with it, extra viewports and all.
+        # Its grid of views goes with it, extra viewports and all — and the
+        # windows of its views, where they were kept for the next time.
+        if doc.view_grid is not None:
+            self._remember_detached(doc)
+            doc.view_grid.close_windows()
         grid, doc.view_grid = doc.view_grid, None
         if grid is not None:
             for extra in grid.extras():
@@ -11686,6 +11725,7 @@ class MainWindow(QMainWindow):
         self._apply_camera_home()
         self._apply_views_home()
         self._current_path = path
+        self._restore_detached(self._doc)
         self._remember_recent(path)
         self._import_name = None
         self._autosaved_version = None
@@ -14569,6 +14609,9 @@ class MainWindow(QMainWindow):
         if composer is not None:
             composer.set_document_title(f"{name}{marker}")
         self._refresh_sheet_tabs()      # a new / opened document: its sheets
+        for doc in self.__dict__.get("_documents", ()):
+            if doc.view_grid is not None:     # its views' own windows
+                doc.view_grid.sync_titles()
 
     # ---- Window lifecycle ---------------------------------------------------
     def closeEvent(self, event) -> None:
@@ -14610,6 +14653,12 @@ class MainWindow(QMainWindow):
         # them down leaks each with a "Texture has not been destroyed"
         # warning; the context's aboutToBeDestroyed hook alone fires too late
         # on app exit, when the Python side is already coming apart.
+        # The views in windows of their own: where, kept with their file;
+        # the windows go with this one, none left behind.
+        for doc in self._documents:
+            if doc.view_grid is not None:
+                self._remember_detached(doc)
+                doc.view_grid.close_windows()
         extras = [vp for doc in self._documents if doc.view_grid is not None
                   for vp in doc.view_grid.extras()]
         for vp in self.all_viewports() + extras:

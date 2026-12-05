@@ -5144,5 +5144,8 @@
  "Choose the folder for the images first.": "Alegeți mai întâi dosarul pentru imagini.",
  "Cancelled.": "Anulat.",
  "Without an image: {names}.": "Fără imagine: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Acest Blender nu are balans de alb (e nevoie de 4.3 sau mai nou): imaginea iese fără el."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Acest Blender nu are balans de alb (e nevoie de 4.3 sau mai nou): imaginea iese fără el.",
+ "Open in a separate window": "Deschide într-o fereastră separată",
+ "Return to the main window": "Revino în fereastra principală",
+ "Full Screen": "Ecran complet"
 }

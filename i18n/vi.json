@@ -5172,5 +5172,8 @@
  "Choose the folder for the images first.": "Hãy chọn trước thư mục cho ảnh.",
  "Cancelled.": "Đã hủy.",
  "Without an image: {names}.": "Không có ảnh: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender này không có cân bằng trắng (cần bản 4.3 trở lên): ảnh không có nó."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender này không có cân bằng trắng (cần bản 4.3 trở lên): ảnh không có nó.",
+ "Open in a separate window": "Mở trong cửa sổ riêng",
+ "Return to the main window": "Trở về cửa sổ chính",
+ "Full Screen": "Toàn màn hình"
 }

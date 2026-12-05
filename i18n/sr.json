@@ -5144,5 +5144,8 @@
  "Choose the folder for the images first.": "Прво изаберите фасциклу за слике.",
  "Cancelled.": "Отказано.",
  "Without an image: {names}.": "Без слике: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Овај Blender нема баланс беле боје (потребна је 4.3 или новија): слика је без њега."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Овај Blender нема баланс беле боје (потребна је 4.3 или новија): слика је без њега.",
+ "Open in a separate window": "Отвори у засебном прозору",
+ "Return to the main window": "Врати у главни прозор",
+ "Full Screen": "Цео екран"
 }

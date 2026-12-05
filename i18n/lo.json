@@ -5148,5 +5148,8 @@
  "Choose the folder for the images first.": "ເລືອກໂຟນເດີສຳລັບພາບກ່ອນ.",
  "Cancelled.": "ຍົກເລີກແລ້ວ.",
  "Without an image: {names}.": "ບໍ່ມີພາບ: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ນີ້ບໍ່ມີການດຸ່ນດ່ຽງສີຂາວ (ຕ້ອງເປັນ 4.3 ຫຼື ໃໝ່ກວ່າ): ພາບຈຶ່ງບໍ່ມີ."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ນີ້ບໍ່ມີການດຸ່ນດ່ຽງສີຂາວ (ຕ້ອງເປັນ 4.3 ຫຼື ໃໝ່ກວ່າ): ພາບຈຶ່ງບໍ່ມີ.",
+ "Open in a separate window": "ເປີດໃນໜ້າຕ່າງແຍກ",
+ "Return to the main window": "ກັບໄປໜ້າຕ່າງຫຼັກ",
+ "Full Screen": "ເຕັມຈໍ"
 }

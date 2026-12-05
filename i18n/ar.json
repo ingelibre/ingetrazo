@@ -5181,5 +5181,8 @@
  "Choose the folder for the images first.": "اختر أولًا مجلد الصور.",
  "Cancelled.": "أُلغي.",
  "Without an image: {names}.": "دون صورة: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "لا يحتوي Blender هذا على توازن الأبيض (يلزم 4.3 أو أحدث): الصورة تخرج من دونه."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "لا يحتوي Blender هذا على توازن الأبيض (يلزم 4.3 أو أحدث): الصورة تخرج من دونه.",
+ "Open in a separate window": "فتح في نافذة منفصلة",
+ "Return to the main window": "العودة إلى النافذة الرئيسية",
+ "Full Screen": "ملء الشاشة"
 }

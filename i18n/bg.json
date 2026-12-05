@@ -5148,5 +5148,8 @@
  "Choose the folder for the images first.": "Първо изберете папката за изображенията.",
  "Cancelled.": "Отменено.",
  "Without an image: {names}.": "Без изображение: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Този Blender няма баланс на бялото (нужна е 4.3 или по-нова): изображението е без него."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Този Blender няма баланс на бялото (нужна е 4.3 или по-нова): изображението е без него.",
+ "Open in a separate window": "Отваряне в отделен прозорец",
+ "Return to the main window": "Връщане в главния прозорец",
+ "Full Screen": "Цял екран"
 }

@@ -5145,5 +5145,8 @@
  "Choose the folder for the images first.": "先に画像の保存フォルダーを選んでください。",
  "Cancelled.": "キャンセルしました。",
  "Without an image: {names}.": "画像なし: {names}。",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "この Blender にはホワイトバランスがありません（4.3 以降が必要）：画像には適用されません。"
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "この Blender にはホワイトバランスがありません（4.3 以降が必要）：画像には適用されません。",
+ "Open in a separate window": "別ウィンドウで開く",
+ "Return to the main window": "メインウィンドウに戻す",
+ "Full Screen": "全画面表示"
 }

@@ -5148,5 +5148,8 @@
  "Choose the folder for the images first.": "เลือกโฟลเดอร์สำหรับภาพก่อน",
  "Cancelled.": "ยกเลิกแล้ว",
  "Without an image: {names}.": "ไม่มีภาพ: {names}",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender นี้ไม่มีสมดุลแสงขาว (ต้องเป็น 4.3 ขึ้นไป): ภาพจึงไม่มี"
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender นี้ไม่มีสมดุลแสงขาว (ต้องเป็น 4.3 ขึ้นไป): ภาพจึงไม่มี",
+ "Open in a separate window": "เปิดในหน้าต่างแยก",
+ "Return to the main window": "กลับไปที่หน้าต่างหลัก",
+ "Full Screen": "เต็มหน้าจอ"
 }

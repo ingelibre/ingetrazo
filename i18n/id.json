@@ -5148,5 +5148,8 @@
  "Choose the folder for the images first.": "Pilih dulu folder untuk gambar.",
  "Cancelled.": "Dibatalkan.",
  "Without an image: {names}.": "Tanpa gambar: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ini tidak punya white balance (perlu 4.3 atau lebih baru): gambarnya tanpa itu."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Blender ini tidak punya white balance (perlu 4.3 atau lebih baru): gambarnya tanpa itu.",
+ "Open in a separate window": "Buka di jendela terpisah",
+ "Return to the main window": "Kembali ke jendela utama",
+ "Full Screen": "Layar penuh"
 }

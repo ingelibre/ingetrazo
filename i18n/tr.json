@@ -5144,5 +5144,8 @@
  "Choose the folder for the images first.": "Önce resimler için klasörü seçin.",
  "Cancelled.": "İptal edildi.",
  "Without an image: {names}.": "Resimsiz: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Bu Blender'da beyaz dengesi yok (4.3 ya da daha yenisi gerekir): resim onsuz çıkar."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Bu Blender'da beyaz dengesi yok (4.3 ya da daha yenisi gerekir): resim onsuz çıkar.",
+ "Open in a separate window": "Ayrı bir pencerede aç",
+ "Return to the main window": "Ana pencereye geri döndür",
+ "Full Screen": "Tam ekran"
 }

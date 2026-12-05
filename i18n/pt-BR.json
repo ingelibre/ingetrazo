@@ -5151,5 +5151,8 @@
  "Choose the folder for the images first.": "Escolha antes a pasta para as imagens.",
  "Cancelled.": "Cancelado.",
  "Without an image: {names}.": "Sem imagem: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Este Blender não tem balanço de branco (precisa da 4.3 ou mais recente): a imagem sai sem ele."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Este Blender não tem balanço de branco (precisa da 4.3 ou mais recente): a imagem sai sem ele.",
+ "Open in a separate window": "Abrir em uma janela separada",
+ "Return to the main window": "Voltar à janela principal",
+ "Full Screen": "Tela cheia"
 }

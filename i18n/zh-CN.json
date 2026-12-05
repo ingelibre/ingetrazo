@@ -5145,5 +5145,8 @@
  "Choose the folder for the images first.": "请先选择图像的文件夹。",
  "Cancelled.": "已取消。",
  "Without an image: {names}.": "没有图像：{names}。",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "此 Blender 没有白平衡（需要 4.3 或更高版本）：图像未应用白平衡。"
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "此 Blender 没有白平衡（需要 4.3 或更高版本）：图像未应用白平衡。",
+ "Open in a separate window": "在单独的窗口中打开",
+ "Return to the main window": "返回主窗口",
+ "Full Screen": "全屏"
 }

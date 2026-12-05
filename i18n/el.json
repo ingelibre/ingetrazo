@@ -5144,5 +5144,8 @@
  "Choose the folder for the images first.": "Επιλέξτε πρώτα τον φάκελο για τις εικόνες.",
  "Cancelled.": "Ακυρώθηκε.",
  "Without an image: {names}.": "Χωρίς εικόνα: {names}.",
- "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Αυτό το Blender δεν έχει ισορροπία λευκού (χρειάζεται 4.3 ή νεότερο): η εικόνα βγαίνει χωρίς αυτή."
+ "This Blender has no white balance (it needs 4.3 or newer): the image has none.": "Αυτό το Blender δεν έχει ισορροπία λευκού (χρειάζεται 4.3 ή νεότερο): η εικόνα βγαίνει χωρίς αυτή.",
+ "Open in a separate window": "Άνοιγμα σε ξεχωριστό παράθυρο",
+ "Return to the main window": "Επιστροφή στο κύριο παράθυρο",
+ "Full Screen": "Πλήρης οθόνη"
 }
