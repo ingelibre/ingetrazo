@@ -4132,7 +4132,6 @@
  "Add the sun of Shadows": "Добавяне на слънцето от „Сенки“",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "За JPG или PNG, които почти не дават сенки; HDR изображението обикновено има свое слънце",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Същата панорама като в Стилове: ако я смените или завъртите тук, тя се променя и в изгледа.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "С EEVEE земята е сива равнина, която скрива долната половина на изображението; с Cycles се виждат само сенките ѝ.",
  "Choose a 360° panorama under Ambience first.": "Първо изберете панорама 360° в „Околна среда“.",
  "Projection:": "Проекция:",
  "Eye (X, Y, Z):": "Око (X, Y, Z):",

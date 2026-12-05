@@ -1908,15 +1908,9 @@ class RenderPanel(QWidget):
         elif amb == "overcast":
             self._sun.setText(tr("No sun: an even grey sky, soft shadows."))
         elif amb == "panorama":
-            lines = [tr("The same panorama as in Styles: changing or turning "
-                        "it here changes it in the view too.")]
-            if (self._ground.isChecked()
-                    and self._engine.currentData() == "eevee"):
-                lines.append(tr(
-                    "With EEVEE the ground is a grey plane that hides the "
-                    "lower half of the picture; with Cycles only its shadows "
-                    "show."))
-            self._sun.setText("\n".join(lines))
+            self._sun.setText(tr("The same panorama as in Styles: changing "
+                                 "or turning it here changes it in the view "
+                                 "too."))
         elif rb.sun_toward(self.app.scene) is None:
             self._sun.setText(tr("Night at the date and time of the Shadows "
                                  "panel: sky light only."))

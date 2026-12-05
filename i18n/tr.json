@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "Gölgeler'deki güneşi ekle",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Neredeyse hiç gölge vermeyen JPG veya PNG için; HDR görüntü genellikle kendi güneşini getirir",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Stiller'deki panoramanın aynısı: burada değiştirmek veya döndürmek onu görünümde de değiştirir.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "EEVEE ile zemin, görüntünün alt yarısını gizleyen gri bir düzlemdir; Cycles ile yalnızca gölgeleri görünür.",
  "Choose a 360° panorama under Ambience first.": "Önce Ortam ışığı altında bir 360° panorama seçin.",
  "Click a contour line or a guide point.": "Bir eş yükselti eğrisine veya kılavuz noktasına tıklayın.",
  "Last {size}": "Son {size}",

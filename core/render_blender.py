@@ -932,9 +932,11 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         panorama["path"] = _bring(panorama["path"], work)
     sunny = ambience == "day" or (ambience == "panorama" and panorama_sun)
     floor = ground_dict(scene) if ground else None
-    if floor is not None and panorama is not None and engine == "cycles":
-        # Only the shadows show, over the picture's own ground (EEVEE
-        # cannot: there it stays a grey plane).
+    if floor is not None and panorama is not None:
+        # Only the shadows show, over the picture's own ground: Cycles
+        # catches them, EEVEE paints them see-through (render_scene.py
+        # shadows_only_eevee), so neither hides the lower half of the
+        # picture behind a grey plane.
         floor["shadows_only"] = True
     if floor is not None and transparent:
         # Over a transparent background only the shadows can show.

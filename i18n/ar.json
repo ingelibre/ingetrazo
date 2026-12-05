@@ -4159,7 +4159,6 @@
  "Add the sun of Shadows": "إضافة شمس لوحة الظلال",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "لصور JPG أو PNG التي لا تكاد تعطي ظلالًا؛ أما صورة HDR فعادةً ما تحمل شمسها الخاصة",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "البانوراما نفسها في أنماط العرض: تغييرها أو تدويرها هنا يغيّرها في المشهد أيضًا.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "مع EEVEE تكون الأرض مستوى رماديًا يخفي النصف السفلي من الصورة؛ ومع Cycles لا تظهر إلا ظلالها.",
  "Choose a 360° panorama under Ambience first.": "اختر أولًا بانوراما 360° ضمن «أجواء».",
  "North: {a}": "الشمال: {a}",
  "Click the centre of the compass.": "انقر مركز البوصلة.",

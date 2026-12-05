@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "影パネルの太陽を加える",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "影がほとんど出ない JPG や PNG 用。HDR 画像にはたいてい太陽が写っています",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "スタイルと同じパノラマです。ここで変更や回転をすると、ビューにも反映されます。",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "EEVEE では地面は灰色の平面になり、画像の下半分を隠します。Cycles では影だけが見えます。",
  "Choose a 360° panorama under Ambience first.": "先に「環境光」で 360° パノラマを選択してください。",
  "Tabs on the right, vertical": "タブを右に縦表示",
  "Panel options": "パネルのオプション",

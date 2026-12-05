@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "Добавить солнце из панели Теней",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Для JPG или PNG, которые почти не дают теней; в HDR-изображении обычно есть своё солнце",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Та же панорама, что и в Стилях: если сменить или повернуть её здесь, она изменится и в виде.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "В EEVEE земля — серая плоскость, закрывающая нижнюю половину изображения; в Cycles видны только её тени.",
  "Choose a 360° panorama under Ambience first.": "Сначала выберите панораму 360° в разделе «Окружение».",
  "Tabs on the right, vertical": "Вкладки справа, вертикально",
  "Panel options": "Параметры панелей",

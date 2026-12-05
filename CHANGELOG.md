@@ -99,6 +99,7 @@ follow [SemVer](https://semver.org).
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
+- **Render con el panorama 360° en EEVEE:** el suelo ya no es un plano gris que tapa la mitad de abajo de la foto; como en Cycles, solo se ven las sombras del modelo sobre el suelo de la propia foto.
 - **Cortar con dos líneas hacia una esquina interior** ya no deja vacía la franja entre los dos cortes, en cualquier orden (#1739, #1723). Gracias a @mvanhorn.
 - **Intersecar caras ▸ Con el modelo** en dos cajas que se cruzan corta siempre todas las paredes que toca, sea cual sea el orden de las caras (#1768, #1732). Gracias a @canalsecuario-blip.
 - **Rectángulo:** el ajuste a un punto ya no lo mueve la sugerencia de cuadrado; el bloqueo explícito de cuadrado sigue mandando (#1794, #1738). Gracias a @pacaeiro.

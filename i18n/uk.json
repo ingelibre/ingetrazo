@@ -4136,7 +4136,6 @@
  "Add the sun of Shadows": "Додати сонце з панелі «Тіні»",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "Для JPG або PNG, які майже не дають тіней; HDR-зображення зазвичай має власне сонце",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Та сама панорама, що й у Стилях: якщо змінити чи повернути її тут, вона зміниться й у вигляді.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "В EEVEE земля — це сіра площина, що закриває нижню половину зображення; у Cycles видно лише її тіні.",
  "Choose a 360° panorama under Ambience first.": "Спершу виберіть панораму 360° у розділі «Середовище».",
  "Where true north lies, in degrees clockwise from the green (Y) axis. The shadows turn with it; the model does not move.": "Де розташована справжня північ, у градусах за годинниковою стрілкою від зеленої осі (Y). Тіні повертаються разом із нею; модель не зсувається.",
  "Tools ▸ North: click a centre, then click toward north.": "Інструменти ▸ Північ: клацніть центр, потім у бік півночі.",

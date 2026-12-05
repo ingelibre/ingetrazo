@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "그림자 패널의 태양 추가",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "그림자가 거의 생기지 않는 JPG나 PNG용입니다. HDR 이미지에는 보통 자체 태양이 있습니다",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "스타일의 파노라마와 같습니다. 여기서 바꾸거나 돌리면 뷰에서도 바뀝니다.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "EEVEE에서는 지면이 이미지 아래쪽 절반을 가리는 회색 평면이고, Cycles에서는 그림자만 보입니다.",
  "Choose a 360° panorama under Ambience first.": "먼저 분위기에서 360° 파노라마를 선택하세요.",
  "Tabs on the right, vertical": "탭을 오른쪽에 세로로 표시",
  "Panel options": "패널 옵션",

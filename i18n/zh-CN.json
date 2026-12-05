@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "添加“阴影”面板的太阳",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "适用于几乎不产生阴影的 JPG 或 PNG；HDR 图像通常自带太阳",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "与“样式”中的全景图相同：在此更换或旋转，视图中也会改变。",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "使用 EEVEE 时，地面是遮住图像下半部分的灰色平面；使用 Cycles 时只显示其阴影。",
  "Choose a 360° panorama under Ambience first.": "请先在“环境”中选择 360° 全景图。",
  "Tabs on the right, vertical": "标签页在右侧（竖排）",
  "Panel options": "面板选项",

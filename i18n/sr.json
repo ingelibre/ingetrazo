@@ -4129,7 +4129,6 @@
  "Add the sun of Shadows": "Додај сунце из панела Сенке",
  "For a JPG or PNG, which gives hardly any shadows; an HDR picture usually brings its own sun": "За JPG или PNG, који скоро не дају сенке; HDR слика обично носи своје сунце",
  "The same panorama as in Styles: changing or turning it here changes it in the view too.": "Иста панорама као у Стиловима: ако је овде промените или окренете, мења се и у приказу.",
- "With EEVEE the ground is a grey plane that hides the lower half of the picture; with Cycles only its shadows show.": "Са EEVEE тло је сива раван која скрива доњу половину слике; са Cycles виде се само његове сенке.",
  "Choose a 360° panorama under Ambience first.": "Прво изаберите 360° панораму у одељку Амбијент.",
  "Move to {folder}": "Премести у {folder}",
  "Save to My Library…": "Сачувај у Моју библиотеку…",

@@ -109,10 +109,12 @@ def test_the_sun_of_shadows_comes_only_when_asked(tmp_path, monkeypatch):
                 ambience="overcast")["sun"] is None
 
 
-def test_the_ground_only_shows_its_shadows_in_cycles(tmp_path):
+def test_the_ground_only_shows_its_shadows_over_the_picture(tmp_path):
+    # Both engines: Cycles catches the shadows, EEVEE paints them
+    # see-through; neither hides the picture's ground behind a grey plane.
     scene = _scene(panorama=_picture(tmp_path / "sky.png"))
     assert _job(scene, tmp_path / "a", engine="cycles")["ground"]["shadows_only"]
-    assert "shadows_only" not in _job(scene, tmp_path / "b")["ground"]
+    assert _job(scene, tmp_path / "b")["ground"]["shadows_only"]
     day = _job(scene, tmp_path / "c", engine="cycles", ambience="day")
     assert "shadows_only" not in day["ground"] and day["panorama"] is None
     assert _job(scene, tmp_path / "d", ground=False)["ground"] is None
@@ -426,14 +428,40 @@ def test_turning_it_asks_for_a_draft_but_another_picture_reloads(
     assert calls[-1] == "load"
 
 
-def test_the_grey_ground_of_eevee_is_explained(window):
+def test_no_grey_ground_of_eevee_to_explain_any_more(window):
+    # EEVEE shows the picture's own ground now: no warning about it.
     panel = _panel(window)
     _ambience(panel, "panorama")
     panel._ground.setChecked(True)
-    panel._engine.setCurrentIndex(panel._engine.findData("eevee"))
-    assert "EEVEE" in panel._sun.text()
-    panel._engine.setCurrentIndex(panel._engine.findData("cycles"))
-    assert "EEVEE" not in panel._sun.text()
-    panel._engine.setCurrentIndex(panel._engine.findData("eevee"))
-    panel._ground.setChecked(False)
-    assert "EEVEE" not in panel._sun.text()
+    for engine in ("eevee", "cycles"):
+        panel._engine.setCurrentIndex(panel._engine.findData(engine))
+        assert "EEVEE" not in panel._sun.text()
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(BLENDER is None, reason="no Blender on this machine")
+@pytest.mark.parametrize("engine", ["eevee", "cycles"])
+def test_the_ground_lets_the_picture_s_own_ground_show(tmp_path, engine):
+    """Looking down past the model at the ground: the picture's lower half
+    (green here) shows there, not a grey plane — in EEVEE as in Cycles."""
+    h, w = 64, 128
+    img = np.zeros((h, w, 3), dtype=np.float32)
+    img[: h // 2] = (.05, .1, .8)                  # sky: blue
+    img[h // 2:] = (.05, .7, .1)                   # its ground: green
+    path = tmp_path / "ground.hdr"
+    path.write_bytes(pb.write_hdr(img))
+    scene = _scene(panorama=str(path))
+    cam = _cam(scene)
+    cam.pitch = math.radians(35.0)
+    cam.distance *= 1.6
+    job = rb.write_job(scene, cam, tmp_path / "w", engine=engine, width=64,
+                       height=36, quality=0, ambience="panorama")
+    run = subprocess.run(rb.command(BLENDER, job), capture_output=True,
+                         text=True, encoding="utf-8", errors="replace",
+                         env=rb.clean_env(), timeout=600)
+    assert run.returncode == 0, run.stdout[-2000:]
+    out = QImage(str(job.parent / "render.png"))
+    for x, y in ((2, out.height() - 3), (out.width() - 3, out.height() - 3)):
+        c = out.pixelColor(x, y)
+        assert c.green() > c.red() + 20 and c.green() > c.blue() + 20, (
+            x, y, c.getRgb())

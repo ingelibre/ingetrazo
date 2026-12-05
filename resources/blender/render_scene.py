@@ -1632,7 +1632,7 @@ def _white_floor_light(scene, z):
 
 
 def shadows_only_eevee(scene):
-    """EEVEE has no shadow catcher: over a transparent background the
+    """EEVEE has no shadow catcher: over a transparent background or a 360° picture the
     ground becomes black as transparent as it is lit — a white matte floor
     as bright as in full light is clear, one in a shadow as dark as the
     shadow is. Full light is measured first (:func:`_ground_light`). The
@@ -1811,8 +1811,9 @@ def main():
     ground_obj = bpy.data.objects.get("IngeTrazo ground")
     if r.engine != "CYCLES":
         glow_lights(scene)
-    if (r.film_transparent and ground_obj is not None
-            and r.engine != "CYCLES"):
+    if (ground_obj is not None and r.engine != "CYCLES"
+            and (r.film_transparent
+                 or bool((job.get("ground") or {}).get("shadows_only")))):
         shadows_only_eevee(scene)
     if job.get("serve"):
         serve(scene, figures, job.get("dof"))
