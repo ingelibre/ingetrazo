@@ -4719,5 +4719,7 @@
  "Plants": "Plante",
  "Uncategorized": "Fără categorie",
  "Downloading the library…": "Se descarcă biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare"
+ "Its shape gives no reliable measure — no takeoff": "Forma sa nu dă o măsură sigură — fără antemăsurătoare",
+  "Always face camera": "Mereu orientat spre cameră",
+  "Turn about the component's blue axis as the camera moves.": "Se rotește în jurul axei albastre a componentei când camera se mișcă."
 }

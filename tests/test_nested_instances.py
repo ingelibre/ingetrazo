@@ -18,6 +18,7 @@ from core.group import (Group, copy_group, iter_placements,  # noqa: E402
 from core.mesh import Mesh  # noqa: E402
 from core.scene import Scene  # noqa: E402
 from views.viewport import Viewport  # noqa: E402
+from views.viewport.instancing import InstancingMixin
 
 
 def _unit_quad(mesh, z=0.0):
@@ -87,7 +88,7 @@ def test_materialize_bakes_children_in_and_drops_them():
     assert len(top.mesh.faces) == 4               # nothing drawn twice
 
 
-class _VP:
+class _VP(InstancingMixin):
     """Minimal stand-in for the viewport's placement expansion."""
 
     def __init__(self, scene):
@@ -123,7 +124,8 @@ def test_placement_proxies_are_stable_across_frames():
     vp = _VP(scene)
     first = vp._placements()
     assert [id(g) for g in vp._placements()] == [id(g) for g in first]
-    top.xform = _at(0, 0, 2000)                   # a Move drag
+    top.xform = _at(0, 0, 2000)                   # a committed Move
+    scene.version += 1
     again = vp._placements()
     assert [id(g) for g in again] == [id(g) for g in first]   # same objects
     assert again[1].xform(2, 3) == 2000.0                     # new matrices

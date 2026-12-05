@@ -4726,5 +4726,7 @@
  "Plants": "Plantas",
  "Uncategorized": "Sem categoria",
  "Downloading the library…": "Baixando a biblioteca…",
- "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo"
+ "Its shape gives no reliable measure — no takeoff": "A forma não dá uma medida confiável — sem quantitativo",
+  "Always face camera": "Sempre de frente para a câmera",
+  "Turn about the component's blue axis as the camera moves.": "Gira em torno do eixo azul do componente quando a câmera se move."
 }

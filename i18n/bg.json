@@ -4723,5 +4723,7 @@
  "Plants": "Растения",
  "Uncategorized": "Без категория",
  "Downloading the library…": "Изтегляне на библиотеката…",
- "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество"
+ "Its shape gives no reliable measure — no takeoff": "Формата не дава надеждна мярка — няма количество",
+  "Always face camera": "Винаги към камерата",
+  "Turn about the component's blue axis as the camera moves.": "Завърта компонента около синята му ос при движение на камерата."
 }
