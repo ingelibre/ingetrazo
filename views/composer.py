@@ -14788,6 +14788,13 @@ class ComposerWindow(QMainWindow):
                         getattr(scene, "show_hidden_geometry", False)))
                 if hidden_moved and hasattr(scene, "bump_view"):
                     self._own_view_bump(scene)
+            # The scene's group cuts (#1776) change what is drawn the same
+            # way: the caches must see them, and the live ones after.
+            group_cuts_in = any(sp.active != was
+                                for sp, was in keep_group_cuts)
+            if (group_cuts_in and not hidden_moved
+                    and hasattr(scene, "bump_view")):
+                self._own_view_bump(scene)
             # A layer set not to print stays out of every sheet, whatever
             # the frame's scene shows (the visibility comes back below).
             # A scene's picture in the Scenes tab is the screen, where

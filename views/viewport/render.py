@@ -3775,8 +3775,14 @@ class RenderMixin:
         scene = self.scene
         idx = self._pick_flat(self._pick_index(near="all"))
         ttags = htags = stags = None
+        # The groups their own planes cut (#1776): their rows stay as drawn
+        # (cut) and are marked; a drawing takes them whole from the parts.
+        cut_places = self._hlr_cut_placements()
+        t_cut = h_cut = None
         if getattr(idx, "tri_v0", None) is not None and len(idx.tri_v0):
             keep = idx.ent_vis[idx.tri_ent]
+            if cut_places:
+                t_cut = self._hlr_cut_tri_rows(idx, cut_places)[keep]
             v0 = idx.tri_v0[keep]
             tris = np.stack([v0, v0 + idx.tri_e1[keep],
                              v0 + idx.tri_e2[keep]], axis=1)
@@ -3800,6 +3806,14 @@ class RenderMixin:
                  else np.zeros(len(idx.gedge_a), dtype=bool))
             hard_parts.append(np.stack([idx.gedge_a[m], idx.gedge_b[m]],
                                        axis=1).astype(np.float64))
+            if cut_places:
+                places = getattr(idx, "gedge_places", None) or ()
+                gcut = np.array([id(p) in cut_places for p in places]
+                                if len(places) == len(idx.gedge_groups)
+                                else [False] * len(idx.gedge_groups),
+                                dtype=bool)
+                h_cut = (gcut[idx.gedge_gi[m]] if len(gcut)
+                         else np.zeros(int(m.sum()), dtype=bool))
             if tags:
                 # Its placement's layer — the nearest container's, not the
                 # top-level object's (#1503) — unless the edge carries one
@@ -3860,6 +3874,7 @@ class RenderMixin:
             soft_parts.append(np.asarray(ls, dtype=np.float64))
             n_parts.append(np.asarray(ln, dtype=np.float64))
             stag_parts.append(np.asarray(lst, dtype=object))
+        soft_cut: list = [np.zeros(len(p), dtype=bool) for p in soft_parts]
         for g in self._placements():
             if (getattr(g, "billboard", False)
                     or not scene.entity_visible(g)):
@@ -3870,6 +3885,8 @@ class RenderMixin:
                 continue
             soft_parts.append(
                 np.asarray(sp, dtype=np.float64).reshape(-1, 2, 3))
+            soft_cut.append(np.full(len(soft_parts[-1]), id(g) in cut_places,
+                                    dtype=bool))
             n1 = np.where(np.asarray(ch["soft_single"])[:, None], np.nan,
                           np.asarray(ch["soft_n1"], dtype=np.float64))
             n_parts.append(np.stack(
@@ -3889,13 +3906,119 @@ class RenderMixin:
                 else np.empty((0, 2, 3)))
         soft_n = (np.concatenate(n_parts) if n_parts
                   else np.empty((0, 2, 3)))
-        if not tags:
-            return tris, hard, soft, soft_n
-        htags = (np.concatenate(htag_parts) if htag_parts
-                 else np.empty(0, dtype=object))
-        stags = (np.concatenate(stag_parts) if stag_parts
-                 else np.empty(0, dtype=object))
-        return tris, hard, soft, soft_n, ttags, htags, stags
+        if tags:
+            htags = (np.concatenate(htag_parts) if htag_parts
+                     else np.empty(0, dtype=object))
+            stags = (np.concatenate(stag_parts) if stag_parts
+                     else np.empty(0, dtype=object))
+            arrays = (tris, hard, soft, soft_n, ttags, htags, stags)
+        else:
+            arrays = (tris, hard, soft, soft_n)
+        if not cut_places:
+            return arrays
+        from core.hlr import HlrGeometry
+        n_loose = len(hard) - (len(h_cut) if h_cut is not None else 0)
+        rows = (t_cut if t_cut is not None
+                else np.zeros(len(tris), dtype=bool),
+                np.concatenate([h_cut if h_cut is not None
+                                else np.zeros(0, dtype=bool),
+                                np.zeros(n_loose, dtype=bool)]),
+                np.concatenate(soft_cut) if soft_cut
+                else np.zeros(0, dtype=bool))
+        return HlrGeometry(arrays, self._hlr_group_parts(cut_places, tags),
+                           rows)
+
+    def _hlr_cut_placements(self) -> dict:
+        """``{id(placement): placement}`` of the visible placements a
+        group's own plane cuts (#1776) — ``{}`` for nearly every model."""
+        scene = self.scene
+        if not any(getattr(sp, "owner", None) is not None
+                   for sp in getattr(scene, "section_planes", None) or ()):
+            return {}
+        out = {}
+        for g in self._placements():
+            if (getattr(g, "billboard", False)
+                    or not scene.entity_visible(g)):
+                continue
+            if self._group_cuts_for(g):
+                out[id(g)] = g
+        return out
+
+    @staticmethod
+    def _hlr_cut_tri_rows(idx, cut_places):
+        """Per pick-index triangle: whether it is of a cut placement."""
+        import numpy as np
+        places = getattr(idx, "ent_placements", None) or []
+        pidx = getattr(idx, "ent_place_idx", None)
+        if pidx is None or not len(places):
+            return np.zeros(len(idx.tri_ent), dtype=bool)
+        cut = np.array([id(p) in cut_places for p in places] + [False],
+                       dtype=bool)
+        # -1 (loose) reads the last entry: never cut.
+        return cut[np.asarray(pidx)[idx.tri_ent]]
+
+    def _hlr_group_parts(self, cut_places, tags: bool) -> list:
+        """Each cut placement WHOLE, as :class:`core.hlr.GroupPart` with
+        the planes that cut it: its chunk before the cut (#1776)."""
+        import numpy as np
+        from core.hlr import GroupPart
+        from core.layers import DEFAULT_LAYER, inherited_layer, layer_of
+        nan = float("nan")
+        out = []
+        for g in cut_places.values():
+            ch = self._group_chunk(g)
+            raw = ch.get("raw", ch)
+            v0 = raw.get("v0")
+            if v0 is not None and len(v0):
+                v0 = np.asarray(v0, dtype=np.float64)
+                tris = np.stack(
+                    [v0, v0 + np.asarray(raw["e1"], dtype=np.float64),
+                     v0 + np.asarray(raw["e2"], dtype=np.float64)], axis=1)
+            else:
+                tris = np.empty((0, 3, 3))
+            hard = (np.frombuffer(raw["edges"], dtype=np.float32)
+                    .reshape(-1, 2, 3).astype(np.float64)
+                    if raw.get("edges") else np.empty((0, 2, 3)))
+            sp = raw.get("soft_pts")
+            if sp is not None and len(sp):
+                soft = np.asarray(sp, dtype=np.float64).reshape(-1, 2, 3)
+                n1 = np.where(np.asarray(raw["soft_single"])[:, None], nan,
+                              np.asarray(raw["soft_n1"], dtype=np.float64))
+                soft_n = np.stack(
+                    [np.asarray(raw["soft_n0"], dtype=np.float64), n1],
+                    axis=1)
+            else:
+                soft = soft_n = np.empty((0, 2, 3))
+            ttags = htags = stags = None
+            if tags:
+                owner = inherited_layer(g)
+                faces = raw.get("faces") or ()
+                ttags = np.empty(len(tris), dtype=object)
+                ttags[:] = owner
+                ents = raw.get("tri_ent")
+                if ents is not None and len(ents) == len(tris):
+                    by_face: dict = {}
+                    for k, fi in enumerate(np.asarray(ents).tolist()):
+                        tag = by_face.get(fi)
+                        if tag is None:
+                            try:
+                                own = layer_of(faces[fi])
+                            except (IndexError, TypeError, AttributeError):
+                                own = DEFAULT_LAYER
+                            tag = by_face[fi] = (own if own != DEFAULT_LAYER
+                                                 else owner)
+                        ttags[k] = tag
+                own = raw.get("edge_layer")
+                htags = np.array([(o or owner) for o in own]
+                                 if own is not None and len(own) == len(hard)
+                                 else [owner] * len(hard), dtype=object)
+                own = raw.get("soft_layer")
+                stags = np.array([(o or owner) for o in own]
+                                 if own is not None and len(own) == len(soft)
+                                 else [owner] * len(soft), dtype=object)
+            out.append(GroupPart(tris, hard, soft, soft_n, ttags, htags,
+                                 stags, self._group_cuts_for(g)))
+        return out
 
     def hlr_geometry_now(self):
         """:meth:`hlr_geometry` (without tags) with the layers as they are
@@ -3959,12 +4082,17 @@ class RenderMixin:
         # maps, term by term, so the arrays are the ones a bake makes.
         batches: dict = {}
         inst_cache = getattr(self, "_inst_chunks", None) or {}
+        # The groups their own planes cut (#1776): drawn cut here, never
+        # batched whole, and marked for a drawing to take them whole.
+        cut_places = self._hlr_cut_placements()
+        cut_parts: set = set()           # id() of the arrays of cut groups
         for g in self._placements():
             if (getattr(g, "billboard", False)
                     or not scene.entity_visible(g)):
                 continue
             xf = getattr(g, "xform", None)
-            if xf is not None and getattr(g, "mesh", None) is not None:
+            if (xf is not None and getattr(g, "mesh", None) is not None
+                    and id(g) not in cut_places):
                 base = self._group_chunk(
                     _proto_wrapper(self, g.mesh, _paint_of(self, g)))
                 cur = inst_cache.get(id(g))
@@ -3972,6 +4100,7 @@ class RenderMixin:
                         base["uid"], tuple(xf.data()), base.get("rev")):
                     batches.setdefault(id(base), (base, []))[1].append(xf)
                     continue
+            before = (len(tri_parts), len(hard_parts), len(soft_parts))
             ch = self._group_chunk(g)
             v0 = ch.get("v0")
             if v0 is not None and len(v0):
@@ -3993,6 +4122,10 @@ class RenderMixin:
                 n_parts.append(np.stack(
                     [np.asarray(ch["soft_n0"], dtype=np.float64), n1],
                     axis=1))
+            if id(g) in cut_places:
+                for arrs, n0 in zip((tri_parts, hard_parts, soft_parts),
+                                    before):
+                    cut_parts.update(id(a) for a in arrs[n0:])
 
         for base, xfs in batches.values():
             _batch_instances(base, xfs, tri_parts, hard_parts, soft_parts,
@@ -4000,8 +4133,19 @@ class RenderMixin:
 
         def cat(parts, shape):
             return np.concatenate(parts) if parts else np.empty(shape)
-        return (cat(tri_parts, (0, 3, 3)), cat(hard_parts, (0, 2, 3)),
-                cat(soft_parts, (0, 2, 3)), cat(n_parts, (0, 2, 3)))
+        arrays = (cat(tri_parts, (0, 3, 3)), cat(hard_parts, (0, 2, 3)),
+                  cat(soft_parts, (0, 2, 3)), cat(n_parts, (0, 2, 3)))
+        if not cut_places:
+            return arrays
+
+        def marks(parts):
+            return (np.concatenate([np.full(len(a), id(a) in cut_parts,
+                                            dtype=bool) for a in parts])
+                    if parts else np.zeros(0, dtype=bool))
+        from core.hlr import HlrGeometry
+        return HlrGeometry(arrays, self._hlr_group_parts(cut_places, False),
+                           (marks(tri_parts), marks(hard_parts),
+                            marks(soft_parts)))
 
     def _effective_style(self):
         """The display style this frame draws with (Styles): the

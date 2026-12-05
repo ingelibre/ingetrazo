@@ -438,7 +438,8 @@ def visibility_sig(scene) -> tuple:
     shared geometry) go stale across it (#1450: a copied frame came back
     with the ORIGINAL portal's layers on export). Face-level hides go
     through history and bump the version, so they need no place here;
-    style, section and shadows do not change which faces exist."""
+    style, section and shadows do not change which faces exist — but a
+    group's own cut does (#1776): which groups are cut, and where."""
     by_uid = getattr(scene, "groups_by_uid", None)
     hidden = (frozenset(uid for uid, g in by_uid().items()
                         if getattr(g, "hidden", False))
@@ -449,7 +450,18 @@ def visibility_sig(scene) -> tuple:
                   for _k, obj in georef_objects(scene)
                   if obj is not None),
             hidden,
-            bool(getattr(scene, "show_hidden_objects", False)))
+            bool(getattr(scene, "show_hidden_objects", False)),
+            _group_cut_sig(scene))
+
+
+def _group_cut_sig(scene) -> tuple:
+    """:func:`core.section.group_cut_signature`, ``()`` while no plane
+    belongs to a group (nearly every model: nothing to walk)."""
+    if not any(getattr(sp, "owner", None) is not None
+               for sp in getattr(scene, "section_planes", None) or ()):
+        return ()
+    from core.section import group_cut_signature
+    return group_cut_signature(scene)
 
 
 def georef_state(scene) -> dict:
