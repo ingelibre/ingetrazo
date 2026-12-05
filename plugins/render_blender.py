@@ -1952,6 +1952,11 @@ class RenderPanel(QWidget):
         it: ``house.png``, ``house-depth.png``…, ``house-passes.exr``."""
         import shutil
         files = [(source, path)]
+        # «Also keep the .blend file»: it goes with the image, not left in
+        # the cache folder (a user report).
+        blend = source.parent / "render.blend"
+        if source.name == "render.png" and blend.is_file():
+            files.append((blend, path.with_suffix(".blend")))
         if together:
             preview = rb.pass_path(source.parent, "cryptomatte")
             own = [p for _name, p in self._made if p != preview]
@@ -1959,13 +1964,13 @@ class RenderPanel(QWidget):
             files += [(p, path.with_name(
                 path.stem + p.name[len("render"):]))
                 for p in own + [exr] if p.is_file()]
-            # The dialog asked about the image only.
-            there = [to.name for _p, to in files[1:] if to.exists()]
-            if there and QMessageBox.question(
-                    self._viewer, tr("Save image…"),
-                    tr("These files already exist. Replace them?")
-                    + "\n\n" + "\n".join(there)) != QMessageBox.Yes:
-                return
+        # The dialog asked about the image only.
+        there = [to.name for _p, to in files[1:] if to.exists()]
+        if there and QMessageBox.question(
+                self._viewer or self, tr("Save image…"),
+                tr("These files already exist. Replace them?")
+                + "\n\n" + "\n".join(there)) != QMessageBox.Yes:
+            return
         try:
             for p, to in files:
                 shutil.copyfile(p, to)

@@ -84,6 +84,8 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Render con Blender, colores desvaídos:** los colores llegaban a Blender tal como se ven en pantalla, pero Blender los lee como luz lineal y salían más claros y lavados (un rojo 200, 50, 50 salía rosado). Ahora van convertidos, solo para el render; el glTF para otros programas no cambia (a user report).
+- **Render con Blender, «Guardar también el archivo .blend»:** sin carpeta de «Guardar en», el .blend se quedaba en la caché; ahora «Guardar imagen…» lo guarda junto a la imagen con su mismo nombre, y pregunta antes de reemplazar uno que ya exista (a user report).
 - **Láminas:** editando una vista de la lámina, hacer zoom con la rueda ya no sale de la edición (#1536) — gracias a @davidsmavrov-debug.
 - **Barras de fábrica:** una barra que no cabe pasa a la fila siguiente en vez de quedarse en su primer botón (#1784, #1177) — gracias a @canalsecuario-blip.
 - **La barra de Cámara desde foto** viene oculta de serie; sigue en Cámara ▸ Cámara desde foto y en el clic derecho de las barras (#1744) — gracias a @canalsecuario-blip.

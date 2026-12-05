@@ -169,7 +169,8 @@ def _file_hierarchy(scene, only=None):
     return materials, meshes, roots
 
 
-def save_glb(scene, path, face_me=None, only=None, by_object=False) -> None:
+def save_glb(scene, path, face_me=None, only=None, by_object=False,
+             linear_colors: bool = False) -> None:
     """Write the scene as a binary glTF (``.glb``) to ``path``.
 
     ``face_me`` turns the face-me figures toward a camera and brings them
@@ -188,7 +189,20 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False) -> None:
     ``by_object`` (with a camera) keeps the objects apart instead of one
     mesh for the whole model, each numbered in its extras, and writes every
     material's name there too, because Blender renames what is called the
-    same: what a render needs to colour them one by one."""
+    same: what a render needs to colour them one by one.
+
+    ``linear_colors``: the colours as glTF means them, linear light, as a
+    renderer reads them. IngeTrazo keeps them as the screen shows them
+    (sRGB) and the file has always carried them so, which a renderer took
+    for brighter, washed-out colours (a user report: a red of 200, 50, 50
+    rendered pink). Render with Blender asks for it; the files for other
+    programs and the round trip through our own importer keep the colours
+    as they were."""
+    def _paint(rgb) -> list:
+        if not linear_colors:
+            return list(rgb)
+        from core.render_blender import srgb_to_linear
+        return [round(srgb_to_linear(c), 6) for c in rgb]
     # With a camera the face-me figures travel as nodes of their own, each
     # with its feet and heading in extras: a renderer that moves the camera
     # (Render ▸ sync with the view) turns them instead of re-exporting.
@@ -284,7 +298,7 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False) -> None:
                                               "roughnessFactor": 1.0}}
         if info.get("plain"):                  # a colour with maps
             mat["pbrMetallicRoughness"]["baseColorFactor"] = [
-                *info["plain"], 1.0]
+                *_paint(info["plain"]), 1.0]
         elif info.get("map"):
             src = info["src"]
             tex_idx = tex_for_image.get(str(src))
@@ -312,7 +326,7 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False) -> None:
         else:
             # A colour may carry an alpha (an imported model's): the
             # exporter refused the whole file over it (pileta.igz).
-            r, g, b = tuple(info["color"])[:3]
+            r, g, b = _paint(tuple(info["color"])[:3])
             mat["pbrMetallicRoughness"]["baseColorFactor"] = [r, g, b, 1.0]
         # The finish (core.finish): plain glTF for every program, and the
         # name in extras for Render with Blender's full materials.

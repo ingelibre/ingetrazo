@@ -632,9 +632,11 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         return camera.eye() - camera.target
 
     passes = [] if serve else clean_passes(passes, engine)
+    # The colours in linear light, as Blender reads them: sent as they show
+    # on screen they came out washed out (a user report).
     save_glb(scene, glb, face_me=toward,
              by_object=bool({"material_id", "object_id", "cryptomatte"}
-                            & set(passes)))
+                            & set(passes)), linear_colors=True)
     panorama = (panorama_dict(scene, panorama_light)
                 if ambience == "panorama" else None)
     if panorama is not None:
