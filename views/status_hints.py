@@ -110,7 +110,7 @@ HINTS: dict = {
     "terrain_deform": ("Click the ground to push. Type the radius first.",
                        "Move up or down and click, or type the height and Enter."),
     "terrain_stamp": {
-        "idle": "Click the face with the platform's shape. Type the slope width first.",
+        "idle": "Click the face with the platform's shape. Type the slope in percent first.",
         "ground": "Click the ground to stamp the platform into.",
         "height": "Move up or down and click, or type the rise above the shape and Enter.",
     },

@@ -346,6 +346,7 @@ class History:
         # looks for its own command on top of the stack (a hot retype)
         # still finds it.
         self._follow_openings(cmd, openings_before)
+        self._follow_platforms(cmd)
         self._keep_paint_cv(cmd, before)
         self.undo_stack.append(cmd)
         cap = int(getattr(self, "max_steps", 0) or 0)
@@ -354,6 +355,25 @@ class History:
         self.redo_stack.clear()
         self._rebind_dimensions()
         return True
+
+    def _follow_platforms(self, cmd) -> None:
+        """Terrains with live platforms (core/terrain_platform.py): made
+        again when a platform changed, settled when something else edited
+        the ground - in this same undo step."""
+        from core import terrain_platform
+        try:
+            made = terrain_platform.follow(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        if not made:
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + made
+        if callable(self.on_notice) and any(m.settled for m in made):
+            from core.i18n import tr
+            self.on_notice(tr(
+                "The terrain was edited by hand: its platforms stay where "
+                "they are, and are no longer editable"))
 
     def _follow_openings(self, cmd, openings_before) -> None:
         from core import openings

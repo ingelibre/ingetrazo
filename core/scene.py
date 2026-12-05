@@ -749,6 +749,9 @@ class Scene:
             from core.group import transformed_mesh
             group.mesh = transformed_mesh(group.mesh, xform)
         group.xform = QMatrix4x4()
+        # A terrain with live platforms keeps its base in its own frame.
+        from core.terrain_platform import rebase_frame as _rebase_terrain
+        _rebase_terrain(group, xform)
 
     def end_one_group_edit(self) -> None:
         """Leave the INNERMOST group only — Esc, which steps out
