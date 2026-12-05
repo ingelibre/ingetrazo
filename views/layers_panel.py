@@ -936,10 +936,50 @@ class HatchGrid(QWidget):
         self.layout().activate()
         self.setFixedSize(self.sizeHint().width(),
                           self.minimumSizeHint().height())
+        self._fit_the_screen(outer, body)
         for n, b in self.more_boxes.items():
             b.setVisible(self.more_buttons[n].isChecked())
         self._refresh_preview()
         QTimer.singleShot(0, self.search.setFocus)
+
+    def _room_height(self) -> int:
+        """How tall the picker may be: the height of the screen it opens on
+        (the one under the pointer), less the popover's frame."""
+        from PySide6.QtGui import QCursor
+        screen = (QApplication.screenAt(QCursor.pos())
+                  or QApplication.primaryScreen())
+        if screen is None:
+            return 1 << 20
+        return screen.availableGeometry().height() - 4 * MENU_MARGIN
+
+    def _fit_the_screen(self, outer, body) -> None:
+        """A picker taller than its screen — a script whose font is taller
+        than the Latin one (Arabic, Lao, Thai… on a laptop of 768 px) —
+        puts its catalogue and settings in a scroll area, so the answers at
+        the foot stay in sight; one that fits is left exactly as it is."""
+        self.fit_scroll = None
+        room = self._room_height()
+        if self.height() <= room:
+            return
+        from PySide6.QtWidgets import QFrame, QScrollArea
+        at = outer.indexOf(body)
+        outer.takeAt(at)
+        holder = QWidget()
+        body.setContentsMargins(0, 0, 0, 0)   # a widget's own: no style margins
+        holder.setLayout(body)
+        area = QScrollArea(self)
+        area.setObjectName("hatchPickerScroll")
+        area.setFrameShape(QFrame.NoFrame)
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(holder)
+        area.viewport().setAutoFillBackground(False)
+        holder.setAutoFillBackground(False)
+        outer.insertWidget(at, area, 1)
+        self.fit_scroll = area
+        self.setFixedSize(self.width()
+                          + area.verticalScrollBar().sizeHint().width(),
+                          room)
 
     def _model_band(self, shown: bool, own: bool, fill: str):
         """«Show the hatches in the model's cuts» on a band of its own, with

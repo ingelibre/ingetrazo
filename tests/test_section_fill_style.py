@@ -350,10 +350,21 @@ def test_the_panel_says_when_no_layer_has_a_hatch(win):
     assert panel._no_hatches.isHidden()
 
 
-def test_the_picker_with_the_check_still_fits_a_laptop():
+#: Latin, Cyrillic and Greek: their text is as tall as the picker was
+#: drawn for, and it must fit a laptop's 600 px WITHOUT scrolling.
+_PLAIN_SCRIPTS = {"bg", "ca", "de", "el", "en", "es", "eu", "fr", "id", "it",
+                  "mk", "pl", "pt-BR", "ro", "ru", "sr", "tr", "uk", "vi"}
+
+
+def test_the_picker_with_the_check_still_fits_a_laptop(monkeypatch):
+    """On a laptop (600 px for the picker) in every language. A script
+    whose font is taller than the Latin one (Arabic, Lao, Thai... with the
+    Noto fonts: 620-726 px) scrolls its catalogue and settings instead of
+    running off the screen; the rest fit as they are."""
     from core import i18n
     from views.layers_panel import HatchGrid
     QApplication.instance() or QApplication([])
+    monkeypatch.setattr(HatchGrid, "_room_height", lambda self: 600)
     was = i18n.current_language()
     try:
         for lang in i18n.available_languages():
@@ -362,6 +373,8 @@ def test_the_picker_with_the_check_still_fits_a_laptop():
                 grid = HatchGrid("brick", in_model=(
                     shown, own, i18n.tr("Cross-hatched")))
                 assert grid.width() <= 1120 and grid.height() <= 600, lang
+                if lang in _PLAIN_SCRIPTS:
+                    assert grid.fit_scroll is None, lang
                 room = (grid.width() - 20           # the picker's margins
                         - 22                        # the band's, its frame
                         - grid.model_note.indent())
@@ -370,3 +383,39 @@ def test_the_picker_with_the_check_still_fits_a_laptop():
                 grid.deleteLater()
     finally:
         i18n.set_language(was)
+
+
+def test_a_picker_taller_than_its_screen_scrolls_and_keeps_its_answers(
+        monkeypatch):
+    """Taller than the room the screen gives it, the picker scrolls its
+    catalogue and settings: never taller than the screen, «Done» and
+    «Cancel» in sight at its foot, nothing cut on the right."""
+    from PySide6.QtWidgets import QScrollArea
+    from views.layers_panel import HatchGrid
+    QApplication.instance() or QApplication([])
+    whole = HatchGrid("brick", in_model=(True, False, "Solid"))
+    assert whole.fit_scroll is None
+    assert not whole.findChildren(QScrollArea, "hatchPickerScroll")
+    tall, wide = whole.height(), whole.width()
+    whole.deleteLater()
+    room = tall - 150
+    monkeypatch.setattr(HatchGrid, "_room_height", lambda self: room)
+    grid = HatchGrid("brick", in_model=(True, False, "Solid"))
+    try:
+        assert grid.height() == room
+        area = grid.fit_scroll
+        assert area is not None and area.isAncestorOf(grid.settings)
+        assert area.isAncestorOf(grid.scroll)
+        assert not area.isAncestorOf(grid.done_button)
+        assert not area.isAncestorOf(grid.model_check)
+        grid.show()
+        QApplication.processEvents()
+        assert area.verticalScrollBar().maximum() > 0
+        # As wide as before, plus the scroll bar: nothing narrower inside.
+        assert grid.width() > wide
+        assert area.widget().width() >= wide - 20
+        foot = grid.done_button.mapTo(grid, grid.done_button.rect()
+                                      .bottomLeft()).y()
+        assert foot < grid.height()
+    finally:
+        grid.deleteLater()
