@@ -1262,13 +1262,12 @@ class MainWindow(QMainWindow):
         if self.size() != size:
             self.layout().activate()
             self.resize(size)
-        # Not in the factory layout: shown, as it starts, and back in its
-        # first place beside the camera buttons.
+        # Not in the factory layout: hidden, as it starts; shown again, it
+        # goes back to its first place beside the camera buttons.
         photo_tb = getattr(self, "_photo_toolbar", None)
         if photo_tb is not None:
             QSettings().remove(self._PHOTO_TOOLBAR_PLACED)
             photo_tb.hide()
-            photo_tb.show()
         QTimer.singleShot(0, self, self._pack_toolbars)
 
     def _dock_tab_rows(self, docks) -> list:
@@ -1331,6 +1330,7 @@ class MainWindow(QMainWindow):
         Walkthrough (2026-09-19) goes at the left, under Annotate — below
         the 3D Text button, where Marco asked for it."""
         from PySide6.QtCore import Qt
+        self._hide_photo_toolbar_once(st)
         key = "ui/placed/walkthrough"
         tb = self.toolbars.get("walkthrough")
         if tb is None or st.value(key) is not None:
@@ -1340,6 +1340,20 @@ class MainWindow(QMainWindow):
             self.addToolBar(Qt.LeftToolBarArea, tb)
             tb.show()
         st.setValue(key, 1)
+
+    #: Set once the Camera from Photo toolbar has been hidden for a layout
+    #: saved while it started shown (0.6.2 to 0.6.4).
+    _PHOTO_TOOLBAR_HIDDEN = "ui/hidden_by_default/photo_match_toolbar"
+
+    def _hide_photo_toolbar_once(self, st) -> None:
+        """The Camera from Photo toolbar used to start shown, and a layout
+        saved since keeps it shown though nobody asked for it. Hidden once,
+        like a fresh start; shown again by the user, it stays."""
+        tb = getattr(self, "_photo_toolbar", None)
+        if tb is None or st.value(self._PHOTO_TOOLBAR_HIDDEN) is not None:
+            return
+        st.setValue(self._PHOTO_TOOLBAR_HIDDEN, 1)
+        tb.hide()
 
     # ---- Auto-save (Preferences ▸ General) ----------------------------------
     def _setup_autosave(self) -> None:
@@ -2427,14 +2441,15 @@ class MainWindow(QMainWindow):
                           (self._act_reset_photo_lines, "photo_reset")):
             act.setIcon(tool_icon(icon))
             self._icon_actions.append((act, icon))
-        # The same three as a toolbar of their own, shown from the start;
-        # hidden from the toolbars' right-click list, the saved layout
-        # keeps it hidden. Its first place is beside the camera buttons
+        # The same three as a toolbar of their own, hidden from the start:
+        # shown from the toolbars' right-click list, the saved layout
+        # keeps it shown. Its first place is beside the camera buttons
         # (_on_photo_toolbar_shown), not where Qt leaves a new bar.
         tb = self._new_toolbar(tr("Camera from Photo"), "photo_match_toolbar")
         tb.addAction(self._act_camera_from_photo)
         tb.addAction(self._act_edit_photo_lines)
         tb.addAction(self._act_reset_photo_lines)
+        tb.hide()
         self._photo_toolbar = tb
         tb.visibilityChanged.connect(self._on_photo_toolbar_shown)
 

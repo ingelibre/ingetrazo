@@ -611,14 +611,13 @@ def test_the_photo_in_front_is_painted_over_the_model(win, tmp_path):
 
 
 # ---- The toolbar ---------------------------------------------------------------
-def test_the_photo_toolbar_starts_shown_and_is_offered(win):
-    """Camera from Photo as a toolbar of its own: shown on a fresh start,
-    listed with the others on the toolbars' right-click menu to hide."""
+def test_the_photo_toolbar_starts_hidden_and_is_offered(win):
+    """Camera from Photo as a toolbar of its own: hidden on a fresh start,
+    listed with the others on the toolbars' right-click menu to show."""
     from PySide6.QtWidgets import QToolBar
     tb = win.findChild(QToolBar, "photo_match_toolbar")
     assert tb is not None and tb is win._photo_toolbar
-    assert not tb.isHidden()
-    tb.hide()
+    assert tb.isHidden()
     assert tb.windowTitle() == "Camera from Photo"
     assert [a.objectName() for a in tb.actions()] == [
         "camera_from_photo", "edit_photo_lines", "reset_photo_lines"]
@@ -630,33 +629,72 @@ def test_the_photo_toolbar_starts_shown_and_is_offered(win):
     assert not tb.isHidden()
 
 
-def test_restore_default_toolbars_shows_it_again(win):
+def test_restore_default_toolbars_hides_it_again(win):
+    from PySide6.QtCore import QSettings
     tb = win._photo_toolbar
-    tb.hide()
+    tb.show()
+    for _ in range(5):
+        QApplication.processEvents()
     win.restore_default_toolbars()
     for _ in range(5):
         QApplication.processEvents()
-    assert not tb.isHidden()
-    assert not win._photo_toolbar_cramped()
+    assert tb.isHidden()
+    # Shown again, it goes back to its first place.
+    assert QSettings().value(win._PHOTO_TOOLBAR_PLACED) is None
 
 
-def test_a_hidden_photo_toolbar_stays_hidden_next_time(win, tmp_path,
-                                                       monkeypatch):
-    """Hidden by the user, the saved layout keeps it hidden."""
+def test_a_shown_photo_toolbar_stays_shown_next_time(win, tmp_path,
+                                                     monkeypatch):
+    """Shown by the user, the saved layout keeps it shown."""
     tb = win._photo_toolbar
-    tb.hide()
+    tb.show()
     QApplication.processEvents()
     state = win.saveState()
     monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])
     from views.main_window import MainWindow
     other = MainWindow()
     try:
-        assert not other._photo_toolbar.isHidden()   # a fresh start
+        assert other._photo_toolbar.isHidden()       # a fresh start
         other.restoreState(state)
-        assert other._photo_toolbar.isHidden()
+        assert not other._photo_toolbar.isHidden()
     finally:
         other._saved_version = other.viewport.scene.version
         other.close()
+
+
+def test_a_layout_saved_with_it_shown_hides_it_once(win, tmp_path,
+                                                    monkeypatch):
+    """A layout saved while the bar started shown (0.6.2 to 0.6.4) keeps
+    it shown though nobody asked for it: the next start hides it, once.
+    Shown again by the user, the start after leaves it shown."""
+    from PySide6.QtCore import QSettings
+    win._photo_toolbar.show()
+    QApplication.processEvents()
+    shown = win.saveState()
+    monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])
+    from views.main_window import MainWindow
+    st = QSettings()
+    old_state = st.value("ui/window_state")
+    old_mark = st.value(win._PHOTO_TOOLBAR_HIDDEN)
+    try:
+        st.setValue("ui/window_state", shown)
+        st.remove(win._PHOTO_TOOLBAR_HIDDEN)
+        for hidden in (True, False):
+            other = MainWindow()
+            try:
+                assert other._photo_toolbar.isHidden() is hidden
+                assert st.value(win._PHOTO_TOOLBAR_HIDDEN) is not None
+            finally:
+                other._saved_version = other.viewport.scene.version
+                other.close()
+            st.setValue("ui/window_state", shown)
+    finally:
+        for key, val in (("ui/window_state", old_state),
+                         (win._PHOTO_TOOLBAR_HIDDEN, old_mark)):
+            if val is None:
+                st.remove(key)
+            else:
+                st.setValue(key, val)
 
 
 def _bars_in_row(win, bar):
@@ -690,7 +728,8 @@ def test_shown_the_first_time_it_goes_after_the_standard_views(win):
         assert row.index(tb) == row.index(views) + 1
     # Once placed, a hide and show leaves it where it is.
     assert QSettings().value(win._PHOTO_TOOLBAR_PLACED) is not None
-    win.restore_default_toolbars()          # placed again, from scratch
+    win.restore_default_toolbars()          # hidden, its place forgotten
+    tb.show()                               # placed again, from scratch
     for _ in range(5):
         QApplication.processEvents()
     assert QSettings().value(win._PHOTO_TOOLBAR_PLACED) is not None
