@@ -5357,6 +5357,21 @@ class MainWindow(QMainWindow):
             act.setStatusTip(tip)
             act.triggered.connect(handler)
             export_menu.addAction(act)
+        # The selection as a document of its own (#483): to take a piece of
+        # furniture to another project, or keep it for later. Greyed with
+        # nothing selected.
+        export_menu.addSeparator()
+        self._export_selection_action = QAction(
+            tr("IngeTrazo (.igz), selection only…"), self)
+        self._export_selection_action.setStatusTip(tr(
+            "Save what is selected to a separate .igz file, to open it or "
+            "import it into another model."))
+        self._export_selection_action.triggered.connect(
+            self._on_save_selection)
+        export_menu.addAction(self._export_selection_action)
+        export_menu.aboutToShow.connect(
+            lambda: self._export_selection_action.setEnabled(
+                bool(self.viewport.scene.selection)))
         actions.append(export_menu)
 
         # Components moved to the Properties tray (a panel with
@@ -7699,6 +7714,7 @@ class MainWindow(QMainWindow):
         if has_mesh or has_group:
             menu.addAction(tr("Cut"), lambda: self.viewport.cut_selection())
             menu.addAction(tr("Copy"), lambda: self.viewport.copy_selection())
+            menu.addAction(tr("Save Selection as .igz…"), self._on_save_selection)
         if sel:
             menu.addAction(tr("Zoom Selection"), self._on_zoom_selection)
             menu.addAction(tr("Delete"), self._on_delete_selection)
@@ -12530,6 +12546,51 @@ class MainWindow(QMainWindow):
         if not comps or len({id(g.mesh) for g in comps}) != 1:
             return None
         return comps[0]
+
+    def _on_save_selection(self) -> None:
+        """File ▸ Export ▸ IngeTrazo (.igz), selection only and
+        the right click's Save Selection as .igz (#483)."""
+        sel = list(self.viewport.scene.selection)
+        if not sel:
+            self.statusBar().showMessage(tr("Select something to save"), 4000)
+            return
+        from core import user_library as lib
+        one = lib.selection_component(sel)
+        if one is None and len(sel) == 1 and isinstance(sel[0], Group):
+            one = sel[0]
+        name = (one.name if one is not None and one.name
+                else tr("Selection"))
+        # Beside the open document (a new one: the dialog's own folder).
+        suggested = lib.safe_name(name) + lib.SUFFIX
+        if self._current_path is not None:
+            suggested = str(self._current_path.parent / suggested)
+        path_str, _ = file_dialogs.getSaveFileName(
+            self, tr("Save Selection As"), suggested, IGZ_FILE_FILTER)
+        if path_str:
+            self.save_selection_to(Path(path_str))
+
+    def save_selection_to(self, path):
+        """Write the selection to ``path`` as a document of its own; the
+        path written, or ``None`` when it failed (said in a message)."""
+        from core import user_library as lib
+        from views import document_thumbnail
+        # The picture the file manager shows, of the selection alone. Hiding
+        # the rest for it bumps the version: a saved model stays saved.
+        clean = self.viewport.scene.version == self._saved_version
+        picture = document_thumbnail.for_selection(self.viewport)
+        if clean:
+            self._saved_version = self.viewport.scene.version
+        try:
+            path = lib.save_selection(self.viewport.scene.selection,
+                                      self.viewport.scene, path,
+                                      thumbnail=picture)
+        except Exception as exc:  # noqa: BLE001 - disk full, no permission…
+            QMessageBox.warning(self, tr("Save Selection As"),
+                                tr("Could not save {p}: {e}", p=path, e=exc))
+            return None
+        self.statusBar().showMessage(
+            tr("Selection saved as {name}", name=path.name), 6000)
+        return path
 
     def save_component_to_library(self, definition, folder=None):
         """Write ``definition``'s component to a file of its own in «My
