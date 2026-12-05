@@ -4986,5 +4986,8 @@
  "Left (−X)": "Sol (−X)",
  "Right (+X)": "Sağ (+X)",
  "Top (+Z)": "Üst (+Z)",
- "Bottom (−Z)": "Alt (−Z)"
+ "Bottom (−Z)": "Alt (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Modeli 2017 biçiminde bir .skp dosyası olarak kaydeder; 2017 sürümü ve sonraki tüm sürümler açar, grupları, bileşenleri, malzemeleri, dokuları ve etiketleriyle birlikte.",
+ "The model has no visible faces to export as .skp.": "Modelde .skp olarak dışa aktarılacak görünür yüz yok."
 }

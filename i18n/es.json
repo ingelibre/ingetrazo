@@ -4978,5 +4978,8 @@
  "Right (+X)": "Derecha (+X)",
  "Top (+Z)": "Superior (+Z)",
  "Bottom (−Z)": "Inferior (−Z)",
- "Base plane (blue axis)": "Plano base (eje azul)"
+ "Base plane (blue axis)": "Plano base (eje azul)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Guarda el modelo como archivo .skp en el formato 2017, que abren la versión 2017 y todas las posteriores, con sus grupos, componentes, materiales, texturas y etiquetas.",
+ "The model has no visible faces to export as .skp.": "El modelo no tiene caras visibles que exportar como .skp."
 }

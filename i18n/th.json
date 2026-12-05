@@ -4982,5 +4982,8 @@
  "Left (−X)": "ซ้าย (−X)",
  "Right (+X)": "ขวา (+X)",
  "Top (+Z)": "ด้านบน (+Z)",
- "Bottom (−Z)": "ด้านล่าง (−Z)"
+ "Bottom (−Z)": "ด้านล่าง (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "บันทึกโมเดลเป็นไฟล์ .skp ในรูปแบบ 2017 ซึ่งเปิดได้ในเวอร์ชัน 2017 และทุกเวอร์ชันหลังจากนั้น พร้อมกลุ่ม คอมโพเนนต์ วัสดุ เท็กซ์เจอร์ และแท็ก",
+ "The model has no visible faces to export as .skp.": "โมเดลไม่มีหน้าที่มองเห็นได้สำหรับส่งออกเป็น .skp"
 }

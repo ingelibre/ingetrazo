@@ -5006,5 +5006,8 @@
  "Left (−X)": "Trái (−X)",
  "Right (+X)": "Phải (+X)",
  "Top (+Z)": "Trên (Mặt bằng) (+Z)",
- "Bottom (−Z)": "Mặt đáy (−Z)"
+ "Bottom (−Z)": "Mặt đáy (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Lưu mô hình thành tệp .skp ở định dạng 2017, mở được trong phiên bản 2017 và mọi phiên bản sau, cùng các nhóm, thành phần, vật liệu, kết cấu bề mặt và thẻ.",
+ "The model has no visible faces to export as .skp.": "Mô hình không có mặt nào hiển thị để xuất ra .skp."
 }

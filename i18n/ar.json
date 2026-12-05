@@ -5015,5 +5015,8 @@
  "Left (−X)": "أيسر (−X)",
  "Right (+X)": "أيمن (+X)",
  "Top (+Z)": "علوي (+Z)",
- "Bottom (−Z)": "سفلي (−Z)"
+ "Bottom (−Z)": "سفلي (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "احفظ النموذج كملف ‎.skp‎ بتنسيق 2017، الذي يفتحه إصدار 2017 وكل الإصدارات اللاحقة، مع مجموعاته ومكوّناته وموادّه وخاماته ووسومه.",
+ "The model has no visible faces to export as .skp.": "لا يحتوي النموذج على أوجه مرئية لتصديرها بصيغة ‎.skp‎."
 }

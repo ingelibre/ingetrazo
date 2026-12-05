@@ -4979,5 +4979,8 @@
  "Left (−X)": "Sinistra (−X)",
  "Right (+X)": "Destra (+X)",
  "Top (+Z)": "Alto (+Z)",
- "Bottom (−Z)": "Sotto (−Z)"
+ "Bottom (−Z)": "Sotto (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salva il modello come file .skp nel formato 2017, che si apre con la versione 2017 e tutte le successive, con i suoi gruppi, componenti, materiali, texture e tag.",
+ "The model has no visible faces to export as .skp.": "Il modello non ha facce visibili da esportare come .skp."
 }

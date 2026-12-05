@@ -4978,5 +4978,8 @@
  "IfcOutlet": "IfcOutlet",
  "IfcLightFixture": "IfcLightFixture",
  "IfcSystemFurnitureElement": "IfcSystemFurnitureElement",
- "IfcElectricAppliance": "IfcElectricAppliance"
+ "IfcElectricAppliance": "IfcElectricAppliance",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Αποθηκεύει το μοντέλο ως αρχείο .skp σε μορφή 2017, που ανοίγει η έκδοση 2017 και κάθε νεότερη, με τις ομάδες, τα στοιχεία, τα υλικά, τις υφές και τις ετικέτες του.",
+ "The model has no visible faces to export as .skp.": "Το μοντέλο δεν έχει ορατές όψεις για εξαγωγή ως .skp."
 }

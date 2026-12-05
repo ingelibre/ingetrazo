@@ -145,8 +145,9 @@ welcome arch with all its rebar (also attached to every release as
   per-side face materials, translucency, layers, scenes, dimensions and
   leader texts. Pure Python and offline — powered by
   [OpenSKP](https://github.com/iamahsanmehmood/openskp) (see
-  [Acknowledgements](#acknowledgements)). There is no `.skp` export: to take
-  a model to another program, export COLLADA `.dae`, OBJ or glTF.
+  [Acknowledgements](#acknowledgements)). Export ▸ SKP 2017 writes a `.skp`
+  in the classic 2017 format, which the 2017 version and every later one
+  opens; OpenSKP 1.8 builds that file entirely in code, with no template.
 - **Files** — native `.igz` save/open (self-contained: textures travel inside
 the document), **import STL (with principal-plane or advanced all-surface
   coplanar merging), OBJ

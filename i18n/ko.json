@@ -4987,5 +4987,8 @@
  "Left (−X)": "왼쪽 (−X)",
  "Right (+X)": "오른쪽 (+X)",
  "Top (+Z)": "위 (+Z)",
- "Bottom (−Z)": "아래 (−Z)"
+ "Bottom (−Z)": "아래 (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "모델을 2017 형식의 .skp 파일로 저장합니다. 2017 버전과 이후 모든 버전에서 열리며 그룹, 컴포넌트, 재질, 텍스처, 태그가 유지됩니다.",
+ "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다."
 }

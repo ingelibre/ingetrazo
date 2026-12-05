@@ -4982,5 +4982,8 @@
  "Left (−X)": "左視圖 (−X)",
  "Right (+X)": "右視圖 (+X)",
  "Top (+Z)": "俯視圖 (+Z)",
- "Bottom (−Z)": "仰視圖 (−Z)"
+ "Bottom (−Z)": "仰視圖 (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "將模型儲存為 2017 格式的 .skp 檔案，2017 版及之後的所有版本都能開啟，並保留其群組、元件、材質、紋理和標籤。",
+ "The model has no visible faces to export as .skp.": "模型中沒有可匯出為 .skp 的可見面。"
 }

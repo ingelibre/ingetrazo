@@ -4979,5 +4979,8 @@
  "Left (−X)": "左面 (−X)",
  "Right (+X)": "右面 (+X)",
  "Top (+Z)": "上面 (+Z)",
- "Bottom (−Z)": "下面 (−Z)"
+ "Bottom (−Z)": "下面 (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "モデルを 2017 形式の .skp ファイルとして保存します。2017 以降のすべてのバージョンで開け、グループ、コンポーネント、マテリアル、テクスチャ、タグも保たれます。",
+ "The model has no visible faces to export as .skp.": ".skp として書き出せる表示中の面がモデルにありません。"
 }

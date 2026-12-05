@@ -4982,5 +4982,8 @@
  "Left (−X)": "Kiri (−X)",
  "Right (+X)": "Kanan (+X)",
  "Top (+Z)": "Atas (+Z)",
- "Bottom (−Z)": "Bawah (−Z)"
+ "Bottom (−Z)": "Bawah (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Simpan model sebagai berkas .skp dalam format 2017, yang dapat dibuka versi 2017 dan semua versi sesudahnya, lengkap dengan grup, komponen, material, tekstur, dan tagnya.",
+ "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp."
 }

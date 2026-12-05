@@ -4982,5 +4982,8 @@
  "Left (−X)": "ດ້ານຊ້າຍ (−X)",
  "Right (+X)": "ດ້ານຂວາ (+X)",
  "Top (+Z)": "ດ້ານເທິງ (+Z)",
- "Bottom (−Z)": "ດ້ານລຸ່ມ (−Z)"
+ "Bottom (−Z)": "ດ້ານລຸ່ມ (−Z)",
+ "SKP 2017 (.skp)…": "SKP 2017 (.skp)…",
+ "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "ບັນທຶກແບບຈຳລອງເປັນໄຟລ໌ .skp ໃນຮູບແບບ 2017 ເຊິ່ງເປີດໄດ້ໃນເວີຊັນ 2017 ແລະ ທຸກເວີຊັນຫຼັງຈາກນັ້ນ ພ້ອມກຸ່ມ, ອົງປະກອບ, ວັດສະດຸ, ພື້ນຜິວ ແລະ ແທັກ.",
+ "The model has no visible faces to export as .skp.": "ແບບຈຳລອງບໍ່ມີໜ້າທີ່ເຫັນໄດ້ເພື່ອສົ່ງອອກເປັນ .skp."
 }
