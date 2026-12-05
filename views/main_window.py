@@ -5055,7 +5055,9 @@ class MainWindow(QMainWindow):
             dock.setWidget(scroll)
             self.layout().activate()
 
-    def _on_manage_extensions(self) -> None:
+    def _on_manage_extensions(self, *_a, search: str = "") -> None:
+        """The Extension manager; with ``search``, already looking for it in
+        its pages (Render ▸ «More options: Render Studio extension…»)."""
         dialog = self._extension_manager_dialog
         if dialog is None:
             # An exception in a menu slot goes to stderr, and a windowed
@@ -5076,6 +5078,9 @@ class MainWindow(QMainWindow):
                        error=f"{type(exc).__name__}: {exc}"))
                 return
             self._extension_manager_dialog = dialog
+        if search:
+            for page in dialog._pages.values():
+                page["search"].setText(search)
         dialog.exec()
         if dialog._restart_requested:
             dialog._restart_requested = False

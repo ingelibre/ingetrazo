@@ -475,7 +475,7 @@ def _bring(path: str, work: Path) -> str:
     return str(there)
 
 
-LIGHT_KINDS = ("point", "spot")
+LIGHT_KINDS = ("point", "spot", "area")
 #: A light's colour is its temperature, from a candle to a blue sky.
 MIN_KELVIN, MAX_KELVIN = 1800, 10000
 #: The three names the first version stored (and still reads): warm ≈ a
@@ -483,7 +483,29 @@ MIN_KELVIN, MAX_KELVIN = 1800, 10000
 NAMED_KELVIN = {"warm": 2700, "neutral": 4000, "cool": 6500}
 DEFAULT_KELVIN = 2700
 #: Watts in Blender's terms, a sensible start for each kind.
-DEFAULT_POWER = {"point": 400.0, "spot": 1500.0}
+DEFAULT_POWER = {"point": 400.0, "spot": 1500.0, "area": 100.0}
+#: An area light's rectangle, in metres (width, depth): a ceiling panel.
+DEFAULT_AREA_SIZE = (1.2, 0.6)
+AREA_SIZE_RANGE = (0.05, 20.0)
+
+
+def area_axes(d) -> tuple:
+    """The two sides of an area light that shines along ``d``: ``(x, y)``
+    unit vectors across its rectangle. ``y`` leans to north (+Y) — east
+    (+X) for one that looks north or south — so a panel facing down has
+    its width east–west and its depth north–south. The script in Blender
+    lays the rectangle along the same two."""
+    x, y, z = (float(v) for v in d)
+    n = math.sqrt(x * x + y * y + z * z) or 1.0
+    z_ = (-x / n, -y / n, -z / n)                  # the light's back
+    hint = (0.0, 1.0, 0.0) if abs(z_[1]) < 0.99 else (1.0, 0.0, 0.0)
+    dot = sum(a * b for a, b in zip(hint, z_))
+    yv = [h - dot * c for h, c in zip(hint, z_)]
+    ln = math.sqrt(sum(c * c for c in yv)) or 1.0
+    yv = [c / ln for c in yv]
+    xv = [yv[1] * z_[2] - yv[2] * z_[1], yv[2] * z_[0] - yv[0] * z_[2],
+          yv[0] * z_[1] - yv[1] * z_[0]]
+    return tuple(xv), tuple(yv)
 
 
 def kelvin_to_rgb(kelvin: float) -> tuple:
@@ -541,6 +563,15 @@ def clean_lights(raw) -> list:
             angle = float(lt.get("angle", 60.0))
         except (AttributeError, KeyError, TypeError, ValueError):
             continue
+        # An area light's rectangle; a bad one is the default, not lost.
+        lo, hi = AREA_SIZE_RANGE
+        try:
+            size = [max(lo, min(hi, float(v))) for v in
+                    lt.get("size", DEFAULT_AREA_SIZE)][:2]
+        except (TypeError, ValueError):
+            size = []
+        if len(size) != 2 or not all(math.isfinite(v) for v in size):
+            size = list(DEFAULT_AREA_SIZE)
         if len(pos) != 3 or not all(math.isfinite(v) for v in pos + d):
             continue
         if math.hypot(*d) < 1e-9:
@@ -564,15 +595,71 @@ def clean_lights(raw) -> list:
             rgb, kelvin = None, DEFAULT_KELVIN
         if rgb is None:
             rgb = kelvin_to_rgb(kelvin)
-        out.append({
+        entry = {
             "kind": kind, "pos": pos, "dir": d, "kelvin": kelvin,
             "color": list(rgb),
             "power": max(0.0, min(power, 1e6)),
             "angle": max(1.0, min(angle, 179.0)),
             "on": bool(lt.get("on", True)),
             "name": str(lt.get("name", "")),
-        })
+        }
+        if kind == "area":
+            entry["size"] = size
+        out.append(entry)
     return out
+
+
+# ---- The camera: exposure, white balance, depth of field ----------------------
+
+#: Exposure the user adds to the ambience's own (EV, stops of light).
+EXPOSURE_RANGE = (-5.0, 5.0)
+#: The white balance is a temperature, as on a photo camera: the light of
+#: that temperature comes out white. Daylight's, the default, changes
+#: nothing; lower turns the picture cooler (a warm lamp looks white),
+#: higher warmer.
+NEUTRAL_KELVIN = 6500
+WHITE_BALANCE_RANGE = (2000, 12000)
+#: The apertures offered for the depth of field: the smaller the number,
+#: the less is sharp around the point in focus.
+FSTOPS = (1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11.0, 16.0, 22.0)
+DEFAULT_FSTOP = 2.8
+
+
+def clean_camera(raw) -> dict:
+    """The render camera's settings from the document, validated:
+    ``{"exposure": EV, "white_balance": K, "dof": bool, "focus": [x, y, z]
+    or None, "fstop": f}`` — nothing set gives the render of always."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def num(key, default, lo, hi):
+        try:
+            v = float(raw.get(key, default))
+        except (TypeError, ValueError):
+            return default
+        return max(lo, min(hi, v)) if math.isfinite(v) else default
+    focus = raw.get("focus")
+    try:
+        focus = [float(v) for v in focus][:3] if focus is not None else None
+        if focus is not None and (len(focus) != 3 or not all(
+                math.isfinite(v) for v in focus)):
+            focus = None
+    except (TypeError, ValueError):
+        focus = None
+    return {"exposure": round(num("exposure", 0.0, *EXPOSURE_RANGE), 2),
+            "white_balance": int(num("white_balance", NEUTRAL_KELVIN,
+                                     *WHITE_BALANCE_RANGE)),
+            "dof": raw.get("dof") is True,
+            "focus": focus,
+            "fstop": num("fstop", DEFAULT_FSTOP, FSTOPS[0], FSTOPS[-1])}
+
+
+def focus_distance(eye, target, point) -> float:
+    """How far ahead of the camera ``point`` is, along the view: what
+    Blender's focus distance means (a plane, not a sphere, in focus)."""
+    fwd = [t - e for t, e in zip(target, eye)]
+    n = math.sqrt(sum(c * c for c in fwd)) or 1.0
+    return max(0.01, sum((p - e) * f / n
+                         for p, e, f in zip(point, eye, fwd)))
 
 
 #: The real sun's disc, in degrees: the crisp shadows of a clear day.
@@ -599,7 +686,8 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               sun_scale: float = 1.0, soft_spread: float = 0.0,
               panorama_light: float = 1.0, panorama_sun: bool = False,
               serve: bool = False, passes=(), style_sky: bool = False,
-              transparent: bool = False, section=()) -> Path:
+              transparent: bool = False, section=(),
+              camera_settings=None) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
@@ -615,7 +703,9 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     of the physical sky (#1698). ``transparent``: no background — the
     image's alpha is 0 where no model is, and the ground only catches the
     shadows (#100). ``section``: :func:`section_cuts`, the cut of the view
-    with its fill (#289)."""
+    with its fill (#289). ``camera_settings``: :func:`clean_camera` — the
+    exposure added to the ambience's, the white balance and the depth of
+    field; ``None`` or the defaults leave the render as it always was."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
@@ -652,6 +742,7 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         floor["shadows_only"] = True
     sky_colors = (style_sky_dict(scene)
                   if style_sky and ambience == "day" else None)
+    cam_set = clean_camera(camera_settings)
     if floor is not None and sky_colors is not None:
         floor["color"] = sky_colors["ground"]
     job = {
@@ -663,7 +754,7 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         "samples": SAMPLES[engine][max(0, min(2, int(quality)))],
         "camera": camera_dict(camera),
         "ambience": ambience,
-        "exposure": EXPOSURE[ambience],
+        "exposure": EXPOSURE[ambience] + cam_set["exposure"],
         "sun": sun_toward(scene) if sunny else None,
         "sun_strength": SUN_STRENGTH.get(ambience, 3.0) * max(
             0.0, min(float(sun_scale), 4.0)),
@@ -676,6 +767,10 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
         job["style_sky"] = sky_colors
     if transparent:
         job["transparent"] = True
+    if cam_set["white_balance"] != NEUTRAL_KELVIN:
+        job["white_balance"] = cam_set["white_balance"]
+    if cam_set["dof"] and cam_set["focus"] is not None:
+        job["dof"] = {"focus": cam_set["focus"], "fstop": cam_set["fstop"]}
     cuts = _write_cuts(section, work)
     if cuts:
         job["section"] = cuts
@@ -707,6 +802,61 @@ def _write_cuts(section, work: Path) -> list:
             entry["color"] = [float(c) for c in cut["color"]]
         out.append(entry)
     return out
+
+
+# ---- Several scenes in a row ------------------------------------------------------
+
+def scene_file_stem(document: str, scene_name: str, taken=()) -> str:
+    """``house-Kitchen``: the name of a scene's render, safe on any system,
+    and unlike the ones in ``taken`` (two scenes of the same name get -2,
+    -3…). :func:`keep_render` numbers it in its folder."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_",
+                  f"{document}-{scene_name}" if document else scene_name)
+    name = name.strip(" .-_") or "render"
+    base, n = name, 1
+    while name.lower() in {t.lower() for t in taken}:
+        n += 1
+        name = f"{base}-{n}"
+    return name
+
+
+class SceneShown:
+    """``with SceneShown(scene, view) as camera:`` — the model shows what the
+    saved scene ``view`` shows (its layers, style, section, shadows, hidden
+    objects), and ``camera`` is its camera, a camera of its own: the view's
+    is never moved, not even when locked. Afterwards everything is back as
+    it was, the same style object included, and the document is not
+    «modified». As a click on the scene's tab recalls it, without the
+    glide."""
+
+    def __init__(self, scene, view) -> None:
+        self.scene, self.view = scene, view
+
+    def __enter__(self):
+        from core.camera import OrbitCamera
+        from core.saved_views import SavedView, shown_state
+        scene = self.scene
+        self._before = SavedView.capture("", scene, OrbitCamera())
+        self._style = getattr(scene, "display_style", None)
+        self._shown = shown_state(scene)
+        camera = OrbitCamera()
+        self.view.apply_camera(camera)
+        self.view.apply_state(scene)
+        scene._bounds_cache = None
+        self._changed = shown_state(scene) != self._shown
+        if self._changed:
+            scene.bump_view()
+        return camera
+
+    def __exit__(self, *_exc) -> None:
+        scene = self.scene
+        self._before.apply_state(scene)
+        if hasattr(scene, "display_style"):
+            scene.display_style = self._style
+        scene._bounds_cache = None
+        if self._changed:
+            scene.bump_view()
+        return None
 
 
 def work_base() -> Path:

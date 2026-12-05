@@ -718,7 +718,9 @@ def apply_finishes(engine="eevee"):
         say("finishes", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
 
-def set_camera(scene, cam_cfg, width, height):
+def set_camera(scene, cam_cfg, width, height, dof=None):
+    """The camera of ``cam_cfg``; with ``dof`` (``{"focus": point,
+    "fstop": f}``) only what lies about as far as the point is sharp."""
     cam = scene.camera
     if cam is None or cam.name != "IngeTrazo camera":
         data = bpy.data.cameras.new("IngeTrazo")
@@ -748,6 +750,12 @@ def set_camera(scene, cam_cfg, width, height):
             1.0, width / max(height, 1))
     data.clip_start = max(cam_cfg.get("near", 0.05), 1e-4)
     data.clip_end = max(cam_cfg.get("far", 1e5), data.clip_start * 10)
+    if dof:
+        # Along the view, not straight to the point: a plane is in focus.
+        ahead = (Vector(dof["focus"]) - eye).dot(fwd)
+        data.dof.use_dof = True
+        data.dof.focus_distance = max(ahead, 0.01)
+        data.dof.aperture_fstop = float(dof.get("fstop", 2.8))
     return cam
 
 
@@ -985,15 +993,40 @@ def add_moon(scene):
         "Z", "Y").to_euler()
 
 
+def white_balance(view, kelvin):
+    """The light of ``kelvin`` comes out white, as with a camera's white
+    balance (Blender 4.3 on; an older one says so and renders as always)."""
+    if not kelvin:
+        return
+    if not hasattr(view, "white_balance_temperature"):
+        say("no white balance")
+        return
+    view.use_white_balance = True
+    view.white_balance_temperature = float(kelvin)
+    say("white balance", int(kelvin))
+
+
+def area_axes(d):
+    """The two sides of an area light that shines along ``d`` — as
+    core.render_blender.area_axes lays them (tests check they agree)."""
+    back = -Vector(d).normalized()
+    hint = Vector((0.0, 1.0, 0.0)) if abs(back.y) < 0.99 \
+        else Vector((1.0, 0.0, 0.0))
+    y = (hint - hint.dot(back) * back).normalized()
+    return y.cross(back), y, back
+
+
 def add_lights(scene, lights):
     """The lights placed in IngeTrazo's Render panel: point lights (a bulb,
-    a lantern) and spots (a lamp post head, a reflector) in real watts."""
+    a lantern), spots (a lamp post head, a reflector) and area lights (a
+    ceiling panel, a light box, a window's glow) in real watts."""
+    kinds = {"spot": "SPOT", "area": "AREA"}
     for i, lt in enumerate(lights):
-        kind = "SPOT" if lt["kind"] == "spot" else "POINT"
+        kind = kinds.get(lt["kind"], "POINT")
         data = bpy.data.lights.new(f"IngeTrazo light {i + 1}", type=kind)
         data.energy = float(lt["power"])
         data.color = tuple(lt["color"])
-        if hasattr(data, "shadow_soft_size"):
+        if hasattr(data, "shadow_soft_size") and kind != "AREA":
             data.shadow_soft_size = 0.08          # a lamp, not a point
         if kind == "SPOT":
             data.spot_size = math.radians(float(lt["angle"]))
@@ -1001,12 +1034,136 @@ def add_lights(scene, lights):
         obj = bpy.data.objects.new(lt.get("name") or data.name, data)
         scene.collection.objects.link(obj)
         obj.location = Vector(lt["pos"])
-        if kind == "SPOT":
+        if kind == "AREA":
+            _reach_far(data)
+            data.shape = "RECTANGLE"
+            data.size, data.size_y = (float(v) for v in lt.get(
+                "size", (1.2, 0.6))[:2])
+            # An area light shines along its local -Z, its rectangle
+            # across local X and Y.
+            x, y, z = area_axes(lt["dir"])
+            obj.matrix_world = Matrix.Translation(Vector(lt["pos"])) @ \
+                Matrix((x, y, z)).transposed().to_4x4()
+        elif kind == "SPOT":
             # A spot shines along its local -Z.
             d = Vector(lt["dir"]).normalized()
             obj.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     if lights:
         say("lights", len(lights))
+
+
+#: Watts of an area light that lights as much as one side of a glowing
+#: surface of strength 1 and 1 m² (π: measured in Cycles, which lights
+#: with both).
+GLOW_WATTS = math.pi
+#: The glowing pieces that get a light of their own in EEVEE, at most:
+#: the brightest (strength × area) first.
+GLOW_LIGHTS = 64
+
+
+def _glow(mat):
+    """How strongly a material shines (its Emission Strength, the colour's
+    brightest channel times it), and its colour; ``(0, None)`` if it does
+    not."""
+    if mat is None or not mat.node_tree:
+        return 0.0, None
+    bsdf = next((n for n in mat.node_tree.nodes
+                 if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return 0.0, None
+    strength = bsdf.inputs.get("Emission Strength")
+    color = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+    if strength is None or color is None:
+        return 0.0, None
+    s = float(strength.default_value)
+    rgb = (1.0, 1.0, 1.0) if color.links else tuple(color.default_value)[:3]
+    top = max(rgb)
+    if s <= 0.0 or top <= 1e-4:
+        return 0.0, None
+    return s * top, tuple(c / top for c in rgb)
+
+
+def _reach_far(data):
+    """EEVEE leaves out where a light is weak, and a weak lamp lit nothing
+    3 m away (a 6 W panel on a ceiling). Cycles ignores it."""
+    if hasattr(data, "use_custom_distance"):
+        data.use_custom_distance = True
+        data.cutoff_distance = 1000.0
+
+
+def glow_lights(scene):
+    """EEVEE only lights the model with a glowing surface it sees on the
+    screen: a lamp, a LED strip, a screen out of the frame lit nothing.
+    Each glowing piece gets a light as strong as the surface would be in
+    Cycles: a flat one, an area light over it; a round one (a globe), a
+    point light in its middle. The surface still shows as it glows."""
+    import bmesh
+    pieces = []
+    for obj in [o for o in scene.objects if o.type == "MESH"]:
+        glows = [_glow(m) for m in obj.data.materials]
+        if not any(g for g, _c in glows):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.transform(obj.matrix_world)
+        seen = set()
+        for face in bm.faces:
+            if face.index in seen or not glows[face.material_index][0]:
+                continue
+            slot = face.material_index
+            island, todo = [], [face]
+            seen.add(face.index)
+            while todo:
+                f = todo.pop()
+                island.append(f)
+                for e in f.edges:
+                    for g in e.link_faces:
+                        if g.index not in seen and g.material_index == slot:
+                            seen.add(g.index)
+                            todo.append(g)
+            area = sum(f.calc_area() for f in island)
+            if area < 1e-6:
+                continue
+            normal = sum((f.normal * f.calc_area() for f in island),
+                         Vector()) / area
+            middle = sum((f.calc_center_median() * f.calc_area()
+                          for f in island), Vector()) / area
+            pts = [v.co.copy() for f in island for v in f.verts]
+            strength, rgb = glows[slot]
+            pieces.append((strength * area, strength, area, normal, middle,
+                           pts, rgb))
+        bm.free()
+    pieces.sort(key=lambda p: -p[0])
+    for i, (_w, strength, area, normal, middle, pts, rgb) in enumerate(
+            pieces[:GLOW_LIGHTS]):
+        flat = normal.length > 0.9
+        data = bpy.data.lights.new(f"IngeTrazo glow {i + 1}",
+                                   type="AREA" if flat else "POINT")
+        data.energy = strength * area * GLOW_WATTS
+        data.color = rgb
+        _reach_far(data)
+        obj = bpy.data.objects.new(data.name, data)
+        scene.collection.objects.link(obj)
+        if flat:
+            x, y, z = area_axes(normal)
+            xs = [(p - middle).dot(x) for p in pts]
+            ys = [(p - middle).dot(y) for p in pts]
+            data.shape = "RECTANGLE"
+            data.size = max(max(xs) - min(xs), 0.01)
+            data.size_y = max(max(ys) - min(ys), 0.01)
+            # 2 cm in front of the surface: closer, EEVEE shades it with it.
+            centre = middle + x * (max(xs) + min(xs)) / 2 \
+                + y * (max(ys) + min(ys)) / 2 + normal.normalized() * 0.02
+            obj.matrix_world = Matrix.Translation(centre) @ \
+                Matrix((x, y, z)).transposed().to_4x4()
+        else:
+            data.shadow_soft_size = max(math.sqrt(area / (4 * math.pi)),
+                                        0.01)
+            obj.location = middle
+            if hasattr(data, "use_shadow"):
+                data.use_shadow = False      # it sits inside its own globe
+    if pieces:
+        say("glow lights", min(len(pieces), GLOW_LIGHTS))
 
 
 #: The ground's squares, at most (m). EEVEE loses the sun's shadow map on
@@ -1311,7 +1468,10 @@ def main():
     cut_model(scene, job.get("section") or [])
     figures = find_figures()
     w, h = int(job["width"]), int(job["height"])
-    set_camera(scene, job["camera"], w, h)
+    set_camera(scene, job["camera"], w, h, job.get("dof"))
+    if job.get("dof"):
+        say("depth of field", round(scene.camera.data.dof.focus_distance, 3),
+            "m, f/", job["dof"].get("fstop"))
     face_figures(figures, job["camera"])
     ambience = job.get("ambience", "day")
     sun_dir = job.get("sun") if ambience in ("day", "panorama") else None
@@ -1360,6 +1520,7 @@ def main():
             break
         except TypeError:
             continue
+    white_balance(view, job.get("white_balance"))
     # Blender 5 no longer prints per-sample progress in the background;
     # the stats handler still hears it («… | Sample 12/128» in Cycles,
     # «Rendering 12 / 64 samples» in EEVEE). Forward it for the dialog.
@@ -1374,11 +1535,13 @@ def main():
     if hasattr(bpy.app.handlers, "render_stats"):
         bpy.app.handlers.render_stats.append(_stats)
     ground_obj = bpy.data.objects.get("IngeTrazo ground")
+    if r.engine != "CYCLES":
+        glow_lights(scene)
     if (r.film_transparent and ground_obj is not None
             and r.engine != "CYCLES"):
         shadows_only_eevee(scene)
     if job.get("serve"):
-        serve(scene, figures)
+        serve(scene, figures, job.get("dof"))
         return
     passes = load_passes(job.get("passes"), scene)
     say("rendering", w, "x", h)
@@ -1421,7 +1584,7 @@ def make_passes(passes, job, scene):
             say("no passes", repr(exc))
 
 
-def serve(scene, figures):
+def serve(scene, figures, dof=None):
     """Render each camera IngeTrazo sends until told to stop."""
     say("ready")
     r = scene.render
@@ -1437,7 +1600,7 @@ def serve(scene, figures):
         if req.get("quit"):
             break
         w, h = int(req["width"]), int(req["height"])
-        set_camera(scene, req["camera"], w, h)
+        set_camera(scene, req["camera"], w, h, dof)
         face_figures(figures, req["camera"])
         if req.get("panorama"):
             turn_panorama(scene, req["panorama"])
