@@ -2398,6 +2398,8 @@
  "Finish for the render": "Завршна обработка за рендерирање",
  "Automatic: {finish}": "Автоматски: {finish}",
  "Default material (no material)": "Стандарден материјал (без материјал)",
+ "Always Face Camera": "Секогаш кон камерата",
+ "Always Face Camera (has groups inside)": "Секогаш кон камерата (содржи групи)",
  "Automatic (from the name)": "Автоматски (од името)",
  "Matte": "Мат",
  "Satin": "Сатин",

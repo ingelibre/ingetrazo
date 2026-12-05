@@ -2403,6 +2403,8 @@
  "Green axis": "Zielona oś",
  "Select one group or component first": "Najpierw wybierz jedną grupę lub komponent",
  "New Window": "Nowe okno",
+ "Always Face Camera": "Zawsze przodem do kamery",
+ "Always Face Camera (has groups inside)": "Zawsze przodem do kamery (zawiera grupy)",
  "Could not start another IngeTrazo window.": "Nie można uruchomić kolejnego okna IngeTrazo.",
  "Orient Faces": "Ustaw zgodną orientację ścian",
  "Select the one face the others should match.": "Wybierz jedną ścianę, do której powinny pasować pozostałe.",

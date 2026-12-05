@@ -2412,6 +2412,8 @@
  "Split into {n} pieces — Explode Group sets them free": "Đã tách thành {n} khối rời — Phá vỡ nhóm (Explode) để tách chúng thành các đối tượng độc lập",
  "Parts": "Chi tiết",
  "Regroup the component by the solids that do not touch": "Gộp nhóm lại cấu kiện theo các khối đặc không tiếp xúc nhau",
+ "Always Face Camera": "Luôn hướng về camera",
+ "Always Face Camera (has groups inside)": "Luôn hướng về camera (có nhóm bên trong)",
  "Copy cut list": "Sao chép danh sách cắt",
  "Copy the parts as a table (quantity, parts, material, length, width, thickness) — pastes into a spreadsheet": "Sao chép danh sách cấu kiện dưới dạng bảng (số lượng, tên cấu kiện, vật liệu, chiều dài, chiều rộng, chiều dày) — sẵn sàng dán vào Excel / bảng tính",
  "Count identical parts only when the material matches too": "Chỉ đếm các bộ phận giống hệt nhau khi vật liệu cũng phù hợp",

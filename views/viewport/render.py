@@ -801,6 +801,8 @@ class RenderMixin:
         if mode in ("textures", "shaded") and not _NO_BACK_TINT:
             self._program.setUniformValue(self._loc_back_shade, 1)
         self._draw_instanced_faces(mode, style)
+        # Components that face the camera: drawn as these, turned (#1648).
+        self._draw_turning_faces(mode, style)
         self._program.setUniformValue(self._loc_back_shade, 0)
         # Shadows stop at the face passes: edges, overlays, previews and
         # billboards stay unlit (v1 scope).
@@ -1090,6 +1092,7 @@ class RenderMixin:
             if show_edges:
                 self._set_color(*_ecol, 1.0)
                 self._draw_instanced_edges()
+                self._draw_turning_edges()
         if show_edges and getattr(style, "model_linetypes", True):
             self._draw_model_linetype_dashes()
         if xray_edges:

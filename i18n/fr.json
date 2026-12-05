@@ -2399,6 +2399,8 @@
  "Green axis": "Axe vert",
  "Select one group or component first": "Sélectionnez d'abord un groupe ou un composant",
  "New Window": "Nouvelle fenêtre",
+ "Always Face Camera": "Toujours face à la caméra",
+ "Always Face Camera (has groups inside)": "Toujours face à la caméra (contient des groupes)",
  "Could not start another IngeTrazo window.": "Impossible de démarrer une autre fenêtre IngeTrazo.",
  "Orient Faces": "Orienter les faces",
  "Select the one face the others should match.": "Sélectionnez la face unique sur laquelle les autres doivent s'aligner.",

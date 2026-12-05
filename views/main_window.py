@@ -6126,6 +6126,23 @@ class MainWindow(QMainWindow):
         self.viewport.history.execute(SetTerrainGridCommand(groups, on))
         self.viewport.update()
 
+    def set_face_camera(self, on: bool) -> None:
+        """«Always Face Camera» (#1648) on or off for the selected
+        components and every copy of each, in one undoable step. An open
+        edit of one of them is left first: inside it the geometry is
+        edited where it stands, not turned."""
+        from core.history import FaceCameraCommand, face_camera_targets
+        from core import outliner
+        scene = self.viewport.scene
+        targets, possible = face_camera_targets(scene, scene.selection)
+        if not targets or not possible:
+            return
+        if any(g is scene.edit_group or g in outliner.open_path(scene)
+               for g in targets):
+            self.viewport.end_group_edit()
+        self.viewport.history.execute(FaceCameraCommand(targets, on))
+        self.viewport.update()
+
     def _on_scale_dialog(self, group) -> None:
         tool = self._tools["scale_manager"]
         tool.target = group
@@ -7970,6 +7987,23 @@ class MainWindow(QMainWindow):
                 plane_menu.addAction(
                     tr("Flip Cut Direction"),
                     lambda: self.set_cut_plane("flip"))
+            # Always Face Camera (#1648): trees and people drawn flat turn
+            # toward the camera, every copy of the component with them.
+            from core.history import face_camera_targets
+            facing, possible = face_camera_targets(self.viewport.scene, sel)
+            if facing and possible:
+                act = menu.addAction(tr("Always Face Camera"))
+                act.setCheckable(True)
+                act.setChecked(all(getattr(g, "billboard", False) == "mesh"
+                                   for g in facing))
+                act.triggered.connect(
+                    lambda on: self.set_face_camera(bool(on)))
+            elif facing:
+                # The face-me pass turns the component's own geometry only:
+                # the entry stays, greyed, saying why (menus show no tips).
+                off = menu.addAction(
+                    tr("Always Face Camera (has groups inside)"))
+                off.setEnabled(False)
             scale_one = groups[0] if len(groups) == 1 and len(sel) == 1 else None
             scale_act = menu.addAction(
                 tr("Scale…"), lambda: self._on_scale_dialog(scale_one))

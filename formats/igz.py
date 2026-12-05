@@ -1000,10 +1000,15 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                 tag = _ifc_json(g.ifc, g.name)
                 if tag is not None:
                     entry["ifc"] = tag
-            if getattr(g, "billboard", False):
-                # True = legacy textured-quad face-me; "mesh" = imported
-                # silhouette whose real geometry turns toward the camera.
-                entry["billboard"] = g.billboard
+            # True = legacy textured-quad face-me; "mesh" = a component whose
+            # real geometry turns toward the camera — also while it stands
+            # still for an open edit (Scene.stands_open), for an auto-save.
+            bb = getattr(g, "billboard", False)
+            if not bb and getattr(scene, "stands_open", None) is not None \
+                    and scene.stands_open(g):
+                bb = "mesh"
+            if bb:
+                entry["billboard"] = bb
             if getattr(g, "material", None):
                 # The container's own paint (issue #47); older readers
                 # ignore the key and show the faces in the default.

@@ -2398,6 +2398,8 @@
  "Finish for the render": "Finisaj pentru randare",
  "Automatic: {finish}": "Automat: {finish}",
  "Default material (no material)": "Material implicit (fără material)",
+ "Always Face Camera": "Mereu cu fața spre cameră",
+ "Always Face Camera (has groups inside)": "Mereu cu fața spre cameră (conține grupuri)",
  "Automatic (from the name)": "Automat (din numele)",
  "Matte": "Mat",
  "Satin": "Satinat",

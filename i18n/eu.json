@@ -2398,6 +2398,8 @@
  "Finish for the render": "Errendatzeko akabera",
  "Automatic: {finish}": "Automatikoa: {finish}",
  "Default material (no material)": "Lehenetsitako materiala (materialik ez)",
+ "Always Face Camera": "Beti kamerari begira",
+ "Always Face Camera (has groups inside)": "Beti kamerari begira (taldeak ditu barruan)",
  "Automatic (from the name)": "Automatikoa (izenaren arabera)",
  "Matte": "Matte",
  "Satin": "Satinatua",

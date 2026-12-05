@@ -2398,6 +2398,8 @@
  "Finish for the render": "İşleme için yüzey bitişi",
  "Automatic: {finish}": "Otomatik: {finish}",
  "Default material (no material)": "Varsayılan malzeme (malzemesiz)",
+ "Always Face Camera": "Her zaman kameraya dönük",
+ "Always Face Camera (has groups inside)": "Her zaman kameraya dönük (içinde gruplar var)",
  "Automatic (from the name)": "Otomatik (adından)",
  "Matte": "Mat",
  "Satin": "Saten",
