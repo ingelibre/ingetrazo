@@ -151,6 +151,10 @@ class _CellHeader(QToolButton):
         # editor and the command search.
         menu = QMenu(self)
         menu.aboutToShow.connect(self._fill)
+        # It and its submenus («Style», «Perspective») open inside the
+        # views, never over the command and help bar (views/menu_rows.py).
+        from views.menu_rows import keep_in_views
+        keep_in_views(menu, self)
         self.setMenu(menu)
 
     def sizeHint(self):  # noqa: N802 — Qt override
