@@ -759,6 +759,128 @@ def test_export_profile_pen_remains_independent_of_the_regular_edge_pen(drawing)
     assert _ink(image)[:, WIDTH // 2].sum() >= 6
 
 
+def _rows(mask):
+    return np.flatnonzero(mask.any(axis=1))
+
+
+def test_hand_drawn_edges_bow_overshoot_and_stay_near_their_line(drawing):
+    vp, render, _renderer = drawing
+    _line(vp)
+    plain = _ink(render(_style()))
+    assert np.array_equal(render(_style(hand_amount=7)), render(_style()))
+    hand = _ink(render(_style(hand_drawn=True, hand_amount=6, hand_double=False)))
+    plain_rows, hand_rows = _rows(plain), _rows(hand)
+    # It strays from the ruled line, but by about its amount, no more.
+    assert len(hand_rows) > len(plain_rows) + 2
+    assert hand_rows[0] >= plain_rows[0] - 6 * 2 and hand_rows[-1] <= plain_rows[-1] + 6 * 2
+    # With Edge extensions off, the stroke ends at its points.
+    plain_x = np.flatnonzero(plain.any(axis=0))
+    hand_x = np.flatnonzero(hand.any(axis=0))
+    assert abs(hand_x[0] - plain_x[0]) <= 2 and abs(hand_x[-1] - plain_x[-1]) <= 2
+    # One continuous stroke: every column between its ends has ink.
+    assert hand[:, hand_x[0]:hand_x[-1] + 1].any(axis=0).all()
+    # On, each end runs past its point by a share of the length (a third to
+    # all of it), a different share at each end; negative, it falls short.
+    longer = np.flatnonzero(_ink(render(_style(
+        hand_drawn=True, hand_amount=6, hand_double=False,
+        extensions=True, extension_length=18))).any(axis=0))
+    assert plain_x[0] - 18 - 1 <= longer[0] <= plain_x[0] - 6 + 1
+    assert plain_x[-1] + 6 - 1 <= longer[-1] <= plain_x[-1] + 18 + 1
+    assert (plain_x[0] - longer[0]) != (longer[-1] - plain_x[-1])
+    shorter = np.flatnonzero(_ink(render(_style(
+        hand_drawn=True, hand_amount=6, hand_double=False,
+        extensions=True, extension_length=-18))).any(axis=0))
+    assert plain_x[0] + 6 - 1 <= shorter[0] <= plain_x[0] + 18 + 1
+    assert plain_x[-1] - 18 - 1 <= shorter[-1] <= plain_x[-1] - 6 + 1
+
+
+def test_hand_drawn_strokes_are_steady_from_frame_to_frame_and_per_edge(drawing):
+    vp, render, _renderer = drawing
+    vp.scene.mesh.add_edge(V(-1, -0.6, 0), V(1, -0.6, 0))
+    vp.scene.mesh.add_edge(V(-1, 0.6, 0), V(1, 0.6, 0))
+    vp.scene.version += 1
+    style = _style(hand_drawn=True, hand_amount=5, hand_double=False)
+    first = render(style)
+    assert np.array_equal(first, render(style))
+    mask = _ink(first)
+    upper, lower = mask[:HEIGHT // 2], mask[HEIGHT // 2:]
+
+    def centre(half):
+        columns = np.flatnonzero(half.any(axis=0))[20:-20]
+        return np.array([np.flatnonzero(half[:, c]).mean() for c in columns])
+
+    # Each edge has a stroke of its own, not one wobble copied to both.
+    a, b = centre(upper), centre(lower)
+    size = min(len(a), len(b))
+    assert np.ptp(a[:size] - b[:size]) > 1.0
+
+
+def test_hand_drawn_technical_lines_stay_straighter_and_overshoot_less(drawing):
+    vp, render, _renderer = drawing
+    _line(vp)
+    plain = _ink(render(_style()))
+    sketch = _ink(render(_style(hand_drawn=True, hand_amount=8, hand_double=False)))
+    technical = _ink(render(_style(hand_drawn=True, hand_amount=8, hand_style="technical")))
+    assert len(_rows(technical)) < len(_rows(sketch))
+    # Still drawn by hand, yet without Edge extensions it ends at its points
+    # (a detail drawing's clean corners); with them, it crosses them.
+    plain_x = np.flatnonzero(plain.any(axis=0))
+    tech_x = np.flatnonzero(technical.any(axis=0))
+    assert not np.array_equal(technical, plain)
+    assert abs(tech_x[0] - plain_x[0]) <= 2 and abs(tech_x[-1] - plain_x[-1]) <= 2
+    crossing = np.flatnonzero(_ink(render(_style(
+        hand_drawn=True, hand_amount=8, hand_style="technical",
+        extensions=True, extension_length=6))).any(axis=0))
+    assert plain_x[0] - 6 - 1 <= crossing[0] < plain_x[0]
+    assert plain_x[-1] < crossing[-1] <= plain_x[-1] + 6 + 1
+    # A technical drawing is inked once, whatever the double stroke says.
+    assert np.array_equal(
+        render(_style(hand_drawn=True, hand_amount=8, hand_style="technical")),
+        render(_style(hand_drawn=True, hand_amount=8, hand_style="technical",
+                      hand_double=False)))
+
+
+def test_ruled_edges_keep_the_plain_program_and_hand_drawn_build_their_own(drawing):
+    vp, render, renderer = drawing
+    _line(vp)
+    render(_style(profiles=True, profile_width=3))
+    # The plain geometry shader may emit one quad only: declaring more
+    # vertices slows every edge down, even ruled ones.
+    assert list(renderer.programs) == [False]
+    render(_style(hand_drawn=True))
+    assert set(renderer.programs) == {False, True}
+    assert renderer.programs[False] is not renderer.programs[True]
+
+
+def test_hand_drawn_double_stroke_adds_a_lighter_pass_and_keeps_opaque_alpha(drawing):
+    vp, render, _renderer = drawing
+    _line(vp)
+    single = render(_style(hand_drawn=True, hand_amount=6, hand_double=False))
+    double = render(_style(hand_drawn=True, hand_amount=6, hand_double=True))
+    assert _ink(double).sum() > _ink(single).sum()
+    assert np.all(double[:, :, 3] == 255)
+
+
+def test_hand_drawn_strokes_ignore_unwritten_clip_distances_and_restore_them(drawing):
+    """The viewport switches on a clip distance per section cut. An edge
+    shader that left one unwritten cut a hand-drawn strip (many vertices)
+    in pieces in the live view: every one is written, none cuts here."""
+    vp, render, _renderer = drawing
+    _line(vp)
+    gl = vp._gl
+    for index in range(1, 7):
+        gl.glEnable(0x3000 + index)
+    try:
+        hand = _ink(render(_style(hand_drawn=True, hand_amount=4, hand_double=False)))
+        columns = np.flatnonzero(hand.any(axis=0))
+        assert len(columns) > WIDTH // 4
+        assert hand[:, columns[0]:columns[-1] + 1].any(axis=0).all()
+        assert all(gl.glIsEnabled(0x3000 + index) for index in range(1, 7))
+    finally:
+        for index in range(1, 7):
+            gl.glDisable(0x3000 + index)
+
+
 def test_styled_edges_are_cut_by_every_section_plane(drawing):
     """A section box cuts with six planes at once: each one must cut."""
     from PySide6.QtGui import QVector4D
@@ -878,3 +1000,21 @@ def test_by_layer_colours_each_edge_with_its_layer(drawing):
     plain = _hue(image[:HEIGHT // 2])          # the default layer's edge
     assert green[1] > green[0] + 60 and green[1] > green[2] + 60, green
     assert plain.max() < 90, plain
+def test_the_loose_hand_runs_past_its_ends_as_faint_construction_lines(drawing):
+    """Loose: past its ends a line is finer and fainter than along it."""
+    vp, render, _renderer = drawing
+    _line(vp)
+    plain_x = np.flatnonzero(_ink(render(_style())).any(axis=0))
+    image = render(_style(hand_drawn=True, hand_style="loose", hand_amount=3,
+                          hand_double=False, extensions=True, extension_length=30))
+    dark = 255 - image[:, :, :3].min(axis=2).astype(int)        # ink, 0..255
+    inked = np.flatnonzero((dark > 30).any(axis=0))
+    assert inked[0] < plain_x[0] - 8                              # it runs past
+    middle = dark[:, (plain_x[0] + plain_x[-1]) // 2].max()
+    beyond = dark[:, inked[0]:plain_x[0] - 4].max()
+    assert beyond < 0.75 * middle, (beyond, middle)
+    # The other hands draw past their ends with the line's own ink.
+    sketch = render(_style(hand_drawn=True, hand_amount=3, hand_double=False,
+                           extensions=True, extension_length=30))
+    sdark = 255 - sketch[:, :, :3].min(axis=2).astype(int)
+    assert sdark[:, plain_x[0] - 12:plain_x[0] - 4].max() > beyond

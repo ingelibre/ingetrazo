@@ -20,7 +20,9 @@ X-ray is an independent overlay: it keeps the face mode and makes faces
 transparent while allowing inference through them. Legacy ``face_mode=xray``
 documents load as textured faces with this overlay enabled.
 
-Deferred (documented, not lost): jitter.
+Hand-drawn edges (``hand_drawn``): every edge drawn as a freehand stroke —
+an architect's sketch, or ink along a ruler (``hand_style``) — in
+``resources/shaders/edges.geom``.
 """
 from __future__ import annotations
 
@@ -37,6 +39,11 @@ ENDPOINT_TYPES = ("default", "round", "square", "triangle")
 EDGE_WIDTH_RANGE = (1, 20)
 EDGE_LENGTH_RANGE = (1, 50)
 EDGE_EXTENSION_RANGE = (-50, 50)
+#: How far, in logical pixels, a hand-drawn edge may stray from its line.
+HAND_AMOUNT_RANGE = (1, 10)
+#: The hands: an architect's loose sketch, or a technical drawing inked by
+#: hand along a ruler.
+HAND_STYLES = ("sketch", "technical", "loose")
 TRANSPARENCY_QUALITIES = ("faster", "nicer")
 XRAY_OPACITY_RANGE = (20, 80)
 #: How cast shadows are filled: the usual darkening, slanted hatching
@@ -89,6 +96,14 @@ class Style:
     endpoint_length: int = 3
     endpoint_type: str = "default"
     endpoint_size: int = 6
+    # Hand-drawn edges: each edge bows and wavers like a freehand stroke, by
+    # up to ``hand_amount`` logical pixels; ``hand_double`` adds a second,
+    # lighter pass a little off the first (sketch only); ``hand_style`` is
+    # the hand (``HAND_STYLES``). Only the drawing changes.
+    hand_drawn: bool = False
+    hand_style: str = "sketch"
+    hand_amount: int = 3
+    hand_double: bool = True
     dashes: bool = True
     edge_color_mode: str = "same"
     material_transparency: bool = True
@@ -231,7 +246,9 @@ class Style:
                     "depth_cue_width": 4, "extensions": False,
                     "extension_length": 3, "endpoints": False,
                     "endpoint_length": 3, "endpoint_type": "default",
-                    "endpoint_size": 6, "dashes": True,
+                    "endpoint_size": 6, "hand_drawn": False,
+                    "hand_style": "sketch",
+                    "hand_amount": 3, "hand_double": True, "dashes": True,
                     "edge_color_mode": "same", "material_transparency": True,
                     "transparency_quality": "faster", "xray_opacity": 60,
                     "ground": None, "ground_transparency": 0,
@@ -294,6 +311,12 @@ class Style:
                            if raw.get("endpoint_type") in ENDPOINT_TYPES else d.endpoint_type),
             endpoint_size=_pixel_value(raw.get("endpoint_size"), d.endpoint_size,
                                        EDGE_LENGTH_RANGE),
+            hand_drawn=bool(raw.get("hand_drawn", d.hand_drawn)),
+            hand_style=(raw.get("hand_style")
+                        if raw.get("hand_style") in HAND_STYLES else d.hand_style),
+            hand_amount=_pixel_value(raw.get("hand_amount"), d.hand_amount,
+                                     HAND_AMOUNT_RANGE),
+            hand_double=bool(raw.get("hand_double", d.hand_double)),
             dashes=bool(raw.get("dashes", d.dashes)),
             edge_color_mode=(raw.get("edge_color_mode")
                              if raw.get("edge_color_mode") in EDGE_COLOR_MODES else "same"),

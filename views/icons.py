@@ -3217,7 +3217,64 @@ def _edge_endpoint(p, ink, mode):
         p.drawPolygon(QPolygonF([QPointF(16, 15), QPointF(7, 32), QPointF(25, 32)]))
 
 
+def _hand_double(p, ink):
+    """Double stroke: a freehand line gone over again, a little off."""
+    for width, alpha, shift, bow in ((2.2, 255, 0.0, -3.0), (1.4, 130, 4.0, 2.5)):
+        color = QColor(ink)
+        color.setAlpha(alpha)
+        p.setPen(_rpen(color, width))
+        p.setBrush(Qt.NoBrush)
+        path = QPainterPath(QPointF(6, 30 + shift))
+        path.quadTo(QPointF(24, 22 + shift + bow), QPointF(43, 18 + shift))
+        p.drawPath(path)
+
+
+def _hand_sketch(p, ink):
+    """Sketch: two loose strokes meeting in a corner, each running past it."""
+    p.setPen(_rpen(ink, 2.2))
+    p.setBrush(Qt.NoBrush)
+    across = QPainterPath(QPointF(4, 35))
+    across.quadTo(QPointF(24, 31), QPointF(44, 35))
+    up = QPainterPath(QPointF(13, 44))
+    up.quadTo(QPointF(10, 24), QPointF(14, 5))
+    p.drawPath(across)
+    p.drawPath(up)
+
+
+def _hand_loose(p, ink):
+    """Loose: two quick strokes of different weight, each running on past
+    the corner as a faint construction line."""
+    faint = QColor(ink)
+    faint.setAlpha(110)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(_rpen(faint, 1.0))
+    p.drawLine(QPointF(2, 36), QPointF(46, 34))
+    p.drawLine(QPointF(14, 46), QPointF(12, 2))
+    p.setPen(_rpen(ink, 2.6))
+    across = QPainterPath(QPointF(10, 36))
+    across.quadTo(QPointF(24, 33), QPointF(38, 35))
+    p.drawPath(across)
+    p.setPen(_rpen(ink, 1.5))
+    up = QPainterPath(QPointF(13, 40))
+    up.quadTo(QPointF(11, 24), QPointF(13, 10))
+    p.drawPath(up)
+
+
+def _hand_technical(p, ink):
+    """Technical: two ruled lines in a square corner, crossing it a little."""
+    p.setPen(_rpen(ink, 2.2))
+    p.drawLine(QPointF(8, 36), QPointF(42, 36))
+    p.drawLine(QPointF(13, 41), QPointF(13, 8))
+    p.setPen(_rpen(ink, 1.4))
+    p.drawLine(QPointF(13, 20), QPointF(36, 20))
+    p.drawLine(QPointF(30, 41), QPointF(30, 16))
+
+
 _DRAW = {
+    "hand_double": _hand_double,
+    "hand_sketch": _hand_sketch,
+    "hand_technical": _hand_technical,
+    "hand_loose": _hand_loose,
     **{"face_" + mode: (lambda p, ink, mode=mode: _face_mode(p, ink, mode))
        for mode in ("wireframe", "hidden_line", "shaded", "textures", "monochrome", "xray")},
     **{key: (lambda p, ink, mode=mode: _edge_cap(p, ink, mode))
