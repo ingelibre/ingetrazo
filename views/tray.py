@@ -2944,6 +2944,30 @@ class MaterialsPanel(QWidget):
             "selected, re-stamps them (undoable)"))
         apply_btn.clicked.connect(self._on_apply_texture_edit)
         tint_row.addWidget(apply_btn)
+        # How see-through the material is (#1326), a colour or a texture:
+        # the view, the exports and the render show it. A material of the
+        # model changes on every face that wears it, as the slider is let
+        # go (one undo step); any other, for what is painted next.
+        op_row = QHBoxLayout()
+        edit_col.addLayout(op_row)
+        op_row.setContentsMargins(0, 0, 0, 0)
+        op_row.addWidget(QLabel(tr("Opacity")))
+        self._opacity_slider = QSlider(Qt.Horizontal)
+        self._opacity_slider.setObjectName("material_opacity_slider")
+        style_slider(self._opacity_slider)
+        self._opacity_slider.setRange(5, 100)
+        self._opacity_slider.setSingleStep(5)
+        self._opacity_slider.setPageStep(10)
+        self._opacity_slider.setValue(100)
+        self._opacity_slider.setToolTip(tr(
+            "How see-through the material is: 100 % is opaque. It changes "
+            "on every face that wears it."))
+        self._opacity_label = QLabel("100 %")
+        self._opacity_label.setMinimumWidth(40)
+        self._opacity_slider.valueChanged.connect(self._on_opacity_moved)
+        self._opacity_slider.sliderReleased.connect(self._on_opacity_set)
+        op_row.addWidget(self._opacity_slider, 1)
+        op_row.addWidget(self._opacity_label)
         self._edit_body.setVisible(False)
 
         def _toggle_edit(on):
@@ -4004,6 +4028,45 @@ class MaterialsPanel(QWidget):
             "Active material named '{name}' — click faces to paint it",
             name=new), 3000)
 
+    def _on_opacity_moved(self, value: int) -> None:
+        self._opacity_label.setText(f"{value} %")
+        if not self._opacity_slider.isSliderDown():
+            self._on_opacity_set()           # the keyboard, the wheel
+
+    def _on_opacity_set(self) -> None:
+        """The Opacity slider of «Edit texture» was let go (#1326)."""
+        if PaintTool.current_is_default:
+            return
+        value = _normal_opacity(self._opacity_slider.value() / 100.0)
+        if value == _normal_opacity(PaintTool.current_opacity):
+            return
+        mat = PaintTool.current_material
+        scene = self._window.viewport.scene
+        if mat is not None and mat.name in scene.materials:
+            from core.history import SetMaterialOpacityCommand
+            if self._executed(SetMaterialOpacityCommand(mat.name, value)):
+                self._restamped(mat.name, scene.materials[mat.name])
+            return
+        PaintTool.current_opacity = value
+        if mat is not None:
+            from dataclasses import replace
+            PaintTool.current_material = replace(mat, opacity=value)
+        self._refresh_preview()
+        self._window.statusBar().showMessage(
+            tr("Active material changed — click faces to paint it"), 3000)
+
+    def _sync_opacity_slider(self) -> None:
+        slider = self._opacity_slider
+        if slider.isSliderDown():
+            return
+        slider.setEnabled(not PaintTool.current_is_default)
+        value = _normal_opacity(PaintTool.current_opacity)
+        pct = 100 if value is None else int(round(value * 100))
+        slider.blockSignals(True)
+        slider.setValue(pct)
+        slider.blockSignals(False)
+        self._opacity_label.setText(f"{slider.value()} %")
+
     def _on_pick_active_color(self) -> None:
         """The colour button of «Active:»."""
         if PaintTool.current_is_default or PaintTool.current_texture:
@@ -4492,6 +4555,7 @@ class MaterialsPanel(QWidget):
                 and PaintTool.current_texture is not None) else None)
 
     def _refresh_preview(self) -> None:
+        self._sync_opacity_slider()
         self._refresh_name_bar()
         self._sync_image_row()
         self._mark_active()
