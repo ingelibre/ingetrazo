@@ -295,7 +295,9 @@ class EdgeRenderer:
         self._clear_markers()
         self.marker_key = key
         eye = np.asarray(vp.camera.eye().toTuple())
-        forward = np.asarray(vp.camera.forward().toTuple())
+        # The profiles' test: the way the picture projects (#1257).
+        sight = getattr(vp.camera, "sight", vp.camera.forward)
+        forward = np.asarray(sight().toTuple())
         streams, fades = [], []
         # Prefer an actively edited edge to a faded neighbour at the same point.
         for batch in sorted(self.batches, key=lambda b: b["fade"]):
@@ -412,6 +414,8 @@ class EdgeRenderer:
                                            QVector2D(float(width), float(height)))
             self.vector("u_eye", vp.camera.eye().toTuple())
             self.vector("u_forward", vp.camera.forward().toTuple())
+            sight = getattr(vp.camera, "sight", vp.camera.forward)
+            self.vector("u_sight", sight().toTuple())
             self.integer("u_perspective", vp.camera.perspective)
             self.integer("u_edges", style.edges or mode == "wireframe")
             self.integer("u_profiles", style.profiles)

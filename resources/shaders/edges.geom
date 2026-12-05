@@ -27,6 +27,8 @@ in EdgeVertex {
 uniform vec2 u_viewport;
 uniform vec3 u_eye;
 uniform vec3 u_forward;
+// The way the picture projects: u_forward but in an oblique view (#1257).
+uniform vec3 u_sight;
 uniform int u_perspective;
 uniform int u_edges;
 uniform int u_profiles;
@@ -238,7 +240,7 @@ void main() {
     vec3 direction = wb - wa;
     plane_slope0 = plane_slope(edge[0].normal0, wa);
     plane_slope1 = plane_slope(edge[0].normal1, wa);
-    vec3 toward = u_perspective == 1 ? u_eye - (wa + wb) * 0.5 : -u_forward;
+    vec3 toward = u_perspective == 1 ? u_eye - (wa + wb) * 0.5 : -u_sight;
     bool profile = edge[0].info.y > 0.5
         || dot(edge[0].normal0, toward) * dot(edge[0].normal1, toward) < 0.0;
     if (edge[0].info.x > 0.5 && !(u_profiles == 1 && profile)) return;

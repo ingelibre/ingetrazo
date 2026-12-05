@@ -163,6 +163,35 @@ def camera_basis(camera):
     return e, r, u, f
 
 
+def drawing_basis(camera):
+    """:func:`camera_basis` as the picture is DRAWN: the same in every
+    view but an oblique one (#1257), whose right and up lean into the depth
+    so that :func:`_to_cam` lands a point where the view draws it — x and y
+    slide by the camera's shear per metre past the target's depth, the
+    target stays at (0, 0) and the depth is untouched. For drawing only:
+    moving the camera, or a direction in the world, takes the true axes."""
+    eye, right, up, fwd = camera_basis(camera)
+    shear_of = getattr(camera, "_oblique_shear", None)
+    shear = shear_of() if shear_of is not None else None
+    if shear is None:
+        return eye, right, up, fwd
+    a, b = shear
+    c = float(camera.distance)
+    return (eye + right * (a * c) + up * (b * c), right + fwd * a,
+            up + fwd * b, fwd)
+
+
+def _sight(camera, fwd):
+    """The way the picture projects (``OrbitCamera.sight``) as a NumPy row:
+    what a face turned away or a profile is judged by. ``fwd`` for a
+    camera without one."""
+    sight = getattr(camera, "sight", None)
+    if sight is None:
+        return fwd
+    s = sight()
+    return np.array([s.x(), s.y(), s.z()], dtype=np.float64)
+
+
 def _to_cam(points: np.ndarray, eye, right, up, fwd) -> np.ndarray:
     """World (N,3) → camera space (N,3): x right, y up, z = depth AWAY
     from the camera (bigger = farther)."""
@@ -1321,6 +1350,7 @@ def hlr_drawing(scene, camera, geometry=None, profiles: bool = True,
                 stags += list(k_st)
                 cut_tags += list(k_ctags)
     _e, _r, _u, fwd = camera_basis(camera)
+    fwd = _sight(camera, fwd)       # an oblique view's profiles (#1257)
 
     def empty_drawing():
         return HlrDrawing(np.empty((0, 4)), np.empty((0, 2, 3)),
@@ -1363,7 +1393,7 @@ def hlr_drawing(scene, camera, geometry=None, profiles: bool = True,
     parts = [np.asarray(hard, dtype=np.float64).reshape(-1, 2, 3)]
     if len(cut_edges):
         parts.append(np.asarray(cut_edges, dtype=np.float64).reshape(-1, 2, 3))
-    eye, right, up, fwd = camera_basis(camera)
+    eye, right, up, fwd = drawing_basis(camera)
     E = np.concatenate(parts) if len(parts) > 1 else parts[0]   # (E,2,3)
     A = _to_cam(E[:, 0, :], eye, right, up, fwd)
     B = _to_cam(E[:, 1, :], eye, right, up, fwd)
