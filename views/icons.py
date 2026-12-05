@@ -2801,10 +2801,30 @@ def _solid_split(p, ink):
     _solid_keep(p, ink, a.intersected(b), 200)
 
 
+def _solid_split_plane(p, ink):
+    # Split with Plane: one solid in two halves, drawn a little apart
+    # either side of the cutting plane, seen edge-on as a dashed line.
+    disc = _solid_path((24.0, 24.0, 15.0))
+    gap = 2.2                       # each half moves this far off the line
+    for side, corner, alpha in ((1, QPointF(52, 52), 150),
+                                (-1, QPointF(-4, -4), 70)):
+        half = QPainterPath()
+        half.addPolygon(QPolygonF([QPointF(-4, 52), QPointF(52, -4),
+                                   corner]))
+        half.closeSubpath()
+        piece = disc.intersected(half).translated(gap * side, gap * side)
+        _solid_keep(p, ink, piece, alpha)
+    p.save()
+    p.setPen(_dotted(ink, 2.0))
+    p.drawLine(QPointF(5, 43), QPointF(43, 5))
+    p.restore()
+
+
 _SOLID_ICONS = {
     "outer_shell": _solid_outer_shell, "solid_union": _solid_union,
     "solid_subtract": _solid_subtract, "solid_trim": _solid_trim,
     "solid_intersect": _solid_intersect, "solid_split": _solid_split,
+    "solid_split_plane": _solid_split_plane,
 }
 
 

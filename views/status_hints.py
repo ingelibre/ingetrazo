@@ -35,6 +35,7 @@ HINTS: dict = {
                         "Click another solid (2): only what they share stays."),
     "solid_split": ("Click a solid group or component (1).",
                     "Click another solid (2): three pieces come out."),
+    "solid_split_plane": "Select solids first: a cut plane goes through them.",
     "eraser": ("Drag over edges to erase them. Shift = hide, "
                "Ctrl = soften, Ctrl+Shift = make visible."),
     # Ctrl, Ctrl+Shift and Shift replace a material as far as they reach
