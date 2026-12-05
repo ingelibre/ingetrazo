@@ -64,6 +64,7 @@ follow [SemVer](https://semver.org).
 
 - **Vista 3D:** cuando el sistema rehace el contexto OpenGL de la vista (lo hace por su cuenta, por ejemplo al mostrarse la ventana con un modelo ya cargado), el modelo suelto ya no desaparece hasta la siguiente edición: se vuelve a enviar a la tarjeta gráfica.
 - **Selector de rayados de las capas:** en una pantalla baja con un idioma de letra más alta (árabe, lao, tailandés…), el selector ya no se sale de la pantalla: el catálogo y los ajustes se desplazan y «Hecho» y «Cancelar» quedan a la vista. Donde cabe, no cambia nada.
+- **Pruebas:** cada prueba abre la ventana principal con la disposición de fábrica; la que dejaba guardada la prueba anterior hacía que, en la plataforma sin pantalla, la vista 3D de la siguiente no se dibujara (fallaban en lote las de arrastre mixto, vértices sueltos y paneles diferidos).
 - **Windows con NVIDIA:** la ventana entera ya no se dibuja como un triángulo negro deformado al hacer zoom o desplazar la vista (#1830). La versión de OpenGL ya no se pide para toda la aplicación en Windows; la vista 3D sigue pidiendo la suya.
 - **Ya no se cierra al refrescar el panel de Capas** (#1713) — gracias a @canalsecuario-blip (#1766).
 - **Arranca con PySide6 6.8** (p. ej. Linux arm64): ahora se pide la 6.9 (#1728) — gracias a @canalsecuario-blip (#1763).

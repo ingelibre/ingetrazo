@@ -125,6 +125,23 @@ def _pool_tasks_finish_under_their_stubs(monkeypatch):
     QThreadPool.globalInstance().waitForDone(30000)
 
 
+@pytest.fixture(autouse=True)
+def _no_window_layout_left_behind():
+    """Every test's main window opens with the factory layout. Closing one
+    saves its layout and size (``ui/window_state``, ``ui/window_geometry``)
+    into the suite's settings, and the next window of the run opened with
+    them: on the offscreen platform that window's 3D view then never drew
+    («QOpenGLWidget: No fbo, cannot render»), so a test that reads the
+    view's buffers found nothing in them — test_mixed_drag_preview after
+    test_material_popup, 05-12. A test that checks the layout is kept does
+    so within itself."""
+    yield
+    from PySide6.QtCore import QSettings
+    st = QSettings()
+    st.remove("ui/window_state")
+    st.remove("ui/window_geometry")
+
+
 _exit_status = [0]
 
 
