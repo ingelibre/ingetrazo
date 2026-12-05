@@ -2715,6 +2715,15 @@ class SetSectionFillCommand(Command):
         scene.bump_sections()
 
 
+def section_fills_as_the_style(cuts) -> "CompoundCommand":
+    """``cuts`` (section planes and boxes) back to the style's fill pattern
+    in one undo step; a colour or a spacing of their own stays."""
+    return CompoundCommand(
+        SetSectionFillCommand(cut, {k: v for k, v in (cut.fill or {}).items()
+                                    if k != "pattern"})
+        for cut in cuts)
+
+
 class SetSectionBoxesCommand(Command):
     """The section boxes as a whole, in one undo step: ``entries`` is the
     new list, ``[(box, state)]`` — each box OBJECT with the state it takes

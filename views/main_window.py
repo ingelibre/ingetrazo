@@ -9759,6 +9759,8 @@ class MainWindow(QMainWindow):
         # just did to it.
         vp.sceneVersionChanged.connect(
             live(lambda _v: self._sync_section_box_actions()))
+        vp.sceneVersionChanged.connect(
+            live(lambda _v: self.styles_panel.sync_section_fills()))
         vp.tilesChanged.connect(live(lambda: self._build_terrain()))
         vp.valueBufferChanged.connect(live(self._on_value_buffer))
         vp.measurementChanged.connect(

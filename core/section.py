@@ -49,11 +49,34 @@ def effective_fill(plane, style) -> tuple:
     if not getattr(style, "section_fill", True):
         pattern = "none"
     else:
-        pattern = own.get("pattern", "solid")
+        pattern = own.get("pattern") or getattr(
+            style, "section_fill_pattern", "solid")
     color = tuple(own.get("color") or getattr(
         style, "section_fill_color", (0.35, 0.37, 0.41)))
     spacing = float(own.get("spacing") or DEFAULT_HATCH_SPACING)
     return pattern, color, spacing
+
+
+def cuts_with_own_pattern(scene) -> list:
+    """The section planes and boxes filled with a pattern of their own, not
+    the style's — whether they cut now or not."""
+    return [cut for cut in (*(getattr(scene, "section_planes", None) or ()),
+                            *(getattr(scene, "section_boxes", None) or ()))
+            if (getattr(cut, "fill", None) or {}).get("pattern")]
+
+
+def layer_hatches_in_cuts(scene, style) -> tuple:
+    """``(shown, own)``: whether the model's cuts show the layers' hatches,
+    and whether that is the cuts' own doing — every cut on now has a
+    pattern of its own, so the style's changes nothing that is seen."""
+    if not getattr(style, "section_fill", True):
+        return False, False
+    cuts = [cut for cut in (scene.active_section(),
+                            scene.active_section_box()) if cut is not None]
+    patterns = [(cut.fill or {}).get("pattern") for cut in cuts]
+    if patterns and all(patterns):
+        return all(p == "layers" for p in patterns), True
+    return getattr(style, "section_fill_pattern", "solid") == "layers", False
 
 
 def fill_to_dict(fill) -> dict:

@@ -610,6 +610,8 @@ class HatchGrid(QWidget):
     brick_for_document = Signal(object)
     import_requested = Signal()
     export_requested = Signal()
+    #: «Show the hatches in the model's cuts», ticked or not.
+    model_toggled = Signal(bool)
     done = Signal()
     cancelled = Signal()
     #: QSettings key of the patterns used last, newest first, and how many.
@@ -663,7 +665,8 @@ class HatchGrid(QWidget):
                  " background: palette(alternate-base); }")
 
     def __init__(self, current, parent=None, ground=None, layer=None,
-                 ink=None, patterns=None, form=None, recent=None) -> None:
+                 ink=None, patterns=None, form=None, recent=None,
+                 in_model=None) -> None:
         super().__init__(parent)
         from PySide6.QtCore import QSize
         from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout,
@@ -848,11 +851,17 @@ class HatchGrid(QWidget):
         body.addLayout(band, 1)
         outer.addLayout(body, 1)
 
-        # 4. Footer.
-        line = QFrame(self)
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
-        outer.addWidget(line)
+        # 4. Footer. Whether the hatch is seen in the model too is the
+        # style's choice: offered here, where the hatch is picked and would
+        # not show, on a band right over the answers.
+        self.model_check = None
+        if in_model is not None:
+            outer.addWidget(self._model_band(*in_model))
+        else:
+            line = QFrame(self)
+            line.setFrameShape(QFrame.HLine)
+            line.setFrameShadow(QFrame.Sunken)
+            outer.addWidget(line)
         foot = QHBoxLayout()
         # The pattern files on the left, apart from the answers on the
         # right: two plain buttons, each saying what it does — one click,
@@ -931,6 +940,59 @@ class HatchGrid(QWidget):
             b.setVisible(self.more_buttons[n].isChecked())
         self._refresh_preview()
         QTimer.singleShot(0, self.search.setFocus)
+
+    def _model_band(self, shown: bool, own: bool, fill: str):
+        """«Show the hatches in the model's cuts» on a band of its own, with
+        a line under it saying what the model shows now: framed in the
+        accent colour while the hatches are not seen there, quiet once they
+        are, greyed with the reason when the cut has a fill of its own
+        (``own``). ``shown`` and ``own`` as core.section
+        .layer_hatches_in_cuts; ``fill``: what the cuts are filled with
+        while the box is not ticked, as shown to the user. The band is as
+        tall in every state: nothing jumps."""
+        from PySide6.QtWidgets import (QCheckBox, QFrame, QLabel,
+                                       QSizePolicy, QVBoxLayout)
+        band = self.model_band = QFrame(self)
+        band.setObjectName("hatchModelBand")
+        rows = QVBoxLayout(band)
+        rows.setContentsMargins(10, 5, 10, 5)
+        rows.setSpacing(1)
+        check = self.model_check = QCheckBox(
+            tr("Show the hatches in the model's cuts"), band)
+        font = check.font()
+        font.setBold(True)
+        check.setFont(font)
+        check.setChecked(shown)
+        check.setEnabled(not own)
+        rows.addWidget(check)
+        note = self.model_note = QLabel(band)
+        note.setIndent(24)
+        # The longest note must not widen the picker.
+        note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        rows.addWidget(note)
+
+        def say(on: bool) -> None:
+            if own:
+                text = tr("This cut has a fill of its own: {browser} ▸ "
+                          "right-click the section plane ▸ {fill}",
+                          browser=tr("Browser"), fill=tr("Fill of this cut"))
+            elif on:
+                text = tr("The same as «{name}» in the Styles panel: every "
+                          "cut without a fill of its own takes it",
+                          name=tr("Layers' hatches"))
+            else:
+                text = tr("Now they only come out on the sheets. Fill in "
+                          "the model: {fill}", fill=fill)
+            note.setText(text)
+            check.setAccessibleDescription(text)
+            edge = "mid" if on or own else "highlight"
+            band.setStyleSheet(
+                "QFrame#hatchModelBand { border: 1px solid palette(%s);"
+                " border-radius: 4px; }" % edge)
+        say(shown)
+        check.toggled.connect(say)
+        check.toggled.connect(self.model_toggled.emit)
+        return band
 
     def _preview_card(self):
         """The preview as one card: the pattern's name on top, its face,
@@ -5309,12 +5371,25 @@ class LayersPanel(QWidget):
         a = QWidgetAction(menu)
         a.setText(tr("Cut hatch"))
         grows = L.hatch_grows(ly) if ly is not None else False
+        styles = getattr(self._window, "styles_panel", None)
+        in_model = None
+        if styles is not None:
+            from core.section import layer_hatches_in_cuts
+            fill_before = styles.section_fill_choice()
+            # Unticked: the fill there was, or the plain one.
+            plain = (fill_before if fill_before != (True, "layers")
+                     else (True, "solid"))
+            in_model = (*layer_hatches_in_cuts(self._scene(),
+                                               styles._style()),
+                        tr(dict(styles._FILL_PATTERNS)[plain[1]])
+                        if plain[0] else tr("No fill"))
         grid = HatchGrid(getattr(ly, "hatch", None) if ly is not None
                          else None, menu,
                          ground=getattr(ly, "hatch_ground", None), layer=ly,
                          ink=getattr(ly, "hatch_color", None),
                          patterns=getattr(self._scene(), "hatch_patterns",
                                           None),
+                         in_model=in_model,
                          form={"hatch_angle": getattr(ly, "hatch_angle", 0.0),
                                "hatch_scale": getattr(ly, "hatch_scale", 1.0),
                                "hatch_offset": getattr(ly, "hatch_offset",
@@ -5346,6 +5421,10 @@ class LayersPanel(QWidget):
         grid.brick_picked.connect(
             lambda size: self.set_style(names, brick=size))
         grid.brick_for_document.connect(self.set_document_brick)
+        if styles is not None:
+            grid.model_toggled.connect(
+                lambda on: styles.set_section_fill_choice(
+                    *((True, "layers") if on else plain)))
         # A .pat file is chosen in a dialog of its own: the picker closes
         # for it, keeping what was picked.
         grid.import_requested.connect(
@@ -5372,6 +5451,8 @@ class LayersPanel(QWidget):
         def put_back() -> None:
             kept[0] = True             # once
             changed = False
+            if styles is not None:
+                styles.set_section_fill_choice(*fill_before)
             if (getattr(scene, "bricks", None) or {}) != doc_before[0]:
                 scene.bricks = dict(doc_before[0])
                 for ly in scene.layers:

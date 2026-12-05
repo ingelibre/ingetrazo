@@ -62,6 +62,11 @@ DEFAULT_FACE_COLOR = (0.96, 0.95, 0.925)
 DEFAULT_BACK_COLOR = (0.62, 0.70, 0.78)
 
 
+#: How the style can fill the section cuts — core.section.FILL_PATTERNS but
+#: «none», which is Section Fill off.
+SECTION_FILL_PATTERNS = ("solid", "hatch", "cross", "layers")
+
+
 @dataclass
 class Style:
     name: str = "Default"
@@ -117,6 +122,9 @@ class Style:
     # Lives in the STYLE, with the other modeling settings.
     section_fill: bool = True
     section_fill_color: tuple = (0.35, 0.37, 0.41)
+    # What the cuts without a pattern of their own are filled with, one of
+    # SECTION_FILL_PATTERNS ("layers": each layer with its own hatch).
+    section_fill_pattern: str = "solid"
     # Ambient occlusion (#954): the soft darkening where
     # surfaces meet. Off in every preset; the distance is in metres (how
     # far a surface still darkens its neighbour), the intensity 0–2.
@@ -218,7 +226,8 @@ class Style:
             out["modeling_visibility"] = dict(self.modeling_visibility)
         # Keep old/default styles byte-for-byte compatible. New fields are
         # optional, including the values of currently disabled effects.
-        defaults = {"profile_width": 1, "profile_cap": "butt", "depth_cue": False,
+        defaults = {"section_fill_pattern": "solid",
+                    "profile_width": 1, "profile_cap": "butt", "depth_cue": False,
                     "depth_cue_width": 4, "extensions": False,
                     "extension_length": 3, "endpoints": False,
                     "endpoint_length": 3, "endpoint_type": "default",
@@ -312,6 +321,9 @@ class Style:
             section_fill=bool(raw.get("section_fill", d.section_fill)),
             section_fill_color=tuple(raw.get("section_fill_color",
                                              d.section_fill_color)),
+            section_fill_pattern=(raw.get("section_fill_pattern")
+                                  if raw.get("section_fill_pattern")
+                                  in SECTION_FILL_PATTERNS else "solid"),
             ambient_occlusion=bool(raw.get("ambient_occlusion",
                                            d.ambient_occlusion)),
             shadow_fill=(raw.get("shadow_fill")
