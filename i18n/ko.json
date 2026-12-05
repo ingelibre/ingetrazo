@@ -1,4 +1,6 @@
 {
+ "Dimension type": "치수 유형",
+ "Centered": "가운데",
  "Terrain from Scratch": "새 지형 만들기",
  "Deform Terrain": "지형 변형",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "한 점에서 지면을 올리거나 내리며 반경까지 부드럽게 이어 줍니다. 먼저 반경을 입력하세요.",

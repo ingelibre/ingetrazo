@@ -1,4 +1,6 @@
 {
+ "Dimension type": "寸法の種類",
+ "Centered": "中央",
  "Terrain from Scratch": "地形を新規作成",
  "Deform Terrain": "地形を変形",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "ある点で地面を上げ下げし、半径まで滑らかにつなぎます。先に半径を入力します。",

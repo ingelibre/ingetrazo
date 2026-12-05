@@ -1,4 +1,6 @@
 {
+ "Dimension type": "尺寸类型",
+ "Centered": "居中",
  "Terrain from Scratch": "从零创建地形",
  "Deform Terrain": "变形地形",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "在一点抬高或压低地面，平滑过渡到半径处。先输入半径。",

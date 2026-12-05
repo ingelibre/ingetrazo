@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Dimension type",
+ "Centered": "Centered",
  "Soften": "Soften",
  "Select edges or faces first.": "Select edges or faces first.",
  "Softened {n} edge(s)": "Softened {n} edge(s)",

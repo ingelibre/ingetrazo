@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Typ wymiaru",
+ "Centered": "Wyśrodkowany",
  "Terrain from Scratch": "Teren od zera",
  "Deform Terrain": "Deformuj teren",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Podnosi lub obniża teren w punkcie, łagodnie aż do promienia. Najpierw wpisz promień.",

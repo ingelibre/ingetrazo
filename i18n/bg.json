@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Вид на размера",
+ "Centered": "Центриран",
  "Terrain from Scratch": "Терен от нулата",
  "Deform Terrain": "Деформиране на терен",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Повдига или сваля терена в точка, плавно до радиус. Първо въведете радиуса.",

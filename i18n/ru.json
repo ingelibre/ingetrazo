@@ -1,4 +1,6 @@
 {
+ "Dimension type": "Тип размера",
+ "Centered": "По центру",
  "Terrain from Scratch": "Рельеф с нуля",
  "Deform Terrain": "Деформировать рельеф",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "Поднимает или опускает рельеф в точке, плавно до радиуса. Сначала введите радиус.",

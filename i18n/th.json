@@ -1,4 +1,6 @@
 {
+ "Dimension type": "ประเภทเส้นบอกขนาด",
+ "Centered": "กึ่งกลาง",
  "Terrain from Scratch": "ภูมิประเทศจากศูนย์",
  "Deform Terrain": "ปรับรูปภูมิประเทศ",
  "Push the ground up or down at a point, smoothly out to a radius. Type the radius first.": "ยกหรือลดพื้นดินที่จุดหนึ่ง อย่างนุ่มนวลจนถึงรัศมี พิมพ์รัศมีก่อน",
