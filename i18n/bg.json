@@ -5154,5 +5154,7 @@
  "Full Screen": "Цял екран",
  "Make this the main view": "Направи този изглед основен",
  "Open the other views in a separate window": "Отваряне на другите изгледи в отделен прозорец",
- "Return the other views to the main window": "Връщане на другите изгледи в главния прозорец"
+ "Return the other views to the main window": "Връщане на другите изгледи в главния прозорец",
+ "Swap with": "Размяна с",
+ "{name} (separate window)": "{name} (отделен прозорец)"
 }

@@ -5159,5 +5159,7 @@
  "Full Screen": "На весь екран",
  "Make this the main view": "Зробити цей вид основним",
  "Open the other views in a separate window": "Відкрити інші види в окремому вікні",
- "Return the other views to the main window": "Повернути інші види в головне вікно"
+ "Return the other views to the main window": "Повернути інші види в головне вікно",
+ "Swap with": "Поміняти місцями з",
+ "{name} (separate window)": "{name} (окреме вікно)"
 }

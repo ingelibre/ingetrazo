@@ -5150,5 +5150,7 @@
  "Full Screen": "Tam ekran",
  "Make this the main view": "Bunu ana görünüm yap",
  "Open the other views in a separate window": "Diğer görünümleri ayrı bir pencerede aç",
- "Return the other views to the main window": "Diğer görünümleri ana pencereye geri döndür"
+ "Return the other views to the main window": "Diğer görünümleri ana pencereye geri döndür",
+ "Swap with": "Şununla değiştir",
+ "{name} (separate window)": "{name} (ayrı pencere)"
 }

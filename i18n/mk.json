@@ -5150,5 +5150,7 @@
  "Full Screen": "Цел екран",
  "Make this the main view": "Направи го ова главен поглед",
  "Open the other views in a separate window": "Отвори ги другите погледи во посебен прозорец",
- "Return the other views to the main window": "Врати ги другите погледи во главниот прозорец"
+ "Return the other views to the main window": "Врати ги другите погледи во главниот прозорец",
+ "Swap with": "Замени со",
+ "{name} (separate window)": "{name} (посебен прозорец)"
 }

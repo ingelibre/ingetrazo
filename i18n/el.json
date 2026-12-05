@@ -5150,5 +5150,7 @@
  "Full Screen": "Πλήρης οθόνη",
  "Make this the main view": "Ορισμός ως κύρια όψη",
  "Open the other views in a separate window": "Άνοιγμα των άλλων όψεων σε ξεχωριστό παράθυρο",
- "Return the other views to the main window": "Επιστροφή των άλλων όψεων στο κύριο παράθυρο"
+ "Return the other views to the main window": "Επιστροφή των άλλων όψεων στο κύριο παράθυρο",
+ "Swap with": "Εναλλαγή με",
+ "{name} (separate window)": "{name} (ξεχωριστό παράθυρο)"
 }

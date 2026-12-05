@@ -5150,5 +5150,7 @@
  "Full Screen": "Ecran complet",
  "Make this the main view": "Fă din aceasta vederea principală",
  "Open the other views in a separate window": "Deschide celelalte vederi într-o fereastră separată",
- "Return the other views to the main window": "Readu celelalte vederi în fereastra principală"
+ "Return the other views to the main window": "Readu celelalte vederi în fereastra principală",
+ "Swap with": "Schimbă cu",
+ "{name} (separate window)": "{name} (fereastră separată)"
 }

@@ -5153,5 +5153,7 @@
  "Full Screen": "Pantalla completa",
  "Make this the main view": "Fes que aquesta sigui la vista principal",
  "Open the other views in a separate window": "Obre les altres vistes en una finestra a part",
- "Return the other views to the main window": "Torna les altres vistes a la finestra principal"
+ "Return the other views to the main window": "Torna les altres vistes a la finestra principal",
+ "Swap with": "Intercanvia amb",
+ "{name} (separate window)": "{name} (finestra a part)"
 }

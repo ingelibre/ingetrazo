@@ -5151,5 +5151,7 @@
  "Full Screen": "Vollbild",
  "Make this the main view": "Zur Hauptansicht machen",
  "Open the other views in a separate window": "Die anderen Ansichten in einem eigenen Fenster öffnen",
- "Return the other views to the main window": "Die anderen Ansichten ins Hauptfenster zurückholen"
+ "Return the other views to the main window": "Die anderen Ansichten ins Hauptfenster zurückholen",
+ "Swap with": "Tauschen mit",
+ "{name} (separate window)": "{name} (eigenes Fenster)"
 }

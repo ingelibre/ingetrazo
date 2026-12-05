@@ -5150,5 +5150,7 @@
  "Full Screen": "Pantaila osoa",
  "Make this the main view": "Egin hau ikuspegi nagusia",
  "Open the other views in a separate window": "Ireki beste ikuspegiak leiho bereizi batean",
- "Return the other views to the main window": "Itzuli beste ikuspegiak leiho nagusira"
+ "Return the other views to the main window": "Itzuli beste ikuspegiak leiho nagusira",
+ "Swap with": "Trukatu honekin",
+ "{name} (separate window)": "{name} (leiho bereizia)"
 }

@@ -5178,5 +5178,7 @@
  "Full Screen": "Toàn màn hình",
  "Make this the main view": "Đặt làm khung nhìn chính",
  "Open the other views in a separate window": "Mở các khung nhìn khác trong cửa sổ riêng",
- "Return the other views to the main window": "Đưa các khung nhìn khác về cửa sổ chính"
+ "Return the other views to the main window": "Đưa các khung nhìn khác về cửa sổ chính",
+ "Swap with": "Hoán đổi với",
+ "{name} (separate window)": "{name} (cửa sổ riêng)"
 }

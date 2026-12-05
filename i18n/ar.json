@@ -5187,5 +5187,7 @@
  "Full Screen": "ملء الشاشة",
  "Make this the main view": "اجعل هذا العرض الرئيسي",
  "Open the other views in a separate window": "فتح العروض الأخرى في نافذة منفصلة",
- "Return the other views to the main window": "إعادة العروض الأخرى إلى النافذة الرئيسية"
+ "Return the other views to the main window": "إعادة العروض الأخرى إلى النافذة الرئيسية",
+ "Swap with": "تبديل مع",
+ "{name} (separate window)": "{name} (نافذة منفصلة)"
 }

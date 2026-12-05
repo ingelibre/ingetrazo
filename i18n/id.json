@@ -5154,5 +5154,7 @@
  "Full Screen": "Layar penuh",
  "Make this the main view": "Jadikan tampilan utama",
  "Open the other views in a separate window": "Buka tampilan lain di jendela terpisah",
- "Return the other views to the main window": "Kembalikan tampilan lain ke jendela utama"
+ "Return the other views to the main window": "Kembalikan tampilan lain ke jendela utama",
+ "Swap with": "Tukar dengan",
+ "{name} (separate window)": "{name} (jendela terpisah)"
 }

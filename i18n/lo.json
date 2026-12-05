@@ -5154,5 +5154,7 @@
  "Full Screen": "ເຕັມຈໍ",
  "Make this the main view": "ເຮັດໃຫ້ມຸມມອງນີ້ເປັນມຸມມອງຫຼັກ",
  "Open the other views in a separate window": "ເປີດມຸມມອງອື່ນໃນໜ້າຕ່າງແຍກ",
- "Return the other views to the main window": "ສົ່ງມຸມມອງອື່ນກັບໄປໜ້າຕ່າງຫຼັກ"
+ "Return the other views to the main window": "ສົ່ງມຸມມອງອື່ນກັບໄປໜ້າຕ່າງຫຼັກ",
+ "Swap with": "ສັບປ່ຽນກັບ",
+ "{name} (separate window)": "{name} (ໜ້າຕ່າງແຍກ)"
 }

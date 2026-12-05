@@ -5150,5 +5150,7 @@
  "Full Screen": "Цео екран",
  "Make this the main view": "Учини овај приказ главним",
  "Open the other views in a separate window": "Отвори остале приказе у засебном прозору",
- "Return the other views to the main window": "Врати остале приказе у главни прозор"
+ "Return the other views to the main window": "Врати остале приказе у главни прозор",
+ "Swap with": "Замени са",
+ "{name} (separate window)": "{name} (засебан прозор)"
 }

@@ -5150,5 +5150,7 @@
  "Full Screen": "Pantalla completa",
  "Make this the main view": "Hacer de esta la vista principal",
  "Open the other views in a separate window": "Abrir las otras vistas en una ventana aparte",
- "Return the other views to the main window": "Volver las otras vistas a la ventana principal"
+ "Return the other views to the main window": "Volver las otras vistas a la ventana principal",
+ "Swap with": "Intercambiar con",
+ "{name} (separate window)": "{name} (ventana aparte)"
 }

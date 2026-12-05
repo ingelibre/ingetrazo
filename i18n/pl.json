@@ -5159,5 +5159,7 @@
  "Full Screen": "Pełny ekran",
  "Make this the main view": "Ustaw jako widok główny",
  "Open the other views in a separate window": "Otwórz pozostałe widoki w osobnym oknie",
- "Return the other views to the main window": "Przywróć pozostałe widoki do okna głównego"
+ "Return the other views to the main window": "Przywróć pozostałe widoki do okna głównego",
+ "Swap with": "Zamień z",
+ "{name} (separate window)": "{name} (osobne okno)"
 }

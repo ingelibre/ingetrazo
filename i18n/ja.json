@@ -5151,5 +5151,7 @@
  "Full Screen": "全画面表示",
  "Make this the main view": "これをメインビューにする",
  "Open the other views in a separate window": "他のビューを別ウィンドウで開く",
- "Return the other views to the main window": "他のビューをメインウィンドウに戻す"
+ "Return the other views to the main window": "他のビューをメインウィンドウに戻す",
+ "Swap with": "入れ替え",
+ "{name} (separate window)": "{name}（別ウィンドウ）"
 }

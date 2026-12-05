@@ -76,12 +76,12 @@ def test_the_entry_sits_under_maximize(win):
     cell = _grid(win).cells[0]
     acts = _menu_actions(cell)
     assert acts[0].text().startswith("Maximize")
-    assert [a.text() for a in acts[1:4]] == [
-        "Make this the main view", "Open in a separate window",
+    assert [a.text() for a in acts[1:5]] == [
+        "Make this the main view", "Swap with", "Open in a separate window",
         "Open the other views in a separate window"]
-    assert all(a.isVisible() for a in acts[1:4])
+    assert [a.isVisible() for a in acts[1:5]] == [True, False, True, True]
     # The rest as before: Style and Perspective right after.
-    assert acts[4].text() == "Style" and acts[5].text() == "Perspective"
+    assert acts[5].text() == "Style" and acts[6].text() == "Perspective"
 
 
 def test_the_windows_own_view_does_not_go_out(win):
@@ -90,8 +90,9 @@ def test_the_windows_own_view_does_not_go_out(win):
     main_cell = grid.cells[1]
     assert main_cell.viewport is win.viewport
     acts = _menu_actions(main_cell)
-    assert not acts[1].isVisible() and not acts[2].isVisible()
-    assert acts[3].isVisible()          # the others, from the main view too
+    assert not acts[1].isVisible() and not acts[3].isVisible()
+    assert acts[2].isVisible()          # Swap with: the others come here
+    assert acts[4].isVisible()          # the others, from the main view too
     assert not grid.can_detach(main_cell)
     assert grid.detach(main_cell) is None
 
@@ -128,9 +129,9 @@ def test_out_to_a_window_and_the_others_share_the_grid(win):
     assert not grid.shows_two(grid.col_a) and grid.shows_two(grid.col_b)
     assert win.view_layout() == "four"
     acts = _menu_actions(cell)
-    assert acts[2].text() == "Return to the main window"
+    assert acts[3].text() == "Return to the main window"
     assert not acts[0].isEnabled()          # the window maximizes itself
-    acts[2].trigger()
+    acts[3].trigger()
     _wait()
     assert cell.detached_window is None
     assert cell.window() is win
@@ -141,7 +142,7 @@ def test_out_to_a_window_and_the_others_share_the_grid(win):
 def test_the_entry_takes_it_out(win):
     win.set_view_layout("four")
     cell = _grid(win).cells[3]
-    _menu_actions(cell)[2].trigger()
+    _menu_actions(cell)[3].trigger()
     _wait()
     assert cell.detached_window is not None
     assert cell.detached_window.windowTitle() == "Untitled — Right"
@@ -529,22 +530,25 @@ def test_make_this_the_main_view_trades_the_views(win):
     _menu_actions(top)[1].trigger()
     assert _cam(win.viewport) == was_main and _cam(top.viewport) == was_top
     assert main_cell.view == "perspective" and top.view == "top"
-    assert top.part_locked("orbit") and grid.swapped_index() is None
+    assert top.part_locked("orbit") and grid.swapped_index() == 0
 
 
-def test_another_view_made_main_gives_the_first_one_back(win):
+def test_another_view_made_main_takes_the_main_ones_place(win):
+    """The two trade places: the view in the main one goes where the one
+    picked was (Marco: Front to the main view, Perspective to its place)."""
     win.set_view_layout("four")
     grid = _grid(win)
     top, front = grid.cells[0], grid.cells[2]
-    grid.make_main(top)
     grid.make_main(front)
-    assert grid.swapped_index() == 2
-    assert top.view == "top" and front.view == "perspective"
-    assert grid.cells[1].view == "front"
-    grid.make_main(front)
-    assert [c.view for c in grid.cells] == ["top", "perspective", "front",
+    assert [c.view for c in grid.cells] == ["top", "front", "perspective",
                                             "right"]
-
+    grid.make_main(top)                     # Top in, Front to Top's place
+    assert [c.view for c in grid.cells] == ["front", "top", "perspective",
+                                            "right"]
+    assert grid.swapped_index() == 0
+    grid.make_main(top)                     # again: undone
+    assert [c.view for c in grid.cells] == ["top", "front", "perspective",
+                                            "right"]
 
 def test_the_main_view_is_not_offered_to_itself(win):
     win.set_view_layout("four")
@@ -602,8 +606,8 @@ def test_the_other_views_go_out_together(win):
     win.set_view_layout("four")
     grid = _grid(win)
     acts = _menu_actions(grid.cells[1])
-    assert acts[3].text() == "Open the other views in a separate window"
-    acts[3].trigger()
+    assert acts[4].text() == "Open the other views in a separate window"
+    acts[4].trigger()
     _wait()
     out = grid.group_window()
     assert out is not None and out.group and out.isVisible()
@@ -622,9 +626,9 @@ def test_the_other_views_go_out_together(win):
     assert grid.cells[1].width() >= grid.width() - 2
     # From the main view's label: back; from one out there too.
     acts = _menu_actions(grid.cells[1])
-    assert acts[3].text() == "Return the other views to the main window"
-    assert not _menu_actions(grid.cells[0])[3].isVisible()
-    _menu_actions(grid.cells[2])[2].trigger()       # Return to the main…
+    assert acts[4].text() == "Return the other views to the main window"
+    assert not _menu_actions(grid.cells[0])[4].isVisible()
+    _menu_actions(grid.cells[2])[3].trigger()       # Return to the main…
     _wait()
     assert grid.group_window() is None
     assert all(c.detached_window is None for c in grid.cells)
@@ -729,13 +733,15 @@ def test_the_others_window_and_the_main_view_are_remembered(win, tmp_path):
     entries = detached_for(path)
     assert [e.get("cells") for e in entries] == [[0, 2, 3]]
     main = main_view_for(path)
-    assert main["cell"] == 0 and main["main"]["view"] == "top"
+    assert main["last"] == 0
+    assert main["cells"]["1"]["view"] == "top"
+    assert main["cells"]["0"]["view"] == "perspective"
     # As if the file were opened again: views as they come, then put back.
     from views.multi_view import DETACHED_KEY
     kept = QSettings().value(DETACHED_KEY)
     grid.attach(out.cell)
     grid.make_main(grid.cells[0])
-    assert grid.swapped_index() is None
+    assert grid.cells[1].view == "perspective"
     QSettings().setValue(DETACHED_KEY, kept)
     win._restore_detached(win._doc)
     _wait()
@@ -750,7 +756,12 @@ def test_odd_main_entries_are_left_alone(win):
     grid = _grid(win)
     for entry in ({"cell": 1, "main": {}, "other": {}}, {"cell": 7},
                   {"cell": 0, "main": {"view": 3}, "other": {}},
-                  {"cell": True}, {}):
+                  {"cell": True}, {}, {"cells": {}},
+                  {"cells": {"x": {"view": "top", "camera": {}}}},
+                  {"cells": {"9": {"view": "top", "camera": {}}}},
+                  {"cells": {"0": {"view": 1, "camera": {}}}},
+                  {"cells": {"0": {"view": "top", "camera": {}}},
+                   "last": 1}):
         assert not grid.restore_main_swap(entry)
     assert grid.swapped_index() is None
 
@@ -878,4 +889,92 @@ def test_a_label_menu_missing_a_submenu_is_made_again(win, monkeypatch):
     subs = [a.text() for a in cell.header.menu().actions()
             if a.menu() is not None]
     assert subs.count("Style") == 1 and subs.count("Perspective") == 1
-    assert len(cell.header.menu().actions()) == 19      # once, not twice
+    assert len(cell.header.menu().actions()) == 20      # once, not twice
+
+
+# ---- «Swap with» from the main view (Marco, 05-12) -----------------------------
+def _swap_menu(cell):
+    acts = _menu_actions(cell)
+    swap = next(a for a in acts if a.text() == "Swap with")
+    sub = swap.menu()
+    sub.aboutToShow.emit()
+    return swap, sub
+
+
+def test_swap_with_lists_the_other_views_in_the_grid_and_out(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.detach_others()
+    _wait()
+    swap, sub = _swap_menu(grid.cells[1])
+    assert swap.isVisible()
+    assert [a.text() for a in sub.actions()] == [
+        "Top (separate window)", "Front (separate window)",
+        "Right (separate window)"]
+    grid.attach(grid.cells[0])
+    _wait()
+    grid.detach(grid.cells[3])
+    _wait()
+    _swap, sub = _swap_menu(grid.cells[1])
+    assert [a.text() for a in sub.actions()] == [
+        "Top", "Front", "Right (separate window)"]
+
+
+def test_swap_with_front_puts_perspective_in_its_place(win):
+    """Marco's case: Perspective in the main window, Top, Front and Right
+    in the other one; Front comes to the main window and Perspective takes
+    its place out there — the labels say so."""
+    win.set_view_layout("four")
+    grid = _grid(win)
+    out = grid.detach_others()
+    _wait()
+    front = grid.cells[2]
+    was_front, was_main = _cam(front.viewport), _cam(win.viewport)
+    _swap, sub = _swap_menu(grid.cells[1])
+    next(a for a in sub.actions() if a.text().startswith("Front")).trigger()
+    assert grid.cells[1].header.text() == "Front"
+    assert front.header.text() == "Perspective"
+    assert _cam(win.viewport) == was_front and _cam(front.viewport) == was_main
+    assert front.window() is out                # nothing moved
+    assert out.windowTitle() == "Untitled — Top, Perspective, Right"
+    assert not win._is_dirty()
+    # And back, from the same menu: Perspective is listed now.
+    _swap, sub = _swap_menu(grid.cells[1])
+    assert [a.text() for a in sub.actions()][1] == \
+        "Perspective (separate window)"
+    sub.actions()[1].trigger()
+    assert grid.cells[1].header.text() == "Perspective"
+    assert front.header.text() == "Front"
+
+
+def test_swap_with_is_not_offered_with_one_view_or_in_the_others(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    swap, _sub = _swap_menu(grid.cells[0])
+    assert not swap.isVisible()               # only in the main view
+    win.set_view_layout("single")
+    assert grid.swap_candidates() == []
+
+
+def test_make_main_from_the_separate_window_trades_labels(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    out = grid.detach_others()
+    _wait()
+    right = grid.cells[3]
+    acts = _menu_actions(right)
+    assert acts[1].text() == "Make this the main view" and acts[1].isVisible()
+    acts[1].trigger()
+    assert grid.cells[1].header.text() == "Right"
+    assert right.header.text() == "Perspective"
+    assert out.windowTitle() == "Untitled — Top, Front, Perspective"
+
+
+def test_the_first_form_of_a_main_view_kept_still_comes_back(win):
+    win.set_view_layout("four")
+    grid = _grid(win)
+    top_state = grid._view_state(grid.cells[0])
+    main_state = grid._view_state(grid.cells[1])
+    assert grid.restore_main_swap({"cell": 0, "main": top_state,
+                                   "other": main_state})
+    assert grid.cells[1].view == "top" and grid.cells[0].view == "perspective"

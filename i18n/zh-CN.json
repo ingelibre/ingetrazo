@@ -5151,5 +5151,7 @@
  "Full Screen": "全屏",
  "Make this the main view": "设为主视图",
  "Open the other views in a separate window": "在单独的窗口中打开其他视图",
- "Return the other views to the main window": "将其他视图返回主窗口"
+ "Return the other views to the main window": "将其他视图返回主窗口",
+ "Swap with": "交换为",
+ "{name} (separate window)": "{name}（单独窗口）"
 }

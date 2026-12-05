@@ -5151,5 +5151,7 @@
  "Full Screen": "Schermo intero",
  "Make this the main view": "Rendi questa la vista principale",
  "Open the other views in a separate window": "Apri le altre viste in una finestra separata",
- "Return the other views to the main window": "Riporta le altre viste nella finestra principale"
+ "Return the other views to the main window": "Riporta le altre viste nella finestra principale",
+ "Swap with": "Scambia con",
+ "{name} (separate window)": "{name} (finestra separata)"
 }

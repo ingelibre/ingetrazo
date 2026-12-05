@@ -5151,5 +5151,7 @@
  "Full Screen": "Во весь экран",
  "Make this the main view": "Сделать этот вид основным",
  "Open the other views in a separate window": "Открыть другие виды в отдельном окне",
- "Return the other views to the main window": "Вернуть другие виды в главное окно"
+ "Return the other views to the main window": "Вернуть другие виды в главное окно",
+ "Swap with": "Поменять местами с",
+ "{name} (separate window)": "{name} (отдельное окно)"
 }
