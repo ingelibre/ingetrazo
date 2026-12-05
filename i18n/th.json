@@ -2600,7 +2600,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "กำลังรับฟังที่ 127.0.0.1:{port} — เชื่อมต่อ MCP ไคลเอนต์ของคุณด้วยบรรทัดด้านล่าง",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "ปิดอยู่ เริ่มเปิดใช้งานเพื่อให้เอเจนต์ AI (Claude, Cursor, Antigravity…) สร้างโมเดลในเอกสารนี้ผ่าน MCP",
  "Copied": "คัดลอกแล้ว",
- "Render with Blender…": "เรนเดอร์ด้วย Blender…",
+ "Render…": "เรนเดอร์…",
  "Sync with the view": "ซิงค์กับมุมมอง",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "หยุดการเคลื่อนที่ในโมเดล แล้วแบบร่างด่วนของสิ่งที่มองเห็นจะถูกเรนเดอร์ตรงนี้โดยอัตโนมัติ ปุ่ม «เรนเดอร์» จะยังคงทำหน้าที่สร้างรูปภาพขั้นสุดท้าย",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "หยุดการเคลื่อนที่ในโมเดล แล้วแบบร่างด่วนของสิ่งที่มองเห็นจะถูกเรนเดอร์ในหน้าต่างรูปภาพโดยอัตโนมัติ ปุ่ม «เรนเดอร์» จะยังคงทำหน้าที่สร้างรูปภาพขั้นสุดท้าย",
@@ -5213,7 +5213,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "โมเดลนี้ยังไม่มีฉาก: บันทึกมุมมองเป็นฉากในแผงฉาก",
  "{n} scene(s) ticked.": "ทำเครื่องหมายแล้ว {n} ฉาก",
  "Tick the scenes to render first.": "ทำเครื่องหมายฉากที่จะเรนเดอร์ก่อน",
- "More options: Render Studio extension…": "ตัวเลือกเพิ่มเติม: ส่วนขยาย Render Studio…",
+ "More options: Render…": "ตัวเลือกเพิ่มเติม: Render…",
  "Choose the folder for the images first.": "เลือกโฟลเดอร์สำหรับภาพก่อน",
  "Cancelled.": "ยกเลิกแล้ว",
  "Without an image: {names}.": "ไม่มีภาพ: {names}",
@@ -5232,9 +5232,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "สำเนาที่มาพร้อมกับ IngeTrazo (v{version}) คือตัวที่ทำงาน",
  "Quick render": "เรนเดอร์ด่วน",
  "Quick render…": "เรนเดอร์ด่วน…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "เรนเดอร์โมเดลใน Blender ด้วย Render Studio: ลุค แสง พรีวิวสด",
+ "Render the model in Blender: looks, lights, live preview.": "เรนเดอร์โมเดลใน Blender: ลุค แสง พรีวิวสด",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "เรนเดอร์ด่วนจากแผงด้านข้าง: ฉาก กล้อง แสง เมชภาพถ่าย",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "ลุค ไฟคลิกเดียว พรีวิวสด รีทัชโดยไม่ต้องเรนเดอร์ใหม่… ในแผงของ Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "ลุค ไฟคลิกเดียว พรีวิวสด รีทัชโดยไม่ต้องเรนเดอร์ใหม่… ในแผงของ Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio เรนเดอร์หลักของ IngeTrazo ตั้งแต่ 0.6.5: ลุค ไฟคลิกเดียว พรีวิวสด วัสดุและหน้าตัดสำหรับ Blender คำแปลภาษาคาตาลัน (#1497) และแท็บตำแหน่งในข้อมูลโมเดล (#1502)",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio ต้องใช้ Blender {need} ขึ้นไป แต่นี่คือ Blender {have}: จะเปิดเรนเดอร์ด่วนแทน"
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render ต้องใช้ Blender {need} ขึ้นไป แต่นี่คือ Blender {have}: จะเปิดเรนเดอร์ด่วนแทน"
 }

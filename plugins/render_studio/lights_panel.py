@@ -227,7 +227,7 @@ class LightEditor(QDialog):
 
     def __init__(self, tab, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Render Studio — lights")
+        self.setWindowTitle(tr("Render Studio — lights"))
         self.resize(820, 700)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(_MARGIN, _MARGIN, _MARGIN, _MARGIN)

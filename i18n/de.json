@@ -2611,7 +2611,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Lauscht auf 127.0.0.1:{port} — verbinde deinen MCP-Client mit den Zeilen unten.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Aus. Starte sie, damit ein KI-Agent (Claude, Cursor, Antigravity…) über MCP in diesem Dokument modellieren kann.",
  "Copied": "Kopiert",
- "Render with Blender…": "Mit Blender rendern…",
+ "Render…": "Rendern…",
  "Sync with the view": "Mit der Ansicht synchronisieren",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Hör auf, dich im Modell zu bewegen, und ein schneller Entwurf dessen, was du siehst, wird hier selbständig gerendert; «Rendern» erzeugt weiterhin das finale Bild",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Hör auf, dich im Modell zu bewegen, und ein schneller Entwurf dessen, was du siehst, wird im Bildfenster selbständig gerendert; «Rendern» erzeugt weiterhin das finale Bild",
@@ -5210,7 +5210,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Dieses Modell hat noch keine Szenen: Speichern Sie im Szenen-Bedienfeld eine Ansicht als Szene.",
  "{n} scene(s) ticked.": "{n} Szene(n) angehakt.",
  "Tick the scenes to render first.": "Haken Sie zuerst die Szenen zum Rendern an.",
- "More options: Render Studio extension…": "Weitere Optionen: Erweiterung Render Studio…",
+ "More options: Render…": "Weitere Optionen: Render…",
  "Choose the folder for the images first.": "Wählen Sie zuerst den Ordner für die Bilder.",
  "Cancelled.": "Abgebrochen.",
  "Without an image: {names}.": "Ohne Bild: {names}.",
@@ -5229,9 +5229,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Es läuft die in IngeTrazo enthaltene Kopie (v{version}).",
  "Quick render": "Schnelles Rendern",
  "Quick render…": "Schnelles Rendern…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Das Modell mit Render Studio in Blender rendern: Looks, Licht, Live-Vorschau.",
+ "Render the model in Blender: looks, lights, live preview.": "Das Modell in Blender rendern: Looks, Licht, Live-Vorschau.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Das schnelle Rendern der Seitenleiste: Szenen, Kamera, Lichter, Fotonetz.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Looks, Licht mit einem Klick, Live-Vorschau, Nachbearbeitung ohne neues Rendern… im Bereich von Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Looks, Licht mit einem Klick, Live-Vorschau, Nachbearbeitung ohne neues Rendern… im Bereich von Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, seit 0.6.5 das Haupt-Rendering von IngeTrazo: Looks, Licht mit einem Klick, Live-Vorschau, Materialien und Schnitte für Blender. Die katalanische Übersetzung (#1497) und der Reiter Standort in den Modellinformationen (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio braucht Blender {need} oder neuer, dies ist Blender {have}: stattdessen öffnet sich das schnelle Rendern."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render braucht Blender {need} oder neuer, dies ist Blender {have}: stattdessen öffnet sich das schnelle Rendern."
 }

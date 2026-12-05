@@ -337,7 +337,7 @@ class MaterialEditor(QDialog):
         super().__init__(parent)
         self.app = app
         self.lang = lang
-        self.setWindowTitle("Render Studio — materials")
+        self.setWindowTitle(tr("Render Studio — materials"))
         self.resize(820, 700)
         self._loading = False
         self._pending = None

@@ -2463,7 +2463,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "127.0.0.1: {port} entzuten — konektatu zure MCP bezeroa beheko lerroetara.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Desaktibatuta. Aktibatu, IA agente batek (Claude, Cursor, Antigravity…) dokumentu honetan MCP bidez modelatu dezan.",
  "Copied": "Kopiatua",
- "Render with Blender…": "Errendatu Blender-ekin...",
+ "Render…": "Errendatu…",
  "Sync with the view": "Sinkronizatu ikuspegiarekin",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Utzi ereduan mugitzeari eta ikusten duzunaren zirriborro azkar bat berez errendatzen da hemen; «Errendatu»k azken irudia egiten du oraindik",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Utzi ereduan mugitzeari eta ikusten duzunaren zirriborro azkar bat berez errendatzen da irudi-leihoan; «Errendatu»k azken irudia egiten du oraindik",
@@ -5209,7 +5209,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Eredu honek ez du eszenarik oraindik: gorde ikuspegi bat eszena gisa Eszenak panelean.",
  "{n} scene(s) ticked.": "{n} eszena markatuta.",
  "Tick the scenes to render first.": "Markatu lehenik errendatu nahi dituzun eszenak.",
- "More options: Render Studio extension…": "Aukera gehiago: Render Studio luzapena…",
+ "More options: Render…": "Aukera gehiago: Render…",
  "Choose the folder for the images first.": "Aukeratu lehenik irudientzako karpeta.",
  "Cancelled.": "Bertan behera utzita.",
  "Without an image: {names}.": "Irudirik gabe: {names}.",
@@ -5228,9 +5228,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "IngeTrazo-rekin datorren kopia (v{version}) da exekutatzen dena.",
  "Quick render": "Errendatze azkarra",
  "Quick render…": "Errendatze azkarra…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Eredua Blender-en errendatu Render Studio-rekin: itxurak, argiak, zuzeneko aurrebista.",
+ "Render the model in Blender: looks, lights, live preview.": "Eredua Blender-en errendatu: itxurak, argiak, zuzeneko aurrebista.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Alboko paneleko errendatze azkarra: eszenak, kamera, argiak, sare fotografikoa.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Itxurak, klik bakarreko argiak, zuzeneko aurrebista, berriz errendatu gabe ukitzea… Render Studio-ren panelean",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Itxurak, klik bakarreko argiak, zuzeneko aurrebista, berriz errendatu gabe ukitzea… Render-en panelean",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, IngeTrazo-ren errendatze nagusia 0.6.5-etik: itxurak, klik bakarreko argiak, zuzeneko aurrebista, Blender-erako materialak eta sekzioak. Katalanerako itzulpena (#1497) eta Ereduaren informazioa leihoko Kokapena fitxa (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio-k Blender {need} edo berriagoa behar du eta hau Blender {have} da: errendatze azkarra irekiko da."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render-k Blender {need} edo berriagoa behar du eta hau Blender {have} da: errendatze azkarra irekiko da."
 }

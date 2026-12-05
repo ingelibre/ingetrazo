@@ -2463,7 +2463,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Ακρόαση στο 127.0.0.1:{port} — συνδέστε τον πελάτη MCP σας με τις παρακάτω γραμμές.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Ανενεργή. Ξεκινήστε τη για να επιτρέψετε σε έναν πράκτορα AI (Claude, Cursor, Antigravity…) να μοντελοποιεί σε αυτό το έγγραφο μέσω MCP.",
  "Copied": "Αντιγράφηκε",
- "Render with Blender…": "Απόδοση με Blender…",
+ "Render…": "Απόδοση…",
  "Sync with the view": "Συγχρονισμός με την προβολή",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Σταματήστε να κινείστε στο μοντέλο και μια γρήγορη πρόχειρη απόδοση αυτού που βλέπετε εμφανίζεται εδώ αυτόματα· το «Απόδοση» εξακολουθεί να δημιουργεί την τελική εικόνα",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Σταματήστε να κινείστε στο μοντέλο και μια γρήγορη πρόχειρη απόδοση αυτού που βλέπετε εμφανίζεται αυτόματα στο παράθυρο εικόνας· το «Απόδοση» εξακολουθεί να δημιουργεί την τελική εικόνα",
@@ -5209,7 +5209,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Αυτό το μοντέλο δεν έχει ακόμη σκηνές: αποθηκεύστε μια προβολή ως σκηνή στο πάνελ Σκηνές.",
  "{n} scene(s) ticked.": "Επιλεγμένες σκηνές: {n}.",
  "Tick the scenes to render first.": "Επιλέξτε πρώτα τις σκηνές για απόδοση.",
- "More options: Render Studio extension…": "Περισσότερες επιλογές: επέκταση Render Studio…",
+ "More options: Render…": "Περισσότερες επιλογές: Render…",
  "Choose the folder for the images first.": "Επιλέξτε πρώτα τον φάκελο για τις εικόνες.",
  "Cancelled.": "Ακυρώθηκε.",
  "Without an image: {names}.": "Χωρίς εικόνα: {names}.",
@@ -5228,9 +5228,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Εκτελείται το αντίγραφο που περιλαμβάνεται στο IngeTrazo (v{version}).",
  "Quick render": "Γρήγορη απόδοση",
  "Quick render…": "Γρήγορη απόδοση…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Απόδοση του μοντέλου στο Blender με το Render Studio: όψεις, φωτισμός, ζωντανή προεπισκόπηση.",
+ "Render the model in Blender: looks, lights, live preview.": "Απόδοση του μοντέλου στο Blender: όψεις, φωτισμός, ζωντανή προεπισκόπηση.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Η γρήγορη απόδοση του πλευρικού πάνελ: σκηνές, κάμερα, φώτα, φωτογραμμετρικό πλέγμα.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, ρετούς χωρίς νέα απόδοση… στο πάνελ του Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, ρετούς χωρίς νέα απόδοση… στο πάνελ του Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Το Render Studio, η κύρια απόδοση του IngeTrazo από την 0.6.5: όψεις, φωτισμός με ένα κλικ, ζωντανή προεπισκόπηση, υλικά και τομές για το Blender. Η καταλανική μετάφραση (#1497) και η καρτέλα Τοποθεσία των Πληροφοριών μοντέλου (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Το Render Studio χρειάζεται Blender {need} ή νεότερο και αυτό είναι Blender {have}: ανοίγει η γρήγορη απόδοση."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Το Render χρειάζεται Blender {need} ή νεότερο και αυτό είναι Blender {have}: ανοίγει η γρήγορη απόδοση."
 }

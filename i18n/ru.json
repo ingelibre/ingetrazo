@@ -2615,7 +2615,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Слушает на 127.0.0.1:{port} — подключите ваш клиент MCP, используя строки ниже.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Выключено. Запустите, чтобы ИИ-агент (Claude, Cursor, Antigravity…) мог управлять моделью в этом документе через MCP.",
  "Copied": "Скопировано",
- "Render with Blender…": "Рендерить в Blender…",
+ "Render…": "Рендерить…",
  "Sync with the view": "Синхронизировать с видом",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Остановитесь при перемещении по модели — здесь сам собой отрисуется быстрый черновик того, что вы видите; «Рендер» по-прежнему создает итоговое изображение",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Остановитесь при перемещении по модели — в окне изображения сам собой отрисуется быстрый черновик того, что вы видите; «Рендер» по-прежнему создает итоговое изображение",
@@ -5210,7 +5210,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "У этой модели ещё нет сцен: сохраните вид как сцену на панели «Сцены».",
  "{n} scene(s) ticked.": "Отмечено сцен: {n}.",
  "Tick the scenes to render first.": "Сначала отметьте сцены для рендера.",
- "More options: Render Studio extension…": "Больше возможностей: расширение Render Studio…",
+ "More options: Render…": "Больше возможностей: Render…",
  "Choose the folder for the images first.": "Сначала выберите папку для изображений.",
  "Cancelled.": "Отменено.",
  "Without an image: {names}.": "Без изображения: {names}.",
@@ -5229,9 +5229,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Работает копия, входящая в IngeTrazo (v{version}).",
  "Quick render": "Быстрый рендер",
  "Quick render…": "Быстрый рендер…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендер модели в Blender через Render Studio: образы, свет, живой предпросмотр.",
+ "Render the model in Blender: looks, lights, live preview.": "Рендер модели в Blender: образы, свет, живой предпросмотр.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Быстрый рендер боковой панели: сцены, камера, свет, фотосетка.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Образы, свет в один щелчок, живой предпросмотр, правка без повторного рендера… в панели Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Образы, свет в один щелчок, живой предпросмотр, правка без повторного рендера… в панели Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio — основной рендер IngeTrazo с версии 0.6.5: образы, свет в один щелчок, живой предпросмотр, материалы и сечения для Blender. Каталанский перевод (#1497) и вкладка «Расположение» в сведениях о модели (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio нужен Blender {need} или новее, а это Blender {have}: вместо него открывается быстрый рендер."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render нужен Blender {need} или новее, а это Blender {have}: вместо него открывается быстрый рендер."
 }

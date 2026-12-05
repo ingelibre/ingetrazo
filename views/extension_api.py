@@ -73,6 +73,14 @@ class ExtensionApp:
         self._window = window
         self.key = str(key)
 
+    @property
+    def display_name(self) -> str | None:
+        """The name IngeTrazo shows this extension by, when it is not the
+        extension's own (an included one: Render Studio is «Render»); None
+        otherwise. An extension that wants to may say it in its texts."""
+        from core.extensions import shown_name
+        return shown_name(self.key)
+
     # ---- Where things are ------------------------------------------------
     @property
     def window(self):

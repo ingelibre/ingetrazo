@@ -19,14 +19,39 @@ Two ways in, so the code does not have to wrap every string:
 This file is the same in every extension of the repository (each ships
 alone); keep the copies identical. Add a language by dropping its
 ``locales/<code>.json`` next to this file.
+
+A program that includes an extension may show it by a name of its own
+(``app.display_name``): ``show_name_as(own, shown)`` makes every text say
+``shown`` where it said the extension's own name.
 """
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 _DIR = Path(__file__).resolve().parent / "locales"
 _cache: dict[str, dict[str, str]] = {}
+_shown_as: tuple | None = None          # (the extension's own name as a pattern, the name shown instead)
+
+
+def show_name_as(own: str, shown: str | None, keep: tuple = ()) -> None:
+    """Show the extension as ``shown`` wherever its texts say ``own`` (None or ``own``: its own name). ``keep``: longer
+    names that start with ``own`` and are left as they are (another extension's)."""
+    global _shown_as
+    shown = (shown or "").strip()
+    if not shown or shown == own:
+        _shown_as = None
+        return
+    rest = "".join(f"(?!{re.escape(k[len(own):])})" for k in keep if k.startswith(own))
+    _shown_as = (re.compile(re.escape(own) + rest), shown)
+
+
+def named(text: str) -> str:
+    """``text`` with the extension's name as the program shows it (see :func:`show_name_as`)."""
+    if _shown_as is None or not text:
+        return text
+    return _shown_as[0].sub(_shown_as[1], text)
 
 
 def language() -> str:
@@ -51,6 +76,10 @@ def catalog(lang: str | None = None) -> dict[str, str]:
 
 
 def _lookup(text: str) -> str:
+    return named(_lookup_own(text))
+
+
+def _lookup_own(text: str) -> str:
     out = catalog().get(text)
     if out is not None:
         return out
@@ -68,7 +97,7 @@ def tr(text: str, /, **fields) -> str:
         try:
             return out.format(**fields)
         except (KeyError, IndexError, ValueError):
-            return text.format(**fields)
+            return named(text.format(**fields))
     return out
 
 
@@ -113,7 +142,7 @@ def _fix_widget(w) -> None:
 
 def translate_tree(root) -> None:
     """Translate the texts ``root`` and its widgets show now."""
-    if not catalog():
+    if not catalog() and _shown_as is None:
         return
     from PySide6.QtWidgets import QWidget
     for w in [root, *root.findChildren(QWidget)]:
@@ -125,7 +154,7 @@ def translate_tree(root) -> None:
 
 def translate_on_show(root) -> None:
     """``translate_tree(root)`` now and each time ``root`` is shown."""
-    if not catalog():
+    if not catalog() and _shown_as is None:
         return
     from PySide6.QtCore import QEvent, QObject
 
@@ -148,6 +177,6 @@ def localized_text(name: str) -> str | None:
     if lang == "en":
         return None
     try:
-        return (_DIR / f"{name}.{lang}.html").read_text(encoding="utf-8")
+        return named((_DIR / f"{name}.{lang}.html").read_text(encoding="utf-8"))
     except OSError:
         return None

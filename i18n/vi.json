@@ -2601,7 +2601,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Nghe trên 127.0.0.1:{port} — kết nối ứng dụng khách MCP của bạn với các dòng bên dưới.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Tắt. Bắt đầu nó để cho phép một tác nhân AI (Claude, Cursor, AntiGravity…) mô hình hóa trong tài liệu này qua MCP.",
  "Copied": "Đã sao chép",
- "Render with Blender…": "Kết xuất (Render) bằng Blender…",
+ "Render…": "Kết xuất…",
  "Sync with the view": "Đồng bộ hóa với chế độ xem",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Dừng di chuyển trong mô hình và bản phác thảo nhanh về những gì bạn nhìn thấy sẽ tự được hiển thị ở đây; «Render» vẫn tạo ra hình ảnh cuối cùng",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Dừng di chuyển trong mô hình và bản phác thảo nhanh về những gì bạn nhìn thấy sẽ tự hiển thị trong cửa sổ hình ảnh; «Render» vẫn tạo ra hình ảnh cuối cùng",
@@ -5237,7 +5237,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Mô hình này chưa có cảnh: hãy lưu một khung nhìn thành cảnh trong bảng Cảnh.",
  "{n} scene(s) ticked.": "Đã đánh dấu {n} cảnh.",
  "Tick the scenes to render first.": "Hãy đánh dấu trước các cảnh cần kết xuất.",
- "More options: Render Studio extension…": "Thêm tùy chọn: tiện ích Render Studio…",
+ "More options: Render…": "Thêm tùy chọn: Render…",
  "Choose the folder for the images first.": "Hãy chọn trước thư mục cho ảnh.",
  "Cancelled.": "Đã hủy.",
  "Without an image: {names}.": "Không có ảnh: {names}.",
@@ -5256,9 +5256,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Bản đi kèm với IngeTrazo (v{version}) là bản đang chạy.",
  "Quick render": "Kết xuất nhanh",
  "Quick render…": "Kết xuất nhanh…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Kết xuất mô hình trong Blender bằng Render Studio: phong cách ảnh, ánh sáng, xem trước trực tiếp.",
+ "Render the model in Blender: looks, lights, live preview.": "Kết xuất mô hình trong Blender: phong cách ảnh, ánh sáng, xem trước trực tiếp.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Kết xuất nhanh ở bảng bên: cảnh, máy ảnh, ánh sáng, lưới ảnh chụp.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, chỉnh sửa không cần kết xuất lại… trong bảng Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, chỉnh sửa không cần kết xuất lại… trong bảng Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, công cụ kết xuất chính của IngeTrazo từ 0.6.5: phong cách ảnh, ánh sáng một cú nhấp, xem trước trực tiếp, vật liệu và mặt cắt cho Blender. Bản dịch tiếng Catalan (#1497) và thẻ Vị trí trong Thông tin mô hình (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio cần Blender {need} trở lên và đây là Blender {have}: kết xuất nhanh sẽ mở thay thế."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render cần Blender {need} trở lên và đây là Blender {have}: kết xuất nhanh sẽ mở thay thế."
 }

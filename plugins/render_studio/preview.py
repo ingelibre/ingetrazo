@@ -77,7 +77,7 @@ class ImageWindow(QWidget):
     def __init__(self, parent=None, panel=None):
         super().__init__(parent, Qt.Window)
         self.panel = panel
-        self.setWindowTitle("Render Studio")
+        self.setWindowTitle(tr("Render Studio"))
         self.setMinimumWidth(MIN_WINDOW_WIDTH)
         self._compact, self._full_bar, self._scene_words = False, 0, ""
         self.resize(1100, 780)

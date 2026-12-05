@@ -92,6 +92,19 @@ def plugin_dirs() -> list[Path]:
     return [app_root() / "plugins", user_plugins_dir()]
 
 
+#: The name IngeTrazo shows an extension it includes by, in place of the
+#: extension's own (Marco, 05-12: «Render Studio pasa a ser solo Render»):
+#: its panel, windows, menu entries and messages. The credits (About,
+#: AUTHORS, CHANGELOG) and the Extension manager keep its own name. The
+#: extension reads it as ``app.display_name`` (None: its own name).
+SHOWN_NAMES = {"render_studio": "Render"}
+
+
+def shown_name(key: str) -> str | None:
+    """The name IngeTrazo shows the extension ``key`` by, or None (its own)."""
+    return SHOWN_NAMES.get(str(key))
+
+
 def vendored_plugin_dirs() -> list[Path]:
     """The extension PACKAGES shipped in ``<app_root>/plugins/``. IngeTrazo's
     own bundled plugins are loose ``x.py`` files; a package folder there is

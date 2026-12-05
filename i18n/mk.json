@@ -2463,7 +2463,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Слушам на 127.0.0.1:{port} — поврзете го вашиот клиент MCP со линиите подолу.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Исклучено. Стартувајте го за AI агент (Claude, Cursor, Antigravity…) да моделира во овој документ преку MCP.",
  "Copied": "Копирано",
- "Render with Blender…": "Рендерирај со Blender…",
+ "Render…": "Рендерирај…",
  "Sync with the view": "Синхронизирај со погледот",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "Престанете да се движите во моделот и тука сам се рендерира брз нацрт на она што го гледате; «Рендерирај» сепак ја прави конечната слика",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "Престанете да се движите во моделот и во прозорецот за слика сам се рендерира брз нацрт на она што го гледате; «Рендерирај» сепак ја прави конечната слика",
@@ -5209,7 +5209,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Овој модел сè уште нема сцени: зачувајте поглед како сцена во панелот Сцени.",
  "{n} scene(s) ticked.": "Штиклирани сцени: {n}.",
  "Tick the scenes to render first.": "Прво штиклирајте ги сцените за рендерирање.",
- "More options: Render Studio extension…": "Повеќе опции: проширување Render Studio…",
+ "More options: Render…": "Повеќе опции: Render…",
  "Choose the folder for the images first.": "Прво изберете ја папката за сликите.",
  "Cancelled.": "Откажано.",
  "Without an image: {names}.": "Без слика: {names}.",
@@ -5228,9 +5228,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Работи копијата вклучена во IngeTrazo (v{version}).",
  "Quick render": "Брзо рендерирање",
  "Quick render…": "Брзо рендерирање…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Рендерирај го моделот во Blender со Render Studio: изгледи, светла, преглед во живо.",
+ "Render the model in Blender: looks, lights, live preview.": "Рендерирај го моделот во Blender: изгледи, светла, преглед во живо.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Брзото рендерирање од страничниот панел: сцени, камера, светла, фотомрежа.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Изгледи, светла со еден клик, преглед во живо, дотерување без повторно рендерирање… во панелот на Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Изгледи, светла со еден клик, преглед во живо, дотерување без повторно рендерирање… во панелот на Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, главното рендерирање на IngeTrazo од 0.6.5: изгледи, светла со еден клик, преглед во живо, материјали и пресеци за Blender. Каталонскиот превод (#1497) и јазичето Локација во Информации за моделот (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio бара Blender {need} или понов, а ова е Blender {have}: наместо тоа се отвора брзото рендерирање."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render бара Blender {need} или понов, а ова е Blender {have}: наместо тоа се отвора брзото рендерирање."
 }

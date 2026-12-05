@@ -2614,7 +2614,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "正在监听 127.0.0.1:{port} — 用下面的内容连接你的 MCP 客户端。",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "已关闭。启动后，AI 代理（Claude、Cursor、Antigravity…）可通过 MCP 在此文档中建模。",
  "Copied": "已复制",
- "Render with Blender…": "用 Blender 渲染…",
+ "Render…": "渲染…",
  "Sync with the view": "与视图同步",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "在模型中停止移动，这里会自动渲染当前视图的快速草图；「渲染」仍生成最终图像",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "在模型中停止移动，图像窗口会自动渲染当前视图的快速草图；「渲染」仍生成最终图像",
@@ -5210,7 +5210,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "此模型还没有场景：请在场景面板中将视图保存为场景。",
  "{n} scene(s) ticked.": "已勾选 {n} 个场景。",
  "Tick the scenes to render first.": "请先勾选要渲染的场景。",
- "More options: Render Studio extension…": "更多选项：Render Studio 扩展……",
+ "More options: Render…": "更多选项：Render…",
  "Choose the folder for the images first.": "请先选择图像的文件夹。",
  "Cancelled.": "已取消。",
  "Without an image: {names}.": "没有图像：{names}。",
@@ -5229,9 +5229,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "运行的是随 IngeTrazo 附带的副本 (v{version})。",
  "Quick render": "快速渲染",
  "Quick render…": "快速渲染…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "用 Render Studio 在 Blender 中渲染模型：风格、灯光、实时预览。",
+ "Render the model in Blender: looks, lights, live preview.": "在 Blender 中渲染模型：风格、灯光、实时预览。",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "侧边面板的快速渲染：场景、相机、灯光、照片网格。",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "风格、一键灯光、实时预览、无需重新渲染的后期调整……见 Render Studio 面板",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "风格、一键灯光、实时预览、无需重新渲染的后期调整……见 Render 面板",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio，自 0.6.5 起 IngeTrazo 的主要渲染：为 Blender 提供风格、一键灯光、实时预览、材质和剖切。加泰罗尼亚语翻译 (#1497) 和模型信息的“位置”选项卡 (#1502)。",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio 需要 Blender {need} 或更高版本，而这是 Blender {have}：改为打开快速渲染。"
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render 需要 Blender {need} 或更高版本，而这是 Blender {have}：改为打开快速渲染。"
 }

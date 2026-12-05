@@ -166,7 +166,7 @@ class BulkDialog(QDialog):
         super().__init__(parent or panel)
         self.panel = panel
         self.run = None
-        self.setWindowTitle("Render Studio — scenes")
+        self.setWindowTitle(tr("Render Studio — scenes"))
         self.resize(460, 150)
         lay = QVBoxLayout(self)
         self.status = QLabel("")

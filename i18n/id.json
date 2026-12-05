@@ -2592,7 +2592,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "Mendengarkan di 127.0.0.1:{port} — hubungkan klien MCP Anda dengan baris di bawah.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "Mati. Nyalakan agar agen AI (Claude, Cursor, Antigravity…) dapat memodelkan di dokumen ini melalui MCP.",
  "Copied": "Tersalin",
- "Render with Blender…": "Render dengan Blender…",
+ "Render…": "Render…",
  "Flip Along": "Balik Sepanjang",
  "Blue axis": "Sumbu biru",
  "Name:": "Nama:",
@@ -5213,7 +5213,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "Model ini belum punya adegan: simpan tampilan sebagai adegan di panel Adegan.",
  "{n} scene(s) ticked.": "{n} adegan dicentang.",
  "Tick the scenes to render first.": "Centang dulu adegan yang akan dirender.",
- "More options: Render Studio extension…": "Opsi lain: ekstensi Render Studio…",
+ "More options: Render…": "Opsi lain: Render…",
  "Choose the folder for the images first.": "Pilih dulu folder untuk gambar.",
  "Cancelled.": "Dibatalkan.",
  "Without an image: {names}.": "Tanpa gambar: {names}.",
@@ -5232,9 +5232,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "Salinan yang disertakan dengan IngeTrazo (v{version}) yang dijalankan.",
  "Quick render": "Render cepat",
  "Quick render…": "Render cepat…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "Render model di Blender dengan Render Studio: tampilan, cahaya, pratinjau langsung.",
+ "Render the model in Blender: looks, lights, live preview.": "Render model di Blender: tampilan, cahaya, pratinjau langsung.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "Render cepat di panel samping: adegan, kamera, cahaya, mesh foto.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "Tampilan, cahaya sekali klik, pratinjau langsung, retus tanpa merender ulang… di panel Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "Tampilan, cahaya sekali klik, pratinjau langsung, retus tanpa merender ulang… di panel Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio, render utama IngeTrazo sejak 0.6.5: tampilan, cahaya sekali klik, pratinjau langsung, material dan potongan untuk Blender. Terjemahan bahasa Katalan (#1497) dan tab Lokasi di Info Model (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render Studio memerlukan Blender {need} atau lebih baru dan ini Blender {have}: render cepat dibuka sebagai gantinya."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "Render memerlukan Blender {need} atau lebih baru dan ini Blender {have}: render cepat dibuka sebagai gantinya."
 }

@@ -52,6 +52,11 @@ def _material_presets() -> str:
 
 
 def html() -> str:
+    from .i18n import named
+    return named(_html())
+
+
+def _html() -> str:
     translated = localized_text("help")
     if translated is not None:
         return (translated.replace("{LOOKS}", _looks())

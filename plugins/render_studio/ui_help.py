@@ -15,7 +15,7 @@ _dialog = None
 class HelpDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Render Studio: help")
+        self.setWindowTitle(tr("Render Studio: help"))
         self.resize(560, 660)
         lay = QVBoxLayout(self)
         self.find = QLineEdit()

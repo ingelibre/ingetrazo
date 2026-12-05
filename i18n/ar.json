@@ -2607,7 +2607,7 @@
  "Listening on 127.0.0.1:{port} — connect your MCP client with the lines below.": "الاستماع على 127.0.0.1:{port} - قم بتوصيل عميل MCP الخاص بك بالأسطر أدناه.",
  "Off. Start it to let an AI agent (Claude, Cursor, Antigravity…) model in this document over MCP.": "متوقف. شغّله للسماح لوكيل ذكاء اصطناعي (Claude، Cursor، Antigravity…) بالنمذجة في هذا المستند عبر MCP.",
  "Copied": "منقول",
- "Render with Blender…": "تصيير المشهد بواسطة Blender…",
+ "Render…": "تصيير…",
  "Sync with the view": "مزامنة مع العرض",
  "Stop moving in the model and a quick draft of what you see is rendered here by itself; «Render» still makes the final image": "توقف عن التحرك في النموذج وسيتم عرض مسودة سريعة لما تراه هنا بمفردها؛ \"Render\" لا يزال يصنع الصورة النهائية",
  "Stop moving in the model and a quick draft of what you see is rendered in the image window by itself; «Render» still makes the final image": "توقف عن التحرك في النموذج وسيتم عرض مسودة سريعة لما تراه في نافذة الصورة من تلقاء نفسها؛ \"Render\" لا يزال يصنع الصورة النهائية",
@@ -5246,7 +5246,7 @@
  "This model has no scenes yet: keep a view as a scene in the Scenes panel.": "ليس لهذا النموذج مشاهد بعد: احفظ عرضًا كمشهد في لوحة المشاهد.",
  "{n} scene(s) ticked.": "المشاهد المحددة: {n}.",
  "Tick the scenes to render first.": "حدد أولًا المشاهد المراد تصييرها.",
- "More options: Render Studio extension…": "خيارات أكثر: امتداد Render Studio…",
+ "More options: Render…": "خيارات أكثر: Render…",
  "Choose the folder for the images first.": "اختر أولًا مجلد الصور.",
  "Cancelled.": "أُلغي.",
  "Without an image: {names}.": "دون صورة: {names}.",
@@ -5265,9 +5265,9 @@
  "The copy included with IngeTrazo (v{version}) is the one that runs.": "النسخة المضمّنة مع IngeTrazo (v{version}) هي التي تعمل.",
  "Quick render": "تصيير سريع",
  "Quick render…": "تصيير سريع…",
- "Render the model in Blender with Render Studio: looks, lights, live preview.": "تصيير النموذج في Blender باستخدام Render Studio: مظاهر وإضاءة ومعاينة حية.",
+ "Render the model in Blender: looks, lights, live preview.": "تصيير النموذج في Blender: مظاهر وإضاءة ومعاينة حية.",
  "The quick render of the side tray: scenes, camera, lights, photo mesh.": "التصيير السريع في اللوحة الجانبية: المشاهد والكاميرا والإضاءة والشبكة الفوتوغرافية.",
- "Looks, one-click lights, a live preview, retouching without rendering again… in Render Studio's panel": "مظاهر، إضاءة بنقرة، معاينة حية، تنقيح دون تصيير من جديد… في لوحة Render Studio",
+ "Looks, one-click lights, a live preview, retouching without rendering again… in the Render panel": "مظاهر، إضاءة بنقرة، معاينة حية، تنقيح دون تصيير من جديد… في لوحة Render",
  "Render Studio, IngeTrazo's main render since 0.6.5: looks, one-click lights, a live preview, materials and sections for Blender. The Catalan translation (#1497) and the Location tab of Model Info (#1502).": "Render Studio، أداة التصيير الرئيسية في IngeTrazo منذ 0.6.5: مظاهر، إضاءة بنقرة، معاينة حية، مواد ومقاطع لـ Blender. الترجمة الكتالونية (#1497) وتبويب الموقع في معلومات النموذج (#1502).",
- "Render Studio needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "يحتاج Render Studio إلى Blender {need} أو أحدث وهذا Blender {have}: سيُفتح التصيير السريع بدلًا منه."
+ "Render needs Blender {need} or newer and this is Blender {have}: the quick render opens instead.": "يحتاج Render إلى Blender {need} أو أحدث وهذا Blender {have}: سيُفتح التصيير السريع بدلًا منه."
 }
