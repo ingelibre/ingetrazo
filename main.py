@@ -170,7 +170,15 @@ def _configure_surface_format() -> None:
     occluding back-facing edges.
     """
     fmt = QSurfaceFormat()
-    fmt.setVersion(3, 3)
+    # On Windows the version stays out of the application default: with an
+    # NVIDIA driver a default that asks for 3.3 made Qt compose the whole
+    # top-level window with a wrong transform — a warped black triangle
+    # where the toolbars and panels were, after a zoom or a pan (#1830).
+    # The viewport asks for its own 3.3 Core context, so nothing that draws
+    # 3D loses it. macOS keeps it: there a Core profile needs the version
+    # for the shared context to match the viewport's.
+    if sys.platform != "win32":
+        fmt.setVersion(3, 3)
     fmt.setProfile(QSurfaceFormat.CoreProfile)
     fmt.setDepthBufferSize(24)
     fmt.setStencilBufferSize(8)
