@@ -6511,15 +6511,45 @@ class FaceCameraCommand(Command):
         self._prev: list = []
 
     def do(self, scene) -> None:
-        self._prev = [getattr(g, "billboard", False) for g in self._groups]
+        self._prev = [self._flag(scene, g) for g in self._groups]
         for g in self._groups:
-            g.billboard = "mesh" if self._on else False
+            self._set(scene, g, "mesh" if self._on else False)
         scene.version += 1
 
     def undo(self, scene) -> None:
         for g, prev in zip(self._groups, self._prev):
-            g.billboard = prev
+            self._set(scene, g, prev)
         scene.version += 1
+
+    @staticmethod
+    def _open_level(scene, g):
+        """The edit level that holds ``g`` open, or ``None``."""
+        for lvl in getattr(scene, "_edit_stack", None) or ():
+            if lvl.get("group") is g:
+                return lvl
+        return None
+
+    @classmethod
+    def _flag(cls, scene, g):
+        """``g``'s option as the user sees it: an open component stands
+        still (``billboard`` off) but turns again on leaving."""
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and lvl.get("turning"):
+            return "mesh"
+        return getattr(g, "billboard", False)
+
+    @classmethod
+    def _set(cls, scene, g, flag) -> None:
+        # An open component keeps standing still: what it does on leaving
+        # is what its edit level remembers (Scene.end_one_group_edit). An
+        # undo with the component open used to change the flag only, and
+        # leaving turned it on again (#1778 review).
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and flag in ("mesh", False):
+            lvl["turning"] = flag == "mesh"
+            g.billboard = False
+            return
+        g.billboard = flag
 
 
 class MakeComponentOfCommand(Command):

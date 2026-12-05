@@ -63,6 +63,34 @@ def test_the_option_reaches_every_copy_and_undoes_in_one_step():
     assert a.billboard is False and b.billboard is False
 
 
+def test_undo_with_the_component_open_holds_when_leaving_it():
+    # #1778 review: the option turned on, one copy opened, Ctrl+Z (undo
+    # does not leave the edit), and out: that copy turned again, the
+    # other did not.
+    scene, history, a, b, _other = _scene_with_two_trees()
+    history.execute(FaceCameraCommand([a, b], True))
+    scene.begin_group_edit(a)
+    assert a.billboard is False                 # stands still while open
+    history.undo()
+    assert not scene.stands_open(a)             # a save writes it off
+    scene.end_group_edit()
+    assert a.billboard is False and b.billboard is False
+    # And the way back: redo with it open turns it on for when it leaves.
+    scene.begin_group_edit(a)
+    history.redo()
+    assert a.billboard is False and scene.stands_open(a)
+    scene.end_group_edit()
+    assert a.billboard == "mesh" and b.billboard == "mesh"
+    # Turned off from inside (another copy picked), and undone, inside too.
+    scene.begin_group_edit(a)
+    history.execute(FaceCameraCommand([a, b], False))
+    assert not scene.stands_open(a) and b.billboard is False
+    history.undo()
+    assert scene.stands_open(a) and b.billboard == "mesh"
+    scene.end_group_edit()
+    assert a.billboard == "mesh"
+
+
 def test_plain_groups_and_picture_cutouts_are_not_offered():
     scene = Scene()
     plain = _tree("Slab")
