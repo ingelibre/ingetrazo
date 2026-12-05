@@ -37,7 +37,10 @@ HINTS: dict = {
                     "Click another solid (2): three pieces come out."),
     "eraser": ("Drag over edges to erase them. Shift = hide, "
                "Ctrl = soften, Ctrl+Shift = make visible."),
-    "paint": "Click a face to paint it. Alt = sample the material under the cursor.",
+    # Ctrl, Ctrl+Shift and Shift replace a material as far as they reach
+    # (#1199): faces joined to the clicked one, its object, the model.
+    "paint": ("Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, "
+              "Shift = whole model. Alt = eyedropper."),
     "line": ("Click the start point. Arrows lock an axis, Shift locks the inference.",
              "Click the end point, or type the length and Enter."),
     "freehand": "Press and drag to draw a freehand line.",
