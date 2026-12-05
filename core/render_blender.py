@@ -398,6 +398,202 @@ def style_sky_dict(scene) -> dict:
     }
 
 
+# ---- The photo around the model: survey and reference images -------------------
+
+#: The longest side of a picture the backdrop sends to Blender. A drone
+#: survey's atlases are already capped to what the GPU takes (often 16k);
+#: 4K each is plenty for a render and keeps the job folder and Blender's
+#: memory sane (Marco's plaza: 7 sheets of 4096 and 68 smaller).
+BACKDROP_MAX_TEXTURE = 4096
+#: Triangles of the survey Blender renders at most; above, it simplifies
+#: the mesh (a Decimate modifier) instead of choking on it.
+SURVEY_MAX_TRIANGLES = 1_500_000
+#: How far the photo sits below where it is, as the view's polygon offset
+#: does: paving laid 1 mm above the drone photo, or a face traced ON it,
+#: shows over it instead of fighting it.
+BACKDROP_DROP = 0.01
+#: The share of the photo's light that the sun gives it in the day render,
+#: the part the model's shadows can take away. The rest is its own glow:
+#: a photo already has the sun of its day in it, and lit again from
+#: scratch it would come out shaded twice.
+BACKDROP_SUN_SHARE = 0.6
+#: The picture formats Blender reads as they are; anything else goes over
+#: as PNG.
+_BLENDER_PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff",
+                     ".bmp", ".exr", ".hdr", ".tga"}
+
+
+def _survey_shown(scene):
+    """The scene's photogrammetric survey when the view draws it."""
+    survey = getattr(scene, "photo_mesh", None)
+    if survey is None or not getattr(survey, "visible", False):
+        return None
+    if not getattr(survey, "triangle_count", 0):
+        return None
+    if hasattr(scene, "entity_visible") and not scene.entity_visible(survey):
+        return None
+    return survey
+
+
+def shown_image_planes(scene) -> list:
+    """``(image, corners)`` for every reference image the view draws:
+    the loose ones and those a group holds, in world coordinates, with
+    the same visibility as the view (its own Hide, its layer, its
+    group's)."""
+    out = []
+    visible = getattr(scene, "entity_visible", lambda _e: True)
+    for image in getattr(scene, "image_planes", None) or ():
+        if visible(image):
+            out.append((image, image.corners()))
+    from core.group import iter_placements, visible_placements
+    groups = getattr(scene, "groups", None) or ()
+    if not any(getattr(p, "images", None)
+               for g in groups for p, _m in iter_placements(g)):
+        return out                      # most models: no grouped photo
+    for top in groups:
+        if not visible(top):
+            continue
+        for placed, m in visible_placements(scene, top):
+            for image in getattr(placed, "images", None) or ():
+                if not visible(image):
+                    continue
+                corners = image.corners()
+                if m is not None:
+                    corners = [m.map(c) for c in corners]
+                out.append((image, corners))
+    return out
+
+
+def has_backdrop(scene) -> bool:
+    """Whether the view shows a survey or a reference image the render
+    can take along."""
+    return _survey_shown(scene) is not None or bool(
+        shown_image_planes(scene))
+
+
+def _fit_picture(image, limit: int):
+    """``image`` (a QImage) no larger than ``limit`` on its longest side."""
+    from PySide6.QtCore import Qt
+    if max(image.width(), image.height()) <= limit:
+        return image
+    return image.scaled(limit, limit, Qt.KeepAspectRatio,
+                        Qt.SmoothTransformation)
+
+
+def _picture_for_blender(path: str, work: Path, stem: str,
+                         limit: int) -> Optional[str]:
+    """A reference image next to the job, at most ``limit`` pixels on a
+    side, in a format Blender reads; ``None`` when it cannot be read."""
+    from PySide6.QtGui import QImageReader
+    src = Path(path)
+    if not src.is_file():
+        return None
+    reader = QImageReader(str(src))
+    size = reader.size()
+    suffix = src.suffix.lower()
+    if (suffix in _BLENDER_PICTURES and size.isValid()
+            and max(size.width(), size.height()) <= limit):
+        there = work / (stem + suffix)
+        there.unlink(missing_ok=True)
+        try:
+            os.link(src, there)
+        except OSError:
+            shutil.copyfile(src, there)
+        return str(there)
+    image = reader.read()
+    if image.isNull():
+        return None
+    image = _fit_picture(image, limit)
+    # An orthophoto is mostly opaque photo with a clear rim: WebP keeps
+    # both in a few MB where a PNG takes 25; JPG when there is no rim.
+    tries = ((".webp", "WEBP", 90), (".png", "PNG", -1)) \
+        if image.hasAlphaChannel() else ((".jpg", "JPG", 92),
+                                         (".png", "PNG", -1))
+    for suffix, kind, quality in tries:
+        there = work / (stem + suffix)
+        if image.save(str(there), kind, quality):
+            return str(there)
+    return None
+
+
+def _flat(corners) -> bool:
+    """Whether four corners lie level (a plan, a map, an orthophoto)."""
+    zs = [c.z() for c in corners]
+    return max(zs) - min(zs) < 1e-4
+
+
+def backdrop_dict(scene, work: Path,
+                  limit: int = BACKDROP_MAX_TEXTURE) -> Optional[dict]:
+    """The survey and the reference images the view shows, for the job:
+    ``{"images": [...], "survey": {...} | None, "low": z}`` or ``None``
+    when there are none. Their pictures go to ``work`` (at most ``limit``
+    pixels a side); the survey's arrays to raw little-endian files.
+
+    Each image: its four corners (UV (0,0) at the first, as the view lays
+    the picture), the picture, its opacity and whether it lies level —
+    a level one drops :data:`BACKDROP_DROP`, as the survey does. ``low`` is
+    the lowest point of it all, for the ground to go under."""
+    import numpy as np
+    images = []
+    low = None
+    for i, (image, corners) in enumerate(shown_image_planes(scene)):
+        picture = _picture_for_blender(image.path, work,
+                                       f"backdrop-image-{i}", limit)
+        if picture is None:
+            continue
+        flat = _flat(corners)
+        drop = BACKDROP_DROP if flat else 0.0
+        pts = [[c.x(), c.y(), c.z() - drop] for c in corners]
+        z = min(p[2] for p in pts)
+        low = z if low is None else min(low, z)
+        images.append({
+            "name": getattr(image, "name", "") or Path(image.path).stem,
+            "corners": pts, "texture": picture,
+            "opacity": max(0.0, min(1.0, float(getattr(image, "opacity",
+                                                       1.0)))),
+            "flat": flat})
+    survey = None
+    mesh = _survey_shown(scene)
+    if mesh is not None:
+        pos = np.asarray(mesh.vertices, dtype="<f4").copy()
+        pos[:, 2] -= BACKDROP_DROP
+        uv = np.asarray(mesh.uvs, dtype="<f4").copy()
+        uv[:, 1] = 1.0 - uv[:, 1]        # stored top-down, as GL reads it
+        tri = np.asarray(mesh.triangles, dtype="<u4")
+        files = {}
+        for key, data in (("pos", pos), ("uv", uv), ("tri", tri)):
+            files[key] = str(work / f"survey-{key}.bin")
+            data.tofile(files[key])
+        pictures = getattr(mesh, "images", None) or {}
+        materials = []
+        for i, material in enumerate(mesh.materials):
+            texture = None
+            image = pictures.get(i)
+            if image is not None and not image.isNull():
+                there = work / f"survey-{i}.jpg"
+                if _fit_picture(image, limit).save(str(there), "JPG", 92):
+                    texture = str(there)
+            materials.append({"start": int(material.start),
+                              "count": int(material.count),
+                              "texture": texture})
+        count = int(tri.shape[0])
+        survey = {**files, "vertices": int(pos.shape[0]),
+                  "triangles": count, "materials": materials,
+                  "decimate": (1.0 if count <= SURVEY_MAX_TRIANGLES
+                               else round(SURVEY_MAX_TRIANGLES / count, 4))}
+        z = float(pos[:, 2].min()) if len(pos) else None
+        if z is not None:
+            low = z if low is None else min(low, z)
+    if not images and survey is None:
+        return None
+    return {"images": images, "survey": survey, "low": low,
+            "sun_share": BACKDROP_SUN_SHARE,
+            # Under the day's look: the light a texel needs to show in its
+            # own colour (see backdrop_light), as (linear texel, light).
+            "day_curve": [[round(srgb_to_linear(shown), 6), light]
+                          for light, shown in _AGX_DAY] + [[1.0, 13.0]]}
+
+
 # ---- The section cut ----------------------------------------------------------
 
 def section_cuts(scene, chords_of=None) -> list:
@@ -687,7 +883,7 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
               panorama_light: float = 1.0, panorama_sun: bool = False,
               serve: bool = False, passes=(), style_sky: bool = False,
               transparent: bool = False, section=(),
-              camera_settings=None) -> Path:
+              camera_settings=None, backdrop: bool = True) -> Path:
     """Export the model and write ``job.json`` in ``work``; returns its path.
     ``lights`` are the document's (:func:`clean_lights`); the ones switched
     off stay out. ``sun_scale`` brightens or dims the day's sun (1 = as
@@ -705,7 +901,10 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     shadows (#100). ``section``: :func:`section_cuts`, the cut of the view
     with its fill (#289). ``camera_settings``: :func:`clean_camera` — the
     exposure added to the ambience's, the white balance and the depth of
-    field; ``None`` or the defaults leave the render as it always was."""
+    field; ``None`` or the defaults leave the render as it always was.
+    ``backdrop``: the drone survey and the reference images the view
+    shows go along (:func:`backdrop_dict`), in their place and in the
+    colours of their photo."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
@@ -745,6 +944,11 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     cam_set = clean_camera(camera_settings)
     if floor is not None and sky_colors is not None:
         floor["color"] = sky_colors["ground"]
+    around = backdrop_dict(scene, work) if backdrop else None
+    if (floor is not None and around is not None
+            and around["low"] is not None):
+        # Under the photo, never through it.
+        floor["z"] = min(floor["z"], around["low"] - 0.002)
     job = {
         "glb": str(glb),
         "output": str(work / "render.png"),
@@ -765,6 +969,8 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     }
     if sky_colors is not None:
         job["style_sky"] = sky_colors
+    if around is not None:
+        job["backdrop"] = around
     if transparent:
         job["transparent"] = True
     if cam_set["white_balance"] != NEUTRAL_KELVIN:

@@ -1286,11 +1286,12 @@ def make_fill(scene, cut, normal, name):
     return obj
 
 
-def _ground_light(scene):
+def _ground_light(scene, ground=None):
     """How bright a white matte floor is in full light under this scene's
     sun, sky and lights: a tiny render of the ground alone, looked at from
     above, with the same engine. Restores everything it changes."""
-    ground = bpy.data.objects.get("IngeTrazo ground")
+    if ground is None:
+        ground = bpy.data.objects.get("IngeTrazo ground")
     r, view = scene.render, scene.view_settings
     kept = {"camera": scene.camera, "x": r.resolution_x,
             "y": r.resolution_y, "pct": r.resolution_percentage,
@@ -1356,6 +1357,278 @@ def _ground_light(scene):
         except OSError:
             pass
     return light
+
+
+# ---- The photo around the model ----------------------------------------------
+# The drone survey and the reference images (an orthophoto under the model,
+# a plan to trace over) come as the view shows them: in the colours of the
+# photo, which already has its day's sun in it. Lit from scratch like the
+# model they would come out shaded twice. In the day render each texel
+# glows with the light that shows it in its own colour under the look
+# (``day_curve``), and part of that light (``sun_share``) comes instead
+# from the sun and sky on a level floor, measured: so where the model
+# casts a shadow on the photo, that part goes and the shadow shows. They
+# cast none themselves, and the survey's slopes take no shading of their
+# own: its diffuse part looks straight up.
+
+#: The survey's colour where an atlas is missing: the view's neutral clay.
+SURVEY_CLAY = (0.33, 0.31, 0.27)
+#: The day curve's light, divided by this, fits a curve node's 0..1.
+BACKDROP_CURVE_TOP = 13.0
+
+
+def _load_picture(path):
+    try:
+        return bpy.data.images.load(path, check_existing=True)
+    except (RuntimeError, OSError):
+        say("no backdrop picture", os.path.basename(path))
+        return None
+
+
+def _day_curve(nodes, links, color, points):
+    """``color`` (linear texel) → the light that shows it as it is."""
+    curve = nodes.new("ShaderNodeRGBCurve")
+    mapping = curve.mapping
+    combined = mapping.curves[3]
+    pts = [(float(x), max(0.0, min(1.0, float(y) / BACKDROP_CURVE_TOP)))
+           for x, y in points]
+    while len(combined.points) < len(pts):
+        combined.points.new(0.5, 0.5)
+    for point, (x, y) in zip(combined.points, pts):
+        point.location = (x, y)
+        point.handle_type = "VECTOR"
+    mapping.update()
+    links.new(color, curve.inputs["Color"])
+    light = nodes.new("ShaderNodeVectorMath")
+    light.operation = "SCALE"
+    links.new(curve.outputs["Color"], light.inputs[0])
+    light.inputs["Scale"].default_value = BACKDROP_CURVE_TOP
+    return light.outputs["Vector"]
+
+
+def _up(nodes):
+    up = nodes.new("ShaderNodeCombineXYZ")
+    up.inputs["Z"].default_value = 1.0
+    return up.outputs[0]
+
+
+def backdrop_material(name, image, cfg, day, full, level, opacity=1.0):
+    """The material of a piece of the photo (see above). ``day``: the
+    glow; otherwise it is lit like the model, a plain matte picture.
+    ``full``: how bright a white level floor is in full light here.
+    ``level``: shaded as a level floor (the survey, an orthophoto)."""
+    mat = bpy.data.materials.new(name)
+    if hasattr(mat, "use_nodes"):
+        mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    alpha = None
+    if image is not None:
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = image
+        tex.extension = "EXTEND"
+        color = tex.outputs["Color"]
+        if image.depth in (32, 64, 128) or opacity < 0.999:
+            alpha = tex.outputs["Alpha"]
+    else:
+        rgb = nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (*SURVEY_CLAY, 1.0)
+        color = rgb.outputs[0]
+    if day:
+        light = _day_curve(nodes, links, color, cfg.get("day_curve") or
+                           [[0.0, 0.0], [1.0, 1.0]])
+        glow = light
+        lit = None
+        share = float(cfg.get("sun_share", 0.6))
+        if level and full > 1e-6 and share > 0.0:
+            # The albedo that gives ``share`` of the light under the sun
+            # (no more than white), the glow the rest.
+            want = nodes.new("ShaderNodeVectorMath")
+            want.operation = "SCALE"
+            links.new(light, want.inputs[0])
+            want.inputs["Scale"].default_value = share / full
+            albedo = nodes.new("ShaderNodeVectorMath")
+            albedo.operation = "MINIMUM"
+            links.new(want.outputs["Vector"], albedo.inputs[0])
+            albedo.inputs[1].default_value = (1.0, 1.0, 1.0)
+            given = nodes.new("ShaderNodeVectorMath")
+            given.operation = "SCALE"
+            links.new(albedo.outputs["Vector"], given.inputs[0])
+            given.inputs["Scale"].default_value = full
+            rest = nodes.new("ShaderNodeVectorMath")
+            rest.operation = "SUBTRACT"
+            links.new(light, rest.inputs[0])
+            links.new(given.outputs["Vector"], rest.inputs[1])
+            glow = rest.outputs["Vector"]
+            lit = nodes.new("ShaderNodeBsdfDiffuse")
+            links.new(albedo.outputs["Vector"], lit.inputs["Color"])
+            links.new(_up(nodes), lit.inputs["Normal"])
+        emit = nodes.new("ShaderNodeEmission")
+        links.new(glow, emit.inputs["Color"])
+        # Its glow is what the camera (and a mirror) sees, not a lamp: in
+        # Cycles a few hundred square metres of it would light the model
+        # from below.
+        path = nodes.new("ShaderNodeLightPath")
+        seen = nodes.new("ShaderNodeMath")
+        seen.operation = "MAXIMUM"
+        links.new(path.outputs["Is Camera Ray"], seen.inputs[0])
+        links.new(path.outputs["Is Glossy Ray"], seen.inputs[1])
+        links.new(seen.outputs[0], emit.inputs["Strength"])
+        shader = emit.outputs[0]
+        if lit is not None:
+            both = nodes.new("ShaderNodeAddShader")
+            links.new(emit.outputs[0], both.inputs[0])
+            links.new(lit.outputs[0], both.inputs[1])
+            shader = both.outputs[0]
+    else:
+        lit = nodes.new("ShaderNodeBsdfDiffuse")
+        links.new(color, lit.inputs["Color"])
+        if level:
+            links.new(_up(nodes), lit.inputs["Normal"])
+        shader = lit.outputs[0]
+    if alpha is not None or opacity < 0.999:
+        fac = nodes.new("ShaderNodeMath")
+        fac.operation = "MULTIPLY"
+        if alpha is not None:
+            links.new(alpha, fac.inputs[0])
+        else:
+            fac.inputs[0].default_value = 1.0
+        fac.inputs[1].default_value = float(opacity)
+        clear = nodes.new("ShaderNodeBsdfTransparent")
+        mix = nodes.new("ShaderNodeMixShader")
+        links.new(fac.outputs[0], mix.inputs[0])
+        links.new(clear.outputs[0], mix.inputs[1])
+        links.new(shader, mix.inputs[2])
+        shader = mix.outputs[0]
+        for attr, value in (("blend_method", "HASHED"),):
+            if hasattr(mat, attr):
+                try:
+                    setattr(mat, attr, value)
+                except (TypeError, ValueError):
+                    pass
+    links.new(shader, out.inputs["Surface"])
+    # Cycles would sample every glowing triangle of the survey as a lamp.
+    cyc = getattr(mat, "cycles", None)
+    if cyc is not None:
+        if hasattr(cyc, "emission_sampling"):
+            cyc.emission_sampling = "NONE"
+        elif hasattr(cyc, "sample_as_light"):
+            cyc.sample_as_light = False
+    if hasattr(mat, "shadow_method"):        # EEVEE before 4.2
+        try:
+            mat.shadow_method = "NONE"
+        except (TypeError, ValueError):
+            pass
+    return mat
+
+
+def _no_shadow(obj):
+    """The photo casts no shadow: its own are in the picture."""
+    if hasattr(obj, "visible_shadow"):
+        obj.visible_shadow = False
+    elif hasattr(obj, "cycles_visibility"):
+        obj.cycles_visibility.shadow = False
+
+
+def add_backdrop(scene, cfg, ambience):
+    """Build the survey and the reference images of the job's
+    ``backdrop``; the objects made."""
+    if not cfg:
+        return []
+    day = ambience == "day"
+    full = 0.0
+    if day:
+        full = _white_floor_light(scene, cfg.get("low") or 0.0)
+        say("backdrop light", round(full, 4))
+    made = []
+    for i, im in enumerate(cfg.get("images") or []):
+        image = _load_picture(im["texture"])
+        if image is None:
+            continue
+        mesh = bpy.data.meshes.new(f"IngeTrazo image {i}")
+        mesh.from_pydata([tuple(c) for c in im["corners"]], [],
+                         [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new(name="UVMap")
+        for loop, coord in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            loop.uv = coord
+        mesh.materials.append(backdrop_material(
+            f"IngeTrazo image {i}", image, cfg, day, full,
+            bool(im.get("flat")), float(im.get("opacity", 1.0))))
+        obj = bpy.data.objects.new(im.get("name") or f"Image {i}", mesh)
+        scene.collection.objects.link(obj)
+        _no_shadow(obj)
+        made.append(obj)
+    survey = cfg.get("survey")
+    if survey:
+        obj = _survey_object(scene, survey, cfg, day, full)
+        if obj is not None:
+            made.append(obj)
+    say("backdrop", len(made))
+    return made
+
+
+def _survey_object(scene, cfg, backdrop, day, full):
+    import numpy as np
+    pos = np.fromfile(cfg["pos"], dtype="<f4")
+    uv = np.fromfile(cfg["uv"], dtype="<f4").reshape(-1, 2)
+    tri = np.fromfile(cfg["tri"], dtype="<u4").reshape(-1, 3)
+    if not len(tri):
+        return None
+    mesh = bpy.data.meshes.new("IngeTrazo survey")
+    mesh.vertices.add(len(pos) // 3)
+    mesh.vertices.foreach_set("co", pos)
+    mesh.loops.add(tri.size)
+    mesh.loops.foreach_set("vertex_index", tri.reshape(-1).astype(np.int32))
+    mesh.polygons.add(len(tri))
+    mesh.polygons.foreach_set(
+        "loop_start", np.arange(0, tri.size, 3, dtype=np.int32))
+    try:                                     # Blender before 4.0
+        mesh.polygons.foreach_set(
+            "loop_total", np.full(len(tri), 3, dtype=np.int32))
+    except (AttributeError, RuntimeError, TypeError):
+        pass
+    layer = mesh.uv_layers.new(name="UVMap")
+    layer.data.foreach_set("uv", uv[tri.reshape(-1)].reshape(-1))
+    index = np.zeros(len(tri), dtype=np.int32)
+    for i, part in enumerate(cfg.get("materials") or []):
+        image = _load_picture(part["texture"]) if part.get("texture") else None
+        mesh.materials.append(backdrop_material(
+            f"IngeTrazo survey {i}", image, backdrop, day, full, True))
+        index[part["start"]:part["start"] + part["count"]] = i
+    mesh.polygons.foreach_set("material_index", index)
+    mesh.update()
+    obj = bpy.data.objects.new("IngeTrazo survey", mesh)
+    scene.collection.objects.link(obj)
+    _no_shadow(obj)
+    ratio = float(cfg.get("decimate", 1.0))
+    if ratio < 1.0:
+        mod = obj.modifiers.new("Lighter", "DECIMATE")
+        mod.ratio = ratio
+        say("survey decimated", ratio)
+    return obj
+
+
+def _white_floor_light(scene, z):
+    """:func:`_ground_light` without a ground of the job's: on a level
+    floor put there for the measure and taken away after."""
+    ground = bpy.data.objects.get("IngeTrazo ground")
+    if ground is not None:
+        return _ground_light(scene, ground)
+    mesh = bpy.data.meshes.new("IngeTrazo floor probe")
+    mesh.from_pydata([(-1, -1, z), (1, -1, z), (1, 1, z), (-1, 1, z)], [],
+                     [(0, 1, 2, 3)])
+    mat = bpy.data.materials.new("IngeTrazo floor probe")
+    mesh.materials.append(mat)
+    floor = bpy.data.objects.new("IngeTrazo floor probe", mesh)
+    scene.collection.objects.link(floor)
+    try:
+        return _ground_light(scene, floor)
+    finally:
+        bpy.data.objects.remove(floor)
+        bpy.data.meshes.remove(mesh)
+        bpy.data.materials.remove(mat)
 
 
 def shadows_only_eevee(scene):
@@ -1534,6 +1807,7 @@ def main():
 
     if hasattr(bpy.app.handlers, "render_stats"):
         bpy.app.handlers.render_stats.append(_stats)
+    add_backdrop(scene, job.get("backdrop"), ambience)
     ground_obj = bpy.data.objects.get("IngeTrazo ground")
     if r.engine != "CYCLES":
         glow_lights(scene)
