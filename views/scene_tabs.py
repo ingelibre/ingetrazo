@@ -495,8 +495,13 @@ class CompositionGuidesRow(MenuRowHighlight, QWidget):
         """The list of guides, beside the row: on its right, or on its left
         when there is no room there; inside the views, never over the
         command and help bar (out of the window when no view is shown)."""
-        self.open_beside(views_bounds(self.viewport)
-                         or window_bounds(self.menu))
+        bounds = views_bounds(self.viewport) or window_bounds(self.menu)
+        if bounds is None:
+            # Neither shown: the screen, so with no room on the right it
+            # still opens on the left rather than over the menu.
+            screen = self.menu.screen()
+            bounds = screen.availableGeometry() if screen is not None else None
+        self.open_beside(bounds)
 
     def _over_switch(self, pos) -> bool:
         return self.switch.geometry().contains(pos)
