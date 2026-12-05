@@ -390,7 +390,14 @@ class RadialController(QObject):
         return None
 
     def _can_open(self, obj):
-        if not isinstance(obj, QWidget) or obj.window() is not self._window:
+        if not isinstance(obj, QWidget):
+            return None
+        top = obj.window()
+        # A view in a window of its own (views/multi_view.py) is the
+        # window's as much as one in the grid.
+        if top is not self._window and not (
+                getattr(type(top), "is_detached_view_window", False)
+                and top.main_window is self._window):
             return None
         if (QApplication.activePopupWidget() is not None
                 or QApplication.activeModalWidget() is not None):

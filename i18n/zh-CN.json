@@ -5117,5 +5117,8 @@
  "Sky and ground in the style's colours": "天空和地面使用样式的颜色",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "使用样式中的天空、地平线和地面，而不是真实的蓝天：渲染保持视图的颜色和中性的光照。",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "材质的透明程度：100 % 为不透明。会在所有使用它的面上改变。",
- "Active material changed — click faces to paint it": "已更改当前材质 — 点击面进行涂色"
+ "Active material changed — click faces to paint it": "已更改当前材质 — 点击面进行涂色",
+ "Open in a separate window": "在单独的窗口中打开",
+ "Return to the main window": "返回主窗口",
+ "Full Screen": "全屏"
 }

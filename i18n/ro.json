@@ -5116,5 +5116,8 @@
  "Sky and ground in the style's colours": "Cer și sol în culorile stilului",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Cerul, orizontul și solul din Stiluri în locul unui cer albastru real: randarea păstrează culorile vederii și o lumină neutră.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Cât de transparent este materialul: 100 % este opac. Se schimbă pe toate fețele care îl poartă.",
- "Active material changed — click faces to paint it": "Material activ modificat — faceți clic pe fețe pentru a-l picta"
+ "Active material changed — click faces to paint it": "Material activ modificat — faceți clic pe fețe pentru a-l picta",
+ "Open in a separate window": "Deschide într-o fereastră separată",
+ "Return to the main window": "Revino în fereastra principală",
+ "Full Screen": "Ecran complet"
 }

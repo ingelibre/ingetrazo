@@ -26,7 +26,8 @@ from PySide6.QtWidgets import QLabel, QMenu, QWidget
 # ---- where the views are -----------------------------------------------------
 def views_bounds(widget) -> QRect | None:
     """The area of the views ``widget`` belongs to, in screen coordinates:
-    the grid of views holding it (every view shown), or the widget itself
+    the grid of views holding it (every view shown) or the window of its
+    own a view was taken to, or the widget itself
     (a view alone) — within its screen. None while it is not shown."""
     if widget is None or not widget.isVisible():
         return None
@@ -34,7 +35,9 @@ def views_bounds(widget) -> QRect | None:
     area = widget
     w = widget
     while w is not None:
-        if isinstance(w, ViewGrid):
+        # A view in a window of its own: that window is its area.
+        if isinstance(w, ViewGrid) or getattr(
+                type(w), "is_detached_view_window", False):
             area = w
             break
         w = w.parentWidget()

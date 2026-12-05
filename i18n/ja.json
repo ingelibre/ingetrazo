@@ -5117,5 +5117,8 @@
  "Sky and ground in the style's colours": "空と地面をスタイルの色で",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "本物の青空の代わりにスタイルの空・地平線・地面を使います。レンダーはビューの色とニュートラルな光を保ちます。",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "マテリアルの透け具合：100 % は不透明です。このマテリアルを使うすべての面で変わります。",
- "Active material changed — click faces to paint it": "アクティブなマテリアルを変更しました — 面をクリックして塗ってください"
+ "Active material changed — click faces to paint it": "アクティブなマテリアルを変更しました — 面をクリックして塗ってください",
+ "Open in a separate window": "別ウィンドウで開く",
+ "Return to the main window": "メインウィンドウに戻す",
+ "Full Screen": "全画面表示"
 }

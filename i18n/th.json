@@ -5120,5 +5120,8 @@
  "Sky and ground in the style's colours": "ท้องฟ้าและพื้นตามสีของสไตล์",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "ท้องฟ้า ขอบฟ้า และพื้นจากสไตล์ แทนท้องฟ้าสีฟ้าจริง: การเรนเดอร์คงสีของมุมมองและแสงที่เป็นกลาง",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "ความโปร่งแสงของวัสดุ: 100 % คือทึบ เปลี่ยนบนทุกหน้าที่ใช้วัสดุนี้",
- "Active material changed — click faces to paint it": "เปลี่ยนวัสดุที่ใช้งานแล้ว — คลิกหน้าเพื่อทาสี"
+ "Active material changed — click faces to paint it": "เปลี่ยนวัสดุที่ใช้งานแล้ว — คลิกหน้าเพื่อทาสี",
+ "Open in a separate window": "เปิดในหน้าต่างแยก",
+ "Return to the main window": "กลับไปที่หน้าต่างหลัก",
+ "Full Screen": "เต็มหน้าจอ"
 }

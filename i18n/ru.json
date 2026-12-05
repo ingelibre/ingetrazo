@@ -5117,5 +5117,8 @@
  "Sky and ground in the style's colours": "Небо и земля в цветах стиля",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Небо, горизонт и земля из Стилей вместо настоящего голубого неба: рендер сохраняет цвета вида и нейтральный свет.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Насколько материал прозрачен: 100 % — непрозрачный. Меняется на всех гранях, где он есть.",
- "Active material changed — click faces to paint it": "Активный материал изменён — щёлкните по граням, чтобы нанести его"
+ "Active material changed — click faces to paint it": "Активный материал изменён — щёлкните по граням, чтобы нанести его",
+ "Open in a separate window": "Открыть в отдельном окне",
+ "Return to the main window": "Вернуть в главное окно",
+ "Full Screen": "Во весь экран"
 }

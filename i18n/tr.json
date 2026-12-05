@@ -5116,5 +5116,8 @@
  "Sky and ground in the style's colours": "Stilin renklerinde gökyüzü ve zemin",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Gerçek bir mavi gökyüzü yerine Stillerdeki gökyüzü, ufuk ve zemin: render görünümün renklerini ve nötr bir ışığı korur.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Malzemenin ne kadar saydam olduğu: %100 opaktır. Onu taşıyan tüm yüzlerde değişir.",
- "Active material changed — click faces to paint it": "Etkin malzeme değişti — boyamak için yüzlere tıklayın"
+ "Active material changed — click faces to paint it": "Etkin malzeme değişti — boyamak için yüzlere tıklayın",
+ "Open in a separate window": "Ayrı bir pencerede aç",
+ "Return to the main window": "Ana pencereye geri döndür",
+ "Full Screen": "Tam ekran"
 }

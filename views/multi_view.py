@@ -28,6 +28,14 @@ then the standard views, and last Lock: its orbit, pan or zoom, one or more
 view, which keeps its camera where it is. The label then says so: «Top (orbit
 locked)», «Right (locked)».
 
+Under the first entry, «Open in a separate window» takes an extra view to a
+window of its own — for a second monitor — and the others share the grid;
+there its label offers «Return to the main window», as closing the window does.
+It keeps working as in the grid (:class:`DetachedViewWindow`); the window
+hides and shows with its project's tab, and where it was is remembered by
+project file (:func:`remember_detached`). The window's own view stays: see
+:class:`ViewGrid`.
+
 A line between the views drags alone (with four views the two halves of the
 cross part ways); near a crossing a square with arrows drags the lines meeting
 there as one block. A guide shows where they will land, they stick to the middle
@@ -174,6 +182,11 @@ class _CellHeader(QToolButton):
             self._maximize_action = menu.addAction("")
             self._maximize_action.triggered.connect(
                 lambda _c=False: self._cell.grid.toggle_maximized(self._cell))
+            # Under it, the view in a window of its own (a second monitor)
+            # and back.
+            self._detach_action = menu.addAction("")
+            self._detach_action.triggered.connect(
+                lambda _c=False: self._cell.grid.toggle_detached(self._cell))
             # Right under it, how the view is drawn: its style and its
             # projection, each this view's alone.
             self._style_menu = menu.addMenu(tr("Style"))
@@ -221,6 +234,14 @@ class _CellHeader(QToolButton):
         if act is not None and not act.shortcut().isEmpty():
             text += "\t" + act.shortcut().toString(QKeySequence.NativeText)
         self._maximize_action.setText(text)
+        grid = self._cell.grid
+        out = grid.is_detached(self._cell)
+        # A view in a window of its own fills that window: the window's own
+        # maximize and F11 do that there.
+        self._maximize_action.setEnabled(not out)
+        self._detach_action.setText(tr("Return to the main window") if out
+                                    else tr("Open in a separate window"))
+        self._detach_action.setVisible(out or grid.can_detach(self._cell))
         # A view whose orbit is locked keeps looking the same way: no other
         # view or projection to pick.
         turns = not self._cell.part_locked("orbit")
@@ -285,6 +306,11 @@ class ViewCell(QWidget):
         self.header = _CellHeader(self)
         self.header.setVisible(False)
         self.viewport = None
+        #: The window of its own it is in (:class:`DetachedViewWindow`), or
+        #: None while it is in the grid.
+        self.detached_window = None
+        #: Its place in the column meanwhile (a hidden widget).
+        self.placeholder = None
         if viewport is not None:
             self.set_viewport(viewport)
 
@@ -310,6 +336,8 @@ class ViewCell(QWidget):
                 name = tr(key, name=name)
         self.header.setText(name)
         self._place_header()
+        if self.detached_window is not None:
+            self.detached_window.sync_title()
 
     # ---- lock and style ------------------------------------------------------
     def is_locked(self) -> bool:
@@ -426,7 +454,9 @@ class ViewCell(QWidget):
         # The view clicked or given the keyboard is the one worked in.
         if kind in (QEvent.MouseButtonPress, QEvent.FocusIn):
             self.grid.set_active_cell(self)
-        elif kind == QEvent.MouseMove and ev.buttons() == Qt.NoButton:
+        if self.detached_window is not None:
+            return False        # no lines nor crossings out there
+        if kind == QEvent.MouseMove and ev.buttons() == Qt.NoButton:
             self.grid.pointer_moved(ev.globalPosition().toPoint())
         elif kind == QEvent.Leave:
             self.grid.pointer_moved(QCursor.pos())
@@ -507,6 +537,12 @@ LAYOUTS = (
 #: for it: one above the other, the plan goes under the 3D view.
 LAYOUT_VIEWS = {"two_stacked": {3: "top"}}
 LAYOUT_KEYS = tuple(k for k, *_ in LAYOUTS)
+
+
+def _layout_cells(key: str) -> set:
+    """The cells layout ``key`` shows."""
+    spec = next((l for l in LAYOUTS if l[0] == key), LAYOUTS[0])
+    return {i for col in spec[2] for i in col}
 
 
 class _LayoutButton(QToolButton):
@@ -921,13 +957,261 @@ class _ViewSplitter(QSplitter):
         return _ViewSplitterHandle(self.orientation(), self)
 
 
+#: Where the views opened in windows of their own were, by project file
+#: (QSettings, JSON): ``{path: [{"cell", "geometry", "screen"}, …]}``.
+DETACHED_KEY = "views/detached"
+
+#: How many projects' windows are remembered (the most recent ones).
+DETACHED_KEEP = 40
+
+
+def _detached_store() -> dict:
+    import json
+    try:
+        data = json.loads(str(QSettings().value(DETACHED_KEY, "") or "{}"))
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def detached_for(path) -> list:
+    """The views of the project ``path`` that were in windows of their own
+    when it was last left (closed, or the app quit)."""
+    if path is None:
+        return []
+    entries = _detached_store().get(str(path))
+    return [e for e in entries if isinstance(e, dict)] \
+        if isinstance(entries, list) else []
+
+
+def remember_detached(path, entries) -> None:
+    """Keep ``entries`` (:meth:`ViewGrid.detached_state`) for ``path``; none
+    forgets it. Projects never saved have no path and nothing kept."""
+    if path is None:
+        return
+    import json
+    data = _detached_store()
+    key = str(path)
+    data.pop(key, None)
+    if entries:
+        data[key] = list(entries)       # last in: the most recent
+    while len(data) > DETACHED_KEEP:
+        data.pop(next(iter(data)))
+    st = QSettings()
+    if data:
+        st.setValue(DETACHED_KEY, json.dumps(data))
+    else:
+        st.remove(DETACHED_KEY)
+
+
+def _before_viewport_moves(vp) -> None:
+    """The viewport is about to change window: its GL context goes (see
+    ``MainWindow._before_viewport_moves``)."""
+    from views.main_window import MainWindow
+    MainWindow._before_viewport_moves(vp)
+
+
+class DetachedViewWindow(QWidget):
+    """A view of the grid in a window of its own, for a second monitor:
+    not modal, «project — view» in its title, maximized or full screen
+    (F11) as any window. The view keeps its label and menu, which brings
+    it back; closing the window does too.
+
+    It belongs to the main window: what the view asks its window
+    (``viewport.window()``: the tool, the status bar, the styles…) the
+    main window answers, and the main window's shortcuts — the tools'
+    keys, Esc, Ctrl+Z… — work here as well (their actions are added to
+    this window too, as clean screen does to keep them alive)."""
+
+    #: views/menu_rows.py: the menus of the view stay inside this window.
+    is_detached_view_window = True
+
+    def __init__(self, grid, cell) -> None:
+        # The grid as parent: it goes with its project, never left behind;
+        # a window of its own, owned by the main window.
+        super().__init__(grid, Qt.Window)
+        self.__dict__["_main"] = grid.window()
+        self._grid = grid
+        self._cell = cell
+        self._closing = False
+        self._placing = False
+        self._shared = []
+        self._normal_maximized = False
+        self.setObjectName("detached_view")
+        self.setAttribute(Qt.WA_DeleteOnClose, False)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(cell)
+        cell.show()
+        from PySide6.QtGui import QAction
+        full = QAction(tr("Full Screen"), self)
+        full.setShortcut(QKeySequence("F11"))
+        full.setShortcutContext(Qt.WindowShortcut)
+        full.triggered.connect(self.toggle_full_screen)
+        self.addAction(full)
+        self._full_action = full
+        self.sync_title()
+
+    def __getattr__(self, name):
+        # Only what this widget has not: the main window's (its viewport,
+        # status bar, tools, styles…), as for a view in the grid.
+        main = self.__dict__.get("_main")
+        if main is None or name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(main, name)
+
+    @property
+    def main_window(self):
+        return self.__dict__.get("_main")
+
+    @property
+    def cell(self):
+        return self._cell
+
+    def sync_title(self) -> None:
+        name = self._grid.project_name()
+        self.setWindowTitle(f"{name} — {self._cell.header.text()}")
+
+    # ---- shortcuts ------------------------------------------------------------
+    def share_shortcuts(self) -> None:
+        """Add the main window's actions with a key — its own, its bars'
+        and its menus' — to this window, so that their keys work while it
+        is the active one. The first one of a key wins, as in clean screen:
+        two live actions on a key would cancel each other out."""
+        self.unshare_shortcuts()
+        main = self.main_window
+        if main is None:
+            return
+        from PySide6.QtWidgets import QMenuBar, QToolBar
+        from views.clean_screen import _keys
+        holders = [main, *main.findChildren(QToolBar)]
+        bar = main.findChild(QMenuBar)
+        if bar is not None:
+            holders += bar.findChildren(QMenu)
+        taken = {k for a in self.actions() for k in _keys(a)}
+        own = set(map(id, self.actions()))
+        seen, added = set(), []
+        for holder in holders:
+            for act in holder.actions():
+                if act.isSeparator() or id(act) in seen or id(act) in own:
+                    continue
+                seen.add(id(act))
+                if act.shortcutContext() not in (Qt.WindowShortcut,
+                                                 Qt.ApplicationShortcut):
+                    continue
+                keys = _keys(act)
+                if not keys or any(k in taken for k in keys):
+                    continue
+                taken.update(keys)
+                added.append(act)
+        self.addActions(added)
+        self._shared = added
+
+    def unshare_shortcuts(self) -> None:
+        for act in self._shared:
+            try:
+                self.removeAction(act)
+            except RuntimeError:        # an extension's action, gone
+                pass
+        self._shared = []
+
+    # ---- where it goes --------------------------------------------------------
+    def place(self, geometry=None) -> None:
+        """Put the window where ``geometry`` (``saveGeometry``) says; else
+        as large as the view was, on another screen if there is one. On
+        Wayland a window cannot place itself: it goes where the desktop
+        puts it."""
+        self._placing = True
+        try:
+            if geometry is not None and self.restoreGeometry(geometry):
+                return
+            from PySide6.QtGui import QGuiApplication
+            size = self._cell.size()
+            self.resize(max(size.width(), 800), max(size.height(), 600))
+            main = self.main_window
+            here = main.screen() if main is not None else None
+            others = [s for s in QGuiApplication.screens() if s is not here]
+            if others:
+                room = others[0].availableGeometry()
+            elif main is not None:
+                room = main.frameGeometry().translated(60, 60)
+            else:
+                return
+            frame = self.frameGeometry()
+            frame.moveCenter(room.center())
+            self.move(frame.topLeft())
+        finally:
+            self._placing = False
+
+    def state(self) -> dict:
+        screen = self.screen()
+        return {"cell": self._cell.index,
+                "geometry": bytes(self.saveGeometry().toBase64()).decode(),
+                "screen": screen.name() if screen is not None else ""}
+
+    def toggle_full_screen(self) -> None:
+        if self.isFullScreen():
+            if self._normal_maximized:
+                self.showMaximized()
+            else:
+                self.showNormal()
+        else:
+            self._normal_maximized = self.isMaximized()
+            self.showFullScreen()
+
+    # ---- Qt -------------------------------------------------------------------
+    def showEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        super().showEvent(ev)
+        # Again each time: an extension may have added bars or keys, or
+        # the user changed a shortcut, since.
+        self.share_shortcuts()
+
+    def moveEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        super().moveEvent(ev)
+        if not self._placing and self.isVisible():
+            self._grid.detached_moved()
+
+    def resizeEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        super().resizeEvent(ev)
+        if not self._placing and self.isVisible():
+            self._grid.detached_moved()
+
+    def changeEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        super().changeEvent(ev)
+        if ev.type() == QEvent.WindowStateChange and self.isVisible():
+            self._grid.detached_moved()
+
+    def closeEvent(self, ev) -> None:  # noqa: N802 — Qt override
+        if self._closing:
+            ev.accept()
+            return
+        # Closed by the user: the view goes back to its place in the grid,
+        # once this close is over (it leaves this window meanwhile).
+        ev.ignore()
+        from PySide6.QtCore import QTimer
+        grid, cell = self._grid, self._cell
+        QTimer.singleShot(0, grid, lambda: grid.attach(cell))
+
+
 class ViewGrid(QWidget):
     """The work area's views: the window's viewport alone, or two, three or
     four views side by side (:data:`LAYOUTS`).
 
     Built as two columns — cells 0 and 2 in one, 1 and 3 in the other —
     that only change order and visibility: no cell changes parent after
-    the grid is made, so no viewport loses its OpenGL context again."""
+    the grid is made, so no viewport loses its OpenGL context again — save
+    one the user takes to a window of its own (:meth:`detach`), whose place
+    in its column a hidden stand-in keeps until it comes back.
+
+    Only an extra view goes out: the window's own (cell 1) is what the
+    window, its panels and the extensions call the viewport, and stays.
+    With one view there is nothing to take out (the window would be left
+    empty)."""
+
+    #: A view went out to a window of its own or came back, or its window
+    #: moved: the main window remembers where (by project file).
+    detachedChanged = Signal()
 
     def __init__(self, main_viewport, parent=None) -> None:
         super().__init__(parent)
@@ -957,6 +1241,11 @@ class ViewGrid(QWidget):
         self.cross = _CrossHandle(self)
         self._dragging = None
         self._esc_filter = _EscCancelsDrag(self)
+        self._windows_hidden = False
+        self._moved_timer = None
+        #: The project's name, for the title of a view's own window: the
+        #: main window says it (MainWindow._view_grid_of).
+        self.project_name = lambda: "IngeTrazo"
         main_viewport.sceneVersionChanged.connect(self._repaint_extras)
         self._apply()
 
@@ -985,6 +1274,12 @@ class ViewGrid(QWidget):
             key = "single"
         if key == self._layout:
             return
+        # A view out in its own window comes back if the layout has no
+        # place for it (one view: all of them).
+        wanted = _layout_cells(key)
+        for cell in self.detached_cells():
+            if cell.index not in wanted:
+                self.attach(cell)
         self._layout = key
         self._maximized = None
         self._kept_sizes = None
@@ -1019,7 +1314,7 @@ class ViewGrid(QWidget):
                      if c.header.property("active")), None)
 
     def toggle_maximized(self, cell) -> None:
-        if not self.is_enabled():
+        if not self.is_enabled() or cell.detached_window is not None:
             return
         self._keep_sizes(None if self._maximized is cell else cell)
         self._maximized = None if self._maximized is cell else cell
@@ -1063,14 +1358,15 @@ class ViewGrid(QWidget):
             return
         cell = self._maximized
         if cell is None:
-            shown = [c for c in self.cells if not c.isHidden()]
+            shown = [c for c in self.cells if not c.isHidden()
+                     and c.detached_window is None]
             at = QCursor.pos()
             cell = next((c for c in shown
                          if c.rect().contains(c.mapFromGlobal(at))), None)
         if cell is None:
             active = self.active_cell()
             cell = (active if active is not None and not active.isHidden()
-                    else self.cells[1])
+                    and active.detached_window is None else self.cells[1])
         self.toggle_maximized(cell)
 
     # ---- dragging the lines ---------------------------------------------------
@@ -1186,6 +1482,11 @@ class ViewGrid(QWidget):
             shown = {self._maximized.index}
         for cell in self.cells:
             cell.header.setVisible(on)
+            if cell.detached_window is not None:
+                # In its own window: its place in the column stays empty.
+                cell.placeholder.setVisible(False)
+                shown.discard(cell.index)
+                continue
             cell.setVisible(cell.index in shown)
         # Column order: the one holding the layout's first column first.
         first = self.col_b if 1 in columns[0] else self.col_a
@@ -1216,6 +1517,149 @@ class ViewGrid(QWidget):
         if place is not None:
             from PySide6.QtCore import QTimer
             QTimer.singleShot(0, self, place)
+
+    # ---- a view in a window of its own ---------------------------------------
+    def detached_cells(self) -> list:
+        return [c for c in self.cells if c.detached_window is not None]
+
+    def is_detached(self, cell) -> bool:
+        return cell.detached_window is not None
+
+    def can_detach(self, cell) -> bool:
+        """An extra view the layout shows, still in the grid."""
+        return (self.is_enabled() and cell.viewport is not None
+                and cell.viewport is not self.main
+                and cell.detached_window is None
+                and cell.index in _layout_cells(self._layout))
+
+    def toggle_detached(self, cell) -> None:
+        if cell.detached_window is not None:
+            self.attach(cell)
+        else:
+            self.detach(cell)
+
+    def detach(self, cell, geometry=None):
+        """Take ``cell`` to a window of its own, placed as ``geometry``
+        (``saveGeometry``) says or beside the main one; the other views
+        share the grid. The window, or None if the cell cannot go."""
+        if not self.can_detach(cell):
+            return None
+        if self._maximized is cell:
+            self.toggle_maximized(cell)
+        column = cell.parentWidget()
+        keep = QWidget()
+        keep.setObjectName("detached_view_place")
+        # While the old context still is: what the view uploaded goes.
+        _before_viewport_moves(cell.viewport)
+        column.replaceWidget(column.indexOf(cell), keep)
+        cell.placeholder = keep
+        win = DetachedViewWindow(self, cell)
+        cell.detached_window = win
+        win.place(geometry)
+        if not self._windows_hidden:
+            win.show()
+            win.raise_()
+            win.activateWindow()
+        self._apply()
+        self.detachedChanged.emit()
+        return win
+
+    def attach(self, cell) -> None:
+        """Bring ``cell`` back from its window to its place in the grid;
+        the window goes."""
+        win = cell.detached_window
+        if win is None:
+            return
+        from shiboken6 import isValid
+        if not isValid(win) or not isValid(cell):
+            return
+        _before_viewport_moves(cell.viewport)
+        keep = cell.placeholder
+        column = keep.parentWidget()
+        cell.detached_window = None
+        cell.placeholder = None
+        win.unshare_shortcuts()
+        win.layout().removeWidget(cell)
+        column.replaceWidget(column.indexOf(keep), cell)
+        keep.deleteLater()
+        win._closing = True
+        win.hide()
+        win.deleteLater()
+        self._apply()
+        self.detachedChanged.emit()
+
+    def attach_all(self) -> None:
+        for cell in self.detached_cells():
+            self.attach(cell)
+
+    def hide_windows(self) -> None:
+        """Its project goes to the back: its views' windows with it."""
+        self._windows_hidden = True
+        for cell in self.detached_cells():
+            cell.detached_window.hide()
+
+    def show_windows(self) -> None:
+        """Its project comes to the front: its views' windows too."""
+        self._windows_hidden = False
+        for cell in self.detached_cells():
+            cell.detached_window.show()
+
+    def close_windows(self) -> None:
+        """The project closes, or the app quits: the windows go with it,
+        not back to the grid (where they were is remembered first)."""
+        self._windows_hidden = True
+        for cell in self.detached_cells():
+            win = cell.detached_window
+            win._closing = True
+            win.unshare_shortcuts()
+            win.hide()
+
+    def detached_state(self) -> list:
+        """The views in windows of their own and where those are, for the
+        settings (:func:`remember_detached`)."""
+        return [c.detached_window.state() for c in self.detached_cells()]
+
+    def restore_detached(self, entries) -> list:
+        """Take the views ``entries`` names out again, each where its window
+        was if that screen is still there; the others stay in the grid.
+        The windows made."""
+        from PySide6.QtCore import QByteArray
+        from PySide6.QtGui import QGuiApplication
+        screens = {s.name() for s in QGuiApplication.screens()}
+        made = []
+        for entry in entries or ():
+            if not isinstance(entry, dict):
+                continue
+            index = entry.get("cell")
+            if (not isinstance(index, int) or isinstance(index, bool)
+                    or not 0 <= index < len(self.cells)):
+                continue
+            screen = entry.get("screen")
+            if isinstance(screen, str) and screen and screen not in screens:
+                continue                    # that monitor is gone: stays in
+            geometry = entry.get("geometry")
+            geometry = (QByteArray.fromBase64(geometry.encode())
+                        if isinstance(geometry, str) and geometry else None)
+            win = self.detach(self.cells[index], geometry)
+            if win is not None:
+                made.append(win)
+        return made
+
+    def detached_moved(self) -> None:
+        """A view's window moved or changed size: remembered once it
+        settles."""
+        timer = self._moved_timer
+        if timer is None:
+            from PySide6.QtCore import QTimer
+            timer = self._moved_timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(400)
+            timer.timeout.connect(self.detachedChanged.emit)
+        timer.start()
+
+    def sync_titles(self) -> None:
+        for cell in self.detached_cells():
+            cell.detached_window.sync_title()
 
     # ---- the extra viewports -------------------------------------------------
     def _make_extras(self) -> None:

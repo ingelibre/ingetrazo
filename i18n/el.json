@@ -5116,5 +5116,8 @@
  "Sky and ground in the style's colours": "Ουρανός και έδαφος στα χρώματα του στυλ",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Ο ουρανός, ο ορίζοντας και το έδαφος των Στυλ αντί για έναν πραγματικό γαλάζιο ουρανό: η απόδοση κρατά τα χρώματα της προβολής και ένα ουδέτερο φως.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Πόσο διαφανές είναι το υλικό: 100 % είναι αδιαφανές. Αλλάζει σε όλες τις όψεις που το φέρουν.",
- "Active material changed — click faces to paint it": "Το ενεργό υλικό άλλαξε — κάντε κλικ σε όψεις για να το βάψετε"
+ "Active material changed — click faces to paint it": "Το ενεργό υλικό άλλαξε — κάντε κλικ σε όψεις για να το βάψετε",
+ "Open in a separate window": "Άνοιγμα σε ξεχωριστό παράθυρο",
+ "Return to the main window": "Επιστροφή στο κύριο παράθυρο",
+ "Full Screen": "Πλήρης οθόνη"
 }

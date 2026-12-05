@@ -5144,5 +5144,8 @@
  "Sky and ground in the style's colours": "Bầu trời và mặt đất theo màu của kiểu",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Bầu trời, đường chân trời và mặt đất của Kiểu thay cho bầu trời xanh thật: bản render giữ màu của khung nhìn và ánh sáng trung tính.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Mức độ nhìn xuyên qua vật liệu: 100 % là đục. Thay đổi trên mọi mặt dùng nó.",
- "Active material changed — click faces to paint it": "Đã thay đổi vật liệu hiện hành — nhấp vào các mặt để sơn"
+ "Active material changed — click faces to paint it": "Đã thay đổi vật liệu hiện hành — nhấp vào các mặt để sơn",
+ "Open in a separate window": "Mở trong cửa sổ riêng",
+ "Return to the main window": "Trở về cửa sổ chính",
+ "Full Screen": "Toàn màn hình"
 }

@@ -5119,5 +5119,8 @@
  "Sky and ground in the style's colours": "Cel i terra amb els colors de l'estil",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "El cel, l'horitzó i el terra d'Estils en lloc d'un cel blau real: el render conserva els colors de la vista i una llum neutra.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Quant es veu a través del material: 100 % és opac. Canvia a totes les cares que el porten.",
- "Active material changed — click faces to paint it": "Material actiu canviat: feu clic a les cares per pintar-lo"
+ "Active material changed — click faces to paint it": "Material actiu canviat: feu clic a les cares per pintar-lo",
+ "Open in a separate window": "Obre en una finestra a part",
+ "Return to the main window": "Torna a la finestra principal",
+ "Full Screen": "Pantalla completa"
 }

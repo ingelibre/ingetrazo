@@ -5153,5 +5153,8 @@
  "Sky and ground in the style's colours": "السماء والأرض بألوان النمط",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "سماء الأنماط وأفقها وأرضها بدلاً من سماء زرقاء حقيقية: يحتفظ التصيير بألوان العرض وبضوء محايد.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "مدى شفافية المادة: 100 % معتمة. تتغير على كل الأوجه التي تحملها.",
- "Active material changed — click faces to paint it": "تغيّرت المادة النشطة — انقر على الأوجه لطلائها"
+ "Active material changed — click faces to paint it": "تغيّرت المادة النشطة — انقر على الأوجه لطلائها",
+ "Open in a separate window": "فتح في نافذة منفصلة",
+ "Return to the main window": "العودة إلى النافذة الرئيسية",
+ "Full Screen": "ملء الشاشة"
 }

@@ -5116,5 +5116,8 @@
  "Sky and ground in the style's colours": "Zerua eta lurra estiloaren koloreekin",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Estiloetako zerua, horizontea eta lurra benetako zeru urdin baten ordez: errenderrak bistaren koloreak eta argi neutro bat gordetzen ditu.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Materialaren zehar zenbat ikusten den: % 100 opakoa da. Daraman aurpegi guztietan aldatzen da.",
- "Active material changed — click faces to paint it": "Material aktiboa aldatu da — egin klik aurpegietan margotzeko"
+ "Active material changed — click faces to paint it": "Material aktiboa aldatu da — egin klik aurpegietan margotzeko",
+ "Open in a separate window": "Ireki leiho bereizi batean",
+ "Return to the main window": "Itzuli leiho nagusira",
+ "Full Screen": "Pantaila osoa"
 }

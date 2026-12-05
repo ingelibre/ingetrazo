@@ -5117,5 +5117,8 @@
  "Sky and ground in the style's colours": "Ciel et sol aux couleurs du style",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "Le ciel, l'horizon et le sol des Styles au lieu d'un vrai ciel bleu : le rendu garde les couleurs de la vue et une lumière neutre.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "Degré de transparence du matériau : 100 % est opaque. Il change sur toutes les faces qui le portent.",
- "Active material changed — click faces to paint it": "Matériau actif modifié — cliquez sur des faces pour le peindre"
+ "Active material changed — click faces to paint it": "Matériau actif modifié — cliquez sur des faces pour le peindre",
+ "Open in a separate window": "Ouvrir dans une fenêtre séparée",
+ "Return to the main window": "Revenir à la fenêtre principale",
+ "Full Screen": "Plein écran"
 }

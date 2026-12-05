@@ -5120,5 +5120,8 @@
  "Sky and ground in the style's colours": "ທ້ອງຟ້າ ແລະ ພື້ນຕາມສີຂອງສະໄຕລ໌",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "ທ້ອງຟ້າ, ເສັ້ນຂອບຟ້າ ແລະ ພື້ນຈາກສະໄຕລ໌ ແທນທ້ອງຟ້າສີຟ້າແທ້: ການເຣັນເດີຮັກສາສີຂອງມຸມມອງ ແລະ ແສງທີ່ເປັນກາງ.",
  "How see-through the material is: 100 % is opaque. It changes on every face that wears it.": "ວັດສະດຸໂປ່ງແສງເທົ່າໃດ: 100 % ແມ່ນທຶບ. ປ່ຽນໃນທຸກໜ້າທີ່ໃຊ້ມັນ.",
- "Active material changed — click faces to paint it": "ປ່ຽນວັດສະດຸທີ່ໃຊ້ຢູ່ແລ້ວ — ຄລິກໃສ່ໜ້າເພື່ອທາສີ"
+ "Active material changed — click faces to paint it": "ປ່ຽນວັດສະດຸທີ່ໃຊ້ຢູ່ແລ້ວ — ຄລິກໃສ່ໜ້າເພື່ອທາສີ",
+ "Open in a separate window": "ເປີດໃນໜ້າຕ່າງແຍກ",
+ "Return to the main window": "ກັບໄປໜ້າຕ່າງຫຼັກ",
+ "Full Screen": "ເຕັມຈໍ"
 }
