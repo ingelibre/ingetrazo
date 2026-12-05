@@ -30,3 +30,67 @@ def test_the_lazy_gl_objects_are_forgotten_when_the_context_is_remade():
     finally:
         win._saved_version = vp.scene.version
         win.close()
+
+
+def test_a_remade_context_sends_the_model_again():
+    """The buffers of a new context are empty: the sync must not skip the
+    geometry because it sent it to the old one (same version, same content
+    key, same parts held)."""
+    from views.main_window import MainWindow
+    win = MainWindow()
+    vp = win.viewport
+    try:
+        vp._vbo_parts["faces"] = ([b"x"], 1, [1])
+        vp._edges_version = vp.scene.version
+        vp._edges_content_key = ("kept",)
+        vp._forget_context_objects()
+        assert vp._vbo_parts == {}
+        assert vp._edges_version == -1
+        assert vp._edges_content_key is None
+    finally:
+        win._saved_version = vp.scene.version
+        win.close()
+
+
+def test_a_window_shown_with_a_model_in_it_draws_the_model():
+    """A main window shown with geometry already in its scene: Qt may make
+    the viewport's context twice on the way to the screen (it does on the
+    offscreen platform), and the model sent to the first one was never sent
+    to the second — the view came out empty (05-12)."""
+    import pytest
+    from PySide6.QtGui import QVector3D as V
+    from views.main_window import MainWindow
+    win = MainWindow()
+    vp = win.viewport
+    sc = vp.scene
+    try:
+        vp.resize(800, 600)
+        p = [V(0, 0, 0), V(4, 0, 0), V(4, 4, 0), V(0, 4, 0),
+             V(0, 0, 2), V(4, 0, 2), V(4, 4, 2), V(0, 4, 2)]
+        for idx in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
+                    (2, 3, 7, 6), (3, 0, 4, 7)):
+            sc.mesh.add_face([p[i] for i in idx])
+        sc.version += 1
+        win.show()
+        for _ in range(10):
+            _app.processEvents()
+        if getattr(vp, "_gl", None) is None or not vp.isValid() \
+                or vp._program is None:
+            pytest.skip("no OpenGL context on this platform")
+        st = sc.display_style
+        st.sky, st.profiles = False, False
+        vp.camera.perspective = False
+        vp.camera.set_view("front")
+        vp.camera.fit_to(V(-2, -2, -1), V(6, 6, 4))
+        vp.repaint()
+        _app.processEvents()
+        img = vp.grabFramebuffer()
+        dpr = img.width() / max(vp.width(), 1)
+        x, y = vp._world_to_pixel(V(2, 0, 1))
+        c = img.pixelColor(int(x * dpr), int(y * dpr))
+        bg = st.background
+        assert max(abs(c.redF() - bg[0]), abs(c.greenF() - bg[1]),
+                   abs(c.blueF() - bg[2])) > 0.03       # the cube's face
+    finally:
+        win._saved_version = sc.version
+        win.close()

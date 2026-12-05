@@ -62,6 +62,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Vista 3D:** cuando el sistema rehace el contexto OpenGL de la vista (lo hace por su cuenta, por ejemplo al mostrarse la ventana con un modelo ya cargado), el modelo suelto ya no desaparece hasta la siguiente edición: se vuelve a enviar a la tarjeta gráfica.
 - **Windows con NVIDIA:** la ventana entera ya no se dibuja como un triángulo negro deformado al hacer zoom o desplazar la vista (#1830). La versión de OpenGL ya no se pide para toda la aplicación en Windows; la vista 3D sigue pidiendo la suya.
 - **Ya no se cierra al refrescar el panel de Capas** (#1713) — gracias a @canalsecuario-blip (#1766).
 - **Arranca con PySide6 6.8** (p. ej. Linux arm64): ahora se pide la 6.9 (#1728) — gracias a @canalsecuario-blip (#1763).
