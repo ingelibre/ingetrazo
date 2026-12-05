@@ -40,14 +40,21 @@ follow [SemVer](https://semver.org).
 - **Bloquear la órbita, el desplazamiento o el zoom de cada vista** por separado (#1772, #1774) — gracias a @canalsecuario-blip.
 - **Pantalla táctil en la vista 3D** (etapa 1): con dos dedos se desplaza la vista y, separándolos o juntándolos, se acerca o aleja hacia el punto entre los dedos; con tres dedos se orbita. Un dedo sigue siendo el botón izquierdo del ratón (dibujar, seleccionar, doble toque = doble clic), y los dedos de un gesto nunca llegan a la herramienta como clics. Respeta el bloqueo de órbita, desplazamiento o zoom de cada vista (#1772). Solo se activa si el equipo tiene pantalla táctil; el ratón, la rueda y el trackpad no cambian.
 - **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299). Idea de @Felipe-Breia y diseño de @vicc3d (#299).
+- **Proyecciones oblicuas** caballera, de gabinete y militar, en Cámara ▸ Proyección oblicua y en Ajustes de cámara, con ángulo, lado y reducción a elegir; las líneas ocultas de las láminas, el SVG y el DXF las siguen. Una vista con la órbita bloqueada conserva su proyección (#1257, #1790) — gracias a @canalsecuario-blip.
 
 #### Acotar
 
 - **Cota angular en el modelo:** el ángulo entre dos aristas, con Shift+D (#1761) — gracias a @canalsecuario-blip.
 - **Cotas de radio y diámetro** en la herramienta Cota (#1644, #1667) — gracias a @davidsmavrov-debug (#1643).
 
+#### Modelado y terreno
+
+- **Booleanas vivas:** unión, resta e intersección que siguen editables. La pieza queda oculta y sigue actuando: al moverla, girarla o escalarla, el resultado la sigue; con un doble clic se edita, y se puede sacar, aplicar o quitar. La herramienta Hueco dibuja una abertura en una cara. Están en Herramientas ▸ Herramientas de sólidos y en una barra «Booleanas vivas» que sale oculta de serie (se enciende con el clic derecho sobre las barras). Si se borra o se explota el objeto, sus piezas vuelven a verse, y deshacer lo deja todo como estaba (#1773) — gracias a @canalsecuario-blip.
+- **Terreno desde una forma y borde editable:** la rejilla de terreno puede rellenar la cara seleccionada, y al seleccionar un terreno sus esquinas se arrastran, se añaden en el medio de un lado o se quitan con Supr, conservando el relieve. Solo en los grupos marcados como terreno (los que hacen las herramientas de Terreno, o los que tienen «Mostrar rejilla»): una superficie importada no cambia (#1754) — gracias a @canalsecuario-blip.
+
 #### Componentes, escenas y extensiones
 
+- **Siempre de cara a la cámara** para los componentes, en el clic derecho: un árbol o una persona dibujados planos giran hacia la cámara, todas las copias del componente a la vez, con luz, texturas y aristas; abierto para editar, se queda quieto (#1648, #1778) — gracias a @canalsecuario-blip.
 - **Recargar un componente desde su archivo** (#1756) — gracias a @canalsecuario-blip.
 - **Cortar hueco:** elegir el plano que queda a ras del muro, con una flecha, aunque sobresalga un alféizar o un marco (#1612) — gracias a @moominot.
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual. — gracias a @moominot (#1809).
