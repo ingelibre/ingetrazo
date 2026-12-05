@@ -415,6 +415,10 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
     data = json.loads(job.read_text(encoding="utf-8"))
     if out_of_file and ground:
         data["ground"] = ground_block
+        around = data.get("backdrop") or {}
+        if ground_block is not None and around.get("low") is not None:
+            # Under the drone photo and the base map, never through them (as write_job does).
+            ground_block["z"] = min(ground_block["z"], around.get("ground_below", around["low"] - 0.002))
     data["camera"] = view_camera.camera_dict(camera)       # with the two-point view's level sight line and frame shift
     if output is not None and not live:
         # The final file: the PNG Blender always writes (the preview window reads it) is it

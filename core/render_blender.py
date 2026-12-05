@@ -496,10 +496,214 @@ def shown_image_planes(scene) -> list:
 
 
 def has_backdrop(scene) -> bool:
-    """Whether the view shows a survey or a reference image the render
-    can take along."""
-    return _survey_shown(scene) is not None or bool(
-        shown_image_planes(scene))
+    """Whether the view shows a survey, a reference image, the base map
+    or the 3D terrain the render can take along."""
+    return (_survey_shown(scene) is not None
+            or bool(shown_image_planes(scene))
+            or _terrain_shown(scene) is not None
+            or _base_map_shown(scene) is not None)
+
+
+# ---- The base map and the 3D terrain ------------------------------------------
+
+#: How far the base map and the 3D terrain sit below where the view draws
+#: them, at the least: under the survey and the images, which the view
+#: paints over them.
+MAP_DROP = 2 * BACKDROP_DROP
+#: The depth EEVEE's z-buffer tells apart, as a share of ``d² / clip
+#: start`` at a distance ``d`` (a float depth: about 2^-24 of it; four
+#: times that to be safe). From 500 m away a map 1 cm under the orthophoto
+#: fought it, and so did the ground 2 mm under the map (plaza, 05-12).
+DEPTH_STEP = 2.0 ** -22
+
+
+def depth_gaps(cam, pos):
+    """How far below a surface each point of ``pos`` (an ``(n, 3)``
+    array) must lie for EEVEE not to mix the two, seen from ``cam``
+    (:func:`camera_dict`); zeros without a camera. Far points need more:
+    still under a pixel there, so it does not show."""
+    import numpy as np
+    pos = np.asarray(pos, dtype=float).reshape(-1, 3)
+    if not cam:
+        return np.zeros(len(pos))
+    if not cam.get("perspective", True):
+        return np.full(len(pos), float(cam.get("far", 1e5)) * DEPTH_STEP)
+    eye = np.asarray(cam["eye"], dtype=float)
+    d2 = ((pos - eye) ** 2).sum(axis=1)
+    return d2 / max(float(cam.get("near", 0.1)), 1e-4) * DEPTH_STEP
+
+
+def _lowered(pos, cam):
+    """``pos`` (float32 ``(n, 3)``) lowered under the survey and the
+    images: :data:`MAP_DROP` near the camera, more far from it."""
+    import numpy as np
+    pos = np.asarray(pos, dtype="<f4").reshape(-1, 3).copy()
+    gap = np.maximum(depth_gaps(cam, pos), BACKDROP_DROP)
+    pos[:, 2] -= (BACKDROP_DROP + gap).astype("<f4")
+    return pos
+
+
+def _terrain_shown(scene):
+    """The 3D terrain (DEM + the base map's mosaic) when the view draws it
+    (views.viewport.geo ``_terrain_showing``)."""
+    terrain = getattr(scene, "terrain", None)
+    if terrain is None or not getattr(terrain, "visible", False):
+        return None
+    if not getattr(terrain, "vertices", None) or not getattr(
+            terrain, "triangles", None):
+        return None
+    return terrain
+
+
+def _base_map_shown(scene):
+    """``(layer, datum)`` when the view draws the flat base map: switched
+    on, on a georeferenced model and not replaced by the 3D terrain
+    (views.viewport.geo ``_render_tiles``)."""
+    if _terrain_shown(scene) is not None:
+        return None
+    layer = getattr(scene, "tile_layer", None)
+    datum = getattr(scene, "georef", None)
+    if layer is None or datum is None or not getattr(layer, "visible", False):
+        return None
+    return layer, datum
+
+
+def _cached_tile(source, x: int, y: int, z: int):
+    """Tile ``(x, y, z)`` of ``source`` from the disk cache the view fills,
+    or ``None``: the render never downloads one."""
+    from georef.tiles import default_cache_dir
+    if z < 0 or z > getattr(source, "max_zoom", 19):
+        return None
+    path = default_cache_dir() / source.id / str(z) / str(x) / str(y)
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtGui import QImage
+    image = QImage()
+    return image if image.loadFromData(QByteArray(data)) else None
+
+
+def _mesh_files(work: Path, stem: str, pos, uv, tri) -> dict:
+    """A mesh's arrays as the raw little-endian files the job carries
+    (``pos``, ``uv`` in Blender's way up, ``tri``), as the survey does."""
+    files = {}
+    for key, data in (("pos", pos), ("uv", uv), ("tri", tri)):
+        files[key] = str(work / f"{stem}-{key}.bin")
+        data.tofile(files[key])
+    return files
+
+
+def base_map_dict(scene, work: Path, limit: int = BACKDROP_MAX_TEXTURE,
+                  cam=None) -> Optional[dict]:
+    """The flat base map the view shows, as a mesh for the job (the
+    survey's format, plus ``name`` and ``opacity``) or ``None``.
+
+    One square per tile already at hand (in the layer or in the disk
+    cache: nothing is downloaded), with its corners where the view puts
+    them (``TileLayer.quad_local``), lowered by :func:`_lowered` (``cam``:
+:func:`camera_dict`, or ``None`` for :data:`MAP_DROP`). The tiles
+    go to a few mosaics of at most ``limit`` pixels a side, one material
+    each, so a long road keeps the detail of every tile."""
+    import numpy as np
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QImage, QPainter
+    from georef.terrain import TILE_PX
+    shown = _base_map_shown(scene)
+    if shown is None:
+        return None
+    layer, datum = shown
+    z = layer.zoom
+    try:
+        tiles = layer.flat_tiles(datum)
+    except Exception:  # noqa: BLE001 - the view draws nothing either
+        return None
+    images = getattr(layer, "images", None) or {}
+    have = {}
+    for x, y in tiles:
+        image = images.get((x, y, z))
+        if image is None:
+            image = _cached_tile(layer.source, x, y, z)
+        if image is not None and not image.isNull():
+            have[(x, y)] = image
+    if not have:
+        return None
+    side = max(1, int(limit) // TILE_PX)     # tiles a side per mosaic
+    tx0 = min(x for x, _y in have)
+    ty0 = min(y for _x, y in have)
+    chunks: dict = {}
+    for (x, y) in sorted(have):
+        chunks.setdefault(((x - tx0) // side, (y - ty0) // side),
+                          []).append((x, y))
+    pos, uv, materials = [], [], []
+    for n, key in enumerate(sorted(chunks)):
+        cells = chunks[key]
+        cx0 = min(x for x, _y in cells)
+        cy0 = min(y for _x, y in cells)
+        cw = max(x for x, _y in cells) - cx0 + 1
+        ch = max(y for _x, y in cells) - cy0 + 1
+        mosaic = QImage(cw * TILE_PX, ch * TILE_PX, QImage.Format_RGB32)
+        mosaic.fill(0xFF8A8A8A)
+        painter = QPainter(mosaic)
+        for x, y in cells:
+            painter.drawImage(QRect((x - cx0) * TILE_PX, (y - cy0) * TILE_PX,
+                                    TILE_PX, TILE_PX), have[(x, y)])
+        painter.end()
+        texture = work / f"base-map-{n}.jpg"
+        if not _fit_picture(mosaic, limit).save(str(texture), "JPG", 92):
+            texture = None
+        del mosaic
+        start = len(pos) // 3              # in triangles, as the survey
+        for x, y in cells:
+            quad = layer.quad_local(datum, x, y)
+            nw, ne, se, sw = quad[0][0], quad[1][0], quad[2][0], quad[5][0]
+            u0, u1 = (x - cx0) / cw, (x - cx0 + 1) / cw
+            # Blender's v runs up: the mosaic's top row (north) is v = 1.
+            v1, v0 = 1.0 - (y - cy0) / ch, 1.0 - (y - cy0 + 1) / ch
+            for p, (u, v) in ((sw, (u0, v0)), (se, (u1, v0)),
+                              (ne, (u1, v1)), (sw, (u0, v0)),
+                              (ne, (u1, v1)), (nw, (u0, v1))):
+                pos.append([p.x(), p.y(), p.z()])
+                uv.append([u, v])
+        materials.append({"start": start, "count": len(pos) // 3 - start,
+                          "texture": str(texture) if texture else None})
+    pos = _lowered(pos, cam)
+    uv_a = np.asarray(uv, dtype="<f4")
+    tri = np.arange(len(pos), dtype="<u4").reshape(-1, 3)
+    return {**_mesh_files(work, "base-map", pos, uv_a, tri),
+            "name": "IngeTrazo base map", "vertices": int(len(pos)),
+            "triangles": int(len(tri)), "materials": materials,
+            "decimate": 1.0,
+            "opacity": max(0.0, min(1.0, float(getattr(layer, "opacity",
+                                                       1.0))))}
+
+
+def terrain_dict(scene, work: Path, limit: int = BACKDROP_MAX_TEXTURE,
+                 cam=None) -> Optional[dict]:
+    """The 3D terrain the view shows (the DEM grid of
+    ``georef.terrain.build_terrain`` with the mosaic of
+    ``build_mosaic`` on it), as a mesh for the job, or ``None``."""
+    import numpy as np
+    terrain = _terrain_shown(scene)
+    if terrain is None:
+        return None
+    pos = _lowered([[v.x(), v.y(), v.z()] for v in terrain.vertices], cam)
+    uv = np.asarray(terrain.uvs, dtype="<f4").reshape(-1, 2).copy()
+    uv[:, 1] = 1.0 - uv[:, 1]            # top-down, as GL reads it
+    tri = np.asarray(terrain.triangles, dtype="<u4").reshape(-1, 3)
+    texture = None
+    image = getattr(terrain, "texture_image", None)
+    if image is not None and not image.isNull():
+        there = work / "terrain-0.jpg"
+        if _fit_picture(image, limit).save(str(there), "JPG", 92):
+            texture = str(there)
+    return {**_mesh_files(work, "terrain", pos, uv, tri),
+            "name": "IngeTrazo terrain", "vertices": int(len(pos)),
+            "triangles": int(len(tri)),
+            "materials": [{"start": 0, "count": int(len(tri)),
+                           "texture": texture}],
+            "decimate": 1.0, "opacity": 1.0}
 
 
 def _fit_picture(image, limit: int):
@@ -553,11 +757,13 @@ def _flat(corners) -> bool:
     return max(zs) - min(zs) < 1e-4
 
 
-def backdrop_dict(scene, work: Path,
-                  limit: int = BACKDROP_MAX_TEXTURE,
+def backdrop_dict(scene, work: Path, limit: int = BACKDROP_MAX_TEXTURE,
+                  cam=None,
                   image_limit: int = IMAGE_MAX_TEXTURE) -> Optional[dict]:
-    """The survey and the reference images the view shows, for the job:
-    ``{"images": [...], "survey": {...} | None, "low": z}`` or ``None``
+    """The survey, the reference images, and the base map or the 3D
+    terrain the view shows, for the job: ``{"images": [...], "survey":
+    {...} | None, "low": z}`` (plus ``"maps": [...]``, meshes in the
+    survey's form, when the map or the terrain is shown) or ``None``
     when there are none. Their pictures go to ``work`` (at most ``limit``
     pixels a side for the survey's sheets, ``image_limit`` for the
     reference images); the survey's arrays to raw little-endian files.
@@ -565,7 +771,9 @@ def backdrop_dict(scene, work: Path,
     Each image: its four corners (UV (0,0) at the first, as the view lays
     the picture), the picture, its opacity and whether it lies level —
     a level one drops :data:`BACKDROP_DROP`, as the survey does. ``low`` is
-    the lowest point of it all, for the ground to go under."""
+    the lowest point of it all, for the ground to go under; with the map
+    or the terrain, ``ground_below`` is where the ground goes, under them
+    by what EEVEE tells apart from ``cam`` (:func:`depth_gaps`)."""
     import numpy as np
     images = []
     low = None
@@ -593,10 +801,7 @@ def backdrop_dict(scene, work: Path,
         uv = np.asarray(mesh.uvs, dtype="<f4").copy()
         uv[:, 1] = 1.0 - uv[:, 1]        # stored top-down, as GL reads it
         tri = np.asarray(mesh.triangles, dtype="<u4")
-        files = {}
-        for key, data in (("pos", pos), ("uv", uv), ("tri", tri)):
-            files[key] = str(work / f"survey-{key}.bin")
-            data.tofile(files[key])
+        files = _mesh_files(work, "survey", pos, uv, tri)
         pictures = getattr(mesh, "images", None) or {}
         materials = []
         for i, material in enumerate(mesh.materials):
@@ -617,14 +822,31 @@ def backdrop_dict(scene, work: Path,
         z = float(pos[:, 2].min()) if len(pos) else None
         if z is not None:
             low = z if low is None else min(low, z)
-    if not images and survey is None:
+    # The base map or the 3D terrain under it all (one or the other, as
+    # the view): meshes in the survey's form. The key only when there is
+    # one, so a job without them stays as it was.
+    maps = [m for m in (terrain_dict(scene, work, limit, cam),
+                        base_map_dict(scene, work, limit, cam))
+            if m is not None]
+    gap = 0.002
+    for ground in maps:
+        pos = np.fromfile(ground["pos"], dtype="<f4").reshape(-1, 3)
+        if len(pos):
+            z = float(pos[:, 2].min())
+            low = z if low is None else min(low, z)
+            gap = max(gap, float(depth_gaps(cam, pos).max()))
+    if not images and survey is None and not maps:
         return None
-    return {"images": images, "survey": survey, "low": low,
-            "sun_share": BACKDROP_SUN_SHARE,
-            # Under the day's look: the light a texel needs to show in its
-            # own colour (see backdrop_light), as (linear texel, light).
-            "day_curve": [[round(srgb_to_linear(shown), 6), light]
-                          for light, shown in _AGX_DAY] + [[1.0, 13.0]]}
+    out = {"images": images, "survey": survey, "low": low,
+           "sun_share": BACKDROP_SUN_SHARE,
+           # Under the day's look: the light a texel needs to show in its
+           # own colour (see backdrop_light), as (linear texel, light).
+           "day_curve": [[round(srgb_to_linear(shown), 6), light]
+                         for light, shown in _AGX_DAY] + [[1.0, 13.0]]}
+    if maps:
+        out["maps"] = maps
+        out["ground_below"] = round(low - gap, 4)
+    return out
 
 
 # ---- The section cut ----------------------------------------------------------
@@ -935,9 +1157,9 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     with its fill (#289). ``camera_settings``: :func:`clean_camera` — the
     exposure added to the ambience's, the white balance and the depth of
     field; ``None`` or the defaults leave the render as it always was.
-    ``backdrop``: the drone survey and the reference images the view
-    shows go along (:func:`backdrop_dict`), in their place and in the
-    colours of their photo."""
+    ``backdrop``: the drone survey, the reference images and the base map
+    or the 3D terrain the view shows go along (:func:`backdrop_dict`), in
+    their place and in the colours of their photo."""
     from formats.gltf import save_glb
     if engine not in ENGINES:
         raise ValueError(f"unknown engine {engine!r}")
@@ -979,11 +1201,13 @@ def write_job(scene, camera, work: Path, *, engine: str = "eevee",
     cam_set = clean_camera(camera_settings)
     if floor is not None and sky_colors is not None:
         floor["color"] = sky_colors["ground"]
-    around = backdrop_dict(scene, work) if backdrop else None
+    around = (backdrop_dict(scene, work, cam=camera_dict(camera))
+              if backdrop else None)
     if (floor is not None and around is not None
             and around["low"] is not None):
         # Under the photo, never through it.
-        floor["z"] = min(floor["z"], around["low"] - 0.002)
+        floor["z"] = min(floor["z"], around.get("ground_below",
+                                                around["low"] - 0.002))
     job = {
         "glb": str(glb),
         "output": str(work / "render.png"),
