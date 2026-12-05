@@ -203,16 +203,32 @@ def _stamp(path):
 
 
 #: What was worked out for the last exports, by the files it came from:
-#: rendering again does not encode the same 4K pictures again.
+#: rendering again does not encode the same 4K pictures again. Held up to
+#: _MADE_BYTES of pictures (a 4K map is 20-50 MB encoded: 32 of them held
+#: a gigabyte for as long as the app ran), the least recently used first
+#: to go, and at most _MADE_COUNT answers.
 _made: dict = {}
+_MADE_BYTES = 256 * 1024 * 1024
+_MADE_COUNT = 64
+
+
+def _weight(value) -> int:
+    return len(value) if isinstance(value, (bytes, bytearray)) else 0
 
 
 def _once(key, make):
-    if key not in _made:
-        if len(_made) >= 32:
-            _made.pop(next(iter(_made)))
-        _made[key] = make()
-    return _made[key]
+    if key in _made:
+        _made[key] = _made.pop(key)           # the most recent goes last
+        return _made[key]
+    value = make()
+    weight = _weight(value)
+    if weight > _MADE_BYTES:
+        return value                          # too big to keep at all
+    held = sum(_weight(v) for v in _made.values())
+    while _made and (held + weight > _MADE_BYTES or len(_made) >= _MADE_COUNT):
+        held -= _weight(_made.pop(next(iter(_made))))
+    _made[key] = value
+    return value
 
 
 def _grey(px, item):

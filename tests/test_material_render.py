@@ -727,6 +727,12 @@ def test_the_menu_opens_the_editor_and_marks_the_swatch(monkeypatch,
         monkeypatch.setattr(panel, "_run_render_dialog", lambda dlg: False)
         assert not panel._edit_render("Travertino")
         assert mat.render is None
+        # Accepted or cancelled, the dialog (and its previews) goes away
+        # once read: each one stayed under the panel until the app closed.
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from views.material_render_dialog import MaterialRenderDialog
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        assert not panel.findChildren(MaterialRenderDialog)
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()

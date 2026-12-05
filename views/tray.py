@@ -3753,13 +3753,18 @@ class MaterialsPanel(QWidget):
         dlg = MaterialRenderDialog(name, mat.finish, mat.render, guessed,
                                    self, color=mat.color, texture=mat.texture,
                                    opacity=mat.opacity, maps=mat.maps)
-        if not self._run_render_dialog(dlg):
-            return False
-        finish, render, maps = dlg.finish(), dlg.render(), dlg.maps()
-        if (finish == mat.finish and render == (mat.render or None)
-                and maps == (mat.maps or None)):
-            return False
-        picture, plain = dlg.picture(), dlg.plain()
+        # Freed once read, cancelled or not: a parented dialog kept its
+        # previews (megabytes of pictures and maps) until the app closed.
+        try:
+            if not self._run_render_dialog(dlg):
+                return False
+            finish, render, maps = dlg.finish(), dlg.render(), dlg.maps()
+            if (finish == mat.finish and render == (mat.render or None)
+                    and maps == (mat.maps or None)):
+                return False
+            picture, plain = dlg.picture(), dlg.plain()
+        finally:
+            dlg.deleteLater()
         history = self._window.viewport.history
         if plain is not None or (picture is not None and not mat.texture):
             # A plain colour that got its first map, or lost the last.
@@ -3771,24 +3776,37 @@ class MaterialsPanel(QWidget):
                 return False
             self._follow_edited(name)
         elif picture is not None:        # cut out, or whole again
-            history.execute(SetMaterialMapsCommand(name, picture, finish,
-                                                   render, maps))
+            if not self._executed(SetMaterialMapsCommand(
+                    name, picture, finish, render, maps)):
+                return False
             self._follow_edited(name)
-        else:
-            history.execute(SetMaterialRenderCommand(name, finish, render,
-                                                     maps))
+        elif not self._executed(SetMaterialRenderCommand(name, finish, render,
+                                                         maps)):
+            return False
         self.refresh_in_model()
         self._window.statusBar().showMessage(
             tr("Material for the render of '{name}' updated", name=name),
             3000)
         return True
 
-    def _follow_edited(self, name: str) -> None:
-        """The model's material *name* wears another picture now: paint with
-        it when it is the active one, and draw the model again."""
+    def _executed(self, command) -> bool:
+        """Run *command* in the model's history; refused (a tool in the
+        middle of a gesture, say), the status bar says why and False."""
+        history = self._window.viewport.history
+        if history.execute(command):
+            return True
+        reason = history.last_rejected or history.last_error
+        if reason:
+            self._window.statusBar().showMessage(reason, 4000)
+        return False
+
+    def _follow_edited(self, name: str, now: str | None = None) -> None:
+        """The model's material *name* wears another picture now (under the
+        name *now*, when it got another one): paint with it when it is the
+        active one, and draw the model again."""
         mat = PaintTool.current_material
         if mat is not None and mat.name == name:
-            new = self._window.viewport.scene.materials[name]
+            new = self._window.viewport.scene.materials[now or name]
             PaintTool.current_material = new
             PaintTool.current_texture = dict(new.texture or {}) or None
             if new.color is not None:
@@ -3824,18 +3842,27 @@ class MaterialsPanel(QWidget):
 
     def _recolour_mapped(self, name: str, rgb) -> None:
         """Another colour for a plain one with maps."""
-        from core.history import SetMaterialMapsCommand
+        from core.history import (CompoundCommand, RenameMaterialCommand,
+                                  SetMaterialMapsCommand)
         from core.material_maps import recoloured
-        mat = self._window.viewport.scene.materials[name]
+        scene = self._window.viewport.scene
+        mat = scene.materials[name]
         picture, maps = recoloured(mat.maps, rgb)
         if picture is None:
             return
-        self._window.viewport.history.execute(SetMaterialMapsCommand(
-            name, picture, mat.finish, mat.render, maps, tinted=False))
-        self._follow_edited(name)
+        command = SetMaterialMapsCommand(
+            name, picture, mat.finish, mat.render, maps, tinted=False)
         new = self._recoloured_name(name, rgb)
         if new != name:
-            self._renamed(name, new)
+            # A library colour in another colour gets a name of its own, in
+            # the same step: one Ctrl+Z gives back the colour AND the name.
+            command = CompoundCommand(
+                [command, RenameMaterialCommand(name, new)])
+        if not self._executed(command):
+            return
+        self._follow_edited(name, new)
+        if new != name:
+            self._restamped(name, scene.materials[new])
         self.refresh_in_model()
 
     def _edit_named_color(self, name: str, current_rgb) -> None:
@@ -3889,19 +3916,21 @@ class MaterialsPanel(QWidget):
         material of the model already has is refused: that would merge
         two materials, not rename one."""
         from core.history import RestampMaterialCommand
-        from tools.paint import rename_recent
         scene = self._window.viewport.scene
         if new_mat.name != old_name and new_mat.name in scene.materials:
             self._window.statusBar().showMessage(tr(
                 "There is already a material called '{name}'",
                 name=new_mat.name), 4000)
             return False
-        history = self._window.viewport.history
-        if not history.execute(RestampMaterialCommand(old_name, new_mat)):
-            reason = history.last_rejected or history.last_error
-            if reason:
-                self._window.statusBar().showMessage(reason, 4000)
+        if not self._executed(RestampMaterialCommand(old_name, new_mat)):
             return False
+        self._restamped(old_name, new_mat)
+        return True
+
+    def _restamped(self, old_name: str, new_mat) -> None:
+        """What follows a restamp of *old_name* as *new_mat*: the active
+        material, the recent ones, the panel and the status bar."""
+        from tools.paint import rename_recent
         self._window.viewport.notify_scene_changed()
         active = PaintTool.current_material
         if active is not None and active.name == old_name:
@@ -3923,7 +3952,6 @@ class MaterialsPanel(QWidget):
             msg = tr("Material '{name}' updated on every face that wears it",
                      name=old_name)
         self._window.statusBar().showMessage(msg, 3000)
-        return True
 
     def _renamed(self, old_name: str, new_name: str) -> bool:
         """Rename the model's material *old_name* to *new_name*."""

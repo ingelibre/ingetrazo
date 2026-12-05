@@ -2260,6 +2260,26 @@ class SetMaterialMapsCommand(EditTexturedMaterialCommand):
         return replace(old, texture=self.edited(old.texture), **self._look)
 
 
+class RenameMaterialCommand(RestampMaterialCommand):
+    """Rename the model's material ``name`` to ``new_name`` as the restamp
+    does, taking the material as it is when the command first runs — so it
+    can follow another edit of it in one :class:`CompoundCommand` (a library
+    colour recoloured with its maps becomes «… (modified)» in one step)."""
+
+    def __init__(self, name, new_name) -> None:
+        super().__init__(name, None)
+        self._new_name = str(new_name)
+
+    def do(self, scene) -> None:
+        if self._new is None:
+            old = scene.materials.get(self._name)
+            if old is None:
+                raise CommandRejected("No material called '%s'" % self._name)
+            from dataclasses import replace
+            self._new = replace(old, name=self._new_name)
+        super().do(scene)
+
+
 class PurgeUnusedCommand(Command):
     """"Purge Unused", for layers and/or materials.
 

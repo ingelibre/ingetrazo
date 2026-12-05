@@ -199,6 +199,11 @@ float soft_shadow_light(sampler2D m, vec3 uvz, vec2 grad, float bias,
 float map_light_at(sampler2D m, vec3 world) {
     vec4 lp = u_light_vp * vec4(world, 1.0);
     vec3 uvz = lp.xyz / lp.w * 0.5 + 0.5;
+    // The derivatives before the early return: taken where only some of a
+    // 2x2 quad goes on, they are undefined (some Intel and AMD drivers then
+    // give garbage).
+    vec3 ddx = dFdx(uvz);
+    vec3 ddy = dFdy(uvz);
     if (uvz.x <= 0.0 || uvz.x >= 1.0 || uvz.y <= 0.0 || uvz.y >= 1.0
             || uvz.z >= 1.0) {
         return 1.0;
@@ -212,8 +217,6 @@ float map_light_at(sampler2D m, vec3 world) {
     // the sun stay exact (a per-axis slope estimate under-covered them by
     // up to 2× and striped grazing faces with moiré acne). The clamp keeps
     // a degenerate 2×2 quad (silhouette pixels) from blowing the plane up.
-    vec3 ddx = dFdx(uvz);
-    vec3 ddy = dFdy(uvz);
     float det = ddx.x * ddy.y - ddx.y * ddy.x;
     vec2 grad = (abs(det) > 1e-12)
         ? vec2(ddy.y * ddx.z - ddx.y * ddy.z,
@@ -426,10 +429,11 @@ float outline_cover(float lit) {
     float near_light = max(max(shadow_light_at(v_world + ddx), shadow_light_at(v_world - ddx)),
                            max(shadow_light_at(v_world + ddy), shadow_light_at(v_world - ddy)));
     float cover = smoothstep(0.35, 0.65, near_light) * (1.0 - smoothstep(0.35, 0.65, lit));
+    // Dashed along the edge: its direction here is across the light's
+    // gradient on the screen — taken out here, as ``cover`` changes from
+    // pixel to pixel and a derivative inside its branch is undefined.
+    vec2 g = vec2(dFdx(lit), dFdy(lit));
     if (cover > 0.0 && u_shadow_dash_count >= 2) {
-        // Dashed along the edge: its direction here is across the light's
-        // gradient on the screen.
-        vec2 g = vec2(dFdx(lit), dFdy(lit));
         if (dot(g, g) > 1e-12) {
             vec2 tangent = normalize(vec2(-g.y, g.x));
             if (!shadow_dash_on(abs(dot(gl_FragCoord.xy, tangent)))) cover = 0.0;

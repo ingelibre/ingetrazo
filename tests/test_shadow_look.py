@@ -380,3 +380,117 @@ def test_the_picture_shows_the_shadow_colour(view, defined, look):
     assert reddish(picture((1.0, 0.0, 0.0))) > reddish(auto) + 400
     assert (picture((0.0, 0.0, 0.0)).convertToFormat(QImage.Format_ARGB32)
             == auto.convertToFormat(QImage.Format_ARGB32))
+
+
+# ---- Many shadows in an export with defined shadows -------------------------
+
+def _shadow_faces(monkeypatch, faces):
+    """``_build_hard_shadow_image`` over these faces, on a 10×10 window."""
+    import core.vista_caras as vc
+    monkeypatch.setattr(vc, "view_rect", lambda camera: (0.0, 0.0, 10.0, 10.0))
+    monkeypatch.setattr(vc, "view_faces", lambda *a, **k: faces)
+
+
+def _shadow(rings, own=False):
+    from types import SimpleNamespace
+    return SimpleNamespace(shadow=rings, shadow_alpha=0.5, rings=rings, opacity=1.0,
+                           extra={"turned_from_sun": True} if own else {})
+
+
+def test_thousands_of_shadows_hatch_and_outline_in_moments(monkeypatch):
+    """A terrain's worth of shadow pieces, hatched and outlined: each face
+    was united to all the others before (the time grew with the square of
+    the faces, half a minute for these 3 000 and minutes for a terrain)."""
+    import random
+    import time
+    from types import SimpleNamespace
+    from views.viewport import _support
+    rnd = random.Random(3)
+    faces = []
+    for _ in range(3000):
+        x, y = rnd.uniform(0, 10), rnd.uniform(0, 10)
+        faces.append(_shadow([[(x, y), (x + rnd.uniform(0.05, 0.4), y),
+                               (x, y + rnd.uniform(0.05, 0.4))]]))
+    _shadow_faces(monkeypatch, faces)
+    style = Style(shadow_fill="hatch", shadow_outline=True, shadow_outline_width=3,
+                  shadow_linetype="dashed")
+    scene = SimpleNamespace(layers=[], linetypes={})
+    start = time.perf_counter()
+    image = _support._build_hard_shadow_image(scene, None, 1200, 800, style, 1.0)
+    took = time.perf_counter() - start
+    assert took < 2.0, took
+    assert _ink(image) > 20000
+
+
+def test_the_outline_follows_the_shadow_and_not_the_seams_between_its_faces(monkeypatch):
+    """A square of shadow made of 32 triangles, with a hole: the outline is
+    the square's edge and the hole's, none inside along the triangles."""
+    from types import SimpleNamespace
+    from views.viewport import _support
+    faces = []
+    for i in range(4):
+        for j in range(4):
+            x, y = 1 + 2 * i, 1 + 2 * j
+            faces.append(_shadow([[(x, y), (x + 2, y), (x + 2, y + 2)]]))
+            faces.append(_shadow([[(x, y), (x + 2, y + 2), (x, y + 2)]]))
+    _shadow_faces(monkeypatch, faces)
+    scene = SimpleNamespace(layers=[], linetypes={})
+    image = _support._build_hard_shadow_image(
+        scene, None, 200, 200, Style(edge_color=(0.0, 0.0, 0.0), shadow_outline=True,
+                                     shadow_outline_width=2), 1.0)
+    img = image.convertToFormat(QImage.Format_ARGB32)
+    alpha = np.frombuffer(img.constBits(), np.uint8).reshape(200, 200, 4)[..., 3]
+    # The edge (x = 20 px) inked, the seams inside (x = 60, the diagonals)
+    # only the plain shadow's veil.
+    veil = int(alpha[100, 100])
+    assert alpha[100, 20] > 200 and alpha[20, 100] > 200
+    assert abs(int(alpha[100, 60]) - veil) < 40, (alpha[100, 55:65], veil)
+    assert abs(int(alpha[70, 70]) - veil) < 40
+    path = _support._mask_outline(_mask_of(faces, 200))
+    assert path.toSubpathPolygons() and len(path.toSubpathPolygons()) == 1
+    box = path.boundingRect()
+    assert abs(box.left() - 20) < 1 and abs(box.right() - 180) < 1
+    # A hole is a second edge.
+    holed = [_shadow([[(1, 1), (9, 1), (9, 9), (1, 9)], [(3, 3), (7, 3), (7, 7), (3, 7)]])]
+    assert len(_support._mask_outline(_mask_of(holed, 200)).toSubpathPolygons()) == 2
+
+
+def _mask_of(faces, size):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QPainter, QPainterPath
+    mask = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+    mask.fill(Qt.transparent)
+    painter = QPainter(mask)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    painter.setCompositionMode(QPainter.CompositionMode_Plus)
+    k = size / 10.0
+    for face in faces:
+        path = QPainterPath()
+        path.setFillRule(Qt.OddEvenFill)
+        for ring in face.shadow:
+            path.moveTo(ring[0][0] * k, (10 - ring[0][1]) * k)
+            for x, y in ring[1:]:
+                path.lineTo(x * k, (10 - y) * k)
+            path.closeSubpath()
+        painter.fillPath(path, Qt.white)
+    painter.end()
+    return mask
+
+
+def test_the_shadow_derivatives_are_taken_outside_branches_that_vary():
+    """GLSL derivatives inside a branch that changes from pixel to pixel
+    are undefined: some Intel and AMD drivers cut the dashed outline at
+    random. The outline's gradient is taken before its ``cover`` branch,
+    and the shadow map's before its early return."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "resources" / "shaders"
+           / "basic.frag").read_text(encoding="utf-8")
+
+    def body(name):
+        start = src.index("float %s(" % name)
+        return src[start:src.index("\n}\n", start)]
+
+    outline = body("outline_cover")
+    assert outline.index("dFdx(lit)") < outline.index("if (cover")
+    light = body("map_light_at")
+    assert light.index("dFdx(uvz)") < light.index("return 1.0;")

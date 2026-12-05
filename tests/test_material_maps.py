@@ -762,3 +762,118 @@ def test_a_new_image_on_a_cut_out_material_stays_cut_out(leaf, tmp_path):
     mat = scene.materials["Hoja"]
     assert mat.texture["path"] == cut and mat.maps == maps
     assert faces[0].attrs["texture"]["path"] == cut
+
+
+def test_a_library_colour_with_maps_recoloured_is_one_step(leaf, monkeypatch,
+                                                           tmp_path):
+    """«RAL 7035» with a relief map, Edit colour… ▸ blue: it becomes «RAL
+    7035 … (modified)» in blue, and ONE Ctrl+Z gives back the colour and the
+    name together (two steps before: the name first, the colour after)."""
+    from core import extensions
+    monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])
+    from tools.paint import PaintTool
+    from views import tray
+    from views.main_window import MainWindow
+    for name in ("current_material", "current_color", "current_texture",
+                 "current_opacity", "current_is_default", "recent"):
+        monkeypatch.setattr(PaintTool, name, getattr(PaintTool, name))
+    RAL = "RAL 7035 Light grey"
+    ral = tray._ral_rgb(RAL)
+    assert ral is not None
+    win = MainWindow()
+    try:
+        scene = win.viewport.scene
+        f = scene.mesh.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0),
+                                 V(0, 1, 0)])
+        f.attrs.update({"color": tuple(ral), "mat": RAL})
+        scene.materials[RAL] = Material(RAL, color=tuple(ral))
+        panel = win.findChild(tray.MaterialsPanel)
+        monkeypatch.setattr(panel, "_run_render_dialog", lambda dlg: not (
+            dlg.set_maps(mm.from_files([leaf["normal"]]))))
+        assert panel._edit_render(RAL)
+        PaintTool.current_material = scene.materials[RAL]
+        PaintTool.current_texture = dict(scene.materials[RAL].texture)
+        mapped = dict(f.attrs["texture"])
+        history = win.viewport.history
+        steps = len(history.undo_stack)
+        monkeypatch.setattr(tray, "get_color",
+                            lambda *a, **k: QColor.fromRgbF(0.0, 0.4, 1.0))
+        panel._edit_named_color(RAL, ral)
+        new = f.attrs["mat"]
+        assert new != RAL and new.startswith(RAL + " ")
+        assert RAL not in scene.materials and new in scene.materials
+        assert QImage(f.attrs["texture"]["path"]).pixelColor(1, 1).getRgb() == (
+            0, 102, 255, 255)
+        assert scene.materials[new].maps
+        assert PaintTool.current_material.name == new
+        assert PaintTool.current_texture["path"] == f.attrs["texture"]["path"]
+        assert len(history.undo_stack) == steps + 1
+        history.undo()
+        assert f.attrs["mat"] == RAL and f.attrs["texture"] == mapped
+        assert new not in scene.materials and RAL in scene.materials
+        history.redo()
+        assert f.attrs["mat"] == new and new in scene.materials
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()
+
+
+def test_a_refused_edit_does_not_say_it_was_made(leaf, monkeypatch, tmp_path):
+    """The history refuses the command (a tool in the middle of a gesture):
+    «Material for the render» says why, not «updated»."""
+    from core import extensions
+    monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])
+    from views.main_window import MainWindow
+    from views.tray import MaterialsPanel
+    win = MainWindow()
+    try:
+        scene = win.viewport.scene
+        tex = {"path": leaf["color"], "sw": 1.0, "sh": 1.0}
+        f = scene.mesh.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0),
+                                 V(0, 1, 0)])
+        f.attrs.update({"texture": dict(tex), "mat": "Hoja"})
+        scene.materials["Hoja"] = Material("Hoja", texture=dict(tex))
+        panel = win.findChild(MaterialsPanel)
+        history = win.viewport.history
+
+        def refuse(cmd):
+            history.last_rejected = "Finish the move first"
+            return False
+        monkeypatch.setattr(history, "execute", refuse)
+        followed = []
+        monkeypatch.setattr(panel, "_follow_edited", followed.append)
+        for change in (lambda dlg: not dlg.set_maps(mm.from_files([leaf["opacity"]])),
+                       lambda dlg: dlg.set_value("roughness", 0.2) or True):
+            monkeypatch.setattr(panel, "_run_render_dialog", change)
+            assert not panel._edit_render("Hoja")
+            assert win.statusBar().currentMessage() == "Finish the move first"
+        assert not followed
+        assert scene.materials["Hoja"].maps is None
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()
+
+
+def test_the_maps_worked_out_for_exports_are_held_up_to_a_size(monkeypatch):
+    """The encoded maps kept between exports stay under a budget in bytes,
+    the least recently used going first: 32 4K maps held a gigabyte."""
+    monkeypatch.setattr(mm, "_made", {})
+    monkeypatch.setattr(mm, "_MADE_BYTES", 1000)
+    made = []
+
+    def picture(n):
+        made.append(n)
+        return bytes(n)
+
+    for n in (400, 300, 200):
+        mm._once(("m", n), lambda n=n: picture(n))
+    assert mm._once(("m", 400), lambda: picture(-1)) == bytes(400)   # kept
+    mm._once(("m", 500), lambda: picture(500))
+    # 300 and 200 went (the least recently used), 400 was used again and
+    # stays.
+    assert set(mm._made) == {("m", 400), ("m", 500)}
+    assert sum(len(v) for v in mm._made.values()) <= 1000
+    # Too big for the budget: given, not kept.
+    assert mm._once(("m", 2000), lambda: picture(2000)) == bytes(2000)
+    assert ("m", 2000) not in mm._made
+    assert made == [400, 300, 200, 500, 2000]
