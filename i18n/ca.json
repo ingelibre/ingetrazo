@@ -5225,5 +5225,7 @@
  "Open the other views in a separate window": "Obre les altres vistes en una finestra a part",
  "Return the other views to the main window": "Torna les altres vistes a la finestra principal",
  "Include the drone survey and the reference images": "Inclou la malla fotogramètrica i les imatges de referència",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La malla fotogramètrica del dron i les imatges col·locades al model (una ortofoto a sota, un plànol), on les mostra la vista i amb els colors de la seva foto. Les ocultes en queden fora."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "La malla fotogramètrica del dron i les imatges col·locades al model (una ortofoto a sota, un plànol), on les mostra la vista i amb els colors de la seva foto. Les ocultes en queden fora.",
+ "Included with IngeTrazo · v{version}": "Inclosa amb IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "La que funciona és la còpia inclosa amb IngeTrazo (v{version})."
 }

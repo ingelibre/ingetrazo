@@ -5223,5 +5223,7 @@
  "Open the other views in a separate window": "他のビューを別ウィンドウで開く",
  "Return the other views to the main window": "他のビューをメインウィンドウに戻す",
  "Include the drone survey and the reference images": "写真測量メッシュと参照画像を含める",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ドローンの写真測量メッシュとモデルに配置した画像（下に敷いたオルソ画像、図面）を、ビューに表示されている位置に、写真の色のまま含めます。非表示のものは含めません。"
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "ドローンの写真測量メッシュとモデルに配置した画像（下に敷いたオルソ画像、図面）を、ビューに表示されている位置に、写真の色のまま含めます。非表示のものは含めません。",
+ "Included with IngeTrazo · v{version}": "IngeTrazo に同梱 · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "動作するのは IngeTrazo に同梱のコピー (v{version}) です。"
 }

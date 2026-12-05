@@ -72,6 +72,14 @@ datas = [
     ('scripts/ingetrazo_mcp.py',   'scripts'),
 ]
 
+# Bundled extension PACKAGES (plugins/<name>/__init__.py — Render Studio):
+# the whole folder, as the loader reads it by path at run time. Their
+# Blender scripts, translations and pictures are data files too; the glob
+# above only takes the loose plugins/*.py.
+for _pkg in sorted((ROOT / 'plugins').iterdir()):
+    if (_pkg / '__init__.py').is_file():
+        datas.append((f'plugins/{_pkg.name}', f'plugins/{_pkg.name}'))
+
 # Optional trees (present today, tolerated if pruned later).
 for opt_src, opt_dst in [
     ('resources/styles', 'resources/styles'),
@@ -229,9 +237,38 @@ def _app_imports(paths):
 
 
 hiddenimports += _app_imports(
-    [*Path('plugins').glob('*.py'),
+    [*Path('plugins').rglob('*.py'),
      *Path('examples/extensions').rglob('*.py'),
      Path('scripts/ingetrazo_mcp.py')])
+
+
+# ...and the standard library modules a bundled extension package imports
+# that IngeTrazo itself may not: the frozen build only carries what the
+# app's own imports reach, and a package read by path is invisible to that.
+def _stdlib_imports(paths):
+    import ast
+    found = set()
+    stdlib = getattr(sys, 'stdlib_module_names', frozenset())
+    for path in paths:
+        try:
+            tree = ast.parse(Path(path).read_text(encoding='utf-8'))
+        except (OSError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                names = [node.module]
+            else:
+                continue
+            found.update(n for n in names if n.split('.')[0] in stdlib)
+    return sorted(found)
+
+
+hiddenimports += _stdlib_imports(
+    [p for p in Path('plugins').rglob('*.py')
+     # Blender's own scripts (bpy…) run inside Blender, not in IngeTrazo.
+     if 'blender' not in p.parent.parts])
 # The rest of openskp (export/*, _face_groups, instanced_scene, codegen…)
 # plus its PACKAGE DATA: create.py loads ``_scaffold/blank_v17.skp`` via
 # importlib.resources and PyInstaller never bundles non-Python files on its

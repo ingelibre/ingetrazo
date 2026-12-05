@@ -5222,5 +5222,7 @@
  "Open the other views in a separate window": "Отвори остале приказе у засебном прозору",
  "Return the other views to the main window": "Врати остале приказе у главни прозор",
  "Include the drone survey and the reference images": "Укључи фотограметријску мрежу и референтне слике",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметријска мрежа са дрона и слике постављене у модел (ортофото испод њега, план), тамо где их приказ показује и у бојама њихове фотографије. Скривене остају ван."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Фотограметријска мрежа са дрона и слике постављене у модел (ортофото испод њега, план), тамо где их приказ показује и у бојама њихове фотографије. Скривене остају ван.",
+ "Included with IngeTrazo · v{version}": "Укључено уз IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Ради копија укључена уз IngeTrazo (v{version})."
 }

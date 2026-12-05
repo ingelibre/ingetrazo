@@ -35,7 +35,11 @@ The contract ``views/main_window.py`` relies on:
   registered. A plugin that imports ``LineTool`` (to reuse or subclass it)
   must not duplicate the built-in in the menu or clone its shortcut.
 - Two plugins with the same stem: the first directory wins (app-bundled
-  before user), the loser is logged and skipped.
+  before user), the loser is logged and skipped — unless a later copy says
+  it is NEWER (:func:`plugin_version`): an extension that ships inside
+  IngeTrazo (Render Studio) and that the user updated from the catalog
+  runs the user's newer copy, never both. A copy switched off in the
+  extension manager (``.disabled``) switches its name off in every folder.
 """
 from __future__ import annotations
 
@@ -86,6 +90,21 @@ def user_plugins_dir() -> Path:
 def plugin_dirs() -> list[Path]:
     """Candidate directories, app-bundled first (first stem wins)."""
     return [app_root() / "plugins", user_plugins_dir()]
+
+
+def vendored_plugin_dirs() -> list[Path]:
+    """The extension PACKAGES shipped in ``<app_root>/plugins/``. IngeTrazo's
+    own bundled plugins are loose ``x.py`` files; a package folder there is
+    a community extension included as its author publishes it (Render
+    Studio), with its own translations and its own code style — the
+    checks on IngeTrazo's code leave it out."""
+    root = app_root() / "plugins"
+    try:
+        entries = sorted(root.iterdir())
+    except OSError:
+        return []
+    return [e for e in entries if not e.name.startswith(("_", "."))
+            and os.path.isfile(e / "__init__.py")]
 
 
 def note_failure(what: str) -> None:
@@ -160,6 +179,98 @@ def _candidates(p_dir: Path):
             yield entry.stem, entry, None
 
 
+def _version_key(text) -> tuple | None:
+    """``"0.30.1"`` → ``(0, 30, 1)``; None for anything else."""
+    parts = str(text or "").strip().lstrip("vV").split(".")
+    try:
+        return tuple(int(p) for p in parts) if parts != [""] else None
+    except ValueError:
+        return None
+
+
+def plugin_version(file: Path) -> str | None:
+    """The version a plugin says it is, without importing it: the
+    manager's ``extension.json`` beside a package, else ``__version__``
+    in its entry module. None when it says nothing."""
+    import ast
+    import json
+    file = Path(file)
+    if file.name == "__init__.py":
+        try:
+            meta = json.loads((file.parent / "extension.json").read_text(
+                encoding="utf-8"))
+            if isinstance(meta, dict) and meta.get("version"):
+                return str(meta["version"])
+        except (OSError, ValueError):
+            pass
+    try:
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    for node in tree.body:
+        if (isinstance(node, ast.Assign)
+                and any(getattr(t, "id", None) == "__version__"
+                        for t in node.targets)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)):
+            return node.value.value
+    return None
+
+
+def builtin_plugin_version(stem: str) -> str | None:
+    """The version of the extension package ``stem`` that ships inside
+    IngeTrazo (``<app_root>/plugins/<stem>/``), or None when none does."""
+    init = app_root() / "plugins" / stem / "__init__.py"
+    if not os.path.isfile(init):
+        return None
+    return plugin_version(init) or "0"
+
+
+def is_newer_version(a, b) -> bool:
+    """Whether version ``a`` is newer than ``b``; False when either is
+    not a plain dotted number."""
+    ka, kb = _version_key(a), _version_key(b)
+    if ka is None or kb is None:
+        return False
+    width = max(len(ka), len(kb))
+    return ka + (0,) * (width - len(ka)) > kb + (0,) * (width - len(kb))
+
+
+def _switched_off(p_dir: Path) -> set[str]:
+    """Package names the extension manager switched off in ``p_dir``."""
+    try:
+        names = os.listdir(p_dir)
+    except OSError:
+        return set()
+    return {n for n in names if not n.startswith(("_", "."))
+            and os.path.isfile(os.path.join(p_dir, n, ".disabled"))}
+
+
+def _winners(dirs) -> dict[str, Path]:
+    """For each name found in more than one folder, the file that loads:
+    the first one, or a later one that is newer (:func:`plugin_version`).
+    The same version keeps the first — the copy shipped with IngeTrazo
+    is the one tested with it."""
+    found: dict[str, list[Path]] = {}
+    for p_dir in dirs:
+        if not os.path.isdir(p_dir):
+            continue
+        for stem, file, problem in _candidates(p_dir):
+            if problem is None:
+                found.setdefault(stem, []).append(file)
+    chosen = {}
+    for stem, files in found.items():
+        if len(files) < 2:
+            continue
+        best, best_version = files[0], plugin_version(files[0])
+        for other in files[1:]:
+            version = plugin_version(other)
+            if is_newer_version(version, best_version):
+                best, best_version = other, version
+        chosen[stem] = best
+    return chosen
+
+
 def _import_by_path(stem: str, file: Path):
     """Import ``file`` under a private module name, off ``sys.path``."""
     mod_name = f"ingetrazo_plugin_{stem}"
@@ -213,13 +324,22 @@ def discover_plugins(dirs=None):
     seen: set[str] = set()
     version_hints: dict[str, str] | None = None
 
-    for p_dir in (list(dirs) if dirs is not None else plugin_dirs()):
+    dirs = list(dirs) if dirs is not None else plugin_dirs()
+    winners = _winners(dirs)
+    # Switched off in the manager: that name stays off, wherever another
+    # copy of it is (one shipped with IngeTrazo included).
+    off = set().union(*(_switched_off(d) for d in dirs)) if dirs else set()
+    for p_dir in dirs:
         if not os.path.isdir(p_dir):
             continue
         for stem, file, problem in _candidates(p_dir):
-            if stem in seen:
-                log.warning("plugin %r at %s shadowed by an earlier one; "
-                            "skipped", stem, file)
+            if stem in off:
+                log.info("plugin %r is disabled by the extension manager",
+                         stem)
+                continue
+            if stem in seen or (stem in winners and file != winners[stem]):
+                log.warning("plugin %r at %s shadowed by %s; skipped", stem,
+                            file, winners.get(stem, "an earlier one"))
                 continue
             seen.add(stem)
             if problem is not None:

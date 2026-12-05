@@ -5226,5 +5226,7 @@
  "Open the other views in a separate window": "Buka tampilan lain di jendela terpisah",
  "Return the other views to the main window": "Kembalikan tampilan lain ke jendela utama",
  "Include the drone survey and the reference images": "Sertakan mesh fotogrametri dan gambar referensi",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Mesh fotogrametri dari drone dan gambar yang ditempatkan di model (ortofoto di bawahnya, denah), di tempat tampilan menampilkannya dan dengan warna fotonya. Yang disembunyikan tidak disertakan."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Mesh fotogrametri dari drone dan gambar yang ditempatkan di model (ortofoto di bawahnya, denah), di tempat tampilan menampilkannya dan dengan warna fotonya. Yang disembunyikan tidak disertakan.",
+ "Included with IngeTrazo · v{version}": "Disertakan dengan IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Salinan yang disertakan dengan IngeTrazo (v{version}) yang dijalankan."
 }

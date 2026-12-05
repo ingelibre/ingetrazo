@@ -411,6 +411,24 @@ def _self_check() -> int:
             spec.loader.exec_module(importlib.util.module_from_spec(spec))
         except Exception as exc:  # noqa: BLE001 - any failure is the report
             broken.append(f"{plugin.stem} ({exc})")
+    # The packages (Render Studio) too, every module of them: setup()
+    # imports them only when it runs, so a module the build left out would
+    # show up as a load error on the user's screen, not here.
+    import pkgutil
+    for init in sorted((root / "plugins").glob("*/__init__.py")):
+        name = f"_check_plugin_{init.parent.name}"
+        try:
+            spec = importlib.util.spec_from_file_location(
+                name, init, submodule_search_locations=[str(init.parent)])
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+            for info in pkgutil.iter_modules([str(init.parent)]):
+                if info.ispkg and info.name == "blender":
+                    continue                # Blender's scripts: bpy
+                importlib.import_module(f"{name}.{info.name}")
+        except Exception as exc:  # noqa: BLE001 - any failure is the report
+            broken.append(f"{init.parent.name} ({exc})")
     print(f"  extensions     : {'all load' if not broken else 'BROKEN'}"
           f"  {'; '.join(broken)}")
     if broken:

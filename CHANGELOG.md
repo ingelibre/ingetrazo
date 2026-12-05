@@ -81,6 +81,7 @@ follow [SemVer](https://semver.org).
 - **Cortar hueco:** elegir el plano que queda a ras del muro, con una flecha, aunque sobresalga un alféizar o un marco (#1612) — gracias a @moominot.
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual. — gracias a @moominot (#1809).
 - La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente. — gracias a @moominot (#1831).
+- **Extensiones que vienen incluidas:** si en tu carpeta de extensiones tienes una versión más nueva de una que ya trae IngeTrazo, se usa la tuya; con la misma versión o una más vieja, la incluida. Nunca se cargan las dos, y si la apagas en el gestor queda apagada. El gestor la muestra como «Incluida» y solo ofrece descargarla si el catálogo tiene una más nueva.
 
 #### Láminas
 

@@ -5250,5 +5250,7 @@
  "Open the other views in a separate window": "Mở các khung nhìn khác trong cửa sổ riêng",
  "Return the other views to the main window": "Đưa các khung nhìn khác về cửa sổ chính",
  "Include the drone survey and the reference images": "Bao gồm lưới trắc ảnh và các hình ảnh tham chiếu",
- "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Lưới trắc ảnh từ drone và các hình ảnh đặt trong mô hình (một ảnh trực giao bên dưới, một bản vẽ), ở nơi khung nhìn hiển thị chúng và với màu sắc của ảnh. Những cái bị ẩn sẽ không được đưa vào."
+ "The photogrammetric survey and the images placed in the model (an orthophoto under it, a plan), where the view shows them and in the colours of their photo. Hidden ones stay out.": "Lưới trắc ảnh từ drone và các hình ảnh đặt trong mô hình (một ảnh trực giao bên dưới, một bản vẽ), ở nơi khung nhìn hiển thị chúng và với màu sắc của ảnh. Những cái bị ẩn sẽ không được đưa vào.",
+ "Included with IngeTrazo · v{version}": "Đi kèm với IngeTrazo · v{version}",
+ "The copy included with IngeTrazo (v{version}) is the one that runs.": "Bản đi kèm với IngeTrazo (v{version}) là bản đang chạy."
 }
