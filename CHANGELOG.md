@@ -58,7 +58,7 @@ follow [SemVer](https://semver.org).
 - **39 clases IFC más** (partes del edificio, instalaciones, electricidad); una clase que sale como proxy conserva su nombre (#1293) — gracias a @BastelBaus (#1707).
 - **El CSV de metrados BIM** añade el área neta junto a la bruta (#1736) — gracias a @canalsecuario-blip (#1765).
 - **Exportar ▸ SKP 2017 (.skp)** vuelve: guarda el modelo como `.skp` en el formato 2017, que abren la versión 2017 y todas las posteriores, con grupos, componentes, materiales, texturas, etiquetas, cotas y textos. El lector y escritor de `.skp` pasa a la versión oficial openskp 1.8.0, que construye el documento en código, sin ninguna plantilla.
-- **Lector de `.skp` en Rust (experimental, apagado por defecto):** el motor Rust trae el port oficial a Rust de openskp 1.8.0 y lee el `.skp` con el mismo resultado que el lector Python, más rápido; si falla o deja algo sin leer, lee el de siempre. Se enciende con `INGETRAZO_SKP_RUST=1`.
+- **Lector de `.skp` en Rust (experimental, apagado por defecto):** el motor Rust trae el port oficial a Rust de openskp 1.8.0, que lee el `.skp` entre 2 y 3 veces más rápido y da el mismo modelo que el lector Python salvo el orden de las caras dentro de cada componente (pendiente en openskp); si falla o deja algo sin leer, lee el de siempre. Se enciende con `INGETRAZO_SKP_RUST=1`.
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
