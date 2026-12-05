@@ -347,7 +347,8 @@ Victor Crespo  (github.com/vicc3d)
     3D terrain kept in the document (#1238).
     For 0.6.5: the design of the radial menu, out of the interface contest
     (#299): sectors that never move, so the hand learns each direction, and
-    a held key for the tools.
+    a held key for the tools; and the hand-drawn edges, after the strokes
+    of his Croquis extension (#1753).
 
 APBureauEtude  (github.com/APBureauEtude)
     OBJ and MTL files read and written as UTF-8 on every platform (#523).
