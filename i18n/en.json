@@ -111,5 +111,8 @@
  "Uncategorized": "Uncategorized",
  "Downloading the library…": "Downloading the library…",
  "Its shape gives no reliable measure — no takeoff": "Its shape gives no reliable measure — no takeoff",
- "Keeps the image's proportions. Shift = stretch freely.": "Keeps the image's proportions. Shift = stretch freely."
+ "Keeps the image's proportions. Shift = stretch freely.": "Keeps the image's proportions. Shift = stretch freely.",
+ "Custom size": "Custom size",
+ "Paper width": "Paper width",
+ "Paper height": "Paper height"
 }

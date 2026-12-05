@@ -4922,5 +4922,8 @@
  "file not found": "ez da fitxategia aurkitu",
  "no permission to read it": "ez dago irakurtzeko baimenik",
  "not an image it can read": "ezin duen irudi bat da",
- "could not be read": "ezin izan da irakurri"
+ "could not be read": "ezin izan da irakurri",
+ "Custom size": "Neurri pertsonalizatua",
+ "Paper width": "Paperaren zabalera",
+ "Paper height": "Paperaren altuera"
 }

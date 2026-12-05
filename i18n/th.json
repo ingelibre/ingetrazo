@@ -4926,5 +4926,8 @@
  "file not found": "ไม่พบไฟล์",
  "no permission to read it": "ไม่มีสิทธิ์อ่าน",
  "not an image it can read": "ไม่ใช่ภาพที่อ่านได้",
- "could not be read": "อ่านไม่ได้"
+ "could not be read": "อ่านไม่ได้",
+ "Custom size": "ขนาดกำหนดเอง",
+ "Paper width": "ความกว้างกระดาษ",
+ "Paper height": "ความสูงกระดาษ"
 }

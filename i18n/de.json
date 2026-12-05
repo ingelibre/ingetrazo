@@ -4923,5 +4923,8 @@
  "file not found": "Datei nicht gefunden",
  "no permission to read it": "keine Leseberechtigung",
  "not an image it can read": "kein lesbares Bildformat",
- "could not be read": "konnte nicht gelesen werden"
+ "could not be read": "konnte nicht gelesen werden",
+ "Custom size": "Benutzerdefinierte Größe",
+ "Paper width": "Papierbreite",
+ "Paper height": "Papierhöhe"
 }

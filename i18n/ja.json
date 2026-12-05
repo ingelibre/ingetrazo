@@ -4923,5 +4923,8 @@
  "file not found": "ファイルが見つかりません",
  "no permission to read it": "読み取り権限がありません",
  "not an image it can read": "読み込める画像ではありません",
- "could not be read": "読み込めませんでした"
+ "could not be read": "読み込めませんでした",
+ "Custom size": "カスタムサイズ",
+ "Paper width": "用紙の幅",
+ "Paper height": "用紙の高さ"
 }

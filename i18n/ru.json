@@ -4923,5 +4923,8 @@
  "file not found": "файл не найден",
  "no permission to read it": "нет прав на чтение",
  "not an image it can read": "это не изображение, которое можно прочитать",
- "could not be read": "не удалось прочитать"
+ "could not be read": "не удалось прочитать",
+ "Custom size": "Свой размер",
+ "Paper width": "Ширина бумаги",
+ "Paper height": "Высота бумаги"
 }

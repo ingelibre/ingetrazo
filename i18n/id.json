@@ -4926,5 +4926,8 @@
  "file not found": "berkas tidak ditemukan",
  "no permission to read it": "tidak ada izin untuk membacanya",
  "not an image it can read": "bukan gambar yang dapat dibaca",
- "could not be read": "tidak dapat dibaca"
+ "could not be read": "tidak dapat dibaca",
+ "Custom size": "Ukuran kustom",
+ "Paper width": "Lebar kertas",
+ "Paper height": "Tinggi kertas"
 }

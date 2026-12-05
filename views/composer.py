@@ -18,7 +18,7 @@ import math
 import re
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QSizeF, Qt, QTimer
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QKeySequence,
                            QPageLayout, QPageSize, QPainter, QPalette,
                            QPdfWriter,
@@ -33,7 +33,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
                                QTableWidgetItem, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from core.composition import (COMMON_SCALES, NEW_FRAME_STYLE, PAPER_SIZES_MM, RENDER_DPI,
+from core.composition import (COMMON_SCALES, CUSTOM_PAPER, CUSTOM_PAPER_MAX_MM,
+                              CUSTOM_PAPER_MIN_MM, NEW_FRAME_STYLE, PAPER_SIZES_MM, RENDER_DPI,
                               AddItemCommand, BarraEscala, Cajetin,
                               ComposerHistory, Composicion, CompoundCommand, CotaAngularItem, CotaItem,
                               CotaRadialItem,
@@ -2612,6 +2613,25 @@ def paint_sheet_border_mm(painter: QPainter, comp) -> None:
         painter.setPen(pen2)
         rect_path(r.adjusted(inset, inset, -inset, -inset))
     painter.restore()
+
+
+#: Qt's own page ids for the named papers, so a printer driver sees «Letter»
+#: or «Arch D» and not an anonymous size.
+_QT_PAGE_IDS = {"ANSI A": "Letter", "ANSI B": "Tabloid", "ANSI C": "AnsiC",
+                "ANSI D": "AnsiD", "ANSI E": "AnsiE", "ARCH A": "ArchA",
+                "ARCH B": "ArchB", "ARCH C": "ArchC", "ARCH D": "ArchD",
+                "ARCH E": "ArchE"}
+
+
+def sheet_page_size(comp) -> QPageSize:
+    """The QPageSize (portrait) a sheet prints and exports on: Qt's named
+    page for ISO, ANSI and ARCH, an exact millimetre size otherwise."""
+    qt_id = getattr(QPageSize, _QT_PAGE_IDS.get(comp.paper, comp.paper), None)
+    if comp.paper in PAPER_SIZES_MM and isinstance(qt_id, QPageSize.PageSizeId):
+        return QPageSize(qt_id)
+    w, h = comp.paper_size_mm()
+    return QPageSize(QSizeF(w, h), QPageSize.Millimeter, "",
+                     QPageSize.ExactMatch)
 
 
 def paint_text_mm(painter: QPainter, item: TextoItem) -> None:
@@ -7791,9 +7811,39 @@ class ComposerWindow(QMainWindow):
         # Page
         form = QFormLayout()
         self.paper_combo = QComboBox()
-        self.paper_combo.addItems(list(PAPER_SIZES_MM))
-        self.paper_combo.currentTextChanged.connect(self._on_page_changed)
+        # ISO, then ANSI and ARCH (#1799), then a size of one's own.
+        prev = None
+        for key in PAPER_SIZES_MM:
+            series = key.split(" ")[0] if " " in key else "ISO"
+            if prev is not None and series != prev:
+                self.paper_combo.insertSeparator(self.paper_combo.count())
+            prev = series
+            self.paper_combo.addItem(key, key)
+        self.paper_combo.insertSeparator(self.paper_combo.count())
+        self.paper_combo.addItem(tr("Custom size"), CUSTOM_PAPER)
+        self.paper_combo.currentIndexChanged.connect(self._on_page_changed)
         form.addRow(tr("Paper"), self.paper_combo)
+        # Width × height of a custom paper, shown only for that one.
+        self.paper_w_spin = QDoubleSpinBox()
+        self.paper_h_spin = QDoubleSpinBox()
+        for sp in (self.paper_w_spin, self.paper_h_spin):
+            sp.setRange(CUSTOM_PAPER_MIN_MM, CUSTOM_PAPER_MAX_MM)
+            sp.setDecimals(1)
+            sp.setSuffix(" mm")
+            sp.setKeyboardTracking(False)       # rebuild once, not per key
+            sp.valueChanged.connect(self._on_custom_paper_changed)
+        self.paper_w_spin.setToolTip(tr("Paper width"))
+        self.paper_h_spin.setToolTip(tr("Paper height"))
+        size_row = QWidget()
+        size_lay = QHBoxLayout(size_row)
+        size_lay.setContentsMargins(0, 0, 0, 0)
+        size_lay.addWidget(self.paper_w_spin, 1)
+        size_lay.addWidget(QLabel("×"))
+        size_lay.addWidget(self.paper_h_spin, 1)
+        self._paper_size_row = size_row
+        self._paper_form = form
+        form.addRow(tr("Size"), size_row)
+        form.setRowVisible(size_row, False)
         self.landscape_check = QCheckBox(tr("Landscape"))
         self.landscape_check.toggled.connect(self._on_page_changed)
         form.addRow("", self.landscape_check)
@@ -10170,8 +10220,7 @@ class ComposerWindow(QMainWindow):
                 if isinstance(it, _SheetItem) and any(it.model is m for m in keep):
                     it.force_select()
 
-        self.paper_combo.setCurrentText(self.comp.paper)
-        self.landscape_check.setChecked(self.comp.landscape)
+        self._sync_paper_panel()
         if hasattr(self, "border_check"):
             self._sync_border_panel()
         self._refresh_items_list()
@@ -12651,11 +12700,49 @@ class ComposerWindow(QMainWindow):
     def _current_scale_n(self) -> float:
         return parse_scale(self.scale_combo.currentText(), 100.0)
 
+    def _sync_paper_panel(self) -> None:
+        """The Paper row, the custom size and Landscape as the sheet has
+        them (no signals: showing is not editing)."""
+        c = self.comp
+        idx = self.paper_combo.findData(c.paper)
+        if idx < 0:
+            idx = self.paper_combo.findData("A4")
+        custom = c.paper == CUSTOM_PAPER
+        pw, ph = c.page_size_mm()
+        for w, call in ((self.paper_combo, lambda: self.paper_combo.setCurrentIndex(idx)),
+                        (self.landscape_check, lambda: self.landscape_check.setChecked(bool(c.landscape))),
+                        (self.paper_w_spin, lambda: self.paper_w_spin.setValue(pw)),
+                        (self.paper_h_spin, lambda: self.paper_h_spin.setValue(ph))):
+            w.blockSignals(True)
+            try:
+                call()
+            finally:
+                w.blockSignals(False)
+        self._paper_form.setRowVisible(self._paper_size_row, custom)
+
     def _on_page_changed(self, *_a) -> None:
         if self._updating:
             return
-        self.comp.paper = self.paper_combo.currentText()
+        key = self.paper_combo.currentData()
+        if key is None:                      # a separator, never a paper
+            return
+        if key == CUSTOM_PAPER and self.comp.paper != CUSTOM_PAPER:
+            # Start from the paper the sheet had: switching to a custom
+            # size changes nothing on the page until a size is typed.
+            self.comp.paper_w_mm, self.comp.paper_h_mm = \
+                self.comp.paper_size_mm()
+        self.comp.paper = key
         self.comp.landscape = self.landscape_check.isChecked()
+        self._mark_dirty()
+        self._rebuild_canvas()
+
+    def _on_custom_paper_changed(self, *_a) -> None:
+        """Width × height typed for a custom paper, as the page lies on the
+        screen (the wider side across turns Landscape on)."""
+        if self._updating or self.comp.paper != CUSTOM_PAPER:
+            return
+        self.comp.set_custom_page_mm(self.paper_w_spin.value(),
+                                     self.paper_h_spin.value())
         self._mark_dirty()
         self._rebuild_canvas()
 
@@ -15979,7 +16066,7 @@ class ComposerWindow(QMainWindow):
         """Give *printer* the current sheet's paper and orientation."""
         from PySide6.QtGui import QPageLayout, QPageSize
         printer.setFullPage(True)         # the sheet carries its own margins
-        printer.setPageSize(QPageSize(getattr(QPageSize, self.comp.paper)))
+        printer.setPageSize(sheet_page_size(self.comp))
         printer.setPageOrientation(QPageLayout.Landscape if self.comp.landscape
                                    else QPageLayout.Portrait)
 
@@ -16046,7 +16133,7 @@ class ComposerWindow(QMainWindow):
             writer.setPdfVersion(QPagedPaintDevice.PdfVersion_A1b)
             writer.setTitle(self.comp.name)
             writer.setCreator("IngeTrazo")
-        writer.setPageSize(QPageSize(getattr(QPageSize, self.comp.paper)))
+        writer.setPageSize(sheet_page_size(self.comp))
         if self.comp.landscape:
             writer.setPageOrientation(QPageLayout.Landscape)
         writer.setResolution(RENDER_DPI)
@@ -16106,7 +16193,7 @@ class ComposerWindow(QMainWindow):
                             troubled.append(comp.name)
                     finally:
                         self.comp = saved
-                device.setPageSize(QPageSize(getattr(QPageSize, comp.paper)))
+                device.setPageSize(sheet_page_size(comp))
                 device.setPageOrientation(
                     QPageLayout.Landscape if comp.landscape
                     else QPageLayout.Portrait)
@@ -16146,7 +16233,7 @@ class ComposerWindow(QMainWindow):
             printer = mod.QPrinter(mod.QPrinter.HighResolution)
             printer.setFullPage(True)     # the sheets carry their margins
             first = sheets[0]
-            printer.setPageSize(QPageSize(getattr(QPageSize, first.paper)))
+            printer.setPageSize(sheet_page_size(first))
             printer.setPageOrientation(
                 QPageLayout.Landscape if first.landscape
                 else QPageLayout.Portrait)

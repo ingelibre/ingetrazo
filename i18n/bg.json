@@ -4926,5 +4926,8 @@
  "file not found": "файлът не е намерен",
  "no permission to read it": "няма права за четене",
  "not an image it can read": "не е изображение, което може да прочете",
- "could not be read": "не може да бъде прочетено"
+ "could not be read": "не може да бъде прочетено",
+ "Custom size": "Размер по избор",
+ "Paper width": "Ширина на хартията",
+ "Paper height": "Височина на хартията"
 }

@@ -4959,5 +4959,8 @@
  "file not found": "الملف غير موجود",
  "no permission to read it": "لا توجد صلاحية لقراءته",
  "not an image it can read": "ليست صورة يمكن قراءتها",
- "could not be read": "تعذرت قراءتها"
+ "could not be read": "تعذرت قراءتها",
+ "Custom size": "حجم مخصص",
+ "Paper width": "عرض الورقة",
+ "Paper height": "ارتفاع الورقة"
 }

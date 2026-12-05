@@ -4926,5 +4926,8 @@
  "file not found": "ບໍ່ພົບໄຟລ໌",
  "no permission to read it": "ບໍ່ມີສິດອ່ານ",
  "not an image it can read": "ບໍ່ແມ່ນຮູບທີ່ອ່ານໄດ້",
- "could not be read": "ອ່ານບໍ່ໄດ້"
+ "could not be read": "ອ່ານບໍ່ໄດ້",
+ "Custom size": "ຂະໜາດກຳນົດເອງ",
+ "Paper width": "ຄວາມກວ້າງເຈ້ຍ",
+ "Paper height": "ຄວາມສູງເຈ້ຍ"
 }

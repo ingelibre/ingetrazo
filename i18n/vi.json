@@ -4950,5 +4950,8 @@
  "file not found": "không tìm thấy tệp",
  "no permission to read it": "không có quyền đọc",
  "not an image it can read": "không phải ảnh có thể đọc",
- "could not be read": "không đọc được"
+ "could not be read": "không đọc được",
+ "Custom size": "Kích thước tùy chỉnh",
+ "Paper width": "Chiều rộng giấy",
+ "Paper height": "Chiều cao giấy"
 }

@@ -4925,5 +4925,8 @@
  "file not found": "no s'ha trobat el fitxer",
  "no permission to read it": "sense permís per llegir-lo",
  "not an image it can read": "no és una imatge que pugui llegir",
- "could not be read": "no s'ha pogut llegir"
+ "could not be read": "no s'ha pogut llegir",
+ "Custom size": "Mida personalitzada",
+ "Paper width": "Amplada del paper",
+ "Paper height": "Alçada del paper"
 }

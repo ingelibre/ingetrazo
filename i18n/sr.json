@@ -4922,5 +4922,8 @@
  "file not found": "датотека није пронађена",
  "no permission to read it": "нема дозволу за читање",
  "not an image it can read": "није слика коју може да прочита",
- "could not be read": "није могуће прочитати"
+ "could not be read": "није могуће прочитати",
+ "Custom size": "Прилагођена величина",
+ "Paper width": "Ширина папира",
+ "Paper height": "Висина папира"
 }

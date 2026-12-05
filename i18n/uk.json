@@ -4931,5 +4931,8 @@
  "file not found": "файл не знайдено",
  "no permission to read it": "немає дозволу на читання",
  "not an image it can read": "це не зображення, яке можна прочитати",
- "could not be read": "не вдалося прочитати"
+ "could not be read": "не вдалося прочитати",
+ "Custom size": "Власний розмір",
+ "Paper width": "Ширина паперу",
+ "Paper height": "Висота паперу"
 }

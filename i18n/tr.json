@@ -4922,5 +4922,8 @@
  "file not found": "dosya bulunamadı",
  "no permission to read it": "okuma izni yok",
  "not an image it can read": "okunabilen bir görsel değil",
- "could not be read": "okunamadı"
+ "could not be read": "okunamadı",
+ "Custom size": "Özel boyut",
+ "Paper width": "Kâğıt genişliği",
+ "Paper height": "Kâğıt yüksekliği"
 }

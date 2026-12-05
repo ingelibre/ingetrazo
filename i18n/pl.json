@@ -4931,5 +4931,8 @@
  "file not found": "nie znaleziono pliku",
  "no permission to read it": "brak uprawnień do odczytu",
  "not an image it can read": "to nie jest obraz, który można odczytać",
- "could not be read": "nie można odczytać"
+ "could not be read": "nie można odczytać",
+ "Custom size": "Rozmiar niestandardowy",
+ "Paper width": "Szerokość papieru",
+ "Paper height": "Wysokość papieru"
 }

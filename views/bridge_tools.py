@@ -302,6 +302,7 @@ class BridgeTools:
             "scene_shown": getattr(shown, "name", None),
             "sheets": [{"index": i + 1, "name": c.name,
                         "number": _sheet_number(c), "paper": c.paper,
+                        "size_mm": list(c.page_size_mm()),
                         "landscape": bool(c.landscape),
                         "views": len(c.frames)}
                        for i, c in enumerate(scene.compositions)],

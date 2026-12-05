@@ -4922,5 +4922,8 @@
  "file not found": "το αρχείο δεν βρέθηκε",
  "no permission to read it": "δεν υπάρχει άδεια ανάγνωσης",
  "not an image it can read": "δεν είναι εικόνα που μπορεί να διαβάσει",
- "could not be read": "δεν ήταν δυνατή η ανάγνωση"
+ "could not be read": "δεν ήταν δυνατή η ανάγνωση",
+ "Custom size": "Προσαρμοσμένο μέγεθος",
+ "Paper width": "Πλάτος χαρτιού",
+ "Paper height": "Ύψος χαρτιού"
 }

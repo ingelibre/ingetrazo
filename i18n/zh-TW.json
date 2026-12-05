@@ -4926,5 +4926,8 @@
  "file not found": "找不到檔案",
  "no permission to read it": "沒有讀取權限",
  "not an image it can read": "不是可讀取的圖像",
- "could not be read": "無法讀取"
+ "could not be read": "無法讀取",
+ "Custom size": "自訂尺寸",
+ "Paper width": "紙張寬度",
+ "Paper height": "紙張高度"
 }

@@ -4923,5 +4923,8 @@
  "file not found": "파일을 찾을 수 없음",
  "no permission to read it": "읽기 권한 없음",
  "not an image it can read": "읽을 수 있는 이미지가 아님",
- "could not be read": "읽을 수 없음"
+ "could not be read": "읽을 수 없음",
+ "Custom size": "사용자 지정 크기",
+ "Paper width": "용지 너비",
+ "Paper height": "용지 높이"
 }
