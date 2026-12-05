@@ -807,6 +807,9 @@ class MainWindow(QMainWindow):
         _shortcuts.apply_user_shortcuts(self)
         # An extension's panel that takes one of the window's keys (#1334).
         _shortcuts.resolve_shortcut_clashes()
+        # The radial menu of tools (#299), when Preferences turns it on.
+        from views import radial_menu as _radial
+        _radial.sync(self)
         self._activate_tool("select")
         self._apply_new_document_units()
         self._insert_scale_figure()

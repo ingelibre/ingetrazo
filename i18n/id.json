@@ -4982,5 +4982,12 @@
  "Left (−X)": "Kiri (−X)",
  "Right (+X)": "Kanan (+X)",
  "Top (+Z)": "Atas (+Z)",
- "Bottom (−Z)": "Bawah (−Z)"
+ "Bottom (−Z)": "Bawah (−Z)",
+ "Radial Menu (hold)": "Menu radial (tahan)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Tahan tombol ini dengan penunjuk di atas tampilan 3D untuk membuka menu radial alat.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Menu radial: tahan sebuah tombol di atas tampilan 3D untuk memilih alat",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Tahan tombolnya (V, kecuali Anda memberi «Menu radial (tahan)» tombol lain di Pintasan keyboard) dengan penunjuk di atas tampilan 3D: delapan alat muncul di sekelilingnya, selalu di tempat yang sama. Gerakkan ke salah satunya lalu lepaskan tombol, atau klik alat itu. Esc menutupnya.",
+ "Radial menu tools:": "Alat menu radial:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Ide kontes antarmuka dan usulannya yang paling banyak dipilih: menu radial.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Konfirmasi sebelum memasang ekstensi yang belum ditinjau siapa pun, arsip dari luar yang lebih aman, ekspor COLLADA dengan grup dan tag, serta perbaikan untuk salinan dan impor yang diurungkan. Dan desain menu radial: sektor tetap dan tombol yang ditahan untuk alat."
 }

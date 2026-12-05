@@ -191,7 +191,8 @@ CONTRIBUTORS = [
     ("Victor Crespo",
      "A confirmation before installing an extension nobody has reviewed, "
      "safer archives from outside, COLLADA export with groups and tags, "
-     "and fixes for copies and undone imports.",
+     "and fixes for copies and undone imports. And the design of the "
+     "radial menu: fixed sectors and a held key for the tools.",
      "https://github.com/vicc3d"),
     ("APBureauEtude",
      "OBJ and MTL files read and written as UTF-8 on every system, the "
@@ -366,6 +367,10 @@ CONTRIBUTORS = [
     ("Spirou4D",
      "The report of groups and components that could not be rotated.",
      "https://github.com/Spirou4D"),
+    ("Felipe Breia",
+     "The idea of the interface contest and its most voted proposal: the "
+     "radial menu.",
+     "https://github.com/Felipe-Breia"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

@@ -4982,5 +4982,12 @@
  "Left (−X)": "Ляво (−X)",
  "Right (+X)": "Дясно (+X)",
  "Top (+Z)": "Отгоре (+Z)",
- "Bottom (−Z)": "Отдолу (−Z)"
+ "Bottom (−Z)": "Отдолу (−Z)",
+ "Radial Menu (hold)": "Кръгово меню (задръжте)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Задръжте този клавиш с показалеца над 3D изгледа, за да отворите кръговото меню с инструменти.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Кръгово меню: задръжте клавиш над 3D изгледа, за да изберете инструмент",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Задръжте клавиша (V, освен ако не дадете друг на „Кръгово меню (задръжте)“ в Клавишни комбинации) с показалеца над 3D изгледа: около него се появяват осем инструмента, винаги на едни и същи места. Придвижете се към един и пуснете клавиша или щракнете върху него. Esc го затваря.",
+ "Radial menu tools:": "Инструменти на кръговото меню:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Идеята за конкурса за интерфейс и най-гласуваното му предложение: кръговото меню.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Потвърждение преди инсталиране на непрегледано разширение, по-безопасни външни архиви, експорт в COLLADA с групи и етикети и поправки за копия и отменени импорти. И дизайнът на кръговото меню: неподвижни сектори и задържан клавиш за инструментите."
 }

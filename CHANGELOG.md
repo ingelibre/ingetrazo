@@ -12,6 +12,7 @@ follow [SemVer](https://semver.org).
 - La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente.
 - **Papeles de EE. UU. y papel a medida en el Compositor de láminas:** la lista de papel ofrece, además de A4–A0, los formatos ANSI A–E y ARCH A–E, y «Tamaño personalizado» con ancho × alto en mm (#1799, #1479). Un archivo con estos papeles se abre en la 0.6.4.2 y anteriores sobre el papel ISO más parecido, sin errores.
 - **Escalas imperiales y «Personalizada…»** en la escala de las vistas de la lámina: 1/16" a 3" = 1'-0" y 1" = 10' a 100', y una entrada «Personalizada…» al final de la lista que pide cualquier escala (1:N, N:1 o en pulgadas = pies); también se pueden escribir directamente en el cuadro (#1799, #1479).
+- **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299).
 
 ### Corregido
 

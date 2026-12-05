@@ -4987,5 +4987,12 @@
  "Left (−X)": "Lewy (−X)",
  "Right (+X)": "Prawy (+X)",
  "Top (+Z)": "Góra (+Z)",
- "Bottom (−Z)": "Dół (−Z)"
+ "Bottom (−Z)": "Dół (−Z)",
+ "Radial Menu (hold)": "Menu kołowe (przytrzymaj)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Przytrzymaj ten klawisz ze wskaźnikiem nad widokiem 3D, aby otworzyć menu kołowe narzędzi.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Menu kołowe: przytrzymaj klawisz nad widokiem 3D, aby wybrać narzędzie",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Przytrzymaj klawisz (V, chyba że w Skrótach klawiaturowych dasz „Menu kołowe (przytrzymaj)” inny) ze wskaźnikiem nad widokiem 3D: wokół niego pojawia się osiem narzędzi, zawsze w tych samych miejscach. Przesuń się w stronę jednego i puść klawisz albo je kliknij. Esc je zamyka.",
+ "Radial menu tools:": "Narzędzia menu kołowego:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Pomysł konkursu na interfejs i jego najwyżej oceniona propozycja: menu kołowe.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Potwierdzenie przed instalacją rozszerzenia, którego nikt nie sprawdził, bezpieczniejsze archiwa z zewnątrz, eksport COLLADA z grupami i tagami oraz poprawki kopii i cofniętych importów. Oraz projekt menu kołowego: stałe sektory i przytrzymywany klawisz dla narzędzi."
 }

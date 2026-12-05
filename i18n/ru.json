@@ -4979,5 +4979,12 @@
  "Left (−X)": "Слева (−X)",
  "Right (+X)": "Справа (+X)",
  "Top (+Z)": "Сверху (+Z)",
- "Bottom (−Z)": "Снизу (−Z)"
+ "Bottom (−Z)": "Снизу (−Z)",
+ "Radial Menu (hold)": "Круговое меню (удерживать)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Удерживайте эту клавишу с указателем над 3D-видом, чтобы открыть круговое меню инструментов.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Круговое меню: удерживайте клавишу над 3D-видом, чтобы выбрать инструмент",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Удерживайте клавишу (V, если вы не назначите «Круговое меню (удерживать)» другую в разделе Горячие клавиши) с указателем над 3D-видом: вокруг него появятся восемь инструментов, всегда на одних и тех же местах. Сдвиньтесь к одному и отпустите клавишу или щёлкните по нему. Esc закрывает меню.",
+ "Radial menu tools:": "Инструменты кругового меню:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Идея конкурса интерфейса и его самое популярное предложение: круговое меню.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Подтверждение перед установкой непроверенного расширения, более безопасные внешние архивы, экспорт COLLADA с группами и тегами и исправления для копий и отменённого импорта. И дизайн кругового меню: неподвижные секторы и удерживаемая клавиша для инструментов."
 }

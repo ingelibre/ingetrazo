@@ -4982,5 +4982,12 @@
  "Left (−X)": "ດ້ານຊ້າຍ (−X)",
  "Right (+X)": "ດ້ານຂວາ (+X)",
  "Top (+Z)": "ດ້ານເທິງ (+Z)",
- "Bottom (−Z)": "ດ້ານລຸ່ມ (−Z)"
+ "Bottom (−Z)": "ດ້ານລຸ່ມ (−Z)",
+ "Radial Menu (hold)": "ເມນູວົງມົນ (ກົດຄ້າງ)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "ກົດປຸ່ມນີ້ຄ້າງໄວ້ ໂດຍໃຫ້ຕົວຊີ້ຢູ່ເທິງມຸມມອງ 3D ເພື່ອເປີດເມນູວົງມົນຂອງເຄື່ອງມື.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "ເມນູວົງມົນ: ກົດປຸ່ມຄ້າງໄວ້ເທິງມຸມມອງ 3D ເພື່ອເລືອກເຄື່ອງມື",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "ກົດປຸ່ມຄ້າງໄວ້ (V, ເວັ້ນເສຍແຕ່ທ່ານຈະໃຫ້ປຸ່ມອື່ນແກ່ «ເມນູວົງມົນ (ກົດຄ້າງ)» ໃນປຸ່ມລັດແປ້ນພິມ) ໂດຍໃຫ້ຕົວຊີ້ຢູ່ເທິງມຸມມອງ 3D: ເຄື່ອງມືແປດອັນຈະປາກົດອ້ອມມັນ, ຢູ່ບ່ອນເດີມສະເໝີ. ເລື່ອນໄປຫາອັນໜຶ່ງແລ້ວປ່ອຍປຸ່ມ, ຫຼືຄລິກໃສ່ມັນ. Esc ຈະປິດມັນ.",
+ "Radial menu tools:": "ເຄື່ອງມືຂອງເມນູວົງມົນ:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "ແນວຄິດຂອງການປະກວດສ່ວນຕິດຕໍ່ ແລະ ຂໍ້ສະເໜີທີ່ໄດ້ຄະແນນສຽງຫຼາຍທີ່ສຸດ: ເມນູວົງມົນ.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "ການຢືນຢັນກ່ອນຕິດຕັ້ງສ່ວນຂະຫຍາຍທີ່ຍັງບໍ່ມີໃຜກວດ, ໄຟລ໌ບີບອັດຈາກພາຍນອກທີ່ປອດໄພຂຶ້ນ, ການສົ່ງອອກ COLLADA ພ້ອມກຸ່ມ ແລະ ແທັກ, ແລະ ການແກ້ໄຂສຳເນົາ ແລະ ການນຳເຂົ້າທີ່ຖືກຍົກເລີກ. ແລະ ການອອກແບບເມນູວົງມົນ: ຂະແໜງຄົງທີ່ ແລະ ປຸ່ມທີ່ກົດຄ້າງໄວ້ສຳລັບເຄື່ອງມື."
 }

@@ -5015,5 +5015,12 @@
  "Left (−X)": "أيسر (−X)",
  "Right (+X)": "أيمن (+X)",
  "Top (+Z)": "علوي (+Z)",
- "Bottom (−Z)": "سفلي (−Z)"
+ "Bottom (−Z)": "سفلي (−Z)",
+ "Radial Menu (hold)": "القائمة الدائرية (اضغط مطولاً)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "اضغط مطولاً على هذا المفتاح والمؤشر فوق العرض ثلاثي الأبعاد لفتح القائمة الدائرية للأدوات.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "القائمة الدائرية: اضغط مطولاً على مفتاح فوق العرض ثلاثي الأبعاد لاختيار أداة",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "اضغط مطولاً على المفتاح (V، ما لم تعطِ «القائمة الدائرية (اضغط مطولاً)» مفتاحاً آخر في اختصارات لوحة المفاتيح) والمؤشر فوق العرض ثلاثي الأبعاد: تظهر ثماني أدوات حوله، دائماً في الأماكن نفسها. تحرّك نحو إحداها وأفلت المفتاح، أو انقر عليها. يغلقها Esc.",
+ "Radial menu tools:": "أدوات القائمة الدائرية:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "فكرة مسابقة الواجهة والمقترح الأكثر تصويتاً فيها: القائمة الدائرية.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "تأكيد قبل تثبيت إضافة لم يراجعها أحد، وأرشيفات خارجية أكثر أمانًا، وتصدير COLLADA مع المجموعات والوسوم، وإصلاحات للنسخ وعمليات الاستيراد المتراجع عنها. وتصميم القائمة الدائرية: قطاعات ثابتة ومفتاح مضغوط للأدوات."
 }

@@ -4979,5 +4979,12 @@
  "Left (−X)": "Links (−X)",
  "Right (+X)": "Rechts (+X)",
  "Top (+Z)": "Oben (+Z)",
- "Bottom (−Z)": "Unten (−Z)"
+ "Bottom (−Z)": "Unten (−Z)",
+ "Radial Menu (hold)": "Kreismenü (halten)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Diese Taste mit dem Zeiger über der 3D-Ansicht halten, um das Kreismenü der Werkzeuge zu öffnen.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Kreismenü: eine Taste über der 3D-Ansicht halten, um ein Werkzeug zu wählen",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Halten Sie die Taste (V, sofern Sie „Kreismenü (halten)“ unter Tastenkürzel keine andere geben) mit dem Zeiger über der 3D-Ansicht: acht Werkzeuge erscheinen ringsum, immer an denselben Stellen. Bewegen Sie sich zu einem hin und lassen Sie die Taste los, oder klicken Sie darauf. Esc schließt es.",
+ "Radial menu tools:": "Werkzeuge des Kreismenüs:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "Die Idee des Oberflächen-Wettbewerbs und sein meistgewählter Vorschlag: das Kreismenü.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Eine Bestätigung vor der Installation einer ungeprüften Erweiterung, sicherere Archive von außen, COLLADA-Export mit Gruppen und Tags sowie Korrekturen für Kopien und rückgängig gemachte Importe. Und das Design des Kreismenüs: feste Sektoren und eine gehaltene Taste für die Werkzeuge."
 }

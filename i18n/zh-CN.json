@@ -4979,5 +4979,12 @@
  "Left (−X)": "左 (−X)",
  "Right (+X)": "右 (+X)",
  "Top (+Z)": "顶部 (+Z)",
- "Bottom (−Z)": "底部 (−Z)"
+ "Bottom (−Z)": "底部 (−Z)",
+ "Radial Menu (hold)": "径向菜单（按住）",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "指针位于三维视图上时按住此键，打开工具径向菜单。",
+ "Radial menu: hold a key over the 3D view to pick a tool": "径向菜单：在三维视图上按住一个键来选择工具",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "指针位于三维视图上时按住该键（默认为 V，除非在键盘快捷键中为“径向菜单（按住）”指定了其他键）：八个工具会出现在指针周围，位置始终不变。朝其中一个移动后松开按键，或直接点击它。按 Esc 关闭。",
+ "Radial menu tools:": "径向菜单的工具：",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "界面竞赛的创意及其得票最多的提案：径向菜单。",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "安装未经审核的扩展前的确认、更安全的外部压缩包、带组和标签的 COLLADA 导出，以及副本和已撤销导入的修复。 以及径向菜单的设计：固定的扇区和按住即用的工具键。"
 }

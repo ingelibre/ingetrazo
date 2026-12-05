@@ -4981,5 +4981,12 @@
  "Left (−X)": "Esquerra (−X)",
  "Right (+X)": "Dreta (+X)",
  "Top (+Z)": "Superior (+Z)",
- "Bottom (−Z)": "Inferior (−Z)"
+ "Bottom (−Z)": "Inferior (−Z)",
+ "Radial Menu (hold)": "Menú radial (mantenir)",
+ "Hold this key with the pointer over the 3D view to open the radial menu of tools.": "Mantén aquesta tecla amb el punter sobre la vista 3D per obrir el menú radial d'eines.",
+ "Radial menu: hold a key over the 3D view to pick a tool": "Menú radial: mantén una tecla sobre la vista 3D per triar una eina",
+ "Hold the key (V, unless you give «Radial Menu (hold)» another one in Keyboard shortcuts) with the pointer over the 3D view: eight tools show round it, always in the same places. Move toward one and let go of the key, or click it. Esc closes it.": "Mantén la tecla (V, tret que donis una altra a «Menú radial (mantenir)» a Dreceres de teclat) amb el punter sobre la vista 3D: apareixen vuit eines al seu voltant, sempre al mateix lloc. Mou-te cap a una i deixa anar la tecla, o fes-hi clic. Esc el tanca.",
+ "Radial menu tools:": "Eines del menú radial:",
+ "The idea of the interface contest and its most voted proposal: the radial menu.": "La idea del concurs d'interfície i la seva proposta més votada: el menú radial.",
+ "A confirmation before installing an extension nobody has reviewed, safer archives from outside, COLLADA export with groups and tags, and fixes for copies and undone imports. And the design of the radial menu: fixed sectors and a held key for the tools.": "Una confirmació abans d'instal·lar una extensió que ningú no ha revisat, fitxers comprimits externs més segurs, exportació COLLADA amb grups i etiquetes, i correccions de còpies i importacions desfetes. I el disseny del menú radial: sectors fixos i una tecla mantinguda per a les eines."
 }
