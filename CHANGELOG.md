@@ -6,33 +6,97 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+**Render, materiales y láminas.** El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro, la pantalla táctil y un menú radial opcional.
+
+### Lo más importante
+
+- **Material para el render** con deslizadores, mapas y una **galería de acabados listos**, y **pases de Blender** (ID de material y de objeto, Cryptomatte, profundidad, luz…) — gracias a @canalsecuario-blip.
+- **Aspecto de las sombras** en Estilos (rayado, a mano, garabato, contorno y color) y **relleno de los cortes por estilo** — gracias a @canalsecuario-blip.
+- **Cota angular** (Shift+D) — gracias a @canalsecuario-blip — y **cotas de radio y diámetro** — gracias a @davidsmavrov-debug.
+- **Láminas:** papeles ANSI A–E, ARCH A–E y a medida, escalas imperiales, medida tecleada al dibujar figuras — gracias a @ronaldogalves.
+- **Pantalla táctil** en la vista 3D y **menú radial de herramientas** opcional, salido del concurso de interfaz (#299) — idea de @Felipe-Breia, diseño de @vicc3d.
+- **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo.
+
 ### Añadido
 
-- **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual.
-- La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente.
+#### Render y materiales
+
+- **Render con Blender:** pases para retocar la imagen (ID de material, ID de objeto, Cryptomatte, profundidad, luz…) guardados junto a la imagen (#1817); el panorama 360° de Estilos como cielo y luz (#1814); las sombras del sol siguen las sombras suaves de la vista (#1804); carpeta de salida a elección y «Render» siempre a la vista (#1816) — gracias a @canalsecuario-blip.
+- **«Material para el render…»:** acabado con deslizadores, barniz, especular, mapas de relieve, rugosidad, metálico y opacidad, vista previa en cubo, tela, suelo o habitación (#1807), y una **galería de acabados listos** (#1818) — gracias a @canalsecuario-blip.
+- **Cambiar la imagen de un material con textura** sin renombrarlo (#1775), y **el cuentagotas abre el panel** de materiales encuadrando el material tomado (#1806) — gracias a @canalsecuario-blip.
+- **Texturas:** girar la imagen 90° desde el clic derecho en las caras seleccionadas (#1826); en Posicionar textura, chinchetas que dicen qué hacen y ángulo tecleado (#1827) — gracias a @canalsecuario-blip.
+
+#### Estilos y vista
+
+- **Aspecto de las sombras:** rayado, a mano, garabato, contorno y color (#1812); **relleno de los cortes por estilo**, también con los rayados de las capas (#1825); las páginas de Editar se ajustan al ancho de la bandeja (#1813) y la pestaña Seleccionar se abre en «Incorporados» (#1745) — gracias a @canalsecuario-blip.
+- **Color propio del tipo de línea en 3D** y un color nuevo «Por capa» para las aristas (#1755) — gracias a @canalsecuario-blip.
+- **Guías de composición** en Ajustes de cámara, en el color que elijas (#1805) — gracias a @canalsecuario-blip.
+- **Bloquear la órbita, el desplazamiento o el zoom de cada vista** por separado (#1772, #1774) — gracias a @canalsecuario-blip.
+- **Pantalla táctil en la vista 3D** (etapa 1): con dos dedos se desplaza la vista y, separándolos o juntándolos, se acerca o aleja hacia el punto entre los dedos; con tres dedos se orbita. Un dedo sigue siendo el botón izquierdo del ratón (dibujar, seleccionar, doble toque = doble clic), y los dedos de un gesto nunca llegan a la herramienta como clics. Respeta el bloqueo de órbita, desplazamiento o zoom de cada vista (#1772). Solo se activa si el equipo tiene pantalla táctil; el ratón, la rueda y el trackpad no cambian.
+- **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299). Idea de @Felipe-Breia y diseño de @vicc3d (#299).
+
+#### Acotar
+
+- **Cota angular en el modelo:** el ángulo entre dos aristas, con Shift+D (#1761) — gracias a @canalsecuario-blip.
+- **Cotas de radio y diámetro** en la herramienta Cota (#1644, #1667) — gracias a @davidsmavrov-debug (#1643).
+
+#### Componentes, escenas y extensiones
+
+- **Recargar un componente desde su archivo** (#1756) — gracias a @canalsecuario-blip.
+- **Cortar hueco:** elegir el plano que queda a ras del muro, con una flecha, aunque sobresalga un alféizar o un marco (#1612) — gracias a @moominot.
+- **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual. — gracias a @moominot (#1809).
+- La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente. — gracias a @moominot (#1831).
+
+#### Láminas
+
 - **Papeles de EE. UU. y papel a medida en el Compositor de láminas:** la lista de papel ofrece, además de A4–A0, los formatos ANSI A–E y ARCH A–E, y «Tamaño personalizado» con ancho × alto en mm (#1799, #1479). Un archivo con estos papeles se abre en la 0.6.4.2 y anteriores sobre el papel ISO más parecido, sin errores.
 - **Escalas imperiales y «Personalizada…»** en la escala de las vistas de la lámina: 1/16" a 3" = 1'-0" y 1" = 10' a 100', y una entrada «Personalizada…» al final de la lista que pide cualquier escala (1:N, N:1 o en pulgadas = pies); también se pueden escribir directamente en el cuadro (#1799, #1479).
-- **Menú radial de herramientas (opcional, apagado de serie):** en Preferencias ▸ General se enciende y se eligen sus ocho herramientas. Con el puntero sobre la vista 3D, mantener V (se cambia en Atajos de teclado ▸ «Menú radial (mantener)») abre ocho sectores fijos alrededor del puntero; moverse hacia uno y soltar la tecla toma esa herramienta, un clic también, y Esc lo cierra. Apagado, la tecla y la interfaz quedan como antes. Idea de @Felipe-Breia y diseño de @vicc3d en el concurso de interfaz (#299).
+- **Teclear la medida de una figura al dibujarla** en la lámina, como en la vista 3D (#1803), e **imágenes que se escalan en proporción** (Mayús las estira) (#448, #1802) — gracias a @ronaldogalves.
 
+#### BIM, archivos e idiomas
+
+- **39 clases IFC más** (partes del edificio, instalaciones, electricidad); una clase que sale como proxy conserva su nombre (#1293) — gracias a @BastelBaus (#1707).
+- **El CSV de metrados BIM** añade el área neta junto a la bruta (#1736) — gracias a @canalsecuario-blip (#1765).
 - **Exportar ▸ SKP 2017 (.skp)** vuelve: guarda el modelo como `.skp` en el formato 2017, que abren la versión 2017 y todas las posteriores, con grupos, componentes, materiales, texturas, etiquetas, cotas y textos. El lector y escritor de `.skp` pasa a la versión oficial openskp 1.8.0, que construye el documento en código, sin ninguna plantilla.
-
-- **Pantalla táctil en la vista 3D** (etapa 1): con dos dedos se desplaza la vista y, separándolos o juntándolos, se acerca o aleja hacia el punto entre los dedos; con tres dedos se orbita. Un dedo sigue siendo el botón izquierdo del ratón (dibujar, seleccionar, doble toque = doble clic), y los dedos de un gesto nunca llegan a la herramienta como clics. Respeta el bloqueo de órbita, desplazamiento o zoom de cada vista (#1772). Solo se activa si el equipo tiene pantalla táctil; el ratón, la rueda y el trackpad no cambian.
-
-### Corregido
-
-- Los textos guía de un `.skp` guardado por el programa de origen aparecen junto a lo que señalan (la etiqueta se colocaba lejos, como si su desplazamiento fuera una posición absoluta); los de archivos exportados por IngeTrazo hasta la 0.5.4 siguen en su sitio.
-- Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
-- Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
+- **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
 
 - **Windows con NVIDIA:** la ventana entera ya no se dibuja como un triángulo negro deformado al hacer zoom o desplazar la vista (#1830). La versión de OpenGL ya no se pide para toda la aplicación en Windows; la vista 3D sigue pidiendo la suya.
+- **Ya no se cierra al refrescar el panel de Capas** (#1713) — gracias a @canalsecuario-blip (#1766).
+- **Arranca con PySide6 6.8** (p. ej. Linux arm64): ahora se pide la 6.9 (#1728) — gracias a @canalsecuario-blip (#1763).
+- **Caja de sección:** con una caja puesta, la herramienta la edita en vez de crear otra (#1734) — gracias a @canalsecuario-blip (#1769).
+- **Explorador:** aislar un grupo que otra aislación había ocultado lo muestra solo (#1735) — gracias a @canalsecuario-blip (#1764).
+- **Al desmarcar el corte que corta**, ese encuadre muestra el modelo entero — gracias a @moominot (#1590).
+- **Las marcas de sección de las láminas** ignoran los planos de una capa oculta (#1689) — gracias a @BastelBaus (#1690).
+- **El índice de láminas** deja vacía una página que va más allá del final (#1791) — gracias a @BastelBaus (#1792).
+- **Sombreado y arcos:** una normal NaN o infinita se sombrea como cara degenerada, y los puntos nuevos de un arco al editar su radio se calculan en doble precisión (#1635) — gracias a @ultracat (#1749, #1750).
+- **«Parametric components from .skp» vuelve a importar los componentes** (0 componentes y escena vacía en la 0.6.4.x) (#1780).
+- **La sombra del sol de un modelo pequeño** empieza en su base en vez de flotar.
+- **Selección de variables, Información de la entidad y primer pintado** estables — gracias a @davidsmavrov-debug (#1786).
+- Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
+- Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
 - El aviso «Guardado con texturas faltantes» dice qué imágenes faltan, por qué y en qué ruta se esperaban, con el material que las usa; también las de los mapas de un material (relieve, rugosidad, metálico, opacidad) (#1742).
-- Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
+- Los textos guía de un `.skp` guardado por el programa de origen aparecen junto a lo que señalan (la etiqueta se colocaba lejos, como si su desplazamiento fuera una posición absoluta); los de archivos exportados por IngeTrazo hasta la 0.5.4 siguen en su sitio.
 - **Exportar imagen con sombras definidas y rayado o contorno de sombra** ya no congela la aplicación en modelos con muchas caras en sombra (un terreno): 3000 trozos de sombra pasan de ~30 s a ~1 s, con el mismo aspecto.
 - **Material para el render:** el diálogo se libera al cerrarlo (cada apertura dejaba en memoria sus vistas previas hasta cerrar la aplicación); si el historial rechaza el cambio, la barra de estado dice por qué en vez de «actualizado»; y recolorear un color RAL con mapas, que pasa a llamarse «… (modificado)», se deshace con un solo Ctrl+Z.
 - **Contorno de sombra discontinuo:** ya no se corta al azar en algunas gráficas Intel y AMD.
 - Los mapas de relieve y rugosidad preparados para exportar ocupan como mucho 256 MB de memoria (con texturas 4K podían llegar a ~1 GB).
+- **Recolorear un color RAL con mapas** se deshace con un solo Ctrl+Z.
+- **«Cambiar imagen…» sobre un material recortado** mantiene el recorte.
+- **Puente de IA:** al registrarse borra los registros de ventanas que ya no existen, y `get_takeoff` dice si el modelo tiene cambios sin guardar.
+- Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
+
+### Compatibilidad
+
+- **Los materiales con ajustes de render y mapas** abren en la 0.6.4.2, pero si se vuelven a guardar allí esos ajustes se pierden.
+- **Una lámina con papel ANSI, ARCH o a medida** se abre en la 0.6.4.2 con el papel ISO más parecido; si se guarda allí, se pierde el papel original.
+- **Los temas de iconos del concurso** siguen en la extensión Custom Icons de @APBureauEtude, con Workshop Color de @ultracat (catálogo de extensiones).
+
+### Para desarrolladores
+
+- **Tests:** la suite corre en 12 lotes (#1822) — gracias a @canalsecuario-blip; arrastre de pestañas de lámina y esperas del Gestor de extensiones deterministas (#1721) — gracias a @BastelBaus (#1722).
+- **CI:** pytest fijado y la suite repartida en tres máquinas.
 
 ## [0.6.4.2] — 2026-11-29
 
