@@ -362,3 +362,44 @@ def test_without_a_name_from_the_program_it_keeps_its_own():
     from views.extension_api import ExtensionApp
     assert ExtensionApp(None, "render_studio").display_name == "Render"
     assert ExtensionApp(None, "planarq").display_name is None
+
+
+# ---- It wears IngeTrazo's theme (Marco, 05-12: «adáptalo parecido a Estilos») ---------
+
+def test_its_cards_and_buttons_follow_the_apps_theme(monkeypatch):
+    """No colour of its own: a card's header is the app palette's button
+    shade (not the accent, which made it wine red), its buttons the app's
+    button with a darker frame, and a change of theme reaches them."""
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QApplication
+    from views import theme
+    import importlib
+    app = QApplication.instance()
+    before = theme._applied or theme.saved_theme()
+    win, _shown = _window(monkeypatch, [SHIPPED])
+    try:
+        panel = win.extension_panels()["extension_render_studio"].widget()
+        pkg = type(panel).__module__.rsplit(".", 1)[0]
+        widgets = importlib.import_module(pkg + ".widgets")
+        flat = widgets.flat_style()
+        assert "background: palette(button)" in flat
+        assert "rgba(128,128,128" not in flat + widgets.SPLIT_STYLE
+        accent = theme.accent_color()
+        assert f"rgba({accent.red()},{accent.green()},{accent.blue()}" not in flat
+        card = panel.findChildren(widgets.Card)[0]
+        card.resize(300, 120)
+        seen = []
+        for mode in ("dark", "light"):
+            theme.apply_theme(app, mode)
+            QApplication.processEvents()
+            img = card.grab().toImage()
+            header = img.pixelColor(card.width() // 2, 4)
+            want = app.palette().color(QPalette.Button)
+            assert abs(header.red() - want.red()) <= 3, (mode, header.name(), want.name())
+            assert abs(header.green() - want.green()) <= 3
+            assert abs(header.blue() - want.blue()) <= 3
+            seen.append(header.name())
+        assert seen[0] != seen[1]
+    finally:
+        theme.apply_theme(app, before)
+        _close(win)

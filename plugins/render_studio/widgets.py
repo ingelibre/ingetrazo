@@ -233,25 +233,28 @@ class ZoomView(QGraphicsView):
 from .i18n import tr  # noqa: E402
 
 
+#: The buttons wear the host program's own shades (its palette, so they follow its light or dark theme): a button's ground with
+#: a frame a step darker, as its own buttons have; the one chosen is outlined in its accent.
 SPLIT_STYLE = """
-QToolButton { border: none; border-radius: 5px; padding: 4px 22px 4px 10px; background: rgba(128,128,128,38);
+QToolButton { border: 1px solid palette(dark); border-radius: 3px; padding: 4px 22px 4px 10px; background: palette(button);
               color: palette(button-text); }
-QToolButton:hover { background: rgba(128,128,128,70); }
-QToolButton:pressed { background: rgba(128,128,128,100); }
-QToolButton:disabled { color: palette(mid); background: rgba(128,128,128,20); }
-QToolButton::menu-button { border: none; border-left: 1px solid rgba(128,128,128,90); width: 20px;
-                           border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
-QToolButton::menu-button:hover { background: rgba(128,128,128,70); }
+QToolButton:hover { background: palette(light); }
+QToolButton:pressed { background: palette(mid); }
+QToolButton:disabled { color: palette(mid); background: palette(window); }
+QToolButton::menu-button { border: none; border-left: 1px solid palette(dark); width: 20px;
+                           border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+QToolButton::menu-button:hover { background: palette(light); }
 QToolButton::menu-arrow { width: 8px; height: 8px; }
 """
-#: Every button of the panel's pages and foot (not the tab bar's arrows, which a style sheet would leave blank): flat, no frame; a faint ground, stronger under the pointer, the accent when it is the one chosen.
+#: Every button of the panel's pages and foot (not the tab bar's arrows, which a style sheet would leave blank): the host's
+#: button (its palette's ground and a frame a step darker), lighter under the pointer; the one chosen outlined in the accent.
 FLAT_STYLE = """
-QPushButton, QToolButton {{ border: none; border-radius: 5px; padding: 4px 8px; background: rgba(128,128,128,38);
+QPushButton, QToolButton {{ border: 1px solid palette(dark); border-radius: 3px; padding: 4px 8px; background: palette(button);
                            color: palette(button-text); }}
-QPushButton:hover, QToolButton:hover {{ background: rgba(128,128,128,70); }}
-QPushButton:pressed, QToolButton:pressed {{ background: rgba(128,128,128,100); }}
-QPushButton:checked, QToolButton:checked {{ background: rgba({r},{g},{b},80); }}
-QPushButton:disabled, QToolButton:disabled {{ color: palette(mid); background: rgba(128,128,128,20); }}
+QPushButton:hover, QToolButton:hover {{ background: palette(light); }}
+QPushButton:pressed, QToolButton:pressed {{ background: palette(mid); }}
+QPushButton:checked, QToolButton:checked {{ background: palette(light); border: 1px solid rgb({r},{g},{b}); }}
+QPushButton:disabled, QToolButton:disabled {{ color: palette(mid); background: palette(window); }}
 QToolButton::menu-indicator {{ image: none; width: 0px; }}
 """
 
@@ -460,7 +463,7 @@ QToolButton:pressed { background: rgba(128,128,128,100); border-radius: 4px; }
 
 
 class Card(QGroupBox):
-    """A group of the panel: a card whose header, in a colour of its own, has the group's icon and name and folds it away
+    """A group of the panel: a card whose header, in the host's button shade, has the group's icon and name and folds it away
     with a click; whether it is open is remembered under ``key``. Fill ``form`` (``kind`` "form") or ``body_layout``
     ("column"): both are in the card's body, so what the code shows or hides row by row is not disturbed by folding."""
 
@@ -588,7 +591,7 @@ class Card(QGroupBox):
         from PySide6.QtCore import QPointF, QRectF
         from PySide6.QtGui import QPainter, QPainterPath, QPen
         from . import icons
-        palette, accent = self.palette(), icons._accent()
+        palette = self.palette()
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         whole = QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0)
@@ -596,11 +599,9 @@ class Card(QGroupBox):
         card = QPainterPath()
         card.addRoundedRect(whole, 6, 6)
         p.fillPath(card, palette.color(QPalette.Base))
-        p.save()                                                    # the header: the accent, faint, over the card
+        p.save()                                                    # the header: the host's button shade (its theme's), over the card
         p.setClipPath(card)
-        tint = QColor(accent)
-        tint.setAlpha(46)
-        p.fillRect(QRectF(0, 0, self.width(), head), tint)
+        p.fillRect(QRectF(0, 0, self.width(), head), palette.color(QPalette.Button))
         p.restore()
         edge = palette.color(QPalette.WindowText)
         edge.setAlpha(40)
