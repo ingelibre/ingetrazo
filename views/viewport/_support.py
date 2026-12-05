@@ -2292,6 +2292,18 @@ def _load_invert_orbit_y() -> bool:
     return str(QSettings().value("nav/invert_orbit_y", "0")) != "0"
 
 
+def _load_free_orbit() -> bool:
+    """Preferences ▸ free orbit (#1743): the orbit goes on over the top
+    and under the bottom of the model, which may come out upside down.
+
+    Off by default: the orbit stops a degree short of looking straight
+    down or up, so the horizon is never lost — what drawing buildings
+    wants nearly always. Any standard view puts the model upright again.
+    """
+    from PySide6.QtCore import QSettings
+    return str(QSettings().value("nav/free_orbit", "0")) != "0"
+
+
 def _load_middle_drag_pans() -> bool:
     """Preferences ▸ middle-button drag pans, Shift + middle-drag orbits.
 

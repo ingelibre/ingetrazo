@@ -1614,6 +1614,8 @@
  "Proportion:": "Proporció:",
  "Free": "Lliure",
  "Square (1:1)": "Quadrat (1:1)",
+ "Free orbit: go over the model": "Òrbita lliure: passar per damunt del model",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "La càmera pot fer la volta completa per dalt i per baix; el model pot quedar cap per avall. Qualsevol vista estàndard el redreça.",
  "Only what is selected, as if the rest were hidden.": "Només el que està seleccionat, com si la resta estigués amagada.",
  "Size:": "Mida:",
  "Measures:": "Mides:",

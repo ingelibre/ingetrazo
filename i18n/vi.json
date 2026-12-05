@@ -1622,6 +1622,8 @@
  "Dynamic fields for texts and the title block: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}": "Trường thông tin động cho văn bản và khung tên: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} {total}",
  "Dynamic fields: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {nombre} {hoja} {total}": "Trường động: {proyecto} {autor} {lamina} {escala} {escena} {fecha} {archivo} {nombre} {hoja} {total}",
  "Save this sheet as a template…": "Lưu trang bản vẽ này làm mẫu…",
+ "Free orbit: go over the model": "Quỹ đạo tự do: đi qua phía trên mô hình",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Camera có thể quay trọn vòng qua phía trên và phía dưới; mô hình có thể bị lộn ngược. Bất kỳ góc nhìn chuẩn nào cũng dựng lại mô hình.",
  "New sheet from template": "Tạo trang bản vẽ mới từ mẫu",
  "Default template for new sheets": "Mẫu mặc định cho trang bản vẽ mới",
  "(none — an empty sheet)": "(không dùng mẫu — trang bản vẽ trống)",

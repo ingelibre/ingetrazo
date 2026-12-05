@@ -1613,6 +1613,8 @@
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "Text bearbeiten: Klick außerhalb oder Strg+Enter zum Abschließen, Esc zum Abbrechen.",
  "Arrow head": "Pfeilspitze",
  "Dot at the text": "Punkt am Text",
+ "Free orbit: go over the model": "Freier Orbit: über das Modell hinweg",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "Die Kamera kann ganz über die Oberseite und unter der Unterseite herumdrehen; das Modell kann dabei kopfstehen. Jede Standardansicht richtet es wieder auf.",
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "Text ({proyecto}, {escala}, {fecha}… werden automatisch ausgefüllt):",
  "Templates…": "Vorlagen…",
  "Save this sheet as a template, start a new sheet from one, or pick the template every new sheet uses.": "Dieses Blatt als Vorlage speichern, ein neues Blatt aus einer Vorlage beginnen oder die Vorlage für jedes neue Blatt wählen.",

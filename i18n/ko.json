@@ -1613,6 +1613,8 @@
  "Add a scale label": "축척 레이블 추가",
  "A text block bound to this frame: it reads the frame's scale ({escala}), moves with the frame, and you can drag it anywhere and double-click to edit it.": "이 프레임에 연결된 텍스트 블록: 프레임의 축척({escala})을 읽고 프레임과 함께 움직입니다. 어디로든 드래그할 수 있고 더블 클릭해 편집합니다.",
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "텍스트 편집 중: 바깥을 클릭하거나 Ctrl+Enter로 완료, Esc로 취소.",
+ "Free orbit: go over the model": "자유 궤도: 모델 위로 넘어가기",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "카메라가 위와 아래로 완전히 한 바퀴 돌 수 있습니다. 모델이 뒤집힐 수 있습니다. 표준 뷰를 선택하면 바로 세워집니다.",
  "Arrow head": "화살촉",
  "Dot at the text": "텍스트 쪽 점",
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "텍스트 ({proyecto}, {escala}, {fecha}… 는 자동으로 채워짐):",

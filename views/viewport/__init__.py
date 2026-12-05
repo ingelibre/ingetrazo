@@ -50,6 +50,7 @@ from core.inference import InferenceEngine
 from views.viewport._support import (_bind_bake_store, _load_edit_rest_mode,
                                      _load_edit_rest_fade, _load_hide_similar,
                                      _load_invert_wheel, _load_invert_orbit_y,
+                                     _load_free_orbit,
                                      _load_middle_drag_pans, _load_msaa,
                                      _load_soft_shadows, _AltWatch)
 
@@ -341,6 +342,7 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         self.scene.hide_similar_components = _load_hide_similar()
         self._invert_wheel = _load_invert_wheel()
         self._invert_orbit_y = _load_invert_orbit_y()
+        self._free_orbit = _load_free_orbit()
         self._middle_drag_pans = _load_middle_drag_pans()
         self._msaa = _load_msaa()
         self._soft_shadows = _load_soft_shadows()

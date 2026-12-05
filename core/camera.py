@@ -180,7 +180,7 @@ def frame_rect(width: float, height: float,
 #: the view's size and contents.
 LOCKED_FIELDS = frozenset((
     "target", "distance", "yaw", "pitch", "up", "fov_deg", "perspective",
-    "two_point", "shift_x", "shift_y", "roll_deg"))
+    "two_point", "shift_x", "shift_y", "roll_deg", "inverted"))
 
 
 #: The parts of a view that can be locked one by one (menu of its label ▸
@@ -210,6 +210,15 @@ class OrbitCamera:
     #: and its fields refuse a new value, whoever sets them.
     lock_parts = frozenset()
 
+    #: Upside down: a free orbit (#1743, Preferences ▸ Free orbit) carried
+    #: the eye over a pole, so the picture's up is ``-up``. ``pitch`` stays
+    #: within ±90° all the same — the eye over the top is the eye at the
+    #: mirrored elevation, half a turn round — so the standard views, the
+    #: two-point perspective, saved views and the composer, which all read
+    #: ``pitch`` as an elevation, never see anything new. Any pose set from
+    #: outside the orbit (a ``pitch`` written) is upright again.
+    inverted = False
+
     def __setattr__(self, name, value) -> None:
         if name in self.__dict__:
             if self.locked and name in LOCKED_FIELDS:
@@ -218,6 +227,8 @@ class OrbitCamera:
                 if name in LOCK_PART_FIELDS[part]:
                     return
         super().__setattr__(name, value)
+        if name == "pitch" and self.__dict__.get("inverted"):
+            super().__setattr__("inverted", False)
 
     def part_locked(self, part: str) -> bool:
         """Whether ``part`` (``"orbit"``, ``"pan"`` or ``"zoom"``) of the
@@ -238,6 +249,7 @@ class OrbitCamera:
         self.yaw = math.radians(-45.0)
         self.pitch = math.radians(30.0)
         self.up = QVector3D(0.0, 0.0, 1.0)
+        self.inverted = False
         self.fov_deg = 45.0
         self.aspect = 1.0
         self.znear = 0.1
@@ -449,10 +461,13 @@ class OrbitCamera:
         agree. A two-point perspective keeps its verticals upright and
         takes no roll."""
         f = self.forward()
-        if abs(QVector3D.dotProduct(f, self.up)) < 0.9999:
-            up = self.up
+        base = -self.up if self.inverted else self.up
+        if abs(QVector3D.dotProduct(f, base)) < 0.9999:
+            up = base
         else:
             sign = -1.0 if self.pitch > 0 else 1.0
+            if self.inverted:
+                sign = -sign
             up = QVector3D(sign * math.cos(self.yaw),
                            sign * math.sin(self.yaw), 0.0)
         if self.roll_deg and self._level_forward() is None:
@@ -715,7 +730,8 @@ class OrbitCamera:
         return max(self.zfar, self.distance * FAR_PER_DISTANCE)
 
     # ---- Navigation ---------------------------------------------------------
-    def orbit(self, dx_pixels: float, dy_pixels: float, viewport_h: int) -> None:
+    def orbit(self, dx_pixels: float, dy_pixels: float, viewport_h: int,
+              free: bool = False) -> None:
         """Turn the model under the cursor, Blender style.
 
         Both axes GRAB THE MODEL: drag right and the model swings right,
@@ -732,20 +748,40 @@ class OrbitCamera:
         Callers that let the user ask for the old feel negate ``dy_pixels``
         (Preferences ▸ Invert vertical orbit); the convention itself lives
         here.
+
+        ``free`` (Preferences ▸ Free orbit, #1743) lets the eye go on over
+        the top or under the bottom instead of stopping a degree short: it
+        comes down the far side half a turn round, upside down
+        (:attr:`inverted`). Upside down the picture is turned over, so both
+        angles move the other way and the model keeps following the hand.
         """
         # Orbit locked (#1772): the view keeps looking the same way.
         if self.part_locked("orbit"):
             return
         scale = math.pi / max(viewport_h, 1)
-        self.yaw -= dx_pixels * scale
-        # Clamp to just shy of poles to avoid the up-vector singularity.
-        self.pitch = max(
-            min(self.pitch + dy_pixels * scale, math.radians(89.0)),
-            math.radians(-89.0),
-        )
+        inverted = self.inverted
+        hand = -1.0 if inverted else 1.0
+        yaw = self.yaw - hand * dx_pixels * scale
+        pitch = self.pitch + hand * dy_pixels * scale
+        if free:
+            half = math.pi / 2.0
+            if pitch > half or pitch < -half:
+                # over a pole: the same eye, at the mirrored elevation
+                # seen from half a turn round, with the picture turned over
+                pitch = (math.pi if pitch > 0 else -math.pi) - pitch
+                yaw += math.pi
+                inverted = not inverted
+        else:
+            # Clamp to just shy of poles to avoid the up-vector singularity.
+            pitch = max(min(pitch, math.radians(89.0)), math.radians(-89.0))
+        self.yaw = yaw
+        self.pitch = pitch               # an outside pitch is upright …
+        if inverted and not self.locked:
+            self.inverted = True         # … this one may be upside down
 
     def orbit_about(self, pivot: QVector3D, dx_pixels: float,
-                    dy_pixels: float, viewport_h: int) -> None:
+                    dy_pixels: float, viewport_h: int,
+                    free: bool = False) -> None:
         """:meth:`orbit` around ``pivot`` instead of the target (#164).
 
         Same drag convention and the same yaw/pitch change, but the whole
@@ -756,6 +792,10 @@ class OrbitCamera:
         The yaw turn is about the world vertical through the pivot, the
         pitch turn about the view's horizontal axis, so the horizon stays
         level (no roll) and the distance to the target never changes.
+
+        A ``free`` orbit (#1743) may carry the eye over a pole, where the
+        angles jump half a turn; the camera then turns as the frame it
+        sees does, from the old right/up/forward to the new ones.
         """
         # Not even its target moves: the turn about a pivot carries it.
         if self.part_locked("orbit"):
@@ -763,10 +803,24 @@ class OrbitCamera:
         from PySide6.QtGui import QQuaternion
 
         if not all(math.isfinite(c) for c in (pivot.x(), pivot.y(), pivot.z())):
-            self.orbit(dx_pixels, dy_pixels, viewport_h)  # about the target
+            self.orbit(dx_pixels, dy_pixels, viewport_h, free)  # about the target
             return
         old_yaw, old_pitch = self.yaw, self.pitch
+        old_inverted = self.inverted
         old_target = QVector3D(self.target)
+        if free or old_inverted:
+            before = self._view_frame()
+            self.orbit(dx_pixels, dy_pixels, viewport_h, free)
+            after = self._view_frame()
+            v = self.target - pivot
+            coords = [QVector3D.dotProduct(v, axis) for axis in before]
+            self.target = pivot + (after[0] * coords[0] + after[1] * coords[1]
+                                   + after[2] * coords[2])
+            if not self.is_finite():
+                self.yaw, self.pitch, self.target = old_yaw, old_pitch, old_target
+                if old_inverted and not self.locked:
+                    self.inverted = True
+            return
         self.orbit(dx_pixels, dy_pixels, viewport_h)     # the angles, clamped
         d_yaw = self.yaw - old_yaw
         d_pitch = self.pitch - old_pitch
@@ -790,6 +844,14 @@ class OrbitCamera:
             # A pivot so far away that the turn overflowed: keep the pose the
             # gesture had, never a NaN one (#485).
             self.yaw, self.pitch, self.target = old_yaw, old_pitch, old_target
+
+    def _view_frame(self) -> tuple[QVector3D, QVector3D, QVector3D]:
+        """Right, up and forward of the picture, orthonormal: the frame an
+        orbit about a pivot turns the camera with (:meth:`orbit_about`)."""
+        f = self.forward()
+        right = QVector3D.crossProduct(f, self.up_vector()).normalized()
+        up = QVector3D.crossProduct(right, f).normalized()
+        return right, up, f
 
     def pan(self, dx_pixels: float, dy_pixels: float, viewport_h: int,
             depth: float | None = None) -> None:

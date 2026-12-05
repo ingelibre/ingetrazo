@@ -1614,6 +1614,8 @@
  "Add a scale label": "ເພີ່ມປ້າຍມາດຕາສ່ວນ",
  "A text block bound to this frame: it reads the frame's scale ({escala}), moves with the frame, and you can drag it anywhere and double-click to edit it.": "ກ່ອງຂໍ້ຄວາມທີ່ຜູກກັບກອບນີ້: ຈະອ່ານຄ່າມາດຕາສ່ວນຂອງກອບ ({escala}), ຍ້າຍໄປພ້ອມກັບກອບ, ສາມາດລາກໄປໃສກໍໄດ້ ແລະ ດັບເບິນຄລິກເພື່ອແກ້ໄຂ.",
  "Editing the text: click outside or Ctrl+Enter to finish, Esc to cancel.": "ກຳລັງແກ້ໄຂຂໍ້ຄວາມ: ຄລິກດ້ານນອກ ຫຼື Ctrl+Enter ເພື່ອຈົບ, Esc ເພື່ອຍົກເລີກ.",
+ "Free orbit: go over the model": "ວົງໂຄຈອນອິດສະຫຼະ: ຜ່ານເທິງແບບຈຳລອງ",
+ "The camera can turn all the way over the top and under the bottom; the model may end up upside down. Any standard view puts it upright again.": "ກ້ອງສາມາດໝູນຮອບເຕັມທັງດ້ານເທິງ ແລະ ດ້ານລຸ່ມ; ແບບຈຳລອງອາດປີ້ນຫົວ. ມຸມມອງມາດຕະຖານໃດກໍ່ໄດ້ຈະຕັ້ງໃຫ້ຊື່ອີກ.",
  "Arrow head": "ຫົວລູກສອນ",
  "Dot at the text": "ຈຸດກົມທີ່ຂໍ້ຄວາມ",
  "Text ({proyecto}, {escala}, {fecha}… are filled in for you):": "ຂໍ້ຄວາມ ({proyecto}, {escala}, {fecha}… ຈະຖືກປ້ອນໃຫ້ອັດຕະໂນມັດ):",
