@@ -552,6 +552,25 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         for eid in ids or ():
             by_skp_id.setdefault(eid, []).append(g)
 
+    first_group = len(scene.groups)
+    dynamic = payload.get("dynamic") or {}
+    dyn_instances = dynamic.get("instances") or {}
+
+    def _dynamic_ext(g, pr, ids):
+        """SketchUp's Dynamic Components data of a placement, where the
+        dynamic-components engine reads it (``core.dynamic``)."""
+        part = pr.get("dynamic")
+        own = dyn_instances.get(ids[0]) if ids else None
+        if part is None and own is None:
+            return
+        data = {"definition": pr.get("name") or "",
+                "definition_guid": "", "instance_guid": "",
+                "is_group": not pr.get("component", True),
+                "definition_attributes": {}, "instance_attributes": {}}
+        data.update(part or {})
+        data.update(own or {})
+        g.ext = {**(g.ext or {}), "skp_dc_import": data}
+
     for gp in groups:
         _tick(1)
         mesh = _build_mesh(gp["faces"], gp.get("soft_edges"),
@@ -607,6 +626,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         if layer:
             g.layer = layer
         _mark(g, ids, hidden)
+        _dynamic_ext(g, pr, ids)
         if depth < 32:      # a malformed file must not spin
             g.adopt(_place(kid["proto"], kid["xform"], kid.get("layer"),
                            depth + 1, kid.get("name"),
@@ -632,6 +652,32 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
                        ids=_nth(skp_ids, i) or (),
                        hidden=bool(_nth(hides, i)))
             scene.groups.append(g)
+
+    model_da = dynamic.get("model")
+    if model_da and len(scene.groups) > first_group:
+        # A dynamic component saved as its own file: the file IS the
+        # component. SketchUp keeps its top-level attributes, formulas and
+        # options on the MODEL, and importing the file inserts ONE component
+        # whose definition takes them. Left loose, the parts would have no
+        # parent, and every formula that refers to it would break.
+        from PySide6.QtGui import QMatrix4x4
+        kids = scene.groups[first_group:]
+        del scene.groups[first_group:]
+        for kid in kids:
+            if kid.xform is None:     # a mesh already in world coordinates
+                kid.xform = QMatrix4x4()
+        name = str(model_da.get("_name") or "").strip() \
+            or dynamic.get("name") or "Component"
+        wrapper = Group(Mesh(), name=name)
+        wrapper.xform = QMatrix4x4()
+        wrapper.component = True
+        wrapper.definition = name
+        wrapper.ext = {"skp_dc_import": {
+            "definition": dynamic.get("name") or name,
+            "definition_guid": "", "instance_guid": "", "is_group": False,
+            "definition_attributes": model_da, "instance_attributes": {}}}
+        wrapper.adopt(kids)
+        scene.groups.append(wrapper)
 
     # The file's saved scenes become saved views (camera + hidden layers +
     # hidden objects); a view whose name already exists is left alone

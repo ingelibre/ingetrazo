@@ -9,6 +9,7 @@ follow [SemVer](https://semver.org).
 ### Añadido
 
 - **Datos por escena para las extensiones** (`core/scene_extras.py`): una escena puede guardar, junto a la cámara, las capas y el estilo, los ajustes que una extensión quiera recordar para ella (el aspecto de un render, anotaciones…). Se guardan en el `.igz` bajo la clave de cada extensión, y una escena guardada antes sigue funcionando igual.
+- La importación de `.skp` conserva los componentes dinámicos del .skp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente.
 
 ## [0.6.4.2] — 2026-11-29
 
