@@ -803,6 +803,50 @@ def add_sun(scene, direction, strength, angle=0.53):
     return sun
 
 
+#: The physical sky, as the camera sees it behind the model and as the
+#: light it gives the model. The light is half of what it shows: at full
+#: strength the sky lit a level floor about as much as the sun did, and
+#: every render came out blue, even at midday (#1698). Now the sun gives
+#: about four times the sky's light (core.render_blender.SUN_STRENGTH), and
+#: the blue stays in the shade, as on a clear day.
+SKY_SEEN = 0.12
+SKY_LIGHT = 0.06
+
+
+def _seen_or_light(nodes, links, seen, light, into):
+    """``into`` gets ``seen`` on the camera's rays and ``light`` on the rest
+    (what lights the model, what a mirror shows). Values or sockets."""
+    path = nodes.new("ShaderNodeLightPath")
+    mix = None
+    for kind in ("ShaderNodeMix", "ShaderNodeMixRGB"):
+        try:
+            mix = nodes.new(kind)
+            break
+        except RuntimeError:
+            continue
+    if into.type == "VALUE":
+        # light + camera × (seen − light)
+        step = nodes.new("ShaderNodeMath")
+        step.operation = "MULTIPLY_ADD"
+        links.new(path.outputs["Is Camera Ray"], step.inputs[0])
+        step.inputs[1].default_value = float(seen) - float(light)
+        step.inputs[2].default_value = float(light)
+        links.new(step.outputs[0], into)
+        nodes.remove(mix)
+        return
+    if mix.bl_idname == "ShaderNodeMix":
+        mix.data_type = "RGBA"
+        fac, one, two = mix.inputs[0], mix.inputs[6], mix.inputs[7]
+        out = mix.outputs[2]
+    else:
+        fac, one, two = mix.inputs[0], mix.inputs[1], mix.inputs[2]
+        out = mix.outputs[0]
+    links.new(path.outputs["Is Camera Ray"], fac)
+    links.new(light, one)
+    links.new(seen, two)
+    links.new(out, into)
+
+
 def set_world(scene, sun_dir):
     world = bpy.data.worlds.new("IngeTrazo sky")
     scene.world = world
@@ -834,10 +878,51 @@ def set_world(scene, sun_dir):
             sky.sun_disc = False                   # the Sun lamp is the sun
     links.new(sky.outputs["Color"], bg.inputs["Color"])
     # The physical skies are bright; Preetham/Hosek are dim.
-    bg.inputs["Strength"].default_value = (
-        0.12 if chosen in ("MULTIPLE_SCATTERING", "NISHITA",
-                           "SINGLE_SCATTERING") else 0.6)
+    scale = 1.0 if chosen in ("MULTIPLE_SCATTERING", "NISHITA",
+                              "SINGLE_SCATTERING") else 5.0
+    _seen_or_light(nodes, links, SKY_SEEN * scale, SKY_LIGHT * scale,
+                   bg.inputs["Strength"])
     say("sky", chosen)
+
+
+def _sky_ramp(nodes, links, height, tones):
+    """Ground below the horizon, the horizon's tone at it and the sky
+    above, as a colour ramp over the height of each direction."""
+    ramp = nodes.new("ShaderNodeValToRGB")
+    els = ramp.color_ramp.elements
+    sky, horizon, ground = ((*t[:3], 1.0) for t in tones)
+    els[0].position, els[0].color = 0.0, ground
+    els[1].position, els[1].color = 1.0, sky
+    for pos, col in ((0.49, ground), (0.5, horizon), (0.75, sky)):
+        el = els.new(pos)
+        el.color = col
+    links.new(height, ramp.inputs["Fac"])
+    return ramp.outputs["Color"]
+
+
+def set_style_world(scene, cfg):
+    """The style's sky, horizon and ground (#1698): seen behind the model
+    in about the tones of the view, and a pale, even light on it — the
+    Sun lamp gives the rest."""
+    world = bpy.data.worlds.new("IngeTrazo style sky")
+    scene.world = world
+    if hasattr(world, "use_nodes"):
+        world.use_nodes = True
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    bg = nodes.get("Background") or nodes.new("ShaderNodeBackground")
+    coord = nodes.new("ShaderNodeTexCoord")
+    xyz = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(coord.outputs["Generated"], xyz.inputs[0])
+    height = nodes.new("ShaderNodeMapRange")       # z −1..1 → 0..1
+    height.inputs["From Min"].default_value = -1.0
+    height.inputs["From Max"].default_value = 1.0
+    links.new(xyz.outputs["Z"], height.inputs["Value"])
+    up = height.outputs[0]
+    _seen_or_light(nodes, links, _sky_ramp(nodes, links, up, cfg["seen"]),
+                   _sky_ramp(nodes, links, up, cfg["light"]),
+                   bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 1.0
+    say("sky", "style")
 
 
 def set_panorama(scene, cfg):
@@ -924,8 +1009,17 @@ def add_lights(scene, lights):
         say("lights", len(lights))
 
 
+#: The ground's squares, at most (m). EEVEE loses the sun's shadow map on
+#: very large triangles: a single square of 4 km put the ground near the
+#: camera in a false shadow, lit by the blue sky alone (#1698).
+GROUND_CELL = 250.0
+
+
 def add_ground(scene, z, size, color, shadows_only=False):
-    bpy.ops.mesh.primitive_plane_add(size=size, location=(0.0, 0.0, z))
+    cuts = max(1, min(256, math.ceil(size / GROUND_CELL)))
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=cuts,
+                                    y_subdivisions=cuts, size=size,
+                                    location=(0.0, 0.0, z))
     ground = bpy.context.active_object
     ground.name = "IngeTrazo ground"
     if shadows_only and hasattr(ground, "is_shadow_catcher"):
@@ -938,6 +1032,226 @@ def add_ground(scene, z, size, color, shadows_only=False):
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.9
     ground.data.materials.append(mat)
+
+
+def _hides(obj, planes):
+    """``"all"`` when the cuts hide the whole object, ``"none"`` when they
+    hide none of it, else ``"some"``: by the corners of its box."""
+    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    some = False
+    for point, normal in planes:
+        side = [normal.dot(c - point) for c in corners]
+        if min(side) > 1e-6:
+            return "all"
+        if max(side) > 1e-6:
+            some = True
+    return "some" if some else "none"
+
+
+def _bisect(obj, planes, skip=None):
+    """Cut away what lies on the hidden side of each plane — the side its
+    normal points to, as core.section keeps it."""
+    import bmesh
+    if obj.data.users > 1:                     # instances share it
+        obj.data = obj.data.copy()
+    inv = obj.matrix_world.inverted()
+    turn = obj.matrix_world.to_3x3().transposed()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for i, (point, normal) in enumerate(planes):
+        if i == skip:
+            continue
+        no = turn @ normal
+        if no.length < 1e-12:
+            continue
+        bmesh.ops.bisect_plane(
+            bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=inv @ point, plane_no=no.normalized(), dist=1e-6,
+            clear_outer=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def cut_model(scene, cuts):
+    """The section the view shows (#289): the model is cut by the active
+    section plane and the section box, and each cut gets the fill the view
+    paints in it — clipped by the other cuts, as the view clips it. The
+    face-me figures stay whole: they turn toward each camera."""
+    planes = [(Vector(c["point"]), Vector(c["normal"]).normalized())
+              for c in cuts]
+    if not planes:
+        return
+    cut = hidden = 0
+    for obj in [o for o in scene.objects if o.type == "MESH"]:
+        if obj.get("ingetrazo_faceme") is not None:
+            continue
+        where = _hides(obj, planes)
+        if where == "all":
+            obj.hide_render = True
+            hidden += 1
+        elif where == "some":
+            _bisect(obj, planes)
+            cut += 1
+    fills = 0
+    for i, c in enumerate(cuts):
+        if not c.get("fill"):
+            continue
+        fill = make_fill(scene, c, planes[i][1], f"IngeTrazo section {i + 1}")
+        if fill is not None:
+            _bisect(fill, planes, skip=i)
+            fills += 1
+    say("section", len(planes), "planes,", cut, "cut,", hidden, "hidden,",
+        fills, "filled")
+
+
+def make_fill(scene, cut, normal, name):
+    """The fill of one cut: its triangles, a hair inside the solid so no
+    face lying in the plane fights it, in a matte of the fill's colour."""
+    import numpy as np
+    tris = np.fromfile(cut["fill"], dtype="<f4").reshape(-1, 3)
+    if not len(tris):
+        return None
+    tris = tris - np.asarray(normal, dtype="<f4") * 1e-4
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(tris.tolist(), [],
+                     [(k, k + 1, k + 2) for k in range(0, len(tris), 3)])
+    mesh.update()
+    mat = bpy.data.materials.new(name)
+    if hasattr(mat, "use_nodes"):
+        mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (*cut["color"][:3], 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.9
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    return obj
+
+
+def _ground_light(scene):
+    """How bright a white matte floor is in full light under this scene's
+    sun, sky and lights: a tiny render of the ground alone, looked at from
+    above, with the same engine. Restores everything it changes."""
+    ground = bpy.data.objects.get("IngeTrazo ground")
+    r, view = scene.render, scene.view_settings
+    kept = {"camera": scene.camera, "x": r.resolution_x,
+            "y": r.resolution_y, "pct": r.resolution_percentage,
+            "path": r.filepath, "format": r.image_settings.file_format,
+            "mode": r.image_settings.color_mode,
+            "transform": view.view_transform, "look": view.look,
+            "exposure": view.exposure, "film": r.film_transparent}
+    hidden = [o for o in scene.objects
+              if o.type == "MESH" and o is not ground and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
+    data = bpy.data.cameras.new("IngeTrazo probe")
+    data.type, data.ortho_scale = "ORTHO", 1.0
+    probe = bpy.data.objects.new("IngeTrazo probe", data)
+    scene.collection.objects.link(probe)
+    probe.location = ground.location + Vector((0.0, 0.0, 1.0))
+    scene.camera = probe
+    white = bpy.data.materials.new("IngeTrazo probe")
+    if hasattr(white, "use_nodes"):
+        white.use_nodes = True
+    nodes = white.node_tree.nodes
+    lit = nodes.new("ShaderNodeBsdfDiffuse")
+    lit.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+    white.node_tree.links.new(lit.outputs[0], out.inputs["Surface"])
+    own = ground.data.materials[0]
+    ground.data.materials[0] = white
+    r.resolution_x = r.resolution_y = 8
+    r.resolution_percentage = 100
+    r.film_transparent = False
+    r.image_settings.file_format = "OPEN_EXR"
+    r.image_settings.color_mode = "RGB"
+    view.view_transform, view.exposure = "Standard", 0.0
+    view.look = "None"
+    path = os.path.join(os.path.dirname(kept["path"]) or ".",
+                        "ground-probe.exr")
+    r.filepath = path
+    try:
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path)
+        px = list(img.pixels)
+        bpy.data.images.remove(img)
+        n = max(1, len(px) // 4)
+        light = (0.2126 * sum(px[0::4]) + 0.7152 * sum(px[1::4])
+                 + 0.0722 * sum(px[2::4])) / n
+    finally:
+        ground.data.materials[0] = own
+        for o in hidden:
+            o.hide_render = False
+        scene.camera = kept["camera"]
+        bpy.data.objects.remove(probe)
+        bpy.data.materials.remove(white)
+        r.resolution_x, r.resolution_y = kept["x"], kept["y"]
+        r.resolution_percentage = kept["pct"]
+        r.filepath = kept["path"]
+        r.image_settings.file_format = kept["format"]
+        r.image_settings.color_mode = kept["mode"]
+        r.film_transparent = kept["film"]
+        view.view_transform, view.look = kept["transform"], kept["look"]
+        view.exposure = kept["exposure"]
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    return light
+
+
+def shadows_only_eevee(scene):
+    """EEVEE has no shadow catcher: over a transparent background the
+    ground becomes black as transparent as it is lit — a white matte floor
+    as bright as in full light is clear, one in a shadow as dark as the
+    shadow is. Full light is measured first (:func:`_ground_light`). The
+    model still sees the grey ground it had: its light bounces as before."""
+    ground = bpy.data.objects.get("IngeTrazo ground")
+    if ground is None:
+        return
+    full = _ground_light(scene)
+    if full <= 1e-6:
+        ground.hide_render = True
+        return
+    mat = ground.data.materials[0]
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    out = _output(mat)
+    if out is None:
+        return
+    ground_look = out.inputs["Surface"].links[0].from_socket
+    lit = nodes.new("ShaderNodeBsdfDiffuse")
+    lit.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    rgb = nodes.new("ShaderNodeShaderToRGB")
+    links.new(lit.outputs[0], rgb.inputs[0])
+    grey = nodes.new("ShaderNodeRGBToBW")
+    links.new(rgb.outputs["Color"], grey.inputs[0])
+    dark = nodes.new("ShaderNodeMapRange")       # full → 0, black → 1
+    dark.inputs["From Min"].default_value = full
+    dark.inputs["From Max"].default_value = 0.0
+    dark.clamp = True
+    links.new(grey.outputs[0], dark.inputs["Value"])
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    black = nodes.new("ShaderNodeEmission")
+    black.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(dark.outputs[0], mix.inputs[0])
+    links.new(clear.outputs[0], mix.inputs[1])
+    links.new(black.outputs[0], mix.inputs[2])
+    seen = nodes.new("ShaderNodeMixShader")
+    links.new(nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"],
+              seen.inputs[0])
+    links.new(ground_look, seen.inputs[1])
+    links.new(mix.outputs[0], seen.inputs[2])
+    links.new(seen.outputs[0], out.inputs["Surface"])
+    for attr, value in (("blend_method", "BLEND"),
+                        ("surface_render_method", "BLENDED")):
+        if hasattr(mat, attr):
+            try:
+                setattr(mat, attr, value)
+            except (TypeError, ValueError):
+                pass
+    say("ground light", round(full, 4))
 
 
 def set_samples(scene, samples):
@@ -994,6 +1308,7 @@ def main():
     engine = job.get("engine", "eevee")
     import_model(job["glb"], engine)
     apply_finishes(engine)
+    cut_model(scene, job.get("section") or [])
     figures = find_figures()
     w, h = int(job["width"]), int(job["height"])
     set_camera(scene, job["camera"], w, h)
@@ -1014,7 +1329,10 @@ def main():
         if sun_dir is not None:
             add_sun(scene, sun_dir, float(job.get("sun_strength", 4.0)),
                     float(job.get("sun_angle", 0.53)))
-        set_world(scene, sun_dir)
+        if job.get("style_sky"):
+            set_style_world(scene, job["style_sky"])
+        else:
+            set_world(scene, sun_dir)
     add_lights(scene, job.get("lights") or [])
     ground = job.get("ground")
     if ground:
@@ -1025,7 +1343,12 @@ def main():
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
     r.image_settings.file_format = "PNG"
     r.filepath = job["output"]
-    r.film_transparent = False
+    # Transparent: no sky behind the model, and the ground only darkens
+    # where a shadow falls on it (#100).
+    r.film_transparent = bool(job.get("transparent"))
+    if r.film_transparent:
+        r.image_settings.color_mode = "RGBA"
+        say("transparent")
     # A daylit scene under AgX washes out at exposure 0: step it down and
     # take the punchier look when this Blender has it.
     view = scene.view_settings
@@ -1050,6 +1373,10 @@ def main():
 
     if hasattr(bpy.app.handlers, "render_stats"):
         bpy.app.handlers.render_stats.append(_stats)
+    ground_obj = bpy.data.objects.get("IngeTrazo ground")
+    if (r.film_transparent and ground_obj is not None
+            and r.engine != "CYCLES"):
+        shadows_only_eevee(scene)
     if job.get("serve"):
         serve(scene, figures)
         return

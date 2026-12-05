@@ -276,7 +276,7 @@ def test_the_sun_strength_reaches_the_job(tmp_path):
     scene = _box()
     job = json.loads(rb.write_job(scene, _cam(scene), tmp_path,
                                   sun_scale=0.5).read_text())
-    assert job["sun_strength"] == pytest.approx(1.5)
+    assert job["sun_strength"] == pytest.approx(0.5 * rb.SUN_STRENGTH["day"])
 
 
 # ---- The tray layout (Marco's third round) --------------------------------------
