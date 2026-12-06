@@ -964,16 +964,17 @@ def _rests_on_a_face(roots, by_id, quad, cache=None) -> bool:
                 inside = not inside
         return inside
 
-    bounds = {}
-
     def walk(defn, m, depth, stack):
         if depth > _MAX_DEPTH or id(defn) in stack:
             return False
         stack = stack | {id(defn)}
-        oid = id(defn)
-        if oid not in bounds:
-            bounds[oid] = _image_geometry_bounds(defn)
-        box = bounds[oid]
+        # In ``cache``, shared by every image of the file: kept per image,
+        # each image read every vertex of every definition it walked again
+        # (VIVIENDA MULTIFAMILIAR.skp, 05-12: past 10 minutes).
+        key = ("gbounds", id(defn))
+        if key not in cache:
+            cache[key] = _image_geometry_bounds(defn)
+        box = cache[key]
         test_faces = True
         if box is not None:
             try:
@@ -1039,6 +1040,11 @@ def _image_use_key(child, placed, inherited):
     return id(child), struct.pack("=16f", *placed.data()), inherited
 
 
+#: Seconds the cut-out images of one file may spend finding whether they
+#: rest on a face; the rest stay put, as plain images.
+_IMAGE_TEST_BUDGET_S = 5.0
+
+
 def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
     """Finish image attachment tests before an owned model loses geometry.
 
@@ -1049,9 +1055,11 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
     subtrees flatten their own images and never run these attachment tests.
     Only the booleans survive, not the source model or derived face geometry.
     """
+    import time
     flags = {}
     boxes: dict = {}
     has_image: dict = {}
+    deadline = [time.perf_counter() + _IMAGE_TEST_BUDGET_S]
 
     def holds_image(definition):
         """Whether anything below ``definition`` is tested: most prototypes
@@ -1079,7 +1087,13 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
             if getattr(child, "is_image", False):
                 seen = placed if world is None else world * placed
                 key = _image_use_key(child, seen, inh)
-                if key not in flags:
+                if key not in flags and time.perf_counter() > deadline[0]:
+                    # Past the budget an image is not tested: it stays where
+                    # it is, as a plain image (VIVIENDA MULTIFAMILIAR.skp,
+                    # 05-12: 829 487 placements of two images, one walk of
+                    # the model each, never opened).
+                    flags[key] = False
+                elif key not in flags:
                     faces = _image_quad_faces(child, seen, attr_map, inh)
                     tex = next((a["texture"]["path"] for _o, _h, a in faces
                                 if a and "texture" in a), None)
