@@ -318,3 +318,47 @@ def test_a_turning_component_looks_like_a_still_one_in_its_pose():
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def test_every_figure_turned_at_once_matches_its_own_turn():
+    """The frame turns every figure in one NumPy pass (06-12: 3 118 of them
+    one by one were ~0.1 s of each orbit frame); each turn must be the one
+    ``_faceme_turn`` gives that figure, in perspective and in parallel."""
+    import math
+    win = _window()
+    vp = win.viewport
+    try:
+        trees = []
+        for i, at in enumerate(((5.0, 2.0), (-3.0, 7.5), (12.0, -4.0),
+                                (0.0, 0.0))):
+            t = _tree(name=f"T{i}", at=at)
+            t.billboard = "mesh"
+            if i == 2:                          # a placed, turned copy
+                m = QMatrix4x4(t.xform)
+                m.rotate(33.0, 0.0, 0.0, 1.0)
+                t.xform = m
+            vp.scene.groups.append(t)
+            trees.append(t)
+        vp.scene.version += 1
+        if vp._program is None:
+            vp._program = object()              # the pass needs a program
+        vp._turning_pack = lambda groups: {id(g): {} for g in groups}
+        cam = vp.camera
+        for yaw, persp in ((0.0, True), (70.0, True), (160.0, False),
+                           (250.0, True), (300.0, False)):
+            cam.perspective = persp
+            cam.target = V(1.0, 2.0, 1.0)
+            cam.yaw = math.radians(yaw)
+            vp._tick = getattr(vp, "_tick", 0) + 1
+            draws = {id(g): turn for g, _r, turn, _f in vp._turning_draws()}
+            assert set(draws) == {id(t) for t in trees}
+            for t in trees:
+                want = vp._faceme_turn(t)
+                got = draws[id(t)]
+                for i in range(4):
+                    c = want.column(i)
+                    for a, b in zip(got[4 * i:4 * i + 4],
+                                    (c.x(), c.y(), c.z(), c.w())):
+                        assert abs(a - b) < 1e-4, (yaw, t.name, i)
+    finally:
+        _close(win)

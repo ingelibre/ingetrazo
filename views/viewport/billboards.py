@@ -531,11 +531,25 @@ class BillboardMixin:
 
     def _turning_pack(self, groups) -> dict:
         """``{id(group): ranges}`` of the turning components' arrays in the
-        pass's own buffers, sent again only when one of them changed."""
+        pass's own buffers, sent again only when one of them changed.
+        Whether one changed is asked again only when what their bakes
+        depend on moved (the scene's version, the style's tint, the layers'
+        look — the keys the buffers' own sync reads): an orbit asks
+        nothing. Looking up 3 118 figures' bakes on every frame was ~0.1 s
+        of each frame of VIVIENDA MULTIFAMILIAR.skp (06-12)."""
+        from views.viewport._support import _cache_ver
+        quick = (_cache_ver(self), tuple(map(id, groups)),
+                 getattr(self, "_edges_front_tint", None),
+                 getattr(self, "_edges_layer_look", None),
+                 id(getattr(self, "style_override", None)),
+                 id(getattr(self, "plano_style", None)))
+        memo = getattr(self, "_turn_pack", None)
+        if memo is not None and len(memo) > 2 and memo[2] == quick:
+            return memo[1]
         chunks = [(g, self._group_chunk(g)) for g in groups]
         key = tuple((id(g), id(ch)) for g, ch in chunks)
-        memo = getattr(self, "_turn_pack", None)
         if memo is not None and memo[0] == key:
+            self._turn_pack = (key, memo[1], quick)
             return memo[1]
         if getattr(self, "_turn_vcol_vao", None) is None:
             self._turn_vcol_vao, self._turn_vcol_vbo = \
@@ -572,7 +586,7 @@ class BillboardMixin:
             vbo.bind()
             vbo.allocate(raw or b"\0" * 24, max(len(raw), 24))
             vbo.release()
-        self._turn_pack = (key, ranges)
+        self._turn_pack = (key, ranges, quick)
         return ranges
 
     def _set_turn(self, turn) -> None:
@@ -581,28 +595,105 @@ class BillboardMixin:
         locs = getattr(self, "_loc_inst", None)
         if not locs or locs[0] < 0:
             return
+        attrib = self._gl.glVertexAttrib4f
+        if isinstance(turn, list):            # 16 floats, column by column
+            for i, loc in enumerate(locs):
+                attrib(loc, *turn[4 * i:4 * i + 4])
+            return
         for i, loc in enumerate(locs):
             if turn is None:
                 col = [1.0 if r == i else 0.0 for r in range(4)]
             else:
                 c = turn.column(i)
                 col = [c.x(), c.y(), c.z(), c.w()]
-            self._gl.glVertexAttrib4f(loc, *col)
+            attrib(loc, *col)
 
     def _turning_draws(self) -> list:
-        """``[(group, ranges, turn, fade)]`` to draw this frame."""
+        """``[(group, ranges, turn, fade)]`` to draw this frame — worked out
+        once per frame: the faces' pass and the edges' pass both ask."""
+        fkey = (getattr(self, "_tick", 0), id(self.scene))
+        memo = getattr(self, "_turning_draws_memo", None)
+        if memo is not None and memo[0] == fkey:
+            return memo[1]
+        out = self._turning_draws_now()
+        self._turning_draws_memo = (fkey, out)
+        return out
+
+    def _turning_draws_now(self) -> list:
         groups = self._turning_figures()
         if not groups or self._program is None:
             return []
         pack = self._turning_pack(groups)
+        moving = getattr(self, "_preview_groups", None) or ()
+        # Who draws, with what fade and base, changes with what the pack
+        # is keyed on and the open context — not with the camera.
+        tp = getattr(self, "_turn_pack", None)
+        lkey = (tp[2] if tp is not None and len(tp) > 2 else id(pack),
+                id(self.scene.edit_group),
+                getattr(self, "_edit_rest_mode", None),
+                getattr(self, "edit_rest_fade", None))
+        lmemo = getattr(self, "_turn_live", None)
+        if lmemo is not None and lmemo[0] == lkey:
+            live, anchors, nh = lmemo[1]
+        else:
+            live = []
+            for g in groups:
+                fade = self._edit_rest_fade(g)
+                if fade is None:
+                    continue
+                base = self._faceme_base(g)
+                if base is None:
+                    continue
+                live.append((g, fade, base))
+            anchors = nh = None
+        if not live:
+            return []
+        # Every figure's turn at once (the rule of ``_faceme_turn``, which
+        # a figure being dragged still takes): about the vertical through
+        # its feet, toward the eye — or the view direction, in parallel.
+        # One by one with Qt matrices it was ~0.1 s of each orbit frame of
+        # a model with 3 118 of them (06-12).
+        import numpy as np
+        if anchors is None:
+            anchors = np.array([[float(b[2][0]), float(b[2][1])]
+                                for _g, _f, b in live], dtype=np.float64)
+            nh = np.array([[float(b[3][0]), float(b[3][1])]
+                           for _g, _f, b in live], dtype=np.float64)
+            self._turn_live = (lkey, (live, anchors, nh))
+        cam = self.camera
+        eye = cam.eye()
+        if cam.perspective:
+            d = np.array([eye.x(), eye.y()]) - anchors
+        else:
+            t = cam.target
+            d = np.broadcast_to(np.array([eye.x() - t.x(), eye.y() - t.y()]),
+                                anchors.shape).copy()
+        ln = np.hypot(d[:, 0], d[:, 1])
+        flat = ln < 1e-9
+        d[flat] = nh[flat]
+        d[~flat] /= ln[~flat, None]
+        cos = nh[:, 0] * d[:, 0] + nh[:, 1] * d[:, 1]
+        sin = nh[:, 0] * d[:, 1] - nh[:, 1] * d[:, 0]
+        r = np.hypot(cos, sin)
+        zero = r < 1e-12
+        c = np.where(zero, 1.0, cos / np.where(zero, 1.0, r))
+        sn = np.where(zero, 0.0, sin / np.where(zero, 1.0, r))
+        ax, ay = anchors[:, 0], anchors[:, 1]
+        tx = ax - c * ax + sn * ay
+        ty = ay - sn * ax - c * ay
+        cols = np.stack([c, sn, np.zeros_like(c), np.zeros_like(c),
+                         -sn, c, np.zeros_like(c), np.zeros_like(c),
+                         np.zeros_like(c), np.zeros_like(c), np.ones_like(c),
+                         np.zeros_like(c),
+                         tx, ty, np.zeros_like(c), np.ones_like(c)], axis=1)
+        rows = cols.astype(np.float32).tolist()
         out = []
-        for g in groups:
-            fade = self._edit_rest_fade(g)
-            if fade is None:
-                continue
-            turn = self._faceme_turn(g)
-            if turn is not None:
-                out.append((g, pack[id(g)], turn, fade))
+        for (g, fade, _b), turn in zip(live, rows):
+            if id(g) in moving:
+                turn = self._faceme_turn(g)       # its drag offset rides
+                if turn is None:
+                    continue
+            out.append((g, pack[id(g)], turn, fade))
         return out
 
     def _draw_turning_faces(self, mode, style) -> None:
