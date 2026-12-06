@@ -148,7 +148,8 @@ class InstancingMixin:
         hit = cache.get(id(g))
         if hit is not None and hit["okey"] == key:
             return hit
-        m = self._placement_makers(base, g.xform)
+        from views.viewport.chunks import placement_makers
+        m = placement_makers(self, base, g.xform)
         tp32, reshade6, rekey5 = m["tp32"], m["reshade6"], m["rekey5"]
         out = {"okey": key,
                "tcol": {a: reshade6(raw, tp32(raw, 6))

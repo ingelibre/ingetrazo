@@ -728,6 +728,7 @@ class GLSetupMixin:
         self._pick_loose_memo = None
         self._lazy_native_memo = None
         self._static_occl_memo = None
+        self._overlay_flags = None        # holds the old document's protos
         self._sil_groups = None
         self._billboard_groups = None
         self._placements_memo = None

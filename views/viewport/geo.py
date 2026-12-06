@@ -128,7 +128,9 @@ class GeoMixin:
                         "_billboard_extents", "_figure_tokens",
                         # A group's own cut (#1776): the clipped chunks and
                         # the real group behind each placement proxy.
-                        "_cut_chunks", "_proxy_real")
+                        "_cut_chunks", "_proxy_real",
+                        # The glass of each instanced placement (06-12).
+                        "_overlay_chunks")
 
     def reset_tiles(self) -> None:
         """Drop cached GL textures + pending images (source/datum changed)."""

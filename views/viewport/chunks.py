@@ -1740,7 +1740,7 @@ class ChunkCacheMixin:
                 cur["ikey"] = key
                 cur["rev"] += 1
                 return cur
-        m = self._placement_makers(base, xf)
+        m = placement_makers(self, base, xf)
         tp, tv, det, tp32 = m["tp"], m["tv"], m["det"], m["tp32"]
         reshade6, rekey5, tn, soft_pts = (m["reshade6"], m["rekey5"],
                                           m["tn"], m["soft_pts"])
@@ -1802,114 +1802,6 @@ class ChunkCacheMixin:
             entry["bbox"] = None
         cache[id(group)] = entry
         return entry
-
-    def _placement_makers(self, base, xf) -> dict:
-        """How a prototype's local chunk ``base`` turns into placement
-        ``xf``'s, field by field: the maps (``tp`` points, ``tv`` vectors,
-        ``tp32`` packed rows), the light's re-shade of a turned copy
-        (``reshade6``, ``rekey5``) and the soft-edge helpers. Shared by the
-        whole bake of a placement (:meth:`_instance_chunk`) and the part of
-        it the consolidated passes still draw (:meth:`_overlay_chunk`)."""
-        import numpy as np
-        L, tv, tp = _placed_maps(xf)
-
-        det = float(np.linalg.det(L))
-        mirrored = det < 0.0
-
-        def tp32(raw, stride, cols=3, tris=True):
-            a = np.frombuffer(raw, np.float32).reshape(-1, stride).copy()
-            a[:, :cols] = tp(a[:, :cols].astype(np.float64)).astype(np.float32)
-            if mirrored and tris and len(a) % 3 == 0:
-                # A mirror turns every triangle inside out: what wound
-                # counter-clockwise now winds clockwise, and GL would call
-                # the painted side the BACK — the flipped lamp post came
-                # out in the style's back colour, its yellow base and blue
-                # panels gone («hice mirror a un componente y sus texturas
-                # desaparecen», Marco, 2026-09-11). Swapping two corners of
-                # each triangle keeps the front the front.
-                a = a.reshape(-1, 3, stride)[:, [0, 2, 1], :].reshape(-1, stride)
-            return a.tobytes()
-        try:
-            n_mat = np.linalg.inv(L).T
-        except np.linalg.LinAlgError:
-            n_mat = np.eye(3)
-
-        def tn(a):                       # unit normals
-            if not len(a):
-                return a
-            out = a @ n_mat.T
-            ln = np.linalg.norm(out, axis=1, keepdims=True)
-            return out / np.where(ln > 1e-12, ln, 1.0)
-
-        # The prototype's tones were baked from ITS normals against the fixed
-        # world light: a rotated copy re-shades them for the faces as placed
-        # (#482), with the bake's own law (``_shade_factor``) per triangle.
-        light = np.array([self._LIGHT.x(), self._LIGHT.y(), self._LIGHT.z()])
-
-        # Only a turn (or a mirror, or an uneven scale) changes the light; a
-        # copy that is just moved or evenly scaled keeps the bake as it is.
-        diag = np.diag(L)
-        turned = not (np.allclose(L, np.diag(diag), atol=1e-9)
-                      and diag[0] > 0.0 and np.allclose(diag, diag[0]))
-
-        def matte(tri, quantise=False):  # (n, 3, 3) corners → shade (n,)
-            n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-            ln = np.linalg.norm(n, axis=1)
-            d = np.abs(n @ light) / np.where(ln > 1e-9, ln, 1.0)
-            f = 0.62 + 0.38 * d
-            if quantise:                 # a texture run's key, as baked
-                f = np.round(f * 32.0) / 32.0
-            return np.where(ln > 1e-9, f, 0.84375)
-
-        def tri_pos(raw, stride):
-            a = np.frombuffer(raw, np.float32).reshape(-1, 3, stride)
-            return a[:, :, :3].astype(np.float64)
-
-        def reshade6(raw, placed):      # pos(3)+rgb(3), local → placed
-            if (not turned or not raw or len(raw) % 72
-                    or len(placed) != len(raw)):
-                return placed
-            k = (matte(tri_pos(placed, 6), quantise=True)
-                 / matte(tri_pos(raw, 6), quantise=True))
-            a = np.frombuffer(placed, np.float32).reshape(-1, 3, 6).copy()
-            rgb = a[:, :, 3:6].astype(np.float64) * k[:, None, None]
-            a[:, :, 3:6] = np.round(np.minimum(rgb, 1.0) * 64.0) / 64.0
-            return a.tobytes()
-
-        def with_shade(key, s):
-            # The shade sits in the (path, shade) pair, at the front of
-            # the key or as its first element.
-            if isinstance(key[0], str):
-                return (key[0], s) + tuple(key[2:])
-            return ((key[0][0], s),) + tuple(key[1:])
-
-        def rekey5(placed):             # {key: pos(3)+uv(2)} by new shade
-            if not turned:
-                return placed
-            out: dict = {}
-            for key, raw in placed.items():
-                if not raw or len(raw) % 60:
-                    out[key] = out.get(key, b"") + raw
-                    continue
-                f = matte(tri_pos(raw, 5), quantise=True)
-                a = np.frombuffer(raw, np.float32).reshape(-1, 15)
-                for s in np.unique(f):
-                    nk = with_shade(key, float(s))
-                    out[nk] = out.get(nk, b"") + a[f == s].tobytes()
-            return out
-
-        def soft_pts():
-            sp = base["soft_pts"]
-            if sp is not None:
-                s6 = sp.reshape(-1, 6).astype(np.float64)
-                s6[:, 0:3] = tp(s6[:, 0:3])
-                s6[:, 3:6] = tp(s6[:, 3:6])
-                sp = s6.astype(np.float32)
-            return sp
-
-        return {"tp": tp, "tv": tv, "det": det, "tp32": tp32,
-                "reshade6": reshade6, "rekey5": rekey5, "tn": tn,
-                "soft_pts": soft_pts}
 
     def _shift_instance_entry(self, entry, d: QVector3D) -> None:
         """Translate a cached instance chunk in place (Move drag fast path)."""
@@ -2733,3 +2625,112 @@ class ChunkCacheMixin:
         ctx = self._visible_spans(hit[2], planes)[0]
         subj = self._visible_spans(hit[3], planes)[0]
         return ctx, subj
+
+
+def placement_makers(vp, base, xf) -> dict:
+    """How a prototype's local chunk ``base`` turns into placement
+    ``xf``'s, field by field: the maps (``tp`` points, ``tv`` vectors,
+    ``tp32`` packed rows), the light's re-shade of a turned copy
+    (``reshade6``, ``rekey5``) and the soft-edge helpers. Shared by the
+    whole bake of a placement (:meth:`_instance_chunk`) and the part of
+    it the consolidated passes still draw (:meth:`_overlay_chunk`)."""
+    import numpy as np
+    L, tv, tp = _placed_maps(xf)
+
+    det = float(np.linalg.det(L))
+    mirrored = det < 0.0
+
+    def tp32(raw, stride, cols=3, tris=True):
+        a = np.frombuffer(raw, np.float32).reshape(-1, stride).copy()
+        a[:, :cols] = tp(a[:, :cols].astype(np.float64)).astype(np.float32)
+        if mirrored and tris and len(a) % 3 == 0:
+            # A mirror turns every triangle inside out: what wound
+            # counter-clockwise now winds clockwise, and GL would call
+            # the painted side the BACK — the flipped lamp post came
+            # out in the style's back colour, its yellow base and blue
+            # panels gone («hice mirror a un componente y sus texturas
+            # desaparecen», Marco, 2026-09-11). Swapping two corners of
+            # each triangle keeps the front the front.
+            a = a.reshape(-1, 3, stride)[:, [0, 2, 1], :].reshape(-1, stride)
+        return a.tobytes()
+    try:
+        n_mat = np.linalg.inv(L).T
+    except np.linalg.LinAlgError:
+        n_mat = np.eye(3)
+
+    def tn(a):                       # unit normals
+        if not len(a):
+            return a
+        out = a @ n_mat.T
+        ln = np.linalg.norm(out, axis=1, keepdims=True)
+        return out / np.where(ln > 1e-12, ln, 1.0)
+
+    # The prototype's tones were baked from ITS normals against the fixed
+    # world light: a rotated copy re-shades them for the faces as placed
+    # (#482), with the bake's own law (``_shade_factor``) per triangle.
+    light = np.array([vp._LIGHT.x(), vp._LIGHT.y(), vp._LIGHT.z()])
+
+    # Only a turn (or a mirror, or an uneven scale) changes the light; a
+    # copy that is just moved or evenly scaled keeps the bake as it is.
+    diag = np.diag(L)
+    turned = not (np.allclose(L, np.diag(diag), atol=1e-9)
+                  and diag[0] > 0.0 and np.allclose(diag, diag[0]))
+
+    def matte(tri, quantise=False):  # (n, 3, 3) corners → shade (n,)
+        n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        ln = np.linalg.norm(n, axis=1)
+        d = np.abs(n @ light) / np.where(ln > 1e-9, ln, 1.0)
+        f = 0.62 + 0.38 * d
+        if quantise:                 # a texture run's key, as baked
+            f = np.round(f * 32.0) / 32.0
+        return np.where(ln > 1e-9, f, 0.84375)
+
+    def tri_pos(raw, stride):
+        a = np.frombuffer(raw, np.float32).reshape(-1, 3, stride)
+        return a[:, :, :3].astype(np.float64)
+
+    def reshade6(raw, placed):      # pos(3)+rgb(3), local → placed
+        if (not turned or not raw or len(raw) % 72
+                or len(placed) != len(raw)):
+            return placed
+        k = (matte(tri_pos(placed, 6), quantise=True)
+             / matte(tri_pos(raw, 6), quantise=True))
+        a = np.frombuffer(placed, np.float32).reshape(-1, 3, 6).copy()
+        rgb = a[:, :, 3:6].astype(np.float64) * k[:, None, None]
+        a[:, :, 3:6] = np.round(np.minimum(rgb, 1.0) * 64.0) / 64.0
+        return a.tobytes()
+
+    def with_shade(key, s):
+        # The shade sits in the (path, shade) pair, at the front of
+        # the key or as its first element.
+        if isinstance(key[0], str):
+            return (key[0], s) + tuple(key[2:])
+        return ((key[0][0], s),) + tuple(key[1:])
+
+    def rekey5(placed):             # {key: pos(3)+uv(2)} by new shade
+        if not turned:
+            return placed
+        out: dict = {}
+        for key, raw in placed.items():
+            if not raw or len(raw) % 60:
+                out[key] = out.get(key, b"") + raw
+                continue
+            f = matte(tri_pos(raw, 5), quantise=True)
+            a = np.frombuffer(raw, np.float32).reshape(-1, 15)
+            for s in np.unique(f):
+                nk = with_shade(key, float(s))
+                out[nk] = out.get(nk, b"") + a[f == s].tobytes()
+        return out
+
+    def soft_pts():
+        sp = base["soft_pts"]
+        if sp is not None:
+            s6 = sp.reshape(-1, 6).astype(np.float64)
+            s6[:, 0:3] = tp(s6[:, 0:3])
+            s6[:, 3:6] = tp(s6[:, 3:6])
+            sp = s6.astype(np.float32)
+        return sp
+
+    return {"tp": tp, "tv": tv, "det": det, "tp32": tp32,
+            "reshade6": reshade6, "rekey5": rekey5, "tn": tn,
+            "soft_pts": soft_pts}
