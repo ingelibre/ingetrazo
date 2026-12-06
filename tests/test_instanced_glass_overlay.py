@@ -21,6 +21,8 @@ import pytest
 from PySide6.QtGui import QImage, QMatrix4x4, QVector3D as V
 from PySide6.QtWidgets import QApplication
 
+import views.viewport.instancing as inst_mod
+
 _app = QApplication.instance() or QApplication([])
 
 
@@ -105,12 +107,43 @@ def test_glass_components_draw_instanced(scene_window):
     _win, vp = scene_window
     groups = [g for g in vp.scene.groups if g.name.startswith("W")]
     assert all(vp._instanced_eligible(g) for g in groups)
-    assert vp._proto_has_overlay(groups[0].mesh)
     _render(vp)
-    # No whole bake of any placement: the glass alone, per placement.
+    # No whole bake of any placement.
     inst = getattr(vp, "_inst_chunks", None) or {}
     assert not any(id(g) in inst for g in groups)
+    if vp._glass_inst_sync:
+        # The glass draws instanced too (06-12): nothing of theirs is
+        # placed one by one; the prototype holds the glass runs.
+        assert vp._overlay_placements(vp._placements()) == []
+        assert vp._ensure_proto_draw(groups[0].mesh)["gcol_runs"]
+    else:
+        assert vp._proto_has_overlay(groups[0].mesh)
+        assert all(id(g) in vp._overlay_chunks for g in groups)
+
+
+def test_nicer_places_the_glass_copy_by_copy_and_back(scene_window):
+    """«Nicer» orders every translucent triangle of the model: there the
+    glass of each copy is placed in world coordinates, as before; back to
+    «Faster», instanced again."""
+    import dataclasses
+    from core.style import Style
+    _win, vp = scene_window
+    if not inst_mod.INSTANCED_GLASS:
+        pytest.skip("INGETRAZO_INSTANCED_GLASS=0")
+    groups = [g for g in vp.scene.groups if g.name.startswith("W")]
+    sc = vp.scene
+    base = sc.display_style or Style()
+    sc.display_style = dataclasses.replace(base, transparency_quality="nicer")
+    _render(vp)
+    assert vp._glass_inst_sync is False
     assert all(id(g) in vp._overlay_chunks for g in groups)
+    assert {id(g) for g in vp._overlay_placements(vp._placements())} \
+        == {id(g) for g in groups}
+    sc.display_style = dataclasses.replace(base,
+                                           transparency_quality="faster")
+    _render(vp)
+    assert vp._glass_inst_sync is True
+    assert vp._overlay_placements(vp._placements()) == []
 
 
 def test_the_picture_is_the_one_the_old_path_drew(monkeypatch):

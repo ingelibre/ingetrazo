@@ -68,7 +68,21 @@ def _draw(vp):
 
 
 def _glass(vp):
-    return {g.name for g in vp._overlay_placements(vp._placements())}
+    """The copies whose glass is drawn: placed one by one (the consolidated
+    passes), or instanced from a prototype entry with glass runs."""
+    from core.materials import material_sig
+    from views.viewport._support import _paint_of
+    out = {g.name for g in vp._overlay_placements(vp._placements())}
+    if getattr(vp, "_glass_inst_sync", False):
+        made = getattr(vp, "_proto_draw", None) or {}
+        for g in vp.scene.groups:
+            if g.xform is None or not vp._instanced_eligible(g):
+                continue
+            entry = made.get((id(g.mesh), material_sig(_paint_of(vp, g))))
+            if entry is not None and (entry.get("gcol_runs")
+                                      or entry.get("gtex_runs")):
+                out.add(g.name)
+    return out
 
 
 def test_an_edit_asks_no_face_again_and_glass_still_shows(scene_window,

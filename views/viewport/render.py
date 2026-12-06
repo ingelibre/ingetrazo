@@ -851,8 +851,11 @@ class RenderMixin:
         if draw_backs is not None:
             draw_backs(mode, xray)
 
+        glass_of = getattr(self, "_draw_instanced_glass", None)  # stub VPs
         if not style.material_transparency or mode == "hidden_line":
             self._draw_face_material_runs(mode, style)
+            if glass_of is not None:
+                glass_of(mode, style, fast=False)
         # The cut's fill is a flat colour of the style, not a face.
         self._set_face_lighting(False)
         self._draw_section_fill(mode, style)
@@ -872,8 +875,11 @@ class RenderMixin:
                 and mode in ("textures", "shaded", "xray")):
             self._draw_face_material_runs(mode, style,
                                           sorted_triangles=style.transparency_quality == "nicer")
+            if glass_of is not None:
+                glass_of(mode, style, fast=False)
         elif (self._tcol_runs or self._ttex_runs
-                or self._back_tcol_runs or self._back_ttex_runs) \
+                or self._back_tcol_runs or self._back_ttex_runs
+                or (glass_of is not None and self._instanced_glass_items())) \
                 and style.material_transparency and mode in ("textures", "shaded", "xray", "monochrome"):
             self._gl.glDepthMask(GL_FALSE)
             self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
@@ -955,6 +961,8 @@ class RenderMixin:
             self._program.setUniformValue1f(self._loc_opacity, 1.0)
             self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
             self._gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
+            if glass_of is not None:
+                glass_of(mode, style, fast=True)
 
         self._set_face_lighting(False)
         self._program.setUniformValue(self._loc_material_opaque, 0)

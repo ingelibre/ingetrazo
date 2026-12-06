@@ -404,11 +404,17 @@ class ChunkCacheMixin:
         selected_color = tuple(getattr(self._view_style(), "modeling_colors",
                                        {}).get("selected", ()))
         layer_look = _layer_look_sig(self.scene, _paint_style(self))
+        # Whether instanced placements' glass draws instanced (not under
+        # «Nicer»): it decides what of theirs is placed in these buffers.
+        glass_now = getattr(self, "_glass_instanced_now", None)
+        glass = bool(glass_now()) if glass_now is not None else False
         if _cache_ver(self) == self._edges_version \
                 and tint == getattr(self, "_edges_front_tint", None) \
                 and selected_color == getattr(self, "_selection_style_color", ()) \
-                and layer_look == getattr(self, "_edges_layer_look", None):
+                and layer_look == getattr(self, "_edges_layer_look", None) \
+                and glass == getattr(self, "_glass_inst_sync", False):
             return
+        self._glass_inst_sync = glass
         self._selection_style_color = selected_color
         self._edges_layer_look = layer_look
         self._edges_front_tint = tint
@@ -1155,7 +1161,8 @@ class ChunkCacheMixin:
                 frozenset(map(id, sup)) if sup else None,
                 bool(getattr(sc, "show_hidden_objects", False)),
                 bool(getattr(sc, "show_hidden_geometry", False)),
-                getattr(self, "_edges_front_tint", None))
+                getattr(self, "_edges_front_tint", None),
+                getattr(self, "_glass_inst_sync", False))
 
     def _sync_selection_buffers(self) -> None:
         """The selection's highlight buffers (``_sync_edges``)."""

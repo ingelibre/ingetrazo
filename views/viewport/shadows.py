@@ -592,6 +592,42 @@ class ShadowMixin:
                         extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
                 prog.setUniformValue(self._loc_d_use_tex, 0)
                 entry["tex_vao"].release()
+            # Glass drawn instanced (_draw_instanced_glass) casts here, by
+            # the rule the consolidated runs follow above: under 70 %
+            # opacity none, unless translucent shadows (then as much as
+            # it is opaque).
+            if getattr(self, "_glass_inst_sync", False) and (
+                    entry.get("gcol_runs") or entry.get("gtex_runs")):
+                def casts(a):
+                    if dither:
+                        prog.setUniformValue1f(self._loc_d_cast_opacity,
+                                               float(a))
+                        return True
+                    return a >= self._SHADOW_OPACITY_MIN
+                if entry.get("gcol_runs"):
+                    entry["gcol_vao"].bind()
+                    for a, _fc, s0, cnt in entry["gcol_runs"]:
+                        if casts(a):
+                            extra.glDrawArraysInstanced(GL_TRIANGLES, s0,
+                                                        cnt, n)
+                    entry["gcol_vao"].release()
+                if entry.get("gtex_runs"):
+                    entry["gtex_vao"].bind()
+                    prog.setUniformValue(self._loc_d_tex, 0)
+                    for (path, _shade), a, _fc, s0, cnt in entry["gtex_runs"]:
+                        if not casts(a):
+                            continue
+                        tex = self._get_texture(path)
+                        prog.setUniformValue(self._loc_d_use_tex,
+                                             int(tex is not None))
+                        if tex is not None:
+                            tex.bind(0)
+                        extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
+                        if tex is not None:
+                            tex.release(0)
+                    prog.setUniformValue(self._loc_d_use_tex, 0)
+                    entry["gtex_vao"].release()
+                prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
         # The face-me figures are not in this map: their shadow follows
         # the camera they face, and this map is kept while it orbits.
         # They have a map of their own (_ensure_figure_shadow_map).
