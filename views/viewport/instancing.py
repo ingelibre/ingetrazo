@@ -145,23 +145,29 @@ class InstancingMixin:
     def _overlay_placements(self, groups):
         """Of ``groups`` (the placements in draw order), the instanced ones
         whose prototype has translucent or back-side content, not moving —
-        a moving one draws whole in the groups preview. Kept per placements
-        epoch: walking every placement each sync was the cost #158 cut."""
+        a moving one draws whole in the groups preview. Read from the
+        instanced pool, asked once per prototype batch rather than once per
+        placement: a walk over every placement on each edit was the cost
+        the plant of #158 (21 406 placements) cut everywhere else."""
+        import numpy as np
+        pool = self._inst_pool_now()
+        _k, pgroups, _lo, _hi, codes_a, protos, _m, _b = pool
+        if not pgroups:
+            return []
+        memo = getattr(self, "_overlay_flags", None)
+        if memo is not None and memo[0] is protos and memo[1] == _k:
+            flags = memo[2]
+        else:
+            flags = np.fromiter(
+                (self._proto_has_overlay(m, p) for m, p, _mir in protos),
+                dtype=bool, count=len(protos))
+            self._overlay_flags = (protos, _k, flags)
+        if not flags.any():
+            return []
         pv = getattr(self, "_preview_groups", None) or ()
-        key = (self._placements_epoch(), id(self.scene.mesh),
-               tuple(map(id, groups)), tuple(sorted(pv)))
-        memo = getattr(self, "_overlay_memo", None)
-        if memo is not None and memo[0] == key:
-            return memo[1]
-        out = [g for g in groups
-               if id(g) not in pv
-               and getattr(g, "xform", None) is not None
-               and not getattr(g, "billboard", False)
-               and self.scene.entity_visible(g)
-               and self._instanced_eligible(g)
-               and self._proto_has_overlay(g.mesh, _paint_of(self, g))]
-        self._overlay_memo = (key, out)
-        return out
+        drawn = set(map(id, groups))
+        return [pgroups[i] for i in np.flatnonzero(flags[codes_a]).tolist()
+                if id(pgroups[i]) not in pv and id(pgroups[i]) in drawn]
 
     def _proto_base_chunk(self, mesh, paint=None):
         """The prototype's chunk in LOCAL coordinates (the same wrapper
@@ -824,14 +830,7 @@ class InstancingMixin:
         # it puts it down only that one's row moves (_inst_pool_moved) —
         # each was a new pool, ~0.9 s on the plant of #158. Nor does the
         # frozen preview key it: what the pool holds is the epoch's.
-        key = (self._placements_epoch(), id(self.scene.mesh))
-        pool = getattr(self, "_inst_pool", None)
-        if pool is not None and pool[0] != key:
-            moved = self._inst_pool_moved(pool, key)
-            pool = self._inst_pool = (moved if moved is not None
-                                      else self._inst_pool_build(key, pool))
-        if pool is None or pool[0] != key:
-            pool = self._inst_pool = self._inst_pool_build(key)
+        pool = self._inst_pool_now()
         _k, groups, lo, hi, codes_a, protos, mats, by_code = pool
         out: dict = {}
         if not groups:
@@ -909,6 +908,20 @@ class InstancingMixin:
         memos[planes is None] = (pool, keep, out, pvkey)
         self._frame_instanced = out
         return out
+
+    def _inst_pool_now(self):
+        """The instanced pool of the current placements epoch: the cached
+        one, its moved rows updated (``_inst_pool_moved``), or one built
+        from it."""
+        key = (self._placements_epoch(), id(self.scene.mesh))
+        pool = getattr(self, "_inst_pool", None)
+        if pool is not None and pool[0] != key:
+            moved = self._inst_pool_moved(pool, key)
+            pool = self._inst_pool = (moved if moved is not None
+                                      else self._inst_pool_build(key, pool))
+        if pool is None or pool[0] != key:
+            pool = self._inst_pool = self._inst_pool_build(key)
+        return pool
 
     def _inst_pool_build(self, key, old=None):
         """The instanced pool for ``key``: every visible, eligible
