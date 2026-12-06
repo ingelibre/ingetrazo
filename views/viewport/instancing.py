@@ -74,6 +74,31 @@ def _faces_may_overlay(mesh, paint) -> bool:
     return False
 
 
+def _faces_may_overlay_memo(mesh, paint) -> bool:
+    """:func:`_faces_may_overlay`, kept on ``mesh`` per container paint
+    while its mutation serial, face count and paint generation hold and no
+    repaint is pending (``_attrs_dirty``). A mesh without a serial is asked
+    every time."""
+    serial = getattr(mesh, "_mut_serial", None)
+    if serial is None or getattr(mesh, "_attrs_dirty", False):
+        return _faces_may_overlay(mesh, paint)
+    key = (serial, len(getattr(mesh, "faces", ())),
+           getattr(mesh, "_flags_gen", 0))
+    msig = _material_sig(paint)
+    memo = getattr(mesh, "_overlay_probe", None)
+    hit = memo.get(msig) if memo is not None else None
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    ans = _faces_may_overlay(mesh, paint)
+    try:
+        if memo is None:
+            memo = mesh._overlay_probe = {}
+        memo[msig] = (key, ans)
+    except AttributeError:               # a mesh with __slots__
+        pass
+    return ans
+
+
 class InstancingMixin:
     """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 
@@ -129,8 +154,11 @@ class InstancingMixin:
         the faces first: one with neither a translucent paint nor a back
         side of its own cannot make any (``array_bake._bake_arrays``), and
         baking every prototype only to learn that was ~30 s of opening a
-        model of 6 500 of them."""
-        if not _faces_may_overlay(mesh, paint):
+        model of 6 500 of them. The faces' answer is kept on the mesh while
+        nothing says it changed (the marks ``component_thumbs._probe``
+        trusts): every edit re-asked it of every prototype, ~0.7 s an edit
+        beside a model of 33 746 placements (06-12)."""
+        if not _faces_may_overlay_memo(mesh, paint):
             return False
         return _has_overlay(self._proto_base_chunk(mesh, paint))
 
@@ -185,14 +213,22 @@ class InstancingMixin:
         _k, pgroups, _lo, _hi, codes_a, protos, _m, _b = pool
         if not pgroups:
             return []
+        # The pool's key leaves a repaint inside a closed prototype out (no
+        # placement moved): its marks are part of the memo's key, or a face
+        # of a component made see-through drew no glass (06-12).
+        marks = tuple((getattr(m, "_mut_serial", None),
+                       getattr(m, "_flags_gen", 0),
+                       getattr(m, "_attrs_dirty", False))
+                      for m, _p, _mir in protos)
         memo = getattr(self, "_overlay_flags", None)
-        if memo is not None and memo[0] is protos and memo[1] == _k:
+        if (memo is not None and memo[0] is protos and memo[1] == _k
+                and memo[3] == marks):
             flags = memo[2]
         else:
             flags = np.fromiter(
                 (self._proto_has_overlay(m, p) for m, p, _mir in protos),
                 dtype=bool, count=len(protos))
-            self._overlay_flags = (protos, _k, flags)
+            self._overlay_flags = (protos, _k, flags, marks)
         if not flags.any():
             return []
         pv = getattr(self, "_preview_groups", None) or ()
