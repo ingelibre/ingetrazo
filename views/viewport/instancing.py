@@ -50,6 +50,30 @@ def _has_overlay(chunk) -> bool:
     return any(chunk.get(k) for k in OVERLAY_FIELDS)
 
 
+def _faces_may_overlay(mesh, paint) -> bool:
+    """False when no face of ``mesh``, painted ``paint``, can bake into a
+    translucent or back-side run: none translucent (opacity under 0.999,
+    its own or the container's) and none with a painted back side. The
+    bake decides on the same effective attrs; True means "bake and see"."""
+    from core.materials import effective_attrs
+    seen: set = set()
+    for f in getattr(mesh, "faces", ()):
+        own = f.attrs
+        k = id(own)
+        if k in seen:
+            continue
+        seen.add(k)
+        at = effective_attrs(own, paint)
+        try:
+            if float(at.get("opacity", 1.0)) < 0.999:
+                return True
+        except (TypeError, ValueError):
+            return True
+        if isinstance(at.get("back"), dict):
+            return True
+    return False
+
+
 class InstancingMixin:
     """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 
@@ -101,7 +125,13 @@ class InstancingMixin:
 
     def _proto_has_overlay(self, mesh, paint=None) -> bool:
         """Whether the prototype has translucent or back-side content, which
-        its instanced placements add to the consolidated passes."""
+        its instanced placements add to the consolidated passes. Asked of
+        the faces first: one with neither a translucent paint nor a back
+        side of its own cannot make any (``array_bake._bake_arrays``), and
+        baking every prototype only to learn that was ~30 s of opening a
+        model of 6 500 of them."""
+        if not _faces_may_overlay(mesh, paint):
+            return False
         return _has_overlay(self._proto_base_chunk(mesh, paint))
 
     def _overlay_chunk(self, g):
