@@ -846,6 +846,10 @@ class RenderMixin:
             if xray:
                 self._program.setUniformValue1f(self._loc_opacity, 1.0)
                 self._gl.glDepthMask(GL_FALSE)
+        # The instanced placements' own painted backs, the same way.
+        draw_backs = getattr(self, "_draw_instanced_backs", None)  # stub VPs
+        if draw_backs is not None:
+            draw_backs(mode, xray)
 
         if not style.material_transparency or mode == "hidden_line":
             self._draw_face_material_runs(mode, style)

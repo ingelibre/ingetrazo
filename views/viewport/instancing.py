@@ -3,6 +3,7 @@
 """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 from __future__ import annotations
 
+import os
 from itertools import compress as _compress
 
 from PySide6.QtGui import QMatrix4x4, QVector2D, QVector3D, QVector4D
@@ -45,9 +46,21 @@ def _group_cut_sig(scene) -> tuple:
 OVERLAY_FIELDS = ("tcol", "ttex", "back_vcol", "back_tex", "back_tcol",
                   "back_ttex", "fvcol")
 
+#: The opaque painted backs (colour and textured) of an instanced
+#: placement draw instanced too, in the back-side pass
+#: (``_draw_instanced_backs``): they are depth-tested and opaque, so they
+#: need no global order. Placed one by one they were ~600 MB of the
+#: 1.6 GB of copies in VIVIENDA MULTIFAMILIAR.skp (06-12).
+#: INGETRAZO_INSTANCED_BACKS=0 puts them back in the consolidated passes.
+INSTANCED_BACKS = os.environ.get("INGETRAZO_INSTANCED_BACKS", "1") != "0"
+_INSTANCED_FIELDS = ("back_vcol", "back_tex") if INSTANCED_BACKS else ()
+_PLACED_FIELDS = tuple(k for k in OVERLAY_FIELDS if k not in _INSTANCED_FIELDS)
+
 
 def _has_overlay(chunk) -> bool:
-    return any(chunk.get(k) for k in OVERLAY_FIELDS)
+    """Whether the chunk has content the consolidated passes draw for an
+    instanced placement (what instanced draws itself does not count)."""
+    return any(chunk.get(k) for k in _PLACED_FIELDS)
 
 
 def _faces_may_overlay(mesh, paint) -> bool:
@@ -184,10 +197,13 @@ class InstancingMixin:
                         for a, raw in base.get("tcol", {}).items()},
                "ttex": rekey5({k: tp32(raw, 5)
                                for k, raw in base.get("ttex", {}).items()}),
-               "back_vcol": reshade6(base.get("back_vcol", b""),
-                                     tp32(base.get("back_vcol", b""), 6)),
-               "back_tex": rekey5({k: tp32(raw, 5) for k, raw
-                                   in base.get("back_tex", {}).items()}),
+               # Drawn instanced (``_draw_instanced_backs``), not placed.
+               "back_vcol": (b"" if INSTANCED_BACKS else
+                             reshade6(base.get("back_vcol", b""),
+                                      tp32(base.get("back_vcol", b""), 6))),
+               "back_tex": ({} if INSTANCED_BACKS else
+                            rekey5({k: tp32(raw, 5) for k, raw
+                                    in base.get("back_tex", {}).items()})),
                "back_tcol": {k: reshade6(raw, tp32(raw, 6)) for k, raw
                              in base.get("back_tcol", {}).items()},
                "back_ttex": rekey5({k: tp32(raw, 5) for k, raw
@@ -1407,6 +1423,19 @@ class InstancingMixin:
             n = len(raw) // 20
             tex_runs.append((tkey, start, n))
             start += n
+        # Painted backs (opaque), drawn instanced in the back-side pass.
+        bvcol_raw = base.get("back_vcol", b"") if INSTANCED_BACKS else b""
+        btex_parts = []
+        btex_runs = []
+        bstart = 0
+        if INSTANCED_BACKS:
+            for tkey, raw in base.get("back_tex", {}).items():
+                if not raw:
+                    continue
+                btex_parts.append(raw)
+                n = len(raw) // 20
+                btex_runs.append((tkey, bstart, n))
+                bstart += n
         entry = {"key": key,
                  "vcol_vbo": static_vbo(vcol_raw),
                  "vcol_count": len(vcol_raw) // 24,
@@ -1415,7 +1444,13 @@ class InstancingMixin:
                  "dback_vbo": static_vbo(dback_raw),
                  "dback_count": len(dback_raw) // 12,
                  "tex_vbo": static_vbo(b"".join(tex_parts)),
-                 "tex_runs": tex_runs}
+                 "tex_runs": tex_runs,
+                 "bvcol_count": len(bvcol_raw) // 24,
+                 "btex_runs": btex_runs}
+        if bvcol_raw:
+            entry["bvcol_vbo"] = static_vbo(bvcol_raw)
+        if btex_parts:
+            entry["btex_vbo"] = static_vbo(b"".join(btex_parts))
         entry.update(self._wire_proto_vaos(entry))
         # The main program stays BOUND. This is built mid-frame, from a pass
         # that is drawing with it, and releasing it here left every draw
@@ -1465,7 +1500,15 @@ class InstancingMixin:
             v.release()
             return v
         pos = (self._loc_pos, 0, 3)
-        return {"mat_vbo": mat_vbo, "mat_sig": None,
+        backs = {}
+        # Only a prototype with painted backs gets their VAOs.
+        if statics.get("bvcol_vbo") is not None:
+            backs["bvcol_vao"] = vao(statics["bvcol_vbo"],
+                                     (pos, (self._loc_vcolor, 12, 3)), 24)
+        if statics.get("btex_vbo") is not None:
+            backs["btex_vao"] = vao(statics["btex_vbo"],
+                                    (pos, (self._loc_uv, 12, 2)), 20)
+        return {**backs, "mat_vbo": mat_vbo, "mat_sig": None,
                 # vcol: pos(3)+rgb(3); edges, default-back tint: pos(3);
                 # textures: pos(3)+uv(2)
                 "vcol_vao": vao(statics["vcol_vbo"],
@@ -1502,7 +1545,7 @@ class InstancingMixin:
         mirror = entry.pop("mirror", None)
         if mirror is not None:
             for k in ("mat_vbo", "vcol_vao", "edges_vao", "dback_vao",
-                      "tex_vao"):
+                      "tex_vao", "bvcol_vao", "btex_vao"):
                 obj = mirror.get(k)
                 try:
                     obj.destroy()
@@ -1908,6 +1951,77 @@ class InstancingMixin:
             self._program.setUniformValue1f(self._loc_opacity, 1.0)
             self._gl.glDepthMask(GL_FALSE)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
+
+    def _draw_instanced_backs(self, mode, xray) -> None:
+        """The painted backs of the instanced placements (``INSTANCED_BACKS``),
+        drawn as the consolidated back-side pass draws its own: front faces
+        culled, no polygon offset (they win the depth test over the front
+        copy from behind), colour per vertex or the texture, re-shaded for
+        each placement's turn (#482). Opaque and depth-tested, so the order
+        the placements come in changes nothing."""
+        if not INSTANCED_BACKS or mode not in ("textures", "shaded", "xray"):
+            return
+        by_proto = getattr(self, "_frame_instanced", None)
+        if not by_proto:
+            return
+        # The entries the faces pass of this frame made, read as they are:
+        # made or remade here, mid-frame, a prototype's VAOs went back to
+        # the driver under the recorded lean pass that still drew with them
+        # (a copy stretched to the origin in a view drawn cold, 06-12).
+        made = getattr(self, "_proto_draw", None) or {}
+        extra = None
+        for mesh, paint, groups, mirrored in by_proto.values():
+            own = made.get((id(mesh), _material_sig(paint)))
+            if own is None or (not own.get("bvcol_count")
+                               and not own.get("btex_runs")):
+                continue
+            entry = self._proto_view(own, mirrored)
+            if extra is None:
+                extra = self.context().extraFunctions()
+                if xray:
+                    self._gl.glDepthMask(GL_FALSE)
+                self._gl.glEnable(GL_CULL_FACE)
+                self._gl.glCullFace(GL_FRONT)
+                self._program.setUniformValue(self._loc_reshade, 1)
+            self._front_face(mirrored)
+            for lote, fade in self._instanced_batches(groups):
+                if not lote:
+                    continue
+                n = self._update_inst_matrices(entry, lote)
+                self._program.setUniformValue1f(self._loc_fade, fade)
+                if entry.get("bvcol_count"):
+                    self._program.setUniformValue(self._loc_use_vcolor, 1)
+                    entry["bvcol_vao"].bind()
+                    extra.glDrawArraysInstanced(
+                        GL_TRIANGLES, 0, entry["bvcol_count"], n)
+                    entry["bvcol_vao"].release()
+                    self._program.setUniformValue(self._loc_use_vcolor, 0)
+                if entry.get("btex_runs"):
+                    self._program.setUniformValue(self._loc_use_tex, 1)
+                    entry["btex_vao"].bind()
+                    for (path, shade), s0, cnt in entry["btex_runs"]:
+                        tex = self._get_texture(path)
+                        if tex is None:
+                            continue
+                        self._program.setUniformValue1f(self._loc_shade,
+                                                        float(shade))
+                        self._set_cutout(getattr(tex, "_cutout", False))
+                        tex.bind(0)
+                        extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
+                        tex.release(0)
+                    entry["btex_vao"].release()
+                    self._set_cutout(False)
+                    self._program.setUniformValue1f(self._loc_shade, 1.0)
+                    self._program.setUniformValue(self._loc_use_tex, 0)
+        if extra is None:
+            return
+        self._front_face(False)
+        self._program.setUniformValue(self._loc_reshade, 0)
+        self._program.setUniformValue1f(self._loc_fade, 0.0)
+        self._gl.glDisable(GL_CULL_FACE)
+        if xray:
+            self._program.setUniformValue1f(self._loc_opacity, 1.0)
+            self._gl.glDepthMask(GL_FALSE)
 
     def _draw_instanced_raw(self) -> None:
         """Geometry-only instanced draw — the section-fill stencil pass."""
