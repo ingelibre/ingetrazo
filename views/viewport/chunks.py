@@ -945,6 +945,28 @@ class ChunkCacheMixin:
             if chunk.get("fvcol"):
                 fcull_vcol_parts.append(chunk["fvcol"])
 
+        # The instanced placements' glass and back sides: the opaque rest
+        # of each draws instanced, this part needs the global order of the
+        # translucent passes (see InstancingMixin._overlay_chunk). After
+        # every static object, so none of their offsets moves.
+        overlay_of = getattr(self, "_overlay_placements", None)  # stub VPs
+        for g in (overlay_of(draw_groups) if overlay_of is not None else ()):
+            chunk = self._overlay_chunk(g)
+            for a, raw in chunk["tcol"].items():
+                tcol_runs.setdefault(a, []).append(raw)
+            for key, raw in chunk["ttex"].items():
+                ttex_runs.setdefault(key, []).append(raw)
+            if chunk["back_vcol"]:
+                back_vcol_parts.append(chunk["back_vcol"])
+            for key, raw in chunk["back_tex"].items():
+                back_tex_runs.setdefault(key, []).append(raw)
+            for key, raw in chunk["back_tcol"].items():
+                back_tcol_runs.setdefault(key, []).append(raw)
+            for key, raw in chunk["back_ttex"].items():
+                back_ttex_runs.setdefault(key, []).append(raw)
+            if chunk["fvcol"]:
+                fcull_vcol_parts.append(chunk["fvcol"])
+
         # Kept as a part LIST (not one concatenated blob) so the upload can
         # tell which pieces changed; the trailing runs below append to it.
         subj_raw = subj_vcol.tobytes()
@@ -1718,6 +1740,77 @@ class ChunkCacheMixin:
                 cur["ikey"] = key
                 cur["rev"] += 1
                 return cur
+        m = self._placement_makers(base, xf)
+        tp, tv, det, tp32 = m["tp"], m["tv"], m["det"], m["tp32"]
+        reshade6, rekey5, tn, soft_pts = (m["reshade6"], m["rekey5"],
+                                          m["tn"], m["soft_pts"])
+
+        # What the pick index reads is made now; what only drawing reads
+        # waits until something draws it (see _LazyChunk).
+        entry = _LazyChunk({
+            "ikey": key,
+            "uid": next(_chunk_uid),
+            "rev": (cur["rev"] + 1) if cur is not None else 0,
+            "nv": base["nv"], "ne": base["ne"], "nf": base["nf"],
+            "edges": tp32(base["edges"], 3, tris=False),
+            "faces": base["faces"],
+            "areas": base["areas"] * (abs(det) ** (2.0 / 3.0)),
+            "v0": tp(base["v0"]) if base["v0"] is not None else None,
+            "e1": tv(base["e1"]) if base["e1"] is not None else None,
+            "e2": tv(base["e2"]) if base["e2"] is not None else None,
+            "tri_ent": base["tri_ent"],
+            "soft_single": base["soft_single"],
+        }, {
+            "dback": lambda: tp32(base.get("dback", b""), 3),
+            "vcol": lambda: reshade6(base["vcol"], tp32(base["vcol"], 6)),
+            "by_texture": lambda: rekey5(
+                {p: tp32(raw, 5) for p, raw in base["by_texture"].items()}),
+            "tcol": lambda: {a: reshade6(raw, tp32(raw, 6))
+                             for a, raw in base.get("tcol", {}).items()},
+            "ttex": lambda: rekey5({k: tp32(raw, 5) for k, raw
+                                    in base.get("ttex", {}).items()}),
+            "back_vcol": lambda: reshade6(
+                base.get("back_vcol", b""),
+                tp32(base.get("back_vcol", b""), 6)),
+            "back_tex": lambda: rekey5({k: tp32(raw, 5) for k, raw
+                                        in base.get("back_tex", {}).items()}),
+            "back_tcol": lambda: {
+                k: reshade6(raw, tp32(raw, 6))
+                for k, raw in base.get("back_tcol", {}).items()},
+            "back_ttex": lambda: rekey5({k: tp32(raw, 5) for k, raw in
+                                         base.get("back_ttex", {}).items()}),
+            "fvcol": lambda: reshade6(base.get("fvcol", b""),
+                                      tp32(base.get("fvcol", b""), 6)),
+            "soft_pts": soft_pts,
+            "soft_n0": lambda: tn(base["soft_n0"]),
+            "soft_c0": lambda: (tp(base["soft_c0"]) if len(base["soft_c0"])
+                                else base["soft_c0"]),
+            "soft_n1": lambda: tn(base["soft_n1"]),
+            "soft_c1": lambda: (tp(base["soft_c1"]) if len(base["soft_c1"])
+                                else base["soft_c1"]),
+        })
+        bb = base.get("bbox")
+        if bb is not None:
+            corners = np.array([(x, y, z)
+                                for x in (bb[0][0], bb[1][0])
+                                for y in (bb[0][1], bb[1][1])
+                                for z in (bb[0][2], bb[1][2])])
+            tc = tp(corners)
+            entry["bbox"] = (tuple(float(v) for v in tc.min(axis=0)),
+                             tuple(float(v) for v in tc.max(axis=0)))
+        else:
+            entry["bbox"] = None
+        cache[id(group)] = entry
+        return entry
+
+    def _placement_makers(self, base, xf) -> dict:
+        """How a prototype's local chunk ``base`` turns into placement
+        ``xf``'s, field by field: the maps (``tp`` points, ``tv`` vectors,
+        ``tp32`` packed rows), the light's re-shade of a turned copy
+        (``reshade6``, ``rekey5``) and the soft-edge helpers. Shared by the
+        whole bake of a placement (:meth:`_instance_chunk`) and the part of
+        it the consolidated passes still draw (:meth:`_overlay_chunk`)."""
+        import numpy as np
         L, tv, tp = _placed_maps(xf)
 
         det = float(np.linalg.det(L))
@@ -1814,63 +1907,9 @@ class ChunkCacheMixin:
                 sp = s6.astype(np.float32)
             return sp
 
-        # What the pick index reads is made now; what only drawing reads
-        # waits until something draws it (see _LazyChunk).
-        entry = _LazyChunk({
-            "ikey": key,
-            "uid": next(_chunk_uid),
-            "rev": (cur["rev"] + 1) if cur is not None else 0,
-            "nv": base["nv"], "ne": base["ne"], "nf": base["nf"],
-            "edges": tp32(base["edges"], 3, tris=False),
-            "faces": base["faces"],
-            "areas": base["areas"] * (abs(det) ** (2.0 / 3.0)),
-            "v0": tp(base["v0"]) if base["v0"] is not None else None,
-            "e1": tv(base["e1"]) if base["e1"] is not None else None,
-            "e2": tv(base["e2"]) if base["e2"] is not None else None,
-            "tri_ent": base["tri_ent"],
-            "soft_single": base["soft_single"],
-        }, {
-            "dback": lambda: tp32(base.get("dback", b""), 3),
-            "vcol": lambda: reshade6(base["vcol"], tp32(base["vcol"], 6)),
-            "by_texture": lambda: rekey5(
-                {p: tp32(raw, 5) for p, raw in base["by_texture"].items()}),
-            "tcol": lambda: {a: reshade6(raw, tp32(raw, 6))
-                             for a, raw in base.get("tcol", {}).items()},
-            "ttex": lambda: rekey5({k: tp32(raw, 5) for k, raw
-                                    in base.get("ttex", {}).items()}),
-            "back_vcol": lambda: reshade6(
-                base.get("back_vcol", b""),
-                tp32(base.get("back_vcol", b""), 6)),
-            "back_tex": lambda: rekey5({k: tp32(raw, 5) for k, raw
-                                        in base.get("back_tex", {}).items()}),
-            "back_tcol": lambda: {
-                k: reshade6(raw, tp32(raw, 6))
-                for k, raw in base.get("back_tcol", {}).items()},
-            "back_ttex": lambda: rekey5({k: tp32(raw, 5) for k, raw in
-                                         base.get("back_ttex", {}).items()}),
-            "fvcol": lambda: reshade6(base.get("fvcol", b""),
-                                      tp32(base.get("fvcol", b""), 6)),
-            "soft_pts": soft_pts,
-            "soft_n0": lambda: tn(base["soft_n0"]),
-            "soft_c0": lambda: (tp(base["soft_c0"]) if len(base["soft_c0"])
-                                else base["soft_c0"]),
-            "soft_n1": lambda: tn(base["soft_n1"]),
-            "soft_c1": lambda: (tp(base["soft_c1"]) if len(base["soft_c1"])
-                                else base["soft_c1"]),
-        })
-        bb = base.get("bbox")
-        if bb is not None:
-            corners = np.array([(x, y, z)
-                                for x in (bb[0][0], bb[1][0])
-                                for y in (bb[0][1], bb[1][1])
-                                for z in (bb[0][2], bb[1][2])])
-            tc = tp(corners)
-            entry["bbox"] = (tuple(float(v) for v in tc.min(axis=0)),
-                             tuple(float(v) for v in tc.max(axis=0)))
-        else:
-            entry["bbox"] = None
-        cache[id(group)] = entry
-        return entry
+        return {"tp": tp, "tv": tv, "det": det, "tp32": tp32,
+                "reshade6": reshade6, "rekey5": rekey5, "tn": tn,
+                "soft_pts": soft_pts}
 
     def _shift_instance_entry(self, entry, d: QVector3D) -> None:
         """Translate a cached instance chunk in place (Move drag fast path)."""

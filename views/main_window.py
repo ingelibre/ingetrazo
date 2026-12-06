@@ -3264,7 +3264,7 @@ class MainWindow(QMainWindow):
         # window opened with — the layout is saved on closing, so a tray
         # left wide opened wide, and «restoring» to that changed nothing.
         self._give_tray_factory_width()
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
         QTimer.singleShot(0, self, self._place_sidebar_handle)
 
     def _fill_panels_menu(self, menu, area=None) -> None:
@@ -3392,7 +3392,7 @@ class MainWindow(QMainWindow):
         key = dock.property("icon_key")
         if key:
             self.set_dock_icon(dock, str(key))
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
 
     def _listed_trays(self) -> list:
         """The tabs Window ▸ Panels lists and «Show all panels» opens: all
@@ -3730,7 +3730,7 @@ class MainWindow(QMainWindow):
         btn.clicked.connect(lambda: act.setChecked(not act.isChecked()))
         self._left_handle = btn
         from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
         QTimer.singleShot(0, self, self._place_sidebar_handle)
 
     def dock_tabs_vertical(self) -> bool:
@@ -3860,6 +3860,21 @@ class MainWindow(QMainWindow):
         return [tb for tb in self.findChildren(QTabBar)
                 if tb.parent() in hosts]
 
+    def _style_dock_tabs_soon(self) -> None:
+        """One pass of :meth:`_style_dock_tabs` at the next turn of the
+        event loop, however many ask before it comes: every dock's
+        visibility, place and icon signals ask, and while the window is
+        built they came 243 times, each pass a findChildren over the whole
+        window (~1 s of the start, 05-12)."""
+        if self.__dict__.get("_dock_tabs_due"):
+            return
+        self._dock_tabs_due = True
+
+        def run():
+            self._dock_tabs_due = False
+            self._style_dock_tabs()
+        QTimer.singleShot(0, self, run)
+
     def _style_dock_tabs(self) -> None:
         """Icons only (the name is the tooltip and heads the panel), scroll
         arrows when even so they do not fit. Qt makes a tab bar per tabbed
@@ -3895,7 +3910,7 @@ class MainWindow(QMainWindow):
         for d in self._sidebar_docks():
             if d.property("ingetrazo_titles") is None:
                 d.setProperty("ingetrazo_titles", True)
-                bump = lambda *_a: QTimer.singleShot(0, self, self._style_dock_tabs)
+                bump = lambda *_a: self._style_dock_tabs_soon()
                 d.visibilityChanged.connect(bump)
                 d.dockLocationChanged.connect(bump)
                 d.windowIconChanged.connect(bump)
@@ -4202,7 +4217,7 @@ class MainWindow(QMainWindow):
             act.blockSignals(True)
             act.setChecked(True)
             act.blockSignals(False)
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
         QTimer.singleShot(0, self, self._place_sidebar_handle)
 
     def _set_left_sidebar_visible(self, on: bool) -> None:
@@ -4233,7 +4248,7 @@ class MainWindow(QMainWindow):
         t = event.type()
         if obj is self or obj is self.__dict__.get("_panels_float"):
             if t == QEvent.ChildAdded:
-                QTimer.singleShot(0, self, self._style_dock_tabs)
+                self._style_dock_tabs_soon()
             return False
         is_bar = bool(obj.property("ingetrazo_watched")) \
             if hasattr(obj, "property") else False
@@ -4418,7 +4433,7 @@ class MainWindow(QMainWindow):
             st.setValue("ui/panels_floating", "0")
             if win is not None:
                 win.hide()
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
         QTimer.singleShot(0, self, self._place_sidebar_handle)
 
     def _float_docks(self, docks, front) -> None:
@@ -4537,7 +4552,7 @@ class MainWindow(QMainWindow):
             return
         front = trays.get(str(st.value("ui/panels_float_front", "")))
         self._float_docks(docks, front if front in docks else docks[0])
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
         QTimer.singleShot(0, self, self._place_sidebar_handle)
 
     def _dock_panels_for_saving(self) -> None:
@@ -10034,7 +10049,7 @@ class MainWindow(QMainWindow):
         dock.setFeatures(QDockWidget.DockWidgetMovable)
         dock.show()
         dock.raise_()
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
 
     def hide_photo_dock(self) -> None:
         """The editing ended: the tab goes, and the one that was in front
@@ -10048,7 +10063,7 @@ class MainWindow(QMainWindow):
         self._photo_dock_prev = None
         if prev is not None and not prev.isHidden():
             prev.raise_()
-        QTimer.singleShot(0, self, self._style_dock_tabs)
+        self._style_dock_tabs_soon()
 
     def edit_photo_lines(self, view=None):
         """Lay the lines of the photo scene ``view`` — by default the one
@@ -12802,10 +12817,20 @@ class MainWindow(QMainWindow):
         """Pre-build the render/pick caches of freshly imported groups while
         the progress dialog is still up — otherwise the first orbit after a
         big import freezes ~5 s building them."""
+        vp = self.viewport
+        cb(0.97, "Preparing display…")
         for g in getattr(cmd, "added_groups", []):
-            cb(0.97, "Preparing display…")
             try:
-                self.viewport._group_chunk(g)
+                # A copy the GPU draws from its prototype needs only the
+                # prototype baked, once: the copy's own bake (for picks,
+                # which manage without it) cost one transformed copy of
+                # the prototype per placement — 223 trees of 2 600 leaf
+                # images came to 580 000 faces again (06-12).
+                if vp._instanced_eligible(g):
+                    from views.viewport._support import _paint_of
+                    vp._proto_base_chunk(g.mesh, _paint_of(vp, g))
+                else:
+                    vp._group_chunk(g)
             except Exception:  # noqa: BLE001 — display cache only; never fatal
                 pass
         cb(1.0, "Done")

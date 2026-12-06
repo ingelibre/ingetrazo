@@ -1040,6 +1040,14 @@ def _image_use_key(child, placed, inherited):
     return id(child), struct.pack("=16f", *placed.data()), inherited
 
 
+class _OutOfBudget(Exception):
+    """The image attachment tests ran out of time (_IMAGE_TEST_BUDGET_S)."""
+
+
+#: More images than this in one file, and those that stay put share one
+#: group per name and tag instead of a group each.
+_IMAGE_GROUPS_MAX = 5000
+
 #: Seconds the cut-out images of one file may spend finding whether they
 #: rest on a face; the rest stay put, as plain images.
 _IMAGE_TEST_BUDGET_S = 5.0
@@ -1091,9 +1099,10 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
                     # Past the budget an image is not tested: it stays where
                     # it is, as a plain image (VIVIENDA MULTIFAMILIAR.skp,
                     # 05-12: 829 487 placements of two images, one walk of
-                    # the model each, never opened).
-                    flags[key] = False
-                elif key not in flags:
+                    # the model each, never opened). Nor is the rest of the
+                    # tree walked: a missing flag reads as False.
+                    raise _OutOfBudget
+                if key not in flags:
                     faces = _image_quad_faces(child, seen, attr_map, inh)
                     tex = next((a["texture"]["path"] for _o, _h, a in faces
                                 if a and "texture" in a), None)
@@ -1109,8 +1118,11 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
             else:
                 walk(child, placed, inh, world)
 
-    for root in roots:
-        walk(root, QMatrix4x4(), None, top=True)
+    try:
+        for root in roots:
+            walk(root, QMatrix4x4(), None, top=True)
+    except _OutOfBudget:
+        pass
     return flags
 
 def _soft_edge_segments(defn, xform, out) -> None:
@@ -1574,6 +1586,56 @@ def _mark_projected_faces(defn, attr_map) -> None:
                 f._projected = True
 
 
+def _proto_placements(protos) -> list:
+    """How many times each prototype is placed in the model: its own
+    placements plus, through every parent that places it, the parent's."""
+    parents: dict = {}
+    for i, pr in enumerate(protos):
+        for kid in pr["children"]:
+            parents.setdefault(kid["proto"], []).append(i)
+    memo: dict = {}
+
+    def total(i, depth=0):
+        if i in memo:
+            return memo[i]
+        if depth > 64:          # a malformed file must not spin
+            return 0
+        memo[i] = 0             # a cycle counts once
+        n = len(protos[i]["instances"])
+        for par in parents.get(i, ()):
+            n += total(par, depth + 1)
+        memo[i] = n
+        return n
+
+    return [total(i) for i in range(len(protos))]
+
+
+#: A prototype placed at least this many times keeps its images inside.
+_IMAGE_PROTO_PLACEMENTS = 16
+
+
+def _keep_images_in_protos(protos, attr_map) -> None:
+    """Move the plain images of much-placed prototypes into their faces."""
+    if not any(pr.get("_images") for pr in protos):
+        return
+    counts = _proto_placements(protos)
+    for i, pr in enumerate(protos):
+        imgs = pr.get("_images")
+        if not imgs or counts[i] < _IMAGE_PROTO_PLACEMENTS:
+            continue
+        rest = []
+        for child, placed, inh, lay in imgs:
+            if not getattr(child, "is_image", False):
+                rest.append((child, placed, inh, lay))
+                continue
+            for outer, holes, attrs in _image_quad_faces(
+                    child, placed, attr_map, inh):
+                if lay:
+                    attrs = {**(attrs or {}), "layer": lay}
+                pr["faces"].append((outer, holes, attrs))
+        pr["_images"] = rest
+
+
 def _merge_equal_protos(protos):
     """Fold prototypes with identical content onto one entry, repointing
     every reference.
@@ -1872,14 +1934,31 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 return True
         return False
 
+    def _subtree_faces_camera(d, stack=frozenset()):
+        if getattr(d, "always_faces_camera", False):
+            return True
+        if id(d) in stack:
+            return False
+        for ins in getattr(d, "instances", []):
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is not None and not getattr(c, "is_image", False) \
+                    and _subtree_faces_camera(c, stack | {id(d)}):
+                return True
+        return False
+
     def _shareable(d) -> bool:
-        # Face-me-carrying subtrees (images, face-camera components) are
-        # excluded from sharing: each copy's billboard needs its own world
-        # spot. Tagged-instance-carrying subtrees too: each copy's tagged
-        # subtree must extract as its own layer group (the tagged child
-        # itself usually re-shares one level down, with per-placement
-        # layers). Hidden placements count as tagged ones (``_kept``).
-        return not (_subtree_has_faceme(d) or _subtree_has_kept(d))
+        # Face-camera components are excluded from sharing: each copy's
+        # billboard needs its own world spot. Plain images no longer are
+        # (06-12): a prototype placed many times keeps them inside, drawn
+        # once and repeated by the GPU, and one placed a few times sends
+        # them out per placement as before (_keep_images_in_protos) — a
+        # plant whose leaves are images was copied whole, leaves and all,
+        # for each of its 829 387 leaf placements. Tagged-instance-carrying
+        # subtrees too: each copy's tagged subtree must extract as its own
+        # layer group (the tagged child itself usually re-shares one level
+        # down, with per-placement layers). Hidden placements count as
+        # tagged ones (``_kept``).
+        return not (_subtree_faces_camera(d) or _subtree_has_kept(d))
 
     proto_ids = set()
     for did, cnt in uses.items():
@@ -2230,6 +2309,17 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
             # And whether each copy is hidden: one can be, the next not.
             protos[idx]["instance_hidden"] = [u[4] for u in uses]
 
+    # Images inside a prototype placed many times stay IN it, as textured
+    # faces in its local coordinates: the view then draws them once and the
+    # GPU repeats them (instancing). The file has no face-me flag for an
+    # image, and the program that made it never turns one: only the
+    # free-standing cut-outs placed a few times (the plaza's bull and
+    # statue) are turned here. Taken out one per placement, the 829 387
+    # leaves of VIVIENDA MULTIFAMILIAR.skp (05-12) were as many groups and
+    # never finished preparing the view. "Always faces camera" components
+    # still leave as billboards.
+    _keep_images_in_protos(protos, attr_map)
+
     # The face-me pieces a prototype holds turn toward the camera from
     # their own WORLD spot, so they leave it like the ones outside any
     # prototype: one per placement, its matrix composed down the tree, its
@@ -2257,6 +2347,11 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     # "always faces camera" component (Susan) flattens its whole subtree
     # into one billboard group — the flag decides, no heuristic needed.
     image_boxes: dict = {}
+    # A file with a great many images (a hedge of 829 387 leaf images,
+    # VIVIENDA MULTIFAMILIAR.skp, 05-12): one group each never finished
+    # preparing the view and filled the memory. Past _IMAGE_GROUPS_MAX the
+    # images that stay put share one group per name and tag.
+    merged: dict | None = {} if len(image_uses) > _IMAGE_GROUPS_MAX else None
     for child, placed, inh, lay in image_uses:
         if getattr(child, "is_image", False):
             faces = _image_quad_faces(child, placed, attr_map, inh)
@@ -2266,7 +2361,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
             # face, like a logo on a device (#429): the file has no face-me
             # flag for images, and they are never turned.
             if image_flags is not None:
-                billboard = image_flags[_image_use_key(child, placed, inh)]
+                billboard = image_flags.get(
+                    _image_use_key(child, placed, inh), False)
             else:
                 billboard = bool(tex and _image_has_cutout(tex)
                                  and not _rests_on_a_face(
@@ -2277,6 +2373,22 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                      inherited=inh)
             billboard = True
         if not faces:
+            continue
+        if merged is not None and not billboard:
+            mkey = (getattr(child, "name", None) or name, lay)
+            gp = merged.get(mkey)
+            if gp is not None:
+                gp["faces"].extend(faces)
+                continue
+            # With (no) edge flags of the file's own: the bulk build, in
+            # one vectorised pass and with no coplanar fusion, which a
+            # quarter of a million picture quads do not need.
+            gp = merged[mkey] = {"name": mkey[0], "faces": list(faces),
+                                 "billboard": False,
+                                 "soft_edges": SoftSegments()}
+            if lay:
+                gp["layer"] = lay
+            groups.append(gp)
             continue
         gp = {"name": getattr(child, "name", None) or name,
               "faces": faces, "billboard": billboard}

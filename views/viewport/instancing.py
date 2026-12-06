@@ -39,6 +39,17 @@ def _group_cut_sig(scene) -> tuple:
     return group_cut_signature(scene)
 
 
+#: The fields of a chunk the consolidated passes draw for an instanced
+#: placement: translucent and back-side runs, which need the global draw
+#: order the instanced pass does not keep.
+OVERLAY_FIELDS = ("tcol", "ttex", "back_vcol", "back_tex", "back_tcol",
+                  "back_ttex", "fvcol")
+
+
+def _has_overlay(chunk) -> bool:
+    return any(chunk.get(k) for k in OVERLAY_FIELDS)
+
+
 class InstancingMixin:
     """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 
@@ -78,32 +89,79 @@ class InstancingMixin:
 
     def _proto_instanceable(self, mesh, paint) -> bool:
         """Whether prototype ``mesh`` baked in container ``paint`` can be
-        drawn instanced: not with translucent, back-side or glass content,
-        which rides the consolidated passes."""
-        # The answer is the prototype's (and its paint's), which the
-        # placements epoch covers: once per prototype, not per placement
-        # (64 000 calls per rebuild on the plant of #158, ~1.5 s an undo).
-        epoch_of = getattr(self, "_placements_epoch", None)
-        memo = None
-        if epoch_of is not None:
-            epoch = epoch_of()
-            memo = getattr(self, "_elig_memo", None)
-            if memo is None or memo[0] != epoch:
-                memo = self._elig_memo = (epoch, {})
-            mkey = (id(mesh), _material_sig(paint))
-            hit = memo[1].get(mkey)
-            if hit is not None and hit[0] is mesh:
-                return hit[1]
-        base = self._proto_base_chunk(mesh, paint)
-        # Translucent / back-side / glass content still rides the
-        # consolidated passes (they need global draw ordering).
-        ok = not (base.get("tcol") or base.get("ttex")
-                  or base.get("back_vcol") or base.get("back_tex")
-                  or base.get("back_tcol") or base.get("back_ttex")
-                  or base.get("fvcol"))
-        if memo is not None:
-            memo[1][mkey] = (mesh, ok)
-        return ok
+        drawn instanced: always, since 06-12. Translucent, back-side and
+        glass content needs the global draw order of the consolidated
+        passes, and only that part goes there, placement by placement
+        (``_overlay_chunk``); the opaque rest draws instanced. Before, a
+        prototype with any such content was baked whole for each placement
+        — a window placed a hundred times was a hundred copies of its frame
+        for the sake of its pane, and VIVIENDA MULTIFAMILIAR.skp baked 13
+        million faces so."""
+        return True
+
+    def _proto_has_overlay(self, mesh, paint=None) -> bool:
+        """Whether the prototype has translucent or back-side content, which
+        its instanced placements add to the consolidated passes."""
+        return _has_overlay(self._proto_base_chunk(mesh, paint))
+
+    def _overlay_chunk(self, g):
+        """The translucent and back-side runs of instanced placement ``g``,
+        in world coordinates — the part of it the consolidated passes draw
+        (the opaque rest draws instanced). Cached per placement on its
+        matrix and its prototype's bake; nothing else of the placement is
+        baked (no pick arrays, no opaque copy)."""
+        base = self._proto_base_chunk(g.mesh, _paint_of(self, g))
+        key = (base["uid"], tuple(g.xform.data()), base.get("rev"))
+        cache = getattr(self, "_overlay_chunks", None)
+        if cache is None:
+            cache = self._overlay_chunks = {}
+        hit = cache.get(id(g))
+        if hit is not None and hit["okey"] == key:
+            return hit
+        m = self._placement_makers(base, g.xform)
+        tp32, reshade6, rekey5 = m["tp32"], m["reshade6"], m["rekey5"]
+        out = {"okey": key,
+               "tcol": {a: reshade6(raw, tp32(raw, 6))
+                        for a, raw in base.get("tcol", {}).items()},
+               "ttex": rekey5({k: tp32(raw, 5)
+                               for k, raw in base.get("ttex", {}).items()}),
+               "back_vcol": reshade6(base.get("back_vcol", b""),
+                                     tp32(base.get("back_vcol", b""), 6)),
+               "back_tex": rekey5({k: tp32(raw, 5) for k, raw
+                                   in base.get("back_tex", {}).items()}),
+               "back_tcol": {k: reshade6(raw, tp32(raw, 6)) for k, raw
+                             in base.get("back_tcol", {}).items()},
+               "back_ttex": rekey5({k: tp32(raw, 5) for k, raw
+                                    in base.get("back_ttex", {}).items()}),
+               "fvcol": reshade6(base.get("fvcol", b""),
+                                 tp32(base.get("fvcol", b""), 6))}
+        if len(cache) > 4 * max(64, len(getattr(self, "_inst_pool", (0, ()))[1]
+                                         if getattr(self, "_inst_pool", None)
+                                         else ())):
+            cache.clear()                  # ids of placements long gone
+        cache[id(g)] = out
+        return out
+
+    def _overlay_placements(self, groups):
+        """Of ``groups`` (the placements in draw order), the instanced ones
+        whose prototype has translucent or back-side content, not moving —
+        a moving one draws whole in the groups preview. Kept per placements
+        epoch: walking every placement each sync was the cost #158 cut."""
+        pv = getattr(self, "_preview_groups", None) or ()
+        key = (self._placements_epoch(), id(self.scene.mesh),
+               tuple(map(id, groups)), tuple(sorted(pv)))
+        memo = getattr(self, "_overlay_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        out = [g for g in groups
+               if id(g) not in pv
+               and getattr(g, "xform", None) is not None
+               and not getattr(g, "billboard", False)
+               and self.scene.entity_visible(g)
+               and self._instanced_eligible(g)
+               and self._proto_has_overlay(g.mesh, _paint_of(self, g))]
+        self._overlay_memo = (key, out)
+        return out
 
     def _proto_base_chunk(self, mesh, paint=None):
         """The prototype's chunk in LOCAL coordinates (the same wrapper
