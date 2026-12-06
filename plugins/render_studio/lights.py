@@ -514,21 +514,30 @@ def iter_object_lights(scene):
     """``(group, path, frame, light)`` for every light on an object, its frame
     the world matrix of the object's axes. ``path`` is the uids from the
     top-level object down. Hidden objects and hidden tags give none."""
-    def walk(group, base, path, inherited):
+    # The matrices are composed only down to a group that holds a light:
+    # most placements hold none, and multiplying every one of them was ~0.8 s
+    # after each edit of a model of 33 746 placements (06-12).
+    def walk(group, chain, path, inherited):
         if getattr(group, "hidden", False):
             return
         layer = getattr(group, "layer", None) or inherited
         if not _layer_shown(scene, layer):
             return
-        world, frame = _frame_of(group, base)
+        chain = chain + (group,)
         here = path + (getattr(group, "uid", str(id(group))),)
-        for lt in group_lights(group):
-            yield group, here, frame, lt
+        lts = group_lights(group)
+        if lts:
+            base = None
+            for g in chain[:-1]:
+                base, _f = _frame_of(g, base)
+            _world, frame = _frame_of(group, base)
+            for lt in lts:
+                yield group, here, frame, lt
         for child in getattr(group, "children", None) or ():
-            yield from walk(child, world, here, layer)
+            yield from walk(child, chain, here, layer)
 
     for g in list(getattr(scene, "groups", None) or ()):
-        yield from walk(g, None, (), None)
+        yield from walk(g, (), (), None)
 
 
 def symbols_out_of_render(scene) -> list:
