@@ -9,6 +9,7 @@ follow [SemVer](https://semver.org).
 ### Añadido
 
 - La importación de `.skp` conserva los componentes dinámicos de SketchUp: cada pieza con atributos, fórmulas u opciones sigue siendo una colocación anidada, con sus atributos en `group.ext["skp_dc_import"]` (lo que lee el motor de componentes dinámicos), sin necesitar la extensión *skp_dc_import*. Un archivo que es un componente dinámico guardado entra como un solo componente.
+- La importación de `.skp` convierte las luces de Enscape (puntual, foco, lineal, rectangular y disco) y los objetos de su biblioteca: las luces quedan en el componente para Render Studio, y los objetos, de los que el archivo solo trae la envolvente, entran como sustitutos translúcidos que el render deja fuera.
 
 ## [0.6.4.2] — 2026-11-29
 

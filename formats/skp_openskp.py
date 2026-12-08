@@ -1559,7 +1559,7 @@ def _merge_equal_protos(protos):
                 e = protos[i]
                 sig = repr((e["faces"], e["soft_edges"], e["children"],
                             e.get("loose_edges"), e.get("component", True),
-                            e.get("dynamic")))
+                            e.get("dynamic"), e.get("enscape")))
                 first = seen.setdefault(sig, i)
                 if first != i:
                     remap[i] = first
@@ -1898,7 +1898,12 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     # part, and the formulas read the parts around it: a part with them, all
     # it holds and all that holds it stay nested placements.
     dyn_defs, dyn_instances, dyn_model = _dynamic_components(model, by_id, roots)
-    _dynamic_prototypes(roots, by_id, dyn_defs, dyn_instances, proto_ids, uses)
+    # A render plug-in's lights and library objects belong to a placement
+    # too: those parts stay placements the same way.
+    from formats import skp_enscape
+    ens_defs, ens_instances = skp_enscape.collect(by_id, roots)
+    _dynamic_prototypes(roots, by_id, {**dyn_defs, **ens_defs},
+                        {**dyn_instances, **ens_instances}, proto_ids, uses)
     # Which definitions the file places as GROUPS, not components (see
     # openskp_compat): they import as groups.
     from formats import openskp_compat
@@ -2159,6 +2164,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                        "_images": local_images}
         if did in dyn_defs:
             protos[idx]["dynamic"] = dyn_defs[did]
+        if did in ens_defs:
+            protos[idx]["enscape"] = ens_defs[did]
         return idx
 
     for (did, inh), uses in list(proto_uses.items()):
@@ -2253,6 +2260,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         payload["dynamic"] = {
             "instances": dyn_instances, "model": dyn_model,
             "name": Path(skp_path).stem if skp_path else ""}
+    if ens_instances:
+        payload["enscape_instances"] = ens_instances
     if not groups and not any(e["faces"] or e["children"]
                               or e.get("loose_edges") for e in protos):
         # Nothing to draw. Either the parser missed the geometry (→ None,
