@@ -339,6 +339,23 @@ def _conform_t_junctions(v, t, f, rel_tol: float = 1e-9):
             np.asarray(out_f, dtype=np.uint32))
 
 
+def _weld_triangles(v: np.ndarray, t: np.ndarray, fid: np.ndarray):
+    """Normalize kernel output triangles to the vertex identities ``Mesh``
+    will actually weld, substituting one representative position per welded
+    vertex and discarding triangles whose corners collapse to fewer than
+    three distinct vertices."""
+    if len(t) == 0:
+        return [], np.empty((0, 3), dtype=np.int64), np.empty(0, dtype=np.int64)
+    used, inv = np.unique(t.reshape(-1), return_inverse=True)
+    vobjs, pids = Mesh().bulk_weld(v[used])
+    wt = pids[inv.reshape(-1, 3)]
+    keep = ((wt[:, 0] != wt[:, 1])
+            & (wt[:, 1] != wt[:, 2])
+            & (wt[:, 2] != wt[:, 0]))
+    reps = [vobj.position for vobj in vobjs]
+    return reps, wt[keep], fid[keep]
+
+
 def _loops_from(man, sources: _Sources, drop_voids: bool = False):
     """The result's triangles as ``(pts, attrs, fid)`` loops, optionally
     without the inner shells (Outer Shell)."""
@@ -348,14 +365,14 @@ def _loops_from(man, sources: _Sources, drop_voids: bool = False):
     fid = np.asarray(mesh.face_id, dtype=np.int64)
     if len(t) == 0:
         return []
-    keep = np.ones(len(t), dtype=bool)
     if drop_voids:
         keep = _outer_shell_mask(v, t)
+        t = t[keep]
+        fid = fid[keep]
+    reps, wt, fid = _weld_triangles(v, t, fid)
     loops = []
-    for (i, j, k), f, ok in zip(t.tolist(), fid.tolist(), keep.tolist()):
-        if not ok:
-            continue
-        pts = [QVector3D(*v[i]), QVector3D(*v[j]), QVector3D(*v[k])]
+    for (i, j, k), f in zip(wt.tolist(), fid.tolist()):
+        pts = [QVector3D(reps[i]), QVector3D(reps[j]), QVector3D(reps[k])]
         attrs = sources.attrs[f] if 0 <= f < len(sources.attrs) else {}
         loops.append((pts, attrs, f))
     return loops
