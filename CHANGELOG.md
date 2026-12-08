@@ -137,11 +137,13 @@ follow [SemVer](https://semver.org).
 - **Al desmarcar el corte que corta**, ese encuadre muestra el modelo entero — gracias a @moominot (#1590).
 - **Las marcas de sección de las láminas** ignoran los planos de una capa oculta (#1689) — gracias a @BastelBaus (#1690).
 - **El índice de láminas** deja vacía una página que va más allá del final (#1791) — gracias a @BastelBaus (#1792).
+- **Líneas de las láminas:** la línea, la flecha y la línea de terreno se dibujan viendo la línea (antes un rectángulo), igual que el primer tramo de una cota; ya dibujadas, se estiran tirando de cualquiera de sus dos extremos, sin el tamaño mínimo de una caja, y una casi horizontal o casi vertical se endereza sola; Mayús sigue dejándolas rectas (#260) — gracias a @debarghyaRONIN (#1841).
 - **Sombreado y arcos:** una normal NaN o infinita se sombrea como cara degenerada, y los puntos nuevos de un arco al editar su radio se calculan en doble precisión (#1635) — gracias a @ultracat (#1749, #1750).
 - **«Parametric components from .skp» vuelve a importar los componentes** (0 componentes y escena vacía en la 0.6.4.x) (#1780).
 - **La sombra del sol de un modelo pequeño** empieza en su base en vez de flotar.
 - **Selección de variables, Información de la entidad y primer pintado** estables — gracias a @davidsmavrov-debug (#1786).
 - Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
+- **Recuadro de selección de las láminas:** si el botón se soltaba fuera del alcance del Compositor (un diálogo, cambiar de ventana, una captura de pantalla), el recuadro verde o azul se quedaba pintado y seguía al cursor; ahora desaparece en cuanto el ratón se mueve sin el botón pulsado, y al terminar un recuadro se repinta toda la lámina (#1859).
 - Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
 - El aviso «Guardado con texturas faltantes» dice qué imágenes faltan, por qué y en qué ruta se esperaban, con el material que las usa; también las de los mapas de un material (relieve, rugosidad, metálico, opacidad) (#1742).
 - Los textos guía de un `.skp` guardado por el programa de origen aparecen junto a lo que señalan (la etiqueta se colocaba lejos, como si su desplazamiento fuera una posición absoluta); los de archivos exportados por IngeTrazo hasta la 0.5.4 siguen en su sitio.

@@ -5175,6 +5175,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "将模型保存为 2017 格式的 .skp 文件，2017 版及之后的所有版本都能打开，并保留其组、组件、材质、纹理和标记。",
  "The model has no visible faces to export as .skp.": "模型中没有可导出为 .skp 的可见面。",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "图纸：绘制图形时输入尺寸，图片按比例缩放。",
+ "Sheets: lines drawn and stretched by their two ends.": "图纸：线条按两个端点绘制和拉伸。",
  "Lighting:": "照明：",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "面的照明方式：照常从上方；从相机，使正面看到的面显示其真实颜色；或不照明，每个面都显示真实颜色。阴影开启时仍会绘制投射阴影。",
  "From above": "从上方",

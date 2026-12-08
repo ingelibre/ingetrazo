@@ -373,6 +373,9 @@ CONTRIBUTORS = [
      "Sheets: a shape's size typed while drawing it, and pictures that "
      "resize in proportion.",
      "https://github.com/ronaldogalves"),
+    ("Debarghya Saha",
+     "Sheets: lines drawn and stretched by their two ends.",
+     "https://github.com/debarghyaRONIN"),
     ("Felipe Breia",
      "The idea of the interface contest and its most voted proposal: the "
      "radial menu.",

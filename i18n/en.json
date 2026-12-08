@@ -252,6 +252,7 @@
  "Top (+Z)": "Top (+Z)",
  "Bottom (−Z)": "Bottom (−Z)",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.",
+ "Sheets: lines drawn and stretched by their two ends.": "Sheets: lines drawn and stretched by their two ends.",
  "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.": "No sky behind the model: a PNG with transparency. The ground keeps only the shadows that fall on it.",
  "Sky and ground in the style's colours": "Sky and ground in the style's colours",
  "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.": "The sky, horizon and ground of Styles instead of a real blue sky: the render keeps the colours of the view and a neutral light.",

@@ -5211,6 +5211,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "احفظ النموذج كملف ‎.skp‎ بتنسيق 2017، الذي يفتحه إصدار 2017 وكل الإصدارات اللاحقة، مع مجموعاته ومكوّناته وموادّه وخاماته ووسومه.",
  "The model has no visible faces to export as .skp.": "لا يحتوي النموذج على أوجه مرئية لتصديرها بصيغة ‎.skp‎.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "اللوحات: كتابة مقاس الشكل أثناء رسمه، وصور يتغير حجمها بالتناسب.",
+ "Sheets: lines drawn and stretched by their two ends.": "اللوحات: خطوط تُرسم وتُمدّ من طرفيها.",
  "Lighting:": "الإضاءة:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "كيف تُضاء الأوجه: من الأعلى كالمعتاد؛ أو من الكاميرا، فيظهر الوجه المرئي من الأمام بلونه الحقيقي؛ أو بلا إضاءة، فيظهر كل وجه بلونه الحقيقي. تبقى الظلال المسقطة مرسومة عند تفعيلها.",
  "From above": "من الأعلى",

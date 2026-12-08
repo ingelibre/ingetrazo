@@ -5175,6 +5175,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "모델을 2017 형식의 .skp 파일로 저장합니다. 2017 버전과 이후 모든 버전에서 열리며 그룹, 컴포넌트, 재질, 텍스처, 태그가 유지됩니다.",
  "The model has no visible faces to export as .skp.": ".skp로 내보낼 보이는 면이 모델에 없습니다.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "시트: 도형을 그리면서 크기를 입력하고, 그림은 비율에 맞게 크기가 바뀝니다.",
+ "Sheets: lines drawn and stretched by their two ends.": "시트: 두 끝점으로 그리고 늘이는 선.",
  "Lighting:": "조명:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "면을 비추는 방식: 항상처럼 위에서, 정면으로 본 면이 실제 색으로 보이도록 카메라에서, 또는 조명 없이 각 면을 실제 색으로. 그림자가 켜져 있으면 드리운 그림자는 계속 그려집니다.",
  "From above": "위에서",

@@ -5178,6 +5178,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Simpan model sebagai berkas .skp dalam format 2017, yang dapat dibuka versi 2017 dan semua versi sesudahnya, lengkap dengan grup, komponen, material, tekstur, dan tagnya.",
  "The model has no visible faces to export as .skp.": "Model tidak memiliki muka terlihat untuk diekspor sebagai .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional.",
+ "Sheets: lines drawn and stretched by their two ends.": "Lembar: garis yang digambar dan ditarik dari kedua ujungnya.",
  "Lighting:": "Pencahayaan:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cara muka diterangi: dari atas, seperti biasa; dari kamera, sehingga muka yang dilihat dari depan menampilkan warna aslinya; atau tanpa cahaya, setiap muka dalam warna aslinya. Bayangan jatuh tetap digambar jika diaktifkan.",
  "From above": "Dari atas",
