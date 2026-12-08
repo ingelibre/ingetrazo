@@ -426,7 +426,9 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
     import time
     from PySide6.QtGui import QVector3D
     from core.group import Group
-    from core.mesh import Mesh
+    from core.i18n import tr
+    from core.mesh import PAINT_KEYS, Mesh
+    from formats import skp_enscape
     from formats.dae import _add_fused
     from formats.fuse import fuse_coplanar_loops, soften_smooth_edges
 
@@ -732,6 +734,17 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         data.update(own or {})
         g.ext = {**(g.ext or {}), "skp_dc_import": data}
 
+    enscape_instances = payload.get("enscape_instances") or {}
+    light_names = {"point": tr("Point light"), "spot": tr("Spot"),
+                   "area": tr("Area")}
+
+    def _enscape_ext(g, pr, ids):
+        """A placement's render light or library stand-in; its own data
+        wins over its definition's."""
+        own = enscape_instances.get(ids[0]) if ids else None
+        skp_enscape.mark_group(
+            g, {**(pr.get("enscape") or {}), **(own or {})}, light_names)
+
     for gp in groups:
         _tick(1)
         mesh = _build_mesh(gp["faces"], gp.get("soft_edges"),
@@ -768,6 +781,8 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         _tick(1)
         proto_meshes.append(_build_mesh(pr["faces"], pr.get("soft_edges"),
                                         pr.get("loose_edges")))
+        if "asset" in (pr.get("enscape") or {}):
+            skp_enscape.strip_paint(proto_meshes[-1], PAINT_KEYS)
         _release(pr)
 
     def _place(idx, xf, layer=None, depth=0, name=None, ids=(),
@@ -788,6 +803,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             g.layer = layer
         _mark(g, ids, hidden)
         _dynamic_ext(g, pr, ids)
+        _enscape_ext(g, pr, ids)
         if depth < 32:      # a malformed file must not spin
             g.adopt(_place(kid["proto"], kid["xform"], kid.get("layer"),
                            depth + 1, kid.get("name"),
