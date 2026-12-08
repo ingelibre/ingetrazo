@@ -131,3 +131,54 @@ def test_the_marks_survive_the_igz(tmp_path):
     back = Scene()
     igz.load_into(back, path)
     assert _marked(back)[0].ext["render_studio"]["lights"][0]["power"] == 300
+
+
+def _written_file(tmp_path):
+    """A classic file written with the marks in it: a spot placed twice and
+    a library object, both as the render plug-in leaves them."""
+    b = openskp.create()
+    green = b.add_material("Leaf", (40, 160, 40))
+    with b.add_component_definition("Spot", attribute_dicts=[
+            ("Enscape.Light", {"LightData": _xml(
+                "Spot", Luminosity=900, BeamAngle=math.pi / 2)})]) as d:
+        d.add_face([(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)])
+    with b.add_component_definition("Tree", attribute_dicts=[
+            ("Enscape.Asset", {"Id": "tree-7", "Source": "REMOTE"})]) as t:
+        t.add_face([(0, 0, 0), (40, 0, 0), (40, 40, 0), (0, 40, 0)],
+                   material=green)
+    b.add_instance(d, translation=(0, 0, 100))
+    b.add_instance(d, translation=(50, 0, 100))
+    b.add_instance(t, translation=(200, 0, 0))
+    path = tmp_path / "enscape.skp"
+    b.save(str(path))
+    return path
+
+
+@pytest.mark.parametrize("reader", ["python", "rust"])
+def test_a_written_file_imports_the_same_with_either_reader(tmp_path, reader):
+    """The marks come from the attribute dictionaries both .skp readers
+    give: the Rust one (on by default) must read them as the Python one."""
+    from formats import openskp_compat, skp_rust
+    path = _written_file(tmp_path)
+    openskp_compat.apply()
+    openskp_compat.reset_group_definitions()
+    if reader == "rust":
+        if skp_rust.reader() is None:
+            pytest.skip("this build has no Rust .skp reader")
+        model = skp_rust.parse_model(openskp_compat, path)
+        assert model is not None and model._ingetrazo_reader == "rust"
+    else:
+        model = openskp.SkpFile.open(str(path)).parse()
+    payload = skp_openskp._adapt(model, "enscape", skp_path=path)
+    scene = Scene()
+    skp.apply_payload(scene, payload, consume=False)
+    marked = _marked(scene)
+    spots = [g for g in marked if "enscape_asset" not in g.ext]
+    trees = [g for g in marked if "enscape_asset" in g.ext]
+    assert len(spots) == 2 and len(trees) == 1
+    light = spots[0].ext["render_studio"]["lights"][0]
+    assert (light["type"], light["power"]) == ("spot", 900)
+    assert light["spot_angle"] == pytest.approx(90)
+    assert trees[0].ext["enscape_asset"] == {"id": "tree-7",
+                                             "source": "REMOTE"}
+    assert trees[0].material["opacity"] == 0.3
