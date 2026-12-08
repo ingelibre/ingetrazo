@@ -13,7 +13,7 @@ their full models, placed by Blender as instances (proxies.py).
 """
 from __future__ import annotations
 
-__version__ = "0.30.1"
+__version__ = "0.30.2"
 
 import logging
 import os

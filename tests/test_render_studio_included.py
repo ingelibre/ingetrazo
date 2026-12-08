@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("vendored_extensions")
 def test_the_included_copy_is_there_and_loads():
     init = SHIPPED / "render_studio" / "__init__.py"
     assert init.is_file()
-    assert extensions.builtin_plugin_version("render_studio") == "0.30.1"
+    assert extensions.builtin_plugin_version("render_studio") == "0.30.2"
     for part in ("blender/studio_scene.py", "locales/es.json",
                  "preset_thumbs/realistic.png"):
         assert (SHIPPED / "render_studio" / part).is_file(), part
@@ -46,7 +46,8 @@ def _user_copy(folder, version):
     return target
 
 
-@pytest.mark.parametrize("version, wins", [("0.30.1", "shipped"),
+@pytest.mark.parametrize("version, wins", [("0.30.2", "shipped"),
+                                           ("0.30.1", "shipped"),
                                            ("0.29.0", "shipped"),
                                            ("0.31.0", "user")])
 def test_a_user_copy_never_loads_it_twice(tmp_path, version, wins):
