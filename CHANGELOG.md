@@ -139,6 +139,7 @@ follow [SemVer](https://semver.org).
 - **La sombra del sol de un modelo pequeño** empieza en su base en vez de flotar.
 - **Selección de variables, Información de la entidad y primer pintado** estables — gracias a @davidsmavrov-debug (#1786).
 - Al pasar de una lámina A3 a una A4, el Compositor ya no deja pintada a un lado la mitad de la lámina anterior (#1741).
+- **Recuadro de selección de las láminas:** si el botón se soltaba fuera del alcance del Compositor (un diálogo, cambiar de ventana, una captura de pantalla), el recuadro verde o azul se quedaba pintado y seguía al cursor; ahora desaparece en cuanto el ratón se mueve sin el botón pulsado, y al terminar un recuadro se repinta toda la lámina (#1859).
 - Un cuadro de texto de la lámina muestra todas las líneas de un párrafo largo (antes solo se veían las dos primeras) y se puede estirar hacia abajo desde su esquina (#1770).
 - El aviso «Guardado con texturas faltantes» dice qué imágenes faltan, por qué y en qué ruta se esperaban, con el material que las usa; también las de los mapas de un material (relieve, rugosidad, metálico, opacidad) (#1742).
 - Los textos guía de un `.skp` guardado por el programa de origen aparecen junto a lo que señalan (la etiqueta se colocaba lejos, como si su desplazamiento fuera una posición absoluta); los de archivos exportados por IngeTrazo hasta la 0.5.4 siguen en su sitio.

@@ -5649,6 +5649,9 @@ class ComposerCanvasView(QGraphicsView):
             if self._band_item.scene() is not None:
                 self.scene().removeItem(self._band_item)
             self._band_item = None
+            # The view repaints only what the scene marks dirty; repaint it
+            # all once so no trace of the box is left behind (#1859).
+            self.viewport().update()
         self._band_start = None
         self._band_vp = None
         self._band_zoom = False
@@ -5742,6 +5745,14 @@ class ComposerCanvasView(QGraphicsView):
             return
         raw = self.mapToScene(event.position().toPoint())
         if self._band_start is not None:
+            if not (event.buttons() & Qt.LeftButton):
+                # The release never came (a dialog, a window switch or a
+                # screenshot took the pointer mid-band): the box stayed on
+                # the sheet and followed the cursor for ever (#1859). The
+                # buttons actually down are the truth, as for the pan.
+                self._drop_band()
+                event.accept()
+                return
             if (event.position().toPoint() - self._band_vp).manhattanLength() \
                     >= self._BAND_CLICK_PX:
                 self._update_band(raw)
