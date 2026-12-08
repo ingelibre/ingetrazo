@@ -1113,7 +1113,7 @@ class CenterArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         if self.start_point is None:
             return self._set_segments(viewport, value)
         if self.arm_point is None:
-            return False
+            return self._set_radius(viewport, float(value))
         sign = -1.0
         if self.hover_point is not None:
             sweep = self._sweep_to(self.hover_point)
@@ -1121,6 +1121,29 @@ class CenterArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         pts = self._points(sign * abs(value))
         if len(pts) >= 2:
             self._commit(viewport, pts)
+        return True
+
+    def _set_radius(self, viewport, radius: float) -> bool:
+        """A length typed once the centre is down is the RADIUS (the VCB
+        reads «Radius»): the arm goes that far along the cursor's direction
+        on the drawing plane — the first axis of the plane when the cursor
+        sits on the centre or is not over the view — and the tool asks for
+        the angle next, as after the arm's click (#1857)."""
+        if radius <= 0.0:
+            return False
+        if self.hover_point is not None:
+            self.adopt_snapped_plane()   # as the arm's click does
+        u, v = self._axes()
+        x = y = 0.0
+        if self.hover_point is not None:
+            d = self.hover_point - self.start_point
+            x, y = QVector3D.dotProduct(d, u), QVector3D.dotProduct(d, v)
+        if math.hypot(x, y) < 1e-9:
+            x, y = 1.0, 0.0
+        ang = math.atan2(y, x)
+        self.arm_point = (self.start_point
+                          + (u * math.cos(ang) + v * math.sin(ang)) * radius)
+        viewport.update()
         return True
 
     def on_cancel(self, viewport) -> None:

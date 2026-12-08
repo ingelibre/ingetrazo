@@ -104,6 +104,7 @@ follow [SemVer](https://semver.org).
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
+- **Arco por centro y Porción: el radio tecleado tras el centro se ignoraba** (#1857). El cuadro de medidas decía «Radio», pero el número no hacía nada. Ahora fija el brazo a ese radio en la dirección del cursor (con las unidades del documento, o las que se escriban, p. ej. «1.5m») y la herramienta pasa a pedir el ángulo.
 - **Render con vista paralela en una imagen apaisada:** salía 1,5 veces más lejos que la vista 3D (Blender medía el encuadre por el ancho), los contornos de Render quedaban como fantasmas desplazados de los árboles, bancas y autos, y abajo salía una franja gris donde la cámara quedaba por debajo del suelo. Ahora encuadra lo mismo que la vista, también lo que queda detrás del ojo, en Render y en el render rápido.
 - **Render (Render Studio) con la foto del dron o el mapa:** salían bastante más oscuros y pardos que en el render rápido, porque Render los pinta con su propio look, su balance de blancos y su exposición automática (que bajaba a −3,3 EV con un cielo claro). Ahora la foto se ajusta al look en vigor y se ve con sus colores en los dos renders.
 - **El panel y la ventana de Render siguen el tema de IngeTrazo:** las cabeceras de las tarjetas ya no van teñidas del acento (rojo vino con el acento rojo) y los botones son como los del resto del programa, en tema claro y oscuro; el elegido va marcado con un borde del acento.
