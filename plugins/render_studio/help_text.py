@@ -32,6 +32,7 @@ PRESET_NOTES = {
     "water": "reflective and transparent surface (a pool)", "lake": "water of a lake or pond: broader ripples and waves",
     "sea": "sea water: swell of several metres", "ocean": "ocean water: long, high rollers", "light": "a panel that shines by itself",
     "lawn": "short mown grass, 6 cm", "meadow": "long, uncut grass, 30 cm",
+    "foliage": "leaves: the light comes through them",
 }
 
 

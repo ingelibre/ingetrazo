@@ -480,8 +480,7 @@ class _shared_copies:
         _log.info("model exported with its copies shared")
 
         def save_glb(scene, path, face_me=None, only=None, **kwargs):
-            # The rest (by_object, linear_colors…) goes on to IngeTrazo's as it came.
-            return real(scene, path, None, only, **kwargs)
+            return real(scene, path, None, only, **kwargs)   # whatever else a newer IngeTrazo asks for
         gltf.save_glb = save_glb
         return self
 

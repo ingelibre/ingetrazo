@@ -116,6 +116,8 @@ PRESETS = {
     "meadow": ({"en": "Tall grass", "ca": "Herba alta", "es": "Hierba alta"},
                {"type": "grass", "roughness": 0.9, "metallic": 0.0, "bump": 0.0, "grass_height": 0.30,
                "grass_density": 90.0}),
+    "foliage": ({"en": "Foliage", "ca": "Fullatge", "es": "Follaje"},
+                {"type": "foliage", "roughness": 0.6, "metallic": 0.0, "bump": 0.0, "translucency": 0.5}),
     "light": ({"en": "Light panel (glows)", "ca": "Panell de llum (brilla)", "es": "Panel de luz (brilla)"},
               {"type": "glow", "roughness": 0.5, "metallic": 0.0, "bump": 0.0, "glow": 4.0}),
 }
@@ -204,6 +206,10 @@ _DETECT = (
                r"(?:tall|long|high)[_ ]*grass|prat(?![a-z])|prado|prato(?![a-z])|meadow|wiese|pasto"),
     ("lawn", r"gespa|c[eé]sped|grass|lawn|herb(?:a|es)(?![a-z])|hierbas?(?![a-z])|erba(?![a-z])|rasen|"
              r"gras(?![a-z])|gazon|pelouse|relva|grama|turf"),
+    # Foliage: collective and plural words only. «Fulla», «hoja» and «leaf» alone are also a door's or a
+    # window's leaf («hoja de puerta»), which is no foliage.
+    ("foliage", r"(?:fullatge|follatge|follaje|foliage|folhagem|feuillage|fogliame|laubwerk|fulles|hojas|leaves|"
+                r"folhas|feuilles|foglie|bl[aä]tter)(?![a-záéíóúàèòïüñç])"),
     ("light", r"llum(?![a-z])|luz(?![a-z])|led(?![a-z])|ne[oó]n|l[aàá]mpad|l[aá]mpara|lamp(?![a-z])|"
               r"emissi|emisi|glow|luminari|lightbox|light[_ ]?panel"),
 )
