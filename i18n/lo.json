@@ -5178,6 +5178,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "ບັນທຶກແບບຈຳລອງເປັນໄຟລ໌ .skp ໃນຮູບແບບ 2017 ເຊິ່ງເປີດໄດ້ໃນເວີຊັນ 2017 ແລະ ທຸກເວີຊັນຫຼັງຈາກນັ້ນ ພ້ອມກຸ່ມ, ອົງປະກອບ, ວັດສະດຸ, ພື້ນຜິວ ແລະ ແທັກ.",
  "The model has no visible faces to export as .skp.": "ແບບຈຳລອງບໍ່ມີໜ້າທີ່ເຫັນໄດ້ເພື່ອສົ່ງອອກເປັນ .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "ແຜ່ນ: ພິມຂະໜາດຂອງຮູບຮ່າງຂະນະແຕ້ມ, ແລະ ຮູບພາບທີ່ປັບຂະໜາດຕາມອັດຕາສ່ວນ.",
+ "Sheets: lines drawn and stretched by their two ends.": "ແຜ່ນງານ: ເສັ້ນທີ່ແຕ້ມ ແລະ ຢືດໄດ້ຈາກທັງສອງປາຍ.",
  "Lighting:": "ແສງ:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "ວິທີສ່ອງແສງໃສ່ໜ້າ: ຈາກດ້ານເທິງ ຄືເກົ່າ; ຈາກກ້ອງ ເພື່ອໃຫ້ໜ້າທີ່ເຫັນຈາກທາງໜ້າສະແດງສີແທ້; ຫຼື ບໍ່ມີແສງ ແຕ່ລະໜ້າເປັນສີແທ້. ເງົາທີ່ຕົກຍັງຖືກແຕ້ມເມື່ອເປີດໄວ້.",
  "From above": "ຈາກດ້ານເທິງ",

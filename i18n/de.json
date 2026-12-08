@@ -5175,6 +5175,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Speichert das Modell als .skp-Datei im Format 2017, das die Version 2017 und jede spätere öffnet, mit seinen Gruppen, Komponenten, Materialien, Texturen und Tags.",
  "The model has no visible faces to export as .skp.": "Das Modell hat keine sichtbaren Flächen, die als .skp exportiert werden können.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Blätter: die Größe einer Form beim Zeichnen eintippen und Bilder, die sich proportional skalieren.",
+ "Sheets: lines drawn and stretched by their two ends.": "Blätter: Linien, die an ihren beiden Enden gezeichnet und gezogen werden.",
  "Lighting:": "Beleuchtung:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Wie die Flächen beleuchtet werden: von oben, wie immer; von der Kamera aus, sodass eine frontal gesehene Fläche ihre echte Farbe zeigt; oder gar nicht, jede Fläche in ihrer echten Farbe. Schlagschatten werden weiter gezeichnet, wenn sie eingeschaltet sind.",
  "From above": "Von oben",

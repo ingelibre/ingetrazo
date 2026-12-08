@@ -5178,6 +5178,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Записва модела като файл .skp във формат 2017, който се отваря от версия 2017 и всички следващи, с групите, компонентите, материалите, текстурите и етикетите му.",
  "The model has no visible faces to export as .skp.": "Моделът няма видими лица за експорт като .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално.",
+ "Sheets: lines drawn and stretched by their two ends.": "Листове: линии, които се чертаят и разтягат от двата си края.",
  "Lighting:": "Осветление:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Как се осветяват лицата: отгоре, както винаги; от камерата, така че лице, гледано отпред, показва истинския си цвят; или без осветление — всяко лице в истинския си цвят. Хвърлените сенки се рисуват, когато са включени.",
  "From above": "Отгоре",

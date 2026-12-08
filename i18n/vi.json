@@ -5202,6 +5202,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Lưu mô hình thành tệp .skp ở định dạng 2017, mở được trong phiên bản 2017 và mọi phiên bản sau, cùng các nhóm, thành phần, vật liệu, kết cấu bề mặt và thẻ.",
  "The model has no visible faces to export as .skp.": "Mô hình không có mặt nào hiển thị để xuất ra .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Bản vẽ: nhập kích thước hình khi đang vẽ, và hình ảnh thay đổi kích thước theo tỷ lệ.",
+ "Sheets: lines drawn and stretched by their two ends.": "Bản vẽ: đường kẻ được vẽ và kéo giãn bằng hai đầu mút.",
  "Lighting:": "Chiếu sáng:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cách chiếu sáng các mặt: từ trên xuống như mọi khi; từ camera, để mặt nhìn thẳng hiện đúng màu thật; hoặc không chiếu sáng, mọi mặt đều ở màu thật. Bóng đổ vẫn được vẽ khi đang bật.",
  "From above": "Từ trên xuống",

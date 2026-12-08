@@ -133,6 +133,7 @@ follow [SemVer](https://semver.org).
 - **Al desmarcar el corte que corta**, ese encuadre muestra el modelo entero — gracias a @moominot (#1590).
 - **Las marcas de sección de las láminas** ignoran los planos de una capa oculta (#1689) — gracias a @BastelBaus (#1690).
 - **El índice de láminas** deja vacía una página que va más allá del final (#1791) — gracias a @BastelBaus (#1792).
+- **Líneas de las láminas:** la línea, la flecha y la línea de terreno se dibujan viendo la línea (antes un rectángulo), igual que el primer tramo de una cota; ya dibujadas, se estiran tirando de cualquiera de sus dos extremos, sin el tamaño mínimo de una caja, y una casi horizontal o casi vertical se endereza sola; Mayús sigue dejándolas rectas (#260) — gracias a @debarghyaRONIN (#1841).
 - **Sombreado y arcos:** una normal NaN o infinita se sombrea como cara degenerada, y los puntos nuevos de un arco al editar su radio se calculan en doble precisión (#1635) — gracias a @ultracat (#1749, #1750).
 - **«Parametric components from .skp» vuelve a importar los componentes** (0 componentes y escena vacía en la 0.6.4.x) (#1780).
 - **La sombra del sol de un modelo pequeño** empieza en su base en vez de flotar.

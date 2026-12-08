@@ -5175,6 +5175,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salva il modello come file .skp nel formato 2017, che si apre con la versione 2017 e tutte le successive, con i suoi gruppi, componenti, materiali, texture e tag.",
  "The model has no visible faces to export as .skp.": "Il modello non ha facce visibili da esportare come .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Tavole: la misura di una forma digitata mentre la si disegna, e immagini che si ridimensionano in proporzione.",
+ "Sheets: lines drawn and stretched by their two ends.": "Tavole: linee che si disegnano e si allungano dai loro due estremi.",
  "Lighting:": "Illuminazione:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Come vengono illuminate le facce: dall'alto, come sempre; dalla fotocamera, così che una faccia vista di fronte mostri il suo colore reale; o per niente, ogni faccia nel suo colore reale. Le ombre proiettate continuano a essere disegnate se attive.",
  "From above": "Dall'alto",

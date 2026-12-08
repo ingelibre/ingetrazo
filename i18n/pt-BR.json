@@ -5181,6 +5181,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Salva o modelo como arquivo .skp no formato 2017, que a versão 2017 e todas as posteriores abrem, com seus grupos, componentes, materiais, texturas e etiquetas.",
  "The model has no visible faces to export as .skp.": "O modelo não tem faces visíveis para exportar como .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Pranchas: a medida de uma forma digitada ao desenhá-la, e imagens que se redimensionam em proporção.",
+ "Sheets: lines drawn and stretched by their two ends.": "Pranchas: linhas desenhadas e esticadas pelas duas pontas.",
  "Lighting:": "Iluminação:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Como as faces são iluminadas: de cima, como sempre; da câmera, para que uma face vista de frente mostre sua cor real; ou sem luz, cada face na sua cor real. As sombras projetadas continuam sendo desenhadas quando ativadas.",
  "From above": "De cima",

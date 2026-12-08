@@ -646,6 +646,9 @@ Ronaldo Alves  (github.com/ronaldogalves)
     For 0.6.5: on the sheets, a shape's size typed while drawing it and
     pictures that resize in proportion (#448).
 
+Debarghya Saha  (github.com/debarghyaRONIN)
+    For 0.6.5: sheet lines drawn and stretched by their two ends (#260).
+
 Felipe Breia  (github.com/Felipe-Breia)
     For 0.6.5: the idea of the interface contest (#297, #299) and its most
     voted proposal, which opened the way to the radial menu.

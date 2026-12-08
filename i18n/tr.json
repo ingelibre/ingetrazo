@@ -5174,6 +5174,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Modeli 2017 biçiminde bir .skp dosyası olarak kaydeder; 2017 sürümü ve sonraki tüm sürümler açar, grupları, bileşenleri, malzemeleri, dokuları ve etiketleriyle birlikte.",
  "The model has no visible faces to export as .skp.": "Modelde .skp olarak dışa aktarılacak görünür yüz yok.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Paftalar: bir şeklin ölçüsü çizerken yazılır ve resimler orantılı olarak boyutlanır.",
+ "Sheets: lines drawn and stretched by their two ends.": "Paftalar: iki ucundan çizilen ve uzatılan çizgiler.",
  "Lighting:": "Aydınlatma:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Yüzlerin nasıl aydınlatıldığı: her zamanki gibi yukarıdan; kameradan, böylece önden görülen bir yüz gerçek rengini gösterir; ya da hiç, her yüz gerçek renginde. Açıksa düşen gölgeler çizilmeye devam eder.",
  "From above": "Yukarıdan",

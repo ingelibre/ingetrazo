@@ -5174,6 +5174,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "Αποθηκεύει το μοντέλο ως αρχείο .skp σε μορφή 2017, που ανοίγει η έκδοση 2017 και κάθε νεότερη, με τις ομάδες, τα στοιχεία, τα υλικά, τις υφές και τις ετικέτες του.",
  "The model has no visible faces to export as .skp.": "Το μοντέλο δεν έχει ορατές όψεις για εξαγωγή ως .skp.",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά.",
+ "Sheets: lines drawn and stretched by their two ends.": "Φύλλα: γραμμές που σχεδιάζονται και τεντώνονται από τα δύο άκρα τους.",
  "Lighting:": "Φωτισμός:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Πώς φωτίζονται οι όψεις: από πάνω, όπως πάντα· από την κάμερα, ώστε μια όψη που φαίνεται κατά μέτωπο να δείχνει το πραγματικό της χρώμα· ή καθόλου, κάθε όψη στο πραγματικό της χρώμα. Οι ρίψεις σκιών σχεδιάζονται όταν είναι ενεργές.",
  "From above": "Από πάνω",

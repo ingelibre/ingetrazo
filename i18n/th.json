@@ -5178,6 +5178,7 @@
  "Save the model as a .skp file in the 2017 format, which the 2017 version and every later one opens, with its groups, components, materials, textures and tags.": "บันทึกโมเดลเป็นไฟล์ .skp ในรูปแบบ 2017 ซึ่งเปิดได้ในเวอร์ชัน 2017 และทุกเวอร์ชันหลังจากนั้น พร้อมกลุ่ม คอมโพเนนต์ วัสดุ เท็กซ์เจอร์ และแท็ก",
  "The model has no visible faces to export as .skp.": "โมเดลไม่มีหน้าที่มองเห็นได้สำหรับส่งออกเป็น .skp",
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "แผ่นงาน: พิมพ์ขนาดของรูปทรงขณะวาด และรูปภาพที่ปรับขนาดตามสัดส่วน",
+ "Sheets: lines drawn and stretched by their two ends.": "แผ่นงาน: เส้นที่วาดและยืดได้จากปลายทั้งสองข้าง",
  "Lighting:": "แสง:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "วิธีให้แสงแก่ผิวหน้า: จากด้านบนเหมือนเดิม; จากกล้อง เพื่อให้ผิวหน้าที่มองตรงแสดงสีจริง; หรือไม่ให้แสงเลย ทุกผิวหน้าเป็นสีจริง เงาที่ทอดยังคงวาดเมื่อเปิดไว้",
  "From above": "จากด้านบน",
