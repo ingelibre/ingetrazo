@@ -19,7 +19,8 @@ import math
 import re
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QSizeF, Qt, QTimer
+from PySide6.QtCore import (QEvent, QLineF, QPoint, QPointF, QRectF, QSize,
+                            QSizeF, Qt, QTimer)
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QKeySequence,
                            QPageLayout, QPageSize, QPainter, QPalette,
                            QPdfWriter,
@@ -51,7 +52,7 @@ from views.theme import style as theme_style
 from core.composition import pen_px
 from core.saved_views import (apply_shadow_state, georef_objects,
                               visibility_sig)
-from PySide6.QtWidgets import QGraphicsLineItem, QGridLayout, QWidget as _QWidget  # noqa: E402
+from PySide6.QtWidgets import QGraphicsLineItem, QGraphicsRectItem, QGridLayout, QWidget as _QWidget  # noqa: E402
 from views.filedialogs import file_dialogs
 from views.icons import toolbar_icon_px
 
@@ -3982,16 +3983,167 @@ class IndiceCanvasItem(_SheetItem):
 
 
 class FormaCanvasItem(_SheetItem):
-    def boundingRect(self) -> QRectF:
-        r = super().boundingRect()
+    _LINE_KINDS = frozenset(("linea", "flecha", "terreno"))
+    _drag_end_idx: Optional[int] = None
+    _fixed_pt: Optional[QPointF] = None
+
+    def _is_line(self) -> bool:
+        return self.model.kind in self._LINE_KINDS
+
+    def _endpoints(self) -> tuple[QPointF, QPointF]:
         m = self.model
-        if m.kind == "terreno":
-            # the ground hangs under the line, outside the item's box
-            below = max(m.tick_mm, m.band_mm) + 1.0
-            r.setBottom(r.bottom() + below)
-            r.setLeft(r.left() - below)
-            r.setRight(r.right() + below)
-        return r
+        return (QPointF(0.0, m.h_mm if m.invert else 0.0),
+                QPointF(m.w_mm, 0.0 if m.invert else m.h_mm))
+
+    def _line_handle_at(self, pos: QPointF) -> Optional[int]:
+        if getattr(self.model, "locked", False) or not self._is_line():
+            return None
+        a, b = self._endpoints()
+        for idx, pt in ((1, b), (0, a)):
+            if (abs(pos.x() - pt.x()) <= _HANDLE_MM
+                    and abs(pos.y() - pt.y()) <= _HANDLE_MM):
+                return idx
+        return None
+
+    def _on_resize_handle(self, pos: QPointF) -> bool:
+        if self._is_line():
+            return self._line_handle_at(pos) is not None
+        return super()._on_resize_handle(pos)
+
+    def hoverMoveEvent(self, event) -> None:
+        if self._is_line():
+            if self._line_handle_at(event.pos()) is not None:
+                self.setCursor(Qt.SizeAllCursor)
+            else:
+                self.unsetCursor()
+            QGraphicsItem.hoverMoveEvent(self, event)
+            return
+        super().hoverMoveEvent(event)
+
+    def boundingRect(self) -> QRectF:
+        m = self.model
+        if self._is_line():
+            pad = _HANDLE_MM
+            r = QRectF(-pad, -pad, m.w_mm + 2 * pad, m.h_mm + 2 * pad)
+            if m.kind == "terreno":
+                below = max(m.tick_mm, m.band_mm) + 1.0
+                r.setBottom(max(r.bottom(), m.h_mm + below))
+                r.setLeft(min(r.left(), -below))
+                r.setRight(max(r.right(), m.w_mm + below))
+            return r
+        return super().boundingRect()
+
+    def shape(self):
+        if not self._is_line():
+            return super().shape()
+        from PySide6.QtGui import QPainterPath, QPainterPathStroker
+        a, b = self._endpoints()
+        line = QPainterPath(a)
+        line.lineTo(b)
+        stroker = QPainterPathStroker()
+        stroker.setWidth(2.0 * _HANDLE_MM)
+        stroker.setCapStyle(Qt.RoundCap)
+        path = stroker.createStroke(line)
+        if self.isSelected():
+            for p in (a, b):
+                path.addRect(QRectF(p.x() - _HANDLE_MM, p.y() - _HANDLE_MM,
+                                    2 * _HANDLE_MM, 2 * _HANDLE_MM))
+        return path
+
+    def _paint_selection(self, painter: QPainter) -> None:
+        if not self._is_line():
+            super()._paint_selection(painter)
+            return
+        if not self.isSelected():
+            return
+        if not getattr(self.model, "locked", False):
+            a, b = self._endpoints()
+            painter.setBrush(QBrush(QColor(58, 110, 165)))
+            painter.setPen(QPen(QColor(255, 255, 255), 0.3))
+            for p in (a, b):
+                painter.drawRect(QRectF(p.x() - 1.2, p.y() - 1.2, 2.4, 2.4))
+
+    def _snap_line_endpoint(self, raw_x: float, raw_y: float,
+                            fx: float, fy: float, mods) -> tuple[float, float]:
+        mx, my = raw_x, raw_y
+        snapped_geom = False
+        near = getattr(self.composer, "nearest_snap_point", None)
+        views = self.scene().views() if self.scene() is not None else []
+        if callable(near) and views:
+            thr = 7.0 / max(views[0].transform().m11(), 1e-6)
+            hit = near(mx, my, thr)
+            if hit is not None:
+                mx, my = hit[0], hit[1]
+                snapped_geom = True
+        targets_x = self.composer.snap_targets_x(exclude=self)
+        targets_y = self.composer.snap_targets_y(exclude=self)
+        if mods & Qt.ShiftModifier:
+            if abs(mx - fx) >= abs(my - fy):
+                my = fy
+                if not snapped_geom:
+                    mx = snap_mm(mx, targets_x, _SNAP_MM)
+            else:
+                mx = fx
+                if not snapped_geom:
+                    my = snap_mm(my, targets_y, _SNAP_MM)
+        elif not snapped_geom:
+            if abs(my - fy) <= _SNAP_MM and abs(mx - fx) >= 1.0:
+                my = fy
+            else:
+                my = snap_mm(my, targets_y, _SNAP_MM)
+            if abs(mx - fx) <= _SNAP_MM and abs(my - fy) >= 1.0:
+                mx = fx
+            else:
+                mx = snap_mm(mx, targets_x, _SNAP_MM)
+        return mx, my
+
+    def mousePressEvent(self, event) -> None:
+        if self._is_line():
+            self._drag_end_idx = self._line_handle_at(event.pos())
+            if self._drag_end_idx is not None:
+                a, b = self._endpoints()
+                opp = b if self._drag_end_idx == 0 else a
+                self._fixed_pt = QPointF(self.model.x_mm + opp.x(),
+                                         self.model.y_mm + opp.y())
+            else:
+                self._fixed_pt = None
+        super().mousePressEvent(event)
+        if self._is_line() and self._press_state is not None:
+            self._press_state["invert"] = self.model.invert
+
+    def mouseMoveEvent(self, event) -> None:
+        if (self._resizing and self._is_line()
+                and self._drag_end_idx is not None
+                and self._fixed_pt is not None):
+            fx, fy = self._fixed_pt.x(), self._fixed_pt.y()
+            raw = self.pos() + event.pos()
+            mx, my = self._snap_line_endpoint(
+                raw.x(), raw.y(), fx, fy, event.modifiers())
+            if math.hypot(mx - fx, my - fy) < 1.0:
+                return
+            p0 = QPointF(mx, my) if self._drag_end_idx == 0 else self._fixed_pt
+            p1 = self._fixed_pt if self._drag_end_idx == 0 else QPointF(mx, my)
+            nx, ny = min(p0.x(), p1.x()), min(p0.y(), p1.y())
+            nw, nh = abs(p1.x() - p0.x()), abs(p1.y() - p0.y())
+            ninvert = (p1.x() < p0.x()) != (p1.y() < p0.y())
+            self.prepareGeometryChange()
+            self.model.x_mm, self.model.y_mm = nx, ny
+            self.model.w_mm, self.model.h_mm = nw, nh
+            self.model.invert = ninvert
+            self._nudging = True
+            try:
+                self.setPos(nx, ny)
+            finally:
+                self._nudging = False
+            self.composer.on_item_geometry(self)
+            self.update()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_end_idx = None
+        self._fixed_pt = None
+        super().mouseReleaseEvent(event)
 
     def paint(self, painter, option, widget=None) -> None:
         paint_forma_mm(painter, self.model)
@@ -5030,6 +5182,7 @@ class ComposerCanvasView(QGraphicsView):
     #: sacar una distancia me gustaría que apretando Shift me restrinja de
     #: forma ortogonal» — AutoCAD's Ortho, an axis lock).
     _ORTHO_TOOLS = frozenset(("linea", "flecha", "terreno"))
+    _LINE_PREVIEW_TOOLS = frozenset(("linea", "flecha", "terreno", "cota"))
 
     #: Tools whose Shift forces the DIMENSION straight instead of moving
     #: the point: the second point stays on the geometry it snapped to and
@@ -5138,18 +5291,24 @@ class ComposerCanvasView(QGraphicsView):
 
     def _constrain(self, pos, mods):
         """*pos* locked to the horizontal or the vertical through the
-        anchor (whichever the cursor is closer to) while Shift is held;
-        untouched otherwise. Snapping runs first, so a snapped point still
-        lands on the locked axis."""
-        if not (mods & Qt.ShiftModifier):
-            return pos
+        anchor (whichever the cursor is closer to) while Shift is held,
+        or gently snapped to an axis when near it without a model snap.
+        Snapping runs first, so a snapped point still lands on the
+        locked axis."""
         a = self._ortho_anchor()
         if a is None:
             return pos
         dx, dy = pos.x() - a.x(), pos.y() - a.y()
-        if abs(dx) >= abs(dy):
-            return QPointF(pos.x(), a.y())
-        return QPointF(a.x(), pos.y())
+        if mods & Qt.ShiftModifier:
+            if abs(dx) >= abs(dy):
+                return QPointF(pos.x(), a.y())
+            return QPointF(a.x(), pos.y())
+        if self._last_hit is None:
+            if abs(dy) <= _SNAP_MM and abs(dx) > _SNAP_MM:
+                return QPointF(pos.x(), a.y())
+            if abs(dx) <= _SNAP_MM and abs(dy) > _SNAP_MM:
+                return QPointF(a.x(), pos.y())
+        return pos
 
     def _snap_thr_mm(self) -> float:
         """The snap radius in page mm: ~7 px on screen at the current zoom."""
@@ -5634,12 +5793,23 @@ class ComposerCanvasView(QGraphicsView):
             self._update_sep_preview(pos)
             return True
         if self._drag_start is not None:
-            if self._preview is None:
+            want_line = mode in self._LINE_PREVIEW_TOOLS
+            want_cls = QGraphicsLineItem if want_line else QGraphicsRectItem
+            if not isinstance(self._preview, want_cls):
+                if self._preview is not None:
+                    self.scene().removeItem(self._preview)
                 pen = QPen(QColor(58, 110, 165), 0.3, Qt.DashLine)
-                self._preview = self.scene().addRect(QRectF(), pen)
+                self._preview = (
+                    self.scene().addLine(QLineF(), pen)
+                    if want_line
+                    else self.scene().addRect(QRectF(), pen)
+                )
                 self._preview.setZValue(100000)
-            r = QRectF(self._drag_start, pos).normalized()
-            self._preview.setRect(r)
+            if want_line:
+                self._preview.setLine(QLineF(self._drag_start, pos))
+            else:
+                self._preview.setRect(
+                    QRectF(self._drag_start, pos).normalized())
             return True
         return False
 
