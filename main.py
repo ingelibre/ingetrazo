@@ -112,6 +112,48 @@ class _ButtonsOnlyTranslator(QTranslator):
         }
     }
 
+    # Languages Qt ships no qtbase_<lang>.qm for: their Cancel, Yes, No…
+    # read in English beside the rest of the window (Greek, Basque,
+    # Indonesian, Lao, Macedonian, Romanian, Serbian and Thai, 0.6.5).
+    _ORDER = ("OK", "Cancel", "Yes", "No", "Save", "Discard", "Close",
+              "Apply", "Open", "Help", "Don't Save", "Reset",
+              "Restore Defaults")
+    _WORDS = {
+        "el": ("OK", "Ακύρωση", "Ναι", "Όχι", "Αποθήκευση", "Απόρριψη",
+               "Κλείσιμο", "Εφαρμογή", "Άνοιγμα", "Βοήθεια",
+               "Χωρίς αποθήκευση", "Επαναφορά", "Επαναφορά προεπιλογών"),
+        "eu": ("Ados", "Utzi", "Bai", "Ez", "Gorde", "Baztertu", "Itxi",
+               "Aplikatu", "Ireki", "Laguntza", "Ez gorde", "Berrezarri",
+               "Berrezarri lehenetsiak"),
+        "id": ("OK", "Batal", "Ya", "Tidak", "Simpan", "Buang", "Tutup",
+               "Terapkan", "Buka", "Bantuan", "Jangan simpan", "Atur ulang",
+               "Kembalikan bawaan"),
+        "lo": ("ຕົກລົງ", "ຍົກເລີກ", "ແມ່ນ", "ບໍ່", "ບັນທຶກ", "ຖິ້ມ", "ປິດ",
+               "ນຳໃຊ້", "ເປີດ", "ຊ່ວຍເຫຼືອ", "ບໍ່ບັນທຶກ", "ຕັ້ງຄືນໃໝ່",
+               "ຄືນຄ່າເລີ່ມຕົ້ນ"),
+        "mk": ("Во ред", "Откажи", "Да", "Не", "Зачувај", "Отфрли",
+               "Затвори", "Примени", "Отвори", "Помош", "Не зачувувај",
+               "Ресетирај", "Врати стандардни"),
+        "ro": ("OK", "Anulează", "Da", "Nu", "Salvează", "Renunță",
+               "Închide", "Aplică", "Deschide", "Ajutor", "Nu salva",
+               "Resetează", "Restabilește valorile implicite"),
+        "sr": ("У реду", "Откажи", "Да", "Не", "Сачувај", "Одбаци",
+               "Затвори", "Примени", "Отвори", "Помоћ", "Не чувај",
+               "Ресетуј", "Врати подразумеване"),
+        "th": ("ตกลง", "ยกเลิก", "ใช่", "ไม่", "บันทึก", "ละทิ้ง", "ปิด",
+               "นำไปใช้", "เปิด", "วิธีใช้", "ไม่บันทึก", "รีเซ็ต",
+               "คืนค่าเริ่มต้น"),
+    }
+    for _code, _words in _WORDS.items():
+        _BUILTIN[_code] = {}
+        for _src, _word in zip(_ORDER, _words):
+            _BUILTIN[_code][_src] = _word
+            _BUILTIN[_code]["&" + _src] = (
+                "&" + _word if _word[:1].isascii() or _code in ("el", "mk",
+                                                                "ro", "sr")
+                else _word)
+    del _code, _words, _src, _word
+
     def __init__(self) -> None:
         super().__init__()
         self._qt = QTranslator()
