@@ -775,6 +775,7 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
             except Exception:  # noqa: BLE001
                 continue
         ne.soft = e.soft
+        ne.hidden = e.hidden
         ne.curve = e.curve
         ne.polygon = e.polygon
         ne.layer = e.layer
