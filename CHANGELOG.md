@@ -207,6 +207,10 @@ follow [SemVer](https://semver.org).
 - **Tests:** la suite corre en 12 lotes (#1822) — gracias a @canalsecuario-blip; arrastre de pestañas de lámina y esperas del Gestor de extensiones deterministas (#1721) — gracias a @BastelBaus (#1722).
 - **CI:** pytest fijado y la suite repartida en tres máquinas.
 
+### Gracias
+
+Gracias a todos los que participaron en Discussions, en el concurso de interfaz y en cada conversación: sus propuestas, diseños y avisos dieron forma a esta versión, y muchas de las ideas que quedaron pendientes irán llegando en las próximas releases. Y gracias a todos los demás que siguen apostando por el proyecto: a quienes lo usan en su trabajo, reportan fallos, envían pull requests, escriben extensiones, traducen y lo dan a conocer. IngeTrazo crece gracias a ustedes.
+
 ## [0.6.4.2] — 2026-11-29
 
 **Motor más rápido.** Las operaciones más pesadas del motor de topología pasan a Rust, con un resultado idéntico al del motor Python, y dibujar y empujar en modelos grandes va varias veces más rápido. Además llegan arrastrar componentes a la vista, componentes dinámicos, matrices vivas, nubes de puntos, selección a lazo, cuadrícula de dibujo, imagen y fondo 360°, exportación a USD e informe del modelo, cinco idiomas nuevos y más de 70 PRs de la comunidad.
