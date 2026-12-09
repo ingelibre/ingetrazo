@@ -174,6 +174,7 @@ follow [SemVer](https://semver.org).
 - **Biblioteca de componentes:** tras buscar o cambiar de categoría, cada clic toma el modelo que se ve debajo (antes las filas salían a medias y el clic elegía otro o ninguno), y un diálogo cerrado ya no sigue cargando miniaturas en segundo plano.
 - **Puente de IA:** al registrarse borra los registros de ventanas que ya no existen, y `get_takeoff` dice si el modelo tiene cambios sin guardar.
 - Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
+- **La copia de seguridad (.igz.bak) ya no se estropea si el guardado se corta:** se copia aparte y luego se pone en su sitio; con el disco lleno quedaba un `.bak` a medias en lugar del bueno del guardado anterior, y un `.bak` de solo lectura no se renovaba nunca.
 
 ### Compatibilidad
 
