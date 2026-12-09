@@ -1573,6 +1573,36 @@ class SoftenEdgesCommand(Command):
     def softens(self) -> bool:
         return self._soft
 
+    def _owners(self, scene) -> list:
+        """The meshes that hold the edges: the one in context, else the
+        placements' (a closed group's or component's, softened through the
+        AI bridge or a script). Found once and kept for undo/redo. Meshes
+        the experimental engine has not built yet are passed over: they
+        hold no Edge object, and asking would build them."""
+        owners = getattr(self, "_owner_meshes", None)
+        if owners is not None:
+            return owners
+        want = {id(e) for e in self._edges}
+        owners = []
+        seen: set = set()
+        meshes = [getattr(scene, "mesh", None)]
+        from core.group import iter_placements
+        for g in getattr(scene, "groups", []):
+            meshes.extend(pg.mesh for pg, _m in iter_placements(g))
+        for m in meshes:
+            if not want:
+                break
+            if (m is None or id(m) in seen
+                    or "_deferred" in getattr(m, "__dict__", {})):
+                continue
+            seen.add(id(m))
+            hit = {id(e) for e in m.edges if id(e) in want}
+            if hit:
+                owners.append(m)
+                want -= hit
+        self._owner_meshes = owners
+        return owners
+
     def _touch(self, scene) -> None:
         # The flag bypasses the mesh primitives: flag the meshes so the
         # cached chunks (lines, smooth normals, pick index) rebuild.
@@ -1580,6 +1610,13 @@ class SoftenEdgesCommand(Command):
         if mesh is not None:
             mesh._chunk_dirty = True
             mesh._mut_serial = getattr(mesh, "_mut_serial", 0) + 1
+        # A closed group's mesh too: the viewport keeps every placement's
+        # lines and faces on an epoch made of the meshes' serials, and with
+        # only the context's serial moved the soft edge went on being drawn
+        # until the file was opened again (#1835).
+        for m in self._owners(scene):
+            if m is not mesh:
+                m._mut_serial = getattr(m, "_mut_serial", 0) + 1
         _dirty_group_chunks(scene)
         scene.version += 1
 
