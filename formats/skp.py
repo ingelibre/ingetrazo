@@ -671,11 +671,13 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             a = QVector3D(*raw["a"])
             b = QVector3D(*raw["b"])
             seg = b - a
-            if seg.length() < 1e-9:
+            if seg.length() < 1e-9 or raw.get("hidden"):
                 continue
+            layer = raw.get("layer") or None
             if raw.get("offset_vector"):
                 scene.dimensions.append(
-                    Dimension(a, b, QVector3D(*raw["offset_vector"])))
+                    Dimension(a, b, QVector3D(*raw["offset_vector"]),
+                              layer=layer))
                 continue
             n = QVector3D(*raw["normal"]) if raw.get("normal") \
                 else QVector3D(0.0, 0.0, 1.0)
@@ -686,7 +688,8 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
                 perp = QVector3D.crossProduct(QVector3D(1.0, 0.0, 0.0), seg)
             perp.normalize()
             scene.dimensions.append(
-                Dimension(a, b, perp * float(raw.get("offset", 0.0))))
+                Dimension(a, b, perp * float(raw.get("offset", 0.0)),
+                          layer=layer))
 
     # Leader texts (.skp text entities): the anchor is the pointed-at
     # spot and the label floats at its world "label" position (leader line
@@ -701,7 +704,8 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             anchor = QVector3D(*raw["anchor"])
             label = QVector3D(*raw["label"]) if raw.get("label") else anchor
             scene.text_labels.append(TextLabel(
-                anchor, label - anchor, raw["text"]))
+                anchor, label - anchor, raw["text"],
+                layer=raw.get("layer") or None))
 
     # The file's entity ids → the groups they became, for the scenes that
     # hide them. One id can be several groups: a placement inside a

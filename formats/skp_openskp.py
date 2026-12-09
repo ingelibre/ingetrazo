@@ -194,6 +194,20 @@ def _cross3(a, b):
             a[0] * b[1] - a[1] * b[0])
 
 
+def _annotation_tag(x) -> dict:
+    """A dimension's or text's own tag and Hide, for the payload: an
+    annotation on a hidden tag («COTAS») stays on it instead of landing on
+    the default layer, where it showed — and went back out to .skp — in
+    plain sight."""
+    out = {}
+    name = getattr(x, "layer", "") or ""
+    if isinstance(name, str) and name and name not in ("Layer0", "Untagged"):
+        out["layer"] = name
+    if getattr(x, "hidden", False):
+        out["hidden"] = True
+    return out
+
+
 def _dimension_entry(dm, world=None):
     """One payload dimension (metres, world space) for an OpenSKP
     dimension; ``world`` lifts a definition-local one by one placement
@@ -223,6 +237,7 @@ def _dimension_entry(dm, world=None):
         if ov is not None:
             ov = list(world.mapVector(QVector3D(*ov)).toTuple())
     entry = {"a": a, "b": b, "text": getattr(dm, "text", "") or ""}
+    entry.update(_annotation_tag(dm))
     if ov is not None:
         entry["offset_vector"] = ov
     else:
@@ -263,6 +278,7 @@ def _text_entry(tx, world=None):
     entry = {"anchor": [c * _INCH for c in anchor],
              "text": (getattr(tx, "text", "") or "").strip(),
              "hidden": bool(getattr(tx, "hidden", False))}
+    entry.update(_annotation_tag(tx))
     if lp is not None and pt is not None:
         if not getattr(tx, "vff_recovered", False):
             lp = _leader_label_point(pt, lp)
@@ -2513,8 +2529,13 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         if entry:
             texts.append(entry)
     for did, defn in (getattr(model, "definitions", None) or {}).items():
+        # Every text a group or component carries, placed once per copy
+        # (a pipe label inside a tank component was lost on import, and so
+        # on a .skp round-trip): the recovered VFF ones and the ordinary
+        # point-anchored ones alike.
         recovered = [tx for tx in (getattr(defn, "texts", None) or [])
-                     if getattr(tx, "vff_recovered", False)
+                     if (getattr(tx, "vff_recovered", False)
+                         or getattr(tx, "point", None) is not None)
                      and (getattr(tx, "text", "") or "").strip()]
         if not recovered:
             continue
