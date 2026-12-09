@@ -6185,8 +6185,32 @@ class InsertGroupCommand(Command):
             return ctx
         return None
 
+    @staticmethod
+    def _holds(group, ctx) -> bool:
+        """True when ``ctx`` is ``group`` or lies inside it."""
+        stack = [group]
+        while stack:
+            g = stack.pop()
+            if g is ctx:
+                return True
+            stack.extend(getattr(g, "children", None) or ())
+        return False
+
     def do(self, scene) -> None:
+        if self._owner is not None:
+            # Redo: back where it went the first time, already expressed in
+            # that container's space. Asking the open container again put a
+            # group undone from inside itself into itself (a group that is
+            # its own child: endless loops, a frozen window), and applied the
+            # container's inverse matrix a second time.
+            self._owner.append(self.group)
+            scene.selection.clear()
+            scene.selection.add(self.group)
+            scene.version += 1
+            return
         ctx = self._target(scene)
+        if ctx is not None and self._holds(self.group, ctx):
+            ctx = None
         if ctx is not None:
             owner = ctx.children
             if ctx.xform is not None:
