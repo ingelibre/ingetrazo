@@ -69,6 +69,8 @@ show the faces untextured.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from types import SimpleNamespace
 import math
 from pathlib import Path
@@ -1351,6 +1353,9 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         # it as the bare word NaN — not JSON, and a broken shape for good.
         # Refuse, and leave the file on disk as it was.
         raise NonFiniteDocumentError(_non_finite_where(payload)) from None
+    # Through a symbolic link, into the file it points at (the plain-JSON
+    # layout above keeps its assets beside the path it was given).
+    path = _link_target(Path(path))
     if blobs or geom:
         _write_container(path, doc, blobs, fast=large, deflated=geom)
     else:
@@ -1420,13 +1425,43 @@ def _non_finite_where(node, path: str = "scene") -> str:
     return path
 
 
+def _link_target(path: Path) -> Path:
+    """The file a save writes: the one a symbolic link points at, so the
+    link stays a link (the temp file + rename put a plain file in its
+    place, and the linked file kept the old version)."""
+    try:
+        if path.is_symlink():
+            return Path(os.path.realpath(path))
+    except OSError:
+        pass
+    return path
+
+
+def _replace(tmp: Path, path: Path) -> None:
+    """``tmp.replace(path)``, the new file wearing the permissions of the
+    one it replaces (a private 0600 document came back readable by the
+    group, a read-only one writable). POSIX only: on Windows the bits are
+    the read-only flag, and a replace onto a read-only file fails anyway."""
+    if os.name == "posix":
+        try:
+            mode = stat.S_IMODE(path.stat().st_mode)
+        except OSError:
+            mode = None                     # a new document: the usual mode
+        if mode is not None:
+            try:
+                os.chmod(tmp, mode)
+            except OSError:
+                pass                        # a drive without permissions
+    tmp.replace(path)
+
+
 def _write_atomic(path: Path, data: bytes) -> None:
     """Write via a sibling temp file + rename: a failure mid-write must not
     leave the user's existing document truncated."""
     tmp = path.with_name(path.name + ".part")
     try:
         tmp.write_bytes(data)
-        tmp.replace(path)
+        _replace(tmp, path)
     except OSError:
         tmp.unlink(missing_ok=True)
         raise
@@ -1470,7 +1505,7 @@ def _write_container(path: Path, doc: str, blobs: dict,
                 write(member, blobs[member],
                       zipfile.ZIP_DEFLATED if member.lower().endswith(".hdr")
                       else zipfile.ZIP_STORED)
-        tmp.replace(path)
+        _replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -1483,7 +1518,7 @@ def _write_stream_atomic(path, chunks):
         with tmp.open("wb") as dest:
             for chunk in chunks:
                 dest.write(chunk)
-        tmp.replace(path)
+        _replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

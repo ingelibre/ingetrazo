@@ -174,6 +174,9 @@ follow [SemVer](https://semver.org).
 - **Biblioteca de componentes:** tras buscar o cambiar de categoría, cada clic toma el modelo que se ve debajo (antes las filas salían a medias y el clic elegía otro o ninguno), y un diálogo cerrado ya no sigue cargando miniaturas en segundo plano.
 - **Puente de IA:** al registrarse borra los registros de ventanas que ya no existen, y `get_takeoff` dice si el modelo tiene cambios sin guardar.
 - Puente de IA: el recetario enseña que el marco de una lámina muestra una escena guardada con `view_key = "scene:<nombre>"` (y `perspective = True` para una escena en perspectiva). Una prueba de punta a punta comprueba que los acentos y símbolos de `run_python` (º, í, ç, ×) llegan intactos en los dos sentidos aunque el sistema use cp1252, como Windows.
+- **La copia de seguridad (.igz.bak) ya no se estropea si el guardado se corta:** se copia aparte y luego se pone en su sitio; con el disco lleno quedaba un `.bak` a medias en lugar del bueno del guardado anterior, y un `.bak` de solo lectura no se renovaba nunca.
+- **Guardar un .igz a través de un enlace simbólico escribe el archivo enlazado** (antes ponía un archivo nuevo en lugar del enlace y el original se quedaba sin los cambios), y **el documento conserva sus permisos** al guardarlo: uno privado (solo para ti) volvía legible para el grupo y uno de solo lectura volvía a poder escribirse (Linux y macOS).
+- **La barra de estado ya no se queda en «Guardando…»:** unos segundos después de guardar volvía a decir «Guardando casa.igz…», y lo mismo tras un guardado que fallaba, como si siguiera guardando; ahora vuelve a lo que decía antes.
 
 ### Compatibilidad
 

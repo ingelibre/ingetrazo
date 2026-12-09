@@ -12133,8 +12133,12 @@ class MainWindow(QMainWindow):
     def _do_save(self, path: Path, fmt: str | None = None) -> None:
         """Write the active project to ``path``: its OWN scene and camera,
         whatever view an extension has put in front (#1106)."""
-        # A large document takes seconds: say it is being saved (#666).
-        self.statusBar().showMessage(tr("Saving {name}…", name=path.name))
+        # A large document takes seconds: say it is being saved (#666). A
+        # passing message (with a timeout), not the bar's standing text: as
+        # that, the bar went back to «Saving…» once «Saved» timed out, and
+        # kept it after a save that failed.
+        self.statusBar().showMessage(tr("Saving {name}…", name=path.name),
+                                     600_000)
         self.statusBar().repaint()
         try:
             stats = self.write_document(path, fmt)
@@ -12182,10 +12186,20 @@ class MainWindow(QMainWindow):
         backup = (self.backup_override if self.backup_override is not None
                   else str(_gs.value("backup", "1")) != "0")
         if backup and path.is_file():
+            import os
             import shutil
+            # Copied aside, then put in place: a copy cut short (a full
+            # disk) left a truncated .bak where the good one had been.
+            bak = path.with_name(path.name + ".bak")
+            part = bak.with_name(bak.name + ".part")
             try:
-                shutil.copy2(path, path.with_name(path.name + ".bak"))
+                shutil.copy2(path, part)
+                os.replace(part, bak)
             except OSError:
+                try:
+                    part.unlink(missing_ok=True)
+                except OSError:
+                    pass
                 self.statusBar().showMessage(
                     tr("Could not write the backup copy."), 4000)
         vp.scene.camera_home = self._camera_dict(vp)
