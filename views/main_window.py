@@ -3025,6 +3025,10 @@ class MainWindow(QMainWindow):
     #: there too, the first time they are seen — as an extension's panel
     #: that asks to start hidden: Styles, opened for a while by its button.
     _NEW_HIDDEN_TRAYS = frozenset({"tray_styles"})
+    #: A tray that takes an older one's place starts, the first time it
+    #: is seen, as the user had left that one: Render Studio (the main
+    #: render since 0.6.5) open for whoever had the quick render's open.
+    _TRAY_SUCCESSORS = {"extension_render_studio": "extension_render_blender"}
 
     def _show_default_trays(self, st) -> None:
         """The trays open at start-up as the user left them in Window ▸
@@ -3161,7 +3165,13 @@ class MainWindow(QMainWindow):
         known = st.value("ui/known_trays", []) or []
         if isinstance(known, str):
             known = [known]
-        return {str(x) for x in raw} | (asked - {str(k) for k in known})
+        hidden = {str(x) for x in raw}
+        known = {str(k) for k in known}
+        new = asked - known
+        for tray, before in self._TRAY_SUCCESSORS.items():
+            if tray in new and before in known and before not in hidden:
+                new.discard(tray)
+        return hidden | new
 
     def _remember_tray_choice(self, dock, shown: bool) -> None:
         # Chosen in the panels list: no longer open just for a while.

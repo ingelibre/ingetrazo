@@ -248,10 +248,15 @@ def set_default(key: str | None, settings=None) -> None:
 
 def show_at_start(settings=None) -> bool:
     """Whether the templates window comes up when IngeTrazo starts (on
-    until the user unticks it)."""
+    until the user unticks it). Never chosen yet, it follows the startup
+    question it replaces: whoever had turned the units question off
+    (before 0.6.5) starts with no window, as before."""
     from PySide6.QtCore import QSettings
     st = settings if settings is not None else QSettings()
-    return str(st.value(SHOW_AT_START_KEY, "1")) != "0"
+    value = st.value(SHOW_AT_START_KEY)
+    if value is None:
+        value = st.value("units/ask_at_start", "1")
+    return str(value) != "0"
 
 
 def set_show_at_start(show: bool, settings=None) -> None:

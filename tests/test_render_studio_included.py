@@ -346,7 +346,7 @@ def test_it_is_shown_as_render_and_credited_as_render_studio(monkeypatch):
         assert not [t for t in texts if "Render Studio" in t], texts
         subs = [a.text() for a in win._ext_menu.actions() if a.menu()]
         assert "Render Studio" not in subs
-        panel = studio.widget()
+        panel = studio.widget().studio_panel()
         import importlib
         i18n = importlib.import_module(
             type(panel).__module__.rsplit(".", 1)[0] + ".i18n")
@@ -400,7 +400,7 @@ def test_its_cards_and_buttons_follow_the_apps_theme(monkeypatch):
     before = theme._applied or theme.saved_theme()
     win, _shown = _window(monkeypatch, [SHIPPED])
     try:
-        panel = win.extension_panels()["extension_render_studio"].widget()
+        panel = win.extension_panels()["extension_render_studio"].widget().studio_panel()
         pkg = type(panel).__module__.rsplit(".", 1)[0]
         widgets = importlib.import_module(pkg + ".widgets")
         flat = widgets.flat_style()
@@ -454,3 +454,54 @@ def test_the_entries_under_a_buttons_arrow_read_in_the_language():
         assert shown.toolTip().startswith("Expertenmodus: ")
     finally:
         core_i18n.set_language(before)
+
+
+def test_its_panel_is_built_when_needed_not_at_start(monkeypatch):
+    """Building the panel took most of a second of IngeTrazo's start (09-12):
+    it waits for its tab to show, and then comes on its own."""
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+    st = QSettings()
+    for key in ("ui/hidden_trays", "ui/known_trays"):   # a first run: the tab closed
+        st.remove(key)
+    win, _shown = _window(monkeypatch, [SHIPPED])
+    try:
+        assert win.extension_panels()["extension_render_studio"].isHidden()
+        win.show()
+        for _ in range(5):
+            QApplication.processEvents()
+        host = win.extension_panels()["extension_render_studio"].widget()
+        assert host.findChild(QWidget_type(), "render_studio_panel") is None
+        win.show_panel(win.extension_panels()["extension_render_studio"]) \
+            if hasattr(win, "show_panel") else \
+            win.extension_panels()["extension_render_studio"].show()
+        win.extension_panels()["extension_render_studio"].raise_()
+        for _ in range(5):
+            QApplication.processEvents()
+        panel = host.findChild(QWidget_type(), "render_studio_panel")
+        assert panel is not None and panel.isVisible()
+        assert host.studio_panel() is panel             # built once
+        # The toolbar's actions are the panel's own.
+        assert panel.commands.materials.parent() is host
+    finally:
+        _close(win)
+
+
+def test_a_menu_entry_builds_the_panel(monkeypatch):
+    win, _shown = _window(monkeypatch, [SHIPPED])
+    try:
+        host = win.extension_panels()["extension_render_studio"].widget()
+        opened = []
+        panel_mod = __import__("importlib").import_module(
+            "ingetrazo_plugin_render_studio.panel")
+        monkeypatch.setattr(panel_mod.StudioPanel, "open_materials",
+                            lambda self: opened.append(self))
+        _action(win, "Render materials…").trigger()
+        assert opened and opened[0] is host.studio_panel()
+    finally:
+        _close(win)
+
+
+def QWidget_type():
+    from PySide6.QtWidgets import QWidget
+    return QWidget

@@ -547,7 +547,7 @@ class _ReusedProc:
 class StudioPanel(QWidget):
     finished = Signal(object)            # Path of the image, or None
 
-    def __init__(self, app):
+    def __init__(self, app, commands=None):
         super().__init__()
         self.app = app
         self.proc = None
@@ -555,7 +555,8 @@ class StudioPanel(QWidget):
         self.window = None
         self._log_lines = []
         self.setObjectName("render_studio_panel")
-        self.commands = Commands(self)                # the toolbar's, which also hold the live view's two switches
+        # The toolbar's, which also hold the live view's two switches; made before the panel when it is built later (setup).
+        self.commands = commands if commands is not None else Commands(self)
         st = QSettings()
         lang = _lang()
         outer = QVBoxLayout(self)

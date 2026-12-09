@@ -51,8 +51,9 @@ class _FitWhenFloating(QObject):
 
 
 class Commands:
-    def __init__(self, panel):
+    def __init__(self, panel, parent=None):
         self.panel = panel
+        self._parent = parent if parent is not None else panel     # the actions' owner: a QObject
         self.studio = self._action("render_studio", "Render Studio", "Opens the Render Studio panel.", lambda: show_dock(panel, panel))
         self.preview = self._action("preview", "Open preview", "A live view of the scene that you can zoom and move, with Render.",
                                     lambda: panel.open_preview())
@@ -77,13 +78,13 @@ class Commands:
         self.follow_changes.toggled.connect(self._update_enable)
 
     def _action(self, key: str, text: str, tip: str, slot) -> QAction:
-        act = QAction(icons.icon(key), tr(text), self.panel)
+        act = QAction(icons.icon(key), tr(text), self._parent)
         act.setToolTip(f"{tr(text)} — {tr(tip)}")
         act.triggered.connect(lambda _checked=False: slot())
         return act
 
     def _toggle(self, key: str, text: str, setting: str, tip: str) -> QAction:
-        act = QAction(icons.icon(key), tr(text), self.panel)
+        act = QAction(icons.icon(key), tr(text), self._parent)
         act.setToolTip(f"{tr(text)} — {tr(tip)}")
         act.setCheckable(True)
         act.setChecked(str(QSettings().value(_SETTINGS + setting, "true")).lower() in ("true", "1"))
