@@ -4287,6 +4287,17 @@ class MaterialsPanel(QWidget):
     def _on_apply_texture_edit(self) -> None:
         """Push the W/H/Rot fields onto the active texture and onto any
         selected textured faces (one undoable step)."""
+        # Tinting bakes the colour into the image: one colourize per image
+        # (#1840), still seconds on a 4096 px picture — say it is working.
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self._apply_texture_edit()
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _apply_texture_edit(self) -> None:
         from core.history import SetFaceTextureCommand
         sw = self._sw_box.value()
         sh = self._sh_box.value()

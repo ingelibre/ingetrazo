@@ -793,6 +793,44 @@ def colorize_image(data, target_rgb, ctype=COLORIZE_SHIFT):
     except Exception:
         return data
 
+#: (base path, its size, its mtime, RGB 0-255, mode) -> path of the tinted
+#: image already baked for it (#1840). Every face wearing a material has its
+#: own texture dict, so editing the material asked for the same image once
+#: per face — 70 faces on a 2048 px concrete froze the window for minutes.
+#: The file's size and mtime are in the key, so an image rewritten on disk
+#: is tinted again; an entry whose result was deleted is simply redone.
+_TINTED_PATHS: "dict[tuple, str]" = {}
+_TINTED_PATHS_LIMIT = 512
+
+
+def _tinted_path(base: str, rgb255: tuple, ctype: int):
+    """Path of *base* re-tinted toward *rgb255*, colourized once per image
+    and colour; ``None`` if the image cannot be read or tinted."""
+    try:
+        st = Path(base).stat()
+    except OSError:
+        return None
+    key = (base, st.st_size, st.st_mtime_ns, rgb255, ctype)
+    hit = _TINTED_PATHS.get(key)
+    if hit is not None and Path(hit).is_file():
+        return hit
+    try:
+        data = Path(base).read_bytes()
+    except OSError:
+        return None
+    out = colorize_image(data, rgb255, ctype)
+    if out is data:                       # colorize failed: leave it alone
+        return None
+    try:
+        path = str(cache_image(out, Path(base).name, "tinted"))
+    except OSError:
+        return None
+    if len(_TINTED_PATHS) >= _TINTED_PATHS_LIMIT:
+        _TINTED_PATHS.clear()
+    _TINTED_PATHS[key] = path
+    return path
+
+
 def tinted_texture(tex: dict, color, ctype: int = COLORIZE_SHIFT) -> dict:
     """A copy of the ``attrs["texture"]`` dict *tex*, re-tinted toward
     ``color`` (RGB floats 0–1).
@@ -815,18 +853,10 @@ def tinted_texture(tex: dict, color, ctype: int = COLORIZE_SHIFT) -> dict:
     base = tex.get("base") or tex.get("path")
     if not base:
         return dict(tex)
-    try:
-        data = Path(base).read_bytes()
-    except OSError:
-        return dict(tex)
     rgb255 = tuple(int(round(max(0.0, min(1.0, c)) * 255.0))
                    for c in tuple(color)[:3])
-    out = colorize_image(data, rgb255, ctype)
-    if out is data:                       # colorize failed: leave it alone
-        return dict(tex)
-    try:
-        path = cache_image(out, Path(base).name, "tinted")
-    except OSError:
+    path = _tinted_path(str(base), rgb255, int(ctype))
+    if path is None:
         return dict(tex)
     entry = dict(tex)
     entry["path"] = str(path)
