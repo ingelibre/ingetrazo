@@ -790,7 +790,8 @@ class GLSetupMixin:
                 # crashed going to 4 views or opening a view in a window.
                 "_turn_vcol_vao", "_turn_vcol_vbo", "_turn_tex_vao",
                 "_turn_tex_vbo", "_turn_edges_vao", "_turn_edges_vbo",
-                "_turn_dback_vao", "_turn_dback_vbo", "_turn_pack")
+                "_turn_dback_vao", "_turn_dback_vbo", "_turn_pack",
+                "_turning_draws_memo")
 
     def _forget_context_objects(self) -> None:
         """Forget every lazily made GL object (see ``_LAZY_GL``) and the
@@ -805,6 +806,12 @@ class GLSetupMixin:
                 setattr(self, name, None)
         self._frame_cache_prev_mvp = None   # the kept picture is forgotten
         self._fbo_size = (0, 0)
+        # The terrain's and the photo survey's buffers are made again here
+        # with room for two vertices; their old counts made the next frame
+        # read far past them (an out-of-bounds draw a driver may not
+        # survive). Until they are sent again, they are not drawn.
+        self._terrain_count = 0
+        self._photo_count = 0
         if getattr(self, "_proto_draw", None):
             self._proto_draw = {}
         # The model's buffers (edges, faces, textured faces...) are new and
