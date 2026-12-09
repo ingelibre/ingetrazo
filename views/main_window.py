@@ -11441,13 +11441,21 @@ class MainWindow(QMainWindow):
         costs anyway (1.2 s for the SPR on the Rust engine, ~25 s on the
         Python one, whose millions of objects the collector would
         otherwise free at some random later moment): the busy cursor says
-        so."""
+        so.
+
+        Until a pass frees nothing, not once: the first pass freed the
+        scene but left its meshes for a second one, whenever Python got to
+        it — plaza.igz kept ~140 MB on the Python engine after its tab was
+        closed, and the trim had nothing to give back (memory check of
+        0.6.5). A few passes at most."""
         import gc
         from PySide6.QtWidgets import QApplication
         from core import malloc_arenas
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            gc.collect()
+            for _ in range(4):
+                if not gc.collect():
+                    break
             malloc_arenas.trim()
         finally:
             QApplication.restoreOverrideCursor()

@@ -418,6 +418,39 @@ def test_closing_a_tab_hands_its_memory_back(win, tmp_path, monkeypatch):
         gc.enable()
 
 
+def test_closing_a_tab_lets_its_meshes_go_too(win):
+    """The window's own collection freed the closed project's scene but
+    not its meshes: one pass of the collector left every face alive for
+    a second one, whenever Python got to it — plaza.igz kept ~140 MB on
+    the Python engine after its tab was closed (memory check of 0.6.5),
+    and the trim right after had nothing to give back."""
+    from pathlib import Path
+    doc = (Path(__file__).resolve().parents[1] / "examples"
+           / "banca-pergola-yanque.igz")
+
+    def faces():
+        return sum(type(o).__name__ == "Face" for o in gc.get_objects())
+
+    def wake(groups):                   # lazy meshes build their faces
+        for g in groups:
+            len(list(g.mesh.faces))
+            wake(g.children)
+
+    while gc.collect():                 # what earlier tests left
+        pass
+    before = faces()
+    win.open_path(doc)
+    wake(win.viewport.scene.groups)
+    assert faces() > before
+    gc.disable()                        # only the window may collect
+    try:
+        win.close_document(ask=False)
+        _settle(win.RECLAIM_DELAY_MS + 300)
+        assert faces() <= before, "the closed project's faces are alive"
+    finally:
+        gc.enable()
+
+
 # ---- auto-save and recovery ---------------------------------------------
 def test_each_untitled_project_autosaves_to_its_own_slot(win):
     from core import autosave
