@@ -418,7 +418,8 @@ def _split_containers(scene):
     def _kids(g):
         return [c for c in (getattr(g, "children", None) or ())
                 if visible(c) and not getattr(c, "billboard", False)
-                and (c.mesh.faces or getattr(c, "children", None))]
+                and (c.mesh.faces or c.mesh.edges
+                     or getattr(c, "children", None))]
 
     def _figures(g):
         return [c for c in (getattr(g, "children", None) or ())
@@ -467,7 +468,9 @@ def _split_containers(scene):
             continue
         kids = _kids(g)
         figures = _figures(g)
-        if not g.mesh.faces and not kids and not figures:
+        # A group of lines alone (a plan drawn or imported as lines) goes
+        # out too: its edges are written as the group's loose edges.
+        if not g.mesh.faces and not g.mesh.edges and not kids and not figures:
             continue
         if (getattr(g, "xform", None) is None
                 or not getattr(g, "component", True)):

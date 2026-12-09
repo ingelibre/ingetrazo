@@ -72,3 +72,64 @@ def test_the_circle_chains_into_one_ring():
     # In inches, like every other point written (2 m radius = 78.7 in).
     assert abs(max(p[0] for p in rings[0][0]) - 12 / IN) < 1e-3
     assert len(lines) == 1 and len(lines[0][0]) == 2
+
+
+def _lines_group(scene, hist, name, y=0.0):
+    """Two lines made into a group: a plan drawn (or imported) as lines."""
+    from core.history import MakeGroupCommand
+    hist.execute(build_add_edges(
+        scene, [(V(0, y, 0), V(2, y, 0)), (V(2, y, 0), V(2, y + 1, 0))],
+        detect_faces=False))
+    cmd = MakeGroupCommand([], list(scene.mesh.edges), name=name)
+    hist.execute(cmd)
+    return cmd.group
+
+
+def _all_edges(model, d=None, seen=None):
+    """Every edge of the file, expanded through its placements."""
+    d = model.root if d is None else d
+    n = len(d.edges or {})
+    for ins in d.instances or []:
+        sub = model.definitions.get(ins.ref_idx)
+        if sub is not None:
+            n += _all_edges(model, sub)
+    return n
+
+
+def test_a_group_of_lines_alone_is_exported(tmp_path):
+    """A group holding only lines was skipped: next to a cube its lines
+    were lost, and on its own the export failed with «no visible faces»."""
+    scene = Scene()
+    hist = History(scene)
+    _lines_group(scene, hist, "Plano en líneas")
+    path = tmp_path / "solo-grupo-lineas.skp"
+    skp_out_format.save_skp(scene, path)
+    model = _parse_skp(path)
+    assert _all_edges(model) == 2
+
+    scene = Scene()
+    hist = History(scene)
+    _cube(scene, hist)
+    from core.history import MakeGroupCommand
+    hist.execute(MakeGroupCommand(list(scene.mesh.faces),
+                                  list(scene.mesh.edges), name="Cubo"))
+    g = _lines_group(scene, hist, "Plano en líneas", y=10.0)
+    path = tmp_path / "cubo-y-lineas.skp"
+    skp_out_format.save_skp(scene, path)
+    model = _parse_skp(path)
+    assert _all_edges(model) == 12 + 2
+    _ = g
+
+
+def test_a_group_of_lines_inside_a_group_is_exported(tmp_path):
+    from core.history import MakeNestedGroupCommand
+    scene = Scene()
+    hist = History(scene)
+    inner = _lines_group(scene, hist, "Ejes")
+    _cube(scene, hist)
+    hist.execute(MakeNestedGroupCommand(list(scene.mesh.faces),
+                                        list(scene.mesh.edges), [inner],
+                                        name="Bloque"))
+    path = tmp_path / "anidado-lineas.skp"
+    skp_out_format.save_skp(scene, path)
+    assert _all_edges(_parse_skp(path)) == 12 + 2
