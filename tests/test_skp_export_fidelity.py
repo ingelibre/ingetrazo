@@ -191,3 +191,52 @@ def test_a_metric_model_saves_with_its_units(tmp_path):
     path = tmp_path / "cm.skp"
     skp_out.save_skp(scene, path)
     assert len(_reimport(path).groups) + len(_reimport(path).mesh.faces) > 0
+
+
+def test_a_soft_terrain_does_not_write_each_soft_edge_as_a_line(
+        tmp_path, monkeypatch):
+    """Writing every flagged edge as a one-segment line made the export
+    quadratic (each line makes the writer go over all the edges written so
+    far): a terrain of 40 000 soft triangles took 127 s instead of 1.6 s.
+    Only a face whose new edges mix flags needs its flagged ones written
+    first; the rest take the face's own flags. The flags stay exact."""
+    import random
+    import importlib
+    ocreate = importlib.import_module("openskp.create")
+    from core.group import Group
+    from core.history import InsertGroupCommand, SoftenEdgesCommand
+    from core.mesh import Mesh
+    calls = []
+    for cls in (ocreate.ComponentDefinitionBuilder, ocreate.SkpBuilder):
+        real = cls.add_polyline
+
+        def spy(self, *a, _real=real, **k):
+            calls.append(1)
+            return _real(self, *a, **k)
+        monkeypatch.setattr(cls, "add_polyline", spy)
+    rnd = random.Random(7)
+    n = 30
+    pts = {(i, j): V(i, j, round(rnd.uniform(0, 0.3), 3))
+           for i in range(n + 1) for j in range(n + 1)}
+    mesh = Mesh()
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = pts[i, j], pts[i + 1, j], pts[i + 1, j + 1], pts[i, j + 1]
+            mesh.add_face([a, b, c])
+            mesh.add_face([a, c, d])
+    scene = Scene()
+    hist = History(scene)
+    g = Group(mesh, name="Terreno")
+    hist.execute(InsertGroupCommand(g))
+    hist.execute(SoftenEdgesCommand(
+        [e for e in g.mesh.edges if len(e.faces) == 2]))
+    soft = sum(1 for e in g.mesh.edges if e.soft)
+    assert soft == 3 * n * n - 2 * n                 # every inner edge
+    path = tmp_path / "terreno.skp"
+    skp_out.save_skp(scene, path)
+    assert len(calls) < soft // 10, len(calls)       # not one per edge
+    model = _parse(path)
+    edges = [e for d in model.definitions.values() for e in d.edges.values()]
+    edges += list(model.root.edges.values())
+    assert sum(1 for e in edges if e.soft and not e.hidden) == soft
+    assert len(edges) == len(g.mesh.edges)
