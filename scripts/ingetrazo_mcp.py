@@ -520,7 +520,8 @@ for _tool in TOOLS:
 
 
 def _bridge(endpoint: dict, tool: str, args: dict,
-            document_id: str | None = None) -> dict:
+            document_id: str | None = None,
+            timeout: float | None = None) -> dict:
     """Send once on a fresh socket; an uncertain operation is never replayed."""
     global _req_id
     _req_id += 1
@@ -529,7 +530,9 @@ def _bridge(endpoint: dict, tool: str, args: dict,
         request["instance_id"] = endpoint["instance_id"]
     if document_id is not None:
         request["document_id"] = document_id
-    timeout = DISCOVERY_TIMEOUT if tool == "list_documents" else OPERATION_TIMEOUT
+    if timeout is None:
+        timeout = (DISCOVERY_TIMEOUT if tool == "list_documents"
+                   else OPERATION_TIMEOUT)
     with socket.create_connection((endpoint["host"], endpoint["port"]),
                                   timeout=timeout) as connection:
         connection.sendall((json.dumps(request) + "\n").encode())
@@ -549,42 +552,103 @@ def _bridge(endpoint: dict, tool: str, args: dict,
     return reply
 
 
-def _discover() -> list[tuple[dict, dict]]:
-    """Read registry and live metadata anew; stale records are never targets."""
+def _documents_of(endpoint: dict,
+                  timeout: float | None = None) -> list[tuple[dict, dict]]:
+    """The live documents one endpoint reports. Raises OSError / ValueError
+    when it does not answer (``socket.timeout`` when it accepted the
+    connection but did not reply in time: alive, but busy)."""
+    reply = _bridge(endpoint, "list_documents", {}, timeout=timeout)
+    if not reply["ok"]:
+        return []
+    metadata = reply["result"].get("documents")
+    if not isinstance(metadata, list):
+        return []
+    documents = []
+    for document in metadata:
+        if not isinstance(document, dict):
+            continue
+        instance_id = document.get("instance_id")
+        document_id = document.get("document_id")
+        if (not isinstance(instance_id, str) or not instance_id
+                or not isinstance(document_id, str)
+                or not document_id.startswith(instance_id + ":")
+                or document_id == instance_id + ":"
+                or (endpoint.get("instance_id") is not None
+                    and endpoint["instance_id"] != instance_id)):
+            continue
+        live_endpoint = dict(endpoint, instance_id=instance_id)
+        documents.append((document, live_endpoint))
+    return documents
+
+
+def _surely_gone(endpoint: dict) -> bool:
+    """A record whose process certainly no longer exists (same machine,
+    same PID namespace): its port may belong to someone else by now."""
+    try:
+        from core import ai_discovery
+        node = endpoint.get("node")
+        if node is not None and node != ai_discovery._node():
+            return False
+        return ("pid_ns" in endpoint
+                and endpoint["pid_ns"] == ai_discovery._pid_namespace()
+                and ai_discovery._pid_gone(endpoint.get("pid")))
+    except Exception:  # noqa: BLE001 — a probe, never a failure
+        return False
+
+
+def _discover(wait_for: str | None = "*",
+              unanswered: list | None = None) -> list[tuple[dict, dict]]:
+    """Read registry and live metadata anew; stale records are never targets.
+
+    A window that takes the connection but does not answer within
+    ``DISCOVERY_TIMEOUT`` is not gone: it is busy — running a long call of
+    this agent or of another client, or drawing what one just made. Taking
+    it for gone told the agent «Document … is no longer available» and gave
+    an empty list while IngeTrazo was only working (#1838). Such a window is
+    asked again, waiting as long as an operation may take, when it is the
+    one ``wait_for`` names (an instance id, or ``"*"`` for any). A refused
+    connection is still taken at once for a window that is gone."""
     endpoints = ([{"host": HOST, "port": PORT}] if PORT is not None
                  else read_endpoints())
     documents = []
+    busy = []
     for endpoint in endpoints:
         try:
-            reply = _bridge(endpoint, "list_documents", {})
-            if not reply["ok"]:
-                continue
-            metadata = reply["result"].get("documents")
-            if not isinstance(metadata, list):
-                continue
-            for document in metadata:
-                if not isinstance(document, dict):
-                    continue
-                instance_id = document.get("instance_id")
-                document_id = document.get("document_id")
-                if (not isinstance(instance_id, str) or not instance_id
-                        or not isinstance(document_id, str)
-                        or not document_id.startswith(instance_id + ":")
-                        or document_id == instance_id + ":"
-                        or (endpoint.get("instance_id") is not None
-                            and endpoint["instance_id"] != instance_id)):
-                    continue
-                live_endpoint = dict(endpoint, instance_id=instance_id)
-                documents.append((document, live_endpoint))
+            documents.extend(_documents_of(endpoint))
+        except socket.timeout:
+            busy.append(endpoint)
+        except (OSError, ValueError):
+            continue
+    for endpoint in busy:
+        if wait_for is None or _surely_gone(endpoint):
+            continue
+        if wait_for != "*" and endpoint.get("instance_id") not in (
+                None, wait_for):
+            continue
+        try:
+            documents.extend(_documents_of(endpoint, OPERATION_TIMEOUT))
+        except socket.timeout:
+            if unanswered is not None:
+                unanswered.append(endpoint)
         except (OSError, ValueError):
             continue
     return documents
 
 
 def _target(document_id: str) -> dict:
-    for document, endpoint in _discover():
+    instance_id = document_id.split(":", 1)[0]
+    unanswered: list = []
+    for document, endpoint in _discover(wait_for=instance_id,
+                                        unanswered=unanswered):
         if document["document_id"] == document_id:
             return endpoint
+    if unanswered:
+        raise ValueError(
+            f"the IngeTrazo window of document {document_id!r} is still busy:"
+            f" it took the connection but did not answer in "
+            f"{OPERATION_TIMEOUT:g} s (a long call still running, or the "
+            "window waiting on something). The document was not closed and "
+            "nothing was undone; wait and call list_documents again")
     location = f" at {HOST}:{PORT}" if PORT is not None else ""
     raise ValueError(
         f"Document {document_id!r} is no longer available{location}. "
