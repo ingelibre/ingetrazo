@@ -19,7 +19,9 @@ slide it instead, as the wheel-drag does there.
 
 Only a touch SCREEN is read. A touchpad keeps its mouse, its wheel and
 its native pinch (#248) untouched, and a computer with no touch screen
-never even asks for touch events.
+never even asks for touch events — until a finger shows one up: a
+screen plugged in after the start gives the views touch with its first
+tap (that tap is still a click).
 
 Why the view takes the touch events itself instead of letting Qt turn
 the first finger into a mouse: once Qt has done that, a second finger
@@ -35,6 +37,7 @@ from __future__ import annotations
 import math
 import os
 import time as _time_mod
+import weakref
 
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QEventPoint, QInputDevice, QMouseEvent
@@ -53,6 +56,14 @@ TOUCH_HOLD_MS = 100
 TOUCH_SLOP_PX = 10.0
 
 
+#: Set once a finger has touched any view: a touch screen plugged in (or
+#: woken up) after IngeTrazo started, which Qt did not list at start.
+_TOUCH_SEEN = [False]
+
+#: The views shown so far, to give all of them touch at once.
+_VIEWS: "weakref.WeakSet" = weakref.WeakSet()
+
+
 def touch_screen_present() -> bool:
     """Whether the computer has a touch screen Qt knows of.
 
@@ -61,6 +72,8 @@ def touch_screen_present() -> bool:
     forced = os.environ.get("INGETRAZO_TOUCH", "").strip()
     if forced in ("0", "1"):
         return forced == "1"
+    if _TOUCH_SEEN[0]:
+        return True
     try:
         return any(d.type() == QInputDevice.DeviceType.TouchScreen
                    for d in QInputDevice.devices())
@@ -96,8 +109,29 @@ class TouchMixin:
             self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
     def showEvent(self, ev) -> None:
+        _VIEWS.add(self)
         self._touch_enable()
         super().showEvent(ev)
+
+    def _touch_arrived(self, ev) -> bool:
+        """A mouse press Qt or the system made up from a finger, while the
+        view takes no touch: a touch screen that came after the start.
+        From then on every view takes touch; this press stays a click."""
+        if os.environ.get("INGETRAZO_TOUCH", "").strip() == "0":
+            return False
+        dev = ev.device()
+        from_screen = (dev is not None and dev.type()
+                       == QInputDevice.DeviceType.TouchScreen)
+        if not from_screen and \
+                ev.source() != Qt.MouseEventSource.MouseEventSynthesizedBySystem:
+            return False
+        _TOUCH_SEEN[0] = True
+        for view in list(_VIEWS) + [self]:
+            try:
+                view._touch_enable()
+            except RuntimeError:            # a view Qt already deleted
+                pass
+        return True
 
     def touch_gesture_active(self) -> bool:
         """Whether two or more fingers are working the camera."""
@@ -105,6 +139,9 @@ class TouchMixin:
 
     # ---- events -------------------------------------------------------------
     def event(self, ev) -> bool:
+        if ev.type() == QEvent.MouseButtonPress and not _TOUCH_SEEN[0] \
+                and not self.testAttribute(Qt.WA_AcceptTouchEvents):
+            self._touch_arrived(ev)
         if ev.type() in _TOUCH_TYPES:
             dev = ev.device()
             if dev is None or dev.type() != QInputDevice.DeviceType.TouchScreen:
