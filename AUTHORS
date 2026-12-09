@@ -56,6 +56,8 @@ reports and the work they carried); they also come first in Help ▸ About.
     For 0.6.4: Entity Info edits radii, face and container materials and the
     Soft, Hidden and Locked flags (#1521), and the report of the corner lost
     when an offset ring is cut twice (#1723).
+    For 0.6.5: the Rectangle's snap to a point no longer moved by the square
+    cue (#1794).
 
 ★ Rafael García Rodríguez — "Rafael 3D" (youtube.com/@Rafa3D)
     Draftsman and 3D modelling reviewer.
@@ -158,6 +160,24 @@ dafrobozao <dafrobozao.93@gmail.com>  (github.com/dafrobozao)
     (#1593), Styles as a sidebar tab (#1652), sharper icons (#1591), soft
     shadows in the Shadows dropdown (#1594), and fixes to section boxes,
     section cuts and the side tray (#1596, #1634, #1560).
+    For 0.6.5: Material for the render with sliders, maps and a gallery of
+    ready finishes (#1807, #1818); Blender passes, the 360° panorama as sky,
+    soft sun shadows and the output folder (#1817, #1814, #1804, #1816); the
+    look of shadows (#1812) and cut fills by style (#1825); the angular
+    dimension (#1761); the Start a project window with its templates
+    (#1801); Split with Plane (#1760); section planes of a group (#1783,
+    #1788); live booleans (#1773); terrain from a shape with an editable
+    border, editable pads and the terrain grid (#1754, #1751, #1747); paint
+    with modifiers (#1787); 3D text edited from Properties (#1757); face-me
+    components (#1778); reload a component (#1756); save the selection as
+    .igz (#1746); oblique projections (#1790); hand-drawn edges (#1753);
+    free orbit (#1762); locks per view (#1772, #1774); composition guides
+    (#1805); line type colours in 3D (#1755); rotated textures and pins
+    (#1826, #1827); changing a material's picture (#1775); the net area in
+    the BIM CSV (#1765); tests in twelve batches (#1822); and fixes to
+    Intersect with Model, the layers panel, PySide6 6.8, section boxes, the
+    Browser's isolate and the factory toolbars (#1768, #1766, #1763, #1769,
+    #1764, #1784, #1744).
 
 José Castro Basso — FADU–UDELAR, Montevideo  (github.com/castrobasso)
     Architect and teacher of architectural representation. Two-point
@@ -261,6 +281,8 @@ PESI3D  (github.com/PESI3D)
 
 Yann Steffan  (github.com/YannFR81)
     French translation of the interface (#295).
+    For 0.6.5: the report of the AI bridge losing a document while a long
+    run_python kept IngeTrazo busy (#1838).
 
 Piotr Szmitkowski  (github.com/jackalski)
     Polish translation of the interface (#424).
@@ -296,6 +318,10 @@ ChangWoo Lee <ultracat.lcw@gmail.com>  (github.com/ultracat)
     value text (#1640), the sheet strip on macOS (#1622), a faster Browser
     build (#1712), the extension manager's single catalog load (#1709) and
     tests that pass on macOS and in CI (#1636, #1637, #1710, #1711).
+    For 0.6.5: Korean completed, in the interface and in the Windows
+    installer (#1832, #1834), and a NaN or infinite normal shaded as a
+    degenerate face, with arc points worked out in double precision (#1635,
+    #1749, #1750).
 
 nonasige-ui  (github.com/nonasige-ui)
     Japanese translation of the interface.
@@ -329,6 +355,9 @@ pkoska  (github.com/pkoska)
 
 Matt Van Horn  (github.com/mvanhorn)
     The AI Assistant no longer crashes in the Flatpak (#706).
+    For 0.6.5: two cuts into an inner corner keep the strip between them
+    (#1739), and subtracting a cylinder aligned with another solid leaves a
+    sound solid (#1848).
 
 Luis Romo  (github.com/luisfergromo)
     Offset with its distance live in the measurements box and hot retype
@@ -349,6 +378,7 @@ Victor Crespo  (github.com/vicc3d)
     (#299): sectors that never move, so the hand learns each direction, and
     a held key for the tools; and the hand-drawn edges, after the strokes
     of his Croquis extension (#1753).
+    He offered the radial menu design under GPL-3.0-or-later (#299).
 
 APBureauEtude  (github.com/APBureauEtude)
     OBJ and MTL files read and written as UTF-8 on every platform (#523).
@@ -456,6 +486,11 @@ BastelBaus  (github.com/BastelBaus)
     sheets, scenes and layers (#1543), the MCP server's UTF-8 stdio (#1542),
     its English handshake and --no_mcp_python (#1683), INGETRAZO_AI_TIMEOUT
     (#1586) and sheet frames showing the layers of their own scene (#1520).
+    For 0.6.5: Expand all / Collapse all in Scenes, sheets and the BIM
+    takeoff (#1719), 39 more IFC classes with the class kept on a proxy
+    (#1707), sheet section marks that skip planes on a hidden layer (#1690),
+    the sheet index past the last page (#1792) and deterministic tests
+    (#1722).
 
 David  (github.com/Booshdag-io)
     The choice of tool cursor in Preferences: the tool's icon, the classic
@@ -513,6 +548,9 @@ David Mavrov  (github.com/davidsmavrov-debug)
     The Bulgarian translation (#1185).
     For 0.6.4: the Greek, Macedonian, Romanian, Serbian and Basque
     translations (#1526, #1534).
+    For 0.6.5: radius and diameter dimensions (#1644, #1667), zooming with
+    the wheel without leaving a sheet view being edited (#1536), and steadier
+    variables, Entity Info and first paint (#1786).
 
 KuoYaMu  (github.com/KuoYaMu)
     The Traditional Chinese translation (#1099).
@@ -580,6 +618,12 @@ moominot  (github.com/moominot)
     as its main render (plugins/render_studio): looks, one-click lights,
     a live preview, materials, lights, sections and panoramas for Blender.
     He remains its author and maintainer.
+    Render Studio 0.30.2 with the Foliage finish for leaf materials and
+    large models exported with their shared copies; Enscape lights and
+    library objects converted on .skp import (#1856); dynamic components
+    kept on .skp import (#1831); per-scene data for extensions (#1809);
+    Cut Opening on the plane flush with the wall (#1612); and an unticked
+    section cut showing the whole model in its frame (#1590).
     Dynamic components in the core (core/dynamic): the redraw, the options
     and the attributes editor are adapted from the «dc_tools» extension.
 
@@ -652,3 +696,8 @@ Debarghya Saha  (github.com/debarghyaRONIN)
 Felipe Breia  (github.com/Felipe-Breia)
     For 0.6.5: the idea of the interface contest (#297, #299) and its most
     voted proposal, which opened the way to the radial menu.
+
+BOBOROSE28  (github.com/BOBOROSE28)
+    For 0.6.5: the reports of tinting a texture freezing the window for
+    minutes (#1840) and of softened edges of a closed group that only showed
+    after reopening (#1835).

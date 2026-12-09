@@ -44,11 +44,14 @@ CONTRIBUTORS = [
      "https://github.com/pacaeiro"),
     ("Gabriel Rodríguez Arregin",
      "Architect. The units system, the Browser, Layers 2.0, the Solid "
-     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ Axes, "
-     "soft ambient occlusion, round curved surfaces, view layouts, scenes "
-     "as tabs, cleaner exports and many everyday editing tools. And for "
-     "0.6.2: the North tool, camera settings, scene transitions with video "
-     "and the view as layered SVG.",
+     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ "
+     "Axes, soft ambient occlusion, round curved surfaces, view "
+     "layouts, scenes as tabs, cleaner exports and many everyday "
+     "editing tools. And for 0.6.2: the North tool, camera settings, "
+     "scene transitions with video and the view as layered SVG. In "
+     "0.6.5, materials for the render with a gallery of finishes, "
+     "Blender passes, the look of shadows, the angular dimension, "
+     "live booleans and Split with Plane.",
      "https://github.com/canalsecuario-blip"),
     ("Félix Riestra",
      "The macOS package: IngeTrazo for Mac. Components that come apart "
@@ -127,7 +130,8 @@ CONTRIBUTORS = [
      "German translation of the interface.",
      "https://github.com/PESI3D"),
     ("Yann Steffan",
-     "French translation of the interface.",
+     "French translation of the interface. In 0.6.5, the report of "
+     "the AI bridge losing a busy document.",
      "https://github.com/YannFR81"),
     ("Piotr Szmitkowski",
      "Polish translation of the interface.",
@@ -146,7 +150,9 @@ CONTRIBUTORS = [
      "https://github.com/PRIDA-TAKON"),
     ("ChangWoo Lee",
      "Korean translation of the interface, and the AI key from an "
-     "environment variable. In 0.6.2, soft shadows and fixes for macOS.",
+     "environment variable. In 0.6.2, soft shadows and fixes for "
+     "macOS. In 0.6.5, Korean completed, also in the Windows "
+     "installer.",
      "https://github.com/ultracat"),
     ("nonasige-ui",
      "Japanese translation of the interface.",
@@ -174,15 +180,17 @@ CONTRIBUTORS = [
      "part.",
      "https://github.com/nicolasmarc"),
     ("BastelBaus",
-     "DAE and .skp imports that keep the file's groups, nested and named, "
-     "BIM tags inside groups and Help ▸ Documentation.",
+     "DAE and .skp imports that keep the file's groups, nested and "
+     "named, BIM tags inside groups and Help ▸ Documentation. In "
+     "0.6.5, 39 more IFC classes and Expand all / Collapse all.",
      "https://github.com/BastelBaus"),
     ("David",
      "The choice of tool cursor: the tool's icon, a crosshair or an "
      "arrow.",
      "https://github.com/Booshdag-io"),
     ("Matt Van Horn",
-     "A fix for the AI Assistant crash in the Flatpak.",
+     "A fix for the AI Assistant crash in the Flatpak. In 0.6.5, cuts "
+     "into an inner corner and subtracted cylinders that stay solid.",
      "https://github.com/mvanhorn"),
     ("Luis Romo",
      "Offset with its distance live in the measurements box, ready to "
@@ -282,7 +290,8 @@ CONTRIBUTORS = [
      "Levels: heights in the document's units.",
      "https://github.com/consumr"),
     ("David Mavrov",
-     "The Bulgarian translation.",
+     "The Bulgarian translation. In 0.6.4, five more translations, "
+     "and in 0.6.5, radius and diameter dimensions.",
      "https://github.com/davidsmavrov-debug"),
     ("KuoYaMu",
      "The Traditional Chinese translation.",
@@ -317,8 +326,10 @@ CONTRIBUTORS = [
     ("moominot",
      "Render Studio, IngeTrazo's main render since 0.6.5: looks, "
      "one-click lights, a live preview, materials and sections for "
-     "Blender. The Catalan translation (#1497) and the Location tab of "
-     "Model Info (#1502).",
+     "Blender. The Catalan translation (#1497) and the Location tab "
+     "of Model Info (#1502). In 0.6.5, also Enscape lights from .skp "
+     "files, per-scene data for extensions and Cut Opening flush with "
+     "the wall.",
      "https://github.com/moominot"),
     ("renancadastros01-gif",
      "Push/Pull bases kept with Ctrl stay sound and cracked results "
@@ -380,6 +391,10 @@ CONTRIBUTORS = [
      "The idea of the interface contest and its most voted proposal: the "
      "radial menu.",
      "https://github.com/Felipe-Breia"),
+    ("BOBOROSE28",
+     "The reports of a texture tint that froze the window and of "
+     "softened edges that did not show.",
+     "https://github.com/BOBOROSE28"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.
