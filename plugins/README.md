@@ -31,7 +31,11 @@ author keeps maintaining it and changes go to them as pull requests.
   colours under its look and automatic exposure; `panel.py` keeps its
   own ground under the drone photo and the base map (as `write_job`
   does); and `lights.py` `_lights_of` composes the matrices only down to
-  a group that holds a light (it ran after every edit).
+  a group that holds a light (it ran after every edit); and the preview window's «Panel»
+  button (`preview.py` `_uncover`) no longer minimises it when there is no
+  room beside the panel (on Windows an owned window minimises to a bare
+  title bar): it goes as narrow as it can at the screen's edge, and
+  `panel.py` `bring_back` shows a minimised preview window again.
 
 A newer copy of one of them in the user's extensions folder runs instead
 of the included one (`core/extensions.py`).

@@ -45,6 +45,14 @@ from .widgets import SliderRow
 
 _log = logging.getLogger(__name__)
 _SETTINGS = "render_studio/"
+
+
+def bring_back(win) -> None:
+    """Show ``win`` as a window: show() alone leaves a minimised one minimised (on Windows, a bare title bar)."""
+    if win.isMinimized():
+        win.showNormal()
+    win.show()
+
 HERE = Path(__file__).resolve().parent
 _CHOOSE = "__choose__"
 HDRI_FILTER = "360° images (*.hdr *.exr *.jpg *.jpeg *.png)"
@@ -1424,7 +1432,7 @@ class StudioPanel(QWidget):
         win = self.preview()
         if self.proc is None and win.mode != "final":
             win.set_mode("preview")
-        win.show()
+        bring_back(win)
         win.raise_()
         win.activateWindow()
         if self.proc is None and win.mode == "preview":
@@ -2716,8 +2724,8 @@ class StudioPanel(QWidget):
         camera = self.render_camera()             # the preview's view when it keeps one (Follow the camera off)
         win = self.preview()
         self._direct = not win.isVisible()        # from the panel, no preview open: its window only shows this render
-        if self._direct:
-            win.show()
+        if self._direct or win.isMinimized():
+            bring_back(win)
             win.raise_()
         # Say at once that something is happening (the export of a big model and the live Blender
         # shutting down take seconds before Blender reports any progress).
@@ -3175,6 +3183,6 @@ class StudioPanel(QWidget):
         r = getattr(self, "rendered", None)
         win.set_rendered_file(r["file"] if r and not output.retouchable(r["format"]) else None,
                               output.FORMATS[r["format"]][0] if r else "")
-        win.show()
+        bring_back(win)
         win.raise_()
         self.finished.emit(self.output)

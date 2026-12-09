@@ -621,7 +621,7 @@ class ImageWindow(QWidget):
     # -- the way back to the panel ------------------------------------------------------------
     def show_panel(self) -> None:
         """Render Studio's panel in view, and IngeTrazo's window in front. This window belongs to that one, so it stays
-        above it: when it covers the panel it moves beside it (or, with no room beside it, is minimised)."""
+        above it: when it covers the panel it moves beside it (with no room beside it, as narrow as it goes, at the screen's edge)."""
         if self.panel is None:
             return
         from .toolbar import show_dock
@@ -649,14 +649,18 @@ class ImageWindow(QWidget):
         room = max((left, right), key=lambda r: r.width())
         frame_w = mine.width() - self.width()
         frame_h = mine.height() - self.height()
-        if room.width() - frame_w < max(self.minimumSizeHint().width(), 640):
-            self.showMinimized()
-            return
         if self.isMaximized() or self.isFullScreen():
             self.showNormal()
-        width = min(self.width(), room.width() - frame_w)
+        # With too little room beside the panel it stays a window, as narrow as it goes and at the screen's edge,
+        # covering as little of the panel as it can: minimised, a window that belongs to another one shrinks to a bare
+        # title bar on Windows (and showing the preview again did not bring it back).
+        narrowest = max(self.minimumWidth(), self.minimumSizeHint().width())
+        width = max(narrowest, min(self.width(), room.width() - frame_w))
         height = min(self.height(), room.height() - frame_h)
-        x = room.right() + 1 - width - frame_w if room is left else room.left()
+        if room is left:
+            x = max(screen.left(), room.right() + 1 - width - frame_w)
+        else:
+            x = min(room.left(), screen.right() + 1 - width - frame_w)
         y = max(room.top(), min(mine.top(), room.bottom() + 1 - height - frame_h))
         self.resize(width, height)
         self.move(x, y)

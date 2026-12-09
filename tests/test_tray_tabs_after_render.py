@@ -122,3 +122,47 @@ def test_properties_comes_to_the_front_after_render(monkeypatch,
             assert not win.tray.visibleRegion().isEmpty()
     finally:
         _close(win)
+
+
+def test_tab_strip_brings_properties_back_after_closing_render(
+        monkeypatch, fresh_panels):
+    """Windows round 0.6.5: with more tabs than fit, closing the Render
+    panel left the strip scrolled with Properties out of sight (x=-100)
+    and its arrows did not bring it back: the arrows clicked were those
+    of a leftover bar. The one bar on screen shows its current tab and
+    its left arrow brings Properties back."""
+    from PySide6.QtWidgets import QToolButton
+    win = _start(monkeypatch)
+    for tray in (win.bim_tray, win.georef_tray):
+        win.set_tray_shown(tray, True)
+        _settle()
+    _render(win)
+    _close(win)
+    win = _start(monkeypatch)                  # the next start
+    try:
+        _render(win)
+        studio = win.extension_panels()["extension_render_studio"]
+        win.resizeDocks([studio], [60], Qt.Horizontal)   # as narrow as it goes
+        _settle()
+        win.set_tray_shown(studio, False)
+        _settle()
+        bars = [b for b in win._dock_tab_bars() if b.isVisible()
+                and any(win._dock_of_tab(b, i) is win.tray
+                        for i in range(b.count()))]
+        assert len(bars) == 1
+        bar = bars[0]
+        shown = bar.tabRect(bar.currentIndex())
+        assert shown.x() >= 0 and shown.x() < bar.width()
+        props = next(i for i in range(bar.count())
+                     if win._dock_of_tab(bar, i) is win.tray)
+        left = next(b for b in bar.findChildren(QToolButton)
+                    if b.objectName() == "ScrollLeftButton")
+        for _ in range(bar.count()):
+            if bar.tabRect(props).x() >= 0:
+                break
+            assert left.isVisible() and left.isEnabled()
+            left.click()
+            _settle()
+        assert bar.tabRect(props).x() >= 0
+    finally:
+        _close(win)
