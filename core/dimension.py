@@ -445,7 +445,7 @@ class Dimension:
         """What the annotation shows: the custom text with ``<>`` swapped
         for the formatted measurement, or the measurement itself."""
         if self.kind is not None:
-            measured = ("R" if self.kind == "radius" else "⌀") + measured
+            measured = ("R" if self.kind == "radius" else "Ø") + measured
         if self.text:
             return self.text.replace("<>", measured)
         return measured
