@@ -78,15 +78,26 @@ def _faces_may_overlay(mesh, paint) -> bool:
     """False when no face of ``mesh``, painted ``paint``, can bake into a
     translucent or back-side run: none translucent (opacity under 0.999,
     its own or the container's) and none with a painted back side. The
-    bake decides on the same effective attrs; True means "bake and see"."""
+    bake decides on the same effective attrs; True means "bake and see".
+
+    A mesh still deferred (a document opened with the native engine) is
+    read from the document's own table of face paints, never built: the
+    first frame of secador4.igz built every prototype's faces here, 4.6
+    million of them, and went past 12 GB (09-12)."""
     from core.materials import effective_attrs
+    from core.mesh import DeferredMesh, face_attrs
+    deferred = type(mesh) is DeferredMesh
+    # A deferred mesh yields each distinct set once, each a new dict: no
+    # identity to tell repeats by (a freed one's id comes back).
+    owns = (face_attrs(mesh) if deferred
+            else (f.attrs for f in getattr(mesh, "faces", ())))
     seen: set = set()
-    for f in getattr(mesh, "faces", ()):
-        own = f.attrs
-        k = id(own)
-        if k in seen:
-            continue
-        seen.add(k)
+    for own in owns:
+        if not deferred:
+            k = id(own)
+            if k in seen:
+                continue
+            seen.add(k)
         at = effective_attrs(own, paint)
         try:
             if float(at.get("opacity", 1.0)) < 0.999:
@@ -106,8 +117,10 @@ def _faces_may_overlay_memo(mesh, paint) -> bool:
     serial = getattr(mesh, "_mut_serial", None)
     if serial is None or getattr(mesh, "_attrs_dirty", False):
         return _faces_may_overlay(mesh, paint)
-    key = (serial, len(getattr(mesh, "faces", ())),
-           getattr(mesh, "_flags_gen", 0))
+    from core.mesh import DeferredMesh, face_count
+    nfaces = (face_count(mesh) if type(mesh) is DeferredMesh
+              else len(getattr(mesh, "faces", ())))
+    key = (serial, nfaces, getattr(mesh, "_flags_gen", 0))
     msig = _material_sig(paint)
     memo = getattr(mesh, "_overlay_probe", None)
     hit = memo.get(msig) if memo is not None else None
