@@ -374,9 +374,10 @@ class MarcoVista:
     #: points, anchored cotas, section marks, the DXF) turns with it.
     rot_deg: float = 0.0
     #: Draw the model's own dimensions and leader texts in the frame
-    #: (the model's own annotations). Opt-in per frame; their layers decide
-    #: per scene which ones.
-    annotations: bool = False
+    #: (the model's own annotations). On for new frames since 0.6.5; a
+    #: saved frame keeps its own value (one saved without the key, from
+    #: before the option, loads off). Their layers decide per scene which.
+    annotations: bool = True
     annot_text_mm: float = 2.8             # their text height on paper
     #: Section marks: the trace of every section plane of the model that
     #: cuts across this view, drawn as the cut line with arrows toward the
@@ -1985,6 +1986,11 @@ def _items(kind, raw_list) -> list:
     record (a corrupt entry) is skipped."""
     if not isinstance(raw_list, list):
         return []
+    if kind is MarcoVista:
+        # Frames saved before the model's annotations existed showed none:
+        # keep them so now that new frames start with them on.
+        raw_list = [dict(r, annotations=r.get("annotations", False))
+                    if isinstance(r, dict) else r for r in raw_list]
     return [_build(kind, r) for r in raw_list if isinstance(r, dict)]
 
 

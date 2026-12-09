@@ -18,6 +18,7 @@ follow [SemVer](https://semver.org).
 - **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo.
 
 ### Añadido
+- **Las vistas nuevas de las láminas muestran las cotas y textos del modelo** de serie («Anotaciones del modelo» viene marcada en cada marco nuevo; sus capas siguen decidiendo cuáles). Los marcos ya guardados conservan lo que tenían.
 - **Pestaña «Sitio y terreno»**, en el sitio de la pestaña Terreno y con su mismo icono. Reúne en secciones plegables, con el mismo aspecto que Render rápido, la ubicación, el mapa base, el terreno y el levantamiento:
   - **Terreno:** las herramientas de crear (desde el mapa en 3D, desde curvas de nivel, desde puntos, rejilla), modelar (altura, deformar, plataforma, proyectar, detalle, invertir) y analizar (trazado, perfil, superficie). La barra Terreno y Dibujo ▸ Terreno siguen igual.
   - **Levantamiento:** la malla fotográfica del dron, las imágenes de referencia, las nubes de puntos y los puntos topográficos, cada uno con su botón de importar.
