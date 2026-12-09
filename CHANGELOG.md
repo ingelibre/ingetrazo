@@ -18,7 +18,7 @@ follow [SemVer](https://semver.org).
 - **Cota angular** (Shift+D) — gracias a @canalsecuario-blip — y **cotas de radio y diámetro** — gracias a @davidsmavrov-debug.
 - **Láminas:** papeles ANSI A–E, ARCH A–E y a medida, escalas imperiales, medida tecleada al dibujar figuras — gracias a @ronaldogalves.
 - **Pantalla táctil** en la vista 3D y **menú radial de herramientas** opcional, salido del concurso de interfaz (#299) — idea de @Felipe-Breia, diseño de @vicc3d.
-- **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo.
+- **Exportar a .skp 2017** vuelve, con openskp 1.8.0, que ya no lleva ninguna plantilla de archivo. Seguimos eligiendo openskp porque ha madurado bastante: para esta versión lo probamos con un corpus de 1 165 archivos .skp reales, sin regresiones al importarlos, y con una batería de 36 modelos exportados y abiertos de nuevo.
 - **Importar `.skp`:** el lector en Rust lo lee entre 2 y 4 veces más rápido, la geometría repetida (árboles con miles de hojas, ventanas con vidrio) se dibuja una sola vez, con lo que abre un archivo de 51 MB que antes no abría, y las luces de Enscape llegan a Render Studio — gracias a @moominot.
 - **Arreglos:** teñir la textura de un material, unas 60 veces más rápido (ya no congela la ventana); restar cilindros alineados deja un sólido — gracias a @mvanhorn; y el puente de IA aguanta un `run_python` largo sin perder el documento.
 
