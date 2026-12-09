@@ -199,10 +199,12 @@ def _clip_ring_to_section(pts, plane):
 
 # ── The walk ────────────────────────────────────────────────────────────────
 
-def _faces_of(scene):
+def _faces_of(scene, owners=None):
     """``(face, matrix, paint, layer)`` for every face the line drawing
     sees: the loose model's visible faces and every visible object's
-    placements, each with the paint its default faces wear."""
+    placements, each with the paint its default faces wear. ``owners``, a
+    list, gets the placement each face comes from (``None`` for the loose
+    model's), in the same order."""
     from core.group import iter_painted_placements
     from core.layers import DEFAULT_LAYER, layer_of, object_layer, layer_paint
     style = getattr(scene, "display_style", None)
@@ -210,6 +212,8 @@ def _faces_of(scene):
     loose_paint = layer_paint(scene, None) if by_layer else None
     for f in scene.loose_mesh.faces:
         if scene.entity_visible(f):
+            if owners is not None:
+                owners.append(None)
             yield f, None, loose_paint, layer_of(f)
     for g in scene.groups:
         if not scene.entity_visible(g) or getattr(g, "billboard", False):
@@ -219,6 +223,8 @@ def _faces_of(scene):
         for pg, m, paint in iter_painted_placements(g):
             for f in pg.mesh.faces:
                 own = layer_of(f)
+                if owners is not None:
+                    owners.append(pg)
                 yield (f, m, top if by_layer else paint,
                        own if own != DEFAULT_LAYER else owner)
 
@@ -260,8 +266,11 @@ def _face_geometry_py(items, camera, proj, sp):
             # still the side the mesh's own normal points to.
             normal = -normal
         if sp is not None:
-            world = [_clip_ring_to_section(r, sp) for r in world]
-            world = [r for r in world if len(r) >= 3]
+            for plane in (sp if isinstance(sp, (list, tuple)) else (sp,)):
+                world = [_clip_ring_to_section(r, plane) for r in world]
+                world = [r for r in world if len(r) >= 3]
+                if not world or len(world[0]) < 3:
+                    break
             if not world or len(world[0]) < 3:
                 out.append(None)
                 continue
@@ -338,6 +347,37 @@ def _face_geometry_native(items, camera, proj, sp, native):
     return out
 
 
+def _cut_face_geometry(scene, items, owners, camera, proj, sp):
+    """:func:`_face_geometry` with every cut the viewport makes: the
+    active section plane, the six faces of the active section box and,
+    for the faces of a group, the groups' own planes that cut it (#1776) —
+    as :func:`core.hlr.collect_geometry` cuts the line drawing over these
+    faces. Without a box or a group's plane, exactly the plain call; with
+    them, the faces they cut are clipped by all of their planes (and cast
+    their sun shadows from what is left of them)."""
+    from core.section import cut_planes, owned_planes
+    box = [p for p in cut_planes(scene) if p is not sp] \
+        if hasattr(scene, "active_section_box") else []
+    by_group = {}
+    if owned_planes(scene):
+        from core.section import cuts_by_group
+        by_group = cuts_by_group(scene)
+    if not box and not by_group:
+        return _face_geometry(items, camera, proj, sp)
+    base = (sp,) if sp is not None else ()
+    planes = [base + tuple(box) + tuple(by_group.get(id(g), ()))
+              if g is not None else base + tuple(box) for g in owners]
+    plain = [i for i, p in enumerate(planes) if len(p) == len(base)]
+    out = [None] * len(items)
+    for i, geo in zip(plain, _face_geometry([items[i] for i in plain],
+                                            camera, proj, sp)):
+        out[i] = geo
+    for i, p in enumerate(planes):
+        if len(p) != len(base):
+            out[i] = _face_geometry_py([items[i]], camera, proj, p)[0]
+    return out
+
+
 def _side_paint(eff, back: bool, default_front, back_color):
     """``(rgb or None, texture or None)`` a side of a face wears."""
     from core.materials import back_is_default
@@ -400,9 +440,10 @@ def view_faces(scene, camera, as_view: bool = True,
 
     raw = []
     casters = []          # world rings of every face that blocks the sun
-    items = list(_faces_of(scene))
-    for (face, m, paint, layer), geo in zip(items, _face_geometry(
-            items, camera, proj, sp)):
+    owners = []
+    items = list(_faces_of(scene, owners))
+    for (face, m, paint, layer), geo in zip(items, _cut_face_geometry(
+            scene, items, owners, camera, proj, sp)):
         _progress.tick()
         if geo is None:
             continue
