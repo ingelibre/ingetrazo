@@ -1062,6 +1062,7 @@ def test_a_tab_behind_another_waits_to_come_to_the_front(win, tmp_path):
     file opened was inspected whole — seconds on a large model, and every
     lazy mesh of the Rust engine built. It is inspected when its tab is
     chosen."""
+    import plugins.solid_inspector as si
     win.resize(1400, 900)
     win.show()
     QApplication.processEvents()
@@ -1075,17 +1076,36 @@ def test_a_tab_behind_another_waits_to_come_to_the_front(win, tmp_path):
     QApplication.processEvents()
     assert "Caja" not in [r["name"] for r in panel._rows]   # not looked at
     bar.setCurrentIndex(i)                      # its tab chosen
-    QApplication.processEvents()
+    _settle(si._SETTLE_MS + 150)
     assert "Caja" in [r["name"] for r in panel._rows]
     seen = []
     real = panel.refresh
     panel.refresh = lambda: seen.append(1) or real()
     try:
         bar.setCurrentIndex(0)                  # away and back: unchanged
-        QApplication.processEvents()
+        _settle(50)
         bar.setCurrentIndex(i)
-        QApplication.processEvents()
+        _settle(si._SETTLE_MS + 150)
+        assert seen == []
+        # In front for an instant only (the tab beside it closed on the
+        # way to another one): nothing is inspected.
+        bar.setCurrentIndex(0)
+        _settle(50)
+        assert win.open_path(_igz_with_a_solid(tmp_path / "otra.igz",
+                                               name="Otra"))
+        _settle(50)
+        bar.setCurrentIndex(i)
+        _settle(10)
+        bar.setCurrentIndex(0)
+        _settle(si._SETTLE_MS + 150)
         assert seen == []
     finally:
         del panel.refresh
     win.set_tray_shown(dock, False)
+
+
+def _settle(ms):
+    from PySide6.QtCore import QEventLoop, QTimer
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()

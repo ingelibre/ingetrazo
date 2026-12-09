@@ -1369,10 +1369,22 @@ def _tab_to_front(panel, visible: bool) -> None:
     """The inspector's tab chosen in the side tray: what it shows is
     brought up to date when the model it read is not the one there now
     (another document, or edits since) — the check ``showEvent`` makes,
-    which a tab coming to the front does not trigger."""
-    if visible and panel._inspected_key() != getattr(panel, "_last_key",
-                                                     None):
-        panel.refresh()
+    which a tab coming to the front does not trigger. A moment later, and
+    only if it is still in front: closing the tab beside it (Render) puts
+    it in front for an instant, and the user is on his way to another."""
+    if not visible:
+        return
+    from PySide6.QtCore import QTimer
+
+    def still_there():
+        if _in_front(panel) and panel._inspected_key() != getattr(
+                panel, "_last_key", None):
+            panel.refresh()
+    QTimer.singleShot(_SETTLE_MS, panel, still_there)
+
+
+#: How long the inspector's tab must stay in front before it inspects.
+_SETTLE_MS = 250
 
 
 def _join_tray(window, dock) -> bool:
