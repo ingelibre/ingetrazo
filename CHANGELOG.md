@@ -8,7 +8,7 @@ follow [SemVer](https://semver.org).
 
 ## [0.6.5] — 2026-12-09
 
-**Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal; el render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro, la pantalla táctil y un menú radial opcional.
+**Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro y un menú radial opcional.
 
 ### Lo más importante
 
