@@ -1335,6 +1335,27 @@ class SolidInspectorTool(Tool):
         pass
 
 
+def _document_key(window, panel):
+    """Which document the inspector looks at: the project in front and
+    the file it holds (a file opened into the blank project keeps its
+    scene)."""
+    return (id(panel._viewport.scene),
+            str(getattr(window, "_current_path", None) or ""))
+
+
+def _follow_document(window, panel) -> None:
+    """A document opened, or another project's tab brought to the front,
+    is inspected at once when the tab is open (Windows round 0.6.5: it
+    said «0 solids» until Refresh). An edit is not: a large model took
+    seconds each time; showing the tab again or Refresh catch those."""
+    key = _document_key(window, panel)
+    if key == getattr(panel, "_document", None):
+        return
+    panel._document = key
+    if panel.isVisible():
+        panel.refresh()
+
+
 def _join_tray(window, dock) -> bool:
     """Tab ``dock`` with the side tray when it stands alone on the tray's
     side. Returns whether it did.
@@ -1366,5 +1387,7 @@ def setup(app) -> None:
                          icon="panel_solid_inspector")
     app.window._solid_inspector = panel
     app.window._solid_inspector_dock = dock
+    panel._document = _document_key(app.window, panel)
+    app.on_document_changed(lambda: _follow_document(app.window, panel))
     # Once the window has restored the saved layout (after every setup).
     QTimer.singleShot(0, lambda: _join_tray(app.window, dock))
