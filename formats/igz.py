@@ -929,10 +929,21 @@ def _save_scene_inner(scene, path: Path, thumbnail, progress, plain) -> dict:
                           progress=progress, plain=plain)
 
 
+def _loose(scene):
+    """The loose mesh of a Scene, whatever group is open; a bare Mesh as is."""
+    if not hasattr(scene, "mesh"):
+        return scene
+    loose = getattr(scene, "loose_mesh", None)
+    return scene.mesh if loose is None else loose
+
+
 def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                    progress=None, plain=False):
     # Accept a Scene or a bare Mesh (the M1 read-compat path feeds a Mesh).
-    mesh = scene.mesh if hasattr(scene, "mesh") else scene
+    # With a group open ``scene.mesh`` is that group's mesh: the loose
+    # geometry is ``loose_mesh`` (the autosave writes mid-edit; Save and
+    # Export close every edit first).
+    mesh = _loose(scene)
     geom = stream if large else None
     failed: dict = {}    # images that could not be packed (#1742)
 
@@ -1379,7 +1390,7 @@ def _live_element_count(scene) -> int:
     distinct mesh of the groups (a component prototype is written once,
     however many times it is placed). Only list lengths."""
     from core.lazy_mesh import entity_count
-    mesh = scene.mesh if hasattr(scene, "mesh") else scene
+    mesh = _loose(scene)
     total = entity_count(mesh)
     seen: set = set()
     stack = (list(getattr(scene, "groups", None) or ())
