@@ -61,7 +61,7 @@ def test_segment_hover_place_toggle_and_save(tmp_path, monkeypatch, closed):
     tool.on_hover(hover)
     assert len(highlight()) == len(edges)
     tool.on_click(hover)
-    assert not scene.dimensions and tool.value_label()[0].startswith("⌀")
+    assert not scene.dimensions and tool.value_label()[0].startswith("Ø")
     tool.on_click(hover)
     assert not highlight()
     dim, = scene.dimensions
