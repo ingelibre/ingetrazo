@@ -86,43 +86,67 @@ def _is_hidden_face(face):
                                for e in edges)
 
 
-def _emit_edge_flags(sink, faces) -> bool:
-    """Write the soft and hidden edges around ``faces`` first, each with its
-    OWN flags, as one-segment lines; the faces written after them reuse those
-    edges (the writer shares an edge between everything that runs along it)
-    and create the rest plain. The writer's ``add_face`` takes one set of
-    flags for every edge the face creates, so going face by face a face with
-    one soft edge softened all its edges, and a hidden edge next to a soft
-    one came out soft: a round-trip showed 1 186 hidden edges as 0 and 69 583
-    soft ones as 103 874. ``False`` when the sink cannot draw lines — the
-    caller falls back to the per-face flags."""
+def _emit_edge_flags(sink, faces) -> dict | None:
+    """Give every soft and hidden edge around ``faces`` its OWN flags, and
+    return the flags each face is to be written with (``id(face)`` →
+    ``(soft, hidden)``), or ``None`` when the sink cannot draw lines — the
+    caller then falls back to the per-face flags.
+
+    The writer's ``add_face`` takes one set of flags for every edge the
+    face CREATES (an edge already written is reused as it is), so going
+    face by face a face with one soft edge softened all its edges, and a
+    hidden edge next to a soft one came out soft: a round-trip showed
+    1 186 hidden edges as 0 and 69 583 soft ones as 103 874. Walking the
+    faces in the order they are written, the edges each face creates are
+    known: when they all carry the same flags the face writes them with
+    those; only a face whose new edges mix flags has its flagged ones
+    written first, one by one, as one-segment lines that the face then
+    reuses. Writing EVERY flagged edge as a line was exact too, but each
+    line costs the writer a pass over all the edges written so far: a
+    terrain of 40 000 soft triangles took 127 s instead of 1.6 s."""
     add = getattr(sink, "add_polyline", None)
     if add is None:
-        return False
-    seen: set = set()
+        return None
+    written: set = set()
+    out: dict = {}
     for face in faces:
+        new = []
         for loop in [face.loop, *face.hole_loops]:
             n = len(loop)
             for i in range(n):
                 a, b = loop[i], loop[(i + 1) % n]
-                key = (id(a), id(b)) if id(a) < id(b) else (id(b), id(a))
-                if key in seen:
-                    continue
-                seen.add(key)
                 e = next((e for e in a.edges if e.other(a) is b), None)
-                if e is None:
+                if e is None or id(e) in written:
                     continue
-                soft = bool(getattr(e, "soft", False))
-                hidden = bool(getattr(e, "hidden", False))
-                if not (soft or hidden):
-                    continue
-                try:
-                    add(_pts_inches([a.position, b.position]), closed=False,
-                        hidden_edges=hidden, soft_edges=soft,
-                        smooth_edges=soft)
-                except Exception:  # noqa: BLE001 — a zero-length edge
-                    continue
-    return True
+                written.add(id(e))
+                new.append((e, a, b))
+        kinds = {(bool(getattr(e, "soft", False)),
+                  bool(getattr(e, "hidden", False))) for e, _a, _b in new}
+        if len(kinds) <= 1:
+            out[id(face)] = kinds.pop() if kinds else (False, False)
+            continue
+        out[id(face)] = (False, False)
+        for e, a, b in new:
+            soft = bool(getattr(e, "soft", False))
+            hidden = bool(getattr(e, "hidden", False))
+            if not (soft or hidden):
+                continue
+            try:
+                add(_pts_inches([a.position, b.position]), closed=False,
+                    hidden_edges=hidden, soft_edges=soft,
+                    smooth_edges=soft)
+            except Exception:  # noqa: BLE001 — a zero-length edge
+                continue
+    return out
+
+
+def _face_flags(per_edge, face):
+    """The ``edge_flags`` argument of :func:`_emit_face`: the flags
+    :func:`_emit_edge_flags` worked out for ``face``, or ``True`` (the
+    per-face flags) for a sink that cannot draw lines."""
+    if per_edge is None:
+        return True
+    return per_edge.get(id(face), (False, False))
 
 
 def _supported(fn, *names) -> set:
@@ -418,7 +442,8 @@ def _split_containers(scene):
     def _kids(g):
         return [c for c in (getattr(g, "children", None) or ())
                 if visible(c) and not getattr(c, "billboard", False)
-                and (c.mesh.faces or getattr(c, "children", None))]
+                and (c.mesh.faces or c.mesh.edges
+                     or getattr(c, "children", None))]
 
     def _figures(g):
         return [c for c in (getattr(g, "children", None) or ())
@@ -467,7 +492,9 @@ def _split_containers(scene):
             continue
         kids = _kids(g)
         figures = _figures(g)
-        if not g.mesh.faces and not kids and not figures:
+        # A group of lines alone (a plan drawn or imported as lines) goes
+        # out too: its edges are written as the group's loose edges.
+        if not g.mesh.faces and not g.mesh.edges and not kids and not figures:
             continue
         if (getattr(g, "xform", None) is None
                 or not getattr(g, "component", True)):
@@ -1242,10 +1269,14 @@ def _emit_face(sink, face, mat_handles, layer_handles, SkpWriteError,
     material = mat_handles.get(key)
     face_layer = face.attrs.get("layer")
     layer = layer_handles.get(face_layer) if face_layer else None
-    # ``edge_flags=False``: _emit_edge_flags already wrote the flagged
-    # edges one by one, so the face creates only plain ones.
-    soft = edge_flags and _is_soft_face(face)
-    hidden = edge_flags and _is_hidden_face(face)
+    # ``edge_flags`` as ``(soft, hidden)``: what _emit_edge_flags worked
+    # out for the edges this face creates (its flagged edges of mixed kinds
+    # are already written one by one).
+    if isinstance(edge_flags, tuple):
+        soft, hidden = edge_flags
+    else:
+        soft = edge_flags and _is_soft_face(face)
+        hidden = edge_flags and _is_hidden_face(face)
     size = applied.get(key) if applied is not None else (1.0, 1.0)
     ftex = face.attrs.get("texture")
     back = face.attrs.get("back")
@@ -1353,15 +1384,25 @@ def save_skp(scene, path) -> None:
 
     import tempfile
     path = Path(path)
-    existed = path.exists()
+    # Written to a sibling ``.part`` file and renamed at the end, like the
+    # .igz: a write that fails half-way (disk full) left a truncated .skp
+    # with the name the user chose, over the good one if it existed.
+    # Through a symbolic link into the file it points at, and with the
+    # permissions of the file it replaces — the .igz save's own rules.
+    from formats.igz import _link_target, _replace
+    path = _link_target(path)
+    tmp = path.with_name(path.name + ".part")
     try:
         with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
-            _write_skp(scene, path, openskp, SkpWriteError, Path(stage))
-    except SkpWriteError as exc:
-        # The writer opens the file before it knows it has nothing to
-        # write: do not leave a 0-byte .skp behind.
-        if not existed or (path.exists() and path.stat().st_size == 0):
-            path.unlink(missing_ok=True)
+            _write_skp(scene, tmp, openskp, SkpWriteError, Path(stage))
+        _replace(tmp, path)
+    except BaseException as exc:
+        tmp.unlink(missing_ok=True)
+        if isinstance(exc, OSError) and exc.filename == str(tmp):
+            # The message names the file the user chose, not the .part.
+            raise type(exc)(exc.errno, exc.strerror, str(path)) from exc
+        if not isinstance(exc, SkpWriteError):
+            raise
         if "no geometry" in str(exc):
             from core.i18n import tr
             raise RuntimeError(tr(
@@ -1479,7 +1520,8 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
             per_edge = _emit_edge_flags(defn, d["mesh"].faces)
             for face in d["mesh"].faces:
                 _emit_face(defn, face, mat_handles, layer_handles,
-                           SkpWriteError, quirks, applied, not per_edge)
+                           SkpWriteError, quirks, applied,
+                           _face_flags(per_edge, face))
             if not d.get("billboard"):
                 _emit_loose_edges(defn, d["mesh"])
             _place_children(defn, d["children"])
@@ -1513,14 +1555,15 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
             per_edge = _emit_edge_flags(grp, faces)
             for face in faces:
                 _emit_face(grp, face, mat_handles, layer_handles,
-                           SkpWriteError, quirks, applied, not per_edge)
+                           SkpWriteError, quirks, applied,
+                           _face_flags(per_edge, face))
             _emit_loose_edges(grp, g.mesh, edge_xf)
             _place_children(grp, kids)
 
     per_edge = _emit_edge_flags(builder, loose_faces)
     for face in loose_faces:
         _emit_face(builder, face, mat_handles, layer_handles, SkpWriteError,
-                   quirks, applied, not per_edge)
+                   quirks, applied, _face_flags(per_edge, face))
     loose_mesh = (getattr(scene, "loose_mesh", None)
                   or getattr(scene, "mesh", None))
     if loose_mesh is not None:
