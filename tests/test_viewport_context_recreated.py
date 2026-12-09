@@ -94,3 +94,67 @@ def test_a_window_shown_with_a_model_in_it_draws_the_model():
     finally:
         win._saved_version = sc.version
         win.close()
+
+
+def _lazily_made_gl_attrs() -> set:
+    """Every ``self._x_vao`` / ``self._x_vbo`` the viewport makes with
+    ``_create_dynamic*`` OUTSIDE ``initializeGL`` (where everything is
+    made again anyway): the frame makes them on first use."""
+    import ast
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent / "views" / "viewport"
+    found = set()
+    for path in sorted(root.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef) or fn.name == "initializeGL":
+                continue
+            for node in ast.walk(fn):
+                if not isinstance(node, ast.Assign):
+                    continue
+                call = node.value
+                if not (isinstance(call, ast.Call)
+                        and isinstance(call.func, ast.Attribute)
+                        and call.func.attr.startswith("_create_dynamic")):
+                    continue
+                for target in node.targets:
+                    elts = (target.elts if isinstance(target, ast.Tuple)
+                            else [target])
+                    for elt in elts:
+                        if (isinstance(elt, ast.Attribute)
+                                and isinstance(elt.value, ast.Name)
+                                and elt.value.id == "self"):
+                            found.add(elt.attr)
+    return found
+
+
+def test_every_lazily_made_vao_is_forgotten_with_the_context():
+    """Whatever the frame makes on first use must be in ``_LAZY_GL``: the
+    face-camera figures' VAOs were not, and a view of the Plaza opened in a
+    separate window crashed on Windows (0xc0000005 in Qt6OpenGL.dll, inside
+    QOpenGLVertexArrayObject::bind, 08-12). Catches the next one."""
+    from views.viewport.gl_setup import GLSetupMixin
+    made = _lazily_made_gl_attrs()
+    assert {"_turn_vcol_vao", "_img_vao", "_pv_edges_vao"} <= made
+    missing = sorted(made - set(GLSetupMixin._LAZY_GL))
+    assert not missing, f"not forgotten with the context: {missing}"
+
+
+def test_terrain_and_survey_are_not_drawn_from_the_new_empty_buffers():
+    """initializeGL makes the terrain's and the survey's buffers again with
+    room for two vertices: their old vertex counts would draw far past them
+    (out-of-bounds read on the GPU)."""
+    from views.main_window import MainWindow
+    win = MainWindow()
+    vp = win.viewport
+    try:
+        vp._terrain_count = 30000
+        vp._photo_count = 90000
+        vp._turning_draws_memo = ((1, id(vp.scene)), [object()])
+        vp._forget_context_objects()
+        assert vp._terrain_count == 0
+        assert vp._photo_count == 0
+        assert vp._turning_draws_memo is None
+    finally:
+        win._saved_version = vp.scene.version
+        win.close()

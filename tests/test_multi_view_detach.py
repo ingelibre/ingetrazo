@@ -460,6 +460,50 @@ def test_reopening_the_file_brings_the_window_back(win, tmp_path):
     assert grid.cells[3].detached_window.windowTitle() == "casa.igz — Right"
 
 
+def test_reopening_with_a_view_out_leaves_no_old_gl_object(win, tmp_path,
+                                                            monkeypatch):
+    """The Plaza saved with a view in a separate window did not reopen on
+    Windows (08-12): the view went out again (restore_detached), its GL
+    context was made again, and the face-camera figures' VAOs of the old
+    one were bound. The view that comes back out goes through
+    ``_before_viewport_moves``, and a new context then forgets every lazy
+    GL object (what ``initializeGL`` does; offscreen there is no GL)."""
+    from views.main_window import MainWindow
+    path = tmp_path / "casa.igz"
+    win.viewport.scene.mesh.add_face(
+        [V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+    win.viewport.scene.version += 1
+    win.set_view_layout("four")
+    win._do_save(path)
+    win._doc.path = path
+    grid = _grid(win)
+    grid.detach(grid.cells[3])
+    _wait()
+    doc = win._doc
+    win._new_document()
+    win.close_document(doc, ask=False)
+    _wait(60)
+    moved = []
+    real = MainWindow._before_viewport_moves
+    monkeypatch.setattr(MainWindow, "_before_viewport_moves",
+                        staticmethod(lambda vp: (moved.append(vp), real(vp))))
+    win.open_path(path)
+    _wait()
+    cell = _grid(win).cells[3]
+    assert cell.detached_window is not None
+    vp = cell.viewport
+    assert vp in moved
+    sentinel = object()
+    for name in vp._LAZY_GL:
+        setattr(vp, name, sentinel)
+    vp._forget_context_objects()
+    for name in ("_turn_vcol_vao", "_turn_tex_vao", "_turn_edges_vao",
+                 "_turn_dback_vao", "_turn_vcol_vbo", "_turn_tex_vbo",
+                 "_turn_edges_vbo", "_turn_dback_vbo", "_turn_pack",
+                 "_turning_draws_memo"):
+        assert getattr(vp, name) is None, name
+
+
 # ---- menus and the radial menu out there ---------------------------------------
 def test_the_views_menus_stay_in_the_window_out_there(win):
     from views.menu_rows import views_bounds
