@@ -191,6 +191,7 @@ follow [SemVer](https://semver.org).
 - **Cerrar la pestaña de un proyecto devuelve ya toda su memoria:** al cerrarla se liberaba el proyecto, pero sus mallas se quedaban en memoria hasta que Python decidiera hacer limpieza por su cuenta; con plaza.igz eran unos 140 MB en el motor Python (unos 15 MB en el motor Rust). Ahora la limpieza que hace la ventana al cerrar repite la pasada hasta que no queda nada del proyecto cerrado.
 - **Dibujar y deshacer durante mucho rato ya no va llenando la memoria con ceros:** la vista guarda bloques de ceros para dejar huecos en lo que manda a la tarjeta gráfica, y con cada edición que cambiaba el número de caras guardaba uno nuevo de casi 1 MB (hasta 25 MB en modelos muy grandes), sin más límite que 257 bloques. Dibujar una caja, empujarla, agruparla y deshacerlo sumaba ~1,5 MB por vez, casi 100 MB tras unas decenas. Ahora esos bloques no pasan de 64 MB en total.
 - **Textos que salían en inglés en 23 idiomas, traducidos:** las fuentes de extensiones y su descarga, el círculo guía, el panel de Propiedades (oculto, suavizada, frente y reverso, radio), reiniciar IngeTrazo, la salida y puesta del sol, exportar la lista de materiales y la guía de espacios de trabajo se veían en inglés en todos los idiomas salvo español y coreano.
+- **Los menús de la flecha de Render salen en el idioma de la interfaz:** «Capturar y guardar…», «Capturar las escenas seleccionadas», «Abrir en Blender…», «Copiar la imagen» y «Elegir el programa…» se veían en inglés en todos los idiomas.
 
 ### Compatibilidad
 

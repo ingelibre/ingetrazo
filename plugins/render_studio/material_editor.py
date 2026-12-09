@@ -772,7 +772,7 @@ class MaterialEditor(QDialog):
         self.edit_btn.setFixedSize(38, 30)
         self.edit_btn.setStyleSheet(widgets.flat_style())
         self.edit_btn.clicked.connect(self.edit_picture)
-        choose = QAction("Choose the program…", self.edit_btn)        # (its right click)
+        choose = QAction(tr("Choose the program…"), self.edit_btn)        # (its right click)
         choose.triggered.connect(lambda _c=False: self.choose_editor())
         self.edit_btn.addAction(choose)
         self.edit_btn.setContextMenuPolicy(Qt.ActionsContextMenu)
