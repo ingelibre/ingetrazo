@@ -575,6 +575,7 @@
  "Export profile image": "縦断図を画像に書き出し",
  "Export quantities CSV": "数量を CSV に書き出し",
  "Export quantities CSV…": "数量を CSV に書き出し…",
+ "Export selected objects only": "選択したオブジェクトのみをエクスポート",
  "Export view as DXF…": "ビューを DXF に書き出し…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "ビューを枠の縮尺で SVG ベクター図面として書き出します。面を色とテクスチャ付きで線の下に置き、モデルのレイヤーごとに 1 レイヤーで、イラストソフトで編集できます。",
  "Export view as SVG…": "ビューを SVG に書き出し…",

@@ -577,6 +577,7 @@
  "Export profile image": "단면 이미지 내보내기",
  "Export quantities CSV": "물량 CSV 내보내기",
  "Export quantities CSV…": "물량 CSV 내보내기…",
+ "Export selected objects only": "선택한 개체만 내보내기",
  "Export view as DXF…": "뷰를 DXF로 내보내기…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "뷰를 프레임 축척의 SVG 벡터 도면으로 저장합니다. 면을 색과 텍스처로 선 아래에 두고, 모델 레이어마다 레이어 하나씩, 일러스트레이션 프로그램에서 편집할 수 있습니다.",
  "Export view as SVG…": "뷰를 SVG로 내보내기…",

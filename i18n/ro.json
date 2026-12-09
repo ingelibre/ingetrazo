@@ -455,6 +455,7 @@
  "Export profile image": "Exportă imaginea profilului",
  "Export quantities CSV": "Exportă cantitățile în CSV",
  "Export quantities CSV…": "Exportă cantitățile în CSV…",
+ "Export selected objects only": "Exportă doar obiectele selectate",
  "Export view as DXF…": "Exportă vizualizarea ca DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Scrieți vizualizarea ca un desen vectoric SVG la scara cadrului: fețele în culorile și texturile lor sub linii, un strat pe strat model — pentru a edita într-un program de ilustrare.",
  "Export view as SVG…": "Exportă vizualizarea ca SVG…",

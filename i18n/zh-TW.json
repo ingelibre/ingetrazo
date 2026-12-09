@@ -573,6 +573,7 @@
  "Export profile image": "匯出縱斷面圖像",
  "Export quantities CSV": "匯出數量 CSV",
  "Export quantities CSV…": "匯出數量 CSV…",
+ "Export selected objects only": "僅匯出選取的物件",
  "Export view as DXF…": "將檢視匯出為 DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "將檢視依框的比例寫成 SVG 向量圖：各面帶顏色與材質紋理置於線條之下，模型的每個圖層各成一個圖層，可在插畫軟體中編輯。",
  "Export view as SVG…": "將檢視匯出為 SVG…",

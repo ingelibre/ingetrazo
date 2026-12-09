@@ -577,6 +577,7 @@
  "Export profile image": "Profil als Bild exportieren",
  "Export quantities CSV": "Mengen als CSV exportieren",
  "Export quantities CSV…": "Mengen als CSV exportieren…",
+ "Export selected objects only": "Nur Auswahl exportieren",
  "Export view as DXF…": "Ansicht als DXF exportieren…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Die Ansicht als SVG-Vektorzeichnung im Maßstab des Rahmens schreiben: die Flächen in ihren Farben und Texturen unter den Linien, eine Ebene je Modell-Layer, zum Bearbeiten in einem Illustrationsprogramm.",
  "Export view as SVG…": "Ansicht als SVG exportieren…",

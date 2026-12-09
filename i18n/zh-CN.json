@@ -577,6 +577,7 @@
  "Export profile image": "导出剖面图像",
  "Export quantities CSV": "导出数量 CSV",
  "Export quantities CSV…": "导出数量 CSV…",
+ "Export selected objects only": "仅导出选定对象",
  "Export view as DXF…": "导出视图为 DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "将视图按画框比例写成 SVG 矢量图：各面带颜色和纹理置于线条之下，模型的每个图层对应一个图层，可在插画软件中编辑。",
  "Export view as SVG…": "导出视图为 SVG…",

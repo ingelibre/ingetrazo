@@ -455,6 +455,7 @@
  "Export profile image": "Profil görselini dışa aktar",
  "Export quantities CSV": "Metrajları CSV olarak dışa aktar",
  "Export quantities CSV…": "Metrajları CSV olarak dışa aktar…",
+ "Export selected objects only": "Yalnızca seçili nesneleri dışa aktar",
  "Export view as DXF…": "Görünümü DXF olarak dışa aktar…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Görünüşü çerçeve ölçeğinde SVG vektör çizimi olarak kaydedin: çizgilerin altında renkli ve dokulu yüzeyler, her model katmanı için ayrı bir katman — bir illüstrasyon programında düzenlemek üzere.",
  "Export view as SVG…": "Görünüşü SVG olarak dışa aktar…",
