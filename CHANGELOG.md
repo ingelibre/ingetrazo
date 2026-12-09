@@ -211,6 +211,8 @@ follow [SemVer](https://semver.org).
 
 Gracias a todos los que aportaron código a esta release: @canalsecuario-blip, @moominot, @BastelBaus, @davidsmavrov-debug, @ultracat, @ronaldogalves, @mvanhorn, @debarghyaRONIN y @pacaeiro, y a @iamahsanmehmood por openskp, con el que IngeTrazo vuelve a abrir y guardar archivos .skp. Cada pull request se revisó y se probó, y muchos de ellos son el corazón de esta versión.
 
+Gracias a todos los que prueban IngeTrazo y reportan errores: @BOBOROSE28, @YannFR81, @firstline3d, @lutrigame-code y cada usuario que escribió para contarnos un fallo. Un aviso con los pasos para repetirlo nos ahorra horas, y muchos de los arreglos de esta versión empezaron así.
+
 Gracias a todos los que participaron en Discussions, en el concurso de interfaz y en cada conversación: sus propuestas, diseños y avisos dieron forma a esta versión, y muchas de las ideas que quedaron pendientes irán llegando en las próximas releases. Y gracias a todos los demás que siguen apostando por el proyecto: a quienes lo usan en su trabajo, reportan fallos, envían pull requests, escriben extensiones, traducen y lo dan a conocer. IngeTrazo crece gracias a ustedes.
 
 ## [0.6.4.2] — 2026-11-29
