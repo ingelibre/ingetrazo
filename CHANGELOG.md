@@ -106,6 +106,7 @@ follow [SemVer](https://semver.org).
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
+- **Guardar como propone «Sin título.igz» con la interfaz en español** (y el nombre traducido en cada idioma), igual que la pestaña del documento; antes proponía «untitled.igz». Las exportaciones de un documento sin guardar (imagen, vídeo, 360°, USD y demás) usan el mismo nombre.
 - **Material para el render: la tecla Tab recorre las filas en orden** y la ventana ya no deja dos avisos `QWidget::setTabOrder` en la consola cada vez que se abre.
 - **El Inspector de sólidos abierto se actualiza al abrir un documento o cambiar de pestaña de proyecto:** decía «0 sólidos» hasta pulsar Actualizar. Una edición sigue sin volver a inspeccionar todo (en un modelo grande tarda segundos): para eso está Actualizar.
 - **Teñir la textura de un material hacia un color ya no congela la ventana durante minutos:** la imagen se coloreaba una vez por cada cara que lleva el material (70 caras con una textura de 2048 px, unos 5 minutos sin responder) y otra vez al rehacer. Ahora se colorea una sola vez por imagen y color y todas las caras usan el mismo resultado, con la misma imagen que antes; mientras trabaja se ve el cursor de espera (#1840). Gracias a @BOBOROSE28.

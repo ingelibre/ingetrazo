@@ -12053,7 +12053,8 @@ class MainWindow(QMainWindow):
             return
         self._end_group_edits()
         default_name = (
-            self._current_path.name if self._current_path is not None else "untitled.igz"
+            self._current_path.name if self._current_path is not None
+            else f"{self._untitled_base()}.igz"
         )
         path_str, _ = file_dialogs.getSaveFileName(
             self,
@@ -12067,6 +12068,16 @@ class MainWindow(QMainWindow):
         if path.suffix.lower() != ".igz":
             path = path.with_suffix(".igz")
         self._do_save(path)
+
+    def _untitled_base(self) -> str:
+        """The file name, without suffix, that Save As and the exports
+        propose for a document never saved: what its tab says, in the
+        interface's language («Sin título»; it was «untitled» in every
+        language, Windows round 0.6.5), without the characters a file name
+        cannot hold."""
+        import re
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", tr("Untitled"))
+        return " ".join(name.split()).strip(" .") or "untitled"
 
     def _end_group_edits(self) -> None:
         """The view in front and the project's own, when they differ."""
@@ -14412,7 +14423,7 @@ class MainWindow(QMainWindow):
         package = tr("USD package, one file (*.usdz)")
         text = tr("USD text, pictures in a folder (*.usda)")
         base = (self._current_path.stem if self._current_path is not None
-                else "untitled")
+                else self._untitled_base())
         path_str, chosen = file_dialogs.getSaveFileName(
             self, tr("Export {label}", label="USD"), f"{base}.usdz",
             f"{package};;{text}")
@@ -14676,7 +14687,7 @@ class MainWindow(QMainWindow):
         viewport's aspect so the image matches exactly what you framed."""
         from views.export_image_dialog import ExportImageDialog
         base = (self._current_path.stem if self._current_path is not None
-                else "untitled")
+                else self._untitled_base())
         path_str, _ = file_dialogs.getSaveFileName(
             self, tr("Export Image"), f"{base}.png",
             tr("PNG image (*.png);;JPEG image (*.jpg)"))
@@ -14715,7 +14726,7 @@ class MainWindow(QMainWindow):
 
     def _export(self, label: str, suffix: str, file_filter, writer) -> None:
         base = (self._current_path.stem if self._current_path is not None
-                else "untitled")
+                else self._untitled_base())
         path_str, _ = file_dialogs.getSaveFileName(
             self, tr("Export {label}", label=label), f"{base}.{suffix}", file_filter)
         if not path_str:

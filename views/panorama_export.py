@@ -202,7 +202,8 @@ def export_panorama_from_menu(window) -> None:
 
     from views.filedialogs import file_dialogs
     current = getattr(window, "_current_path", None)
-    base = current.stem if current is not None else "untitled"
+    base = (current.stem if current is not None
+            else getattr(window, "_untitled_base", lambda: "untitled")())
     path_str, _ = file_dialogs.getSaveFileName(
         window, tr("Export 360° Image"), f"{base}-360.jpg",
         tr("JPEG image (*.jpg);;PNG image (*.png)"))
