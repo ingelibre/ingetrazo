@@ -12133,8 +12133,12 @@ class MainWindow(QMainWindow):
     def _do_save(self, path: Path, fmt: str | None = None) -> None:
         """Write the active project to ``path``: its OWN scene and camera,
         whatever view an extension has put in front (#1106)."""
-        # A large document takes seconds: say it is being saved (#666).
-        self.statusBar().showMessage(tr("Saving {name}…", name=path.name))
+        # A large document takes seconds: say it is being saved (#666). A
+        # passing message (with a timeout), not the bar's standing text: as
+        # that, the bar went back to «Saving…» once «Saved» timed out, and
+        # kept it after a save that failed.
+        self.statusBar().showMessage(tr("Saving {name}…", name=path.name),
+                                     600_000)
         self.statusBar().repaint()
         try:
             stats = self.write_document(path, fmt)
