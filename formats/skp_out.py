@@ -1356,15 +1356,21 @@ def save_skp(scene, path) -> None:
 
     import tempfile
     path = Path(path)
-    existed = path.exists()
+    # Written to a sibling ``.part`` file and renamed at the end, like the
+    # .igz: a write that fails half-way (disk full) left a truncated .skp
+    # with the name the user chose, over the good one if it existed.
+    tmp = path.with_name(path.name + ".part")
     try:
         with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
-            _write_skp(scene, path, openskp, SkpWriteError, Path(stage))
-    except SkpWriteError as exc:
-        # The writer opens the file before it knows it has nothing to
-        # write: do not leave a 0-byte .skp behind.
-        if not existed or (path.exists() and path.stat().st_size == 0):
-            path.unlink(missing_ok=True)
+            _write_skp(scene, tmp, openskp, SkpWriteError, Path(stage))
+        tmp.replace(path)
+    except BaseException as exc:
+        tmp.unlink(missing_ok=True)
+        if isinstance(exc, OSError) and exc.filename == str(tmp):
+            # The message names the file the user chose, not the .part.
+            raise type(exc)(exc.errno, exc.strerror, str(path)) from exc
+        if not isinstance(exc, SkpWriteError):
+            raise
         if "no geometry" in str(exc):
             from core.i18n import tr
             raise RuntimeError(tr(
