@@ -877,3 +877,19 @@ def test_the_maps_worked_out_for_exports_are_held_up_to_a_size(monkeypatch):
     assert mm._once(("m", 2000), lambda: picture(2000)) == bytes(2000)
     assert ("m", 2000) not in mm._made
     assert made == [400, 300, 200, 500, 2000]
+
+
+def test_the_tab_key_order_is_set_without_qt_warnings(leaf):
+    """Its rows were ordered for the Tab key while their column was not
+    yet in the dialog: Qt refused two links and said so on stderr
+    («QWidget::setTabOrder: 'first' and 'second' must be in the same
+    window», Windows round 0.6.5)."""
+    from PySide6.QtCore import qInstallMessageHandler
+    said = []
+    old = qInstallMessageHandler(lambda mode, ctx, msg: said.append(msg))
+    try:
+        dlg = _dialog(leaf)
+    finally:
+        qInstallMessageHandler(old)
+    assert not [m for m in said if "setTabOrder" in m]
+    dlg.close()

@@ -142,7 +142,10 @@ class MaterialRenderDialog(QDialog):
         root.addLayout(columns, 1)
         columns.addLayout(self._look_column(color, texture, opacity, finish))
 
-        inside = QWidget()
+        # In the dialog from the start (the scroll area takes it below):
+        # the Tab key order set in _place_rows links its rows with the
+        # dialog's buttons, and Qt refuses links across windows.
+        inside = QWidget(self)
         rows = QVBoxLayout(inside)
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(14)
