@@ -985,3 +985,61 @@ def test_a_long_list_keeps_its_fitted_columns(win):
         assert header.sectionResizeMode(c) == QHeaderView.ResizeToContents
     assert panel._table.updatesEnabled()
     panel.close()
+
+
+def _igz_with_a_solid(path, name="Caja"):
+    from formats import igz as igz_format
+    scene = Scene()
+    g = Group(Mesh(), name=name)
+    _box(g.mesh)
+    scene.groups.append(g)
+    igz_format.save_scene(scene, path)
+    return path
+
+
+@pytest.mark.parametrize("new_tab", [False, True])
+def test_the_open_tab_follows_a_document_opened(win, tmp_path, new_tab):
+    """Windows round 0.6.5: with the tab open, a document opened showed
+    «0 solids» until Refresh was pressed. In the blank project's place
+    and in a tab of its own; and back to the first project's tab."""
+    win.show()
+    dock = win._solid_inspector_dock
+    panel = win._solid_inspector
+    win.set_tray_shown(dock, True)
+    QApplication.processEvents()
+    assert panel.isVisible()
+    if new_tab:
+        _box(win.viewport.scene.mesh)       # not blank: the file gets a tab
+        win.viewport.scene.version += 1
+        win.viewport.notify_scene_changed()
+    assert win.open_path(_igz_with_a_solid(tmp_path / "caja.igz"))
+    QApplication.processEvents()
+    assert "Caja" in [r["name"] for r in panel._rows]
+    assert panel._ok_chip.text().startswith("✔ 1 ") or \
+        panel._ok_chip.text().startswith("✔ 2 ")
+    if new_tab:
+        first = win._documents[0]
+        win.activate_document(first)
+        QApplication.processEvents()
+        assert "Caja" not in [r["name"] for r in panel._rows]
+    win.set_tray_shown(dock, False)
+
+
+def test_an_edit_does_not_inspect_again_while_the_tab_is_open(win,
+                                                              monkeypatch):
+    """Following the document is not inspecting on every edit: a large
+    model took seconds each time; Refresh is for that."""
+    import plugins.solid_inspector as si
+    win.show()
+    win.set_tray_shown(win._solid_inspector_dock, True)
+    QApplication.processEvents()
+    calls = []
+    real = si.inspect_mesh
+    monkeypatch.setattr(si, "inspect_mesh",
+                        lambda m: calls.append(m) or real(m))
+    _box(win.viewport.scene.mesh)
+    win.viewport.scene.version += 1
+    win.viewport.notify_scene_changed()
+    QApplication.processEvents()
+    assert calls == []
+    win.set_tray_shown(win._solid_inspector_dock, False)
