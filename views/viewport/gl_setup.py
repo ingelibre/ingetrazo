@@ -783,7 +783,14 @@ class GLSetupMixin:
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
                 "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
-                "_cloud_program", "_cloud_gpu", "_cloud_failed")
+                "_cloud_program", "_cloud_gpu", "_cloud_failed",
+                # The figures that face the camera (#1648), and what was
+                # packed into their buffers: kept past a new context, the
+                # first frame bound a dead VAO — a model with a turning tree
+                # crashed going to 4 views or opening a view in a window.
+                "_turn_vcol_vao", "_turn_vcol_vbo", "_turn_tex_vao",
+                "_turn_tex_vbo", "_turn_edges_vao", "_turn_edges_vbo",
+                "_turn_dback_vao", "_turn_dback_vbo", "_turn_pack")
 
     def _forget_context_objects(self) -> None:
         """Forget every lazily made GL object (see ``_LAZY_GL``) and the
