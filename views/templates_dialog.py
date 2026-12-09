@@ -611,8 +611,11 @@ class _CardDelegate(QStyledItemDelegate):
         name_box = QRectF(card.left() + 6, pic.bottom() + 7,
                           card.width() - 12, fm.lineSpacing() * 2 + 1)
         name = index.data(Qt.DisplayRole) or ""
-        p.drawText(name_box, Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
-                   self._two_lines(name, fm, int(name_box.width())))
+        # Not clipped to the box: a script drawn by a fallback font (Arabic,
+        # Lao) stands taller than this font's line and came out chopped.
+        drawn = p.drawText(name_box, Qt.AlignHCenter | Qt.AlignTop
+                           | Qt.TextWordWrap | Qt.TextDontClip,
+                           self._two_lines(name, fm, int(name_box.width())))
         sub = index.data(_SUB) or ""
         if sub:
             small = QFont(option.font)
@@ -624,9 +627,11 @@ class _CardDelegate(QStyledItemDelegate):
             sfm = QFontMetrics(small)
             lines = 2 if fm.horizontalAdvance(name) > name_box.width() else 1
             top = name_box.top() + fm.lineSpacing() * lines + 2
+            if isinstance(drawn, QRectF) and drawn.isValid():
+                top = max(top, drawn.bottom() + 2)   # the taller script's lines
             p.drawText(QRectF(name_box.left(), top, name_box.width(),
                               sfm.lineSpacing()),
-                       Qt.AlignHCenter | Qt.AlignTop,
+                       Qt.AlignHCenter | Qt.AlignTop | Qt.TextDontClip,
                        sfm.elidedText(sub, Qt.ElideRight,
                                       int(name_box.width())))
         p.restore()
@@ -728,12 +733,32 @@ _LIST_STYLE = (
     " background: transparent; }")
 
 
+def _taller_script(font: QFont) -> int:
+    """How much taller than ``font``'s own line a line of the interface's
+    language is drawn: 0 for a script the font holds, more for one that
+    comes from a fallback font (Arabic, Lao)."""
+    sample = tr("Small parts and 3D printing")
+    img = QPixmap(10, 10)
+    p = QPainter(img)
+    p.setFont(font)
+    drawn = p.drawText(QRectF(0, 0, 2000, 400), Qt.AlignLeft | Qt.AlignTop,
+                       sample)
+    p.end()
+    return max(0, int(drawn.height()) - QFontMetrics(font).lineSpacing())
+
+
 class _Pictures(QListWidget):
     """A row of template cards on the window's own background."""
 
     def __init__(self, parent=None, picture: QSize = PICTURE,
                  card: QSize = CARD) -> None:
         super().__init__(parent)
+        # Room for a name of two lines and the subtitle in a taller script.
+        bold, small = QFont(self.font()), QFont(self.font())
+        bold.setWeight(QFont.DemiBold)
+        small.setPointSizeF(max(7.0, self.font().pointSizeF() - 1))
+        card = QSize(card.width(), card.height()
+                     + 2 * _taller_script(bold) + _taller_script(small))
         self._card = card
         self._cards = _CardDelegate(self, picture, card)
         self._lines = _LineDelegate(self)

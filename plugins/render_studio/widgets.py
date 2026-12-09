@@ -315,6 +315,11 @@ def split_button(text: str, main_slot, tip: str, actions):
     b.setStyleSheet(SPLIT_STYLE)
     menu = QMenu(b)
     for a in actions:
+        # A QAction is no widget: translate_tree never reaches the menu's entries.
+        entry_tip = a.toolTip() if a.toolTip() != a.text().replace("&", "") else ""
+        a.setText(tr(a.text()))
+        if entry_tip:
+            a.setToolTip(tr(entry_tip))
         menu.addAction(a)
     b.setMenu(menu)
     b.clicked.connect(lambda _c=False: main_slot())

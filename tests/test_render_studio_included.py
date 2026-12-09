@@ -425,3 +425,32 @@ def test_its_cards_and_buttons_follow_the_apps_theme(monkeypatch):
     finally:
         theme.apply_theme(app, before)
         _close(win)
+
+
+def test_the_entries_under_a_buttons_arrow_read_in_the_language():
+    """The arrow of Render (Render and save…, Render the selected scenes,
+    Open in Blender…) and of Save picture (Copy picture) opened a menu in
+    English in every language: QActions are not widgets, so the panel's
+    translation pass never reached them."""
+    import importlib
+
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import QApplication
+
+    from core import i18n as core_i18n
+    QApplication.instance() or QApplication([])
+    extensions.discover_plugins([SHIPPED])
+    widgets = importlib.import_module("ingetrazo_plugin_render_studio.widgets")
+    before = core_i18n.current_language()
+    core_i18n.set_language("de")
+    try:
+        act = QAction("Open in Blender…")
+        act.setToolTip("Expert mode: opens the scene, as Render would make it, "
+                       "in a Blender with its own window to work in it. The "
+                       "file is saved first; nothing is rendered.")
+        b = widgets.split_button("Render", lambda: None, "", [act])
+        (shown,) = b.menu().actions()
+        assert shown.text() == "In Blender öffnen…"
+        assert shown.toolTip().startswith("Expertenmodus: ")
+    finally:
+        core_i18n.set_language(before)

@@ -161,3 +161,33 @@ def test_spanish_says_tag_in_spanish():
     odd = [v for v in data.values() if "tagge" in v.lower()]
     assert not odd, odd[:3]
     assert data["Workspace"] == "Espacio de trabajo"
+
+
+#: Names that read the same in most languages.
+_SAME_EVERYWHERE = frozenset({"Wavefront OBJ (*.obj)", "Wavefront OBJ (.obj)…",
+                              "SUV"})
+
+
+def test_no_message_is_left_in_english_across_the_catalogs():
+    """A message added with its English text copied into every catalog, as a
+    placeholder until translated, passes the test above and reads in English
+    everywhere: 63 of 0.6.5 (extension sources, guide circle, the
+    Properties panel) did so in 23 languages. A word that stays the same in
+    a few languages (Imperial, Expert) is fine; in most of them it is a
+    placeholder."""
+    source = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    others = [json.loads(p.read_text(encoding="utf-8")) for p in _FILES
+              if p.stem not in ("en", "es")]
+    copied = [k for k, v in source.items()
+              if v != k and k not in _SAME_EVERYWHERE
+              and sum(data.get(k) == k for data in others) > len(others) // 2]
+    assert not copied, f"{len(copied)} messages in English in most catalogs: {copied[:3]}"
+
+
+def test_landscape_is_the_papers_orientation():
+    """«Landscape» is the sheet turned sideways (Composer, SVG export), the
+    partner of «Portrait»: Arabic said «natural scenery» and Russian
+    «terrain» beside their «vertical» and «book» (0.6.5)."""
+    for lang, word in (("ar", "أفقي"), ("ru", "Альбомная")):
+        data = json.loads((_I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        assert data["Landscape"] == word

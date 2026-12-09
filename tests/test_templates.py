@@ -953,3 +953,40 @@ def test_cards_that_do_not_fit_go_on_rows_below(tmp_path):
             st.remove(recent_files.KEY)
         else:
             st.setValue(recent_files.KEY, kept)
+
+
+def test_a_cards_words_are_not_chopped_by_a_taller_script():
+    """Arabic (and Lao) come from a fallback font taller than the window
+    font's line: drawn clipped to boxes of that line, a card's second line
+    and its subtitle came out cut in half in the start window (0.6.5)."""
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtWidgets import QListWidgetItem, QStyleOptionViewItem
+
+    from views import templates_dialog as td
+
+    flags = []
+
+    class Spy(QPainter):
+        def drawText(self, *args):  # noqa: N802 - Qt override
+            if len(args) == 3 and isinstance(args[1], (int, Qt.AlignmentFlag)):
+                flags.append(int(args[1]))
+            return super().drawText(*args)
+
+    lst = td._Pictures()
+    # The window's own script keeps the cards as they were.
+    assert td._taller_script(lst.font()) == 0
+    assert lst._card == td.CARD
+    item = QListWidgetItem("القطع الصغيرة والطباعة ثلاثية الأبعاد")
+    item.setData(td._SUB, "مليمتر (مم)")
+    lst.addItem(item)
+    img = QImage(td.CARD, QImage.Format_ARGB32)
+    p = Spy(img)
+    opt = QStyleOptionViewItem()
+    opt.rect = QRect(0, 0, td.CARD.width(), td.CARD.height())
+    opt.font = lst.font()
+    opt.palette = lst.palette()
+    lst._cards.paint(p, opt, lst.model().index(0, 0))
+    p.end()
+    assert len(flags) == 2
+    assert all(f & int(Qt.TextDontClip) for f in flags)
