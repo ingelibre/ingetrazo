@@ -552,6 +552,17 @@ class _SheetContext:
         self.paper = paper
 
 
+def _annot_text_width_mm(text: str, size: float) -> float:
+    """How wide :func:`_paint_annots_mm` writes a ``("text", …)`` value
+    (mm): bold Sans Serif at ``size`` — what keeps a model dimension's
+    words clear of its own lines."""
+    from PySide6.QtGui import QFontMetricsF
+    font = QFont("Sans Serif")
+    font.setPixelSize(100)
+    font.setBold(True)
+    return QFontMetricsF(font).horizontalAdvance(text) * size / 100.0 * 0.75
+
+
 def _paint_annots_mm(painter: QPainter, frame: MarcoVista, annots) -> None:
     """Model dimensions, leader texts and traced paths projected into the
     frame (mm): ``("line", x0, y0, x1, y1)``,
@@ -12367,6 +12378,18 @@ class ComposerWindow(QMainWindow):
                         if hasattr(dim, "display_text") else measured)
                 deg = readable_deg(b2[0] - a2[0], b2[1] - a2[1])
                 tx, ty = pt(dim.label_point())
+                if (getattr(dim, "kind", None) == "diameter"
+                        and not dim.label_outside):
+                    # Not on the centre — it belongs to the axes (rule 3)
+                    # — but halfway out along the half the text reads
+                    # towards, as the sheet's own diameter cota does
+                    # (Marco, 2026-09-20).
+                    # A small circle keeps the words inside its arrows.
+                    h = math.radians(deg)
+                    r = math.hypot(b2[0] - a2[0], b2[1] - a2[1]) / 2.0
+                    half = max(0.0, min(r / 2.0, r - 1.8
+                                        - _annot_text_width_mm(text, size) / 2.0))
+                    tx, ty = tx + math.cos(h) * half, ty + math.sin(h) * half
                 if dim.label_outside:
                     side = -1 if b2[0] < a2[0] else 1
                     landing = tx + side * size * 1.5
@@ -12418,9 +12441,28 @@ class ComposerWindow(QMainWindow):
                             x + t * math.cos(k), y + t * math.sin(k)))
             elif ends != "none":
                 out.append(("arrow", x, y, dx / ln, dy / ln))
+        text = dim.display_text(dim.formatted_value(style))
         mx, my = pt(dim.label_point())
-        out.append(("text", mx, my, 0.0,
-                    dim.display_text(dim.formatted_value(style)), size))
+        deg, lift = 0.0, 0.0
+        f = dim.frame()
+        if f is not None:
+            # Along the arc and ABOVE it, read anticlockwise like a linear
+            # dimension's (rules 1 and 2): flat on the page, the value
+            # straddled the arc wherever it ran steep.
+            half = math.radians(dim.value()) * 0.5
+            (x0, y0) = pt(dim._arc_at(half - 0.01, f))
+            (x1, y1) = pt(dim._arc_at(half + 0.01, f))
+            deg = readable_deg(x1 - x0, y1 - y0)
+            vx, vy = pt(f[0])
+            rad = math.hypot(mx - vx, my - vy)
+            ux, uy = math.sin(math.radians(deg)), -math.cos(math.radians(deg))
+            if rad > 1e-9 and (ux * (mx - vx) + uy * (my - vy)) < 0.0:
+                # «Above» is the arc's hollow side: lift the words by how
+                # far the arc bends back within their half-width.
+                w = _annot_text_width_mm(text, size)
+                lift = rad - math.sqrt(max(rad * rad - (w / 2.0) ** 2, 0.0))
+                mx, my = mx + ux * lift, my + uy * lift
+        out.append(("text", mx, my, deg, text, size))
         return out
 
     def _extension_marks(self, frame: MarcoVista, scene, pt) -> list:
