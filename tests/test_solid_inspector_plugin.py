@@ -1043,3 +1043,49 @@ def test_an_edit_does_not_inspect_again_while_the_tab_is_open(win,
     QApplication.processEvents()
     assert calls == []
     win.set_tray_shown(win._solid_inspector_dock, False)
+
+
+def _tray_bar_with(win, dock):
+    """The side tray's tab bar that lists ``dock``, and its index there."""
+    for bar in win._dock_tab_bars():
+        if not bar.isVisible():
+            continue
+        for i in range(bar.count()):
+            if win._dock_of_tab(bar, i) is dock:
+                return bar, i
+    return None, -1
+
+
+def test_a_tab_behind_another_waits_to_come_to_the_front(win, tmp_path):
+    """Flujo 0.6.5 on the plaza: with Properties in front (as the app
+    starts) the inspector's tab behind it still counted as open, and every
+    file opened was inspected whole — seconds on a large model, and every
+    lazy mesh of the Rust engine built. It is inspected when its tab is
+    chosen."""
+    win.resize(1400, 900)
+    win.show()
+    QApplication.processEvents()
+    dock, panel = win._solid_inspector_dock, win._solid_inspector
+    win.set_tray_shown(dock, True)
+    win.set_tray_shown(win.tray, True)          # Properties in front
+    QApplication.processEvents()
+    bar, i = _tray_bar_with(win, dock)
+    assert bar is not None and bar.currentIndex() != i
+    assert win.open_path(_igz_with_a_solid(tmp_path / "caja.igz"))
+    QApplication.processEvents()
+    assert "Caja" not in [r["name"] for r in panel._rows]   # not looked at
+    bar.setCurrentIndex(i)                      # its tab chosen
+    QApplication.processEvents()
+    assert "Caja" in [r["name"] for r in panel._rows]
+    seen = []
+    real = panel.refresh
+    panel.refresh = lambda: seen.append(1) or real()
+    try:
+        bar.setCurrentIndex(0)                  # away and back: unchanged
+        QApplication.processEvents()
+        bar.setCurrentIndex(i)
+        QApplication.processEvents()
+        assert seen == []
+    finally:
+        del panel.refresh
+    win.set_tray_shown(dock, False)

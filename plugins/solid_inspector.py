@@ -1343,16 +1343,35 @@ def _document_key(window, panel):
             str(getattr(window, "_current_path", None) or ""))
 
 
+def _in_front(panel) -> bool:
+    """The inspector's tab is the one on screen. A tab behind another in
+    the side tray still counts as visible to Qt (the tray's tabs are
+    stacked, the front one raised), so ``isVisible`` alone said yes with
+    Properties in front — and every file opened was inspected whole."""
+    return panel.isVisible() and not panel.visibleRegion().isEmpty()
+
+
 def _follow_document(window, panel) -> None:
     """A document opened, or another project's tab brought to the front,
-    is inspected at once when the tab is open (Windows round 0.6.5: it
-    said «0 solids» until Refresh). An edit is not: a large model took
+    is inspected at once when the tab is in front (Windows round 0.6.5: it
+    said «0 solids» until Refresh); behind another tab, when it comes to
+    the front (:func:`_tab_to_front`). An edit is not: a large model took
     seconds each time; showing the tab again or Refresh catch those."""
     key = _document_key(window, panel)
     if key == getattr(panel, "_document", None):
         return
     panel._document = key
-    if panel.isVisible():
+    if _in_front(panel):
+        panel.refresh()
+
+
+def _tab_to_front(panel, visible: bool) -> None:
+    """The inspector's tab chosen in the side tray: what it shows is
+    brought up to date when the model it read is not the one there now
+    (another document, or edits since) — the check ``showEvent`` makes,
+    which a tab coming to the front does not trigger."""
+    if visible and panel._inspected_key() != getattr(panel, "_last_key",
+                                                     None):
         panel.refresh()
 
 
@@ -1389,5 +1408,6 @@ def setup(app) -> None:
     app.window._solid_inspector_dock = dock
     panel._document = _document_key(app.window, panel)
     app.on_document_changed(lambda: _follow_document(app.window, panel))
+    dock.visibilityChanged.connect(lambda on: _tab_to_front(panel, on))
     # Once the window has restored the saved layout (after every setup).
     QTimer.singleShot(0, lambda: _join_tray(app.window, dock))
