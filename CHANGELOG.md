@@ -194,6 +194,7 @@ follow [SemVer](https://semver.org).
 - **Los menús de la flecha de Render salen en el idioma de la interfaz:** «Capturar y guardar…», «Capturar las escenas seleccionadas», «Abrir en Blender…», «Copiar la imagen» y «Elegir el programa…» se veían en inglés en todos los idiomas.
 - **Los botones Aceptar, Cancelar, Sí y No salen traducidos en griego, euskera, indonesio, lao, macedonio, rumano, serbio y tailandés:** para esos idiomas Qt no trae su propio catálogo y las ventanas decían «Cancel», «Yes» o «No» junto al resto de la interfaz ya traducida.
 - **«Empezar un proyecto» en árabe se lee entero:** el nombre de una plantilla en dos líneas y su subtítulo salían cortados por la mitad, porque la letra árabe es más alta que la línea de la fuente de la ventana; ahora las tarjetas crecen lo justo para ese idioma.
+- **«Apaisada» en árabe y ruso:** la casilla de orientación del papel en el Compositor y la exportación SVG decía «paisaje natural» en árabe y «terreno» en ruso; ahora dice «horizontal» y «apaisada» como sus programas de oficina.
 
 ### Compatibilidad
 

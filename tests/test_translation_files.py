@@ -182,3 +182,12 @@ def test_no_message_is_left_in_english_across_the_catalogs():
               if v != k and k not in _SAME_EVERYWHERE
               and sum(data.get(k) == k for data in others) > len(others) // 2]
     assert not copied, f"{len(copied)} messages in English in most catalogs: {copied[:3]}"
+
+
+def test_landscape_is_the_papers_orientation():
+    """«Landscape» is the sheet turned sideways (Composer, SVG export), the
+    partner of «Portrait»: Arabic said «natural scenery» and Russian
+    «terrain» beside their «vertical» and «book» (0.6.5)."""
+    for lang, word in (("ar", "أفقي"), ("ru", "Альбомная")):
+        data = json.loads((_I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        assert data["Landscape"] == word
