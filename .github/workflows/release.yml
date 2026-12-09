@@ -54,7 +54,7 @@ jobs:
           # undo a name it did not find in the module's own __dict__ (the
           # 0.6.3.3-0.6.4.2 release runs: hundreds of NameErrors, then a
           # batch hung on an error dialog).
-          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy 'pytest>=8.0,<9.2' 'ezdxf>=1.4.4' 'manifold3d>=3.5.3'
+          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy 'pytest>=8.0,<9.2' 'ezdxf>=1.4.4' 'manifold3d>=3.5.3,<4'
           ./venv/bin/python -m pip install --quiet "openskp @ git+https://github.com/iamahsanmehmood/openskp@fe47a09662e7847621a5752e514fe03f1b692d8a#subdirectory=packages/python"
           ./venv/bin/python -c "import openskp, openskp.legacy; print('openskp OK')"
 
@@ -100,7 +100,7 @@ jobs:
         run: |
           python -m venv venv
           ./venv/bin/python -m pip install --quiet --upgrade pip
-          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy pyinstaller 'ezdxf>=1.4.4' 'manifold3d>=3.5.3'
+          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy pyinstaller 'ezdxf>=1.4.4' 'manifold3d>=3.5.3,<4'
           # openskp: UPSTREAM main — every IngeTrazo patch is merged there
           # (legacy corpus 186/186 PRs #194/#199, annotations write+read
           # PR #203). Pinned by SHA (tag v1.8.0) like build-windows.yml
@@ -206,7 +206,7 @@ jobs:
         run: |
           python -m venv venv
           ./venv/bin/python -m pip install --quiet --upgrade pip
-          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy pyinstaller 'ezdxf>=1.4.4' 'manifold3d>=3.5.3'
+          ./venv/bin/python -m pip install --quiet PySide6==6.11.2 numpy pyinstaller 'ezdxf>=1.4.4' 'manifold3d>=3.5.3,<4'
           ./venv/bin/python -m pip install --quiet "openskp @ git+https://github.com/iamahsanmehmood/openskp@fe47a09662e7847621a5752e514fe03f1b692d8a#subdirectory=packages/python"
 
       # The Rust engine (rust/ingetrazo_core, Preferences ▸

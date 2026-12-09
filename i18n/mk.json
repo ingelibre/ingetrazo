@@ -4538,7 +4538,7 @@
  "Nicer": "Поубаво",
  "Nicer sorts transparent triangles from back to front. Faster keeps material batches.": "Поубаво ги подредува проѕирните триаголници од назад кон напред. Побрзо ги задржува групите по материјал.",
  "Transparency quality:": "Квалитет на проѕирноста:",
- "X-ray opacity:": "Непроѕирност на рендгенскиот приказ:",
+ "X-ray opacity:": "Непроѕирност на рендген:",
  "Keep the current face style transparent and snap through faces.": "Задржи го тековниот стил на површини проѕирен и прилепувај низ површините.",
  "Ground transparency:": "Проѕирност на земјата:",
  "Show ground from below": "Прикажи ја земјата одоздола",
