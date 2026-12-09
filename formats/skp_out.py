@@ -1387,11 +1387,15 @@ def save_skp(scene, path) -> None:
     # Written to a sibling ``.part`` file and renamed at the end, like the
     # .igz: a write that fails half-way (disk full) left a truncated .skp
     # with the name the user chose, over the good one if it existed.
+    # Through a symbolic link into the file it points at, and with the
+    # permissions of the file it replaces — the .igz save's own rules.
+    from formats.igz import _link_target, _replace
+    path = _link_target(path)
     tmp = path.with_name(path.name + ".part")
     try:
         with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
             _write_skp(scene, tmp, openskp, SkpWriteError, Path(stage))
-        tmp.replace(path)
+        _replace(tmp, path)
     except BaseException as exc:
         tmp.unlink(missing_ok=True)
         if isinstance(exc, OSError) and exc.filename == str(tmp):

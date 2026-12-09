@@ -79,3 +79,23 @@ def test_a_folder_without_write_permission_names_the_chosen_file(tmp_path):
         assert list(folder.iterdir()) == []
     finally:
         folder.chmod(0o755)
+
+
+def test_an_export_through_a_link_writes_the_linked_file_and_keeps_its_mode(
+        tmp_path):
+    import os
+    import stat
+    import sys
+    if sys.platform == "win32":
+        pytest.skip("POSIX links and permissions")
+    real = tmp_path / "proyectos" / "casa.skp"
+    real.parent.mkdir()
+    skp_out.save_skp(_scene(), real)
+    os.chmod(real, 0o600)
+    link = tmp_path / "casa-enlace.skp"
+    link.symlink_to(real)
+    skp_out.save_skp(_scene(), link)
+    assert link.is_symlink()
+    assert stat.S_IMODE(real.stat().st_mode) == 0o600
+    assert len(_parse_skp(real).root.faces) == 6
+    assert sorted(p.name for p in real.parent.iterdir()) == ["casa.skp"]
