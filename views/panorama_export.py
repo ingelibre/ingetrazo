@@ -219,7 +219,8 @@ def export_panorama_from_menu(window) -> None:
     if not accepted:
         return
     viewport = window._active_view()
-    window.statusBar().showMessage(tr("Exporting {name}…", name=path.name))
+    window.statusBar().showMessage(tr("Exporting {name}…", name=path.name),
+                                   600_000)
     window.statusBar().repaint()
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:

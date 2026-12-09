@@ -14377,7 +14377,10 @@ class MainWindow(QMainWindow):
         if not path_str:
             return
         path = Path(path_str)
-        self.statusBar().showMessage(tr("Exporting {name}…", name=path.name))
+        # A passing message, not the bar's standing text (it came back
+        # once «Exported» timed out, and stayed after a failed export).
+        self.statusBar().showMessage(tr("Exporting {name}…", name=path.name),
+                                     600_000)
         self.statusBar().repaint()
         try:
             profile = PROFILE if selected_filter == delivery_filter else None
@@ -14780,7 +14783,10 @@ class MainWindow(QMainWindow):
         """``writer(scene, path)`` with the failure shown — the menus'
         exports once the file is chosen, and the AI bridge's
         ``export_file``. False when it failed."""
-        self.statusBar().showMessage(tr("Exporting {name}…", name=path.name))
+        # A passing message, not the bar's standing text (it came back
+        # once «Exported» timed out, and stayed after a failed export).
+        self.statusBar().showMessage(tr("Exporting {name}…", name=path.name),
+                                     600_000)
         self.statusBar().repaint()
         try:
             writer(self.viewport.scene, path)
