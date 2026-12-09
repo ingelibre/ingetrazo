@@ -591,8 +591,9 @@ class ArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         if callable(placements):
             for g in placements():
                 gm = getattr(g, "mesh", None)
-                if gm is not None and gm.edges and not getattr(g, "billboard", False):
+                if gm is not None and not getattr(g, "billboard", False):
                     spaces.append((gm, getattr(g, "xform", None)))
+        from core.dimension import _may_hold
         for gm, xf in spaces:
             inv = None
             if xf is not None:
@@ -600,6 +601,11 @@ class ArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
                 if not ok:
                     continue
             P = inv.map(self.start_point) if inv is not None else self.start_point
+            # A group's mesh not built yet (a model just opened) is asked
+            # from its stored points first: touching its edges built every
+            # mesh of the model at the first arc (1.7 s on the plaza).
+            if not _may_hold(gm, P, 1e-6) or not gm.edges:
+                continue
             t = self._tangent_in_mesh(gm, P)
             if t is None:
                 continue
