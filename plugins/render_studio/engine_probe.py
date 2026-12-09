@@ -16,11 +16,22 @@ from pathlib import Path
 from PySide6.QtCore import QSettings
 
 _log = logging.getLogger(__name__)
-_SETTING = "render_studio/gpu_probe"
+#: "2": since an integrated AMD through HIP no longer counts as a card, an answer kept before is asked again.
+_SETTING = "render_studio/gpu_probe2"
 _MARK = "RENDERSTUDIO GPU"
 #: The same backends, in the same order, as IngeTrazo's render script (render_scene.set_engine).
+#: An integrated AMD graphics through HIP does not count (render_scene.integrated_amd: Cycles there can hang the card).
 SCRIPT = f"""
+import os, re
 import bpy
+_IGPU = re.compile(r"Radeon(?:\\(TM\\))?\\s+(?:\\d{{3}}M|\\d{{4}}S|Vega\\b|Graphics\\b)", re.I)
+_DISCRETE = re.compile(r"\\b(?:RX|PRO|VII)\\b", re.I)
+def usable(d, backend):
+    if d.type != backend:
+        return False
+    if backend == "HIP" and os.environ.get("INGETRAZO_BLENDER_IGPU") != "1":
+        return not (_IGPU.search(d.name or "") and not _DISCRETE.search(d.name or ""))
+    return True
 found = ""
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -30,7 +41,7 @@ try:
         except TypeError:
             continue
         prefs.get_devices()
-        if any(d.type == backend for d in prefs.devices):
+        if any(usable(d, backend) for d in prefs.devices):
             found = backend
             break
 except Exception as exc:
