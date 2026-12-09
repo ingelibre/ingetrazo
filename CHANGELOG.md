@@ -193,6 +193,7 @@ follow [SemVer](https://semver.org).
 - **Textos que salían en inglés en 23 idiomas, traducidos:** las fuentes de extensiones y su descarga, el círculo guía, el panel de Propiedades (oculto, suavizada, frente y reverso, radio), reiniciar IngeTrazo, la salida y puesta del sol, exportar la lista de materiales y la guía de espacios de trabajo se veían en inglés en todos los idiomas salvo español y coreano.
 - **Los menús de la flecha de Render salen en el idioma de la interfaz:** «Capturar y guardar…», «Capturar las escenas seleccionadas», «Abrir en Blender…», «Copiar la imagen» y «Elegir el programa…» se veían en inglés en todos los idiomas.
 - **Los botones Aceptar, Cancelar, Sí y No salen traducidos en griego, euskera, indonesio, lao, macedonio, rumano, serbio y tailandés:** para esos idiomas Qt no trae su propio catálogo y las ventanas decían «Cancel», «Yes» o «No» junto al resto de la interfaz ya traducida.
+- **«Empezar un proyecto» en árabe se lee entero:** el nombre de una plantilla en dos líneas y su subtítulo salían cortados por la mitad, porque la letra árabe es más alta que la línea de la fuente de la ventana; ahora las tarjetas crecen lo justo para ese idioma.
 
 ### Compatibilidad
 
