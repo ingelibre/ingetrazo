@@ -507,6 +507,28 @@ def fold_button(slot) -> QToolButton:
     return btn
 
 
+def tree_rows(tree, shown_only: bool = False) -> list:
+    """Every row of ``tree``, top to bottom, children right after their
+    parent — the walk of a ``QTreeWidgetItemIterator`` (``shown_only``: its
+    ``NotHidden`` flag, which skips a hidden row but not its children).
+
+    By hand, not with the iterator: PySide makes the tree the Python
+    parent of one, so it outlives the walk and stays registered in the
+    tree's model for good — one more on every refresh of the Scenes and
+    BIM lists (memory check of 0.6.5), and the dangling kind that crashed
+    the sheets' Items list (05-11)."""
+    out: list = []
+    stack = [tree.topLevelItem(i)
+             for i in range(tree.topLevelItemCount() - 1, -1, -1)]
+    while stack:
+        row = stack.pop()
+        if not (shown_only and row.isHidden()):
+            out.append(row)
+        stack.extend(row.child(i)
+                     for i in range(row.childCount() - 1, -1, -1))
+    return out
+
+
 def foldable_rows(tree) -> list:
     """Every row of ``tree`` that holds others and is not hidden by a
     filter, top to bottom."""

@@ -184,6 +184,7 @@ follow [SemVer](https://semver.org).
 - **Tampoco se queda en «Exportando…»:** después de exportar a cualquier formato (o de un export que fallaba) la barra volvía a decir «Exportando casa.skp…»; ahora vuelve a lo que decía antes.
 - **Recuperar un autoguardado ya no duplica el grupo que estaba abierto:** si IngeTrazo se cerraba de golpe mientras se editaba un grupo, al recuperar el trabajo las caras de ese grupo aparecían dos veces, una dentro del grupo y otra suelta encima. El autoguardado guarda ahora la geometría suelta como suelta, también con un grupo dentro de otro o con una copia de un componente abierta.
 - **Rehacer la creación de un grupo estando dentro de él ya no cuelga IngeTrazo:** al deshacer «Crear grupo» con el grupo abierto y rehacerlo, el grupo se metía dentro de sí mismo y la vista se quedaba congelada; ahora vuelve al sitio donde estaba. Y un grupo creado dentro de un contenedor movido ya no se desplaza dos veces al deshacer y rehacer.
+- **Las listas de Escenas, BIM y Capas ya no van acumulando restos en memoria:** cada vez que se recorrían (al abrir un modelo, al editar, al filtrar) dejaban un objeto de recorrido vivo para siempre dentro de la lista; con plaza.igz eran diez más por cada apertura. Ahora se recorren sin dejar nada, como ya hacía la lista de elementos de las láminas tras su cierre inesperado de noviembre.
 
 ### Compatibilidad
 

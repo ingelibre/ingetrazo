@@ -9004,13 +9004,8 @@ class ScenesPanel(QWidget):
 
     def _rows(self) -> list:
         """Every row, folders and scenes, from top to bottom."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
-        out = []
-        it = QTreeWidgetItemIterator(self.tree)
-        while it.value() is not None:
-            out.append(it.value())
-            it += 1
-        return out
+        from views.side_tree import tree_rows
+        return tree_rows(self.tree)
 
     def scene_rows(self) -> list:
         """The scenes' rows, from top to bottom."""
@@ -10034,17 +10029,13 @@ class BimPanel(QWidget):
 
     def _fit_tree(self, *_a) -> None:
         """``fit_rows`` for the rows an open branch shows, not only the top."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
-        it = QTreeWidgetItemIterator(
-            self.tree, QTreeWidgetItemIterator.NotHidden)
+        from views.side_tree import tree_rows
         rows = 0
-        while it.value() is not None:
-            item = it.value()
+        for item in tree_rows(self.tree, shown_only=True):
             p = item.parent()
             while p is not None and p.isExpanded():
                 p = p.parent()
             rows += p is None
-            it += 1
         fit_rows(self.tree, rows=rows)
 
     # ---- Actions -------------------------------------------------------------
@@ -10293,7 +10284,7 @@ class BimPanel(QWidget):
         self._apply_filter()
 
     def _fill_tree(self, folded: set) -> None:
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
+        from views.side_tree import tree_rows
         self.tree.clear()
         self._containers = []
         self._head_rows = []
@@ -10310,12 +10301,9 @@ class BimPanel(QWidget):
             if folded:
                 self.tree.blockSignals(True)        # one _fit_tree, after
                 try:
-                    it = QTreeWidgetItemIterator(self.tree)
-                    while it.value() is not None:
-                        item = it.value()
+                    for item in tree_rows(self.tree):
                         if item.data(0, _BIM_FOLD_KEY) in folded:
                             item.setExpanded(False)
-                        it += 1
                 finally:
                     self.tree.blockSignals(False)
 
@@ -10480,17 +10468,14 @@ class BimPanel(QWidget):
         """The objects the search and the funnel pass, in the order of the
         rows — what «Export shown CSV» writes. A tagged group shown only
         for a match inside it is not one of them."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
+        from views.side_tree import tree_rows
         hidden = self.hidden_classes
         out = []
-        it = QTreeWidgetItemIterator(
-            self.tree, QTreeWidgetItemIterator.NotHidden)
-        while it.value() is not None:
-            idx = it.value().data(0, Qt.UserRole)
+        for row in tree_rows(self.tree, shown_only=True):
+            idx = row.data(0, Qt.UserRole)
             if (isinstance(idx, int) and 0 <= idx < len(self._objects)
                     and self._passes(self._objects[idx], hidden)):
                 out.append(self._objects[idx])
-            it += 1
         return out
 
     def _show_filter_state(self) -> None:
