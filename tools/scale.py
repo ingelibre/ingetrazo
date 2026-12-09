@@ -200,6 +200,9 @@ class ScaleTool(Tool):
             if not mask:
                 continue                    # the centre is not a grip
             self._grips.append(_Grip(params, mask))
+        # A dynamic component hides the handles its ScaleTool names.
+        from core.dynamic.scale import allowed_grips
+        self._grips = allowed_grips(viewport.scene.selection, self._grips)
 
     def _extents(self) -> tuple:
         return (self._hi.x() - self._lo.x(),
@@ -841,6 +844,7 @@ class ScaleTool(Tool):
         groups = list(self._groups)
         positions = list(self._positions)
         images = list(self._images)
+        scene = viewport.scene
 
         def build(fs: tuple):
             packed = (fs[0] if fs[0] == fs[1] == fs[2] else fs)
@@ -855,6 +859,12 @@ class ScaleTool(Tool):
                                                     box_axes))
             if not cmds:
                 return None
+            # A dynamic component is redrawn at its new size, in this step.
+            from core.dynamic.scale import redraw_command
+            for g in groups:
+                redraw = redraw_command(scene, g)
+                if redraw is not None:
+                    cmds.append(redraw)
             return cmds[0] if len(cmds) == 1 else CompoundCommand(cmds)
 
         changed = any(abs(f - 1.0) > 1e-9 for f in factors)
