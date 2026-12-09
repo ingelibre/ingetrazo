@@ -947,6 +947,28 @@ def test_swap_with_front_puts_perspective_in_its_place(win):
     assert front.header.text() == "Front"
 
 
+def test_swap_with_lists_each_view_once_by_name(win):
+    """Windows round 0.6.5: Perspective picked in a view sent out, then
+    the main Perspective traded into another, and «Swap with» listed
+    «Perspective (separate window)» twice, alike. Each view is one entry,
+    told apart by its number, and each trades its own view."""
+    win.set_view_layout("four")
+    grid = _grid(win)
+    grid.cells[2].pick_view("perspective")
+    grid.detach_others()
+    _wait()
+    grid.make_main(grid.cells[0])
+    _swap, sub = _swap_menu(grid.cells[1])
+    texts = [a.text() for a in sub.actions()]
+    assert len(texts) == len(set(texts)) == 3
+    assert texts == ["Perspective 1 (separate window)",
+                     "Perspective 2 (separate window)",
+                     "Right (separate window)"]
+    sub.actions()[1].trigger()                 # the second one: cell 2
+    assert grid.swapped_index() == 2
+    assert grid.cells[1].view == "perspective" and grid.cells[2].view == "top"
+
+
 def test_swap_with_is_not_offered_with_one_view_or_in_the_others(win):
     win.set_view_layout("four")
     grid = _grid(win)

@@ -302,8 +302,16 @@ class _CellHeader(QToolButton):
         menu = self._swap_menu
         menu.clear()
         grid = self._cell.grid
-        for cell in grid.swap_candidates():
-            name = cell.header.text()
+        cells = grid.swap_candidates()
+        # Two views by the same name (Perspective picked in a view, then
+        # the main Perspective traded into another) were two entries
+        # alike: each gets its number, in the views' order.
+        names = [c.header.text() for c in cells]
+        nth = {}
+        for cell, name in zip(cells, names):
+            if names.count(name) > 1:
+                nth[name] = nth.get(name, 0) + 1
+                name = f"{name} {nth[name]}"
             if cell.detached_window is not None:
                 name = tr("{name} (separate window)", name=name)
             act = menu.addAction(name)
