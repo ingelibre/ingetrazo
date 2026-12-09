@@ -28,14 +28,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
                                QMessageBox, QPushButton, QSizePolicy,
                                QStyledItemDelegate,
                                QToolButton, QTreeWidget, QTreeWidgetItem,
-                               QTreeWidgetItemIterator, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from core import layers as L
 from core.i18n import tr
 from core.outliner import natural_key  # noqa: F401 — the Browser's too
 from views.icons import mark_pixmap
 from views.outliner import node_icon
-from views.side_tree import SideTree, StayOpenMenu, _HeaderButton
+from views.side_tree import SideTree, StayOpenMenu, _HeaderButton, tree_rows
 
 (COL_NAME, COL_ACTIVE, COL_EYE, COL_LOCK, COL_COLOR, COL_COUNT,
  COL_ISOLATE, COL_LINETYPE, COL_WEIGHT, COL_OPACITY, COL_PRINT,
@@ -2835,12 +2835,9 @@ class _LayerTree(SideTree):
 
     def folder_item(self, name: str):
         """The row of folder `name`, or None."""
-        it = QTreeWidgetItemIterator(self)
-        while it.value() is not None:
-            item = it.value()
+        for item in tree_rows(self):
             if self._panel._key(item) == (KIND_FOLDER, name):
                 return item
-            it += 1
         return None
 
     def drop_items(self, folder):

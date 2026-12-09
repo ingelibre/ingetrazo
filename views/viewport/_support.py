@@ -603,6 +603,14 @@ def _pv_hole(raw):
 
 _ZEROS: dict = {}
 
+#: What the zeros kept in ``_ZEROS`` may add up to (its keys are their
+#: sizes). Capped by count alone, it grew with the room after the opaque
+#: batch (``_face_room_at``, 0.75 to 25 MB) on every edit that changed how
+#: many faces there are: ~1.5 MB per draw-push-group-undo of a box, close
+#: to 100 MB after a few dozen (memory check of 0.6.5), and up to 257
+#: rooms of 25 MB on a big model.
+_ZEROS_MAX_BYTES = 64 << 20
+
 
 def _zeros(n: int) -> bytes:
     """``n`` zero bytes, the same object for the same size: a gone
@@ -610,9 +618,12 @@ def _zeros(n: int) -> bytes:
     next upload, not compared byte by byte."""
     z = _ZEROS.get(n)
     if z is None:
-        if len(_ZEROS) > 256:
+        z = bytes(n)
+        if n > _ZEROS_MAX_BYTES:
+            return z                    # never kept: a bytes compare then
+        if len(_ZEROS) > 256 or sum(_ZEROS) + n > _ZEROS_MAX_BYTES:
             _ZEROS.clear()
-        z = _ZEROS[n] = bytes(n)
+        _ZEROS[n] = z
     return z
 
 
