@@ -106,6 +106,7 @@ follow [SemVer](https://semver.org).
 - **Coreano completo** en la interfaz y en el instalador de Windows — gracias a @ultracat (#1832, #1834).
 
 ### Corregido
+- **Tras abrir Render, la pestaña Propiedades vuelve a responder:** al arrancar con una disposición guardada, la barra de herramientas de Render llega tarde y la disposición se vuelve a aplicar con la ventana ya en pantalla; quedaban barras de pestañas viejas encima de la buena (una aún con «Render rápido») y pulsar Propiedades no hacía nada hasta «Restablecer paneles». Ahora esas barras sobrantes se ocultan.
 - **Guardar como propone «Sin título.igz» con la interfaz en español** (y el nombre traducido en cada idioma), igual que la pestaña del documento; antes proponía «untitled.igz». Las exportaciones de un documento sin guardar (imagen, vídeo, 360°, USD y demás) usan el mismo nombre.
 - **Material para el render: la tecla Tab recorre las filas en orden** y la ventana ya no deja dos avisos `QWidget::setTabOrder` en la consola cada vez que se abre.
 - **El Inspector de sólidos abierto se actualiza al abrir un documento o cambiar de pestaña de proyecto:** decía «0 sólidos» hasta pulsar Actualizar. Una edición sigue sin volver a inspeccionar todo (en un modelo grande tarda segundos): para eso está Actualizar.

@@ -3889,6 +3889,7 @@ class MainWindow(QMainWindow):
         for tb in self._dock_tab_bars():
             if not isValid(tb):
                 continue
+            self._retire_stale_tab_bar(tb)
             tb.setElideMode(Qt.ElideNone)
             tb.setUsesScrollButtons(True)
             if not tb.property("ingetrazo_watched"):
@@ -3928,6 +3929,31 @@ class MainWindow(QMainWindow):
                 d.setTitleBarWidget(header)
                 if current is not None:
                     current.deleteLater()
+
+    def _retire_stale_tab_bar(self, bar) -> bool:
+        """Hide a tray tab bar Qt left on screen from an earlier layout.
+
+        The saved layout restored a second time while the window is shown
+        (an extension's toolbar arriving late, ``restore_late_toolbars``)
+        left old tab bars visible on top of the real one: Render opened
+        Render Studio's tab and the bar the clicks landed on still listed
+        the quick render, so Properties could not be brought to the front
+        until «Restore default panels» (Windows round 0.6.5). Qt's own bar
+        of a group lists only the group's shown panels; one that names a
+        closed panel, or panels not tabbed together, is such a leftover.
+        Whether it was hidden."""
+        if bar.isHidden() or bar.count() == 0:
+            return False
+        docks = [self._dock_of_tab(bar, i) for i in range(bar.count())]
+        if any(d is None for d in docks):
+            return False                # not all ours: leave it alone
+        first = docks[0]
+        group = {first, *(d for d in self.tabifiedDockWidgets(first)
+                          if not d.isHidden())}
+        if all(not d.isHidden() for d in docks) and set(docks) == group:
+            return False
+        bar.hide()
+        return True
 
     #: The «+» after the tray tabs, and the gap it keeps from the arrows.
     _PLUS_PX = 20
