@@ -5183,6 +5183,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Pranchas: a medida de uma forma digitada ao desenhá-la, e imagens que se redimensionam em proporção.",
  "Sheets: lines drawn and stretched by their two ends.": "Pranchas: linhas desenhadas e esticadas pelas duas pontas.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Os relatos de um tingimento de textura que congelava a janela e de arestas suavizadas que não apareciam.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "O relato da sugestão de quadrado do Retângulo que o tirava de um encaixe.",
+ "The report of a subtracted cylinder that left an open result.": "O relato de um cilindro subtraído que deixava o resultado aberto.",
  "Lighting:": "Iluminação:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Como as faces são iluminadas: de cima, como sempre; da câmera, para que uma face vista de frente mostre sua cor real; ou sem luz, cada face na sua cor real. As sombras projetadas continuam sendo desenhadas quando ativadas.",
  "From above": "De cima",

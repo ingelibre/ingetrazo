@@ -395,6 +395,13 @@ CONTRIBUTORS = [
      "The reports of a texture tint that froze the window and of "
      "softened edges that did not show.",
      "https://github.com/BOBOROSE28"),
+    ("lutrigame-code",
+     "The report of the Rectangle's square suggestion pulling it off a "
+     "snap.",
+     "https://github.com/lutrigame-code"),
+    ("FirstLine 3D",
+     "The report of a subtracted cylinder that left an open result.",
+     "https://github.com/firstline3d"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

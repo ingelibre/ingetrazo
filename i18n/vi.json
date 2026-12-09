@@ -5204,6 +5204,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Bản vẽ: nhập kích thước hình khi đang vẽ, và hình ảnh thay đổi kích thước theo tỷ lệ.",
  "Sheets: lines drawn and stretched by their two ends.": "Bản vẽ: đường kẻ được vẽ và kéo giãn bằng hai đầu mút.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Các báo cáo về việc nhuộm màu kết cấu làm treo cửa sổ và các cạnh làm mềm không hiển thị.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Báo cáo gợi ý hình vuông của công cụ Hình chữ nhật kéo nó khỏi điểm bắt dính.",
+ "The report of a subtracted cylinder that left an open result.": "Báo cáo hình trụ bị trừ để lại kết quả hở.",
  "Lighting:": "Chiếu sáng:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cách chiếu sáng các mặt: từ trên xuống như mọi khi; từ camera, để mặt nhìn thẳng hiện đúng màu thật; hoặc không chiếu sáng, mọi mặt đều ở màu thật. Bóng đổ vẫn được vẽ khi đang bật.",
  "From above": "Từ trên xuống",

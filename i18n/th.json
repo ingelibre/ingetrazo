@@ -5180,6 +5180,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "แผ่นงาน: พิมพ์ขนาดของรูปทรงขณะวาด และรูปภาพที่ปรับขนาดตามสัดส่วน",
  "Sheets: lines drawn and stretched by their two ends.": "แผ่นงาน: เส้นที่วาดและยืดได้จากปลายทั้งสองข้าง",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "รายงานเรื่องการย้อมสีพื้นผิวที่ทำให้หน้าต่างค้าง และขอบที่ทำให้เรียบแล้วไม่แสดง",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "รายงานเรื่องคำแนะนำสี่เหลี่ยมจัตุรัสของเครื่องมือสี่เหลี่ยมที่ดึงออกจากจุดสแนป",
+ "The report of a subtracted cylinder that left an open result.": "รายงานเรื่องทรงกระบอกที่ถูกลบออกแล้วทิ้งผลลัพธ์ที่เปิดอยู่",
  "Lighting:": "แสง:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "วิธีให้แสงแก่ผิวหน้า: จากด้านบนเหมือนเดิม; จากกล้อง เพื่อให้ผิวหน้าที่มองตรงแสดงสีจริง; หรือไม่ให้แสงเลย ทุกผิวหน้าเป็นสีจริง เงาที่ทอดยังคงวาดเมื่อเปิดไว้",
  "From above": "จากด้านบน",

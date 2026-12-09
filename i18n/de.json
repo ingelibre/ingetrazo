@@ -5177,6 +5177,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Blätter: die Größe einer Form beim Zeichnen eintippen und Bilder, die sich proportional skalieren.",
  "Sheets: lines drawn and stretched by their two ends.": "Blätter: Linien, die an ihren beiden Enden gezeichnet und gezogen werden.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Die Meldungen einer Texturtönung, die das Fenster einfror, und geglätteter Kanten, die nicht angezeigt wurden.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Die Meldung, dass der Quadrat-Vorschlag des Rechtecks es von einem Fangpunkt wegzog.",
+ "The report of a subtracted cylinder that left an open result.": "Die Meldung eines abgezogenen Zylinders, der ein offenes Ergebnis hinterließ.",
  "Lighting:": "Beleuchtung:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Wie die Flächen beleuchtet werden: von oben, wie immer; von der Kamera aus, sodass eine frontal gesehene Fläche ihre echte Farbe zeigt; oder gar nicht, jede Fläche in ihrer echten Farbe. Schlagschatten werden weiter gezeichnet, wenn sie eingeschaltet sind.",
  "From above": "Von oben",

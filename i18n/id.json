@@ -5180,6 +5180,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Lembar: ukuran bentuk diketik saat menggambarnya, dan gambar yang berubah ukuran secara proporsional.",
  "Sheets: lines drawn and stretched by their two ends.": "Lembar: garis yang digambar dan ditarik dari kedua ujungnya.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Laporan tentang pewarnaan tekstur yang membekukan jendela dan tepi halus yang tidak terlihat.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Laporan saran persegi pada Persegi Panjang yang menariknya dari snap.",
+ "The report of a subtracted cylinder that left an open result.": "Laporan silinder yang dikurangkan yang meninggalkan hasil terbuka.",
  "Lighting:": "Pencahayaan:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cara muka diterangi: dari atas, seperti biasa; dari kamera, sehingga muka yang dilihat dari depan menampilkan warna aslinya; atau tanpa cahaya, setiap muka dalam warna aslinya. Bayangan jatuh tetap digambar jika diaktifkan.",
  "From above": "Dari atas",

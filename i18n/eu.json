@@ -5176,6 +5176,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Orriak: irudi baten neurria marraztean idatzita, eta proportzioan eskalatzen diren irudiak.",
  "Sheets: lines drawn and stretched by their two ends.": "Orriak: bi muturretatik marrazten eta luzatzen diren lerroak.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Leihoa izozten zuen testura-tindatze baten eta ikusten ez ziren ertz leunduen jakinarazpenak.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Laukizuzenaren karratu-iradokizunak atxikidura batetik ateratzen zuela jakinarazi zuen.",
+ "The report of a subtracted cylinder that left an open result.": "Emaitza irekia uzten zuen zilindro kendu baten jakinarazpena.",
  "Lighting:": "Argiztapena:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Nola argiztatzen diren aurpegiak: goitik, beti bezala; kameratik, aurrez aurre ikusitako aurpegi batek bere benetako kolorea erakuts dezan; edo argirik gabe, aurpegi bakoitza bere benetako kolorean. Itzal proiektatuak marrazten jarraitzen dute aktibatuta badaude.",
  "From above": "Goitik",

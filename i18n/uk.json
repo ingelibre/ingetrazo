@@ -5185,6 +5185,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Аркуші: розмір фігури вводиться під час малювання, а зображення масштабуються пропорційно.",
  "Sheets: lines drawn and stretched by their two ends.": "Аркуші: лінії, що креслять і розтягують за обидва кінці.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Повідомлення про тонування текстури, яке заморожувало вікно, і про згладжені ребра, яких не було видно.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Повідомлення про те, що підказка квадрата в Прямокутнику відводила його від прив'язки.",
+ "The report of a subtracted cylinder that left an open result.": "Повідомлення про віднятий циліндр, після якого результат лишався відкритим.",
  "Lighting:": "Освітлення:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Як освітлюються грані: згори, як завжди; від камери, щоб грань, видима прямо, показувала свій справжній колір; або без освітлення, кожна грань у своєму справжньому кольорі. Тіні, що відкидаються, і далі малюються, якщо ввімкнені.",
  "From above": "Згори",

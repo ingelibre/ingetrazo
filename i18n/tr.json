@@ -5176,6 +5176,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Paftalar: bir şeklin ölçüsü çizerken yazılır ve resimler orantılı olarak boyutlanır.",
  "Sheets: lines drawn and stretched by their two ends.": "Paftalar: iki ucundan çizilen ve uzatılan çizgiler.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Pencereyi donduran bir doku renklendirmesi ve görünmeyen yumuşatılmış kenarlar bildirimleri.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Dikdörtgenin kare önerisinin onu bir yakalamadan uzaklaştırdığı bildirimi.",
+ "The report of a subtracted cylinder that left an open result.": "Açık bir sonuç bırakan çıkarılmış silindir bildirimi.",
  "Lighting:": "Aydınlatma:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Yüzlerin nasıl aydınlatıldığı: her zamanki gibi yukarıdan; kameradan, böylece önden görülen bir yüz gerçek rengini gösterir; ya da hiç, her yüz gerçek renginde. Açıksa düşen gölgeler çizilmeye devam eder.",
  "From above": "Yukarıdan",

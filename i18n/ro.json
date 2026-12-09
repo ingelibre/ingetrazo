@@ -5176,6 +5176,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Planșe: dimensiunea unei forme tastată în timp ce o desenezi și imagini care se redimensionează proporțional.",
  "Sheets: lines drawn and stretched by their two ends.": "Planșe: linii desenate și întinse de cele două capete.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Raportările unei nuanțări de textură care bloca fereastra și ale unor muchii netezite care nu se vedeau.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Raportarea sugestiei de pătrat a Dreptunghiului care îl scotea dintr-o aliniere.",
+ "The report of a subtracted cylinder that left an open result.": "Raportarea unui cilindru scăzut care lăsa un rezultat deschis.",
  "Lighting:": "Iluminare:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Cum sunt iluminate fețele: de sus, ca întotdeauna; din cameră, astfel încât o față văzută din față să-și arate culoarea reală; sau deloc, fiecare față în culoarea ei reală. Umbrele proiectate se desenează în continuare când sunt activate.",
  "From above": "De sus",

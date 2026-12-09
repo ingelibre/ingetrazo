@@ -5177,6 +5177,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Tavole: la misura di una forma digitata mentre la si disegna, e immagini che si ridimensionano in proporzione.",
  "Sheets: lines drawn and stretched by their two ends.": "Tavole: linee che si disegnano e si allungano dai loro due estremi.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Le segnalazioni di una tinta di texture che bloccava la finestra e di spigoli ammorbiditi che non si vedevano.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "La segnalazione del suggerimento di quadrato del Rettangolo che lo spostava da uno snap.",
+ "The report of a subtracted cylinder that left an open result.": "La segnalazione di un cilindro sottratto che lasciava un risultato aperto.",
  "Lighting:": "Illuminazione:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Come vengono illuminate le facce: dall'alto, come sempre; dalla fotocamera, così che una faccia vista di fronte mostri il suo colore reale; o per niente, ogni faccia nel suo colore reale. Le ombre proiettate continuano a essere disegnate se attive.",
  "From above": "Dall'alto",

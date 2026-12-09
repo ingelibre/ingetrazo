@@ -5213,6 +5213,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "اللوحات: كتابة مقاس الشكل أثناء رسمه، وصور يتغير حجمها بالتناسب.",
  "Sheets: lines drawn and stretched by their two ends.": "اللوحات: خطوط تُرسم وتُمدّ من طرفيها.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "بلاغات عن تلوين خامة كان يجمّد النافذة، وعن حواف منعّمة لم تكن تظهر.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "بلاغ عن اقتراح المربع في أداة المستطيل الذي كان يبعده عن نقطة الالتقاط.",
+ "The report of a subtracted cylinder that left an open result.": "بلاغ عن أسطوانة مطروحة كانت تترك النتيجة مفتوحة.",
  "Lighting:": "الإضاءة:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "كيف تُضاء الأوجه: من الأعلى كالمعتاد؛ أو من الكاميرا، فيظهر الوجه المرئي من الأمام بلونه الحقيقي؛ أو بلا إضاءة، فيظهر كل وجه بلونه الحقيقي. تبقى الظلال المسقطة مرسومة عند تفعيلها.",
  "From above": "من الأعلى",

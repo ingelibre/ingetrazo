@@ -5180,6 +5180,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "圖紙：繪製圖形時輸入尺寸，圖片按比例縮放。",
  "Sheets: lines drawn and stretched by their two ends.": "圖紙：線條依兩個端點繪製與拉伸。",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "關於紋理著色導致視窗凍結、以及柔化邊線不顯示的回報。",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "關於矩形的正方形提示使其偏離鎖點的回報。",
+ "The report of a subtracted cylinder that left an open result.": "關於相減圓柱留下開放結果的回報。",
  "Lighting:": "照明：",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "面的照明方式：照常從上方；從相機，讓正面看到的面顯示其真實顏色；或不照明，每個面都顯示真實顏色。陰影開啟時仍會繪製投射陰影。",
  "From above": "從上方",

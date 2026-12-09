@@ -5179,6 +5179,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Làmines: la mida d'una figura teclejada mentre es dibuixa, i imatges que s'escalen en proporció.",
  "Sheets: lines drawn and stretched by their two ends.": "Làmines: línies que es dibuixen i s'estiren pels seus dos extrems.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Els avisos d'un tenyit de textura que congelava la finestra i d'arestes suavitzades que no es veien.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "L'avís del suggeriment de quadrat del Rectangle que l'apartava d'un ajust.",
+ "The report of a subtracted cylinder that left an open result.": "L'avís d'un cilindre restat que deixava el resultat obert.",
  "Lighting:": "Il·luminació:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Com s'il·luminen les cares: des de dalt, com sempre; des de la càmera, perquè una cara vista de cara mostri el seu color real; o sense llum, cada cara en el seu color real. Les ombres projectades es continuen dibuixant si estan activades.",
  "From above": "Des de dalt",

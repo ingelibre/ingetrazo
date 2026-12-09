@@ -5180,6 +5180,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листове: размерът на фигура се въвежда, докато се чертае, и изображения, които се мащабират пропорционално.",
  "Sheets: lines drawn and stretched by their two ends.": "Листове: линии, които се чертаят и разтягат от двата си края.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Сигналите за оцветяване на текстура, което замразяваше прозореца, и за изгладени ръбове, които не се виждаха.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Сигналът, че подсказката за квадрат на Правоъгълника го отместваше от прилепване.",
+ "The report of a subtracted cylinder that left an open result.": "Сигналът за изваден цилиндър, който оставяше отворен резултат.",
  "Lighting:": "Осветление:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Как се осветяват лицата: отгоре, както винаги; от камерата, така че лице, гледано отпред, показва истинския си цвят; или без осветление — всяко лице в истинския си цвят. Хвърлените сенки се рисуват, когато са включени.",
  "From above": "Отгоре",

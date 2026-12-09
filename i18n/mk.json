@@ -5176,6 +5176,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Листови: големината на облик се внесува додека се црта, и слики што се менуваат пропорционално.",
  "Sheets: lines drawn and stretched by their two ends.": "Листови: линии што се цртаат и се развлекуваат од двата краја.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Пријавите за обојување текстура што ја замрзнуваше прозорецот и за измазнети рабови што не се гледаа.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Пријавата дека предлогот за квадрат на Правоаголникот го поместуваше од прилепување.",
+ "The report of a subtracted cylinder that left an open result.": "Пријавата за одземен цилиндар што оставаше отворен резултат.",
  "Lighting:": "Осветлување:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Како се осветлуваат лицата: одозгора, како секогаш; од камерата, за лице гледано однапред да ја покаже својата вистинска боја; или без осветлување, секое лице во својата вистинска боја. Фрлените сенки и понатаму се цртаат кога се вклучени.",
  "From above": "Одозгора",

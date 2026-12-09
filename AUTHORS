@@ -701,3 +701,11 @@ BOBOROSE28  (github.com/BOBOROSE28)
     For 0.6.5: the reports of tinting a texture freezing the window for
     minutes (#1840) and of softened edges of a closed group that only showed
     after reopening (#1835).
+
+lutrigame-code  (github.com/lutrigame-code)
+    For 0.6.5: the report of the Rectangle's square suggestion pulling it off
+    a point snap (#1738).
+
+FirstLine 3D  (github.com/firstline3d)
+    For 0.6.5: the report of subtracting an aligned cylinder that left an
+    open result (#1845).

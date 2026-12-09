@@ -5177,6 +5177,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "シート：図形を描きながらサイズを入力、画像は縦横比を保って拡大縮小。",
  "Sheets: lines drawn and stretched by their two ends.": "シート：線を両端で描き、両端で伸ばせるように。",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "ウィンドウを固まらせるテクスチャの着色と、表示されないスムーズ化したエッジの報告。",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "長方形の正方形の候補がスナップから外してしまう問題の報告。",
+ "The report of a subtracted cylinder that left an open result.": "差し引いた円柱が開いた結果を残す問題の報告。",
  "Lighting:": "照明:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "面の照らし方: いつもどおり上から、正面から見た面が本来の色で見えるようにカメラから、または照明なしで各面を本来の色で。影がオンのときは投影された影も描かれます。",
  "From above": "上から",

@@ -5180,6 +5180,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "ແຜ່ນ: ພິມຂະໜາດຂອງຮູບຮ່າງຂະນະແຕ້ມ, ແລະ ຮູບພາບທີ່ປັບຂະໜາດຕາມອັດຕາສ່ວນ.",
  "Sheets: lines drawn and stretched by their two ends.": "ແຜ່ນງານ: ເສັ້ນທີ່ແຕ້ມ ແລະ ຢືດໄດ້ຈາກທັງສອງປາຍ.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "ລາຍງານເລື່ອງການຍ້ອມສີພື້ນຜິວທີ່ເຮັດໃຫ້ໜ້າຕ່າງຄ້າງ ແລະ ຂອບທີ່ເຮັດໃຫ້ລຽບແລ້ວບໍ່ສະແດງ.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "ລາຍງານເລື່ອງຄຳແນະນຳສີ່ຫຼ່ຽມຈະຕຸລັດຂອງເຄື່ອງມືສີ່ຫຼ່ຽມທີ່ດຶງອອກຈາກຈຸດສະແນັບ.",
+ "The report of a subtracted cylinder that left an open result.": "ລາຍງານເລື່ອງທໍ່ກົມທີ່ຖືກລົບອອກແລ້ວປະຜົນທີ່ເປີດຢູ່.",
  "Lighting:": "ແສງ:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "ວິທີສ່ອງແສງໃສ່ໜ້າ: ຈາກດ້ານເທິງ ຄືເກົ່າ; ຈາກກ້ອງ ເພື່ອໃຫ້ໜ້າທີ່ເຫັນຈາກທາງໜ້າສະແດງສີແທ້; ຫຼື ບໍ່ມີແສງ ແຕ່ລະໜ້າເປັນສີແທ້. ເງົາທີ່ຕົກຍັງຖືກແຕ້ມເມື່ອເປີດໄວ້.",
  "From above": "ຈາກດ້ານເທິງ",

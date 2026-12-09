@@ -5176,6 +5176,8 @@
  "Sheets: a shape's size typed while drawing it, and pictures that resize in proportion.": "Φύλλα: το μέγεθος ενός σχήματος πληκτρολογείται κατά τη σχεδίαση, και εικόνες που αλλάζουν μέγεθος αναλογικά.",
  "Sheets: lines drawn and stretched by their two ends.": "Φύλλα: γραμμές που σχεδιάζονται και τεντώνονται από τα δύο άκρα τους.",
  "The reports of a texture tint that froze the window and of softened edges that did not show.": "Οι αναφορές για έναν χρωματισμό υφής που πάγωνε το παράθυρο και για εξομαλυμένες ακμές που δεν φαίνονταν.",
+ "The report of the Rectangle's square suggestion pulling it off a snap.": "Η αναφορά ότι η πρόταση τετραγώνου του Ορθογωνίου το απομάκρυνε από ένα κούμπωμα.",
+ "The report of a subtracted cylinder that left an open result.": "Η αναφορά ενός αφαιρούμενου κυλίνδρου που άφηνε ανοιχτό αποτέλεσμα.",
  "Lighting:": "Φωτισμός:",
  "How the faces are lit: from above, as always; from the camera, so a face seen head-on shows its true color; or not at all, every face in its true color. Cast shadows still draw when they are on.": "Πώς φωτίζονται οι όψεις: από πάνω, όπως πάντα· από την κάμερα, ώστε μια όψη που φαίνεται κατά μέτωπο να δείχνει το πραγματικό της χρώμα· ή καθόλου, κάθε όψη στο πραγματικό της χρώμα. Οι ρίψεις σκιών σχεδιάζονται όταν είναι ενεργές.",
  "From above": "Από πάνω",
