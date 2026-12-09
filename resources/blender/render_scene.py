@@ -32,6 +32,7 @@ there all the same.
 import json
 import math
 import os
+import re
 import sys
 
 import bpy
@@ -1879,6 +1880,31 @@ def set_samples(scene, samples):
         scene.eevee.taa_render_samples = samples
 
 
+#: AMD graphics built into the processor (Radeon 780M, 680M, 890M, 8060S,
+#: "Radeon Graphics", Vega 8…): Cycles through HIP can hang such a card and
+#: take the whole desktop session down with it (seen on a Radeon 780M,
+#: 08-12-2026), so Cycles renders those on the processor. Discrete cards
+#: (RX, PRO, VII) are not matched. INGETRAZO_BLENDER_IGPU=1 uses them anyway.
+#: The same test is in plugins/render_studio/engine_probe.py.
+_IGPU = re.compile(r"Radeon(?:\(TM\))?\s+(?:\d{3}M|\d{4}S|Vega\b|Graphics\b)", re.I)
+_DISCRETE = re.compile(r"\b(?:RX|PRO|VII)\b", re.I)
+
+
+def integrated_amd(name):
+    """True for an AMD graphics built into the processor, by its name."""
+    name = str(name or "")
+    return bool(_IGPU.search(name)) and not _DISCRETE.search(name)
+
+
+def usable_gpus(devices, backend):
+    """The devices of ``backend`` Cycles may render on: an integrated AMD
+    through HIP is left out unless the user asked for it."""
+    gpus = [d for d in devices if d.type == backend]
+    if backend == "HIP" and os.environ.get("INGETRAZO_BLENDER_IGPU") != "1":
+        gpus = [d for d in gpus if not integrated_amd(d.name)]
+    return gpus
+
+
 def set_engine(scene, engine, samples):
     if engine == "cycles":
         scene.render.engine = "CYCLES"
@@ -1894,10 +1920,10 @@ def set_engine(scene, engine, samples):
                 prefs.get_devices()
                 # prefs.devices lists every backend's devices: count only
                 # this one's (with CUDA chosen, an AMD card shows as HIP).
-                gpus = [d for d in prefs.devices if d.type == backend]
+                gpus = usable_gpus(prefs.devices, backend)
                 if gpus:
                     for d in prefs.devices:
-                        d.use = d.type in (backend, "CPU")
+                        d.use = d in gpus or d.type == "CPU"
                     scene.cycles.device = "GPU"
                     say("device", backend)
                     break
