@@ -866,9 +866,34 @@ def _urlopen(url: str, headers: dict, payload: bytes | None = None,
         sleep(wait)
 
 
+#: Seconds to wait for a model's answer, unless the user says otherwise.
+DEFAULT_TIMEOUT = 180.0
+
+
+def answer_timeout() -> float:
+    """How long a chat turn waits for the model (#1871): the environment
+    variable ``INGETRAZO_AI_TIMEOUT`` (seconds) wins, then the setting
+    ``ai/timeout``, then :data:`DEFAULT_TIMEOUT`. A big local model on a
+    modest machine can think for many minutes before its first byte; a
+    value below 10 s or not a number is ignored."""
+    import os
+    raw = os.environ.get("INGETRAZO_AI_TIMEOUT")
+    if raw is None:
+        try:
+            from PySide6.QtCore import QSettings
+            raw = QSettings().value("ai/timeout", None)
+        except Exception:  # noqa: BLE001 — no Qt: the default
+            raw = None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT
+    return value if value >= 10.0 and value == value else DEFAULT_TIMEOUT
+
+
 def chat(provider: str, model: str, api_key: str, system: str,
          messages: list, ollama_url: str = "http://localhost:11434",
-         timeout: float = 180.0, max_tokens: int = 4096,
+         timeout: float | None = None, max_tokens: int = 4096,
          retries: int = 4, on_retry=None,
          session_id: str | None = None) -> str:
     """One blocking chat turn. Raises with a readable message on failure —
@@ -877,6 +902,8 @@ def chat(provider: str, model: str, api_key: str, system: str,
     url, headers, payload = build_request(
         provider, model, api_key, system, messages, ollama_url, max_tokens,
         session_id)
+    if timeout is None:
+        timeout = answer_timeout()
     raw = _urlopen(url, headers, payload, timeout,
                    retries=retries, on_retry=on_retry)
     return parse_reply(provider, raw, style=wire_style(provider, model))
