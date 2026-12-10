@@ -13,6 +13,7 @@ Navigation:
 - Middle-button drag: orbit
 - Shift + Middle-button drag: pan
   (the two swap with Preferences ▸ "Middle-button drag pans")
+- Right-button drag: pan when middle drag orbits, and orbit when it pans
 - Wheel: zoom
 - P: toggle perspective / parallel projection
 
@@ -409,6 +410,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         self._last_pos = None
         self._pan_mode = False
         self._middle_drag_active = False
+        self._right_drag_start = None
+        self._right_drag_active = False
         # The left button pressed during a wheel-drag pans: the drag's
         # mode before it (True = it was already a Shift pan), else None.
         # Its release never reaches the tool, even after the wheel's.
