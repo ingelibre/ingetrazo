@@ -10024,11 +10024,20 @@ class BimPanel(QWidget):
     def _expand_or_collapse(self) -> None:
         from views.side_tree import all_open, fold_all, foldable_rows
         rows = foldable_rows(self.tree)
-        fold_all(rows, not all_open(rows))
+        # One height fit for the lot: one per row walked the whole list
+        # each time (a 500-object takeoff, 09-12).
+        self._bulk_fold = True
+        try:
+            fold_all(rows, not all_open(rows))
+        finally:
+            self._bulk_fold = False
+        self._fit_tree()
         self._update_expand_button()
 
     def _fit_tree(self, *_a) -> None:
         """``fit_rows`` for the rows an open branch shows, not only the top."""
+        if getattr(self, "_bulk_fold", False):
+            return
         from views.side_tree import tree_rows
         rows = 0
         for item in tree_rows(self.tree, shown_only=True):
@@ -10296,16 +10305,19 @@ class BimPanel(QWidget):
                 self._build_flat()
             else:
                 self._build_by_group()
-            self.tree.expandAll()
             folded.discard(None)
-            if folded:
-                self.tree.blockSignals(True)        # one _fit_tree, after
-                try:
+            # Silent: the filter after this fits the height once. A fit per
+            # opened row walked the whole list each time — 4 s to pick a
+            # nested object in a 500-object takeoff (09-12).
+            self.tree.blockSignals(True)
+            try:
+                self.tree.expandAll()
+                if folded:
                     for item in tree_rows(self.tree):
                         if item.data(0, _BIM_FOLD_KEY) in folded:
                             item.setExpanded(False)
-                finally:
-                    self.tree.blockSignals(False)
+            finally:
+                self.tree.blockSignals(False)
 
     def _build_flat(self) -> None:
         """No grouping: one row per object, by class and name."""
