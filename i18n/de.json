@@ -5270,5 +5270,7 @@
  "Reference images": "Referenzbilder",
  "No reference images in the model": "Keine Referenzbilder im Modell",
  "{n} reference images in the model": "{n} Referenzbilder im Modell",
- "Select a closed path first": "Zuerst einen geschlossenen Pfad auswählen"
+ "Select a closed path first": "Zuerst einen geschlossenen Pfad auswählen",
+ "Restore the picture's proportions": "Seitenverhältnis des Bildes wiederherstellen",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Gibt dem Rahmen das eigene Seitenverhältnis des Bildes, innerhalb seiner jetzigen Größe. Bei mehreren ausgewählten Bildern allen."
 }

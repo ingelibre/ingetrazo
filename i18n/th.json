@@ -5273,5 +5273,7 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน",
+ "Restore the picture's proportions": "คืนสัดส่วนเดิมของรูปภาพ",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "ปรับกรอบให้มีสัดส่วนเดิมของรูปภาพ ภายในขนาดปัจจุบันของกรอบ หากเลือกหลายรูป จะใช้กับทั้งหมด"
 }

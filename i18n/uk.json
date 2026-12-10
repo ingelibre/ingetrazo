@@ -5278,5 +5278,7 @@
  "Reference images": "Опорні зображення",
  "No reference images in the model": "У моделі немає опорних зображень",
  "{n} reference images in the model": "Опорних зображень у моделі: {n}",
- "Select a closed path first": "Спочатку виберіть замкнений шлях"
+ "Select a closed path first": "Спочатку виберіть замкнений шлях",
+ "Restore the picture's proportions": "Відновити пропорції зображення",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Надає рамці власні пропорції зображення в межах її теперішнього розміру. Якщо вибрано кілька зображень — усім."
 }

@@ -5297,5 +5297,7 @@
  "Reference images": "Ảnh tham chiếu",
  "No reference images in the model": "Không có ảnh tham chiếu trong mô hình",
  "{n} reference images in the model": "{n} ảnh tham chiếu trong mô hình",
- "Select a closed path first": "Hãy chọn một đường khép kín trước"
+ "Select a closed path first": "Hãy chọn một đường khép kín trước",
+ "Restore the picture's proportions": "Khôi phục tỉ lệ của ảnh",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Đưa khung về tỉ lệ gốc của ảnh, nằm trong kích thước hiện tại. Khi chọn nhiều ảnh, áp dụng cho tất cả."
 }

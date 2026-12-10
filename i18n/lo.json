@@ -5273,5 +5273,7 @@
  "Reference images": "ຮູບອ້າງອີງ",
  "No reference images in the model": "ບໍ່ມີຮູບອ້າງອີງໃນໂມເດລ",
  "{n} reference images in the model": "ມີຮູບອ້າງອີງ {n} ຮູບໃນໂມເດລ",
- "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ"
+ "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ",
+ "Restore the picture's proportions": "ກູ້ຄືນສັດສ່ວນຂອງຮູບ",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "ໃຫ້ກອບມີສັດສ່ວນຂອງຮູບເອງ ພາຍໃນຂະໜາດປັດຈຸບັນ. ເມື່ອເລືອກຫຼາຍຮູບ, ໃຊ້ກັບທັງໝົດ."
 }

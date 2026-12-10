@@ -5273,5 +5273,7 @@
  "Reference images": "Gambar referensi",
  "No reference images in the model": "Tidak ada gambar referensi di model",
  "{n} reference images in the model": "{n} gambar referensi di model",
- "Select a closed path first": "Pilih jalur tertutup terlebih dahulu"
+ "Select a closed path first": "Pilih jalur tertutup terlebih dahulu",
+ "Restore the picture's proportions": "Kembalikan proporsi gambar",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Memberi kotak proporsi asli gambar, di dalam ukurannya sekarang. Jika beberapa gambar dipilih, semuanya."
 }

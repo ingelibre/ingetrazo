@@ -5269,5 +5269,7 @@
  "Reference images": "Erreferentzia-irudiak",
  "No reference images in the model": "Ez dago erreferentzia-irudirik ereduan",
  "{n} reference images in the model": "{n} erreferentzia-irudi ereduan",
- "Select a closed path first": "Hautatu lehenik bide itxi bat"
+ "Select a closed path first": "Hautatu lehenik bide itxi bat",
+ "Restore the picture's proportions": "Berreskuratu irudiaren proportzioak",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Koadroari irudiaren berezko proportzioak ematen dizkio, orain duen tamainaren barruan. Hainbat irudi hautatuta badaude, guztiei."
 }

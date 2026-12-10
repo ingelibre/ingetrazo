@@ -5273,5 +5273,7 @@
  "Reference images": "參考影像",
  "No reference images in the model": "模型中沒有參考影像",
  "{n} reference images in the model": "模型中有 {n} 張參考影像",
- "Select a closed path first": "請先選取一條封閉路徑"
+ "Select a closed path first": "請先選取一條封閉路徑",
+ "Restore the picture's proportions": "恢復圖片的原始比例",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "使框採用圖片本身的比例，並保持在目前框內。選取多張圖片時，全部套用。"
 }

@@ -265,5 +265,7 @@
  "Open the other views in a separate window": "Open the other views in a separate window",
  "Return the other views to the main window": "Return the other views to the main window",
  "Swap with": "Swap with",
- "{name} (separate window)": "{name} (separate window)"
+ "{name} (separate window)": "{name} (separate window)",
+ "Restore the picture's proportions": "Restore the picture's proportions",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them."
 }
