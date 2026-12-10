@@ -34,7 +34,6 @@ def scene(tmp_path, monkeypatch):
              PaintTool.current_is_default, PaintTool.current_color,
              PaintTool.current_opacity, list(PaintTool.recent))
     monkeypatch.setattr(tray, "save_recent_materials", lambda *_a: None)
-    monkeypatch.setattr(PaintTool, "sample_armed", False)
     win = MainWindow()
     win.resize(1200, 900)
     win.show()

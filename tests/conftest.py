@@ -161,6 +161,16 @@ def _pool_tasks_finish_under_their_stubs(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_eyedropper():
+    """Each test starts with normal paint clicks, even after an Alt tap."""
+    from tools.paint import PaintTool
+
+    PaintTool.sample_armed = False
+    yield
+    PaintTool.sample_armed = False
+
+
+@pytest.fixture(autouse=True)
 def _no_window_layout_left_behind():
     """Every test's main window opens with the factory layout. Closing one
     saves its layout and size (``ui/window_state``, ``ui/window_geometry``)
