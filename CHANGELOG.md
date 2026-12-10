@@ -9,6 +9,8 @@ follow [SemVer](https://semver.org).
 ### Añadido
 
 - **Extensiones interactivas y animadas (juegos, mecanismos, superficies vivas):** `add_mesh_overlay` dibuja en la vista 3D miles de triángulos que se mueven en cada fotograma, con profundidad y la luz del estilo, sin tocar el modelo ni el deshacer; `start_session` da a una extensión cada fotograma, las teclas antes que los atajos y el ratón con el puntero retenido, y Esc siempre sale; `pixel_to_ray`, `ray_plane`, `cast_ray` y `place_camera` públicos (#1880); `amend_last` afina el último paso dentro del mismo deshacer (#1881); `remove_overlay`; y cada llamada nueva dice en docs/plugins.md desde qué versión existe (#1882) — pedidos de @nicolasmarc.
+- **Preferencias nuevas:** la ventana se ordena por categorías a la izquierda (Interfaz, Vista 3D, Navegación, Edición del modelo, Unidades, Teclado, Importar y exportar, Guardar y abrir, Asistente IA, Sistema), con secciones plegables y una caja «Buscar ajustes…» que encuentra cualquier ajuste por su nombre o su ayuda. Cada cambio se aplica al momento; ya no hay Aceptar, Aplicar ni Cancelar, solo «Cerrar» (y Esc).
+- **Superficies suaves más rápidas:** el primer fotograma tras cambiar una superficie curva de 4 900 caras pasa de ~220 a ~90 ms con el motor Rust, y `replace_group_mesh` da a una extensión la geometría entera de un grupo desde arreglos en un solo paso de deshacer (#1878, #1879).
 - **En vivo** (extensión incluida): comparte el modelo con un enlace secreto en tu red; los invitados lo ven cambiar en su navegador, siguen tu cámara o recorren solos, y con el enlace de comentar dejan notas sobre un punto del modelo, que vuelven al panel y se guardan en el documento.
 
 ### Corregido
