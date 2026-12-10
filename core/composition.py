@@ -1093,6 +1093,82 @@ def toc_slice(entries: list, toc: IndiceLaminas) -> tuple:
 
 
 @dataclass
+class TablaBim:
+    """A BIM results table on a sheet (issue #1718): the model's
+    BIM-tagged objects and their quantities, read LIVE from the model
+    every time it is drawn — like the sheet index reads the sheets — so
+    a door added or a wall resized never leaves a stale schedule on paper.
+
+    ``mode`` = ``"summary"`` writes one row per value of ``group_by`` (per
+    IFC class by default) with the count and the summed quantities;
+    ``"list"`` writes one row per object, sorted by ``group_by``. The
+    rows and their text come from :mod:`core.bim_table`.
+
+    ``columns`` are column keys (:data:`core.bim_table.COLUMN_KEYS`, or
+    ``"q:<Name>"`` for one of the object's base quantities, e.g.
+    ``"q:Width"``). In a summary the text columns give way to the group's
+    value; the numbers are summed per unit.
+
+    ``classes`` (IFC names; empty = every class) and ``filter`` (a text
+    with ``*`` / ``?`` matched against name, class, type, storey, layer
+    and material, as in the BIM panel) narrow the objects. A long table
+    is split over several sheets like the index: ``per_page`` rows per
+    element (0 = all), ``page`` picks the slice."""
+
+    x_mm: float = 20.0
+    y_mm: float = 20.0
+    w_mm: float = 120.0
+    title: str = ""
+    show_title: bool = True
+    size_pt: float = 8.0
+    mode: str = "summary"         # summary | list
+    group_by: str = "class"       # class | type | storey | layer | material | name
+    columns: list = field(default_factory=lambda: ["count", "metrado"])
+    classes: list = field(default_factory=list)
+    filter: str = ""
+    decimals: int = 2
+    show_total: bool = True
+    show_header: bool = True
+    per_page: int = 0
+    page: int = 1
+    border: bool = True
+    grid: bool = True             # rule lines between the rows
+    z: float = 0.0            # stacking order on the page (higher = on top)
+    locked: bool = False         # locked: shown but not movable/resizable
+    group_id: str = ""            # sheet group (Ctrl+G); "" = ungrouped
+    #: The name the user gave it in the Items list (issue #93); "" =
+    #: the automatic one (its kind and what it shows).
+    list_name: str = ""
+    #: Hidden from the sheet — not drawn, not printed, not picked;
+    #: shown again from the Items list's eye (QGIS; Marco, 26-09).
+    hidden: bool = False
+
+    # Row geometry, in multiples of the text height (as the index).
+    PAD_MM = 2.0
+    ROW_FACTOR = 1.6
+    TITLE_FACTOR = 1.15 * 1.6
+
+    def text_mm(self) -> float:
+        return max(0.5, float(self.size_pt)) * PT_TO_MM
+
+    def row_mm(self) -> float:
+        return self.text_mm() * self.ROW_FACTOR
+
+    def title_mm(self) -> float:
+        return self.text_mm() * self.TITLE_FACTOR if self.show_title else 0.0
+
+    def height_mm(self, n_rows: int) -> float:
+        """The box for ``n_rows`` body rows plus the header and the total
+        row: it grows with the model. A paged element keeps the height of
+        a FULL page so the slices on every sheet line up."""
+        if self.per_page > 0:
+            n_rows = max(n_rows, self.per_page)
+        extra = int(bool(self.show_header)) + int(bool(self.show_total))
+        return (2 * self.PAD_MM + self.title_mm()
+                + self.row_mm() * max(n_rows + extra, 1))
+
+
+@dataclass
 class FormaItem:
     """A drawing shape: line, arrow, rectangle or ellipse. Lines/arrows run
     corner to corner of the box (``invert`` flips which diagonal)."""
@@ -1775,6 +1851,8 @@ class Composicion:
     llamadas: list = field(default_factory=list)
     #: Tables of contents of the document's sheets (issue #1409).
     indices: list = field(default_factory=list)
+    #: BIM results tables: schedules read from the model (issue #1718).
+    bim_tables: list = field(default_factory=list)
     cajetin: Optional[Cajetin] = None
     #: Sheet border drawn on the margin rectangle: width, colour, rounded
     #: corners and line type (single | double | dashed).
@@ -1843,7 +1921,8 @@ class Composicion:
                + list(self.cotas_ang) + list(self.cotas_rad)
                + list(self.etiquetas)
                + list(self.perfiles) + list(self.niveles)
-               + list(self.llamadas) + list(self.indices))
+               + list(self.llamadas) + list(self.indices)
+               + list(self.bim_tables))
         if self.cajetin is not None:
             out.append(self.cajetin)
         return out
@@ -1887,7 +1966,8 @@ class Composicion:
                          ("perfiles", self.perfiles),
                          ("niveles", self.niveles),
                          ("llamadas", self.llamadas),
-                         ("indices", self.indices)):
+                         ("indices", self.indices),
+                         ("bim_tables", self.bim_tables)):
             if lst:
                 d[key] = [asdict(it) for it in lst]
         if self.cajetin is not None:
@@ -1934,6 +2014,7 @@ class Composicion:
         c.niveles = _items(NivelItem, d.get("niveles"))
         c.llamadas = _items(LlamadaItem, d.get("llamadas"))
         c.indices = _items(IndiceLaminas, d.get("indices"))
+        c.bim_tables = _items(TablaBim, d.get("bim_tables"))
         c.cotas = _items(CotaItem, d.get("cotas"))
         if isinstance(d.get("cajetin"), dict):
             c.cajetin = _build(Cajetin, d["cajetin"])
@@ -2224,6 +2305,8 @@ class AddItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
@@ -2278,6 +2361,8 @@ class RemoveItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
