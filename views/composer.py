@@ -5277,6 +5277,21 @@ class ComposerCanvasView(QGraphicsView):
     from the «Views and sheets» panel lands as a view where it is dropped.
     """
 
+    def drawBackground(self, painter, rect) -> None:
+        # The sheet fields ({proyecto}, {hoja}…) read one module-wide
+        # context, and another composer window — or a thumbnail or print
+        # of another sheet — may have pointed it elsewhere since: every
+        # repaint of this canvas reads this window's own sheet. (A second
+        # window's timer firing in between left a text showing the other
+        # sheet's title-block row, and an edit of this one's never showed.)
+        comp = getattr(getattr(self, "composer", None), "comp", None)
+        if comp is not None:
+            try:
+                self.composer._set_field_context(comp)
+            except (AttributeError, RuntimeError):  # mid-construction/teardown
+                pass
+        super().drawBackground(painter, rect)
+
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasFormat(SCENE_MIME):
             event.acceptProposedAction()
