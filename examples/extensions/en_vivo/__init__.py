@@ -1,0 +1,247 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
+"""En vivo — share the model you are drawing with a link: guests watch it
+change in their web browser and can leave comments on it.
+
+No cloud and no account: a small server runs on this computer, and only
+people on the same network who have one of the two secret links get in
+(one to view, one to view and comment). Guests follow your camera or walk
+around on their own; their comments come back to the panel and are kept
+in the document. Stop sharing and the links stop working.
+"""
+from __future__ import annotations
+
+import logging
+
+log = logging.getLogger("ingetrazo.plugins")
+
+KEY = "en_vivo"
+
+TEXTS = {
+    "es": {
+        "panel": "En vivo",
+        "start": "Compartir en vivo",
+        "stop": "Dejar de compartir",
+        "intro": "Comparte el modelo con un enlace: quien lo abra en su "
+                 "navegador lo ve cambiar mientras dibujas. Solo funciona "
+                 "en tu misma red y con el enlace secreto.",
+        "view": "Enlace para ver:",
+        "comment": "Enlace para ver y comentar:",
+        "copy": "Copiar",
+        "camera": "Los invitados siguen mi cámara",
+        "guests": "Invitados conectados: {n}",
+        "comments": "Comentarios",
+        "go": "Ir al punto",
+        "error": "No se pudo iniciar el servidor: {e}",
+        "new": "Nuevo comentario de {name}: {text}",
+    },
+    "en": {
+        "panel": "Live",
+        "start": "Share live",
+        "stop": "Stop sharing",
+        "intro": "Share the model with a link: whoever opens it in a "
+                 "browser sees it change while you draw. Only on your own "
+                 "network, and only with the secret link.",
+        "view": "Link to view:",
+        "comment": "Link to view and comment:",
+        "copy": "Copy",
+        "camera": "Guests follow my camera",
+        "guests": "Guests connected: {n}",
+        "comments": "Comments",
+        "go": "Go to the point",
+        "error": "The server could not start: {e}",
+        "new": "New comment from {name}: {text}",
+    },
+}
+
+
+def texts():
+    try:
+        from core.i18n import current_language
+        lang = current_language()
+    except Exception:  # noqa: BLE001
+        lang = "en"
+    return TEXTS.get(lang, TEXTS["es" if lang in ("es", "pt", "gl", "ca")
+                                 else "en"])
+
+
+def make_session(app):
+    """The live-sharing session object (also used by the tests)."""
+    from PySide6.QtCore import QObject, QTimer, Signal
+
+    from .escena import SceneBlocks, camera_of
+    from .servidor import LiveServer
+
+    class Session(QObject):
+        comment_in = Signal(dict)
+        changed = Signal()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.app = app
+            self.server = None
+            self.blocks = SceneBlocks()
+            self.follow_camera = True
+            self._last_cam = None
+            self._dirty = True
+            self._timer = QTimer(self)
+            self._timer.setInterval(500)        # at most twice a second
+            self._timer.timeout.connect(self.tick)
+            self.comment_in.connect(self._take_comment)
+            app.on_document_changed(self._mark)
+
+        @property
+        def running(self) -> bool:
+            return self.server is not None
+
+        def start(self, host: str = "0.0.0.0", port: int = 0):
+            if self.server is not None:
+                return self.server
+            self.server = LiveServer(host, port,
+                                     on_comment=self.comment_in.emit)
+            self.server.start()
+            self._dirty = True
+            self.tick()
+            self._timer.start()
+            self.changed.emit()
+            return self.server
+
+        def stop(self) -> None:
+            if self.server is None:
+                return
+            self._timer.stop()
+            self.server.stop()
+            self.server = None
+            self.changed.emit()
+
+        def _mark(self) -> None:
+            self._dirty = True
+
+        def comments(self) -> list:
+            data = self.app.document_data({}) or {}
+            return list(data.get("comments", []))
+
+        def tick(self) -> None:
+            if self.server is None:
+                return
+            publish = {}
+            if self._dirty:
+                self._dirty = False
+                order = self.blocks.update(self.app.scene)
+                publish.update(order=order, blocks=self.blocks.blocks,
+                               comments=self.comments())
+            if self.follow_camera:
+                cam = camera_of(self.app.viewport)
+                if cam != self._last_cam:
+                    self._last_cam = cam
+                    publish["camera"] = cam
+            if publish:
+                self.server.publish(**publish)
+
+        def _take_comment(self, comment: dict) -> None:
+            data = self.app.document_data({}) or {}
+            data["comments"] = list(data.get("comments", [])) + [comment]
+            self.app.set_document_data(data)
+            self._dirty = True
+            self.changed.emit()
+
+    return Session()
+
+
+def _panel(app, session, t):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
+                                   QLineEdit, QListWidget, QPushButton,
+                                   QVBoxLayout, QWidget)
+    w = QWidget()
+    lay = QVBoxLayout(w)
+    intro = QLabel(t["intro"])
+    intro.setWordWrap(True)
+    lay.addWidget(intro)
+    button = QPushButton(t["start"])
+    lay.addWidget(button)
+    rows = {}
+    for kind in ("view", "comment"):
+        lay.addWidget(QLabel(t[kind]))
+        row = QHBoxLayout()
+        edit = QLineEdit()
+        edit.setReadOnly(True)
+        copy = QPushButton(t["copy"])
+        copy.clicked.connect(lambda _=False, e=edit:
+                             QGuiApplication.clipboard().setText(e.text()))
+        row.addWidget(edit, 1)
+        row.addWidget(copy)
+        lay.addLayout(row)
+        rows[kind] = (edit, copy)
+    follow = QCheckBox(t["camera"])
+    follow.setChecked(True)
+    follow.toggled.connect(lambda on: setattr(session, "follow_camera", on))
+    lay.addWidget(follow)
+    guests = QLabel()
+    lay.addWidget(guests)
+    lay.addWidget(QLabel("<b>%s</b>" % t["comments"]))
+    notes = QListWidget()
+    lay.addWidget(notes, 1)
+
+    def go(item):
+        c = item.data(Qt.UserRole)
+        if c and c.get("point"):
+            from PySide6.QtGui import QVector3D
+            cam = app.viewport.camera
+            p = QVector3D(*c["point"])
+            eye = cam.eye()
+            app.place_camera((eye.x(), eye.y(), eye.z()), (p.x(), p.y(), p.z()))
+    notes.itemDoubleClicked.connect(go)
+
+    def refresh():
+        on = session.running
+        button.setText(t["stop"] if on else t["start"])
+        links = session.server.links() if on else {"view": "", "comment": ""}
+        for kind, (edit, copy) in rows.items():
+            edit.setText(links[kind])
+            copy.setEnabled(on)
+        guests.setText(t["guests"].format(
+            n=session.server.guest_count() if on else 0))
+        notes.clear()
+        for i, c in enumerate(session.comments(), 1):
+            from PySide6.QtWidgets import QListWidgetItem
+            item = QListWidgetItem(f"{i}. {c.get('name', '?')}: "
+                                   f"{c.get('text', '')}")
+            item.setData(Qt.UserRole, c)
+            item.setToolTip(t["go"])
+            notes.addItem(item)
+
+    def toggle():
+        if session.running:
+            session.stop()
+            return
+        try:
+            session.start()
+        except OSError as exc:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(w, t["panel"], t["error"].format(e=exc))
+    button.clicked.connect(toggle)
+    session.changed.connect(refresh)
+    app.on_document_changed(refresh)
+    from PySide6.QtCore import QTimer
+    pulse = QTimer(w)
+    pulse.setInterval(3000)
+    pulse.timeout.connect(lambda: session.running and guests.setText(
+        t["guests"].format(n=session.server.guest_count())))
+    pulse.start()
+    w.destroyed.connect(lambda *_: session.stop())
+    refresh()
+    return w
+
+
+def setup(app) -> None:
+    t = texts()
+    session = make_session(app)
+    app.add_panel(t["panel"], _panel(app, session, t))
+    app._en_vivo = session
+    try:
+        from PySide6.QtWidgets import QApplication
+        QApplication.instance().aboutToQuit.connect(session.stop)
+    except Exception:  # noqa: BLE001
+        pass

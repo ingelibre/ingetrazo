@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IngeTrazo — en vivo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e8e6;
+               font: 14px system-ui, sans-serif; color: #222; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #bar { position: absolute; left: 10px; top: 10px; background: rgba(255,255,255,.92);
+         border-radius: 8px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+         max-width: 340px; }
+  #bar b { color: #0a6; }
+  #bar label { display: block; margin-top: 4px; }
+  #notes { position: absolute; right: 10px; top: 10px; width: 280px; max-height: 70%;
+           overflow: auto; background: rgba(255,255,255,.92); border-radius: 8px;
+           padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); display: none; }
+  #notes div { border-top: 1px solid #ddd; padding: 4px 0; cursor: pointer; }
+  .pin { position: absolute; width: 22px; height: 22px; margin: -22px 0 0 -11px;
+         border-radius: 11px 11px 11px 0; transform: rotate(-45deg);
+         background: #e24; color: #fff; font-size: 11px; text-align: center;
+         line-height: 22px; pointer-events: none; }
+  .pin span { display: inline-block; transform: rotate(45deg); }
+  #off { position: absolute; inset: 0; display: none; align-items: center;
+         justify-content: center; background: rgba(0,0,0,.45); color: #fff;
+         font-size: 18px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <div><b>●</b> <span id="title"></span></div>
+  <div id="help" style="font-size:12px;color:#555"></div>
+  <label><input type="checkbox" id="follow" checked> <span id="followtxt"></span></label>
+  <label id="namerow" style="display:none"><span id="nametxt"></span>
+    <input id="name" size="14" maxlength="40"></label>
+</div>
+<div id="notes"></div>
+<div id="pins"></div>
+<div id="off"></div>
+<script>
+"use strict";
+const ES = (navigator.language || "en").toLowerCase().startsWith("es") ||
+           (navigator.language || "").toLowerCase().startsWith("pt");
+const T = ES ? {
+  title: "Modelo de IngeTrazo en vivo",
+  help: "Arrastra para girar · clic derecho o Mayús para mover · rueda para acercar",
+  helpc: " · doble clic sobre el modelo para comentar",
+  follow: "Seguir la cámara del autor", name: "Tu nombre:",
+  ask: "Tu comentario en este punto:", notes: "Comentarios",
+  off: "La sesión terminó o se perdió la conexión. Reintentando…"
+} : {
+  title: "IngeTrazo model, live",
+  help: "Drag to orbit · right-drag or Shift to pan · wheel to zoom",
+  helpc: " · double-click the model to comment",
+  follow: "Follow the author's camera", name: "Your name:",
+  ask: "Your comment at this point:", notes: "Comments",
+  off: "The session ended or the connection was lost. Retrying…"
+};
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const q = (p) => p + (p.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(KEY);
+document.getElementById("title").textContent = T.title;
+document.getElementById("followtxt").textContent = T.follow;
+document.getElementById("nametxt").textContent = T.name + " ";
+document.getElementById("off").textContent = T.off;
+const nameBox = document.getElementById("name");
+nameBox.value = localStorage.getItem("itz-name") || "";
+nameBox.onchange = () => localStorage.setItem("itz-name", nameBox.value);
+
+// ---- GL -------------------------------------------------------------------
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c;
+uniform mat4 mvp; varying vec3 vc;
+void main(){ float s = 0.62 + 0.38*abs(dot(normalize(n), normalize(vec3(0.35,-0.5,0.8))));
+  vc = c*s; gl_Position = mvp*vec4(p,1.0); }`;
+const FS = `precision mediump float; varying vec3 vc; void main(){ gl_FragColor = vec4(vc,1.0); }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src);
+  gl.compileShader(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const aP = gl.getAttribLocation(prog, "p"), aN = gl.getAttribLocation(prog, "n"),
+      aC = gl.getAttribLocation(prog, "c"), uM = gl.getUniformLocation(prog, "mvp");
+gl.enable(gl.DEPTH_TEST);
+
+const blocks = new Map();      // id -> {pos Float32Array, buf, n}
+let order = [];
+function b64(s) { const b = atob(s); const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function makeBlock(j) {
+  const pos = new Float32Array(b64(j.pos).buffer), rgb = b64(j.rgb), n = j.n;
+  const data = new Float32Array(n * 3 * 9);
+  for (let t = 0; t < n; t++) {
+    const o = t * 9;
+    const ax = pos[o], ay = pos[o+1], az = pos[o+2];
+    const ux = pos[o+3]-ax, uy = pos[o+4]-ay, uz = pos[o+5]-az;
+    const vx = pos[o+6]-ax, vy = pos[o+7]-ay, vz = pos[o+8]-az;
+    let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (let k = 0; k < 3; k++) {
+      const d = (t*3+k)*9;
+      data.set([pos[o+k*3], pos[o+k*3+1], pos[o+k*3+2], nx, ny, nz,
+                rgb[t*3]/255, rgb[t*3+1]/255, rgb[t*3+2]/255], d);
+    }
+  }
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  return { pos, buf, n };
+}
+
+// ---- camera -------------------------------------------------------------------
+const cam = { target: [0,0,0], dist: 20, yaw: -1.2, pitch: 0.5, fov: 45 };
+function eye() { const cp = Math.cos(cam.pitch);
+  return [cam.target[0] + cam.dist*cp*Math.cos(cam.yaw),
+          cam.target[1] + cam.dist*cp*Math.sin(cam.yaw),
+          cam.target[2] + cam.dist*Math.sin(cam.pitch)]; }
+function fromOwner(c) {
+  const e = c.eye, t = c.target; const d = [e[0]-t[0], e[1]-t[1], e[2]-t[2]];
+  cam.target = t.slice(); cam.dist = Math.hypot(...d) || 1;
+  cam.yaw = Math.atan2(d[1], d[0]); cam.pitch = Math.asin(d[2]/cam.dist);
+  cam.fov = c.fov || 45;
+}
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function norm(a){const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];}
+function matrices() {
+  const w = canvas.width, h = canvas.height, e = eye();
+  const f = norm(sub(cam.target, e)), r = norm(cross(f, [0,0,1])), u = cross(r, f);
+  const near = Math.max(cam.dist*0.002, 0.01), far = cam.dist*50 + 1000;
+  const ty = 1/Math.tan(cam.fov*Math.PI/360), tx = ty*h/w;
+  const view = [r[0],u[0],-f[0],0, r[1],u[1],-f[1],0, r[2],u[2],-f[2],0,
+                -dot(r,e),-dot(u,e),dot(f,e),1];
+  const proj = [tx,0,0,0, 0,ty,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0];
+  const m = new Array(16).fill(0);
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) for (let k=0;k<4;k++)
+    m[j*4+i] += proj[k*4+i]*view[j*4+k];
+  return { m, e, f, r, u, tx, ty };
+}
+function project(p, M) {
+  const m = M.m, x = m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+        y = m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13], w = m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+  if (w <= 0) return null;
+  return [(x/w*0.5+0.5)*canvas.clientWidth, (0.5-y/w*0.5)*canvas.clientHeight];
+}
+
+// ---- draw ---------------------------------------------------------------------
+let dirty = true;
+function draw() { requestAnimationFrame(draw); render(); }
+function render() {
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.round(canvas.clientWidth*dpr), H = Math.round(canvas.clientHeight*dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
+  if (!dirty) return; dirty = false;
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0.91, 0.91, 0.9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const M = matrices();
+  gl.uniformMatrix4fv(uM, false, new Float32Array(M.m));
+  for (const id of order) { const b = blocks.get(id); if (!b || !b.n) continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 36, 0);
+    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 36, 12);
+    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 36, 24);
+    gl.drawArrays(gl.TRIANGLES, 0, b.n*3); }
+  drawPins(M);
+}
+let comments = [];
+function drawPins(M) {
+  const box = document.getElementById("pins"); box.innerHTML = "";
+  comments.forEach((c, i) => { if (!c.point) return; const s = project(c.point, M);
+    if (!s) return; const d = document.createElement("div"); d.className = "pin";
+    d.style.left = s[0] + "px"; d.style.top = s[1] + "px";
+    d.innerHTML = "<span>" + (i+1) + "</span>"; d.title = c.text; box.appendChild(d); });
+}
+function showNotes() {
+  const box = document.getElementById("notes");
+  box.style.display = comments.length ? "block" : "none";
+  box.innerHTML = "<b>" + T.notes + "</b>";
+  comments.forEach((c, i) => { const d = document.createElement("div");
+    d.textContent = (i+1) + ". " + c.name + ": " + c.text;
+    d.onclick = () => { if (c.point) { cam.target = c.point.slice(); followBox.checked = false; dirty = true; } };
+    box.appendChild(d); });
+}
+
+// ---- input --------------------------------------------------------------------
+const followBox = document.getElementById("follow");
+let drag = null;
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY,
+  pan: e.button !== 0 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY; followBox.checked = false;
+  if (drag.pan) { const M = matrices(), k = cam.dist*0.0018;
+    for (let i=0;i<3;i++) cam.target[i] += (-M.r[i]*dx + M.u[i]*dy)*k; }
+  else { cam.yaw -= dx*0.006; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy*0.006)); }
+  dirty = true; });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); followBox.checked = false;
+  cam.dist *= Math.exp(e.deltaY*0.0012); dirty = true; }, { passive: false });
+
+function pickRay(px, py) {
+  const M = matrices(), nx = (px/canvas.clientWidth)*2-1, ny = 1-(py/canvas.clientHeight)*2;
+  const d = norm([M.f[0] + M.r[0]*nx/M.tx + M.u[0]*ny/M.ty,
+                  M.f[1] + M.r[1]*nx/M.tx + M.u[1]*ny/M.ty,
+                  M.f[2] + M.r[2]*nx/M.tx + M.u[2]*ny/M.ty]);
+  let best = Infinity;
+  for (const id of order) { const b = blocks.get(id); if (!b) continue; const p = b.pos;
+    for (let t = 0; t < b.n; t++) { const o = t*9;
+      const a = [p[o],p[o+1],p[o+2]], e1 = [p[o+3]-a[0],p[o+4]-a[1],p[o+5]-a[2]],
+            e2 = [p[o+6]-a[0],p[o+7]-a[1],p[o+8]-a[2]];
+      const h = cross(d, e2), det = dot(e1, h); if (Math.abs(det) < 1e-12) continue;
+      const s = sub(M.e, a), u = dot(s, h)/det; if (u < 0 || u > 1) continue;
+      const qv = cross(s, e1), v = dot(d, qv)/det; if (v < 0 || u+v > 1) continue;
+      const tt = dot(e2, qv)/det; if (tt > 1e-6 && tt < best) best = tt; } }
+  return best === Infinity ? null : [M.e[0]+d[0]*best, M.e[1]+d[1]*best, M.e[2]+d[2]*best];
+}
+let canComment = false;
+canvas.addEventListener("dblclick", async (e) => {
+  if (!canComment) return; const r = canvas.getBoundingClientRect();
+  const point = pickRay(e.clientX - r.left, e.clientY - r.top); if (!point) return;
+  const text = prompt(T.ask); if (!text) return;
+  await fetch(q("/api/comment"), { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, point, name: nameBox.value }) });
+});
+
+// ---- sync -----------------------------------------------------------------------
+let first = true;
+async function sync() {
+  const s = await (await fetch(q("/api/state"))).json();
+  canComment = s.can_comment;
+  document.getElementById("help").textContent = T.help + (canComment ? T.helpc : "");
+  document.getElementById("namerow").style.display = canComment ? "block" : "none";
+  for (const id of s.order) if (!blocks.has(id)) {
+    const r = await fetch(q("/api/block/" + id)); if (r.ok) blocks.set(id, makeBlock(await r.json())); }
+  for (const id of [...blocks.keys()]) if (!s.order.includes(id)) {
+    gl.deleteBuffer(blocks.get(id).buf); blocks.delete(id); }
+  order = s.order;
+  if (s.camera && (followBox.checked || first)) fromOwner(s.camera);
+  first = false; comments = s.comments || []; showNotes(); dirty = true;
+  render();
+}
+let busy = false, again = false;
+async function pull() { if (busy) { again = true; return; } busy = true;
+  try { do { again = false; await sync(); } while (again); }
+  catch (e) { console.error(e); }
+  busy = false; }
+function listen() {
+  const es = new EventSource(q("/api/events"));
+  es.onmessage = () => { document.getElementById("off").style.display = "none"; pull(); };
+  es.onerror = () => { document.getElementById("off").style.display = "flex"; };
+}
+followBox.onchange = () => { if (followBox.checked) pull(); };
+listen(); pull(); draw();
+</script>
+</body>
+</html>

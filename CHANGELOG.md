@@ -6,6 +6,15 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+
+- **Extensiones interactivas y animadas (juegos, mecanismos, superficies vivas):** `add_mesh_overlay` dibuja en la vista 3D miles de triángulos que se mueven en cada fotograma, con profundidad y la luz del estilo, sin tocar el modelo ni el deshacer; `start_session` da a una extensión cada fotograma, las teclas antes que los atajos y el ratón con el puntero retenido, y Esc siempre sale; `pixel_to_ray`, `ray_plane`, `cast_ray` y `place_camera` públicos (#1880); `amend_last` afina el último paso dentro del mismo deshacer (#1881); `remove_overlay`; y cada llamada nueva dice en docs/plugins.md desde qué versión existe (#1882) — pedidos de @nicolasmarc.
+- **En vivo** (extensión incluida): comparte el modelo con un enlace secreto en tu red; los invitados lo ven cambiar en su navegador, siguen tu cámara o recorren solos, y con el enlace de comentar dejan notas sobre un punto del modelo, que vuelven al panel y se guardan en el documento.
+
+### Corregido
+
+- **Asistente de IA:** el tiempo de espera de la respuesta respeta `INGETRAZO_AI_TIMEOUT` o el ajuste `ai/timeout`; antes cortaba siempre a los 180 s (#1871).
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.
