@@ -3293,13 +3293,18 @@ class PushPullTool(Tool):
             self._refused = True
             return
         if (guard is not None and not preview
-                and self._cracks_before is not None
-                and _boundary_cracks(mesh) > self._cracks_before):
+                and self._cracks_before == 0
+                and _boundary_cracks(mesh) > 0):
             # Closed, but not sound: a partition left standing where the
             # boundary needed a face (or a boundary face doubled up), so
             # some edge has an odd number of boundary faces. Every
             # edge has two faces or more, so is_closed can't see it, and
             # committing it skewed the volume and broke the pushes after.
+            # Only a solid that was sound is held to it: a raised frame
+            # whose opening is closed by the flat faces still lying on its
+            # base plane already has an odd edge all round the opening, and
+            # how many there are says nothing about the push — a ring
+            # pushed up there moves them (6 → 8) and was refused (#1853).
             mesh.restore_state(guard)
             self._refused = True
             return
