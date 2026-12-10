@@ -140,9 +140,13 @@ class FlipTool(Tool):
         cmds: list = []
         if copy:
             m = mirror_matrix(centre, n)
+            from core.section import copy_scoped_sections, sync_owned_planes
+            sync_owned_planes(viewport.scene)
             for g in groups:
                 copy = copy_group(g)
-                cmds.append(InsertGroupCommand(copy))
+                planes = copy_scoped_sections(
+                    viewport.scene.section_planes, g, copy, matrix=m)
+                cmds.append(InsertGroupCommand(copy, planes))
                 cmds.append(FlipGroupsCommand([copy], centre, n))
             id_map: dict[int, int] = {}
             for f in faces:
