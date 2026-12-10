@@ -134,20 +134,33 @@ def test_explicitly_enabling_defaults_remembers_unchanged_document_units():
     assert units.new_document_units() == METRES
 
 
-def test_cancel_does_not_change_units_or_the_document_only_choice():
+def test_closing_with_esc_keeps_the_units_and_the_new_document_choice():
+    """There is no Cancel any more: Esc closes like Close, keeping the
+    units picked and the «Also use for new documents» tick given."""
     window, dialog = _dialog(CM)
     dialog._units_for_new.setChecked(False)
     dialog.accept()
 
-    other_window, cancelled = _dialog(CM)
-    cancelled._units_for_new.setChecked(True)
-    _choose(cancelled._units_panel, METRES)
-    cancelled.reject()
-    assert units.new_document_units() == CM
-    assert other_window.viewport.scene.units == CM
+    other_window, closed = _dialog(CM)
+    closed._units_for_new.setChecked(True)
+    _choose(closed._units_panel, METRES)
+    closed.reject()
+    assert units.new_document_units() == METRES
+    assert other_window.viewport.scene.units == METRES
     final_window, final = _dialog(CM)
-    assert not final._units_for_new.isChecked()
+    assert final._units_for_new.isChecked()
     final.reject()
+
+
+def test_a_unit_picked_in_the_panel_applies_at_once():
+    window, dialog = _dialog(CM)
+    panel = dialog._units_panel
+    panel.length.setCurrentIndex(panel.length.findData("mm"))
+    assert window.viewport.scene.units["length"] == "mm"     # no button
+    assert units.new_document_units()["length"] == "mm"
+    assert window.viewport.notifications == 1
+    dialog.accept()                                          # nothing more
+    assert window.viewport.notifications == 1
 
 
 def test_independent_length_and_area_units_roundtrip_in_the_model(tmp_path):

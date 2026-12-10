@@ -2,8 +2,9 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Window ▸ Preferences: the scattered QSettings gathered in one dialog.
 
-OK writes and flushes; Cancel touches nothing; the rest-of-model mode goes
-through the viewport (the same live path the Camera menu uses).
+Each change writes and flushes at once (Close only closes); the
+rest-of-model mode goes through the viewport (the same live path the Camera
+menu uses).
 """
 from __future__ import annotations
 
@@ -101,16 +102,20 @@ def test_ok_writes_the_settings(settings_file):
     assert win.viewport._fbo_size is None   # next paint rebuilds the FBO
 
 
-def test_cancel_touches_nothing(settings_file):
+def test_a_change_applies_at_once_and_closing_keeps_it(settings_file):
+    """No OK nor Cancel any more: each change is written and reaches the
+    window as it is made; Esc (and the window's ✕) close like Close."""
     win = _Win()
     dlg = PreferencesDialog(win)
     dlg._obj_unit.setCurrentIndex(dlg._obj_unit.findData("ft"))
     dlg._rest_fade.setValue(21)
-    dlg.reject()
     st = _fresh(settings_file)
-    assert st.value("import/obj_unit") is None      # never written
+    assert st.value("import/obj_unit") == "ft"      # before any button
+    assert win.viewport.edit_rest_fade == 0.21
+    dlg.reject()
+    assert _fresh(settings_file).value("import/obj_unit") == "ft"
     assert win.viewport.edit_rest_mode == "fade"
-    assert win.viewport.edit_rest_fade == 0.75
+    assert win.viewport.edit_rest_fade == 0.21
 
 
 def test_rest_mode_applies_through_the_viewport(settings_file):
