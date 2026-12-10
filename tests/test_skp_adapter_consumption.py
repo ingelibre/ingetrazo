@@ -241,6 +241,10 @@ def test_image_attachment_parity_when_support_geometry_is_consumed(
         if panel is not None:
             model.definitions[999] = _tri_def(999, "tagged child")
             panel.instances.append(_instance(999, layer="nested tag"))
+        # The model as the borrowed test built it, its images at the top
+        # level: what that test's own assertions are about.
+        top_level = original(copy.deepcopy(model), *args, **kwargs) \
+            if nested else None
         if nested:
             root = model.definitions[0]
             model.definitions[1000] = _fake_definition(
@@ -254,6 +258,13 @@ def test_image_attachment_parity_when_support_geometry_is_consumed(
         if panel is not None:
             assert not panel.faces
         checked.append(True)
+        if nested:
+            # Inside a container only the cut-out that turns leaves it; the
+            # opaque photo and the glued logo stay part of it (#1329).
+            assert sorted(g["name"] for g in actual["groups"]
+                          if "billboard" in g) == sorted(
+                g["name"] for g in top_level["groups"] if g.get("billboard"))
+            return top_level
         return actual
 
     monkeypatch.setattr(adapter, "_adapt", compare)
