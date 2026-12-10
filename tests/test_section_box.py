@@ -672,6 +672,50 @@ def test_a_sheet_frame_leaves_the_live_box_as_it_was():
         win.close()
 
 
+def test_a_standard_view_shows_the_whole_model_through_a_live_box():
+    """A standard sheet view (Top, Right, Iso …) not bound to a scene draws
+    the whole model, whatever box cuts the live view (#1733); the live
+    view's frame («__current__») keeps it."""
+    from core.camera import OrbitCamera
+    from core.composition import MarcoVista, apply_frame_camera
+    from core.scene import Scene
+    sc = Scene()
+    _cube(sc.mesh, 0, 0, 0, 4, 4, 2)
+    live = _put(sc, SectionBox(V(-1, -1, -1), V(2, 5, 3), name="Live"))
+    for key in ("std:top", "std:right", "std:iso"):
+        sc.set_active_section_box(live)
+        apply_frame_camera(OrbitCamera(), MarcoVista(view_key=key), scene=sc)
+        assert sc.active_section_box() is None, key
+    sc.set_active_section_box(live)
+    apply_frame_camera(OrbitCamera(), MarcoVista(view_key="__current__"),
+                       scene=sc)
+    assert sc.active_section_box() is live
+
+
+def test_a_standard_sheet_view_leaves_the_live_box_as_it_was():
+    """The sheet draws its standard view uncut, then the live box cuts the
+    model again, the same object."""
+    from views.composer import ComposerWindow
+    from views.main_window import MainWindow
+    from core.composition import MarcoVista
+    win = MainWindow()
+    comp = None
+    try:
+        sc = win.viewport.scene
+        _cube(sc.mesh, 0, 0, 0, 4, 4, 2)
+        live = _put(sc, SectionBox(V(-1, -1, -1), V(2, 5, 3), name="Live"))
+        sc.version += 1
+        comp = ComposerWindow(win)
+        frame = MarcoVista(view_key="std:top", style="vectorial")
+        assert comp._with_frame_camera(frame, sc.active_section_box) is None
+        assert sc.active_section_box() is live
+    finally:
+        if comp is not None:
+            comp.close()
+        win._saved_version = win.viewport.scene.version
+        win.close()
+
+
 # ---- Round 3: the fill comes back, the model's right-click, the grips -----
 
 def test_the_fill_comes_once_the_cut_rests_even_with_frames_coming(boxed):

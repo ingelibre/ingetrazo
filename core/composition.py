@@ -2447,7 +2447,8 @@ def apply_frame_camera(camera, frame: MarcoVista,
                        saved_view=None, scene=None) -> None:
     """Point ``camera`` (an OrbitCamera) at the frame's view, parallel, at
     exact scale. Mutates the camera (and layer visibility when a saved view
-    is given) — callers snapshot/restore around this; see
+    is given, the active section box for a standard view) — callers
+    snapshot/restore around this; see
     ``views/composer.py``."""
     if saved_view is not None and scene is not None:
         saved_view.apply(scene, camera)
@@ -2458,6 +2459,10 @@ def apply_frame_camera(camera, frame: MarcoVista,
             # A standard view on a sheet is the plain elevation or plan,
             # whatever oblique view the live camera shows (#1257).
             camera.oblique = None
+        if scene is not None and hasattr(scene, "set_active_section_box"):
+            # And of the whole model, whatever box cuts the live view
+            # (#1733): only a scene brings a box to a sheet.
+            scene.set_active_section_box(None)
         if key in ("top", "bottom"):
             # The interactive preset stops at 89° to dodge the lookAt
             # singularity with up = +Z. On paper that 1° writes double
