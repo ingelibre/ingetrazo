@@ -122,7 +122,9 @@ def test_missing_texture_is_counted_once_across_spooled_meshes(tmp_path, monkeyp
     scene = _scene(tmp_path)
     for group in scene.groups:
         group.mesh.faces[0].attrs["texture"] = {"path": "/absent-r5c.png"}
-    assert igz.save_scene(scene, tmp_path / "missing.igz") == {"embedded": 1, "missing": 1}
+    stats = igz.save_scene(scene, tmp_path / "missing.igz")
+    assert stats == {"embedded": 1, "missing": 1, "missing_files": [
+        {"path": "/absent-r5c.png", "reason": "not_found", "material": ""}]}
 
 
 def test_nonfinite_fragment_preserves_existing_document(tmp_path, monkeypatch):

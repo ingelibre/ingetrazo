@@ -103,6 +103,7 @@ def render_faces(viewport, width: int):
     faces = []
     try:
         camera.locked = False
+        camera.lock_parts = frozenset()
         viewport._export_panorama = True
         if not had_watermarks:
             # Drawn on the screen's corners, they would come six times.
@@ -201,7 +202,8 @@ def export_panorama_from_menu(window) -> None:
 
     from views.filedialogs import file_dialogs
     current = getattr(window, "_current_path", None)
-    base = current.stem if current is not None else "untitled"
+    base = (current.stem if current is not None
+            else getattr(window, "_untitled_base", lambda: "untitled")())
     path_str, _ = file_dialogs.getSaveFileName(
         window, tr("Export 360° Image"), f"{base}-360.jpg",
         tr("JPEG image (*.jpg);;PNG image (*.png)"))
@@ -217,7 +219,8 @@ def export_panorama_from_menu(window) -> None:
     if not accepted:
         return
     viewport = window._active_view()
-    window.statusBar().showMessage(tr("Exporting {name}…", name=path.name))
+    window.statusBar().showMessage(tr("Exporting {name}…", name=path.name),
+                                   600_000)
     window.statusBar().repaint()
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:

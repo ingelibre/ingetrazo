@@ -197,7 +197,8 @@ def build_layer(scene, image_dir: str, only=None):
     ``(text, {file name: bytes})``. ``image_dir`` is the folder the layer
     points its images at (relative to the layer). ``only`` as in
     :func:`formats.gltf.save_glb`."""
-    from core.finish import PBR
+    from core.finish import effective, kelvin_rgb, told
+    from core.material_maps import metallic_roughness, normal_map
     from core.texture import image_has_cutout
     from .gltf import _file_hierarchy
 
@@ -229,6 +230,22 @@ def build_layer(scene, image_dir: str, only=None):
                            used_files)
         images[fname] = data
         image_for_src[src] = fname
+    # …and the maps of each material (core.material_maps): its roughness and
+    # metallic in one picture, and its relief.
+    map_files: dict[bytes, str] = {}
+
+    def map_file(data, name: str) -> str | None:
+        if data and data not in map_files:
+            map_files[data] = fname = _file_name(name, used_files)
+            images[fname] = data
+        return map_files.get(data)
+
+    for key, info in materials.items():
+        maps = info.get("maps") or {}
+        info["map_files"] = (
+            map_file(metallic_roughness(maps),
+                     f"{names[key]}_metallic_roughness.png"),
+            map_file(normal_map(maps), f"{names[key]}_normal.png"))
 
     out = _Out()
 
@@ -282,7 +299,9 @@ def build_layer(scene, image_dir: str, only=None):
         cutout = bool(image) and image_has_cutout(str(info["src"]))
         out.open('def Shader "PreviewSurface"')
         out('uniform token info:id = "UsdPreviewSurface"')
-        if image:
+        if info.get("plain"):                  # a colour with maps
+            out(f"color3f inputs:diffuseColor = {_vec(info['plain'])}")
+        elif image:
             out(f"color3f inputs:diffuseColor.connect = "
                 f"<{mpath}/Image.outputs:rgb>")
         elif info.get("map"):
@@ -290,12 +309,46 @@ def build_layer(scene, image_dir: str, only=None):
         else:
             out(f"color3f inputs:diffuseColor = "
                 f"{_vec(tuple(info['color'])[:3])}")
-        rough, metal, ior = 1.0, 0.0, 1.5
+        rough, metal, ior, glow, coat = 1.0, 0.0, 1.5, None, None
+        rough_metal, relief = info["map_files"] if image else (None, None)
+        maps = info.get("maps") or {}
+        depth = 1.0
         if info.get("finish"):
-            rough, metal, _trans, ior = PBR[info["finish"]]
-        out(f"float inputs:roughness = {_num(rough)}")
-        out(f"float inputs:metallic = {_num(metal)}")
+            values = effective(info["finish"], info.get("render"),
+                               ("normal",) if relief else ())
+            depth = values["bump"]
+            rough, metal, ior = (values["roughness"], values["metallic"],
+                                 values["ior"])
+            if values["emission"] > 0:     # its own light (#194)
+                glow = tuple(c * values["emission"]
+                             for c in kelvin_rgb(values["emission_k"]))
+                if values["own_light"] >= 0.5:         # in its own colour
+                    paint = info.get("plain") or info.get("color")
+                    glow = (f"{mpath}/Image.outputs:rgb"
+                            if image and not info.get("plain") else
+                            tuple(c * values["emission"]
+                                  for c in tuple(paint or (1, 1, 1))[:3]))
+            own = told(info["finish"], info.get("render"))
+            if "coat" in own or "coat_roughness" in own:
+                coat = values["coat"], values["coat_roughness"]
+        for name, value, channel in (("roughness", rough, "g"),
+                                     ("metallic", metal, "b")):
+            if rough_metal and name in maps:
+                out(f"float inputs:{name}.connect = "
+                    f"<{mpath}/RoughMetal.outputs:{channel}>")
+            else:
+                out(f"float inputs:{name} = {_num(value)}")
+        if relief:
+            out(f"normal3f inputs:normal.connect = "
+                f"<{mpath}/Relief.outputs:rgb>")
         out(f"float inputs:ior = {_num(ior)}")
+        if coat is not None:                  # the varnish
+            out(f"float inputs:clearcoat = {_num(coat[0])}")
+            out(f"float inputs:clearcoatRoughness = {_num(coat[1])}")
+        if isinstance(glow, str):             # a screen: its picture
+            out(f"color3f inputs:emissiveColor.connect = <{glow}>")
+        elif glow is not None:
+            out(f"color3f inputs:emissiveColor = {_vec(glow)}")
         op = info.get("opacity")
         if op is not None:                    # glass and the like
             out(f"float inputs:opacity = {_num(op)}")
@@ -321,6 +374,27 @@ def build_layer(scene, image_dir: str, only=None):
             out('token inputs:wrapT = "repeat"')
             out("float3 outputs:rgb")
             out("float outputs:a")
+            out.close()
+        for node, fname in (("RoughMetal", rough_metal), ("Relief", relief)):
+            if not fname:
+                continue
+            out()
+            out.open(f'def Shader "{node}"')
+            out('uniform token info:id = "UsdUVTexture"')
+            out(f"asset inputs:file = @{image_dir}/{fname}@")
+            out(f"float2 inputs:st.connect = <{mpath}/TexCoords.outputs:result>")
+            out('token inputs:sourceColorSpace = "raw"')
+            out('token inputs:wrapS = "repeat"')
+            out('token inputs:wrapT = "repeat"')
+            if node == "Relief":          # 0…1 → −1…1, at its strength
+                s = _num(2.0 * depth)
+                b = _num(-depth)
+                out(f"float4 inputs:scale = ({s}, {s}, 2, 1)")
+                out(f"float4 inputs:bias = ({b}, {b}, -1, 0)")
+                out("float3 outputs:rgb")
+            else:
+                out("float outputs:g")
+                out("float outputs:b")
             out.close()
         out.close()
         return mpath

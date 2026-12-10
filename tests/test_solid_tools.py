@@ -353,3 +353,180 @@ def test_the_t_junction_split_keeps_the_surface():
     edges = {frozenset(e) for a, b, c in t2.tolist()
              for e in ((a, b), (b, c), (c, a))}
     assert frozenset((0, 1)) not in edges            # split at vertex 3
+
+
+def _cylinder(n, r, h, cx=0.0, cy=0.0, z0=0.0, phase=0.0, color=BLUE,
+              name="Cylinder Body"):
+    m = Mesh()
+    ring = [V(cx + r * math.cos(phase + 2 * math.pi * k / n),
+              cy + r * math.sin(phase + 2 * math.pi * k / n), z0)
+            for k in range(n)]
+    top = [V(p.x(), p.y(), z0 + h) for p in ring]
+    for pts in [list(reversed(ring)), top] + [
+        [ring[k], ring[(k + 1) % n], top[(k + 1) % n], top[k]]
+        for k in range(n)
+    ]:
+        m.add_face(pts).attrs["color"] = list(color)
+    return Group(m, name=name)
+
+
+def _cylinder_x(n, r, length, x0=-1.5, cy=0.0, cz=1.0, phase=0.0, color=RED,
+                name="Round Cutter"):
+    m = Mesh()
+    ring = [V(x0,
+              cy + r * math.cos(phase + 2 * math.pi * k / n),
+              cz + r * math.sin(phase + 2 * math.pi * k / n))
+            for k in range(n)]
+    far = [V(x0 + length, p.y(), p.z()) for p in ring]
+    for pts in [list(reversed(ring)), far] + [
+        [ring[k], ring[(k + 1) % n], far[(k + 1) % n], far[k]]
+        for k in range(n)
+    ]:
+        m.add_face(pts).attrs["color"] = list(color)
+    return Group(m, name=name)
+
+
+def _assert_watertight_edges(mesh):
+    assert mesh.edges
+    for e in mesh.edges:
+        assert e.v0 is not e.v1
+        assert len(e.faces) == 2
+        assert len(set(e.faces)) == 2
+
+
+def _assert_prefusion_loops_manifold(cutter, body):
+    from collections import Counter
+    sources = solids._Sources()
+    ma = solids._to_manifold(cutter, sources, 0)
+    mb = solids._to_manifold(body, sources, 1)
+    loops = solids._loops_from(mb - ma, sources)
+    assert loops
+    edge_counts = Counter()
+    for pts, _attrs, _fid in loops:
+        keys = [p.toTuple() for p in pts]
+        assert len(set(keys)) == 3
+        for k in range(3):
+            a, b = keys[k], keys[(k + 1) % 3]
+            edge_counts[(a, b) if a <= b else (b, a)] += 1
+    assert set(edge_counts.values()) == {2}
+
+
+@pytest.mark.parametrize("angle_deg", [0.0, 3.75])
+def test_subtracting_aligned_cylinders_preserves_watertight_topology(angle_deg):
+    """#1845: subtracting an aligned cylinder with a sub-weld coordinate
+    offset produced collapsed triangles during Mesh.add_face insertion
+    (a self-loop edge and edges traversed four times). Normalizing kernel
+    triangles to Mesh's welded vertices before fusion keeps both the
+    unrotated cut and the 3.75-degree rotated control watertight."""
+    from core.group import transformed_mesh
+
+    body = _cylinder(48, 1.0, 2.0, 0.0, 0.0, 0.0, color=BLUE,
+                     name="Cylinder Body")
+    if angle_deg:
+        xf = QMatrix4x4()
+        xf.rotate(angle_deg, 0.0, 0.0, 1.0)
+        body = Group(transformed_mesh(body.mesh, xf), name=body.name)
+    cutter = _cylinder(48, 0.5, 3.0, 0.5, 1e-5, -0.5, color=RED,
+                       name="Round Cutter")
+
+    assert solids.is_solid(cutter)
+    assert solids.is_solid(body)
+    _assert_watertight_edges(cutter.mesh)
+    _assert_watertight_edges(body.mesh)
+    _assert_prefusion_loops_manifold(cutter, body)
+
+    body_vol = solids.solid_volume(body)
+    _gone, (res,) = solids.run(solids.SUBTRACT, [cutter, body])
+
+    assert solids.is_solid(res)
+    _assert_watertight_edges(res.mesh)
+    vol = solids.solid_volume(res)
+    assert vol is not None and 0.0 < vol < body_vol
+    assert _colours(res) == {tuple(RED), tuple(BLUE)}
+
+
+@pytest.mark.parametrize("angle_deg", [0.0, 3.75])
+def test_subtracting_perpendicular_aligned_cylinders_stays_watertight(angle_deg):
+    """A perpendicular round cutter with aligned ring phase and a small
+    coordinate offset stays watertight with and without a 3.75-degree
+    control rotation."""
+    from core.group import transformed_mesh
+
+    body = _cylinder(48, 1.0, 2.0, 0.0, 0.0, 0.0, color=BLUE,
+                     name="Cylinder Body")
+    if angle_deg:
+        xf = QMatrix4x4()
+        xf.rotate(angle_deg, 0.0, 0.0, 1.0)
+        body = Group(transformed_mesh(body.mesh, xf), name=body.name)
+    cutter = _cylinder_x(48, 0.5, 3.0, -1.5, 1e-5, 1.0, color=RED,
+                         name="Round Cutter")
+
+    assert solids.is_solid(cutter)
+    assert solids.is_solid(body)
+    _assert_watertight_edges(cutter.mesh)
+    _assert_watertight_edges(body.mesh)
+    _assert_prefusion_loops_manifold(cutter, body)
+
+    body_vol = solids.solid_volume(body)
+    _gone, (res,) = solids.run(solids.SUBTRACT, [cutter, body])
+
+    assert solids.is_solid(res)
+    _assert_watertight_edges(res.mesh)
+    vol = solids.solid_volume(res)
+    assert vol is not None and 0.0 < vol < body_vol
+    assert _colours(res) == {tuple(RED), tuple(BLUE)}
+
+
+def test_weld_normalization_aligns_attrs_and_unfused_fallback(monkeypatch):
+    """Boundary-straddling vertices that Mesh welds together share one
+    representative position, collapsed triangles drop while surviving
+    face IDs stay aligned, and the unfused fallback path reuses the same
+    normalized triangles."""
+    import numpy as np
+
+    # Vertices 0 and 1 straddle the 0.00005 cell boundary (distance 2e-5 < 1e-4)
+    v = np.array([
+        [0.00004, 0.0, 0.0],
+        [0.00006, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ], dtype=np.float64)
+    t = np.array([
+        [0, 1, 2],      # collapses once 0 and 1 weld
+        [1, 2, 3],      # survives with vertex 0's representative position
+    ], dtype=np.int64)
+    fid = np.array([11, 22], dtype=np.int64)
+
+    reps, wt, out_fid = solids._weld_triangles(v, t, fid)
+    assert len(wt) == 1
+    assert out_fid.tolist() == [22]
+    assert len(set(wt[0].tolist())) == 3
+    assert len(reps) == 3
+
+    # Exercise the unfused fallback path in _group_from_loops: force add_face
+    # to fail on multi-vertex fused polygons (>3 corners) so every fused face
+    # falls back to its normalized source triangles.
+    body = _cylinder(48, 1.0, 2.0, 0.0, 0.0, 0.0, color=BLUE,
+                     name="Cylinder Body")
+    cutter = _cylinder(48, 0.5, 3.0, 0.5, 1e-5, -0.5, color=RED,
+                       name="Round Cutter")
+    real_add_face = Mesh.add_face
+    fallback_hits = 0
+
+    def fail_fused(self, outer, holes=None):
+        nonlocal fallback_hits
+        if len(list(outer)) > 3 or holes:
+            fallback_hits += 1
+            raise ValueError("force unfused fallback")
+        return real_add_face(self, outer, holes)
+
+    monkeypatch.setattr(Mesh, "add_face", fail_fused)
+    body_vol = solids.solid_volume(body)
+    _gone, (res,) = solids.run(solids.SUBTRACT, [cutter, body])
+
+    assert fallback_hits > 0
+    assert solids.is_solid(res)
+    _assert_watertight_edges(res.mesh)
+    vol = solids.solid_volume(res)
+    assert vol is not None and 0.0 < vol < body_vol
+    assert _colours(res) == {tuple(RED), tuple(BLUE)}

@@ -555,6 +555,9 @@ class _Nearby:
     def faces_around(self, faces, pts):
         return self._pick(faces, list(pts))
 
+    def edges_around(self, edges, pts):
+        return self._pick(edges, list(pts))
+
 
 def _around(near, faces, loop):
     """The faces a same-vertex face can be among: an equal face has the same
@@ -711,10 +714,17 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
     - *Auto-face* — otherwise close any new minimal cycles the edge forms.
       ``find_cycles_through`` returns both sides, so a diagonal across a
       face-less square still faces both triangles.
+
+    A chord split does not end the search: an edge Intersect adds lies
+    where two faces cross, on both at once, and the same edge can close a
+    cut across the face on the other plane. Returning after the chord left
+    that wall whole, uncut, depending on which face the planner met first
+    (#1732). The cycles on the chord's own plane are its halves already.
     """
     chord = find_chord_split(
         near.faces(faces_snapshot, sa, sb) if near is not None
         else faces_snapshot, sa, sb)
+    chord_plane = None
     if chord is not None:
         mother, loop_a, loop_b = chord
         # Both halves ARE the mother, cut in two: they keep her paint, and
@@ -724,6 +734,7 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         # of push/pull modellers expect. Without this, drawing a line across a textured face wiped
         # the texture off both halves (Marco, 2026-08-27).
         keep = dict(mother.attrs) if mother.attrs else None
+        chord_plane = (mother.normal(), mother.vertices[0])
         commands.append(DeleteFaceCommand(mother))
         faces_snapshot.remove(mother)
         for loop in (loop_a, loop_b):
@@ -732,29 +743,26 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
                 commands.append(AddFaceCommand(loop, attrs=keep,
                                                auto=close_cycles))
                 faces_snapshot.append(Face(list(loop), attrs=keep))
-        return
 
     if not close_cycles:
         return
     claimed: set[int] = set()
-    for cycle in find_cycles_through(
-            simulated, sa, sb,
-            key=getattr(near, "key", None) if near is not None else None,
-            graph=(simulated.graph() if isinstance(simulated, _PlanEdges)
-                   else None)):
+    key = getattr(near, "key", None) if near is not None else None
+
+    def face_cycle(cycle) -> None:
         if not is_planar(cycle) or face_exists(
                 _around(near, faces_snapshot, cycle), cycle):
-            continue
+            return
         # Never face a cycle that only re-covers an existing face's hole:
         # the opening must stay open (#1407).
         if _cycle_opening_owner(faces_snapshot, cycle) is not None:
-            continue
+            return
         # Nor one whose interior swallows part of a hole: leave the region
         # to the plane rebuild, which traces the true pieces (#1407).
         if _cycle_partially_covers_hole(faces_snapshot, cycle):
-            continue
+            return
         if _cycle_encloses_opening(faces_snapshot, cycle):
-            continue
+            return
         # One boundary-touching cycle per mother is enough: executing its
         # AddFaceCommand carves the mother, and the carve's remainder IS
         # the other side's region. Planning the other side too stacks a
@@ -765,11 +773,43 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         if owner is not None and _cycle_touches_loop(
                 owner, owner.vertices, cycle):
             if id(owner) in claimed:
-                continue
+                return
             claimed.add(id(owner))
         cycle = face_up_or_toward(cycle, eye)
         commands.append(AddFaceCommand(cycle))
         faces_snapshot.append(Face(list(cycle)))
+
+    if chord_plane is None:
+        for cycle in find_cycles_through(
+                simulated, sa, sb, key=key,
+                graph=(simulated.graph() if isinstance(simulated, _PlanEdges)
+                       else None)):
+            face_cycle(cycle)
+        return
+
+    # After a chord split, the faces on the edge's OTHER planes. Each gets
+    # its own search over the edges of its plane alone: the two smallest
+    # cycles of the whole edge graph run over the other solid's faces as
+    # often as not, and miss the cut across this one.
+    mid = (sa + sb) * 0.5
+    for f in list(near.faces(faces_snapshot, sa, sb) if near is not None
+                  else faces_snapshot):
+        normal, origin = f.normal(), f.vertices[0]
+        if (id(f) in claimed or _on_plane(f.vertices, *chord_plane)
+                or not _on_plane((sa, sb), normal, origin)
+                or not _point_in_face_solid(f, mid)):
+            continue
+        around = (near.edges_around(simulated, f.vertices)
+                  if near is not None else simulated)
+        flat = [e for e in around if _on_plane((e.a, e.b), normal, origin)]
+        for cycle in find_cycles_through(flat, sa, sb, key=key):
+            face_cycle(cycle)
+
+
+def _on_plane(points, normal, origin) -> bool:
+    """Every point lies on the plane through ``origin`` with ``normal``."""
+    return all(abs(QVector3D.dotProduct(normal, p - origin))
+               <= _PLANAR_TOLERANCE for p in points)
 
 
 def _scene_has_curves(scene) -> bool:

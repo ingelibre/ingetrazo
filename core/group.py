@@ -124,9 +124,11 @@ class Group:
         self.locked = False
         self.casts_shadows = True
         self.receives_shadows = True
-        #: The external file this component was loaded from — its file
-        #: name, from Insert (a document), the component library or the
-        #: kept components of another document — or ``None`` for one
+        #: The external file this component was loaded from — its whole
+        #: path, from Insert (a document), My Library or the kept
+        #: components of another document (Reload reads it again, see
+        #: core/insert.py); its file name alone from the component library
+        #: and in documents written before — or ``None`` for one
         #: modelled here. A Tape Measure resize of the whole model leaves
         #: such a component at its real size and only moves it
         #: (core/resize.py): a chair placed in a plan stays a chair when
@@ -779,6 +781,7 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
             except Exception:  # noqa: BLE001
                 continue
         ne.soft = e.soft
+        ne.hidden = e.hidden
         ne.curve = e.curve
         ne.polygon = e.polygon
         ne.layer = e.layer

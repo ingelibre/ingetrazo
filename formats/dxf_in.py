@@ -45,6 +45,8 @@ DEFERRED, documented: nested block sharing (children placements), the
 """
 from __future__ import annotations
 
+import math
+
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -527,16 +529,46 @@ def _add_mesh_entities(mesh, entities, scale: float, offset) -> None:
                 continue
 
 
-def _fold_xform(m44, scale: float, offset) -> QMatrix4x4:
+def _fold_xform(m44, scale: float, offset, shift=(0.0, 0.0, 0.0)
+                ) -> QMatrix4x4:
     """ezdxf's row-vector Matrix44 (translation in row 3) as the QMatrix4x4
     of a prototype in METRES: the linear part is scale-conjugation-invariant,
-    the translation scales to metres and takes the recentring."""
+    the translation scales to metres and takes the recentring. ``shift``
+    (metres) is what the prototype's own mesh was moved by
+    (:func:`_bucket_box`): the placement puts it back, in double precision
+    before anything becomes single."""
     r = [m44.get_row(i) for i in range(4)]
+    t = [r[3][i] * scale - offset[i]
+         + sum(shift[j] * r[j][i] for j in range(3)) for i in range(3)]
     return QMatrix4x4(
-        r[0][0], r[1][0], r[2][0], r[3][0] * scale - offset[0],
-        r[0][1], r[1][1], r[2][1], r[3][1] * scale - offset[1],
-        r[0][2], r[1][2], r[2][2], r[3][2] * scale - offset[2],
+        r[0][0], r[1][0], r[2][0], t[0],
+        r[0][1], r[1][1], r[2][1], t[1],
+        r[0][2], r[1][2], r[2][2], t[2],
         0.0, 0.0, 0.0, 1.0)
+
+
+def _bucket_box(bucket: _Bucket):
+    """``(lo, hi)`` of everything in ``bucket``, in drawing units and double
+    precision, or ``None`` when it holds nothing.
+
+    A block is often drawn where the survey is — its lines at UTM
+    coordinates, its base point left at 0,0 — and placed with an insertion
+    point of minus those coordinates, so it lands back next to the rest of
+    the drawing. Its placement alone says nothing of where it ends up, and
+    its own mesh, kept at those coordinates, would lose whole metres to
+    single precision."""
+    lo = [math.inf] * 3
+    hi = [-math.inf] * 3
+    loops = ([run for run, _c in bucket.runs] + bucket.faces
+             + [lp for m in bucket.meshes for lp in m] + [bucket.points])
+    for loop in loops:
+        for p in loop:
+            for i, c in enumerate((p.x, p.y, p.z)):
+                if c < lo[i]:
+                    lo[i] = c
+                if c > hi[i]:
+                    hi[i] = c
+    return (lo, hi) if lo[0] <= hi[0] else None
 
 
 # ---- The loader ------------------------------------------------------------
@@ -634,9 +666,19 @@ def _load_dxf_inner(scene, path, progress=None, scale: float = 1.0,
                 absorb(p.x * scale, p.y * scale, p.z * scale)
         for p in bucket.points:
             absorb(p.x * scale, p.y * scale, p.z * scale)
-    for _bname, m, _layer in placements:
-        t = m.get_row(3)
-        absorb(t[0] * scale, t[1] * scale, t[2] * scale)
+    proto_boxes = {name: _bucket_box(b["0"])
+                   for name, b in proto_buckets.items()}
+    for bname, m, _layer in placements:
+        # Where the block's lines land, not its insertion point: the two
+        # are kilometres apart in a block drawn at survey coordinates.
+        box = proto_boxes.get(bname)
+        if box is None:
+            continue                        # nothing of it is placed
+        (x0, y0, z0), (x1, y1, z1) = box
+        for corner in m.transform_vertices(
+                [(x, y, z) for x in (x0, x1) for y in (y0, y1)
+                 for z in (z0, z1)]):
+            absorb(corner.x * scale, corner.y * scale, corner.z * scale)
     offset = (survey_offset(lo, hi) if lo[0] < hi[0] else None) \
         or (0.0, 0.0, 0.0)
 
@@ -683,19 +725,25 @@ def _load_dxf_inner(scene, path, progress=None, scale: float = 1.0,
     tick(0.75, "Placing components…")
     protos: dict[str, object] = {}
     components: dict[str, int] = {}
+    shifts: dict[str, tuple] = {}
     for block_name, buckets in proto_buckets.items():
-        mesh = _build_mesh(buckets["0"], scale, (0.0, 0.0, 0.0))
+        box = proto_boxes.get(block_name)
+        shift = (survey_offset([c * scale for c in box[0]],
+                               [c * scale for c in box[1]])
+                 if box is not None else None) or (0.0, 0.0, 0.0)
+        mesh = _build_mesh(buckets["0"], scale, shift)
         if mesh.edges or mesh.faces:
             if make_faces:
                 # Once per definition: its copies share this mesh.
                 outline_faces += _faces_from_outlines(mesh)
             protos[block_name] = mesh
+            shifts[block_name] = shift
     for block_name, m44, layer in placements:
         proto = protos.get(block_name)
         if proto is None:
             continue                        # annotation-only block
         inst = Group(proto, name=block_name)
-        inst.xform = _fold_xform(m44, scale, offset)
+        inst.xform = _fold_xform(m44, scale, offset, shifts[block_name])
         if layer != "0":
             inst.layer = layer
             ensure_tag(layer)

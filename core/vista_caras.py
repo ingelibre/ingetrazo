@@ -61,8 +61,8 @@ class FaceFill:
     factor the image is darkened by (1 = as is). ``back`` — seen from
     behind. ``shadow`` — the rings of the part of it the sun does not
     reach (:func:`view_faces` with ``shadows``), and ``shadow_alpha`` how
-    dark that is (a black veil of that opacity: the shadow settings'
-    darkness)."""
+    dark that is (a veil of that opacity: the shadow settings' darkness)
+    in the colour ``shadow_rgb``, the style's (black unless picked)."""
     rings: list
     rgb: tuple
     layer: str
@@ -73,6 +73,7 @@ class FaceFill:
     extra: dict = field(default_factory=dict)
     shadow: list | None = None
     shadow_alpha: float = 0.0
+    shadow_rgb: tuple = (0.0, 0.0, 0.0)
 
 
 def shade_factor(normal) -> float:
@@ -83,7 +84,10 @@ def shade_factor(normal) -> float:
     if ln < 1e-12:
         return 0.84375
     d = abs(float(n @ MATTE_LIGHT)) / ln
-    return round((0.62 + 0.38 * d) * 32.0) / 32.0
+    x = (0.62 + 0.38 * d) * 32.0
+    if not math.isfinite(x):         # a NaN or infinite normal (#1635)
+        return 0.84375
+    return round(x) / 32.0
 
 
 def shaded(rgb, factor: float) -> tuple:
@@ -113,11 +117,14 @@ def texture_average(path, cache={}) -> tuple | None:
 
 class _Parallel:
     def __init__(self, camera):
-        from core.hlr import camera_basis
-        self.eye, self.right, self.up, self.fwd = camera_basis(camera)
+        from core.hlr import _sight, drawing_basis
+        self.eye, self.right, self.up, self.fwd = drawing_basis(camera)
+        # An oblique view (#1257) projects slanted: what faces away is
+        # judged along that slant.
+        self.sight = _sight(camera, self.fwd)
 
     def facing_back(self, normal, centre) -> bool:
-        return float(np.asarray(normal) @ self.fwd) > 0.0
+        return float(np.asarray(normal) @ self.sight) > 0.0
 
     def ring(self, pts):
         """World (M,3) → plane (K,2) and depths (K,); clipping-free."""
@@ -192,10 +199,12 @@ def _clip_ring_to_section(pts, plane):
 
 # ── The walk ────────────────────────────────────────────────────────────────
 
-def _faces_of(scene):
+def _faces_of(scene, owners=None):
     """``(face, matrix, paint, layer)`` for every face the line drawing
     sees: the loose model's visible faces and every visible object's
-    placements, each with the paint its default faces wear."""
+    placements, each with the paint its default faces wear. ``owners``, a
+    list, gets the placement each face comes from (``None`` for the loose
+    model's), in the same order."""
     from core.group import iter_painted_placements
     from core.layers import DEFAULT_LAYER, layer_of, object_layer, layer_paint
     style = getattr(scene, "display_style", None)
@@ -203,6 +212,8 @@ def _faces_of(scene):
     loose_paint = layer_paint(scene, None) if by_layer else None
     for f in scene.loose_mesh.faces:
         if scene.entity_visible(f):
+            if owners is not None:
+                owners.append(None)
             yield f, None, loose_paint, layer_of(f)
     for g in scene.groups:
         if not scene.entity_visible(g) or getattr(g, "billboard", False):
@@ -212,6 +223,8 @@ def _faces_of(scene):
         for pg, m, paint in iter_painted_placements(g):
             for f in pg.mesh.faces:
                 own = layer_of(f)
+                if owners is not None:
+                    owners.append(pg)
                 yield (f, m, top if by_layer else paint,
                        own if own != DEFAULT_LAYER else owner)
 
@@ -253,8 +266,11 @@ def _face_geometry_py(items, camera, proj, sp):
             # still the side the mesh's own normal points to.
             normal = -normal
         if sp is not None:
-            world = [_clip_ring_to_section(r, sp) for r in world]
-            world = [r for r in world if len(r) >= 3]
+            for plane in (sp if isinstance(sp, (list, tuple)) else (sp,)):
+                world = [_clip_ring_to_section(r, plane) for r in world]
+                world = [r for r in world if len(r) >= 3]
+                if not world or len(world[0]) < 3:
+                    break
             if not world or len(world[0]) < 3:
                 out.append(None)
                 continue
@@ -331,6 +347,37 @@ def _face_geometry_native(items, camera, proj, sp, native):
     return out
 
 
+def _cut_face_geometry(scene, items, owners, camera, proj, sp):
+    """:func:`_face_geometry` with every cut the viewport makes: the
+    active section plane, the six faces of the active section box and,
+    for the faces of a group, the groups' own planes that cut it (#1776) —
+    as :func:`core.hlr.collect_geometry` cuts the line drawing over these
+    faces. Without a box or a group's plane, exactly the plain call; with
+    them, the faces they cut are clipped by all of their planes (and cast
+    their sun shadows from what is left of them)."""
+    from core.section import cut_planes, owned_planes
+    box = [p for p in cut_planes(scene) if p is not sp] \
+        if hasattr(scene, "active_section_box") else []
+    by_group = {}
+    if owned_planes(scene):
+        from core.section import cuts_by_group
+        by_group = cuts_by_group(scene)
+    if not box and not by_group:
+        return _face_geometry(items, camera, proj, sp)
+    base = (sp,) if sp is not None else ()
+    planes = [base + tuple(box) + tuple(by_group.get(id(g), ()))
+              if g is not None else base + tuple(box) for g in owners]
+    plain = [i for i, p in enumerate(planes) if len(p) == len(base)]
+    out = [None] * len(items)
+    for i, geo in zip(plain, _face_geometry([items[i] for i in plain],
+                                            camera, proj, sp)):
+        out[i] = geo
+    for i, p in enumerate(planes):
+        if len(p) != len(base):
+            out[i] = _face_geometry_py([items[i]], camera, proj, p)[0]
+    return out
+
+
 def _side_paint(eff, back: bool, default_front, back_color):
     """``(rgb or None, texture or None)`` a side of a face wears."""
     from core.materials import back_is_default
@@ -368,7 +415,8 @@ def view_faces(scene, camera, as_view: bool = True,
     from PySide6.QtGui import QVector3D
     from core.group import transformed_attrs
     from core.materials import effective_attrs
-    from core.style import DEFAULT_FACE_COLOR, effective_back_color
+    from core.style import (DEFAULT_FACE_COLOR, effective_back_color,
+                            shadow_tint)
     from core.texture import face_uv_axes
 
     style = getattr(scene, "display_style", None)
@@ -392,9 +440,10 @@ def view_faces(scene, camera, as_view: bool = True,
 
     raw = []
     casters = []          # world rings of every face that blocks the sun
-    items = list(_faces_of(scene))
-    for (face, m, paint, layer), geo in zip(items, _face_geometry(
-            items, camera, proj, sp)):
+    owners = []
+    items = list(_faces_of(scene, owners))
+    for (face, m, paint, layer), geo in zip(items, _cut_face_geometry(
+            scene, items, owners, camera, proj, sp)):
         _progress.tick()
         if geo is None:
             continue
@@ -443,6 +492,9 @@ def view_faces(scene, camera, as_view: bool = True,
                                alpha)
         if ground is not None:
             out.insert(0, ground)
+        tint = shadow_tint(style)
+        for f in out:
+            f.shadow_rgb = tint
     return out
 
 
@@ -853,6 +905,9 @@ def _cast_shadows(faces, casters, sun, proj, alpha):
         visible = _section(f.rings)
         if float(n @ d) <= 1e-6:
             dark = visible                          # turned from the sun
+            # Its own shade, not a cast shadow: a hatched shadow look keeps
+            # it plain, as the live view does.
+            f.extra["turned_from_sun"] = True
         else:
             p0 = world[0][0]
             r_lo = (world[0] @ E).min(axis=0)

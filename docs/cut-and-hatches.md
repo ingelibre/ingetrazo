@@ -19,7 +19,7 @@ line, cut by a plan section plane.
 | A heavier pen for the walls' cut | Layers panel ▸ **Cut pen** column |
 | Brick, concrete, insulation… in the cut | Layers panel ▸ **Hatch** column ▸ the hatch picker |
 | Bricks drawn as they are laid, at their real size | Hatch picker ▸ a masonry pattern ▸ **Piece** |
-| The same on screen, in the 3D view | Browser ▸ right-click the section plane ▸ **Fill of this cut ▸ Layers' hatches** |
+| The same on screen, in the 3D view | Hatch picker ▸ **Show the hatches in the model's cuts** (or Styles ▸ **Edit ▸ Modeling settings ▸ Fill**); for one section plane only, Browser ▸ right-click it ▸ **Fill of this cut ▸ Layers' hatches** |
 | A gas line dashed, yellow, with «GAS» along it | Layers panel ▸ **Line** column ▸ the line type panel |
 | All of it in a CAD program | Composer ▸ **Export view as DXF…**, or **File ▸ Export ▸ Current view as DXF** |
 
@@ -195,10 +195,13 @@ those with shapes inside are left out, and the import says which.
 
 ## 8. In the 3D view
 
-**The cut.** Right-click the section plane in the Browser ▸ **Fill of this
-cut ▸ Layers' hatches**: each layer's cut shows its hatch, as a sheet at 1:50
-draws it (bricks and joints at their real size), and the cut line takes each
-layer's cut pen. A layer without a hatch keeps the plane's fill colour.
+**The cut.** Tick **Show the hatches in the model's cuts** in the hatch
+picker, or choose **Layers' hatches** in Styles ▸ **Edit ▸ Modeling settings ▸
+Fill**: each layer's cut shows its hatch, as a sheet at 1:50 draws it (bricks
+and joints at their real size), and the cut line takes each layer's cut pen. A
+layer without a hatch keeps the fill colour. For one section plane only,
+right-click it in the Browser ▸ **Fill of this cut ▸ Layers' hatches**; a cut
+with a fill of its own does not follow the style.
 
 ![Layers' hatches in the 3D view](images/layers/model-layer-hatches.png)
 

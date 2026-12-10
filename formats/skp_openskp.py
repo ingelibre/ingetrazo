@@ -33,6 +33,7 @@ later refinement). Both joins are guarded, so PyPI 0.2.0 still imports (uncolour
 """
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from contextvars import ContextVar
 from pathlib import Path
@@ -193,6 +194,20 @@ def _cross3(a, b):
             a[0] * b[1] - a[1] * b[0])
 
 
+def _annotation_tag(x) -> dict:
+    """A dimension's or text's own tag and Hide, for the payload: an
+    annotation on a hidden tag («COTAS») stays on it instead of landing on
+    the default layer, where it showed — and went back out to .skp — in
+    plain sight."""
+    out = {}
+    name = getattr(x, "layer", "") or ""
+    if isinstance(name, str) and name and name not in ("Layer0", "Untagged"):
+        out["layer"] = name
+    if getattr(x, "hidden", False):
+        out["hidden"] = True
+    return out
+
+
 def _dimension_entry(dm, world=None):
     """One payload dimension (metres, world space) for an OpenSKP
     dimension; ``world`` lifts a definition-local one by one placement
@@ -222,6 +237,7 @@ def _dimension_entry(dm, world=None):
         if ov is not None:
             ov = list(world.mapVector(QVector3D(*ov)).toTuple())
     entry = {"a": a, "b": b, "text": getattr(dm, "text", "") or ""}
+    entry.update(_annotation_tag(dm))
     if ov is not None:
         entry["offset_vector"] = ov
     else:
@@ -232,6 +248,22 @@ def _dimension_entry(dm, world=None):
                 n = list(world.mapVector(QVector3D(*n)).toTuple())
             entry["normal"] = n
     return entry
+
+
+def _leader_label_point(point, stored):
+    """Where a leader text's label floats, from its anchor and the stored
+    3-vector. Files saved by the original application store the leader
+    as a vector FROM the anchor; files written by openskp before 1.8
+    (IngeTrazo's .skp export up to 0.5.4, and anything re-saved from
+    one) store the label's absolute position. Both shapes are in the
+    wild, so take the reading with the shorter leader: a label sits next
+    to what it points at. When the anchor is near the origin the two
+    readings land close together and either is fine."""
+    rel = math.dist((0.0, 0.0, 0.0), stored)
+    absolute = math.dist(point, stored)
+    if absolute < rel:
+        return tuple(stored)
+    return tuple(p + d for p, d in zip(point, stored))
 
 
 def _text_entry(tx, world=None):
@@ -246,7 +278,10 @@ def _text_entry(tx, world=None):
     entry = {"anchor": [c * _INCH for c in anchor],
              "text": (getattr(tx, "text", "") or "").strip(),
              "hidden": bool(getattr(tx, "hidden", False))}
+    entry.update(_annotation_tag(tx))
     if lp is not None and pt is not None:
+        if not getattr(tx, "vff_recovered", False):
+            lp = _leader_label_point(pt, lp)
         entry["label"] = [c * _INCH for c in lp]
     if world is not None:
         entry["anchor"] = list(world.map(QVector3D(*entry["anchor"]))
@@ -945,16 +980,17 @@ def _rests_on_a_face(roots, by_id, quad, cache=None) -> bool:
                 inside = not inside
         return inside
 
-    bounds = {}
-
     def walk(defn, m, depth, stack):
         if depth > _MAX_DEPTH or id(defn) in stack:
             return False
         stack = stack | {id(defn)}
-        oid = id(defn)
-        if oid not in bounds:
-            bounds[oid] = _image_geometry_bounds(defn)
-        box = bounds[oid]
+        # In ``cache``, shared by every image of the file: kept per image,
+        # each image read every vertex of every definition it walked again
+        # (VIVIENDA MULTIFAMILIAR.skp, 05-12: past 10 minutes).
+        key = ("gbounds", id(defn))
+        if key not in cache:
+            cache[key] = _image_geometry_bounds(defn)
+        box = cache[key]
         test_faces = True
         if box is not None:
             try:
@@ -1020,6 +1056,19 @@ def _image_use_key(child, placed, inherited):
     return id(child), struct.pack("=16f", *placed.data()), inherited
 
 
+class _OutOfBudget(Exception):
+    """The image attachment tests ran out of time (_IMAGE_TEST_BUDGET_S)."""
+
+
+#: More images than this in one file, and those that stay put share one
+#: group per name and tag instead of a group each.
+_IMAGE_GROUPS_MAX = 5000
+
+#: Seconds the cut-out images of one file may spend finding whether they
+#: rest on a face; the rest stay put, as plain images.
+_IMAGE_TEST_BUDGET_S = 5.0
+
+
 def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
     """Finish image attachment tests before an owned model loses geometry.
 
@@ -1030,9 +1079,11 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
     subtrees flatten their own images and never run these attachment tests.
     Only the booleans survive, not the source model or derived face geometry.
     """
+    import time
     flags = {}
     boxes: dict = {}
     has_image: dict = {}
+    deadline = [time.perf_counter() + _IMAGE_TEST_BUDGET_S]
 
     def holds_image(definition):
         """Whether anything below ``definition`` is tested: most prototypes
@@ -1060,6 +1111,13 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
             if getattr(child, "is_image", False):
                 seen = placed if world is None else world * placed
                 key = _image_use_key(child, seen, inh)
+                if key not in flags and time.perf_counter() > deadline[0]:
+                    # Past the budget an image is not tested: it stays where
+                    # it is, as a plain image (VIVIENDA MULTIFAMILIAR.skp,
+                    # 05-12: 829 487 placements of two images, one walk of
+                    # the model each, never opened). Nor is the rest of the
+                    # tree walked: a missing flag reads as False.
+                    raise _OutOfBudget
                 if key not in flags:
                     faces = _image_quad_faces(child, seen, attr_map, inh)
                     tex = next((a["texture"]["path"] for _o, _h, a in faces
@@ -1076,8 +1134,11 @@ def _image_billboard_flags(roots, by_id, attr_map, proto_ids):
             else:
                 walk(child, placed, inh, world)
 
-    for root in roots:
-        walk(root, QMatrix4x4(), None, top=True)
+    try:
+        for root in roots:
+            walk(root, QMatrix4x4(), None, top=True)
+    except _OutOfBudget:
+        pass
     return flags
 
 def _soft_edge_segments(defn, xform, out) -> None:
@@ -1139,6 +1200,115 @@ def _kept(ins, scene_hidden=frozenset()) -> bool:
                 or (scene_hidden and getattr(ins, "id", None) in scene_hidden))
 
 
+_DA = "dynamic_attributes"
+
+
+def _json_safe(value):
+    """``value`` as something the .igz (JSON) keeps: tuples become lists,
+    non-finite floats and unknown objects become strings."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    return str(value)
+
+
+def _dynamic_attrs(entity) -> dict:
+    """The ``dynamic_attributes`` dictionary of an instance, definition or
+    model, JSON-safe ({} when it has none)."""
+    dicts = getattr(entity, "attribute_dictionaries", None) or {}
+    da = dicts.get(_DA) if isinstance(dicts, dict) else None
+    return _json_safe(da) if da else {}
+
+
+def _dynamic_components(model, by_id, roots):
+    """What the file keeps of SketchUp's Dynamic Components, for the
+    prototypes and placements that carry them.
+
+    Returns ``(definitions, instances, model_da)``: ``definitions`` maps a
+    definition id to the part's own record (its dictionary holds the
+    attributes, formulas and options, in inches), ``instances`` maps an
+    instance's entity id to its current values, and ``model_da`` is the
+    model's own dictionary (a component saved as a file keeps its top-level
+    attributes there). Empty when the file has none, which is almost
+    always."""
+    definitions: dict = {}
+    for did, d in by_id.items():
+        da = _dynamic_attrs(d)
+        if da and did is not None:
+            definitions[did] = {
+                "definition": getattr(d, "name", "") or "",
+                "definition_guid": getattr(d, "guid", "") or "",
+                "is_group": bool(getattr(d, "is_group", False)),
+                "definition_attributes": da}
+    instances: dict = {}
+    for owner in list(by_id.values()) + list(roots):
+        for ins in getattr(owner, "instances", None) or ():
+            eid = getattr(ins, "id", None)
+            if eid is None or eid in instances:
+                continue
+            da = _dynamic_attrs(ins)
+            child = by_id.get(getattr(ins, "ref_idx", None))
+            if da or getattr(child, "id", None) in definitions:
+                instances[eid] = {
+                    "instance_guid": getattr(ins, "guid", "") or "",
+                    "instance_attributes": da}
+    return definitions, instances, _dynamic_attrs(model)
+
+
+def _dynamic_prototypes(roots, by_id, definitions, instances, proto_ids,
+                        uses) -> None:
+    """Make every dynamic part a prototype, with all it holds and all that
+    holds it.
+
+    A part's attributes, formulas and options belong to its placement, and
+    the formulas refer to the parts around it (parent, siblings, children):
+    flattened into one mesh, a component would lose all of that. So a
+    dynamic definition, every definition below it and every one above it
+    (up to the top of the file) stays a nested placement."""
+    if not definitions and not instances:
+        return
+    marked = {getattr(by_id.get(getattr(ins_, "ref_idx", None)), "id", None)
+              for owner in list(by_id.values()) + list(roots)
+              for ins_ in getattr(owner, "instances", None) or ()
+              if getattr(ins_, "id", None) in instances}
+    marked |= set(definitions)
+    memo: dict = {}
+
+    def walk(d, inside, stack) -> bool:
+        key = (id(d), inside)
+        if key in memo:
+            return memo[key]
+        if id(d) in stack:
+            return False
+        stack = stack | {id(d)}
+        here = inside or getattr(d, "id", None) in marked
+        hit = getattr(d, "id", None) in marked
+        for ins in getattr(d, "instances", None) or ():
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is None:
+                continue
+            if getattr(ins, "id", None) in instances:
+                hit = here = True
+            if walk(c, here, stack):
+                hit = True
+        memo[key] = hit or inside
+        if memo[key] and not (getattr(d, "is_image", False)
+                              or getattr(d, "always_faces_camera", False)):
+            proto_ids.add(d.id)
+        return memo[key]
+
+    for r in roots:
+        for ins in getattr(r, "instances", None) or ():
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is not None:
+                walk(c, getattr(ins, "id", None) in instances, frozenset())
+
+
 def _put_ident(entry, ids, hidden) -> None:
     """Note :func:`_ident`'s ``(ids, hidden)`` on a payload group or child."""
     if ids:
@@ -1160,14 +1330,24 @@ def _ident(ins, chain=(), hidden_above=False):
     return ids, bool(hidden_above or getattr(ins, "hidden", False))
 
 
-def _loose_edge_segments(defn, xform, out) -> None:
-    """Append loose edges and explicitly tagged face-bound edges."""
+def _loose_edge_segments(defn, xform, out, tagged=False) -> None:
+    """Append the transformed endpoint pairs ``(a, b)`` of ``defn``'s LOOSE
+    edges — lines that bound no face — to ``out``. Hidden edges stay out,
+    and so do the lines on a tag the file hides (``_hidden_tags``).
+
+    ``tagged=True`` (IngeTrazo's own importer) also appends the face-bound
+    edges that carry a tag of their own, and an edge with a tag comes as
+    ``(a, b, layer)``. Without it the result is plain pairs of loose lines,
+    as before 0.6.4: extensions read the file with this helper and unpack
+    ``a, b`` (#1780: «Parametric components from .skp» imported nothing).
+    Cached on the definition like the soft edges."""
     import numpy as np
 
     arr = getattr(defn, "_loose_arr", None)
     layers = getattr(defn, "_loose_layers", None)
+    bound = getattr(defn, "_loose_bound", None)
 
-    if arr is None or layers is None:
+    if arr is None or layers is None or bound is None:
         hidden_tags = _hidden_tags
         used = set()
         for face in getattr(defn, "faces", {}).values():
@@ -1176,6 +1356,7 @@ def _loose_edge_segments(defn, xform, out) -> None:
 
         pairs = []
         layers = []
+        bound = []
 
         for eid, e in getattr(defn, "edges", {}).items():
             if getattr(e, "hidden", False):
@@ -1197,6 +1378,7 @@ def _loose_edge_segments(defn, xform, out) -> None:
             pairs.append((va.x, va.y, va.z))
             pairs.append((vb.x, vb.y, vb.z))
             layers.append(layer or None)
+            bound.append(eid in used)
 
         arr = np.asarray(pairs, dtype=np.float64).reshape(-1, 3) * _INCH
 
@@ -1205,16 +1387,20 @@ def _loose_edge_segments(defn, xform, out) -> None:
             defn, "_loose_layers", layers,
             len(layers) * 8
         )
+        _remember_geometry(defn, "_loose_bound", bound, len(bound) * 8)
 
     if not len(arr):
         return
 
     wl = _world_points(arr, xform)
     for i in range(0, len(wl), 2):
+        k = i // 2
+        if not tagged and k < len(bound) and bound[k]:
+            continue                    # a face's edge: only for tagged=True
         a = wl[i]
         b = wl[i + 1]
         segment = ((a[0], a[1], a[2]), (b[0], b[1], b[2]))
-        layer = layers[i // 2] if i // 2 < len(layers) else None
+        layer = layers[k] if tagged and k < len(layers) else None
         out.append(segment + (layer,) if layer else segment)
 
 
@@ -1271,7 +1457,7 @@ def _collect(defn, xform, by_id, attr_map, out, depth, stack,
     if edges_out is not None:
         _soft_edge_segments(defn, xform, edges_out)
     if loose_out is not None:
-        _loose_edge_segments(defn, xform, loose_out)
+        _loose_edge_segments(defn, xform, loose_out, tagged=True)
     if release is not None:
         release(defn)
         # No raw face/flattening locals need to survive child recursion.
@@ -1416,6 +1602,56 @@ def _mark_projected_faces(defn, attr_map) -> None:
                 f._projected = True
 
 
+def _proto_placements(protos) -> list:
+    """How many times each prototype is placed in the model: its own
+    placements plus, through every parent that places it, the parent's."""
+    parents: dict = {}
+    for i, pr in enumerate(protos):
+        for kid in pr["children"]:
+            parents.setdefault(kid["proto"], []).append(i)
+    memo: dict = {}
+
+    def total(i, depth=0):
+        if i in memo:
+            return memo[i]
+        if depth > 64:          # a malformed file must not spin
+            return 0
+        memo[i] = 0             # a cycle counts once
+        n = len(protos[i]["instances"])
+        for par in parents.get(i, ()):
+            n += total(par, depth + 1)
+        memo[i] = n
+        return n
+
+    return [total(i) for i in range(len(protos))]
+
+
+#: A prototype placed at least this many times keeps its images inside.
+_IMAGE_PROTO_PLACEMENTS = 16
+
+
+def _keep_images_in_protos(protos, attr_map) -> None:
+    """Move the plain images of much-placed prototypes into their faces."""
+    if not any(pr.get("_images") for pr in protos):
+        return
+    counts = _proto_placements(protos)
+    for i, pr in enumerate(protos):
+        imgs = pr.get("_images")
+        if not imgs or counts[i] < _IMAGE_PROTO_PLACEMENTS:
+            continue
+        rest = []
+        for child, placed, inh, lay in imgs:
+            if not getattr(child, "is_image", False):
+                rest.append((child, placed, inh, lay))
+                continue
+            for outer, holes, attrs in _image_quad_faces(
+                    child, placed, attr_map, inh):
+                if lay:
+                    attrs = {**(attrs or {}), "layer": lay}
+                pr["faces"].append((outer, holes, attrs))
+        pr["_images"] = rest
+
+
 def _merge_equal_protos(protos):
     """Fold prototypes with identical content onto one entry, repointing
     every reference.
@@ -1448,7 +1684,8 @@ def _merge_equal_protos(protos):
             for i in bucket:
                 e = protos[i]
                 sig = repr((e["faces"], e["soft_edges"], e["children"],
-                            e.get("loose_edges"), e.get("component", True)))
+                            e.get("loose_edges"), e.get("component", True),
+                            e.get("dynamic"), e.get("enscape")))
                 first = seen.setdefault(sig, i)
                 if first != i:
                     remap[i] = first
@@ -1713,14 +1950,31 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 return True
         return False
 
+    def _subtree_faces_camera(d, stack=frozenset()):
+        if getattr(d, "always_faces_camera", False):
+            return True
+        if id(d) in stack:
+            return False
+        for ins in getattr(d, "instances", []):
+            c = by_id.get(getattr(ins, "ref_idx", None))
+            if c is not None and not getattr(c, "is_image", False) \
+                    and _subtree_faces_camera(c, stack | {id(d)}):
+                return True
+        return False
+
     def _shareable(d) -> bool:
-        # Face-me-carrying subtrees (images, face-camera components) are
-        # excluded from sharing: each copy's billboard needs its own world
-        # spot. Tagged-instance-carrying subtrees too: each copy's tagged
-        # subtree must extract as its own layer group (the tagged child
-        # itself usually re-shares one level down, with per-placement
-        # layers). Hidden placements count as tagged ones (``_kept``).
-        return not (_subtree_has_faceme(d) or _subtree_has_kept(d))
+        # Face-camera components are excluded from sharing: each copy's
+        # billboard needs its own world spot. Plain images no longer are
+        # (06-12): a prototype placed many times keeps them inside, drawn
+        # once and repeated by the GPU, and one placed a few times sends
+        # them out per placement as before (_keep_images_in_protos) — a
+        # plant whose leaves are images was copied whole, leaves and all,
+        # for each of its 829 387 leaf placements. Tagged-instance-carrying
+        # subtrees too: each copy's tagged subtree must extract as its own
+        # layer group (the tagged child itself usually re-shares one level
+        # down, with per-placement layers). Hidden placements count as
+        # tagged ones (``_kept``).
+        return not (_subtree_faces_camera(d) or _subtree_has_kept(d))
 
     proto_ids = set()
     for did, cnt in uses.items():
@@ -1783,6 +2037,16 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 continue
             proto_ids.add(child.id)
             _promote_nested(child)
+    # Dynamic Components keep their attributes, formulas and options on each
+    # part, and the formulas read the parts around it: a part with them, all
+    # it holds and all that holds it stay nested placements.
+    dyn_defs, dyn_instances, dyn_model = _dynamic_components(model, by_id, roots)
+    # A render plug-in's lights and library objects belong to a placement
+    # too: those parts stay placements the same way.
+    from formats import skp_enscape
+    ens_defs, ens_instances = skp_enscape.collect(by_id, roots)
+    _dynamic_prototypes(roots, by_id, {**dyn_defs, **ens_defs},
+                        {**dyn_instances, **ens_instances}, proto_ids, uses)
     # Which definitions the file places as GROUPS, not components (see
     # openskp_compat): they import as groups.
     from formats import openskp_compat
@@ -1903,7 +2167,7 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                 if entry is not None:
                     loose.append(entry)
         lines: list = []
-        _loose_edge_segments(r, ident, lines)
+        _loose_edge_segments(r, ident, lines, tagged=True)
         if loose or lines:
             loose_edges = SoftSegments()
             _soft_edge_segments(r, ident, loose_edges)
@@ -2041,6 +2305,10 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                        # face-me pieces inside, in local coordinates: they
                        # leave as billboards once the placements are known
                        "_images": local_images}
+        if did in dyn_defs:
+            protos[idx]["dynamic"] = dyn_defs[did]
+        if did in ens_defs:
+            protos[idx]["enscape"] = ens_defs[did]
         return idx
 
     for (did, inh), uses in list(proto_uses.items()):
@@ -2063,6 +2331,17 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         if any(u[4] for u in uses):
             # And whether each copy is hidden: one can be, the next not.
             protos[idx]["instance_hidden"] = [u[4] for u in uses]
+
+    # Images inside a prototype placed many times stay IN it, as textured
+    # faces in its local coordinates: the view then draws them once and the
+    # GPU repeats them (instancing). The file has no face-me flag for an
+    # image, and the program that made it never turns one: only the
+    # free-standing cut-outs placed a few times (the plaza's bull and
+    # statue) are turned here. Taken out one per placement, the 829 387
+    # leaves of VIVIENDA MULTIFAMILIAR.skp (05-12) were as many groups and
+    # never finished preparing the view. "Always faces camera" components
+    # still leave as billboards.
+    _keep_images_in_protos(protos, attr_map)
 
     # The face-me pieces a prototype holds turn toward the camera from
     # their own WORLD spot, so they leave it like the ones outside any
@@ -2091,6 +2370,11 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     # "always faces camera" component (Susan) flattens its whole subtree
     # into one billboard group — the flag decides, no heuristic needed.
     image_boxes: dict = {}
+    # A file with a great many images (a hedge of 829 387 leaf images,
+    # VIVIENDA MULTIFAMILIAR.skp, 05-12): one group each never finished
+    # preparing the view and filled the memory. Past _IMAGE_GROUPS_MAX the
+    # images that stay put share one group per name and tag.
+    merged: dict | None = {} if len(image_uses) > _IMAGE_GROUPS_MAX else None
     for child, placed, inh, lay in image_uses:
         if getattr(child, "is_image", False):
             faces = _image_quad_faces(child, placed, attr_map, inh)
@@ -2100,7 +2384,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
             # face, like a logo on a device (#429): the file has no face-me
             # flag for images, and they are never turned.
             if image_flags is not None:
-                billboard = image_flags[_image_use_key(child, placed, inh)]
+                billboard = image_flags.get(
+                    _image_use_key(child, placed, inh), False)
             else:
                 billboard = bool(tex and _image_has_cutout(tex)
                                  and not _rests_on_a_face(
@@ -2111,6 +2396,22 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
                      inherited=inh)
             billboard = True
         if not faces:
+            continue
+        if merged is not None and not billboard:
+            mkey = (getattr(child, "name", None) or name, lay)
+            gp = merged.get(mkey)
+            if gp is not None:
+                gp["faces"].extend(faces)
+                continue
+            # With (no) edge flags of the file's own: the bulk build, in
+            # one vectorised pass and with no coplanar fusion, which a
+            # quarter of a million picture quads do not need.
+            gp = merged[mkey] = {"name": mkey[0], "faces": list(faces),
+                                 "billboard": False,
+                                 "soft_edges": SoftSegments()}
+            if lay:
+                gp["layer"] = lay
+            groups.append(gp)
             continue
         gp = {"name": getattr(child, "name", None) or name,
               "faces": faces, "billboard": billboard}
@@ -2129,6 +2430,14 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     by_id.clear()
 
     payload = {"backend": "openskp", "groups": groups, "protos": protos}
+    if dyn_instances or dyn_defs or dyn_model:
+        # What SketchUp's Dynamic Components keep, by the placement's entity
+        # id (its first ``skp_ids``); the definitions' own are on the protos.
+        payload["dynamic"] = {
+            "instances": dyn_instances, "model": dyn_model,
+            "name": Path(skp_path).stem if skp_path else ""}
+    if ens_instances:
+        payload["enscape_instances"] = ens_instances
     if not groups and not any(e["faces"] or e["children"]
                               or e.get("loose_edges") for e in protos):
         # Nothing to draw. Either the parser missed the geometry (→ None,
@@ -2220,8 +2529,13 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         if entry:
             texts.append(entry)
     for did, defn in (getattr(model, "definitions", None) or {}).items():
+        # Every text a group or component carries, placed once per copy
+        # (a pipe label inside a tank component was lost on import, and so
+        # on a .skp round-trip): the recovered VFF ones and the ordinary
+        # point-anchored ones alike.
         recovered = [tx for tx in (getattr(defn, "texts", None) or [])
-                     if getattr(tx, "vff_recovered", False)
+                     if (getattr(tx, "vff_recovered", False)
+                         or getattr(tx, "point", None) is not None)
                      and (getattr(tx, "text", "") or "").strip()]
         if not recovered:
             continue
@@ -2255,7 +2569,25 @@ def parse(path, progress=None):
     openskp_compat.reset_group_definitions()
     if progress is not None:
         progress(0.1, "Parsing .skp (OpenSKP)…")
-    model = _parse_raw(openskp, openskp_compat, path)
+    from formats import skp_rust
+    model = skp_rust.parse_model(openskp_compat, path)
+    if model is None or getattr(model, "_ingetrazo_partial", False):
+        partial = model
+        openskp_compat.reset_group_definitions()
+        try:
+            model = _parse_raw(openskp, openskp_compat, path)
+        except Exception:
+            if partial is None:
+                raise
+            # The Python reader cannot read it at all: what the Rust one
+            # read is better than nothing.
+            import logging
+            logging.getLogger(__name__).warning(
+                "Python .skp reader failed on %s; keeping the Rust reader's "
+                "partial model", path, exc_info=True)
+            model = skp_rust.parse_model(openskp_compat, path)
+            if model is None:
+                raise
     if progress is not None:
         progress(0.6, "Building geometry…")
     # This model is private to this parse. Direct _adapt callers keep the

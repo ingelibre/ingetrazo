@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 from array import array
-from PySide6.QtGui import QVector3D, QVector4D
+from PySide6.QtGui import QMatrix4x4, QVector3D
 from core.group import Group
 from views.viewport._support import GL_LINES, GL_TRIANGLES, _content_ver
 
@@ -356,9 +356,8 @@ class BillboardMixin:
                 continue
             self._program.setUniformValue1f(self._loc_fade, fade)
             if getattr(g, "billboard", False) == "mesh":
-                # Imported face-me silhouette: its REAL geometry (a cut
-                # outline, not a rectangle) turns toward the camera.
-                self._draw_faceme_mesh(g)
+                # A component that faces the camera is drawn like any other
+                # component, turned: _draw_turning_faces / _edges (#1648).
                 continue
             quad = self._billboard_quad(g)
             if quad is None:
@@ -481,75 +480,306 @@ class BillboardMixin:
         cache[id(g)] = (key, entry)
         return entry
 
-    def _draw_faceme_mesh(self, g) -> None:
-        """Draw a mesh face-me billboard: rotate its geometry around the
-        vertical axis through its anchor so its plane faces the camera NOW.
-        Runs inside the billboard pass (textured, billboard VAO bound)."""
+    # ---- Components that always face the camera (#1648) ---------------------
+    # They are drawn like any other component — the same baked arrays (shade,
+    # paint, textures, back faces, edges) the model passes draw — through one
+    # matrix per frame that turns them about the vertical axis through their
+    # feet. The shader re-shades the turned faces from that matrix, as it does
+    # an instanced copy (u_reshade), so a turned tree is lit like a still one.
+    # The arrays go to the GPU once, while the components keep their content;
+    # a frame only sets the matrix.
+
+    def _turning_figures(self) -> list:
+        """The visible components that turn their geometry toward the camera."""
+        return [g for g in self._faceme_figures()
+                if getattr(g, "billboard", False) == "mesh"]
+
+    def _faceme_turn(self, g):
+        """The matrix that turns ``g`` toward the camera now, about the
+        vertical axis through its feet (a Move/Rotate drag's offset riding
+        along) — or None for an empty one."""
         base = self._faceme_base(g)
         if base is None:
-            return
-        arrays, colors, anchor, nh = base
-        import numpy as np
-        if len(anchor) < 3:                      # an older cached entry
-            anchor = np.array([anchor[0], anchor[1], 0.0])
-        # Preview transform (Move/Rotate drag): the figure follows the
-        # cursor through THIS pass, camera-facing with its baked UVs —
-        # see _billboard_quad for the simple-quad twin.
+            return None
+        _arrays, _colors, anchor, nh = base
+        ax, ay = float(anchor[0]), float(anchor[1])
+        az = float(anchor[2]) if len(anchor) > 2 else 0.0
         ox = oy = oz = 0.0
         if id(g) in (getattr(self, "_preview_groups", None) or ()):
             m = getattr(self, "_preview_matrix", None)
             if m is not None:
-                p = m.map(QVector3D(anchor[0], anchor[1], anchor[2]))
-                ox, oy, oz = (p.x() - anchor[0], p.y() - anchor[1],
-                              p.z() - anchor[2])
+                p = m.map(QVector3D(ax, ay, az))
+                ox, oy, oz = p.x() - ax, p.y() - ay, p.z() - az
             else:
                 off = getattr(self, "_preview_offset", None)
                 if off is not None:
                     ox, oy, oz = off.x(), off.y(), off.z()
-        fd = self._faceme_dir(QVector3D(anchor[0] + ox, anchor[1] + oy,
-                                        anchor[2] + oz))
-        d = np.array([fd.x(), fd.y()])
-        ln = float(np.hypot(d[0], d[1]))
-        d = nh if ln < 1e-9 else d / ln
-        cos = float(nh[0] * d[0] + nh[1] * d[1])
-        sin = float(nh[0] * d[1] - nh[1] * d[0])
+        fd = self._faceme_dir(QVector3D(ax + ox, ay + oy, az + oz))
+        dx, dy = fd.x(), fd.y()
+        ln = math.hypot(dx, dy)
+        if ln < 1e-9:
+            dx, dy = float(nh[0]), float(nh[1])
+        else:
+            dx, dy = dx / ln, dy / ln
+        cos = float(nh[0]) * dx + float(nh[1]) * dy
+        sin = float(nh[0]) * dy - float(nh[1]) * dx
+        turn = QMatrix4x4()
+        turn.translate(ax + ox, ay + oy, az + oz)
+        turn.rotate(math.degrees(math.atan2(sin, cos)), 0.0, 0.0, 1.0)
+        turn.translate(-ax, -ay, -az)
+        return turn
 
-        def _rotated(arr):
-            a = arr.copy()
-            x = a[:, 0] - anchor[0]
-            y = a[:, 1] - anchor[1]
-            a[:, 0] = anchor[0] + cos * x - sin * y + ox
-            a[:, 1] = anchor[1] + sin * x + cos * y + oy
-            if oz:
-                a[:, 2] += oz
-            return a
+    def _turning_pack(self, groups) -> dict:
+        """``{id(group): ranges}`` of the turning components' arrays in the
+        pass's own buffers, sent again only when one of them changed.
+        Whether one changed is asked again only when what their bakes
+        depend on moved (the scene's version, the style's tint, the layers'
+        look — the keys the buffers' own sync reads): an orbit asks
+        nothing. Looking up 3 118 figures' bakes on every frame was ~0.1 s
+        of each frame of VIVIENDA MULTIFAMILIAR.skp (06-12)."""
+        from views.viewport._support import _cache_ver
+        quick = (_cache_ver(self), tuple(map(id, groups)),
+                 getattr(self, "_edges_front_tint", None),
+                 getattr(self, "_edges_layer_look", None),
+                 id(getattr(self, "style_override", None)),
+                 id(getattr(self, "plano_style", None)))
+        memo = getattr(self, "_turn_pack", None)
+        if memo is not None and len(memo) > 2 and memo[2] == quick:
+            return memo[1]
+        chunks = [(g, self._group_chunk(g)) for g in groups]
+        key = tuple((id(g), id(ch)) for g, ch in chunks)
+        if memo is not None and memo[0] == key:
+            self._turn_pack = (key, memo[1], quick)
+            return memo[1]
+        if getattr(self, "_turn_vcol_vao", None) is None:
+            self._turn_vcol_vao, self._turn_vcol_vbo = \
+                self._create_dynamic_vcol()
+            self._turn_tex_vao, self._turn_tex_vbo = self._create_dynamic_uv()
+            self._turn_edges_vao, self._turn_edges_vbo = self._create_dynamic()
+            self._turn_dback_vao, self._turn_dback_vbo = self._create_dynamic()
+        parts: dict = {"vcol": [], "tex": [], "edges": [], "dback": []}
+        sizes = dict.fromkeys(parts, 0)
+        ranges: dict = {}
 
-        for (path, _shade), arr in arrays.items():
-            # billboards turn toward the camera: no fixed-normal shade
-            tex = self._get_texture(path)
-            if tex is None:
+        def put(name, raw, stride):
+            start = sizes[name] // stride
+            parts[name].append(raw)
+            sizes[name] += len(raw)
+            return start, len(raw) // stride
+
+        for g, ch in chunks:
+            runs = []
+            for tkey, raw in (ch["by_texture"] or {}).items():
+                if raw:
+                    runs.append((tkey,) + put("tex", raw, 20))
+            ranges[id(g)] = {
+                "vcol": put("vcol", ch["vcol"] or b"", 24),
+                "tex": runs,
+                "edges": put("edges", ch["edges"] or b"", 12),
+                "dback": put("dback", ch["dback"] or b"", 12),
+            }
+        for vbo, name in ((self._turn_vcol_vbo, "vcol"),
+                          (self._turn_tex_vbo, "tex"),
+                          (self._turn_edges_vbo, "edges"),
+                          (self._turn_dback_vbo, "dback")):
+            raw = b"".join(parts[name])
+            vbo.bind()
+            vbo.allocate(raw or b"\0" * 24, max(len(raw), 24))
+            vbo.release()
+        self._turn_pack = (key, ranges, quick)
+        return ranges
+
+    def _set_turn(self, turn) -> None:
+        """Send ``turn`` (None: identity) as the per-instance matrix the
+        shader reads — a constant attribute, as every non-instanced draw has."""
+        locs = getattr(self, "_loc_inst", None)
+        if not locs or locs[0] < 0:
+            return
+        attrib = self._gl.glVertexAttrib4f
+        if isinstance(turn, list):            # 16 floats, column by column
+            for i, loc in enumerate(locs):
+                attrib(loc, *turn[4 * i:4 * i + 4])
+            return
+        for i, loc in enumerate(locs):
+            if turn is None:
+                col = [1.0 if r == i else 0.0 for r in range(4)]
+            else:
+                c = turn.column(i)
+                col = [c.x(), c.y(), c.z(), c.w()]
+            attrib(loc, *col)
+
+    def _turning_draws(self) -> list:
+        """``[(group, ranges, turn, fade)]`` to draw this frame — worked out
+        once per frame: the faces' pass and the edges' pass both ask."""
+        fkey = (getattr(self, "_tick", 0), id(self.scene))
+        memo = getattr(self, "_turning_draws_memo", None)
+        if memo is not None and memo[0] == fkey:
+            return memo[1]
+        out = self._turning_draws_now()
+        self._turning_draws_memo = (fkey, out)
+        return out
+
+    def _turning_draws_now(self) -> list:
+        groups = self._turning_figures()
+        if not groups or self._program is None:
+            return []
+        pack = self._turning_pack(groups)
+        moving = getattr(self, "_preview_groups", None) or ()
+        # Who draws, with what fade and base, changes with what the pack
+        # is keyed on and the open context — not with the camera.
+        tp = getattr(self, "_turn_pack", None)
+        lkey = (tp[2] if tp is not None and len(tp) > 2 else id(pack),
+                id(self.scene.edit_group),
+                getattr(self, "_edit_rest_mode", None),
+                getattr(self, "edit_rest_fade", None))
+        lmemo = getattr(self, "_turn_live", None)
+        if lmemo is not None and lmemo[0] == lkey:
+            live, anchors, nh = lmemo[1]
+        else:
+            live = []
+            for g in groups:
+                fade = self._edit_rest_fade(g)
+                if fade is None:
+                    continue
+                base = self._faceme_base(g)
+                if base is None:
+                    continue
+                live.append((g, fade, base))
+            anchors = nh = None
+        if not live:
+            return []
+        # Every figure's turn at once (the rule of ``_faceme_turn``, which
+        # a figure being dragged still takes): about the vertical through
+        # its feet, toward the eye — or the view direction, in parallel.
+        # One by one with Qt matrices it was ~0.1 s of each orbit frame of
+        # a model with 3 118 of them (06-12).
+        import numpy as np
+        if anchors is None:
+            anchors = np.array([[float(b[2][0]), float(b[2][1])]
+                                for _g, _f, b in live], dtype=np.float64)
+            nh = np.array([[float(b[3][0]), float(b[3][1])]
+                           for _g, _f, b in live], dtype=np.float64)
+            self._turn_live = (lkey, (live, anchors, nh))
+        cam = self.camera
+        eye = cam.eye()
+        if cam.perspective:
+            d = np.array([eye.x(), eye.y()]) - anchors
+        else:
+            t = cam.target
+            d = np.broadcast_to(np.array([eye.x() - t.x(), eye.y() - t.y()]),
+                                anchors.shape).copy()
+        ln = np.hypot(d[:, 0], d[:, 1])
+        flat = ln < 1e-9
+        d[flat] = nh[flat]
+        d[~flat] /= ln[~flat, None]
+        cos = nh[:, 0] * d[:, 0] + nh[:, 1] * d[:, 1]
+        sin = nh[:, 0] * d[:, 1] - nh[:, 1] * d[:, 0]
+        r = np.hypot(cos, sin)
+        zero = r < 1e-12
+        c = np.where(zero, 1.0, cos / np.where(zero, 1.0, r))
+        sn = np.where(zero, 0.0, sin / np.where(zero, 1.0, r))
+        ax, ay = anchors[:, 0], anchors[:, 1]
+        tx = ax - c * ax + sn * ay
+        ty = ay - sn * ax - c * ay
+        cols = np.stack([c, sn, np.zeros_like(c), np.zeros_like(c),
+                         -sn, c, np.zeros_like(c), np.zeros_like(c),
+                         np.zeros_like(c), np.zeros_like(c), np.ones_like(c),
+                         np.zeros_like(c),
+                         tx, ty, np.zeros_like(c), np.ones_like(c)], axis=1)
+        rows = cols.astype(np.float32).tolist()
+        out = []
+        for (g, fade, _b), turn in zip(live, rows):
+            if id(g) in moving:
+                turn = self._faceme_turn(g)       # its drag offset rides
+                if turn is None:
+                    continue
+            out.append((g, pack[id(g)], turn, fade))
+        return out
+
+    def _draw_turning_faces(self, mode, style) -> None:
+        """The faces of the components that face the camera, drawn as the
+        model's own faces are, turned (see the section's note)."""
+        if mode == "wireframe":
+            return
+        draws = self._turning_draws()
+        if not draws:
+            return
+        from views.viewport._support import (_NO_BACK_TINT, GL_CULL_FACE,
+                                             GL_FRONT,
+                                             GL_POLYGON_OFFSET_FILL)
+        gl, prog = self._gl, self._program
+        gl.glEnable(GL_POLYGON_OFFSET_FILL)
+        gl.glPolygonOffset(1.0, 1.0)
+        prog.setUniformValue(self._loc_reshade, 1)
+        self._set_back_face_color()
+        plain = mode in ("hidden_line", "monochrome")
+        front = style.front_color
+        for _g, r, turn, fade in draws:
+            self._set_turn(turn)
+            prog.setUniformValue1f(self._loc_fade, fade)
+            start, n = r["vcol"]
+            if n:
+                if plain:
+                    prog.setUniformValue(self._loc_use_vcolor, 0)
+                    self._set_color(front[0], front[1], front[2], 1.0)
+                else:
+                    prog.setUniformValue(self._loc_use_vcolor, 1)
+                self._turn_vcol_vao.bind()
+                gl.glDrawArrays(GL_TRIANGLES, start, n)
+                self._turn_vcol_vao.release()
+                prog.setUniformValue(self._loc_use_vcolor, 0)
+            if r["tex"]:
+                self._turn_tex_vao.bind()
+                for tkey, start, n in r["tex"]:
+                    path, shade = (tkey if isinstance(tkey, tuple)
+                                   else (tkey, 1.0))
+                    if plain:
+                        self._set_color(front[0], front[1], front[2], 1.0)
+                    elif mode == "shaded":
+                        cr, cg, cb = self._texture_avg_color(path)
+                        prog.setUniformValue1f(self._loc_shade, float(shade))
+                        self._set_color(cr, cg, cb, 1.0)
+                    else:
+                        tex = self._get_texture(path)
+                        if tex is None:
+                            continue
+                        prog.setUniformValue(self._loc_use_tex, 1)
+                        prog.setUniformValue1f(self._loc_shade, float(shade))
+                        self._set_cutout(getattr(tex, "_cutout", False))
+                        tex.bind(0)
+                    gl.glDrawArrays(GL_TRIANGLES, start, n)
+                    prog.setUniformValue(self._loc_use_tex, 0)
+                    self._set_cutout(False)
+                prog.setUniformValue1f(self._loc_shade, 1.0)
+                self._turn_tex_vao.release()
+            start, n = r["dback"]
+            if n and not _NO_BACK_TINT and mode in ("textures", "shaded"):
+                # The default back, as the model's face pass draws it.
+                gl.glEnable(GL_CULL_FACE)
+                gl.glCullFace(GL_FRONT)
+                self._turn_dback_vao.bind()
+                gl.glDrawArrays(GL_TRIANGLES, start, n)
+                self._turn_dback_vao.release()
+                gl.glDisable(GL_CULL_FACE)
+        self._set_turn(None)
+        prog.setUniformValue(self._loc_reshade, 0)
+        prog.setUniformValue1f(self._loc_fade, 0.0)
+        gl.glDisable(GL_POLYGON_OFFSET_FILL)
+
+    def _draw_turning_edges(self) -> None:
+        """Their edges, in the colour and state the model's edge pass set."""
+        draws = self._turning_draws()
+        if not draws:
+            return
+        prog = self._program
+        self._turn_edges_vao.bind()
+        for _g, r, turn, fade in draws:
+            start, n = r["edges"]
+            if not n:
                 continue
-            a = _rotated(arr)
-            raw = a.tobytes()
-            self._billboard_vbo.bind()
-            self._billboard_vbo.allocate(raw, len(raw))
-            self._billboard_vbo.release()
-            tex.bind(0)
-            self._gl.glDrawArrays(GL_TRIANGLES, 0, len(a))
-        if colors:
-            # Solid-colour runs (vector-art face-me like Susan): same VAO,
-            # texture sampling off, u_color per run; restore for the pass.
-            self._program.setUniformValue(self._loc_use_tex, 0)
-            for col, arr in colors.items():
-                r, gc, b = col[0], col[1], col[2]
-                self._program.setUniformValue(
-                    self._loc_color, QVector4D(r, gc, b, 1.0))
-                self._program.setUniformValue(
-                    self._loc_back_color, QVector4D(r, gc, b, 1.0))
-                a = _rotated(arr)
-                raw = a.tobytes()
-                self._billboard_vbo.bind()
-                self._billboard_vbo.allocate(raw, len(raw))
-                self._billboard_vbo.release()
-                self._gl.glDrawArrays(GL_TRIANGLES, 0, len(a))
-            self._program.setUniformValue(self._loc_use_tex, 1)
+            self._set_turn(turn)
+            prog.setUniformValue1f(self._loc_fade, fade)
+            self._gl.glDrawArrays(GL_LINES, start, n)
+        self._turn_edges_vao.release()
+        self._set_turn(None)
+        prog.setUniformValue1f(self._loc_fade, 0.0)

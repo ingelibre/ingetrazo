@@ -8,7 +8,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QMatrix4x4, QVector2D, QVector3D
 from PySide6.QtOpenGL import (QOpenGLFramebufferObject,
                               QOpenGLFramebufferObjectFormat)
-from core.style import sees_through_faces
+from core.style import sees_through_faces, shadow_ink, shadow_tint
+from core.edge_style import shadow_dashes_px
 from views.viewport._support import (GL_TRIANGLES, GL_COLOR_BUFFER_BIT,
                                      GL_DEPTH_BUFFER_BIT, GL_DEPTH_TEST,
                                      GL_CLIP_DISTANCE0, GL_BLEND, GL_LEQUAL,
@@ -47,6 +48,12 @@ class ShadowMixin:
     #: shadow — the sun passes through glass.
     _SHADOW_OPACITY_MIN = 0.7
 
+    def _translucent_shadows(self) -> bool:
+        """Whether translucent casters let the sun through (#1387): the
+        scene's Shadows setting."""
+        return bool(getattr(getattr(self.scene, "shadows", None),
+                            "translucent", False))
+
     def _sun_dir_now(self):
         """Unit vector toward the sun for the scene's shadow settings —
         ``None`` when there is nothing to cast (shadows off, kill switch
@@ -59,6 +66,44 @@ class ShadowMixin:
             return None
         from core.sun import scene_sun_direction
         return scene_sun_direction(self.scene)
+
+    def _stroke_px(self) -> float:
+        """One logical pixel in framebuffer pixels: the screen's scale, or
+        the export's line scale, as the edges use it."""
+        if self._export_size is not None:
+            return float(max(1, getattr(self, "_export_edge_px", 1)))
+        return max(1.0, float(self.devicePixelRatioF()))
+
+    def _set_shadow_look_uniforms(self, style) -> None:
+        """The style's shadow look (Styles ▸ Faces): hatched fill, the
+        outline and their colour (basic.frag)."""
+        loc = self._loc_shadow_look
+        scale = self._stroke_px()
+        fill = {"hatch": 1, "hand": 2, "scribble": 3}.get(
+            getattr(style, "shadow_fill", "plain"), 0)
+        self._program.setUniformValue(loc["u_shadow_fill"], fill)
+        self._program.setUniformValue1f(
+            loc["u_hatch_px"], float(getattr(style, "shadow_hatch_spacing", 6)) * scale)
+        outline = (float(getattr(style, "shadow_outline_width", 1)) * scale
+                   if getattr(style, "shadow_outline", False) else 0.0)
+        self._program.setUniformValue1f(loc["u_shadow_outline_px"], outline)
+        self._program.setUniformValue(loc["u_shadow_ink"],
+                                      QVector3D(*shadow_ink(style)))
+        self._program.setUniformValue(loc["u_shadow_tint"],
+                                      QVector3D(*shadow_tint(style)))
+        self._program.setUniformValue1f(loc["u_stroke_px"], scale)
+        import math
+        from PySide6.QtGui import QVector2D
+        a = math.radians(float(getattr(style, "shadow_hatch_angle", 58)))
+        self._program.setUniformValue(loc["u_hatch_dir"],
+                                      QVector2D(math.cos(a), math.sin(a)))
+        self._program.setUniformValue1f(
+            loc["u_hatch_width_px"], float(getattr(style, "shadow_hatch_width", 1)) * scale)
+        dashes = shadow_dashes_px(style, self.scene, scale)
+        self._program.setUniformValue(loc["u_shadow_dash_count"], len(dashes))
+        for i in range(8):
+            self._program.setUniformValue1f(loc[f"u_shadow_dash[{i}]"],
+                                            dashes[i] if i < len(dashes) else 0.0)
 
     def _set_soft_shadow_uniforms(self) -> None:
         """Soft sun shadows (#1281) for the map this frame samples: the
@@ -83,20 +128,37 @@ class ShadowMixin:
     #: columns, the figure's away from its feet (Marco, 16-11, sheet L-08).
     _SHADOW_BIAS_TUNED = (0.0004, 0.01, 0.0006)
     _SHADOW_BIAS_MAX_M = (0.015, 0.50, 0.02)
+    #: The same margins in TEXELS of the map they are used with. Tuned on
+    #: the whole-model map (2 048 texels across 2r, 3r deep), they were
+    #: 1.2, 31 and 1.8 of its texels; the export's 8 192 map and the view's
+    #: fitted one (#958) have finer texels but kept those depth margins in
+    #: metres, so on a small model the shadow began several millimetres off
+    #: its base, a box of 5 cm seemed to float (user report,
+    #: 01-12). Capped at the same count of their own texels instead.
+    #: (tuned × 3r / (2r / 2 048) = tuned × 3 072: the whole-model view map
+    #: keeps exactly the tuned values.)
+    _SHADOW_BIAS_TEXELS = (0.0004 * 3072.0, 0.01 * 3072.0, 0.0006 * 3072.0)
 
     @classmethod
-    def _shadow_biases(cls, light_vp) -> tuple[float, float, float]:
+    def _shadow_biases(cls, light_vp, size=None) -> tuple[float, float, float]:
         """``(caster constant, caster slope cap, receiver constant)`` in the
         map's depth units for ``light_vp``: the tuned values, capped at
-        :attr:`_SHADOW_BIAS_MAX_M` metres of its depth range."""
+        :attr:`_SHADOW_BIAS_MAX_M` metres of its depth range and, given
+        the map's side in texels (``size``), at
+        :attr:`_SHADOW_BIAS_TEXELS` of its texels."""
         tuned = cls._SHADOW_BIAS_TUNED
         if light_vp is None:
             return tuned
-        depth = cls._shadow_footprint(light_vp)[1]
+        across, depth = cls._shadow_footprint(light_vp)
         if not depth > 0.0:
             return tuned
-        return tuple(min(t, m / depth)
-                     for t, m in zip(tuned, cls._SHADOW_BIAS_MAX_M))
+        out = tuple(min(t, m / depth)
+                    for t, m in zip(tuned, cls._SHADOW_BIAS_MAX_M))
+        if size and across > 0.0:
+            texel = across / float(size)
+            out = tuple(min(b, k * texel / depth)
+                        for b, k in zip(out, cls._SHADOW_BIAS_TEXELS))
+        return out
 
     @staticmethod
     def _shadow_footprint(light_vp) -> tuple[float, float]:
@@ -138,8 +200,10 @@ class ShadowMixin:
         loz = min(lo.z(), 0.0)
         cz = (loz + hi.z()) / 2.0
         # Half-diagonal of the dominant extent (≤ 0.87×max side), with
-        # margin so rims never clip against the map's edge.
-        r = max(hi.x() - lo.x(), hi.y() - lo.y(), hi.z() - loz, 2.0) * 0.87
+        # margin so rims never clip against the map's edge. No 2 m floor
+        # any more: a model smaller than that got the margins and texels
+        # of a 2 m one, and its shadows floated off it (user report, 01-12).
+        r = max(hi.x() - lo.x(), hi.y() - lo.y(), hi.z() - loz, 0.05) * 0.87
         r *= 1.25
         center = QVector3D(cx, cy, cz)
         eye = center + QVector3D(d[0], d[1], d[2]) * (r * 2.0)
@@ -218,7 +282,8 @@ class ShadowMixin:
                tuple((round(c.x(), 4), round(c.y(), 4), round(c.z(), 4),
                       round(c.w(), 4)) for c in clips),
                round(lo.x(), 2), round(lo.y(), 2), round(lo.z(), 2),
-               round(hi.x(), 2), round(hi.y(), 2), round(hi.z(), 2))
+               round(hi.x(), 2), round(hi.y(), 2), round(hi.z(), 2),
+               self._translucent_shadows())
         # The light matrix is a pure function of the sun and the bounds —
         # all of them in the key — so deriving it every frame costs two
         # matrix builds and keeps it in step with the map. It must NOT hang
@@ -428,7 +493,12 @@ class ShadowMixin:
         prog.bind()
         prog.setUniformValue(self._loc_d_mvp, light_vp)
         prog.setUniformValue(self._loc_d_use_tex, 0)
-        const, slope_max, _recv = self._shadow_biases(light_vp)
+        # Translucent shadows (#1387): every caster covers the map as much
+        # as it is opaque; off, the classic rule below.
+        dither = self._translucent_shadows()
+        prog.setUniformValue(self._loc_d_cast_dither, int(dither))
+        prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
+        const, slope_max, _recv = self._shadow_biases(light_vp, size)
         prog.setUniformValue1f(self._loc_d_bias_const, const)
         prog.setUniformValue1f(self._loc_d_bias_slope_max, slope_max)
         clips = getattr(self, "_clip_vecs", None) or []
@@ -448,10 +518,15 @@ class ShadowMixin:
                 self._gl.glDrawArrays(GL_TRIANGLES, 0, self._faces_count)
             # The .skp translucency rule: under 70 % opacity a material
             # casts NO shadow (glass lets the sun through); at or above it,
-            # it casts like a solid.
+            # it casts like a solid. With translucent shadows each run
+            # casts as much as it is opaque instead.
             for a, _fc, start, count in self._tcol_runs:
-                if a >= self._SHADOW_OPACITY_MIN:
+                if dither:
+                    prog.setUniformValue1f(self._loc_d_cast_opacity, float(a))
                     self._gl.glDrawArrays(GL_TRIANGLES, start, count)
+                elif a >= self._SHADOW_OPACITY_MIN:
+                    self._gl.glDrawArrays(GL_TRIANGLES, start, count)
+            prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
             self._faces_vao.release()
         if self._tex_runs or self._ttex_runs:
             # Textured faces cast with their ALPHA CUTOUT: a chain-link
@@ -475,8 +550,12 @@ class ShadowMixin:
             for (path, _shade), start, count in self._tex_runs:
                 _cast_run(path, start, count)
             for (path, _shade), a, _fc, start, count in self._ttex_runs:
-                if a >= self._SHADOW_OPACITY_MIN:
+                if dither:
+                    prog.setUniformValue1f(self._loc_d_cast_opacity, float(a))
                     _cast_run(path, start, count)
+                elif a >= self._SHADOW_OPACITY_MIN:
+                    _cast_run(path, start, count)
+            prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
             prog.setUniformValue(self._loc_d_use_tex, 0)
             self._tex_faces_vao.release()
         saved = getattr(self, "_frame_planes", None)
@@ -517,11 +596,48 @@ class ShadowMixin:
                         extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
                 prog.setUniformValue(self._loc_d_use_tex, 0)
                 entry["tex_vao"].release()
+            # Glass drawn instanced (_draw_instanced_glass) casts here, by
+            # the rule the consolidated runs follow above: under 70 %
+            # opacity none, unless translucent shadows (then as much as
+            # it is opaque).
+            if getattr(self, "_glass_inst_sync", False) and (
+                    entry.get("gcol_runs") or entry.get("gtex_runs")):
+                def casts(a):
+                    if dither:
+                        prog.setUniformValue1f(self._loc_d_cast_opacity,
+                                               float(a))
+                        return True
+                    return a >= self._SHADOW_OPACITY_MIN
+                if entry.get("gcol_runs"):
+                    entry["gcol_vao"].bind()
+                    for a, _fc, s0, cnt in entry["gcol_runs"]:
+                        if casts(a):
+                            extra.glDrawArraysInstanced(GL_TRIANGLES, s0,
+                                                        cnt, n)
+                    entry["gcol_vao"].release()
+                if entry.get("gtex_runs"):
+                    entry["gtex_vao"].bind()
+                    prog.setUniformValue(self._loc_d_tex, 0)
+                    for (path, _shade), a, _fc, s0, cnt in entry["gtex_runs"]:
+                        if not casts(a):
+                            continue
+                        tex = self._get_texture(path)
+                        prog.setUniformValue(self._loc_d_use_tex,
+                                             int(tex is not None))
+                        if tex is not None:
+                            tex.bind(0)
+                        extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
+                        if tex is not None:
+                            tex.release(0)
+                    prog.setUniformValue(self._loc_d_use_tex, 0)
+                    entry["gtex_vao"].release()
+                prog.setUniformValue1f(self._loc_d_cast_opacity, 1.0)
         # The face-me figures are not in this map: their shadow follows
         # the camera they face, and this map is kept while it orbits.
         # They have a map of their own (_ensure_figure_shadow_map).
         for i in range(len(clips)):
             self._gl.glDisable(GL_CLIP_DISTANCE0 + i)
+        prog.setUniformValue(self._loc_d_cast_dither, 0)
         prog.release()
         fbo.release()
         self._gl.glEnable(GL_BLEND)
@@ -646,6 +762,8 @@ class ShadowMixin:
         prog.setUniformValue(self._loc_d_mvp, light_vp)
         prog.setUniformValue1f(self._loc_d_bias_const, 0.0)
         prog.setUniformValue1f(self._loc_d_bias_slope_max, 0.0)
+        # The figures keep their hard cut-out (a person is not glass).
+        prog.setUniformValue(self._loc_d_cast_dither, 0)
         for i, c in enumerate(clips):
             prog.setUniformValue(self._loc_d_clip_planes[i], c)
             self._gl.glEnable(GL_CLIP_DISTANCE0 + i)
@@ -689,7 +807,7 @@ class ShadowMixin:
         of slack. A few centimetres on a small model; under a metre on a
         plaza's whole-model map, where a texel is 20 cm anyway."""
         across, depth = cls._shadow_footprint(light_vp)
-        recv = cls._shadow_biases(light_vp)[2] * depth
+        recv = cls._shadow_biases(light_vp, size)[2] * depth
         elev = max(abs(sun[2]), 1e-3)
         cot = (max(1.0 - elev * elev, 0.0) ** 0.5) / elev
         slope = min(8.0 * depth, cot * across) * 1.5 / size
@@ -749,8 +867,9 @@ class ShadowMixin:
         cached = getattr(self, "_hard_shadow_image_cache", None)
         if cached is not None and cached[0] == signature:
             return cached[1]
-        image = _build_hard_shadow_image(self.scene, self.camera, width,
-                                         height)
+        image = _build_hard_shadow_image(
+            self.scene, self.camera, width, height, style,
+            max(1.0, width / max(1, self.width())))
         self._hard_shadow_image_cache = (signature, image)
         return image
 
@@ -766,6 +885,11 @@ class ShadowMixin:
             tuple(float(v) for v in self.camera.view_matrix().data()),
             tuple(float(v) for v in self.camera.projection_matrix().data()),
             bool(self.camera.perspective), self._effective_style().face_mode,
+            # The style's shadow look and its ink.
+            tuple(getattr(self._effective_style(), name, None) for name in (
+                "shadow_fill", "shadow_hatch_spacing", "shadow_outline",
+                "shadow_outline_width", "shadow_hatch_angle", "shadow_hatch_width",
+                "shadow_linetype", "shadow_color", "edge_color")),
             float(getattr(sh, "darkness", 0.55)),
             bool(getattr(self.scene, "show_section_cuts", True)),
             # Every cut that clips the frame (a plane, or the six faces of
