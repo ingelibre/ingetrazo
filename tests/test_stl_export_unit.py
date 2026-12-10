@@ -88,3 +88,87 @@ def test_the_menu_asks_and_defaults_to_millimetres(tmp_path, monkeypatch):
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
+
+def _triangle_count(path) -> int:
+    data = path.read_bytes()
+    (n,) = struct.unpack_from("<I", data, 80)
+    return n
+
+
+def test_selection_only_exports_selected_faces_only(tmp_path):
+    sc = Scene()
+    # Kleine Platte (15 x 25 mm)
+    f_small = sc.mesh.add_face(
+        [V(0, 0, 0), V(0.015, 0, 0), V(0.015, 0.025, 0), V(0, 0.025, 0)])
+    # Große Platte (100 x 200 mm), nicht ausgewählt
+    sc.mesh.add_face(
+        [V(0, 0, 0), V(0.100, 0, 0), V(0.100, 0.200, 0), V(0, 0.200, 0)])
+
+    sc.selection = [f_small]
+    out = tmp_path / "selected.stl"
+    stl_format.save_stl(sc, out, "mm", selection_only=True)
+
+    assert _triangle_count(out) == 2
+    assert _extent(out) == pytest.approx((15.0, 25.0), rel=1e-5)
+
+
+def test_selection_only_with_empty_selection_writes_zero_triangles(tmp_path):
+    sc = _part()
+    sc.selection = []
+    out = tmp_path / "empty.stl"
+    stl_format.save_stl(sc, out, "mm", selection_only=True)
+
+    assert _triangle_count(out) == 0
+
+
+def test_menu_selection_only_checkbox_behaviour(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QCheckBox, QDialog
+    import views.main_window as mw
+    from views.main_window import MainWindow
+
+    out = tmp_path / "selected-menu.stl"
+    monkeypatch.setattr(mw.file_dialogs, "getSaveFileName",
+                        lambda *a, **k: (str(out), ""))
+    QSettings().remove("export/stl_unit")
+    QSettings().remove("export/stl_selection_only")
+
+    win = MainWindow()
+    try:
+        sc = win.viewport.scene
+        f_small = sc.mesh.add_face(
+            [V(0, 0, 0), V(0.015, 0, 0), V(0.015, 0.025, 0), V(0, 0.025, 0)])
+        sc.mesh.add_face(
+            [V(0, 0, 0), V(0.100, 0, 0), V(0.100, 0.200, 0), V(0, 0.200, 0)])
+        sc.version += 1
+
+        # 1. Ohne Auswahl muss die Checkbox deaktiviert sein
+        sc.selection = []
+        states_without_sel = []
+
+        def _reject_and_check_disabled(dlg):
+            cb = dlg.findChild(QCheckBox)
+            states_without_sel.append((cb is not None, cb.isEnabled(), cb.isChecked()))
+            return QDialog.Rejected
+
+        monkeypatch.setattr(QDialog, "exec", _reject_and_check_disabled)
+        win._on_export_stl()
+        assert states_without_sel == [(True, False, False)]
+
+        # 2. Mit Auswahl muss sie aktivierbar sein und nur das Teil exportieren
+        sc.selection = [f_small]
+
+        def _accept_with_selection_only(dlg):
+            cb = dlg.findChild(QCheckBox)
+            assert cb is not None and cb.isEnabled()
+            cb.setChecked(True)
+            return QDialog.Accepted
+
+        monkeypatch.setattr(QDialog, "exec", _accept_with_selection_only)
+        win._on_export_stl()
+
+        assert _triangle_count(out) == 2
+        assert _extent(out) == pytest.approx((15.0, 25.0), rel=1e-5)
+        assert QSettings().value("export/stl_selection_only", type=bool) is True
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()

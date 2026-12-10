@@ -617,6 +617,7 @@
  "Export profile image": "ส่งออกรูปภาพโปรไฟล์",
  "Export quantities CSV": "ส่งออกปริมาณงาน CSV",
  "Export quantities CSV…": "ส่งออกปริมาณงาน CSV…",
+ "Export selected objects only": "ส่งออกเฉพาะวัตถุที่เลือกเท่านั้น",
  "Export view as DXF…": "ส่งออกมุมมองเป็น DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "เขียนมุมมองเป็นภาพวาดเวกเตอร์ SVG ตามมาตราส่วนของกรอบ: ผิวหน้าพร้อมสีและพื้นผิวอยู่ใต้เส้น หนึ่งเลเยอร์ต่อเลเยอร์ของโมเดล เพื่อแก้ไขในโปรแกรมวาดภาพประกอบ",
  "Export view as SVG…": "ส่งออกมุมมองเป็น SVG…",

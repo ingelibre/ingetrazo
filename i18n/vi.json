@@ -617,6 +617,7 @@
  "Export profile image": "Xuất bản vẽ trắc dọc thành hình ảnh",
  "Export quantities CSV": "Xuất số lượng CSV",
  "Export quantities CSV…": "Xuất số lượng CSV…",
+ "Export selected objects only": "Chỉ xuất các đối tượng đã chọn",
  "Export view as DXF…": "Xuất khung nhìn ra DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Ghi chế độ xem thành bản vẽ vectơ SVG theo tỉ lệ của khung: các mặt với màu và họa tiết của chúng dưới các đường, mỗi lớp của mô hình thành một lớp, để chỉnh sửa trong chương trình minh họa.",
  "Export view as SVG…": "Xuất khung nhìn ra SVG…",

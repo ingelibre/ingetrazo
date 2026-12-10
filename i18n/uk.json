@@ -617,6 +617,7 @@
  "Export profile image": "Експорт зображення профілю",
  "Export quantities CSV": "Експорт обсягів у CSV",
  "Export quantities CSV…": "Експорт обсягів у CSV…",
+ "Export selected objects only": "Експортувати лише вибрані об’єкти",
  "Export view as DXF…": "Експорт виду в DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Записати вид як векторне креслення SVG у масштабі рамки: грані з їхніми кольорами й текстурами під лініями, по шару на кожен шар моделі, для редагування в програмі ілюстрації.",
  "Export view as SVG…": "Експорт виду в SVG…",

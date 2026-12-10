@@ -122,6 +122,7 @@
  "Remove '{name}' from My materials?": "Да се премахне ли „{name}“ от Моите материали?",
  "'{name}' added to My materials": "„{name}“ е добавен към Моите материали",
  "Export material": "Експортиране на материал",
+ "Export selected objects only": "Експортиране само на избраните обекти",
  "IngeTrazo material (*.igmat)": "Материал на IngeTrazo (*.igmat)",
  "Material '{name}' exported": "Материалът „{name}“ е експортиран",
  "Import material": "Импортиране на материал",

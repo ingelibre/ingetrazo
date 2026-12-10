@@ -14416,36 +14416,63 @@ class MainWindow(QMainWindow):
                n=count, path=path_str), 5000)
 
     def _on_export_stl(self) -> None:
-        # An STL records no unit and slicers read it as millimetres, so the
-        # model's own metres came out 1000x too small (#513): ask, the way
-        # the import does, with millimetres first and the last choice kept.
-        from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
-                                       QFormLayout)
+            # An STL records no unit and slicers read it as millimetres, so the
+            # model's own metres came out 1000x too small (#513): ask, the way
+            # the import does, with millimetres first and the last choice kept.
+            from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog,
+                                        QDialogButtonBox, QFormLayout)
+            from core.mesh import Face
 
-        keys = ["mm", "cm", "m", "in", "ft"]
-        labels = [tr("Millimetres"), tr("Centimetres"), tr("Metres"),
-                  tr("Inches"), tr("Feet")]
-        settings = QSettings()
-        guess = str(settings.value("export/stl_unit", "mm") or "mm")
-        dialog = QDialog(self)
-        dialog.setWindowTitle(tr("Export STL"))
-        form = QFormLayout(dialog)
-        units = QComboBox(dialog)
-        units.addItems(labels)
-        units.setCurrentIndex(keys.index(guess) if guess in keys else 0)
-        form.addRow(tr("Unit of the STL file (3D printing programs expect "
-                       "millimetres)"), units)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
-        if dialog.exec() != QDialog.Accepted:
-            return
-        unit = keys[units.currentIndex()]
-        settings.setValue("export/stl_unit", unit)
-        self._export("STL", "stl", tr("STL mesh (*.stl)"),
-                     lambda scene, path: stl_format.save_stl(scene, path, unit))
+            keys = ["mm", "cm", "m", "in", "ft"]
+            labels = [tr("Millimetres"), tr("Centimetres"), tr("Metres"),
+                    tr("Inches"), tr("Feet")]
+            settings = QSettings()
+            guess = str(settings.value("export/stl_unit", "mm") or "mm")
+
+            # check if exportable geometry is selected (faces oder groups)
+            sel = getattr(self.viewport.scene, "selection", ())
+            has_exportable_sel = any(isinstance(item, (Face, Group)) for item in sel)
+
+            dialog = QDialog(self)
+            dialog.setWindowTitle(tr("Export STL"))
+            form = QFormLayout(dialog)
+
+            units = QComboBox(dialog)
+            units.addItems(labels)
+            units.setCurrentIndex(keys.index(guess) if guess in keys else 0)
+            form.addRow(tr("Unit of the STL file (3D printing programs expect "
+                        "millimetres)"), units)
+
+            selection_only_cb = QCheckBox(tr("Export selected objects only"), dialog)
+            selection_only_cb.setEnabled(has_exportable_sel)
+            if has_exportable_sel:
+                selection_only_cb.setChecked(
+                    settings.value("export/stl_selection_only", False, type=bool))
+            else:
+                selection_only_cb.setChecked(False)
+            form.addRow("", selection_only_cb)
+
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+
+            if dialog.exec() != QDialog.Accepted:
+                return
+
+            unit = keys[units.currentIndex()]
+            selection_only = selection_only_cb.isChecked()
+            settings.setValue("export/stl_unit", unit)
+            if has_exportable_sel:
+                settings.setValue("export/stl_selection_only", selection_only)
+
+            self._export(
+                "STL", "stl", tr("STL mesh (*.stl)"),
+                lambda scene, path: stl_format.save_stl(
+                    scene, path, unit, selection_only=selection_only
+                )
+            )
 
     def _on_export_obj(self) -> None:
         self._export("OBJ", "obj", tr("Wavefront OBJ (*.obj)"), obj_format.save_obj)
