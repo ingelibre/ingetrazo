@@ -613,6 +613,10 @@ class _FloatingPanels(QMainWindow):
         QTimer.singleShot(0, self._window,
                           lambda: self._window.set_panels_floating(False))
 
+    def resizeEvent(self, event) -> None:  # noqa: N802 — Qt override
+        super().resizeEvent(event)
+        self._window._note_grown_past_screen(self, event)
+
     def contextMenuEvent(self, event) -> None:  # noqa: N802 — Qt override
         # Its tab bars answer as the window's do (the gear's menu).
         self._window.panels_context_menu(self, event)
@@ -4497,6 +4501,7 @@ class MainWindow(QMainWindow):
                          top.y() + 60)
             win.show()
             QApplication.processEvents()
+            self._keep_foot_on_screen(win)
         finally:
             win._placing = False
         front.raise_()
@@ -4505,6 +4510,21 @@ class MainWindow(QMainWindow):
             act.blockSignals(True)
             act.setChecked(True)
             act.blockSignals(False)
+
+    def _keep_foot_on_screen(self, win) -> None:
+        """The floating panels' window, as placed: moved up, and shortened
+        if that is not enough, so that it does not end below its screen."""
+        screen = win.screen()
+        if screen is None:
+            return
+        area, frame = screen.availableGeometry(), win.frameGeometry()
+        over = frame.bottom() - area.bottom()
+        if over <= 0:
+            return
+        up = min(over, max(frame.top() - area.top(), 0))
+        win.move(win.x(), win.y() - up)
+        if over > up:
+            win.resize(win.width(), win.height() - (over - up))
 
     def _floating_docks(self) -> list:
         """The trays in the floating window, in tab order (closed ones,
@@ -5091,35 +5111,73 @@ class MainWindow(QMainWindow):
         return restored
 
     def _fit_docks_to_screen(self) -> None:
-        """Give the tallest side panels a scroll bar while the window
+        """Keep the panels' foot on the screen: the window, and the floating
+        panels' one, no taller than it."""
+        self._fit_window_to_screen(self)
+        if self.panels_floating():
+            self._fit_window_to_screen(self._float_window())
+
+    def _fit_window_to_screen(self, host) -> None:
+        """Give the tallest side panels of ``host`` a scroll bar while it
         cannot be as short as the screen. A panel's minimum height is its
         contents', and the tabbed panels of one side all count: with the
         whole catalog installed one extension's panel asked for 652 px and
         the window needed 902 px on a screen with 890 to give — GNOME
         would not maximize it (Marco, 18-10). A window that fits is left
-        as it is."""
+        as it is, and one Qt had already made taller than the screen (see
+        :meth:`_note_grown_past_screen`) comes back to it."""
         from PySide6.QtWidgets import QDockWidget, QFrame, QScrollArea
-        screen = self.screen()
+        screen = host.screen()
         if screen is None:
             return
-        frame_h = self.frameGeometry().height() - self.height()
-        limit = screen.availableGeometry().height() - max(frame_h, 0)
+        grown = host.__dict__.pop("_grown_past_screen", False)
+        area = screen.availableGeometry()
+        frame_h = max(host.frameGeometry().height() - host.height(), 0)
+        limit = area.height() - frame_h
         docks = [d for d in self.findChildren(QDockWidget)
                  if not d.isFloating() and d.widget() is not None
                  and not isinstance(d.widget(), QScrollArea)
-                 and self.dockWidgetArea(d) in (Qt.LeftDockWidgetArea,
-                                                Qt.RightDockWidgetArea)]
+                 and (self.dockWidgetArea(d) in (Qt.LeftDockWidgetArea,
+                                                 Qt.RightDockWidgetArea)
+                      if host is self else d.parent() is host)]
         docks.sort(key=lambda d: -d.widget().minimumSizeHint().height())
         for dock in docks:
-            if self.minimumSizeHint().height() <= limit:
-                return
+            if host.minimumSizeHint().height() <= limit:
+                break
             inner = dock.widget()
             scroll = QScrollArea(dock)
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.NoFrame)
             scroll.setWidget(inner)
             dock.setWidget(scroll)
-            self.layout().activate()
+            host.layout().activate()
+        if (not grown or host.height() <= area.height()
+                or host.minimumSizeHint().height() > area.height()):
+            return
+        if host.isMaximized():
+            host.showNormal()           # resize() would leave it unmaximized
+            host.showMaximized()
+            return
+        host.resize(host.width(), limit)
+        host.move(host.x(), area.top())
+
+    def _note_grown_past_screen(self, host, event) -> None:
+        """Qt makes a window as tall as its panels need — stacked one over
+        another their heights add up — past the screen too, and does not
+        take it back when they need less: every panel's bottom buttons were
+        left below the screen. Seen as it happens, from a resize."""
+        screen = host.screen()
+        height = event.size().height()
+        if (screen is None or host.isFullScreen()
+                or height <= screen.availableGeometry().height()
+                or height > host.minimumSizeHint().height()):
+            return                      # on screen, or sized by hand
+        host._grown_past_screen = True
+        QTimer.singleShot(0, self, self._fit_docks_to_screen)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 — Qt override
+        super().resizeEvent(event)
+        self._note_grown_past_screen(self, event)
 
     def _on_manage_extensions(self, *_a, search: str = "") -> None:
         """The Extension manager; with ``search``, already looking for it in
