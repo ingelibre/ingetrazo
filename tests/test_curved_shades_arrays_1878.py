@@ -60,7 +60,7 @@ def _same(new, old):
     orow, oflat, oshade, oface = old
     assert np.array_equal(rows, orow) and np.array_equal(face, oface)
     assert np.array_equal(flat, oflat)
-    assert np.allclose(shade, oshade, atol=1e-5)
+    assert np.array_equal(shade, oshade)          # byte for byte, as the bake
 
 
 def _soft_all(m):
