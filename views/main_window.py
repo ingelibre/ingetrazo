@@ -7759,12 +7759,14 @@ class MainWindow(QMainWindow):
         click did not select (geometry sat on top of it) — it gets its own
         Unlock / Delete entries, or it could never be reached again.
         ``locked_group``: a locked group or component under the cursor,
-        which no click can select — its Unlock entry (#782)."""
+        offered with its Unlock entry (#782)."""
         from core.mesh import Edge, Face
         from core.dimension import Dimension
         from georef.geopath import GeoPath
 
-        sel = self.viewport.scene.selection
+        sel = ((locked_group,) if locked_group is not None
+               else self.viewport.scene.selection)
+        unlock = clear = None
         from core.section import SectionPlane
         has_geopath = any(isinstance(e, GeoPath) for e in sel)
         has_group = any(isinstance(e, Group) for e in sel)
@@ -7815,14 +7817,6 @@ class MainWindow(QMainWindow):
                            lambda im=locked_image: self._unlock_image(im))
             menu.addAction(tr("Delete image “{name}”", name=name),
                            lambda im=locked_image: self._delete_image(im))
-            menu.addSeparator()
-
-        if locked_group is not None and locked_group not in sel:
-            name = (getattr(locked_group, "name", "")
-                    or tr("Component" if locked_group.is_component()
-                          else "Group"))
-            menu.addAction(tr("Unlock “{name}”", name=name),
-                           lambda g=locked_group: self._unlock_group(g))
             menu.addSeparator()
 
         from core.section import SectionBox
@@ -7978,7 +7972,7 @@ class MainWindow(QMainWindow):
                 menu.addAction(tr(edit_label(one)),
                                lambda: self.viewport.begin_group_edit(one))
                 self._add_live_cut_entries(menu, one)
-            text = self._selected_text3d()
+            text = self._selected_text3d(sel)
             if text is not None:
                 from core.text3d import text_is_pristine
                 if text_is_pristine(text):
@@ -8018,7 +8012,7 @@ class MainWindow(QMainWindow):
                 if self._replacement_choices(sel):
                     menu.addAction(tr("Replace Component…"),
                                    self._on_replace_component)
-                one_def = self.selected_component_definition()
+                one_def = self.selected_component_definition(sel)
                 if one_def is not None:
                     # Reload: read its file again; every copy stays put.
                     found = self.reload_source(one_def)
@@ -8040,7 +8034,7 @@ class MainWindow(QMainWindow):
                 act.setChecked(kept)
                 act.triggered.connect(
                     lambda on: self.keep_selected_components(bool(on)))
-                definition = self.selected_component_definition()
+                definition = self.selected_component_definition(sel)
                 if definition is not None:
                     menu.addAction(
                         tr("Save to My Library…"),
@@ -8099,10 +8093,6 @@ class MainWindow(QMainWindow):
             if len(groups) == 1 and len(sel) == 1:
                 menu.addAction(tr("Change Axes"),
                                lambda g=groups[0]: self._on_change_axes(g))
-            # Lock, the Browser's padlock from the model (#782): the
-            # selected groups in one undoable step.
-            menu.addAction(tr("Lock"),
-                           lambda gs=groups: self._lock_groups(gs))
             # A terrain's soft inner edges drawn as a grid (the Terrain
             # tools turn it on), on the selected terrains in one step.
             from core.terrain_mesh import grid_applies, grid_shown
@@ -8135,7 +8125,7 @@ class MainWindow(QMainWindow):
             # on anything else, the tool that puts one through it (it says
             # so when nothing selected is a solid).
             from tools.solid_tools import selected_cut_plane
-            plane = selected_cut_plane(self.viewport.scene)
+            plane = selected_cut_plane(self.viewport.scene, sel)
             if plane is not None:
                 menu.addAction(tool_icon("solid_split_plane"),
                                tr("Split with This Plane"),
@@ -8145,6 +8135,14 @@ class MainWindow(QMainWindow):
                                tr("Split with Plane"),
                                lambda: self._activate_tool(
                                    "solid_split_plane"))
+        if has_group:
+            lockable = [entity for entity in sel if isinstance(entity, Group)]
+            lock = menu.addAction(tr("Lock"),
+                                  lambda: self._lock_groups(lockable))
+            unlock = menu.addAction(tr("Unlock"),
+                                    lambda: self._unlock_group(locked_group))
+            lock.setEnabled(locked_group is None)
+            unlock.setEnabled(locked_group is not None)
         if any(isinstance(e, Face) for e in sel) or has_group:
             self._fill_intersect_menu(menu.addMenu(tr("Intersect Faces")))
         if has_mesh or has_group:
@@ -8154,15 +8152,25 @@ class MainWindow(QMainWindow):
         if sel:
             menu.addAction(tr("Zoom Selection"), self._on_zoom_selection)
             menu.addAction(tr("Delete"), self._on_delete_selection)
-            act_clear = menu.addAction(tr("Clear selection"),
-                                       self.viewport.scene.clear_selection)
-            act_clear.triggered.connect(self.viewport.update)
+            clear = menu.addAction(tr("Clear selection"))
+            if locked_group is None:
+                clear.triggered.connect(self.viewport.scene.clear_selection)
+                clear.triggered.connect(self.viewport.update)
+            else:
+                clear.triggered.connect(
+                    lambda: self.viewport.select_locked_group(None))
             menu.addSeparator()
 
         # Extensions' own entries (app.add_context_menu): after the
         # selection's, before Paste and Undo. One that raises is logged and
         # skipped — the menu always opens.
         self._add_extension_context_entries(menu, list(sel))
+        if locked_group is not None:
+            # Build the normal object menu, but keep the locked object out
+            # of the editable selection and disable its editing commands.
+            for action in menu.actions():
+                if action not in (unlock, clear) and not action.isSeparator():
+                    action.setEnabled(False)
 
         from formats import clip as clip_transfer
         if getattr(self.viewport, "clipboard", None) or clip_transfer.available():
@@ -12637,11 +12645,13 @@ class MainWindow(QMainWindow):
             return
         self._start_place(group, align_to_face=True)
 
-    def _selected_text3d(self):
+    def _selected_text3d(self, selection=None):
         """The one selected 3D-text container (a letter picked inside the
         open container counts, through its owner), else ``None``."""
         from core.group import Group
-        sel = [e for e in self.viewport.scene.selection if isinstance(e, Group)]
+        if selection is None:
+            selection = self.viewport.scene.selection
+        sel = [e for e in selection if isinstance(e, Group)]
         if len(sel) != 1:
             return None
         g = sel[0]
@@ -13220,10 +13230,12 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, title, tr(
                 "“{name}” has no geometry.", name=path.name))
 
-    def selected_component_definition(self):
+    def selected_component_definition(self, selection=None):
         """The one component the selection is made of (several copies of
         the same one count as one), or ``None``."""
-        comps = [e for e in self.viewport.scene.selection
+        if selection is None:
+            selection = self.viewport.scene.selection
+        comps = [e for e in selection
                  if isinstance(e, Group) and e.is_component()]
         if not comps or len({id(g.mesh) for g in comps}) != 1:
             return None
@@ -13751,6 +13763,7 @@ class MainWindow(QMainWindow):
         from core.history import LockCommand
         scene = self.viewport.scene
         self.viewport.history.execute(LockCommand([group], False))
+        self.viewport.select_locked_group(None)
         if scene.entity_selectable(group):
             scene.select([group])
         self.viewport.update()

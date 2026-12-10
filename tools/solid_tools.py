@@ -240,12 +240,13 @@ def split_with_plane(viewport, plane, targets=None) -> list:
     return cmd.created
 
 
-def selected_cut_plane(scene):
+def selected_cut_plane(scene, selection=None):
     """The cut plane in the selection to split with: a generated one, or
     a single selected group holding one flat face; else ``None``."""
     from core import cut_plane
     from core.group import Group
-    picked = [g for g in scene.selection if isinstance(g, Group)]
+    selection = scene.selection if selection is None else selection
+    picked = [g for g in selection if isinstance(g, Group)]
     marked = [g for g in picked if cut_plane.is_cut_plane(g)]
     if marked:
         return marked[0]

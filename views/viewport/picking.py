@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import time as _time_mod
+from core.group import Group
 from PySide6.QtGui import QFont, QFontMetrics, QVector3D, QVector4D
 from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
                                      _plog, _active_cut, _open_group_cut,
@@ -47,34 +48,67 @@ def _open_grid_shown(scene) -> bool:
 class PickingMixin:
     """Picking: the pick index, ray hits and the pick_* queries."""
 
+    @property
+    def locked_group_selection(self):
+        scene, group = getattr(self, "_locked_group_selection", (None, None))
+        if (scene is self.scene and group is not None and group.locked
+                and scene.entity_visible(group)):
+            return group
+        return None
+
+    def select_locked_group(self, group) -> None:
+        if group is not None:
+            self.scene.clear_selection()
+            self.set_hover(None)
+        self._locked_group_selection = (self.scene, group)
+        self.update()
+
     def pick_locked_group(self, screen_x: float, screen_y: float):
         """The right-click's door back to a LOCKED group or component: the
         one whose face is the front-most thing under the cursor (drawn,
-        its layer visible and unlocked), or ``None``. A locked group
-        refuses every click by design, so the context menu is the only
-        place left to offer Unlock (#782)."""
+        its layer visible and unlocked), or ``None``. Used for read-only
+        selection and Unlock without exposing it to editing tools."""
         origin, direction = self._pixel_to_ray(screen_x, screen_y)
         if origin is None or direction is None:
             return None
-        import numpy as np
         idx = self._pick_index(near=Viewport._ray_near(self, screen_x, screen_y))
         if idx is None:
             return None
         hits = Viewport._face_hits(self, idx, origin, direction, "vis")
         Viewport._drop_past_cut(self, hits, origin, direction)
-        if hits is None or not len(hits.t):
-            return None
-        front = Viewport._smallest_at_front(self, hits, origin, direction)
-        if not len(front):
-            return None
-        owner = hits.owner(int(front[0]))
-        for g in (owner, getattr(owner, "owner", None)):
-            if (g is not None and getattr(g, "locked", False)
-                    and hasattr(g, "children")):
-                visible, layer_locked = self.scene._layer_state(g)
-                if (visible and not layer_locked
-                        and self.scene.entity_visible(g)):
-                    return g
+        best = None
+        if hits is not None and len(hits.t):
+            front = Viewport._smallest_at_front(self, hits, origin, direction)
+            if len(front):
+                best = (float(hits.t[front].min()), hits.owner(int(front[0])))
+        for group in self._context_placements():
+            if not group.billboard or not self.scene.entity_visible(group):
+                continue
+            quad = self._billboard_quad(group)
+            if quad is None:
+                continue
+            a, b, c, d = quad[0]
+            for triangle in ((a, b, c), (a, c, d)):
+                depth = _ray_triangle(origin, direction, *triangle)
+                if depth is not None and (best is None or depth < best[0]):
+                    best = (depth, self._owner_of(group))
+        if best is not None:
+            return self._locked_pick_owner(best[1])
+        # A line-only group or a click just outside its silhouette has no
+        # face hit. Use the same screen tolerance as regular group picking.
+        for edge in self._nearby_group_edges(
+                screen_x, screen_y, radius_px=self.pick_threshold_px):
+            point = self.edge_point_under_cursor(edge, screen_x, screen_y)
+            if point is not None and not self._is_occluded(point):
+                return self._locked_pick_owner(edge.group)
+        return None
+
+    def _locked_pick_owner(self, owner):
+        for group in (owner, getattr(owner, "owner", None)):
+            if isinstance(group, Group) and group.locked:
+                visible, layer_locked = self.scene._layer_state(group)
+                if visible and not layer_locked and self.scene.entity_visible(group):
+                    return group
                 return None
         return None
 
