@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from core.i18n import current_language
+from core.i18n import current_language, translations_of
 from core.i18n import tr as _tr
 
 #: Portrait paper sizes, mm (width, height): ISO 216, then the US ANSI
@@ -2099,11 +2099,17 @@ def field_values(frame_uid: str = "") -> dict:
         if caj is None:
             return ""
         import unicodedata
+
+        def plain(text) -> str:
+            text = unicodedata.normalize("NFKD", str(text).strip().lower())
+            return "".join(ch for ch in text if not unicodedata.combining(ch))
+        # A new title block labels its rows in the interface's language
+        # (PROJETO, PROJET, PROGETTO…): every catalogue's spelling counts,
+        # not only the Spanish, English and German names of FIELD_NAMES.
         names = {es, *FIELD_NAMES[es]}
+        names |= {plain(n) for n in translations_of(Cajetin.FIELD_LABELS[es])}
         for r in getattr(caj, "campos", None) or []:
-            label = unicodedata.normalize("NFKD", str(r[0]).strip().lower())
-            label = "".join(ch for ch in label if not unicodedata.combining(ch))
-            if label in names:
+            if plain(r[0]) in names:
                 return str(r[1] or "")
         return getattr(caj, es, "") or ""
 
