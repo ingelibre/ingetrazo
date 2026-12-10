@@ -226,14 +226,17 @@ def test_explicit_tunnel_discovers_identity_and_excludes_local_registry(monkeypa
 
 
 def test_unreachable_tunnel_names_address_and_recovery_action(monkeypatch):
-    # Reserve a port without listening, ensuring connection refusal without an external host.
+    # A loopback port nobody is on (bound, then released), as a window that
+    # quit leaves it: refused at once on every platform. Kept bound without
+    # listening it is refused on Linux, but on macOS the connection waits
+    # until it times out, and the client rightly reports a busy window.
     with socket.socket() as reserved:
         reserved.bind(("127.0.0.1", 0))
         port = reserved.getsockname()[1]
-        module = _client(monkeypatch, INGETRAZO_AI_HOST="127.0.0.1",
-                         INGETRAZO_AI_PORT=port)
-        assert _documents(module) == []
-        result = _call(module, "query_model", {"document_id": "gone:document"})
+    module = _client(monkeypatch, INGETRAZO_AI_HOST="127.0.0.1",
+                     INGETRAZO_AI_PORT=port)
+    assert _documents(module) == []
+    result = _call(module, "query_model", {"document_id": "gone:document"})
     assert result["isError"]
     assert f"127.0.0.1:{port}" in _text(result)
     assert "list_documents" in _text(result)
