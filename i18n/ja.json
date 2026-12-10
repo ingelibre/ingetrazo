@@ -5270,5 +5270,7 @@
  "Reference images": "参照画像",
  "No reference images in the model": "モデルに参照画像はありません",
  "{n} reference images in the model": "モデル内の参照画像：{n} 枚",
- "Select a closed path first": "まず閉じたパスを選択してください"
+ "Select a closed path first": "まず閉じたパスを選択してください",
+ "Restore the picture's proportions": "画像の縦横比を元に戻す",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "枠を画像本来の縦横比にします（今の枠の内側に収めます）。複数の画像を選択している場合はすべてに適用します。"
 }

@@ -5270,5 +5270,7 @@
  "Reference images": "Images de référence",
  "No reference images in the model": "Aucune image de référence dans le modèle",
  "{n} reference images in the model": "{n} images de référence dans le modèle",
- "Select a closed path first": "Sélectionnez d'abord un tracé fermé"
+ "Select a closed path first": "Sélectionnez d'abord un tracé fermé",
+ "Restore the picture's proportions": "Rétablir les proportions de l'image",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Donne au cadre les proportions propres de l'image, à l'intérieur de sa taille actuelle. Avec plusieurs images sélectionnées, à toutes."
 }

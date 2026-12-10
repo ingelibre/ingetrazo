@@ -3504,6 +3504,12 @@ class _SheetItem(QGraphicsItem):
             edit_view = menu.addAction(
                 tr("Edit view (pan / turn / orbit / zoom)"))
             fit = menu.addAction(tr("Frame the model"))
+        restore = None
+        if isinstance(self, ImageItem):
+            menu.addSeparator()
+            restore = menu.addAction(tr("Restore the picture's proportions"))
+            restore.setEnabled(bool(
+                self.composer.picture_proportion_targets(self)))
         menu.addSeparator()
         # The keyboard-free way to reach an item hidden under this one:
         # Alt+click does it too, but GNOME keeps Alt for itself (Marco,
@@ -3519,6 +3525,13 @@ class _SheetItem(QGraphicsItem):
                               else tr("Lock"))
         chosen = menu.exec(event.screenPos())
         if chosen is None:
+            return
+        if restore is not None and chosen is restore:
+            # From the event loop: the restore rebuilds the canvas, which
+            # would delete this item while its own event is still running.
+            models = self.composer.picture_proportion_targets(self)
+            QTimer.singleShot(
+                0, lambda: self.composer.restore_picture_proportions(models))
             return
         if chosen is beneath:
             self.setSelected(True)
@@ -9545,6 +9558,12 @@ class ComposerWindow(QMainWindow):
         btn = QPushButton(tr("Choose image…"))
         btn.clicked.connect(self._on_pick_image)
         form.addRow(btn)
+        self.img_restore = QPushButton(tr("Restore the picture's proportions"))
+        self.img_restore.setToolTip(tr(
+            "Give the box the picture's own proportions, inside the box it "
+            "has now. With several images selected, all of them."))
+        self.img_restore.clicked.connect(self._on_restore_proportions)
+        form.addRow(self.img_restore)
         self.img_opacity = self._opacity_spin("opacity")
         form.addRow(tr("Opacity"), self.img_opacity)
         self.img_shape = QComboBox()
@@ -10601,6 +10620,8 @@ class ComposerWindow(QMainWindow):
             elif isinstance(item, ImageItem):
                 m = item.model
                 self.img_label.setText(m.path or "—")
+                self.img_restore.setEnabled(
+                    bool(self.picture_proportion_targets(item)))
                 self.img_opacity.setValue(
                     100.0 * float(getattr(m, "opacity", 1.0)))
                 sidx = self.img_shape.findData(getattr(m, "shape", "rect")
@@ -11095,6 +11116,10 @@ class ComposerWindow(QMainWindow):
         self._stale.intersection_update(live)
 
     def on_item_geometry(self, item: _SheetItem, final: bool = False) -> None:
+        if isinstance(item, ImageItem) and final \
+                and item is self._selected_item():
+            self.img_restore.setEnabled(
+                bool(self.picture_proportion_targets(item)))
         if isinstance(item, FrameItem) and final:
             self._on_view_resized(item)
         if isinstance(item, FrameItem) and not self._updating \
@@ -14816,6 +14841,62 @@ class ComposerWindow(QMainWindow):
         return prof, name, (tr("(loading DEM…)") if not prof.complete else None)
 
     # ---- rendering -----------------------------------------------------------
+    def picture_proportion_size(self, model) -> Optional[tuple[float, float]]:
+        """The size that shows ``model``'s picture undistorted, fitted inside
+        the box it has now: one side shrinks, none grows over a neighbour,
+        and the top-left corner stays. ``None`` when there is nothing to
+        restore: a locked image, a picture that cannot be read, or a box
+        already in the picture's proportions."""
+        if getattr(model, "locked", False):
+            return None
+        img = self.image_cache(model.path)
+        if img is None or img.isNull() or img.width() <= 0 \
+                or img.height() <= 0:
+            return None
+        w, h = model.w_mm, model.h_mm
+        if w <= 0.0 or h <= 0.0:
+            return None
+        aspect = img.width() / img.height()
+        size = (h * aspect, h) if w / h > aspect else (w, w / aspect)
+        if abs(size[0] - w) < 0.01 and abs(size[1] - h) < 0.01:
+            return None
+        return size
+
+    def picture_proportion_targets(self, item) -> list:
+        """The images «Restore the picture's proportions» changes from
+        ``item``: every selected image when ``item`` is selected, else
+        ``item`` alone; only those with something to restore."""
+        items = ([it for it in self.canvas.selectedItems()
+                  if isinstance(it, ImageItem)]
+                 if item.isSelected() else [item])
+        return [it.model for it in items
+                if self.picture_proportion_size(it.model) is not None]
+
+    def restore_picture_proportions(self, models) -> None:
+        """Give each image in ``models`` its picture's proportions: one undo
+        step for all of them."""
+        cmds = []
+        for m in models:
+            size = self.picture_proportion_size(m)
+            if size is not None:
+                cmds.append(EditItemCommand(m, {"w_mm": size[0],
+                                                "h_mm": size[1]}))
+        if not cmds:
+            return
+        keep = [it.model for it in self.canvas.selectedItems()
+                if isinstance(it, _SheetItem)]
+        self.history.execute(cmds[0] if len(cmds) == 1
+                             else CompoundCommand(cmds))
+        self._mark_dirty()
+        self._rebuild_canvas()
+        self._reselect(keep)
+
+    def _on_restore_proportions(self) -> None:
+        item = self._selected_item()
+        if isinstance(item, ImageItem):
+            self.restore_picture_proportions(
+                self.picture_proportion_targets(item))
+
     def image_cache(self, path: str) -> Optional[QImage]:
         if not path:
             return None

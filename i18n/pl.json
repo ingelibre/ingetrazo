@@ -5278,5 +5278,7 @@
  "Reference images": "Obrazy referencyjne",
  "No reference images in the model": "Brak obrazów referencyjnych w modelu",
  "{n} reference images in the model": "Obrazy referencyjne w modelu: {n}",
- "Select a closed path first": "Najpierw zaznacz zamkniętą ścieżkę"
+ "Select a closed path first": "Najpierw zaznacz zamkniętą ścieżkę",
+ "Restore the picture's proportions": "Przywróć proporcje obrazu",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Nadaje ramce własne proporcje obrazu, w obrębie jej obecnego rozmiaru. Przy kilku zaznaczonych obrazach — wszystkim."
 }

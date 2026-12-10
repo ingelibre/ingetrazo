@@ -5269,5 +5269,7 @@
  "Reference images": "Референтни слики",
  "No reference images in the model": "Нема референтни слики во моделот",
  "{n} reference images in the model": "Референтни слики во моделот: {n}",
- "Select a closed path first": "Прво изберете затворена патека"
+ "Select a closed path first": "Прво изберете затворена патека",
+ "Restore the picture's proportions": "Врати ги пропорциите на сликата",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Рамката ги добива сопствените пропорции на сликата, во рамките на сегашната големина. Со повеќе избрани слики — на сите."
 }

@@ -5269,5 +5269,7 @@
  "Reference images": "Referans görüntüler",
  "No reference images in the model": "Modelde referans görüntü yok",
  "{n} reference images in the model": "Modelde {n} referans görüntü",
- "Select a closed path first": "Önce kapalı bir yol seçin"
+ "Select a closed path first": "Önce kapalı bir yol seçin",
+ "Restore the picture's proportions": "Resmin oranlarını geri yükle",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Kutuya resmin kendi oranlarını, şu anki boyutunun içinde verir. Birden çok resim seçiliyse hepsine."
 }

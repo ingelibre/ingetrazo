@@ -5306,5 +5306,7 @@
  "Reference images": "صور مرجعية",
  "No reference images in the model": "لا توجد صور مرجعية في النموذج",
  "{n} reference images in the model": "{n} من الصور المرجعية في النموذج",
- "Select a closed path first": "حدد مساراً مغلقاً أولاً"
+ "Select a closed path first": "حدد مساراً مغلقاً أولاً",
+ "Restore the picture's proportions": "استعادة نِسب الصورة",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "يأخذ الإطار نِسب الصورة نفسها، داخل حجمه الحالي. عند تحديد عدة صور، يُطبَّق على جميعها."
 }

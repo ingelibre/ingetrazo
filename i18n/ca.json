@@ -5272,5 +5272,7 @@
  "Reference images": "Imatges de referència",
  "No reference images in the model": "Cap imatge de referència al model",
  "{n} reference images in the model": "{n} imatges de referència al model",
- "Select a closed path first": "Primer selecciona un traçat tancat"
+ "Select a closed path first": "Primer selecciona un traçat tancat",
+ "Restore the picture's proportions": "Restaura les proporcions de la imatge",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "El quadre pren les proporcions pròpies de la imatge, dins de la mida que té ara. Amb diverses imatges seleccionades, a totes."
 }
