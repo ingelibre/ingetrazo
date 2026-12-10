@@ -707,9 +707,9 @@ class BridgeTools:
         glTF binary, USD (.usdz / .usda), COLLADA, STL, OBJ and DXF (the
         view's lines). ``layers`` (GLB only) writes the layers along, hidden
         ones too, for a web viewer that switches them
-        (``formats.gltf.save_glb``). The sheets are ``export_pdf`` and the pictures ``screenshot`` /
-        ``export_view`` / ``render_sheet`` (PR #1494's names): one tool for
-        each job."""
+        (``formats.gltf.save_glb``). The sheets are ``export_pdf`` and the
+        pictures ``screenshot`` / ``export_view`` / ``render_sheet`` (PR
+        #1494's names): one tool for each job."""
         from formats import dae as dae_format
         from formats import gltf as gltf_format
         from formats import ifc as ifc_format
