@@ -5297,5 +5297,7 @@
  "Restart IngeTrazo to use it.": "Mulai ulang IngeTrazo untuk menggunakannya.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Mengembalikan pengaturan jendela ini seperti bawaan IngeTrazo. Bahasa, Asisten AI, pintasan keyboard, dan satuan dokumen yang terbuka tetap seperti semula.",
  "Answer timeout:": "Batas waktu jawaban:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Berapa lama menunggu jawaban model. Model besar di komputer Anda sendiri bisa butuh beberapa menit (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Berapa lama menunggu jawaban model. Model besar di komputer Anda sendiri bisa butuh beberapa menit (#1871).",
+ "Vector lines on top (hybrid)": "Garis vektor di atas (hibrida)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Gambar gaya — warna, tekstur, bayangan — dengan garis vektor yang tepat digambar di atasnya: tepi tetap garis tajam di PDF pada zoom berapa pun. Seperti gaya vektor, digambar dengan Perbarui tampilan dan saat ekspor; hanya tampilan paralel."
 }

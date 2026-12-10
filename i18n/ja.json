@@ -5294,5 +5294,7 @@
  "Restart IngeTrazo to use it.": "使うには IngeTrazo を再起動してください。",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "このウィンドウの設定を IngeTrazo の初期状態に戻します。言語、AI アシスタント、キーボードショートカット、開いている文書の単位はそのままです。",
  "Answer timeout:": "応答のタイムアウト:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "モデルの応答を待つ時間。自分のコンピューター上の大きなモデルは数分かかることがあります (#1871)。"
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "モデルの応答を待つ時間。自分のコンピューター上の大きなモデルは数分かかることがあります (#1871)。",
+ "Vector lines on top (hybrid)": "ベクター線を上に重ねる（ハイブリッド）",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "スタイルの画像（色・テクスチャ・影）の上に正確なベクター線を重ねて描きます。エッジはPDFでどの倍率でも鮮明な線のままです。ベクタースタイルと同様に、「ビューを更新」とエクスポート時に描画されます。平行投影ビューのみ。"
 }

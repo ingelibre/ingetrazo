@@ -5293,5 +5293,7 @@
  "Restart IngeTrazo to use it.": "Επανεκκινήστε το IngeTrazo για να το χρησιμοποιήσετε.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Επαναφέρει τις ρυθμίσεις αυτού του παραθύρου όπως έρχονται με το IngeTrazo. Η γλώσσα, ο Βοηθός AI, οι συντομεύσεις πληκτρολογίου και οι μονάδες του ανοιχτού εγγράφου μένουν όπως είναι.",
  "Answer timeout:": "Χρόνος αναμονής απάντησης:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Πόσο να περιμένει την απάντηση του μοντέλου. Ένα μεγάλο μοντέλο στον υπολογιστή σας μπορεί να χρειαστεί αρκετά λεπτά (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Πόσο να περιμένει την απάντηση του μοντέλου. Ένα μεγάλο μοντέλο στον υπολογιστή σας μπορεί να χρειαστεί αρκετά λεπτά (#1871).",
+ "Vector lines on top (hybrid)": "Διανυσματικές γραμμές από πάνω (υβριδικό)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Η εικόνα του στυλ — χρώματα, υφές, σκιές — με τις ακριβείς διανυσματικές γραμμές σχεδιασμένες από πάνω: οι ακμές μένουν καθαρές γραμμές στο PDF σε κάθε μεγέθυνση. Όπως το διανυσματικό στυλ, σχεδιάζεται με «Ενημέρωση προβολών» και κατά την εξαγωγή· μόνο παράλληλες προβολές."
 }

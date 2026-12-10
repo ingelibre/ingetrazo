@@ -1246,6 +1246,14 @@ def paint_frame_mm(painter: QPainter, frame: MarcoVista,
             painter.setClipRect(r)
             painter.drawImage(img_r, image)
             painter.restore()
+        if getattr(frame, "hybrid", False) and hlr is not None and len(hlr):
+            # Hybrid: the exact vector lines over the picture (rendered
+            # without edges of its own) — they stay lines in the PDF.
+            painter.save()
+            painter.setClipRect(r)
+            _paint_cut_fills_mm(painter, frame, fills, fill_styles)
+            _paint_hlr_lines_mm(painter, frame, hlr, kinds, budget, styles)
+            painter.restore()
     else:
         painter.fillRect(r, QColor(245, 246, 248))
         _draw_text_mm(painter, r.adjusted(2, 2, -2, -2),
@@ -8478,6 +8486,14 @@ class ComposerWindow(QMainWindow):
             "X-ray)."))
         self.paper_bg_check.toggled.connect(self._on_frame_props)
         form.addRow("", self.paper_bg_check)
+        self.hybrid_check = QCheckBox(tr("Vector lines on top (hybrid)"))
+        self.hybrid_check.setToolTip(tr(
+            "The style's picture — colours, textures, shadows — with the "
+            "exact vector lines drawn over it: the edges stay sharp lines "
+            "in the PDF at any zoom. Like the vector style, it is drawn "
+            "with Update views and on export; parallel views only."))
+        self.hybrid_check.toggled.connect(self._on_frame_props)
+        form.addRow("", self.hybrid_check)
         self.title_check = QCheckBox(tr("View title"))
         self.title_check.setToolTip(local_field_names(tr(
             "The label of the view: a numbered bubble, the title and the "
@@ -10273,6 +10289,7 @@ class ComposerWindow(QMainWindow):
         tmp = copy.copy(frame)
         if tmp.style == "vectorial":
             tmp.style = "lineas"
+        tmp.hybrid = False                  # the lines' pass costs seconds
         self.__dict__["_render_dpi"] = self.THUMB_RENDER_DPI
         image = annots = None
         try:
@@ -10513,6 +10530,8 @@ class ComposerWindow(QMainWindow):
                 self.style_combo.setCurrentIndex(max(sidx, 0))
                 self.paper_bg_check.setChecked(
                     bool(getattr(f, "paper_bg", False)))
+                self.hybrid_check.setChecked(
+                    bool(getattr(f, "hybrid", False)))
                 self.title_check.setChecked(f.show_title)
                 tidx = self.title_style_combo.findData(
                     getattr(f, "title_style", "layout") or "layout")
@@ -11072,6 +11091,7 @@ class ComposerWindow(QMainWindow):
         fid = id(frame)
         for cache in self._frame_caches():
             cache.pop(fid, None)
+        self._hybrid_previews().discard(fid)
 
     def _evict_dead_frames(self) -> None:
         """Forget the caches of frames that are no longer in the document.
@@ -12130,7 +12150,7 @@ class ComposerWindow(QMainWindow):
         frame = item.model
         self._forget_frame(frame)
         if final or frame.style != "vectorial":
-            self.render_frame(frame)
+            self._quick_render(frame, whole=final)
         item.update()
 
     def _commit_view_edit(self, item, before: dict) -> None:
@@ -12739,6 +12759,7 @@ class ComposerWindow(QMainWindow):
         for comp in getattr(self._scene(), "compositions", []) or []:
             for f in comp.frames:
                 self._stale.add(id(f))
+        self._hybrid_previews().clear()
         self._forget_thumbnail_renders()
         self.refresh_items()          # the stale badges are painted BY the items
         if self._auto_render and self.isVisible():
@@ -12762,12 +12783,16 @@ class ComposerWindow(QMainWindow):
         if not self._auto_render or not self.isVisible():
             return
         done = False
+        previews = self._hybrid_previews()
         for f in list(self.comp.frames):
             if f.style == "vectorial":
                 continue
+            if (id(f) in previews and id(f) in self.render_cache
+                    and not self._render_outgrown(f)):
+                continue                # its quick picture waits for Update
             if (id(f) in self._stale or id(f) not in self.render_cache
                     or self._render_outgrown(f)):
-                self.render_frame(f)
+                self._quick_render(f)
                 done = True
         if done:
             self._rebuild_preserving_view_edit()
@@ -13237,6 +13262,7 @@ class ComposerWindow(QMainWindow):
             "h_mm": self.fh_spin.value(),
             "style": self.style_combo.currentData() or "sombreado",
             "paper_bg": self.paper_bg_check.isChecked(),
+            "hybrid": self.hybrid_check.isChecked(),
             "show_title": self.title_check.isChecked(),
             "annotations": self.annot_check.isChecked(),
             "annot_text_mm": self.annot_mm_spin.value(),
@@ -13278,6 +13304,10 @@ class ComposerWindow(QMainWindow):
                     self.annot_cache.pop(id(fm), None)
         self._sync_vector_widgets(m)
         self._sync_title_widgets(m)
+        if "hybrid" in changed and self.frame_is_hybrid(m):
+            # Asked for by hand: draw it whole now, as Update would.
+            self.render_frame(m)
+            item.update()
         self.refresh_items()                 # bound scale labels re-read {escala}
         if (self._auto_render and self.isVisible()
                 and changed - paint_only - annot_only):
@@ -13368,7 +13398,9 @@ class ComposerWindow(QMainWindow):
         """The cut pen and the poché only mean something to the vector
         style; the edge and profile pens serve every style (a raster frame
         renders its lines that thick)."""
-        on = frame.style == "vectorial"
+        on = frame.style == "vectorial" or self.frame_is_hybrid(frame)
+        self.hybrid_check.setEnabled(frame.style != "vectorial"
+                                     and not self.frame_is_perspective(frame))
         for w in (self.pen_cut_spin, self.pen_hatch_spin,
                   self.profiles_check, self.hidden_check,
                   self.cut_fill_combo, self.cut_fill_btn,
@@ -13451,7 +13483,8 @@ class ComposerWindow(QMainWindow):
             or changes["pen_profile_mm"] != getattr(m, "pen_profile_mm",
                                                      0.35)))
         self._panel_edit(item, changes)
-        if (recompute and m.style == "vectorial") or rerender:
+        lines = m.style == "vectorial" or self.frame_is_hybrid(m)
+        if (recompute and lines) or rerender:
             self._forget_frame(m)
             self.render_frame(m)
         item.update()
@@ -16031,10 +16064,38 @@ class ComposerWindow(QMainWindow):
         views = getattr(self._scene(), "saved_views", None) or ()
         return None if any(v.name == name for v in views) else name
 
-    def render_frame(self, frame: MarcoVista) -> Optional[QImage]:
+    def frame_is_hybrid(self, frame) -> bool:
+        """Whether *frame* draws the hybrid way — its raster style's picture
+        under the exact vector lines. Not the vector style itself, nor a
+        perspective frame (the hidden-line pass projects in parallel)."""
+        return (bool(getattr(frame, "hybrid", False))
+                and frame.style != "vectorial"
+                and not self.frame_is_perspective(frame))
+
+    def _hybrid_previews(self) -> set:
+        """Hybrid frames showing their quick picture (edges and all, no
+        vector lines) until the next Update: the auto pass leaves them
+        alone, as it leaves vector frames."""
+        return self.__dict__.setdefault("_hybrid_preview_ids", set())
+
+    def _quick_render(self, frame, whole: bool = False):
+        """A render that never waits on the lines' pass: a hybrid frame
+        shows its plain picture (``whole`` draws it all, as Update does)."""
+        if self.frame_is_hybrid(frame) and not whole:
+            return self.render_frame(frame, lines=False)
+        return self.render_frame(frame)
+
+    def render_frame(self, frame: MarcoVista,
+                     lines: bool = True) -> Optional[QImage]:
         """Fill *frame*: a GL render for the raster styles, the exact
         hidden-line pass for the vector style. Cached by frame identity;
-        the live viewport state always comes back untouched."""
+        the live viewport state always comes back untouched.
+
+        A hybrid frame (:meth:`frame_is_hybrid`) gets both: the picture
+        without its edges and the vector lines over it. ``lines`` off (the
+        auto pass, a drag) skips the lines' seconds-long pass: the frame
+        shows its plain picture, edges and all, and keeps its badge until
+        an Update or an export draws it whole."""
         if self.missing_scene(frame) is not None:
             # Nothing to render: the frame says its scene is missing.
             for cache in (self.render_cache, self.hlr_cache):
@@ -16049,6 +16110,14 @@ class ComposerWindow(QMainWindow):
             self.compute_hlr(frame)
             self._touch_frame_sheet(frame)      # its picture in Sheets
             return None
+        hybrid = self.frame_is_hybrid(frame)
+        bare = hybrid and lines                 # the picture without edges
+        for cache in (self.hlr_cache, self.hlr_kinds, self.hlr_fills,
+                      self.hlr_styles, self.hlr_fill_styles):
+            cache.pop(id(frame), None)
+        if bare:
+            self.compute_hlr(frame)
+        self._hybrid_previews().discard(id(frame))
 
         def run():
             vp = self._window.viewport
@@ -16081,6 +16150,14 @@ class ComposerWindow(QMainWindow):
                     vp.style_override = replace(
                         vp._effective_style(), background=(1.0, 1.0, 1.0),
                         sky=False)
+                if bare:
+                    # Hybrid: the vector lines draw every edge on top; the
+                    # picture keeps only faces, colours and shadows.
+                    from dataclasses import replace
+                    vp.plano_style = None
+                    vp.style_override = replace(
+                        vp._effective_style(), edges=False, profiles=False,
+                        back_edges=False)
                 # A page picture's small render asks for its own dpi.
                 dpi = self.__dict__.get("_render_dpi") or RENDER_DPI
                 w_px, h_px = frame.render_px(dpi)
@@ -16118,7 +16195,12 @@ class ComposerWindow(QMainWindow):
             image = image.convertToFormat(QImage.Format_RGB32)
         if image is not None:
             self.render_cache[id(frame)] = image
-        self._stale.discard(id(frame))
+        if hybrid and not lines:
+            # A quick picture: the vector lines still wait for an Update.
+            self._stale.add(id(frame))
+            self._hybrid_previews().add(id(frame))
+        else:
+            self._stale.discard(id(frame))
         self._touch_frame_sheet(frame)          # its picture in Sheets
         return image
 

@@ -5296,5 +5296,7 @@
  "Restart IngeTrazo to use it.": "Reinicia IngeTrazo per fer-lo servir.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Torna els ajustos d'aquesta finestra a com ve IngeTrazo. L'idioma, l'Assistent d'IA, les dreceres de teclat i les unitats del document obert es queden com estan.",
  "Answer timeout:": "Temps d'espera de la resposta:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Quant de temps cal esperar la resposta del model. Un model gran al teu ordinador pot trigar diversos minuts (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Quant de temps cal esperar la resposta del model. Un model gran al teu ordinador pot trigar diversos minuts (#1871).",
+ "Vector lines on top (hybrid)": "Línies vectorials a sobre (híbrid)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "La imatge de l'estil —colors, textures, ombres— amb les línies vectorials exactes dibuixades a sobre: les arestes continuen sent línies nítides al PDF a qualsevol zoom. Com l'estil vectorial, es dibuixa amb Actualitza les vistes i en exportar; només vistes paral·leles."
 }

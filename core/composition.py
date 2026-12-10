@@ -306,6 +306,13 @@ class MarcoVista:
     #: says (Marco, 2026-09-08, the rebar in X-ray: «no me gusta que tenga
     #: el fondo gris del model»). Off = the style's own background.
     paper_bg: bool = False
+    #: Hybrid view: the shaded picture of a raster style UNDER the exact
+    #: vector lines of the hidden-line pass — colours and textures stay a
+    #: picture while every edge prints sharp at any zoom, as a plan needs
+    #: (a user's request on the 0.6.5 video, 2026-12-10). The picture is
+    #: then rendered without its own edges; parallel views only (the
+    #: hidden-line pass projects in parallel). Ignored by the vector style.
+    hybrid: bool = False
     #: Draw the view title under the frame («Planta — 1:100»).
     show_title: bool = False
     #: How the title reads. "layout": the classic sheet label — numbered bubble +

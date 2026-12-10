@@ -5293,5 +5293,7 @@
  "Restart IngeTrazo to use it.": "Рестартирајте го IngeTrazo за да го користите.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Ги враќа поставките на овој прозорец како што доаѓаат со IngeTrazo. Јазикот, AI асистентот, кратенките на тастатурата и единиците на отворениот документ остануваат какви што се.",
  "Answer timeout:": "Време на чекање на одговорот:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Колку да се чека одговорот на моделот. На голем модел на вашиот компјутер може да му требаат неколку минути (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Колку да се чека одговорот на моделот. На голем модел на вашиот компјутер може да му требаат неколку минути (#1871).",
+ "Vector lines on top (hybrid)": "Векторски линии одозгора (хибрид)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Сликата на стилот — бои, текстури, сенки — со точните векторски линии нацртани одозгора: рабовите остануваат јасни линии во PDF при секое зумирање. Како векторскиот стил, се црта со „Ажурирај ги приказите“ и при извоз; само паралелни прикази."
 }

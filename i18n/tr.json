@@ -5293,5 +5293,7 @@
  "Restart IngeTrazo to use it.": "Kullanmak için IngeTrazo'yu yeniden başlatın.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Bu pencerenin ayarlarını IngeTrazo'nun ilk kurulum değerlerine döndürür. Dil, Yapay Zekâ Asistanı, klavye kısayolları ve açık belgenin birimleri değişmez.",
  "Answer timeout:": "Yanıt zaman aşımı:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Modelin yanıtı için ne kadar beklenecek. Kendi bilgisayarınızdaki büyük bir model birkaç dakika sürebilir (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Modelin yanıtı için ne kadar beklenecek. Kendi bilgisayarınızdaki büyük bir model birkaç dakika sürebilir (#1871).",
+ "Vector lines on top (hybrid)": "Üstte vektör çizgiler (hibrit)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Stilin görüntüsü — renkler, dokular, gölgeler — üzerine çizilmiş tam vektör çizgilerle: kenarlar PDF'te her yakınlaştırmada keskin çizgi olarak kalır. Vektör stili gibi, Görünümleri güncelle ile ve dışa aktarırken çizilir; yalnızca paralel görünümler."
 }

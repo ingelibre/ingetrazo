@@ -5330,5 +5330,7 @@
  "Restart IngeTrazo to use it.": "أعد تشغيل IngeTrazo لاستخدامه.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "يعيد إعدادات هذه النافذة إلى ما يأتي به IngeTrazo. تبقى اللغة ومساعد الذكاء الاصطناعي واختصارات لوحة المفاتيح ووحدات المستند المفتوح كما هي.",
  "Answer timeout:": "مهلة الإجابة:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "المدة التي يُنتظر فيها رد النموذج. قد يحتاج نموذج كبير على حاسوبك إلى عدة دقائق (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "المدة التي يُنتظر فيها رد النموذج. قد يحتاج نموذج كبير على حاسوبك إلى عدة دقائق (#1871).",
+ "Vector lines on top (hybrid)": "خطوط متجهة في الأعلى (هجين)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "صورة النمط — الألوان والخامات والظلال — مع الخطوط المتجهة الدقيقة مرسومة فوقها: تبقى الحواف خطوطًا حادة في ملف PDF عند أي تكبير. مثل النمط المتجه، تُرسم عند «تحديث وجهات النظر» وعند التصدير؛ للمساقط المتوازية فقط."
 }

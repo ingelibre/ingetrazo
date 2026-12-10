@@ -5293,5 +5293,7 @@
  "Restart IngeTrazo to use it.": "Repornește IngeTrazo pentru a-l folosi.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Readuce setările acestei ferestre la cele inițiale ale IngeTrazo. Limba, Asistentul IA, comenzile rapide de la tastatură și unitățile documentului deschis rămân cum sunt.",
  "Answer timeout:": "Timp de așteptare a răspunsului:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cât să se aștepte răspunsul modelului. Un model mare pe propriul calculator poate avea nevoie de câteva minute (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cât să se aștepte răspunsul modelului. Un model mare pe propriul calculator poate avea nevoie de câteva minute (#1871).",
+ "Vector lines on top (hybrid)": "Linii vectoriale deasupra (hibrid)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Imaginea stilului — culori, texturi, umbre — cu liniile vectoriale exacte desenate deasupra: muchiile rămân linii clare în PDF la orice zoom. Ca stilul vectorial, se desenează cu Actualizează vederile și la export; doar vederi paralele."
 }

@@ -5293,5 +5293,7 @@
  "Restart IngeTrazo to use it.": "Reinicia IngeTrazo para usarlo.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Devuelve los ajustes de esta ventana a como viene IngeTrazo. El idioma, el Asistente de IA, los atajos de teclado y las unidades del documento abierto se quedan como están.",
  "Answer timeout:": "Tiempo de espera de la respuesta:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cuánto esperar la respuesta del modelo. Un modelo grande en tu propio ordenador puede tardar varios minutos (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cuánto esperar la respuesta del modelo. Un modelo grande en tu propio ordenador puede tardar varios minutos (#1871).",
+ "Vector lines on top (hybrid)": "Líneas vectoriales encima (híbrido)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "La imagen del estilo —colores, texturas, sombras— con las líneas vectoriales exactas dibujadas encima: las aristas siguen siendo líneas nítidas en el PDF a cualquier zoom. Como el estilo vectorial, se dibuja con Actualizar vistas y al exportar; solo vistas paralelas."
 }

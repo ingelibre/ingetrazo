@@ -5302,5 +5302,7 @@
  "Restart IngeTrazo to use it.": "Перезапустіть IngeTrazo, щоб застосувати.",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Повертає налаштування цього вікна до стану, в якому IngeTrazo постачається. Мова, ШІ-асистент, комбінації клавіш і одиниці відкритого документа лишаються без змін.",
  "Answer timeout:": "Час очікування відповіді:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Скільки чекати на відповідь моделі. Великій моделі на вашому комп'ютері може знадобитися кілька хвилин (#1871)."
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Скільки чекати на відповідь моделі. Великій моделі на вашому комп'ютері може знадобитися кілька хвилин (#1871).",
+ "Vector lines on top (hybrid)": "Векторні лінії зверху (гібрид)",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Зображення стилю — кольори, текстури, тіні — з точними векторними лініями зверху: ребра залишаються чіткими лініями в PDF за будь-якого масштабу. Як і векторний стиль, малюється кнопкою «Оновити види» та під час експорту; лише паралельні види."
 }

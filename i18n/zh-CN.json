@@ -5294,5 +5294,7 @@
  "Restart IngeTrazo to use it.": "重新启动 IngeTrazo 以使用它。",
  "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "将此窗口的设置恢复为 IngeTrazo 的初始状态。语言、AI 助手、键盘快捷键和当前文档的单位保持不变。",
  "Answer timeout:": "回答超时:",
- "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "等待模型回答的时长。在您自己电脑上运行的大模型可能需要几分钟 (#1871)。"
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "等待模型回答的时长。在您自己电脑上运行的大模型可能需要几分钟 (#1871)。",
+ "Vector lines on top (hybrid)": "矢量线叠加在上方（混合）",
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "样式的图像（颜色、纹理、阴影）上叠加精确的矢量线：在 PDF 中任意缩放，边线始终是清晰的线条。与矢量样式一样，在“更新视图”和导出时绘制；仅限平行视图。"
 }
