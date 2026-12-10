@@ -8012,7 +8012,7 @@ class MainWindow(QMainWindow):
                 if self._replacement_choices(sel):
                     menu.addAction(tr("Replace Component…"),
                                    self._on_replace_component)
-                one_def = self.selected_component_definition()
+                one_def = self.selected_component_definition(sel)
                 if one_def is not None:
                     # Reload: read its file again; every copy stays put.
                     found = self.reload_source(one_def)
@@ -8125,7 +8125,7 @@ class MainWindow(QMainWindow):
             # on anything else, the tool that puts one through it (it says
             # so when nothing selected is a solid).
             from tools.solid_tools import selected_cut_plane
-            plane = selected_cut_plane(self.viewport.scene)
+            plane = selected_cut_plane(self.viewport.scene, sel)
             if plane is not None:
                 menu.addAction(tool_icon("solid_split_plane"),
                                tr("Split with This Plane"),
