@@ -69,7 +69,7 @@ from views.side_tree import SideTree, StayOpenMenu, _HeaderButton
 from core.mesh import Edge, Face
 from core.bim import face_net_area
 from core.group import Group
-from core.dimension import Dimension
+from core.dimension import AngleDimension, Dimension
 from core.section import SectionPlane
 from georef.datum import SceneDatum
 from georef.geopath import GeoPath
@@ -158,6 +158,15 @@ class _Section(QWidget):
         from PySide6.QtCore import QSettings
         if str(QSettings().value(self._key, "0")) == "1":
             self._btn.setChecked(False)
+
+    def unfold(self) -> None:
+        """Open it because something in it is being shown, not because the
+        user opened it: the next start finds it as they left it."""
+        key, self._key = self._key, None
+        try:
+            self._btn.setChecked(True)
+        finally:
+            self._key = key
 
     def _on_toggle(self, on: bool) -> None:
         self._content.setVisible(on)
@@ -704,8 +713,53 @@ def _read_texture_pixmap(path, size) -> QPixmap | None:
                                         Qt.SmoothTransformation))
 
 
+class _SwatchButton(QToolButton):
+    """A material's swatch. The one of the active paint wears a frame: the
+    accent outside and white inside, so it reads on any colour."""
+
+    #: Set by MaterialsPanel: is this what the next click paints?
+    active = False
+    #: What it paints: ``("c", (rgb, opacity), name)`` or
+    #: ``("t", path, name)``; ``None`` outside «In model».
+    paint_key: tuple | None = None
+
+    def set_active(self, on: bool) -> None:
+        if on != self.active:
+            self.active = on
+            self.update()
+
+    def paintEvent(self, ev) -> None:           # noqa: N802 — Qt override
+        super().paintEvent(ev)
+        if not self.active:
+            return
+        from views.theme import accent_color
+        p = QPainter(self)
+        for color, width, inset in ((QColor("white"), 2, 4),
+                                    (accent_color(), 3, 1)):
+            pen = QPen(color, width)
+            pen.setJoinStyle(Qt.MiterJoin)
+            p.setPen(pen)
+            p.drawRect(self.rect().adjusted(inset, inset,
+                                            -inset - 1, -inset - 1))
+        p.end()
+
+
+def _adjusted_pixmap(pm: QPixmap) -> QPixmap:
+    """A swatch with a dot in its top corner: its material was adjusted
+    in «Material for the render…» (#194)."""
+    out = QPixmap(pm)
+    size = max(4, out.width() // 4)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    p.setPen(QPen(QColor(255, 255, 255), 1.2))
+    p.setBrush(QColor(37, 110, 214))
+    p.drawEllipse(out.width() - size - 1, 1, size, size)
+    p.end()
+    return out
+
+
 def _swatch_button(pm: QPixmap, tip: str) -> QToolButton:
-    b = QToolButton()
+    b = _SwatchButton()
     b.setIcon(QIcon(pm))
     b.setIconSize(QSize(_SWATCH, _SWATCH))
     b.setToolTip(tip)
@@ -832,6 +886,9 @@ class BaseMapPanel(QWidget):
     """
 
     _ADD = "__add__"
+    #: What it shows changed (a document opened, an import, the locator, a
+    #: source added or removed): the «Site and terrain» tab mirrors it.
+    changed = Signal()
 
     def __init__(self, window) -> None:
         super().__init__()
@@ -1130,6 +1187,7 @@ class BaseMapPanel(QWidget):
     def _refresh_remove_btn(self) -> None:
         self._remove_btn.setVisible(
             self._source.currentData() in self._custom_entries)
+        self.changed.emit()
 
     def add_custom_source(self, name: str, url: str) -> bool:
         """Save a named XYZ source (upsert by name) and select it. Headless —
@@ -1264,6 +1322,7 @@ class BaseMapPanel(QWidget):
         self._utm_e.setValue(east)
         self._utm_n.setValue(north)
         del blockers
+        self.changed.emit()
 
     def _sync_ll_from_utm(self, *_a) -> None:
         from georef.datum import utm_inverse
@@ -1277,6 +1336,7 @@ class BaseMapPanel(QWidget):
         self._lat.setValue(lat)
         self._lon.setValue(lon)
         del blockers
+        self.changed.emit()
 
     def _open_locator(self) -> None:
         """Open the map locator; on accept, drop the chosen lat/lon and go."""
@@ -1349,6 +1409,7 @@ class BaseMapPanel(QWidget):
         self._attribution.setText(src.attribution)
         self._window.viewport.reset_tiles()
         self._frame_camera(max(self._capture_w, self._capture_l) / 2.0)
+        self.changed.emit()
 
     def setup_for_import(self, datum, geo_paths) -> None:
         """After a georef import: anchor the base map at the imported data with a
@@ -1398,6 +1459,7 @@ class BaseMapPanel(QWidget):
         del blockers
         self._sync_utm_from_ll()
         self._window.viewport.reset_tiles()
+        self.changed.emit()
 
     def _frame_camera(self, radius: float) -> None:
         from PySide6.QtGui import QVector3D
@@ -1498,6 +1560,7 @@ class BaseMapPanel(QWidget):
 
     def _on_toggle_terrain(self, on: bool) -> None:
         self._window.set_terrain_enabled(on)
+        self.changed.emit()
 
     def _on_toggle_photo_mesh(self, on: bool) -> None:
         mesh = getattr(self._window.viewport.scene, "photo_mesh", None)
@@ -1570,9 +1633,16 @@ class BaseMapPanel(QWidget):
         else:
             self._clouds.setChecked(False)
         del blockers
+        self.changed.emit()
 
     def sync_photo_mesh(self) -> None:
         """Enable the survey controls after an import (or on load)."""
+        try:
+            self._sync_photo_mesh()
+        finally:
+            self.changed.emit()
+
+    def _sync_photo_mesh(self) -> None:
         from PySide6.QtCore import QSignalBlocker
         from core.layers import DEFAULT_LAYER
         scene = self._window.viewport.scene
@@ -1652,7 +1722,7 @@ class BaseMapPanel(QWidget):
             self._attribution.setText(self._current_source().attribution
                                       if self._current_source() else "")
         del blockers  # release the signal blockers
-        self._refresh_remove_btn()
+        self._refresh_remove_btn()               # says «changed» too
 
     def on_scene_changed(self) -> None:
         self._sync_from_scene()
@@ -2158,6 +2228,15 @@ class ComponentsPanel(QWidget):
                         definition, kept is None), kept is not None,
                     tr("Keep this definition in the file even with no copy "
                        "placed, to place it or swap copies for it later")))
+        found = self._window.reload_source(definition)
+        out.append((tr("Reload · {name}", name=found.name)
+                    if found is not None else tr("Reload"),
+                    lambda: self._window.reload_component(definition), None,
+                    tr("Read its file again: every copy takes the new "
+                       "definition and stays where it is")))
+        out.append((tr("Reload From…"),
+                    lambda: self._window.reload_component_from(definition),
+                    None, tr("Choose the file to read this component from")))
         out.append((tr("Rename…"),
                     lambda: self._window.rename_component(definition),
                     None, tr("Renames every copy of this component")))
@@ -2736,6 +2815,7 @@ class MaterialsPanel(QWidget):
             tr("Default material (no material) — paint with it to remove "
                "a face's or an object's material"))
         default_btn.clicked.connect(self._apply_default)
+        self._default_btn = default_btn
         root.addLayout(row)
 
         # The active material's NAME and colour, on a line of their own
@@ -2792,6 +2872,31 @@ class MaterialsPanel(QWidget):
         edit_col = QVBoxLayout(self._edit_body)
         edit_col.setContentsMargins(0, 0, 0, 0)
         edit_col.setSpacing(3)
+        # The image itself (#1771): a material of the model takes another
+        # picture under the SAME name — what attributes, formulas and
+        # dynamic components look it up by. Only for a textured material
+        # already in the model; a library swatch has no faces to change.
+        self._image_row = QWidget()
+        image_row = QHBoxLayout(self._image_row)
+        image_row.setContentsMargins(0, 0, 0, 0)
+        image_row.setSpacing(4)
+        image_row.addWidget(QLabel(tr("Image")))
+        self._image_thumb = QLabel()
+        self._image_thumb.setFixedSize(24, 18)
+        image_row.addWidget(self._image_thumb)
+        self._image_name = QLabel()
+        self._image_name.setMinimumWidth(20)
+        self._image_name.setSizePolicy(QSizePolicy.Ignored,
+                                       QSizePolicy.Preferred)
+        image_row.addWidget(self._image_name, 1)
+        change_btn = QPushButton(tr("Change…"))
+        change_btn.setToolTip(tr(
+            "Use another image for this material — same name, on every "
+            "face that wears it"))
+        change_btn.clicked.connect(self._on_change_active_image)
+        image_row.addWidget(change_btn)
+        self._image_row.setVisible(False)
+        edit_col.addWidget(self._image_row)
         edit_row = QHBoxLayout()
         edit_col.addLayout(edit_row)
         edit_row.setContentsMargins(0, 0, 0, 0)
@@ -2855,6 +2960,30 @@ class MaterialsPanel(QWidget):
             "selected, re-stamps them (undoable)"))
         apply_btn.clicked.connect(self._on_apply_texture_edit)
         tint_row.addWidget(apply_btn)
+        # How see-through the material is (#1326), a colour or a texture:
+        # the view, the exports and the render show it. A material of the
+        # model changes on every face that wears it, as the slider is let
+        # go (one undo step); any other, for what is painted next.
+        op_row = QHBoxLayout()
+        edit_col.addLayout(op_row)
+        op_row.setContentsMargins(0, 0, 0, 0)
+        op_row.addWidget(QLabel(tr("Opacity")))
+        self._opacity_slider = QSlider(Qt.Horizontal)
+        self._opacity_slider.setObjectName("material_opacity_slider")
+        style_slider(self._opacity_slider)
+        self._opacity_slider.setRange(5, 100)
+        self._opacity_slider.setSingleStep(5)
+        self._opacity_slider.setPageStep(10)
+        self._opacity_slider.setValue(100)
+        self._opacity_slider.setToolTip(tr(
+            "How see-through the material is: 100 % is opaque. It changes "
+            "on every face that wears it."))
+        self._opacity_label = QLabel("100 %")
+        self._opacity_label.setMinimumWidth(40)
+        self._opacity_slider.valueChanged.connect(self._on_opacity_moved)
+        self._opacity_slider.sliderReleased.connect(self._on_opacity_set)
+        op_row.addWidget(self._opacity_slider, 1)
+        op_row.addWidget(self._opacity_label)
         self._edit_body.setVisible(False)
 
         def _toggle_edit(on):
@@ -3247,14 +3376,14 @@ class MaterialsPanel(QWidget):
         as a library swatch does. When the model already has a DIFFERENT
         material of that name, this one paints as «name (2)», so it never
         repaints the faces of the other."""
+        from copy import deepcopy
         from dataclasses import replace
         from core.materials import free_name
         from tools.paint import push_recent
         scene = self._window.viewport.scene
         existing = scene.materials.get(mat.name)
         if existing is not None:
-            if (existing.color == mat.color and existing.texture == mat.texture
-                    and existing.opacity == mat.opacity):
+            if existing.same_recipe(mat):
                 mat = existing
             else:
                 mat = replace(mat, name=free_name(mat.name, scene.materials))
@@ -3264,6 +3393,10 @@ class MaterialsPanel(QWidget):
             entry.pop("color", None)
         if mat.finish:
             entry["finish"] = mat.finish     # kept until it is painted
+        if mat.render:
+            entry["render"] = dict(mat.render)
+        if mat.maps:
+            entry["maps"] = deepcopy(mat.maps)
         PaintTool.recent = push_recent(PaintTool.recent, entry)
         save_recent_materials(PaintTool.recent)
         self._refresh_recent()
@@ -3336,10 +3469,12 @@ class MaterialsPanel(QWidget):
             area = area.parent()
         bar = area.verticalScrollBar() if area is not None else None
         keep = bar.value() if bar is not None else None
-        colors: dict = {}
-        textures: dict = {}
-        opacities: dict = {}   # texture path → translucency (glass)
-        names: dict = {}     # swatch key → material name (registry identity)
+        # One swatch per material: the key holds its name (the registry
+        # identity) beside its look, so two materials of the same colour
+        # or picture can each be picked and edited (#194).
+        colors: dict = {}      # ((rgb, opacity), name) → rgb
+        textures: dict = {}    # (path, name) → texture
+        opacities: dict = {}   # (path, name) → translucency (glass)
         scene = self._window.viewport.scene
 
         live: dict = {}
@@ -3399,30 +3534,34 @@ class MaterialsPanel(QWidget):
         tally = list(in_use())
         self._worn_by_mesh = live        # the meshes the model still has
         for attrs in tally:
-            mat = attrs.get("mat")
+            mat = attrs.get("mat") or None
             tex = attrs.get("texture")
             if tex and tex.get("path"):
-                textures.setdefault(tex["path"], tex)
+                key = (tex["path"], mat or None)
+                textures.setdefault(key, tex)
                 if attrs.get("opacity") is not None:
-                    opacities.setdefault(tex["path"], attrs.get("opacity"))
-                if mat:
-                    names.setdefault(("t", tex["path"]), mat)
+                    opacities.setdefault(key, attrs.get("opacity"))
             else:
                 col = attrs.get("color")
                 if col is not None:
                     opacity = _normal_opacity(attrs.get("opacity"))
-                    key = (tuple(col), opacity)
-                    colors[key] = col
-                    if mat:
-                        names.setdefault(("c", key), mat)
+                    colors[((tuple(col), opacity), mat or None)] = col
+        # A paint with no name goes with a material that looks the same.
+        for found in (colors, textures):
+            named = {look for look, name in found if name}
+            for key in [k for k in found if k[1] is None and k[0] in named]:
+                del found[key]
         # The same swatches as on screen (a Delete, a Paste that brought no
         # new paint): they stay — laying out a hundred buttons again took
         # ~0.2 s on the plant of #158.
-        sig = (tuple((k, tuple(c), names.get(("c", k)))
-                     for k, c in colors.items()),
-               tuple((p, repr(sorted(t.items())), names.get(("t", p)),
-                      opacities.get(p), _file_stamp(p))
-                     for p, t in textures.items()))
+        registry = vp.scene.materials
+        adjusted = {n for n, m in registry.items() if m.render or m.maps}
+        sig = (tuple((look, tuple(c), name)
+                     for (look, name), c in colors.items()),
+               tuple((p, repr(sorted(t.items())), name,
+                      opacities.get((p, name)), _file_stamp(p))
+                     for (p, name), t in textures.items()),
+               tuple(sorted(adjusted)))
         if (sig == getattr(self, "_swatch_sig", None)
                 and self._in_model_grid.count() == self._swatch_count):
             return
@@ -3434,14 +3573,15 @@ class MaterialsPanel(QWidget):
                 w.setParent(None)
                 w.deleteLater()
         i = 0
-        for key, col in colors.items():
+        for ((_rgb, opacity), name), col in colors.items():
             # A named material shows its NAME (the registry identity the
             # .skp import now preserves); an anonymous paint stays "Color".
-            _rgb, opacity = key
-            name = names.get(("c", key))
             label = name or tr("Color")
-            b = _swatch_button(
-                _color_pixmap(tuple(col), opacity=opacity), label)
+            pm = _color_pixmap(tuple(col), opacity=opacity)
+            if name in adjusted:
+                pm = _adjusted_pixmap(pm)
+            b = _swatch_button(pm, label)
+            b.paint_key = ("c", (_rgb, opacity), name)
             b.clicked.connect(lambda _=False, c=tuple(col), n=name,
                               o=opacity:
                               self._apply_color(c, name=n, opacity=o))
@@ -3455,29 +3595,100 @@ class MaterialsPanel(QWidget):
                     self._swatch_menu(w, n, color=c))
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
-        for path, tex in textures.items():
-            pm = _texture_pixmap(path, opacity=opacities.get(path))
+        for (path, t_name), tex in textures.items():
+            t_opacity = opacities.get((path, t_name))
+            pm = _texture_pixmap(path, opacity=t_opacity)
             if pm is None:
                 continue
-            t_name = names.get(("t", path))
+            if t_name in adjusted:
+                pm = _adjusted_pixmap(pm)
             b = _swatch_button(pm, t_name or Path(path).stem)
+            b.paint_key = ("t", path, t_name)
             b.clicked.connect(
                 lambda _=False, t=dict(tex), n=t_name,
-                o=opacities.get(path): self._apply_texture(
+                o=t_opacity: self._apply_texture(
                     t["path"], t.get("sw", 1.0), name=n, opacity=o))
             if t_name:
                 b.setContextMenuPolicy(Qt.CustomContextMenu)
                 b.customContextMenuRequested.connect(
-                    lambda _pos, n=t_name, w=b: self._swatch_menu(w, n))
+                    lambda _pos, n=t_name, w=b: self._swatch_menu(
+                        w, n, color=self._plain_color(n)))
             self._in_model_grid.addWidget(b, i // self.COLS, i % self.COLS)
             i += 1
         self._swatch_sig = sig
         self._swatch_count = self._in_model_grid.count()
+        self._mark_active()
         if bar is not None and keep is not None:
             from PySide6.QtCore import QTimer
             bar.setValue(keep)
             # …and once more after the layout settles its new height.
             QTimer.singleShot(0, lambda b=bar, v=keep: b.setValue(v))
+
+    # ---- The active paint's swatch ------------------------------------------
+    def _active_swatch(self):
+        """The swatch of what the next click paints: «Default», one of «In
+        model», or ``None`` when the model does not wear it."""
+        if PaintTool.current_is_default:
+            return self._default_btn
+        mat = PaintTool.current_material
+        name = mat.name if mat is not None else None
+        tex = PaintTool.current_texture
+        if tex is not None:
+            paint = ("t", tex.get("path"))
+        else:
+            paint = ("c", (tuple(PaintTool.current_color),
+                           _normal_opacity(PaintTool.current_opacity)))
+        grid = self._in_model_grid
+        swatches = [grid.itemAt(i).widget() for i in range(grid.count())]
+        same = [b for b in swatches if b.paint_key[:2] == paint]
+        if name is None:
+            return same[0] if same else None
+        # A material can be worn in more than one paint (a face recoloured
+        # on its own): the very one first, else any of that name.
+        return next((b for b in same + swatches if b.paint_key[2] == name),
+                    None)
+
+    def _mark_active(self) -> None:
+        """Frame the active paint's swatch, and no other."""
+        active = self._active_swatch()
+        grid = self._in_model_grid
+        for b in [self._default_btn] + [grid.itemAt(i).widget()
+                                        for i in range(grid.count())]:
+            b.set_active(b is active)
+
+    def reveal_active(self) -> None:
+        """Unfold this section and scroll to the active paint's swatch (or
+        to «Active:» when the model does not wear it)."""
+        vp = self._window.viewport
+        cv = vp.scene.content_version
+        if (cv != getattr(self, "_in_model_cv", None)
+                and cv != getattr(getattr(vp, "history", None),
+                                  "paint_cv", None)):
+            # An edit whose refresh is still waiting (Tray.on_scene_changed).
+            self._in_model_stale = False
+            self.refresh_in_model()
+        section = self.parentWidget()
+        while section is not None and not isinstance(section, _Section):
+            section = section.parentWidget()
+        if section is not None:
+            section.unfold()
+        # Once the tray and the section have their new size.
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self, lambda: QTimer.singleShot(
+            0, self, self._scroll_to_active))
+
+    def _scroll_to_active(self) -> None:
+        from PySide6.QtWidgets import QScrollArea
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, QScrollArea):
+            area = area.parentWidget()
+        target = self._active_swatch() or self._preview
+        if area is None or not target.isVisible():
+            return
+        if target.visibleRegion().boundingRect() == target.rect():
+            return                      # all of it on screen: nothing moves
+        area.ensureWidgetVisible(self._preview, 0, 8)
+        area.ensureWidgetVisible(target, 0, 8)
 
     # ---- Apply / add --------------------------------------------------------
     def _apply_color(self, rgb, name: str | None = None,
@@ -3501,14 +3712,20 @@ class MaterialsPanel(QWidget):
         from PySide6.QtGui import QCursor
         from PySide6.QtWidgets import QMenu
         from core import finish as fin
+        from views.popup_room import keep_inside
         scene = self._window.viewport.scene
         mat = scene.materials.get(name)
         menu = QMenu(button)
+        keep_inside(menu, self)
         if mat is not None:
             from PySide6.QtCore import QTimer
             menu.addAction(tr("Rename…"),
                            lambda: QTimer.singleShot(
                                0, lambda: self._ask_rename(name)))
+            if mat.texture:
+                menu.addAction(tr("Change image…"),
+                               lambda: QTimer.singleShot(
+                                   0, lambda: self._change_image(name)))
         if color is not None:
             # The dialog opens once the menu has closed: a modal opened
             # inside the menu's own event loop came back without a colour.
@@ -3525,22 +3742,122 @@ class MaterialsPanel(QWidget):
             menu.addAction(tr("Add to My materials"),
                            lambda: self._add_to_my_materials(name))
             sub = menu.addMenu(tr("Finish for the render"))
+            keep_inside(sub, self, menu)
             pic = (mat.texture or {}).get("path")
             guessed = fin.guess(name, pic and Path(pic).name, mat.opacity)
-            auto = sub.addAction(tr("Automatic: {finish}",
-                                    finish=tr(fin.LABELS[guessed])))
+
+            def shown(text, chosen):
+                # The finish this material wears, adjusted (#194).
+                return (tr("{finish} (custom)", finish=text)
+                        if chosen and (mat.render or mat.maps) else text)
+            auto = sub.addAction(shown(
+                tr("Automatic: {finish}", finish=tr(fin.LABELS[guessed])),
+                mat.finish not in fin.FINISHES))
             auto.setCheckable(True)
             auto.setChecked(mat.finish not in fin.FINISHES)
             auto.triggered.connect(lambda: self._set_finish(name, None))
             sub.addSeparator()
-            for key in fin.FINISHES:
-                act = sub.addAction(tr(fin.LABELS[key]))
-                act.setCheckable(True)
-                act.setChecked(mat.finish == key)
-                act.triggered.connect(
-                    lambda _c=False, k=key: self._set_finish(name, k))
+            sub.setToolTipsVisible(True)
+            for i, (_title, group) in enumerate(fin.GROUPS):
+                if i:
+                    sub.addSeparator()
+                for key in group:
+                    act = sub.addAction(shown(tr(fin.LABELS[key]),
+                                              mat.finish == key))
+                    act.setToolTip(tr(fin.HINTS[key]))
+                    act.setCheckable(True)
+                    act.setChecked(mat.finish == key)
+                    act.triggered.connect(
+                        lambda _c=False, k=key: self._set_finish(name, k))
+            # Beyond the six finishes: reflection, metallic, transparency,
+            # relief and its own light, slider by slider (#194).
+            menu.addAction(tr("Material for the render…"),
+                           lambda: QTimer.singleShot(
+                               0, lambda: self._edit_render(name)))
         if not menu.isEmpty():
             menu.exec(QCursor.pos())
+
+    def _edit_render(self, name: str) -> bool:
+        """Right-click ▸ «Material for the render…» (#194): the finish and
+        its adjustments in a dialog, one undoable step. False when nothing
+        changed (cancelled, or accepted as it was)."""
+        from core import finish as fin
+        from core.history import (SetMaterialMapsCommand,
+                                  SetMaterialRenderCommand)
+        from views.material_render_dialog import MaterialRenderDialog
+        mat = self._window.viewport.scene.materials.get(name)
+        if mat is None:
+            return False
+        pic = (mat.texture or {}).get("path")
+        guessed = fin.guess(name, pic and Path(pic).name, mat.opacity)
+        dlg = MaterialRenderDialog(name, mat.finish, mat.render, guessed,
+                                   self, color=mat.color, texture=mat.texture,
+                                   opacity=mat.opacity, maps=mat.maps)
+        # Freed once read, cancelled or not: a parented dialog kept its
+        # previews (megabytes of pictures and maps) until the app closed.
+        try:
+            if not self._run_render_dialog(dlg):
+                return False
+            finish, render, maps = dlg.finish(), dlg.render(), dlg.maps()
+            if (finish == mat.finish and render == (mat.render or None)
+                    and maps == (mat.maps or None)):
+                return False
+            picture, plain = dlg.picture(), dlg.plain()
+        finally:
+            dlg.deleteLater()
+        history = self._window.viewport.history
+        if plain is not None or (picture is not None and not mat.texture):
+            # A plain colour that got its first map, or lost the last.
+            from dataclasses import replace
+            new = replace(mat, color=plain, finish=finish, render=render,
+                          maps=maps, texture=None if plain is not None
+                          else {"path": picture, "sw": 1.0, "sh": 1.0})
+            if not self._restamp(name, new):
+                return False
+            self._follow_edited(name)
+        elif picture is not None:        # cut out, or whole again
+            if not self._executed(SetMaterialMapsCommand(
+                    name, picture, finish, render, maps)):
+                return False
+            self._follow_edited(name)
+        elif not self._executed(SetMaterialRenderCommand(name, finish, render,
+                                                         maps)):
+            return False
+        self.refresh_in_model()
+        self._window.statusBar().showMessage(
+            tr("Material for the render of '{name}' updated", name=name),
+            3000)
+        return True
+
+    def _executed(self, command) -> bool:
+        """Run *command* in the model's history; refused (a tool in the
+        middle of a gesture, say), the status bar says why and False."""
+        history = self._window.viewport.history
+        if history.execute(command):
+            return True
+        reason = history.last_rejected or history.last_error
+        if reason:
+            self._window.statusBar().showMessage(reason, 4000)
+        return False
+
+    def _follow_edited(self, name: str, now: str | None = None) -> None:
+        """The model's material *name* wears another picture now (under the
+        name *now*, when it got another one): paint with it when it is the
+        active one, and draw the model again."""
+        mat = PaintTool.current_material
+        if mat is not None and mat.name == name:
+            new = self._window.viewport.scene.materials[now or name]
+            PaintTool.current_material = new
+            PaintTool.current_texture = dict(new.texture or {}) or None
+            if new.color is not None:
+                PaintTool.current_color = tuple(new.color)
+            self._refresh_preview()
+        self._window.viewport.notify_scene_changed()
+        self._window.viewport.update()
+
+    def _run_render_dialog(self, dlg) -> bool:
+        """Show the dialog modally (tests replace this)."""
+        return bool(dlg.exec())
 
     def _set_finish(self, name: str, finish) -> None:
         from core.finish import LABELS
@@ -3552,6 +3869,42 @@ class MaterialsPanel(QWidget):
             tr("Finish of '{name}' for the render: {finish}", name=name,
                finish=label), 3000)
 
+    def _plain_color(self, name: str):
+        """The colour of a material that wears a picture only to lay its
+        maps (core.material_maps); ``None`` for a real picture."""
+        from core.material_maps import path_of, plain_color
+        mat = self._window.viewport.scene.materials.get(name)
+        if mat is None or not mat.texture or not mat.maps:
+            return None
+        if path_of(mat.maps, "opacity"):       # cut out: as it was before
+            return plain_color(mat.maps["opacity"]["texture"].get("base"))
+        return plain_color(mat.texture.get("path"))
+
+    def _recolour_mapped(self, name: str, rgb) -> None:
+        """Another colour for a plain one with maps."""
+        from core.history import (CompoundCommand, RenameMaterialCommand,
+                                  SetMaterialMapsCommand)
+        from core.material_maps import recoloured
+        scene = self._window.viewport.scene
+        mat = scene.materials[name]
+        picture, maps = recoloured(mat.maps, rgb)
+        if picture is None:
+            return
+        command = SetMaterialMapsCommand(
+            name, picture, mat.finish, mat.render, maps, tinted=False)
+        new = self._recoloured_name(name, rgb)
+        if new != name:
+            # A library colour in another colour gets a name of its own, in
+            # the same step: one Ctrl+Z gives back the colour AND the name.
+            command = CompoundCommand(
+                [command, RenameMaterialCommand(name, new)])
+        if not self._executed(command):
+            return
+        self._follow_edited(name, new)
+        if new != name:
+            self._restamped(name, scene.materials[new])
+        self.refresh_in_model()
+
     def _edit_named_color(self, name: str, current_rgb) -> None:
         """Slice (b) of the registry track: edit a named colour material
         and restamp every face wearing it, one undoable step."""
@@ -3559,6 +3912,13 @@ class MaterialsPanel(QWidget):
         from core.materials import Material
         scene = self._window.viewport.scene
         existing = scene.materials.get(name)
+        if existing is not None and existing.texture:
+            chosen = get_color(QColor.fromRgbF(*current_rgb[:3]), self,
+                               tr("Edit material: {name}", name=name))
+            if chosen.isValid():
+                self._recolour_mapped(name, (chosen.redF(), chosen.greenF(),
+                                             chosen.blueF()))
+            return
         base = (existing.color if existing and existing.color
                 else tuple(current_rgb))
         chosen = get_color(
@@ -3571,7 +3931,8 @@ class MaterialsPanel(QWidget):
         new_mat = Material(
             self._recoloured_name(name, rgb), color=rgb,
             opacity=_picked_opacity(chosen),
-            finish=existing.finish if existing else None)
+            finish=existing.finish if existing else None,
+            render=existing.render if existing else None)
         self._restamp(name, new_mat)
 
     # ---- Rename / recolour in the model ----------------------------------
@@ -3595,19 +3956,21 @@ class MaterialsPanel(QWidget):
         material of the model already has is refused: that would merge
         two materials, not rename one."""
         from core.history import RestampMaterialCommand
-        from tools.paint import rename_recent
         scene = self._window.viewport.scene
         if new_mat.name != old_name and new_mat.name in scene.materials:
             self._window.statusBar().showMessage(tr(
                 "There is already a material called '{name}'",
                 name=new_mat.name), 4000)
             return False
-        history = self._window.viewport.history
-        if not history.execute(RestampMaterialCommand(old_name, new_mat)):
-            reason = history.last_rejected or history.last_error
-            if reason:
-                self._window.statusBar().showMessage(reason, 4000)
+        if not self._executed(RestampMaterialCommand(old_name, new_mat)):
             return False
+        self._restamped(old_name, new_mat)
+        return True
+
+    def _restamped(self, old_name: str, new_mat) -> None:
+        """What follows a restamp of *old_name* as *new_mat*: the active
+        material, the recent ones, the panel and the status bar."""
+        from tools.paint import rename_recent
         self._window.viewport.notify_scene_changed()
         active = PaintTool.current_material
         if active is not None and active.name == old_name:
@@ -3629,17 +3992,14 @@ class MaterialsPanel(QWidget):
             msg = tr("Material '{name}' updated on every face that wears it",
                      name=old_name)
         self._window.statusBar().showMessage(msg, 3000)
-        return True
 
     def _renamed(self, old_name: str, new_name: str) -> bool:
         """Rename the model's material *old_name* to *new_name*."""
-        from core.materials import Material
+        from dataclasses import replace
         old = self._window.viewport.scene.materials.get(old_name)
         if old is None:
             return False
-        return self._restamp(old_name, Material(
-            new_name, color=old.color, texture=old.texture,
-            opacity=old.opacity, finish=old.finish))
+        return self._restamp(old_name, replace(old, name=new_name))
 
     def _ask_rename(self, name: str) -> None:
         """Right-click ▸ Rename… on a swatch of «In model»."""
@@ -3683,6 +4043,45 @@ class MaterialsPanel(QWidget):
         self._window.statusBar().showMessage(tr(
             "Active material named '{name}' — click faces to paint it",
             name=new), 3000)
+
+    def _on_opacity_moved(self, value: int) -> None:
+        self._opacity_label.setText(f"{value} %")
+        if not self._opacity_slider.isSliderDown():
+            self._on_opacity_set()           # the keyboard, the wheel
+
+    def _on_opacity_set(self) -> None:
+        """The Opacity slider of «Edit texture» was let go (#1326)."""
+        if PaintTool.current_is_default:
+            return
+        value = _normal_opacity(self._opacity_slider.value() / 100.0)
+        if value == _normal_opacity(PaintTool.current_opacity):
+            return
+        mat = PaintTool.current_material
+        scene = self._window.viewport.scene
+        if mat is not None and mat.name in scene.materials:
+            from core.history import SetMaterialOpacityCommand
+            if self._executed(SetMaterialOpacityCommand(mat.name, value)):
+                self._restamped(mat.name, scene.materials[mat.name])
+            return
+        PaintTool.current_opacity = value
+        if mat is not None:
+            from dataclasses import replace
+            PaintTool.current_material = replace(mat, opacity=value)
+        self._refresh_preview()
+        self._window.statusBar().showMessage(
+            tr("Active material changed — click faces to paint it"), 3000)
+
+    def _sync_opacity_slider(self) -> None:
+        slider = self._opacity_slider
+        if slider.isSliderDown():
+            return
+        slider.setEnabled(not PaintTool.current_is_default)
+        value = _normal_opacity(PaintTool.current_opacity)
+        pct = 100 if value is None else int(round(value * 100))
+        slider.blockSignals(True)
+        slider.setValue(pct)
+        slider.blockSignals(False)
+        self._opacity_label.setText(f"{slider.value()} %")
 
     def _on_pick_active_color(self) -> None:
         """The colour button of «Active:»."""
@@ -3742,6 +4141,86 @@ class MaterialsPanel(QWidget):
             self._rot_box.setValue(0.0)
             self._tint = None
         self._refresh_tint_swatch()
+
+    def _refresh_image_row(self, reg) -> None:
+        """The «Image» row shows the picture of a textured material of the
+        model (untinted, the file the user chose), or hides."""
+        row = getattr(self, "_image_row", None)
+        if row is None:
+            return
+        tex = reg.texture if reg is not None else None
+        if not tex:
+            row.setVisible(False)
+            return
+        source = tex.get("base") or tex.get("path") or ""
+        pm = _texture_pixmap(source, size=24) if source else None
+        self._image_thumb.setPixmap(pm.scaled(
+            24, 18, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            if pm is not None else QPixmap())
+        # An image unpacked from an .igz carries its content hash in front
+        # («1f51…-brick.png»): the user knows it by the file's own name.
+        import re
+        self._image_name.setText(
+            re.sub(r"^[0-9a-f]{16}-", "", Path(source).name))
+        self._image_name.setToolTip(source)
+        row.setVisible(True)
+
+    def _on_change_active_image(self) -> None:
+        mat = PaintTool.current_material
+        if mat is not None:
+            self._change_image(mat.name)
+
+    def _change_image(self, name: str) -> bool:
+        """Change the image of the model's textured material *name*, keeping
+        its name, on everything that wears it — one undo step (#1771)."""
+        from core.history import ReplaceMaterialImageCommand
+        from core.texture import is_image_file
+        from tools.paint import rename_recent
+        scene = self._window.viewport.scene
+        reg = scene.materials.get(name)
+        if reg is None or not reg.texture:
+            return False
+        # Under an opacity map the face wears a cut-out copy in the cache;
+        # the folder to start in is the one of the image it was cut from.
+        cut_from = (((reg.maps or {}).get("opacity") or {})
+                    .get("texture") or {}).get("base")
+        source = (cut_from or reg.texture.get("base")
+                  or reg.texture.get("path") or "")
+        start = (str(Path(source).parent) if source and Path(source).parent
+                 .is_dir() else str(_TEX_DIR))
+        path_str, _ = file_dialogs.getOpenFileName(
+            self, tr("Change image: {name}", name=name), start,
+            tr("Images (*.png *.jpg *.jpeg *.bmp);;All (*)"))
+        if not path_str:
+            return False
+        if not is_image_file(path_str):
+            self._window.statusBar().showMessage(tr(
+                "{file} is not an image", file=Path(path_str).name), 4000)
+            return False
+        history = self._window.viewport.history
+        if not history.execute(ReplaceMaterialImageCommand(name, path_str)):
+            reason = history.last_rejected or history.last_error
+            if reason:
+                self._window.statusBar().showMessage(reason, 4000)
+            return False
+        new = scene.materials.get(name) or reg
+        active = PaintTool.current_material
+        if active is not None and active.name == name:
+            PaintTool.current_material = new
+            PaintTool.current_texture = dict(new.texture or {}) or None
+        recent = rename_recent(PaintTool.recent, name, new.face_attrs())
+        if recent != PaintTool.recent:
+            PaintTool.recent = recent
+            self.recent_materials_changed()
+        self._window.viewport.notify_scene_changed()
+        self._window.viewport.update()
+        self.refresh_in_model()
+        self._load_texture_fields()
+        self._refresh_preview()
+        self._window.statusBar().showMessage(
+            tr("Material '{name}' updated on every face that wears it",
+               name=name), 3000)
+        return True
 
     def _refresh_tint_swatch(self) -> None:
         """The colour button wears the tint (or reads "—" when there is
@@ -3808,6 +4287,17 @@ class MaterialsPanel(QWidget):
     def _on_apply_texture_edit(self) -> None:
         """Push the W/H/Rot fields onto the active texture and onto any
         selected textured faces (one undoable step)."""
+        # Tinting bakes the colour into the image: one colourize per image
+        # (#1840), still seconds on a 4096 px picture — say it is working.
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self._apply_texture_edit()
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _apply_texture_edit(self) -> None:
         from core.history import SetFaceTextureCommand
         sw = self._sw_box.value()
         sh = self._sh_box.value()
@@ -3908,7 +4398,7 @@ class MaterialsPanel(QWidget):
                            else _normal_opacity(opacity))
             new_mat = Material(self._recoloured_name(mat.name, rgb),
                                color=rgb, opacity=new_opacity,
-                               finish=old.finish)
+                               finish=old.finish, render=old.render)
             if self._restamp(mat.name, new_mat):
                 PaintTool.current_material = new_mat
                 PaintTool.current_color = rgb
@@ -3920,7 +4410,8 @@ class MaterialsPanel(QWidget):
             from core.materials import Material
             PaintTool.current_material = Material(
                 self._recoloured_name(mat.name, rgb), color=rgb,
-                opacity=PaintTool.current_opacity, finish=mat.finish)
+                opacity=PaintTool.current_opacity, finish=mat.finish,
+                render=mat.render)
         self._window.statusBar().showMessage(
             tr("Active colour changed — click faces to paint it"), 3000)
         return True
@@ -3978,6 +4469,7 @@ class MaterialsPanel(QWidget):
         """The Paint tool painted with a material: keep it and show it."""
         save_recent_materials(PaintTool.recent)
         self._refresh_recent()
+        self._sync_image_row()
 
     def _refresh_recent(self) -> None:
         while self._recent_grid.count():
@@ -4026,6 +4518,14 @@ class MaterialsPanel(QWidget):
                 and mat.name not in self._window.viewport.scene.materials):
             # A material from an .igmat file not painted yet (#1427).
             mat.finish = entry["finish"]
+        if (mat is not None and entry.get("render") and not mat.render
+                and mat.name not in self._window.viewport.scene.materials):
+            from core.finish import clean
+            mat.render = clean(entry["render"])
+        if (mat is not None and entry.get("maps") and not mat.maps
+                and mat.name not in self._window.viewport.scene.materials):
+            from core.material_maps import clean as clean_maps
+            mat.maps = clean_maps(entry["maps"])
         self._window._activate_tool("paint")
         self._load_texture_fields()
         self._refresh_preview()
@@ -4070,8 +4570,22 @@ class MaterialsPanel(QWidget):
             self._color_btn.setStyleSheet(
                 "QPushButton { padding:0; border:1px solid #555; }")
 
+    def _sync_image_row(self) -> None:
+        """«Image» follows the active material: shown once it is a textured
+        material of the model — after its first paint too."""
+        mat = PaintTool.current_material
+        vp = getattr(self._window, "viewport", None)
+        self._refresh_image_row(
+            vp.scene.materials.get(mat.name)
+            if (mat is not None and vp is not None
+                and not PaintTool.current_is_default
+                and PaintTool.current_texture is not None) else None)
+
     def _refresh_preview(self) -> None:
+        self._sync_opacity_slider()
         self._refresh_name_bar()
+        self._sync_image_row()
+        self._mark_active()
         if PaintTool.current_is_default:
             self._preview.setPixmap(_default_pixmap())
             self._preview.setToolTip(tr("Default material (no material)"))
@@ -4261,6 +4775,11 @@ class StylesPanel(QWidget):
               ("hidden_line", "Hidden line"), ("monochrome", "Monochrome"),
               ("wireframe", "Wireframe"))
 
+    #: (core.style.SECTION_FILL_PATTERNS key, label) — the Browser's names.
+    _FILL_PATTERNS = (("solid", "Solid"), ("hatch", "Hatched 45°"),
+                      ("cross", "Cross-hatched"),
+                      ("layers", "Layers' hatches"))
+
     _CATEGORIES = (("Edge settings", "line"),
                    ("Face settings", "view_iso"),
                    ("Background settings", "comp_terreno"),
@@ -4330,6 +4849,9 @@ class StylesPanel(QWidget):
         self._collection.addItem(tr("Style collections"), "")
         self._collection.addItem(tr("Built-in styles"), "builtin")
         self._collection.addItem(tr("My styles"), "user")
+        # Open on the built-in styles: their thumbnails are what most people
+        # come here for. Home still lists both collections.
+        self._collection.setCurrentIndex(self._collection.findData("builtin"))
         self._collection.currentIndexChanged.connect(self._refresh_library)
         nav.addWidget(self._collection, 1)
         layout.addLayout(nav)
@@ -4507,30 +5029,68 @@ class StylesPanel(QWidget):
             ("triangle", "endpoint_triangle", "Triangle")))
         edges.addLayout(endpoint_row, 5, 1)
 
+        # Hand-drawn edges: an architect's freehand sketch (each edge bows a
+        # little and runs past its ends) or a technical drawing inked by
+        # hand; the last button goes over the sketch's edges twice.
+        self._hand_drawn = QCheckBox(tr("Hand-drawn"))
+        self._hand_drawn.setToolTip(tr(
+            "Draw the edges as a freehand sketch. Geometry stays unchanged."))
+        self._hand_drawn.toggled.connect(self._apply_edits)
+        edges.addWidget(self._hand_drawn, 6, 0)
+        self._hand_amount = self._edge_pixels(self._hand_drawn, "hand_amount", (1, 10))
+        self._hand_amount.setToolTip(tr(
+            "How far a stroke strays from its edge, in screen pixels."))
+        hand_row = QHBoxLayout()
+        hand_row.setSpacing(3)
+        hand_row.addWidget(self._hand_amount)
+        self._hand_styles = self._edge_shapes(hand_row, (
+            ("sketch", "hand_sketch",
+             "Sketch: loose strokes that bow and run past the corners"),
+            ("technical", "hand_technical",
+             "Technical: straight inked lines with a hand-drawn finish"),
+            ("loose", "hand_loose",
+             "Loose: quick strokes of varied weight with long, faint construction lines")))
+        # _edge_shapes ends its row with a stretch: the double stroke
+        # button goes before it, beside the two hands.
+        hand_row.takeAt(hand_row.count() - 1)
+        from views.icons import tool_icon
+        self._hand_double = QToolButton()
+        self._hand_double.setCheckable(True)
+        self._hand_double.setIcon(tool_icon("hand_double"))
+        self._hand_double.setProperty("icon_key", "hand_double")
+        self._hand_double.setToolTip(tr("Double stroke: go over some edges a second time"))
+        self._hand_double.setAccessibleName(tr("Double stroke"))
+        self._hand_double.setFixedSize(26, 26)
+        self._hand_double.setIconSize(QSize(20, 20))
+        self._hand_double.toggled.connect(self._apply_edits)
+        hand_row.addWidget(self._hand_double)
+        hand_row.addStretch(1)
+        edges.addLayout(hand_row, 6, 1)
+
         self._dashes = QCheckBox(tr("Layer line"))
         self._dashes.setToolTip(tr(
             "Show the line patterns assigned in Layers. Continuous layers stay solid. "
             "Turn off to draw all layer lines solid; back edges keep their own dashes."))
         self._dashes.toggled.connect(self._apply_edits)
-        edges.addWidget(self._dashes, 6, 0, 1, 2)
+        edges.addWidget(self._dashes, 7, 0, 1, 2)
 
-        edges.addWidget(QLabel(tr("Color:")), 7, 0)
+        edges.addWidget(QLabel(tr("Color:")), 8, 0)
         color_row = QHBoxLayout()
         self._edge_color_mode = QComboBox()
         self._edge_color_mode.setToolTip(tr(
             "Unpainted edges use adjacent face materials (their average color when different). "
             "Paint an edge to override; open a group to paint its edges."))
         for key, title in (("same", "All same"), ("material", "By material"),
-                           ("axis", "By axis")):
+                           ("axis", "By axis"), ("layer", "By layer")):
             self._edge_color_mode.addItem(tr(title), key)
         self._edge_color_mode.currentIndexChanged.connect(self._apply_edits)
         color_row.addWidget(self._edge_color_mode, 1)
         self._edge_c = self._swatch(tr("Edge color"), "edge_color")
         self._edge_c.setFixedWidth(28)
         color_row.addWidget(self._edge_c)
-        edges.addLayout(color_row, 7, 1)
+        edges.addLayout(color_row, 8, 1)
         self._edge_material_help = self._notice(self._edge_color_mode.toolTip())
-        edges.addWidget(self._edge_material_help, 8, 0, 1, 2)
+        edges.addWidget(self._edge_material_help, 9, 0, 1, 2)
         # Hidden Geometry (#831): the same switch as Camera ▸ Hidden
         # Geometry — the hidden edges and faces, and the soft edges of a
         # curved surface (a cylinder's facets), drawn dotted. A scene flag,
@@ -4542,7 +5102,7 @@ class StylesPanel(QWidget):
             "surfaces (a cylinder's facets), dotted — the same as Camera ▸ "
             "Hidden Geometry."))
         self._hidden_geo.toggled.connect(self._on_hidden_geometry)
-        edges.addWidget(self._hidden_geo, 9, 0, 1, 2)
+        edges.addWidget(self._hidden_geo, 10, 0, 1, 2)
 
         faces.addWidget(QLabel(tr("Front color:")), 1, 0)
         self._front_c = self._swatch(
@@ -4591,7 +5151,7 @@ class StylesPanel(QWidget):
         faces.addLayout(xray_row, 5, 1)
 
         # Three parts, folding like the Camera Settings' and the side
-        # panels' sections; their label columns line up (_align_sections).
+        # panels' sections; their label columns line up (FitRows, below).
         from views.fold_section import FoldSection
         page_grid = background
 
@@ -4676,16 +5236,8 @@ class StylesPanel(QWidget):
         background.addLayout(pano_row, 0, 1)
         self._panorama_rot_label = QLabel(tr("Rotation:"))
         background.addWidget(self._panorama_rot_label, 1, 0)
-        self._panorama_rotation = QDoubleSpinBox()
-        self._panorama_rotation.setRange(-360.0, 360.0)
-        self._panorama_rotation.setDecimals(0)
-        self._panorama_rotation.setSingleStep(5.0)
-        self._panorama_rotation.setWrapping(True)
-        self._panorama_rotation.setSuffix(" °")
-        self._panorama_rotation.setToolTip(tr(
-            "Turns the panorama around the vertical, to line up the sun or a "
-            "street with the model"))
-        self._panorama_rotation.setAccessibleName(tr("Rotation:"))
+        from views.panorama_pick import RotationControl
+        self._panorama_rotation = RotationControl()
         self._panorama_rotation.valueChanged.connect(self._apply_edits)
         background.addWidget(self._panorama_rotation, 1, 1)
         self._panorama_exp_label = QLabel(tr("Exposure:"))
@@ -4705,7 +5257,6 @@ class StylesPanel(QWidget):
         background = section(tr("Fog"), "fog", 2)
         self.fog = FogPanel(self._window, changed=self._fog_changed,
                             grid=background, row=0)
-        self._align_sections()
         background = page_grid
 
         self._fill = QCheckBox(tr("Section Fill"))
@@ -4718,6 +5269,42 @@ class StylesPanel(QWidget):
         self._fill_c = self._swatch(tr("Section fill color"),
                                     "section_fill_color")
         modeling.addWidget(self._fill_c, 1, 1)
+        # What the cuts that follow the style are filled with; a cut's own
+        # pattern (the Browser's «Fill of this cut») wins over it, so the
+        # row below says how many have one and takes them all back.
+        self._fill_pattern_label = QLabel(tr("Fill"))
+        modeling.addWidget(self._fill_pattern_label, 2, 0)
+        self._fill_pattern = QComboBox()
+        for key, label in self._FILL_PATTERNS:
+            self._fill_pattern.addItem(tr(label), key)
+        self._fill_pattern.setItemData(
+            self._fill_pattern.findData("layers"),
+            tr("Each layer's cut with the hatch the Layers panel gives "
+               "it, as a sheet at 1:50 draws it"), Qt.ToolTipRole)
+        self._fill_pattern.setAccessibleName(tr("Section Fill"))
+        # A long name («Tramas de las capas») must not widen the page.
+        self._fill_pattern.setSizePolicy(QSizePolicy.Ignored,
+                                         QSizePolicy.Fixed)
+        self._fill_pattern.setMinimumWidth(60)
+        self._fill_pattern.currentIndexChanged.connect(self._apply_edits)
+        modeling.addWidget(self._fill_pattern, 2, 1)
+        self._own_fills = QLabel()
+        self._own_fills.setWordWrap(True)
+        theme_style(self._own_fills, "color:{muted};")
+        modeling.addWidget(self._own_fills, 3, 0, 1, 2)
+        self._own_fills_reset = QPushButton(tr("Use this one on all"))
+        self._own_fills_reset.setAutoDefault(False)
+        self._own_fills_reset.setToolTip(tr(
+            "Every cut takes the fill chosen here; a color of its own stays"))
+        self._own_fills_reset.clicked.connect(self._fill_all_as_the_style)
+        modeling.addWidget(self._own_fills_reset, 4, 0, 1, 2)
+        # «Layers' hatches» with no layer hatched looks like «Solid».
+        self._no_hatches = QLabel(tr(
+            "No layer has a hatch yet: right-click a layer in {panel} ▸ "
+            "{hatch}", panel=tr("Layers"), hatch=tr("Cut hatch")))
+        self._no_hatches.setWordWrap(True)
+        theme_style(self._no_hatches, "color:{muted};")
+        modeling.addWidget(self._no_hatches, 5, 0, 1, 2)
 
         # Ambient occlusion (#954): off in every preset. The
         # two values only take edits while the switch is on.
@@ -4755,11 +5342,121 @@ class StylesPanel(QWidget):
         int_row.addWidget(self._ao_int_val)
         faces.addLayout(int_row, 8, 1)
 
+        # The cast shadows' look, as in a sketch: their fill (plain, or in
+        # slanted lines), their colour and an outline along their edge.
+        # The sun and the darkness stay the scene's (Shadows).
+        faces.addWidget(QLabel(tr("Shadow fill:")), 9, 0)
+        fill_row = QHBoxLayout()
+        fill_row.setSpacing(3)
+        self._shadow_fill = QComboBox()
+        self._shadow_fill.setToolTip(tr(
+            "How cast shadows are drawn: plain, or in slanted lines as in a sketch."))
+        for key, title in (("plain", "Plain"), ("hatch", "Hatched"),
+                           ("hand", "Hatched by hand"), ("scribble", "Scribble")):
+            self._shadow_fill.addItem(tr(title), key)
+        self._shadow_fill.currentIndexChanged.connect(self._apply_edits)
+        fill_row.addWidget(self._shadow_fill, 1)
+        self._shadow_spacing = QSpinBox()
+        self._shadow_spacing.setRange(3, 30)
+        self._shadow_spacing.setSuffix(tr(" px"))
+        self._shadow_spacing.setAccessibleName(tr("Shadow fill:"))
+        self._shadow_spacing.setToolTip(tr(
+            "Distance between hatching lines, in screen pixels."))
+        self._shadow_spacing.valueChanged.connect(self._apply_edits)
+        fill_row.addWidget(self._shadow_spacing)
+        faces.addLayout(fill_row, 9, 1)
+        # The shadows' colour, and back to the default one (black, with
+        # the lines in the edge colour).
+        faces.addWidget(QLabel(tr("Shadow color:")), 10, 0)
+        shadow_row = QHBoxLayout()
+        shadow_row.setSpacing(3)
+        self._shadow_c = self._swatch(
+            tr("Shadow color — tints the shadows and their lines"), "shadow_color")
+        shadow_row.addWidget(self._shadow_c, 1)
+        self._shadow_c_default = QPushButton(tr("Default"))
+        self._shadow_c_default.setAutoDefault(False)
+        default_tip = tr("Back to the default shadow color: black, with the lines in the edge color")
+        self._shadow_c_default.setToolTip(default_tip)
+        self._shadow_c_default.setAccessibleName(default_tip)
+        self._shadow_c_default.clicked.connect(self._clear_shadow_color)
+        shadow_row.addWidget(self._shadow_c_default)
+        faces.addLayout(shadow_row, 10, 1)
+        # The hatching's lines: their direction and width.
+        faces.addWidget(QLabel(tr("Hatch lines:")), 11, 0)
+        lines_row = QHBoxLayout()
+        lines_row.setSpacing(3)
+        self._shadow_angle = QSpinBox()
+        self._shadow_angle.setRange(0, 179)
+        self._shadow_angle.setWrapping(True)
+        self._shadow_angle.setSuffix("°")
+        self._shadow_angle.setAccessibleName(tr("Hatch lines:"))
+        self._shadow_angle.setToolTip(tr(
+            "Direction of the hatching lines, in degrees from the horizontal."))
+        self._shadow_angle.valueChanged.connect(self._apply_edits)
+        lines_row.addWidget(self._shadow_angle)
+        self._shadow_line_width = QSpinBox()
+        self._shadow_line_width.setRange(1, 5)
+        self._shadow_line_width.setSuffix(tr(" px"))
+        self._shadow_line_width.setAccessibleName(tr("Hatch lines:"))
+        self._shadow_line_width.setToolTip(tr(
+            "Width of the hatching lines, in screen pixels."))
+        self._shadow_line_width.valueChanged.connect(self._apply_edits)
+        lines_row.addWidget(self._shadow_line_width)
+        lines_row.addStretch(1)
+        faces.addLayout(lines_row, 11, 1)
+        # The line type the hatching and the outline are drawn with.
+        faces.addWidget(QLabel(tr("Shadow line type:")), 12, 0)
+        self._shadow_linetype = QComboBox()
+        self._shadow_linetype.setToolTip(tr(
+            "The line type of the shadow lines: the hatching and the outline."))
+        self._fill_shadow_linetypes()
+        self._shadow_linetype.currentIndexChanged.connect(self._apply_edits)
+        faces.addWidget(self._shadow_linetype, 12, 1)
+        self._shadow_outline = QCheckBox(tr("Shadow outline"))
+        self._shadow_outline.setToolTip(tr(
+            "Draw the edge of cast shadows as a line."))
+        self._shadow_outline.toggled.connect(self._apply_edits)
+        faces.addWidget(self._shadow_outline, 13, 0)
+        self._shadow_outline_width = QSpinBox()
+        self._shadow_outline_width.setRange(1, 10)
+        self._shadow_outline_width.setSuffix(tr(" px"))
+        self._shadow_outline_width.setAccessibleName(tr("Shadow outline"))
+        self._shadow_outline_width.setToolTip(tr("Size in screen pixels, independent of zoom."))
+        self._shadow_outline_width.valueChanged.connect(self._apply_edits)
+        faces.addWidget(self._shadow_outline_width, 13, 1, alignment=Qt.AlignLeft)
+        # How the faces are lit (#606, #1273): the fixed light from above,
+        # a light from the camera, or none — white faces stay white. The
+        # cast shadows keep drawing over any of them.
+        faces.addWidget(QLabel(tr("Lighting:")), 14, 0)
+        self._face_lighting = QComboBox()
+        self._face_lighting.setToolTip(tr(
+            "How the faces are lit: from above, as always; from the camera, "
+            "so a face seen head-on shows its true color; or not at all, "
+            "every face in its true color. Cast shadows still draw when "
+            "they are on."))
+        for key, title in (("default", "From above"),
+                           ("camera", "From the camera"),
+                           ("none", "None (true colors)")):
+            self._face_lighting.addItem(tr(title), key)
+        self._face_lighting.setAccessibleName(tr("Lighting:"))
+        self._face_lighting.currentIndexChanged.connect(self._apply_edits)
+        faces.addWidget(self._face_lighting, 14, 1)
+
         from views.watermarks_panel import WatermarksPanel
         self._watermarks = WatermarksPanel(self._style, self._watermark_changed, self)
         watermark.addWidget(self._watermarks, 0, 0, 1, 2)
+        # Nothing cut on the right in a narrow tray: a control that does not
+        # fit beside its name goes below it.
+        from views.fit_rows import FitRows
+        sections = [sec.body.layout() for sec in self._background_sections]
+        for index, (groups, panels) in enumerate((
+                ([[edges]], ()), ([[faces]], ()), ([sections], ()),
+                ([[self._watermarks.form]], (self._watermarks,)),
+                ([[modeling]], (self._modeling,)))):
+            FitRows(self._edit_stack.widget(index), groups, panels)
         for grid in grids:
-            grid.setRowStretch(grid.rowCount(), 1)
+            # Past the line the last row's control may go down to.
+            grid.setRowStretch(grid.rowCount() + 1, 1)
         self._edit_group.idClicked.connect(self._select_category)
         self._select_category(0)
         return page
@@ -4891,8 +5588,15 @@ class StylesPanel(QWidget):
         for toggle, field in ((self._profiles, self._profile_width),
                               (self._depth_cue, self._depth_cue_width),
                               (self._extensions, self._extension_length),
-                              (self._endpoints, self._endpoint_length)):
+                              (self._endpoints, self._endpoint_length),
+                              (self._hand_drawn, self._hand_amount)):
             field.setEnabled(toggle.isChecked())
+        for button in self._hand_styles.buttons():
+            button.setEnabled(self._hand_drawn.isChecked())
+        # A technical drawing is inked once.
+        self._hand_double.setEnabled(
+            self._hand_drawn.isChecked()
+            and self._hand_styles.checkedButton().property("shape") in ("sketch", "loose"))
         for button in self._profile_caps.buttons():
             button.setEnabled(self._profiles.isChecked())
         for button in self._endpoint_types.buttons():
@@ -4910,6 +5614,10 @@ class StylesPanel(QWidget):
         xray = self._xray.isChecked()
         for widget in (self._xray_label, self._xray_slider, self._xray_opacity):
             widget.setEnabled(xray)
+        # Hidden line and Monochrome draw every face flat: no light to pick.
+        lighting = getattr(self, "_face_lighting", None)
+        if lighting is not None:
+            lighting.setEnabled(self._mode.currentData() in ("textures", "shaded"))
 
     def _shown_color(self, attr: str):
         """The colour a swatch shows for ``attr``. Optional colours use a
@@ -4918,25 +5626,16 @@ class StylesPanel(QWidget):
         if attr == "back_color":
             from core.style import effective_back_color
             return effective_back_color(style, self._window.viewport.scene)
+        if attr == "shadow_color":
+            # Automatic: what the look draws most of, lines or shade.
+            from core.style import shadow_ink, shadow_tint
+            lines = getattr(style, "shadow_fill", "plain") != "plain"
+            return shadow_ink(style) if lines else shadow_tint(style)
         if attr == "horizon_color" and style.horizon_color is None:
             # The legacy gradient hazes toward white. Merely showing that
             # target must not opt the document into the new gradient.
             return (1.0, 1.0, 1.0)
         return getattr(style, attr)
-
-    def _align_sections(self) -> None:
-        """One label column for the Background page's sections, so their
-        swatches and fields start at the same x as if in one table."""
-        grids = [sec.body.layout() for sec in self._background_sections]
-        width = 0
-        for grid in grids:
-            for i in range(grid.count()):
-                _r, column, _rs, span = grid.getItemPosition(i)
-                widget = grid.itemAt(i).widget()
-                if column == 0 and span == 1 and widget is not None:
-                    width = max(width, widget.sizeHint().width())
-        for grid in grids:
-            grid.setColumnMinimumWidth(0, width)
 
     def _swatch(self, title: str, attr: str) -> QPushButton:
         btn = QPushButton()
@@ -5011,6 +5710,11 @@ class StylesPanel(QWidget):
             self._endpoint_size.setValue(style.endpoint_size)
             for button in self._endpoint_types.buttons():
                 button.setChecked(button.property("shape") == style.endpoint_type)
+            self._hand_drawn.setChecked(style.hand_drawn)
+            self._hand_amount.setValue(style.hand_amount)
+            for button in self._hand_styles.buttons():
+                button.setChecked(button.property("shape") == style.hand_style)
+            self._hand_double.setChecked(style.hand_double)
             self._dashes.setChecked(style.dashes)
             self._edge_color_mode.setCurrentIndex(
                 self._edge_color_mode.findData(style.edge_color_mode))
@@ -5030,6 +5734,9 @@ class StylesPanel(QWidget):
             self._watermarks.refresh()
             self._modeling.refresh()
             self._fill.setChecked(style.section_fill)
+            self._fill_pattern.setCurrentIndex(
+                self._fill_pattern.findData(style.section_fill_pattern))
+            self.sync_section_fills()
             self._edge_c.setStyleSheet(self._css(style.edge_color))
             self._front_c.setStyleSheet(self._css(style.front_color))
             self._back_c.setStyleSheet(
@@ -5041,6 +5748,17 @@ class StylesPanel(QWidget):
             self._bg_c.setStyleSheet(self._css(style.background))
             self._fill_c.setStyleSheet(self._css(style.section_fill_color))
             self._ao.setChecked(getattr(style, "ambient_occlusion", False))
+            self._shadow_fill.setCurrentIndex(max(0, self._shadow_fill.findData(
+                getattr(style, "shadow_fill", "plain"))))
+            self._shadow_spacing.setValue(getattr(style, "shadow_hatch_spacing", 6))
+            self._shadow_outline.setChecked(getattr(style, "shadow_outline", False))
+            self._shadow_outline_width.setValue(getattr(style, "shadow_outline_width", 1))
+            self._shadow_angle.setValue(getattr(style, "shadow_hatch_angle", 58))
+            self._shadow_line_width.setValue(getattr(style, "shadow_hatch_width", 1))
+            self._fill_shadow_linetypes(getattr(style, "shadow_linetype", "continuous"))
+            self._sync_shadow_look_controls()
+            self._face_lighting.setCurrentIndex(max(0, self._face_lighting.findData(
+                getattr(style, "face_lighting", "default"))))
             self._ao_dist.setValue(
                 self._ao_dist_pos(getattr(style, "ao_distance", 0.5)))
             self._ao_int.setValue(round(getattr(style, "ao_intensity", 1.0)
@@ -5109,6 +5827,10 @@ class StylesPanel(QWidget):
         style.endpoint_length = self._endpoint_length.value()
         style.endpoint_type = self._endpoint_types.checkedButton().property("shape")
         style.endpoint_size = self._endpoint_size.value()
+        style.hand_drawn = self._hand_drawn.isChecked()
+        style.hand_amount = self._hand_amount.value()
+        style.hand_style = self._hand_styles.checkedButton().property("shape")
+        style.hand_double = self._hand_double.isChecked()
         style.dashes = self._dashes.isChecked()
         style.edge_color_mode = self._edge_color_mode.currentData()
         self._sync_edge_controls()
@@ -5128,12 +5850,25 @@ class StylesPanel(QWidget):
             style.panorama_rotation = self._panorama_rotation.value()
             style.panorama_exposure = self._panorama_exposure.value()
         self._sync_background_controls()
-        style.section_fill = self._fill.isChecked()
+        fill = (self._fill.isChecked(), self._fill_pattern.currentData())
+        refill = fill != (style.section_fill, style.section_fill_pattern)
+        style.section_fill, style.section_fill_pattern = fill
         style.ambient_occlusion = self._ao.isChecked()
+        style.shadow_fill = self._shadow_fill.currentData() or "plain"
+        style.shadow_hatch_spacing = self._shadow_spacing.value()
+        style.shadow_outline = self._shadow_outline.isChecked()
+        style.shadow_outline_width = self._shadow_outline_width.value()
+        style.shadow_hatch_angle = self._shadow_angle.value()
+        style.shadow_hatch_width = self._shadow_line_width.value()
+        style.shadow_linetype = self._shadow_linetype.currentData() or "continuous"
+        style.face_lighting = self._face_lighting.currentData() or "default"
+        self._sync_shadow_look_controls()
         style.ao_intensity = self._ao_int.value() / 10.0
         self._sync_ao_controls()
         self._window._sync_style_menu()
         self._repaint()
+        if refill:
+            self._sync_browser_fills()
 
     def _mix_category(self, category, source) -> None:
         from core.style import builtin_names
@@ -5162,6 +5897,61 @@ class StylesPanel(QWidget):
             name = tr(source.name) if source.name in builtin_names() else source.name
             status_bar().showMessage(tr("Applied {category} from {name}.",
                                        category=tr(title), name=name), 4000)
+
+    def sync_section_fills(self) -> None:
+        """The cuts with a pattern of their own, told under the style's: on
+        every change of the model (the Browser gives them one, undo takes
+        it away), and the controls on only while the cuts are filled."""
+        from core.section import cuts_with_own_pattern
+        style = self._style()
+        on = bool(getattr(style, "section_fill", True))
+        self._fill_pattern_label.setEnabled(on)
+        self._fill_pattern.setEnabled(on)
+        own = len(cuts_with_own_pattern(self._window.viewport.scene))
+        self._own_fills.setText(
+            tr("Cuts with a fill of their own: {count}", count=own))
+        for widget in (self._own_fills, self._own_fills_reset):
+            widget.setVisible(own > 0)
+            widget.setEnabled(on)
+        from core.layers import cut_hatches
+        self._no_hatches.setVisible(
+            on and getattr(style, "section_fill_pattern", "solid") == "layers"
+            and not cut_hatches(self._window.viewport.scene))
+
+    def section_fill_choice(self) -> tuple:
+        """``(on, pattern)`` of the style's section fill."""
+        style = self._style()
+        return style.section_fill, style.section_fill_pattern
+
+    def set_section_fill_choice(self, on: bool, pattern: str) -> None:
+        """The style's section fill chosen from elsewhere (the hatch picker
+        of the Layers panel); this panel, the menu and the Browser follow."""
+        if self.section_fill_choice() == (on, pattern):
+            return
+        style = self._own_style()
+        style.section_fill, style.section_fill_pattern = on, pattern
+        self._window._sync_style_menu()
+        self._repaint()
+        self._sync_browser_fills()
+
+    def _fill_all_as_the_style(self) -> None:
+        """«Use this one on all»: no cut keeps a pattern of its own."""
+        from core.history import section_fills_as_the_style
+        from core.section import cuts_with_own_pattern
+        viewport = self._window.viewport
+        cuts = cuts_with_own_pattern(viewport.scene)
+        if not cuts:
+            return
+        viewport.history.execute(section_fills_as_the_style(cuts))
+        self.sync_section_fills()
+        self._repaint()
+        self._sync_browser_fills()
+
+    def _sync_browser_fills(self) -> None:
+        """The Browser's Fill cells say what each cut is filled with."""
+        browser = getattr(self._window, "project_browser", None)
+        if browser is not None:
+            browser.outliner.on_scene_changed()
 
     def _modeling_changed(self) -> None:
         self._window._sync_style_menu()
@@ -5195,43 +5985,16 @@ class StylesPanel(QWidget):
 
     def _pick_panorama(self) -> None:
         """Choose…: an equirectangular picture becomes the style's sky."""
-        from core.panorama_backdrop import load_pixels
+        from views.panorama_pick import choose_panorama, put_panorama
         style = self._style()
         if style is None:
             return
-        start = (str(Path(style.panorama).parent) if style.panorama
-                 else str(Path.home()))
-        path, _ = file_dialogs.getOpenFileName(
-            self, tr("Choose a 360° panorama"), start,
-            ";;".join((tr("Panoramas (*.hdr *.jpg *.jpeg *.png)"),
-                       tr("HDR image (*.hdr)"),
-                       tr("Pictures (*.jpg *.jpeg *.png)"))))
+        path = choose_panorama(self, self._window, style.panorama)
         if not path:
             return
-        from PySide6.QtWidgets import QApplication
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            pixels = load_pixels(path)       # read once: refuse a bad file
-        except (OSError, ValueError, MemoryError) as exc:
-            pixels = None
-            error = str(exc)
-        finally:
-            QApplication.restoreOverrideCursor()
-        if pixels is None:
-            QMessageBox.warning(self, tr("Panorama"), tr(
-                "This picture cannot be used as a panorama:\n{error}",
-                error=error))
-            return
-        h, w = pixels.shape[:2]
-        status_bar = getattr(self._window, "statusBar", None)
-        if abs(w / max(h, 1) - 2.0) > 0.05 and callable(status_bar):
-            status_bar().showMessage(tr(
-                "The picture is not 2:1: a 360° panorama will look stretched."),
-                6000)
         own = self._own_style()
-        own.panorama = path
-        if not own.sky:
-            own.sky = True
+        put_panorama(own, path)
+        if not self._sky.isChecked():
             self._updating = True
             try:
                 self._sky.setChecked(True)
@@ -5245,10 +6008,8 @@ class StylesPanel(QWidget):
         style = self._style()
         if style is None or not style.panorama:
             return
-        own = self._own_style()
-        own.panorama = ""
-        own.panorama_rotation = 0.0
-        own.panorama_exposure = 0.0
+        from views.panorama_pick import remove_panorama
+        remove_panorama(self._own_style())
         self._updating = True
         try:
             self._panorama_rotation.setValue(0.0)
@@ -5288,6 +6049,48 @@ class StylesPanel(QWidget):
         style = self._own_style()
         style.ao_distance = self._ao_dist_at(pos)
         self._apply_edits()
+
+    def _clear_shadow_color(self) -> None:
+        if getattr(self._style(), "shadow_color", None) is None:
+            return
+        self._own_style().shadow_color = None
+        self.refresh()
+        self._repaint()
+
+    def _sync_shadow_look_controls(self) -> None:
+        """The spacing, direction and width serve the hatching, the width
+        on its row the outline; the line type both."""
+        fill = self._shadow_fill.currentData()
+        hatch = fill in ("hatch", "hand", "scribble")
+        outline = self._shadow_outline.isChecked()
+        for field in (self._shadow_spacing, self._shadow_angle, self._shadow_line_width):
+            field.setEnabled(hatch)
+        self._shadow_outline_width.setEnabled(outline)
+        self._shadow_c.setStyleSheet(self._css(self._shown_color("shadow_color")))
+        self._shadow_c_default.setEnabled(
+            getattr(self._style(), "shadow_color", None) is not None)
+        # Hatching by hand draws its own strokes: the line type is the
+        # outline's then.
+        self._shadow_linetype.setEnabled(fill == "hatch" or outline)
+
+    def _fill_shadow_linetypes(self, current: str = "continuous") -> None:
+        """The line types for the shadow lines: the built-in ones as the
+        Layers panel names them, then the document's own; ``current``
+        chosen (one the document no longer has is still listed)."""
+        from core.layers import CUSTOM_LINETYPE
+        from views.layers_panel import LayersPanel
+        combo = self._shadow_linetype
+        combo.blockSignals(True)
+        combo.clear()
+        for key, title in LayersPanel.LINETYPE_LABELS:
+            combo.addItem(tr(title), key)
+        scene = getattr(getattr(self._window, "viewport", None), "scene", None)
+        for name in sorted((getattr(scene, "line_types", None) or {})):
+            combo.addItem(name, CUSTOM_LINETYPE + name)
+        if combo.findData(current) < 0:
+            combo.addItem(str(current).removeprefix(CUSTOM_LINETYPE), current)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.blockSignals(False)
 
     def _sync_ao_controls(self) -> None:
         """The distance and intensity follow the switch; a graphics driver
@@ -5374,6 +6177,9 @@ class StylesPanel(QWidget):
                 return tr("Ground color is saved; turn on Ground to display it.")
         if attr == "edge_color" and not style.edges and mode != "wireframe":
             return tr("Edge color saved — this style has edges off.")
+        if attr == "shadow_color" and not getattr(
+                getattr(self._window.viewport.scene, "shadows", None), "enabled", False):
+            return tr("Shadow color saved — it shows with the shadows on.")
         if attr == "section_fill_color" and not style.section_fill:
             return tr("Section fill color saved — section fill is off in "
                       "this style.")
@@ -5784,6 +6590,15 @@ class ShadowsPanel(QWidget):
         self._locate_btn.clicked.connect(self._on_add_location)
         grid.addWidget(self._locate_btn, 12, 0, 1, 2)
 
+        # Translucent shadows (#1387): document data, like the date.
+        self._translucent = QCheckBox(tr("Translucent materials let light through"))
+        self._translucent.setToolTip(tr(
+            "Glass and see-through images cast a lighter shadow, the more "
+            "transparent the lighter; a cut-out image casts its outline. "
+            "Off: below 70 % opacity no shadow, from it a full one."))
+        self._translucent.toggled.connect(self._apply)
+        grid.addWidget(self._translucent, 13, 0, 1, 2)
+
         self.refresh()
 
     def _shadows(self):
@@ -5915,6 +6730,7 @@ class ShadowsPanel(QWidget):
             self._time.setValue(sh.hour * 60 + sh.minute)
             self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
             self._dark.setValue(round((1.0 - sh.darkness) * 100))
+            self._translucent.setChecked(bool(getattr(sh, "translucent", False)))
             idx = self._tz.findData(sh.utc_offset)
             self._tz.setCurrentIndex(idx if idx >= 0 else 0)
             from core.sun import scene_north_deg
@@ -6010,6 +6826,7 @@ class ShadowsPanel(QWidget):
         v = self._time.value()
         sh.hour, sh.minute = v // 60, v % 60
         sh.darkness = 1.0 - self._dark.value() / 100.0
+        sh.translucent = self._translucent.isChecked()
         sh.utc_offset = self._tz.currentData()
         self._time_lbl.setText(f"{sh.hour:02d}:{sh.minute:02d}")
         # A date/zone/site change moves the daylight window; the slider
@@ -6180,6 +6997,13 @@ class EntityInfoPanel(QWidget):
         self._array = None               # the array the fields are showing
         self._array_row = self._build_array_row()
         lay.addWidget(self._array_row)
+        # A 3D text (core/text3d.py): its letters, font and sizes, changed
+        # here — the dialog's fields without the dialog (#731).
+        self._text3d = None              # the text the fields are showing
+        self._text3d_row = self._build_text3d_row()
+        # Right under the name, where the boceto of #731 put it: the
+        # letters are what a text is about, before its paint or layer.
+        lay.insertWidget(lay.indexOf(self._def_page) + 1, self._text3d_row)
         # Object flags (a group or component): hide and lock as checkboxes,
         # the way Entity Info shows them. Checking one runs the undo command;
         # as hide/lock deselect their object, the panel empties afterwards.
@@ -6208,12 +7032,14 @@ class EntityInfoPanel(QWidget):
             tr("Name:"), tr("Instance:"), tr("Definition:"), tr("Sides:"),
             tr("Segments:"), tr("Radius:"), tr("Front:"), tr("Back:"),
             tr("Material:"), tr("Layer:"), tr("Copies:"), tr("Distance:"),
-            tr("Total:"), tr("Angle:"))) + 4
+            tr("Total:"), tr("Angle:"), tr("Text:"), tr("Font:"),
+            tr("Height:"), tr("Thickness:"))) + 4
         for cap in (self._name_caption, self._def_caption,
                     self._seg_caption, self._radius_caption,
                     self._front_caption, self._back_caption,
                     self._mat_caption, self._layer_caption,
-                    self._copies_caption, self._step_caption):
+                    self._copies_caption, self._step_caption,
+                    *self._t3d_captions):
             cap.setFixedWidth(cap_w)
         # A steady height. Selecting something used to resize this panel —
         # one line for nothing, two for an edge, four and a layer row for a
@@ -6235,6 +7061,7 @@ class EntityInfoPanel(QWidget):
         self._first_row.hide()
         self._opening_box.hide()
         self._array_row.hide()
+        self._text3d_row.hide()
         self._radius_caption.hide()
         self._radius_box.hide()
         self._front_caption.hide()
@@ -6298,9 +7125,132 @@ class EntityInfoPanel(QWidget):
         self._refresh_layer(sel)
         self._refresh_opening(sel)
         self._refresh_array(sel)
+        self._refresh_text3d(sel)
         self._refresh_flags(sel)
         self._refresh_soft(sel)
         self._update_minimum_height()
+
+    # ---- 3D text --------------------------------------------------------------
+    def _build_text3d_row(self) -> QWidget:
+        from PySide6.QtWidgets import (QComboBox, QFontComboBox, QGridLayout,
+                                       QHBoxLayout, QLineEdit)
+        from views.length_field import LengthSpinBox
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        captions = [QLabel(tr(t)) for t in ("Text:", "Font:", "Height:",
+                                            "Thickness:")]
+        self._t3d_captions = captions
+        self._t3d_text = QLineEdit()
+        self._t3d_text.setToolTip(tr(
+            "The letters of this 3D text — Enter lays them out again"))
+        self._t3d_text.editingFinished.connect(self._on_text3d_text)
+        self._t3d_font = QFontComboBox()
+        # The font list's widest name must not widen the panel (245 px).
+        self._t3d_font.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self._t3d_font.setMinimumContentsLength(6)
+        self._t3d_font.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        # ``activated``, not ``currentFontChanged``: arrowing through the
+        # closed list must not lay the letters out at every step.
+        self._t3d_font.activated.connect(self._on_text3d_font)
+        style_row = QHBoxLayout()
+        style_row.setContentsMargins(0, 0, 0, 0)
+        self._t3d_bold = QCheckBox(tr("Bold"))
+        self._t3d_bold.toggled.connect(
+            lambda on: self._edit_text3d({"bold": bool(on)}))
+        self._t3d_italic = QCheckBox(tr("Italic"))
+        self._t3d_italic.toggled.connect(
+            lambda on: self._edit_text3d({"italic": bool(on)}))
+        style_row.addWidget(self._t3d_bold)
+        style_row.addWidget(self._t3d_italic)
+        style_row.addStretch(1)
+        self._t3d_height = LengthSpinBox(minimum=0.001, maximum=1000.0)
+        self._t3d_height.setKeyboardTracking(False)   # one layout per entry
+        self._t3d_height.valueChanged.connect(
+            lambda v: self._edit_text3d({"height": float(v)}))
+        self._t3d_depth = LengthSpinBox(minimum=0.0, maximum=1000.0)
+        self._t3d_depth.setKeyboardTracking(False)
+        self._t3d_depth.setToolTip(tr("0 leaves flat faces (no extrusion)"))
+        self._t3d_depth.valueChanged.connect(
+            lambda v: self._edit_text3d({"thickness": float(v)}))
+        grid.addWidget(captions[0], 0, 0)
+        grid.addWidget(self._t3d_text, 0, 1)
+        grid.addWidget(captions[1], 1, 0)
+        grid.addWidget(self._t3d_font, 1, 1)
+        # Under the captions too: beside them, two long words (Russian) made
+        # the panel wider than its 245 px.
+        grid.addLayout(style_row, 2, 0, 1, 2)
+        grid.addWidget(captions[2], 3, 0)
+        grid.addWidget(self._t3d_height, 3, 1)
+        grid.addWidget(captions[3], 4, 0)
+        grid.addWidget(self._t3d_depth, 4, 1)
+        grid.setColumnStretch(1, 1)
+        return box
+
+    def _text3d_of(self, sel: list):
+        """The one 3D text the selection is — the text itself, or a letter
+        picked inside it while it is open — else ``None``."""
+        if not (len(sel) == 1 and isinstance(sel[0], Group)):
+            return None
+        if getattr(sel[0], "text3d", None):
+            return sel[0]
+        finder = getattr(self._window, "_selected_text3d", None)
+        return finder() if callable(finder) else None
+
+    def _refresh_text3d(self, sel: list) -> None:
+        from PySide6.QtGui import QFont
+        from core.text3d import text_is_pristine
+        text = self._text3d_of(sel)
+        changed = text is not self._text3d
+        self._text3d = text
+        self._text3d_row.setVisible(text is not None)
+        if text is None:
+            return
+        rec = text.text3d
+        editable = text_is_pristine(text)
+        self._text3d_row.setEnabled(editable)
+        self._text3d_row.setToolTip("" if editable else tr(
+            "This text's letters were edited by hand, so it can no "
+            "longer be regenerated as text."))
+        self._updating = True
+        try:
+            if changed or not self._t3d_text.hasFocus():
+                self._t3d_text.setText(rec.get("text", ""))
+            if rec.get("font"):
+                self._t3d_font.setCurrentFont(QFont(rec["font"]))
+            self._t3d_bold.setChecked(bool(rec.get("bold", True)))
+            self._t3d_italic.setChecked(bool(rec.get("italic", False)))
+            self._t3d_height.setValue(float(rec.get("height", 0.25)))
+            self._t3d_depth.setValue(float(rec.get("thickness", 0.05)))
+        finally:
+            self._updating = False
+
+    def _edit_text3d(self, changes: dict) -> None:
+        """Lay the text out again with ``changes`` over its parameters —
+        one undo step, the same command as the dialog's."""
+        if self._updating or self._text3d is None:
+            return
+        from core.text3d import TEXT_KEYS, text_params
+        rec = self._text3d.text3d or {}
+        old = {k: rec.get(k) for k in TEXT_KEYS}
+        params = text_params(**{**{k: v for k, v in old.items()
+                                   if v is not None}, **changes})
+        if params != old:
+            apply = getattr(self._window, "apply_text3d", None)
+            if callable(apply):
+                apply(self._text3d, params)
+        self.refresh()
+
+    def _on_text3d_text(self) -> None:
+        text = self._t3d_text.text().strip()
+        if not text:                     # blank: keep the letters there are
+            self.refresh()
+            return
+        self._edit_text3d({"text": text})
+
+    def _on_text3d_font(self, _index: int) -> None:
+        self._edit_text3d({"font": self._t3d_font.currentFont().family()})
 
     # ---- Live array ---------------------------------------------------------
     def _build_array_row(self) -> QWidget:
@@ -7108,6 +8058,9 @@ class EntityInfoPanel(QWidget):
             if isinstance(e, GuideCircle):
                 return (f"<b>{tr('Guide Circle')}</b><br>"
                         f"{tr('Diameter')}: {fmt_len(2.0 * e.radius)}")
+            if isinstance(e, AngleDimension):
+                return (f"<b>{tr('Angular dimension')}</b><br>"
+                        f"{tr('Angle')}: {e.label()}")
             if isinstance(e, Dimension):
                 return f"<b>{tr('Dimension')}</b><br>{tr('Measure')}: {fmt_len(e.value())}"
             if isinstance(e, GeoPath):
@@ -7359,11 +8312,15 @@ class EntityInfoPanel(QWidget):
         ])
 
     def _describe_text3d(self, e) -> str:
-        return "<br>".join([
-            f"<b>{tr('3D Text')}</b>",
-            f"{tr('Height')}: {fmt_len(e.text3d.get('height', 0.0))}",
-            f"{tr('Thickness')}: {fmt_len(e.text3d.get('thickness', 0.0))}",
-        ])
+        """The heading of a 3D text; its letters, font and sizes are the
+        editable fields below (#731). A text whose letters were reshaped
+        by hand says why those fields are greyed."""
+        from core.text3d import text_is_pristine
+        rows = [f"<b>{tr('3D Text')}</b>"]
+        if not text_is_pristine(e):
+            rows.append(tr("This text's letters were edited by hand, so it "
+                           "can no longer be regenerated as text."))
+        return "<br>".join(rows)
 
     @staticmethod
     def _describe_section(e) -> str:
@@ -7608,8 +8565,6 @@ class ScenesPanel(QWidget):
         self._window = window
         self._updating = False
         self._shape = None
-        #: Folders folded shut by the user (by name).
-        self._collapsed: set = set()
         #: The scene shown last from here, the sheets' list or a key: its
         #: row carries the mark (#1158, point 6).
         self.shown = None
@@ -7684,6 +8639,10 @@ class ScenesPanel(QWidget):
         self.thumbs_action.triggered.connect(
             lambda: self.set_thumbnails(True))
         self.view_btn.setMenu(menu)
+        # Expand all / Collapse all, as in the Browser and Layers (#1694).
+        from views.side_tree import fold_button
+        self.expand_btn = fold_button(self._expand_or_collapse)
+        bar.addWidget(self.expand_btn)
         bar.addWidget(self.view_btn)
         lay.addLayout(bar)
         self.tree = _SceneTree(self)
@@ -7731,6 +8690,29 @@ class ScenesPanel(QWidget):
 
     def _scene(self):
         return self._window.viewport.scene
+
+    @property
+    def _collapsed(self) -> set:
+        """Folders folded shut by the user, by name — the document's own
+        set, saved with it (#1694)."""
+        from core.tree_folds import SCENES, folds
+        return folds(self._scene(), SCENES)
+
+    # ---- ⊞ expand / ⊟ collapse ------------------------------------------------
+    def _folder_rows(self) -> list:
+        from views.side_tree import foldable_rows
+        return [it for it in foldable_rows(self.tree)
+                if it.data(0, Qt.UserRole)[0] == "folder"]
+
+    def _update_expand_button(self) -> None:
+        from views.side_tree import show_folds
+        show_folds(getattr(self, "expand_btn", None), self._folder_rows())
+
+    def _expand_or_collapse(self) -> None:
+        from views.side_tree import all_open, fold_all
+        rows = self._folder_rows()
+        fold_all(rows, not all_open(rows))
+        self._update_expand_button()
 
     def _history(self):
         return self._window.viewport.history
@@ -7943,7 +8925,8 @@ class ScenesPanel(QWidget):
         folders = SF.folders_of(scene)
         # Rebuilt only when what the rows show changed: every edit of the
         # model calls here, and a rebuild drops the selection.
-        shape = (tuple((id(v), v.name, SF.folder_of(scene, v))
+        shape = (id(scene),
+                 tuple((id(v), v.name, SF.folder_of(scene, v))
                        for v in views),
                  tuple((f, SF.folder_parent(scene, f)) for f in folders),
                  id(self.shown), self.thumbnails)
@@ -8021,13 +9004,8 @@ class ScenesPanel(QWidget):
 
     def _rows(self) -> list:
         """Every row, folders and scenes, from top to bottom."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
-        out = []
-        it = QTreeWidgetItemIterator(self.tree)
-        while it.value() is not None:
-            out.append(it.value())
-            it += 1
-        return out
+        from views.side_tree import tree_rows
+        return tree_rows(self.tree)
 
     def scene_rows(self) -> list:
         """The scenes' rows, from top to bottom."""
@@ -8103,6 +9081,7 @@ class ScenesPanel(QWidget):
             self._updating = False
         self.tree.setDragDropMode(QAbstractItemView.NoDragDrop if text
                                   else QAbstractItemView.InternalMove)
+        self._update_expand_button()
 
     def select_view(self, view) -> None:
         """Make ``view``'s row the current one (and the only one picked),
@@ -8135,6 +9114,7 @@ class ScenesPanel(QWidget):
             self._collapsed.discard(name)
         else:
             self._collapsed.add(name)
+        self._update_expand_button()
 
     def _on_double_click(self, item, _column=0) -> None:
         if item.data(0, Qt.UserRole)[0] == "scene":
@@ -8257,6 +9237,10 @@ class ScenesPanel(QWidget):
         if callable(enter):
             enter(view if getattr(view, "photo", None) is not None
                   else None)
+        # What extensions keep per scene (Render Studio's look...) comes back
+        # now that the camera and the photo are in place.
+        from core import scene_extras
+        scene_extras.recall(view, scene)
         # A scene that only moves the camera changes nothing the caches
         # keyed on ``scene.version`` hold: bumping it re-synced every edge
         # and profile of the model (120 ms on a 1 M-face building) and
@@ -8688,6 +9672,12 @@ BIM_COL_CLASS, BIM_COL_NAME, BIM_COL_TAKEOFF, BIM_COL_VOL, BIM_COL_OUTLINE = \
     range(5)
 #: A foldable takeoff row's key (its group or heading), kept over a rebuild.
 _BIM_FOLD_KEY = Qt.UserRole + 2
+
+
+def _bim_fold_key(g) -> str:
+    """A group's row key in the BIM tree: its ``uid``, kept in the file,
+    so a branch folded there is folded again after reopening (#1694)."""
+    return f"group:{getattr(g, 'uid', None) or id(g)}"
 #: (column, header label, starts shown).
 BIM_OPTIONAL_COLUMNS = ((BIM_COL_TAKEOFF, "Takeoff", True),
                         (BIM_COL_VOL, "Vol m³", True),
@@ -8931,6 +9921,10 @@ class BimPanel(QWidget):
         self.group_box.currentIndexChanged.connect(
             lambda _i: self.set_group_by(self.group_box.currentData()))
         bar.addWidget(self.group_box)
+        # Expand all / Collapse all, as in the Browser and Layers (#1694).
+        from views.side_tree import fold_button
+        self.expand_btn = fold_button(self._expand_or_collapse)
+        bar.addWidget(self.expand_btn)
         lay.addLayout(bar)
         self._query = ""
         self._show_filter_state()
@@ -8965,6 +9959,9 @@ class BimPanel(QWidget):
         self.tree.itemClicked.connect(self._on_pick_object)
         self.tree.itemExpanded.connect(self._fit_tree)
         self.tree.itemCollapsed.connect(self._fit_tree)
+        self._building = False
+        self.tree.itemExpanded.connect(lambda it: self._on_folded(it, True))
+        self.tree.itemCollapsed.connect(lambda it: self._on_folded(it, False))
         lay.addWidget(self.tree)
 
         from core.turkiye_delivery import ui as delivery_ui
@@ -8999,19 +9996,46 @@ class BimPanel(QWidget):
         from views.turkiye_delivery import DeliveryDialog
         DeliveryDialog(self._window).exec()
 
+    @property
+    def _folded(self) -> set:
+        """The branches folded shut, by row key (``class:…``, ``name:…``,
+        ``group:<uid>``) — the document's own set, saved with it
+        (#1694)."""
+        from core.tree_folds import BIM, folds
+        return folds(self._scene(), BIM)
+
+    def _on_folded(self, item, opened: bool) -> None:
+        if self._building:
+            return
+        key = item.data(0, _BIM_FOLD_KEY)
+        if isinstance(key, str):
+            if opened:
+                self._folded.discard(key)
+            else:
+                self._folded.add(key)
+        self._update_expand_button()
+
+    # ---- ⊞ expand / ⊟ collapse ------------------------------------------------
+    def _update_expand_button(self) -> None:
+        from views.side_tree import foldable_rows, show_folds
+        show_folds(getattr(self, "expand_btn", None),
+                   foldable_rows(self.tree))
+
+    def _expand_or_collapse(self) -> None:
+        from views.side_tree import all_open, fold_all, foldable_rows
+        rows = foldable_rows(self.tree)
+        fold_all(rows, not all_open(rows))
+        self._update_expand_button()
+
     def _fit_tree(self, *_a) -> None:
         """``fit_rows`` for the rows an open branch shows, not only the top."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
-        it = QTreeWidgetItemIterator(
-            self.tree, QTreeWidgetItemIterator.NotHidden)
+        from views.side_tree import tree_rows
         rows = 0
-        while it.value() is not None:
-            item = it.value()
+        for item in tree_rows(self.tree, shown_only=True):
             p = item.parent()
             while p is not None and p.isExpanded():
                 p = p.parent()
             rows += p is None
-            it += 1
         fit_rows(self.tree, rows=rows)
 
     # ---- Actions -------------------------------------------------------------
@@ -9249,15 +10273,18 @@ class BimPanel(QWidget):
         """The rows of the last takeoff, structured as the Group box says;
         then the search and the funnel hide what they leave out. A branch
         the user folded stays folded: picking a nested row opens the groups
-        around it, which rebuilds the list."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
-        folded = set()
-        it = QTreeWidgetItemIterator(self.tree)
-        while it.value() is not None:
-            item = it.value()
-            if item.childCount() and not item.isExpanded():
-                folded.add(item.data(0, _BIM_FOLD_KEY))
-            it += 1
+        around it, which rebuilds the list. What is folded is the
+        document's (:attr:`_folded`): it opens folded as it was saved."""
+        folded = set(self._folded)
+        self._building = True
+        try:
+            self._fill_tree(folded)
+        finally:
+            self._building = False
+        self._apply_filter()
+
+    def _fill_tree(self, folded: set) -> None:
+        from views.side_tree import tree_rows
         self.tree.clear()
         self._containers = []
         self._head_rows = []
@@ -9274,15 +10301,11 @@ class BimPanel(QWidget):
             if folded:
                 self.tree.blockSignals(True)        # one _fit_tree, after
                 try:
-                    it = QTreeWidgetItemIterator(self.tree)
-                    while it.value() is not None:
-                        item = it.value()
+                    for item in tree_rows(self.tree):
                         if item.data(0, _BIM_FOLD_KEY) in folded:
                             item.setExpanded(False)
-                        it += 1
                 finally:
                     self.tree.blockSignals(False)
-        self._apply_filter()
 
     def _build_flat(self) -> None:
         """No grouping: one row per object, by class and name."""
@@ -9349,7 +10372,7 @@ class BimPanel(QWidget):
                 return row
             row = QTreeWidgetItem([_group_label(g)])
             row.setData(0, Qt.UserRole, -len(self._containers) - 1)
-            row.setData(0, _BIM_FOLD_KEY, f"group:{id(g)}")
+            row.setData(0, _BIM_FOLD_KEY, _bim_fold_key(g))
             self._containers.append(g)
             font = row.font(0)
             font.setItalic(True)
@@ -9370,7 +10393,7 @@ class BimPanel(QWidget):
                 g = obj["group"]
                 stale = group_rows.pop(id(g), None)
                 tagged_rows[id(g)] = item
-                item.setData(0, _BIM_FOLD_KEY, f"group:{id(g)}")
+                item.setData(0, _BIM_FOLD_KEY, _bim_fold_key(g))
                 if stale is not None:
                     # Its contents came first: move them under the object row.
                     item.addChildren(stale.takeChildren())
@@ -9419,6 +10442,7 @@ class BimPanel(QWidget):
         for head in self._head_rows:
             self._set_head_totals(head)
         self._fit_tree()
+        self._update_expand_button()
 
     def _set_head_totals(self, head) -> None:
         """A heading's count and totals over the rows it shows: the takeoff
@@ -9444,17 +10468,14 @@ class BimPanel(QWidget):
         """The objects the search and the funnel pass, in the order of the
         rows — what «Export shown CSV» writes. A tagged group shown only
         for a match inside it is not one of them."""
-        from PySide6.QtWidgets import QTreeWidgetItemIterator
+        from views.side_tree import tree_rows
         hidden = self.hidden_classes
         out = []
-        it = QTreeWidgetItemIterator(
-            self.tree, QTreeWidgetItemIterator.NotHidden)
-        while it.value() is not None:
-            idx = it.value().data(0, Qt.UserRole)
+        for row in tree_rows(self.tree, shown_only=True):
+            idx = row.data(0, Qt.UserRole)
             if (isinstance(idx, int) and 0 <= idx < len(self._objects)
                     and self._passes(self._objects[idx], hidden)):
                 out.append(self._objects[idx])
-            it += 1
         return out
 
     def _show_filter_state(self) -> None:
@@ -9634,6 +10655,9 @@ class SurveyPointsPanel(QWidget):
     markers. When the scene has no datum yet, the first point anchors it
     (the user supplies the UTM zone + hemisphere the CSV was surveyed in)."""
 
+    #: The count changed: the «Site and terrain» tab mirrors it.
+    changed = Signal()
+
     def __init__(self, window) -> None:
         super().__init__()
         from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
@@ -9728,16 +10752,21 @@ class SurveyPointsPanel(QWidget):
     def refresh(self) -> None:
         n = len(getattr(self._scene(), "geo_points", []) or [])
         self._count.setText(tr("{n} points loaded", n=n))
+        self.changed.emit()
 
 
 class GeorefTray(QDockWidget):
-    """Right-side **Terrain** dock: the location workspace — base map source,
-    search/locate, capture area, 3D terrain (kept apart from properties).
-    Renamed from "Georef" 2026-07-14: the trade's word, per the unified-flow
-    architecture (terreno → trazo → BIM → presupuesto)."""
+    """Right-side **Site and terrain** dock: the location, the base map, the
+    terrain tools and the survey, as cards (views.site_terrain_panel).
+    Renamed from "Georef" 2026-07-14 and from "Terrain" in 0.6.5, when the
+    terrain tools joined it.
+
+    ``base_map`` and ``survey`` are the panels this tab showed until 0.6.5:
+    they live on, hidden inside the new one, as the code behind it — and
+    for extensions and scripts that reach them (one or two releases)."""
 
     def __init__(self, window) -> None:
-        super().__init__(tr("Terrain"), window)
+        super().__init__(tr("Site and terrain"), window)
         self.setObjectName("tray_georef")
         self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
         # Closable: without it Qt greys out the Window-menu entry, and a
@@ -9748,9 +10777,15 @@ class GeorefTray(QDockWidget):
                          | QDockWidget.DockWidgetClosable)
         self.base_map = BaseMapPanel(window)
         self.survey = SurveyPointsPanel(window)
-        self.setWidget(_scrolled([(tr("Base map"), self.base_map),
-                                  (tr("Survey points"), self.survey)]))
+        from views.site_terrain_panel import SiteTerrainPanel
+        self.site = SiteTerrainPanel(window, base_map=self.base_map,
+                                     survey=self.survey)
+        for old in (self.base_map, self.survey):
+            old.setParent(self.site)       # their dialogs open on the window
+            old.hide()
+        self.setWidget(self.site)
 
     def on_scene_changed(self) -> None:
         self.base_map.on_scene_changed()
         self.survey.refresh()
+        self.site.on_scene_changed()

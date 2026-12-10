@@ -36,7 +36,7 @@ from views.headless import quiet  # noqa: F401 — re-exported
 #: The standard views ``set_camera`` takes (``OrbitCamera.set_view``).
 STANDARD_VIEWS = ("top", "bottom", "front", "back", "left", "right", "iso")
 #: The projections ``set_camera`` takes (``OrbitCamera.set_projection``).
-PROJECTIONS = ("perspective", "parallel", "two_point")
+PROJECTIONS = ("perspective", "parallel", "two_point", "oblique")
 #: Units of the formats that record none (OBJ, STL, DXF): metres per unit.
 UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "in": 0.0254, "ft": 0.3048}
 #: What ``import_file`` reads, by suffix.
@@ -224,7 +224,8 @@ class BridgeTools:
         vp = self._viewport
         cam = vp.camera
         saved = (QVector3D(cam.target), cam.distance, cam.yaw, cam.pitch,
-                 cam.perspective, cam.two_point, cam.aspect)
+                 cam.perspective, cam.two_point, cam.aspect,
+                 getattr(cam, "oblique", None))
         live = max(vp.width(), 1) / max(vp.height(), 1)
         overlays = view is None and not fit \
             and abs(width / height - live) < 0.01
@@ -234,6 +235,7 @@ class BridgeTools:
                 cam.set_view(view)
                 if view != "iso":           # elevations read best parallel
                     cam.perspective, cam.two_point = False, False
+                    cam.oblique = None
             if fit:
                 lo, hi = vp.scene.bounds()
                 if lo is not None:
@@ -241,7 +243,8 @@ class BridgeTools:
             image = vp.render_image(width, height, overlays=overlays)
         finally:
             (cam.target, cam.distance, cam.yaw, cam.pitch,
-             cam.perspective, cam.two_point, cam.aspect) = saved
+             cam.perspective, cam.two_point, cam.aspect, oblique) = saved
+            cam.oblique = oblique
         if image is None or image.isNull():
             raise RuntimeError("the view did not render (" + NO_GL + ")")
         return image
@@ -302,6 +305,7 @@ class BridgeTools:
             "scene_shown": getattr(shown, "name", None),
             "sheets": [{"index": i + 1, "name": c.name,
                         "number": _sheet_number(c), "paper": c.paper,
+                        "size_mm": list(c.page_size_mm()),
                         "landscape": bool(c.landscape),
                         "views": len(c.frames)}
                        for i, c in enumerate(scene.compositions)],
@@ -358,13 +362,19 @@ class BridgeTools:
                           selection_only: bool = False) -> dict:
         """The quantity takeoff of the BIM-tagged objects as «inge-takeoff»
         JSON (core.takeoff): the GlobalIds and quantities File ▸ Export ▸
-        IFC writes. ``classes`` and ``selection_only`` narrow it."""
+        IFC writes. ``classes`` and ``selection_only`` narrow it.
+
+        ``dirty`` says whether the model has changes not saved yet: the
+        takeoff reads the model live, so an IFC exported from the file on
+        disk may not match it — a budget can warn about that."""
         from core.takeoff import takeoff
         if isinstance(classes, str):
             classes = [classes]
-        return takeoff(self._viewport.scene,
+        data = takeoff(self._viewport.scene,
                        self._tool_list_documents()["documents"][0]["name"],
                        classes, bool(selection_only), self._takeoff_objects())
+        data["dirty"] = bool(self._window()._is_dirty())
+        return data
 
     def _tool_list_layers(self) -> dict:
         from core.layers import active_layer
@@ -380,7 +390,8 @@ class BridgeTools:
                         "shown", None)
         return {"shown": getattr(shown, "name", None), "scenes": [
             {"name": v.name, "folder": v.folder,
-             "projection": ("parallel" if not v.perspective else
+             "projection": (("oblique" if (v.lens or {}).get("oblique")
+                             else "parallel") if not v.perspective else
                             "two_point" if v.two_point else "perspective"),
              "hidden_layers": list(v.hidden_layers)}
             for v in self._viewport.scene.saved_views]}
@@ -393,7 +404,9 @@ class BridgeTools:
             out.append({"name": name,
                         "color": list(m.color) if m.color else None,
                         "texture": bool(m.texture),
-                        "opacity": m.opacity, "finish": m.finish})
+                        "opacity": m.opacity, "finish": m.finish,
+                        "render": dict(m.render) if m.render else None,
+                        "maps": sorted(m.maps) if m.maps else None})
         return {"materials": out}
 
     def _camera(self) -> dict:

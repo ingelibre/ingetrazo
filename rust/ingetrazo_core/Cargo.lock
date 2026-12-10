@@ -93,6 +93,7 @@ version = "0.1.0"
 dependencies = [
  "i_overlay",
  "numpy",
+ "openskp",
  "pyo3",
  "rayon",
 ]
@@ -182,6 +183,11 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "openskp"
+version = "1.8.0"
+source = "git+https://github.com/iamahsanmehmood/openskp?tag=v1.8.0#fe47a09662e7847621a5752e514fe03f1b692d8a"
 
 [[package]]
 name = "portable-atomic"

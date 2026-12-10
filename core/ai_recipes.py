@@ -78,6 +78,11 @@ viewport.update()
 NO es una capa): c = sheet("Planta", paper="A3", landscape=True) — la crea \
 con un marco de vista y aparece sola en las pestañas de láminas. Borrar: \
 scene.compositions.remove(c) (queda al menos una si había).
+- MARCO DE VISTA de una lámina: f = c.frames[0]; f.view_key = \
+"scene:<nombre>" lo llena con esa escena guardada (el nombre exacto de \
+list_scenes), "std:top"/"std:front"/… con una vista estándar y \
+"__current__" con la cámara en vivo. Una escena en perspectiva necesita \
+además f.perspective = True (si no, sale en paralela y recortada).
 - CAPA / ETIQUETA: ly = Layer("Muros"); layers.append(ly); g.layer = \
 "Muros". En layers solo van objetos Layer, nunca textos.
 - print(...) para reportar datos (breve: el resultado viaja cada turno)."""
@@ -164,6 +169,11 @@ viewport.update()
 a layer): c = sheet("Plan", paper="A3", landscape=True) — creates it with \
 a view frame and it shows up in the sheet tabs on its own. Delete: \
 scene.compositions.remove(c) (at least one stays if there was one).
+- A sheet's VIEW FRAME: f = c.frames[0]; f.view_key = "scene:<name>" \
+fills it with that saved scene (the exact name from list_scenes), \
+"std:top"/"std:front"/… with a standard view and "__current__" with the \
+live camera. A scene in perspective also needs f.perspective = True \
+(otherwise it comes out parallel and cropped).
 - LAYER / TAG: ly = Layer("Walls"); layers.append(ly); g.layer = \
 "Walls". Only Layer objects go into layers, never strings.
 - print(...) to report data (keep it short: the result travels every \

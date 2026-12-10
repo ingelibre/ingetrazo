@@ -73,39 +73,83 @@ class CurveShape:
         """``points(self.segments)`` scaled to ``new_radius``: the centre stays
         put for a closed curve; for an arc the two ends stay put and the
         centre moves along the perpendicular bisector (the bulge changes).
-        ``None`` when the new radius cannot hold the arc's chord."""
+        ``None`` when the new radius cannot hold the arc's chord.
+
+        Worked out in double from the single-precision positions, and
+        rounded once, when each point is stored: with the centre and the
+        axes in ``QVector3D`` the new points of a radius-3 arc came out
+        1.6e-6 off the circle (6 single-precision steps), by an amount that
+        depends on how the platform rounds (#1414 is the same case)."""
         new_radius = float(new_radius)
         if new_radius <= 0:
             return None
+        normal = _d(self.normal)
         if self.closed:
-            return [self.center + (self.u * math.cos(a) + self.v * math.sin(a))
-                    * new_radius
+            center, u, v = _d(self.center), _d(self.u), _d(self.v)
+            return [_q(_add(center, _scale(_add(_scale(u, math.cos(a)),
+                                                _scale(v, math.sin(a))),
+                                           new_radius)))
                     for a in (self.sweep * k / self.segments
                               for k in range(self.segments))]
         p0 = QVector3D(self.verts[0].position)
         p1 = QVector3D(self.verts[-1].position)
-        half = (p1 - p0).length() / 2.0
+        d0, d1 = _d(p0), _d(p1)
+        half = _norm(_sub(d1, d0)) / 2.0
         if half > new_radius:
             return None
-        mid = (p0 + p1) / 2.0
-        to_center = self.center - mid
-        if to_center.length() < 1e-9:
+        mid = _scale(_add(d0, d1), 0.5)
+        to_center = _sub(_d(self.center), mid)
+        if _norm(to_center) < 1e-9:
             return None
-        perp = to_center.normalized()
+        perp = _scale(to_center, 1.0 / _norm(to_center))
         dist = math.sqrt(max(0.0, new_radius * new_radius - half * half))
-        center = mid + perp * dist
+        center = _add(mid, _scale(perp, dist))
         half_angle = math.asin(half / new_radius)
         sweep = (2.0 * half_angle if self.sweep <= math.pi
                  else 2.0 * math.pi - 2.0 * half_angle)
-        u = (p0 - center).normalized()
-        v = QVector3D.crossProduct(self.normal, u)
+        u = _sub(d0, center)
+        u = _scale(u, 1.0 / _norm(u))
+        v = _cross(normal, u)
         n = self.segments
-        pts = [center + (u * math.cos(sweep * k / n)
-                         + v * math.sin(sweep * k / n)) * new_radius
+        pts = [_q(_add(center, _scale(_add(_scale(u, math.cos(sweep * k / n)),
+                                           _scale(v, math.sin(sweep * k / n))),
+                                      new_radius)))
                for k in range(n + 1)]
         pts[0] = p0
         pts[-1] = p1
         return pts
+
+
+# Small double-precision vector helpers for points_at_radius: QVector3D
+# computes in single precision.
+def _d(p: QVector3D) -> tuple[float, float, float]:
+    return (p.x(), p.y(), p.z())
+
+
+def _q(p) -> QVector3D:
+    return QVector3D(p[0], p[1], p[2])
+
+
+def _add(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _scale(a, s: float):
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0])
+
+
+def _norm(a) -> float:
+    return math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
 
 
 def _circumcenter(a: QVector3D, b: QVector3D, c: QVector3D):

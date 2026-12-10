@@ -24,9 +24,9 @@ def test_the_collector_is_off_while_saving_and_back_on_after(
     seen = []
     real = igz._pack_textures
 
-    def spy(payload):
+    def spy(payload, **kw):
         seen.append(gc.isenabled())
-        return real(payload)
+        return real(payload, **kw)
     monkeypatch.setattr(igz, "_pack_textures", spy)
     assert gc.isenabled()
     igz.save_scene(_scene(), tmp_path / "a.igz")
@@ -44,7 +44,7 @@ def test_a_collector_already_off_stays_off(tmp_path):
 
 
 def test_a_failed_save_puts_the_collector_back(tmp_path, monkeypatch):
-    def boom(payload):
+    def boom(payload, **_kw):
         raise RuntimeError("no room on the disk")
     monkeypatch.setattr(igz, "_pack_textures", boom)
     with pytest.raises(RuntimeError):

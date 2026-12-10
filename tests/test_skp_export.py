@@ -337,6 +337,16 @@ def test_skp_export_empty_scene(tmp_path):
         pass
 
 
+def test_skp_export_of_an_empty_model_says_so_and_leaves_no_file(tmp_path):
+    """Export > SKP 2017 on a model with no faces: a message the user can
+    read, and no 0-byte .skp left behind (the writer opens the file
+    before it finds out there is nothing to write)."""
+    path = tmp_path / "vacio.skp"
+    with pytest.raises(RuntimeError, match="no visible faces"):
+        skp_out_format.save_skp(Scene(), path)
+    assert not path.exists()
+
+
 def test_skp_export_annotations_roundtrip(tmp_path):
     """Dimensions and leader texts drawn in IngeTrazo survive the .skp
     export: re-reading the file yields their world geometry (metres →
@@ -365,10 +375,12 @@ def test_skp_export_annotations_roundtrip(tmp_path):
     assert texts[0].text == "MURO PRINCIPAL"
     assert abs(texts[0].point[0] - 2.0 * _M_TO_IN) < 1e-6
     assert abs(texts[0].point[2] - 1.5 * _M_TO_IN) < 1e-6
-    lp = texts[0].label_point
-    assert abs(lp[0] - 2.4 * _M_TO_IN) < 1e-6
-    assert abs(lp[1] + 0.3 * _M_TO_IN) < 1e-6
-    assert abs(lp[2] - 2.1 * _M_TO_IN) < 1e-6
+    # Read back the way the import does: the label floats at anchor +
+    # leader whichever way this openskp stores the leader (absolute
+    # before 1.8, a vector from the anchor since).
+    from formats.skp_openskp import _text_entry
+    entry = _text_entry(texts[0])
+    assert entry["label"] == pytest.approx([2.4, -0.3, 2.1], abs=1e-6)
 
 
 def test_export_survives_an_older_openskp_writer():

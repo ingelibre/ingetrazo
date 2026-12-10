@@ -78,7 +78,7 @@ def test_escape_drops_the_selection(monkeypatch):
 def test_frame_annotations_flag_and_render_paths(monkeypatch):
     from views.composer import ComposerWindow
     from views.main_window import MainWindow
-    assert MarcoVista().annotations is False              # opt-in
+    assert MarcoVista().annotations is True               # on for new frames (0.6.5)
     c = Composicion()
     c.frames.append(MarcoVista(annotations=True))
     assert Composicion.from_dict(c.to_dict()).frames[-1].annotations is True

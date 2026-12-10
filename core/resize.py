@@ -204,11 +204,7 @@ class ResizeCommand(Command):
         for d in scene.dimensions:
             # An end held by a vertex follows it; a free end is moved here.
             # Reading ``a``/``b`` returns the live position either way.
-            a, b = d.a, d.b
-            if d.anchor_a is None:
-                d.a = m.map(a)
-            if d.anchor_b is None:
-                d.b = m.map(b)
+            d.move_free_ends(m.map)
             d.offset = m.mapVector(d.offset)
         for t in scene.text_labels:
             t.anchor = m.map(t.anchor)
@@ -242,8 +238,7 @@ class ResizeCommand(Command):
                 for gd in scene.guides]
             state["sections"] = [(sp, QVector3D(sp.point))
                                  for sp in scene.section_planes]
-            state["dimensions"] = [(d, QVector3D(d.a), QVector3D(d.b),
-                                    QVector3D(d.offset))
+            state["dimensions"] = [(d, d.end_points(), QVector3D(d.offset))
                                    for d in scene.dimensions]
             state["labels"] = [(t, QVector3D(t.anchor), QVector3D(t.offset))
                                for t in scene.text_labels]
@@ -266,7 +261,8 @@ class ResizeCommand(Command):
             sp.point = QVector3D(p)
         # Dimensions last: a held end reads its vertex, which the mesh
         # restore above has already put back.
-        for d, a, b, off in state.get("dimensions", ()):
-            d.a, d.b, d.offset = QVector3D(a), QVector3D(b), QVector3D(off)
+        for d, ends, off in state.get("dimensions", ()):
+            d.set_ends(ends)
+            d.offset = QVector3D(off)
         for t, a, off in state.get("labels", ()):
             t.anchor, t.offset = QVector3D(a), QVector3D(off)

@@ -175,27 +175,196 @@ def frame_rect(width: float, height: float,
     return ((width - w) / 2.0, (height - h) / 2.0, w, h)
 
 
+#: The classic oblique projections (#1257), drawn as a drafter draws them:
+#: CAVALIER and CABINET keep the face turned to the camera true and draw
+#: the depth slanted at an angle — whole in a cavalier, halved in a
+#: cabinet; MILITARY keeps the plan true, turned, and raises the heights
+#: straight up.
+OBLIQUE_KINDS = ("cavalier", "cabinet", "military")
+#: The slants offered by name, degrees (the set squares' angles).
+OBLIQUE_ANGLES = (30.0, 45.0, 60.0)
+#: How much of the depth each kind draws (the heights, in a military).
+OBLIQUE_SCALES = {"cavalier": 1.0, "cabinet": 0.5, "military": 1.0}
+#: What a reduction typed by hand may be.
+OBLIQUE_SCALE_RANGE = (0.1, 1.0)
+#: What a slant typed by hand may be, degrees.
+OBLIQUE_ANGLE_RANGE = (5.0, 85.0)
+
+
+class Oblique:
+    """An oblique projection's settings (frozen: a new one per change).
+
+    ``angle_deg`` is the slant of the depth in a cavalier or cabinet, and
+    how far the plan turns in a military (the X axis rises at that angle
+    on its side). ``side`` is +1 when the depth runs off to the right (the
+    X axis, in a military), -1 to the left. ``scale`` is the reduction
+    typed by hand; ``None`` takes the kind's own (:data:`OBLIQUE_SCALES`),
+    so switching cavalier to cabinet halves the depth by itself."""
+
+    __slots__ = ("kind", "angle_deg", "side", "scale")
+
+    def __init__(self, kind: str = "cabinet", angle_deg: float = 45.0,
+                 side: int = 1, scale: float | None = None) -> None:
+        if kind not in OBLIQUE_KINDS:
+            kind = "cabinet"
+        try:
+            angle_deg = float(angle_deg)
+        except (TypeError, ValueError):
+            angle_deg = 45.0
+        if not math.isfinite(angle_deg):
+            angle_deg = 45.0
+        if scale is not None:
+            try:
+                scale = float(scale)
+            except (TypeError, ValueError):
+                scale = None
+        if scale is not None and not math.isfinite(scale):
+            scale = None
+        if scale is not None:
+            slo, shi = OBLIQUE_SCALE_RANGE
+            scale = max(slo, min(shi, scale))
+        lo, hi = OBLIQUE_ANGLE_RANGE
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "angle_deg", max(lo, min(hi, angle_deg)))
+        object.__setattr__(self, "side", -1 if side == -1 else 1)
+        object.__setattr__(self, "scale", scale)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("Oblique is frozen; make a new one")
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, Oblique) and self._key() == other._key()
+
+    def __hash__(self) -> int:
+        return hash(self._key())
+
+    def __repr__(self) -> str:
+        return (f"Oblique({self.kind!r}, {self.angle_deg:g}, "
+                f"side={self.side}, scale={self.scale!r})")
+
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def _key(self):
+        return (self.kind, self.angle_deg, self.side, self.scale)
+
+    @property
+    def reduction(self) -> float:
+        """The share of the depth (of the heights, in a military) drawn."""
+        return self.scale if self.scale is not None else OBLIQUE_SCALES[self.kind]
+
+    def replaced(self, **changes) -> "Oblique":
+        """A copy with ``changes`` (the constructor's own names)."""
+        d = {"kind": self.kind, "angle_deg": self.angle_deg,
+             "side": self.side, "scale": self.scale}
+        d.update(changes)
+        return Oblique(**d)
+
+    def to_dict(self) -> dict:
+        out = {"kind": self.kind, "angle": self.angle_deg}
+        if self.side != 1:
+            out["side"] = self.side
+        if self.scale is not None:
+            out["scale"] = self.scale
+        return out
+
+    @classmethod
+    def from_dict(cls, raw) -> "Oblique | None":
+        """What :meth:`to_dict` gave, or ``None`` when ``raw`` is not one
+        (an unknown kind included: a later version's projection shows as
+        an ordinary parallel one, never as something else)."""
+        if not isinstance(raw, dict) or raw.get("kind") not in OBLIQUE_KINDS:
+            return None
+        return cls(raw["kind"], raw.get("angle", 45.0),
+                   -1 if raw.get("side", 1) == -1 else 1, raw.get("scale"))
+
+
+def _face_yaw(yaw: float) -> float:
+    """``yaw`` (radians) to the nearest quarter turn — the side of the
+    world an oblique view faces. From a corner, exactly between two, the
+    face on the picture's left wins: the classic iso corner gives Front."""
+    q = math.pi / 2.0
+    return math.ceil(yaw / q - 0.5 - 1e-9) * q
+
+
 #: What a locked camera keeps (:attr:`OrbitCamera.locked`): where it looks
 #: from and how — not the picture's aspect or depth range, which follow
 #: the view's size and contents.
 LOCKED_FIELDS = frozenset((
     "target", "distance", "yaw", "pitch", "up", "fov_deg", "perspective",
-    "two_point", "shift_x", "shift_y", "roll_deg"))
+    "two_point", "oblique", "shift_x", "shift_y", "roll_deg", "inverted"))
+
+
+#: The parts of a view that can be locked one by one (menu of its label ▸
+#: Lock ▸ Orbit, Pan, Zoom; #1772), and the fields each keeps. Orbit keeps
+#: where the view looks from — a Top view stays a Top view — while pan and
+#: zoom still move it; pan keeps where it looks at, zoom how close it is.
+LOCK_PARTS = ("orbit", "pan", "zoom")
+LOCK_PART_FIELDS = {
+    "orbit": frozenset(("yaw", "pitch", "up", "roll_deg", "perspective",
+                        "two_point", "oblique")),
+    "pan": frozenset(("target", "pan_shift_x", "pan_shift_y")),
+    "zoom": frozenset(("distance", "fov_deg")),
+}
 
 
 class OrbitCamera:
     """Camera that orbits around a target point."""
 
-    #: A locked view (one of several, menu of its label ▸ Lock view): every
-    #: change of its pose is ignored, whoever asks — orbit, pan, zoom, a
-    #: standard view, Zoom Extents, a scene, a tool or an extension — while
-    #: drawing and selecting in it carry on.
+    #: A locked view (one of several, menu of its label ▸ Lock ▸ Whole
+    #: view): every change of its pose is ignored, whoever asks — orbit,
+    #: pan, zoom, a standard view, Zoom Extents, a scene, a tool or an
+    #: extension — while drawing and selecting in it carry on.
     locked = False
+    #: The parts locked on their own (:data:`LOCK_PARTS`), the rest of the
+    #: pose free: with only ``"orbit"`` the view pans and zooms but never
+    #: turns. The gestures of a locked part do nothing (:meth:`part_locked`)
+    #: and its fields refuse a new value, whoever sets them.
+    lock_parts = frozenset()
+
+    #: Upside down: a free orbit (#1743, Preferences ▸ Free orbit) carried
+    #: the eye over a pole, so the picture's up is ``-up``. ``pitch`` stays
+    #: within ±90° all the same — the eye over the top is the eye at the
+    #: mirrored elevation, half a turn round — so the standard views, the
+    #: two-point perspective, saved views and the composer, which all read
+    #: ``pitch`` as an elevation, never see anything new. Any pose set from
+    #: outside the orbit (a ``pitch`` written) is upright again.
+    inverted = False
 
     def __setattr__(self, name, value) -> None:
-        if self.locked and name in LOCKED_FIELDS and name in self.__dict__:
-            return
+        if name in self.__dict__:
+            if self.locked and name in LOCKED_FIELDS:
+                return
+            for part in self.lock_parts:
+                if name in LOCK_PART_FIELDS[part]:
+                    return
+        if (name == "perspective" and value
+                and self.__dict__.get("oblique") is not None):
+            # A perspective has no oblique: whoever turns it on (a standard
+            # view's cell, a scene, an extension) ends it, so a parallel
+            # view later is an ordinary one. ``set_projection("oblique")``
+            # brings it back. (A locked orbit refused it just above.)
+            self._last_oblique = self.__dict__["oblique"]
+            super().__setattr__("oblique", None)
         super().__setattr__(name, value)
+        if name == "pitch" and self.__dict__.get("inverted"):
+            super().__setattr__("inverted", False)
+
+    def part_locked(self, part: str) -> bool:
+        """Whether ``part`` (``"orbit"``, ``"pan"`` or ``"zoom"``) of the
+        pose is held, on its own or with the whole view."""
+        return bool(self.locked) or part in self.lock_parts
+
+    def any_locked(self) -> bool:
+        """Whether some part of the pose, or the whole of it, is held."""
+        return bool(self.locked) or bool(self.lock_parts)
+
+    def set_lock_parts(self, parts) -> None:
+        """Lock these parts (:data:`LOCK_PARTS`) and free the others."""
+        self.lock_parts = frozenset(p for p in parts if p in LOCK_PARTS)
 
     def __init__(self) -> None:
         self.target = QVector3D(0.0, 0.0, 0.0)
@@ -203,6 +372,7 @@ class OrbitCamera:
         self.yaw = math.radians(-45.0)
         self.pitch = math.radians(30.0)
         self.up = QVector3D(0.0, 0.0, 1.0)
+        self.inverted = False
         self.fov_deg = 45.0
         self.aspect = 1.0
         self.znear = 0.1
@@ -212,6 +382,10 @@ class OrbitCamera:
         #: (José Castro Basso, FADU–UDELAR, for teaching architectural
         #: drawing). Only in perspective; see ``_level_forward``.
         self.two_point = False
+        #: An oblique projection (:class:`Oblique`, #1257) — cavalier,
+        #: cabinet or military — or ``None``. Only a parallel view shows
+        #: it; ``_oblique_axes`` says how it looks.
+        self.oblique = None
         #: What the view holds, as a bounding sphere ``(centre, radius)``
         #: the viewport keeps up to date, or ``None`` (unknown). Parallel
         #: projection fits its depth range to it (``parallel_depth``).
@@ -266,6 +440,11 @@ class OrbitCamera:
             out["composition_guide"] = self.composition_guide
         if self.composition_turn:
             out["composition_turn"] = self.composition_turn
+        if self.oblique is not None:
+            # Kept with the lens: scenes, saved views and the document
+            # already carry it, and a version without oblique views reads
+            # the camera as the parallel one it is underneath.
+            out["oblique"] = self.oblique.to_dict()
         return out
 
     @staticmethod
@@ -294,6 +473,7 @@ class OrbitCamera:
             raw.get("composition_guide"))
         self.composition_turn = read_composition_turn(
             raw.get("composition_turn"))
+        self.oblique = Oblique.from_dict(raw.get("oblique"))
         for k, default in LENS_DEFAULTS.items():
             setattr(self, k, default)
             v = raw.get(k)
@@ -322,12 +502,13 @@ class OrbitCamera:
     def reset_lens(self) -> None:
         """Shift, roll, clipping and frame back to :data:`LENS_DEFAULTS`.
         The sensor stays: it is the camera, not a setting of the shot; so
-        does the composition guide, which is not the lens's either."""
+        does the composition guide, which is not the lens's either, and
+        the oblique projection, which is the projection's."""
         sensor, guide = self.sensor, self.composition_guide
-        turn = self.composition_turn
+        turn, oblique = self.composition_turn, self.oblique
         self.apply_lens({})
         self.sensor, self.composition_guide = sensor, guide
-        self.composition_turn = turn
+        self.composition_turn, self.oblique = turn, oblique
 
     def set_sensor(self, size) -> None:
         """Read focal lengths for the sensor ``size`` ``(width, height)`` mm
@@ -381,8 +562,71 @@ class OrbitCamera:
             return False
         return True
 
+    # ---- Oblique projections (#1257) ----------------------------------------
+    def is_oblique(self) -> bool:
+        """The view shows an oblique projection (a parallel view with one)."""
+        return self.oblique is not None and not self.perspective
+
+    def _oblique_axes(self) -> tuple[QVector3D, QVector3D] | None:
+        """``(forward, up)`` of an oblique view's picture plane, or ``None``
+        for any other view.
+
+        The picture plane faces one of the four sides of the world: the yaw
+        is read to the nearest quarter turn, so orbiting steps from face
+        to face and the standard views pick theirs (Front: the front
+        face). A cavalier or cabinet looks level at that face; a military
+        looks straight down on the plan, turned by its angle so its X axis
+        rises at that angle on its side. The pitch only says whether a
+        cavalier or cabinet is seen from above or below (``_oblique_shear``)."""
+        ob = self.oblique
+        if ob is None or self.perspective:
+            return None
+        yaw = _face_yaw(self.yaw)
+        if ob.kind == "military":
+            yaw -= ob.side * math.radians(ob.angle_deg)
+            up = QVector3D(-math.cos(yaw), -math.sin(yaw), 0.0)
+            return QVector3D(0.0, 0.0, -1.0), up
+        forward = QVector3D(-math.cos(yaw), -math.sin(yaw), 0.0)
+        return forward, QVector3D(0.0, 0.0, 1.0)
+
+    def _oblique_shear(self) -> tuple[float, float] | None:
+        """How far, across and up the picture, a point is drawn per metre
+        it lies deeper than the orbit target: ``(a, b)``, or ``None`` when
+        the view is not oblique. In a cavalier or cabinet the depth runs
+        off at the slant, up (down, seen from below) and to the chosen
+        side; in a military the heights rise straight up — a point a metre
+        higher is a metre LESS deep, hence the negative ``b``."""
+        ob = self.oblique
+        if ob is None or self.perspective:
+            return None
+        k = ob.reduction
+        if ob.kind == "military":
+            return 0.0, -k
+        t = math.radians(ob.angle_deg)
+        below = -1.0 if self.pitch < 0.0 else 1.0
+        return ob.side * k * math.cos(t), below * k * math.sin(t)
+
+    def sight(self) -> QVector3D:
+        """The direction the picture is projected along, away from the
+        eye: every point on a line this way lands on the same pixel.
+        :meth:`forward` in every view but an oblique one, where the
+        projection slants away from the picture plane's normal — what a
+        face turned from the viewer, a profile or a frontal plane is
+        judged by."""
+        shear = self._oblique_shear()
+        f = self.forward()
+        if shear is None:
+            return f
+        a, b = shear
+        up = self.up_vector()
+        right = QVector3D.crossProduct(f, up).normalized()
+        return (f - right * a - up * b).normalized()
+
     # ---- Derived state ------------------------------------------------------
     def eye(self) -> QVector3D:
+        axes = self._oblique_axes()
+        if axes is not None:
+            return self.target - axes[0] * self.distance
         cp = math.cos(self.pitch)
         sp = math.sin(self.pitch)
         cy = math.cos(self.yaw)
@@ -412,12 +656,19 @@ class OrbitCamera:
         the camera to the left, the picture to the right). Panning, Zoom
         Extents and the picture itself all read the up from here, so they
         agree. A two-point perspective keeps its verticals upright and
-        takes no roll."""
+        takes no roll, nor does an oblique view: its picture plane is
+        square to the world."""
+        axes = self._oblique_axes()
+        if axes is not None:
+            return QVector3D(axes[1])
         f = self.forward()
-        if abs(QVector3D.dotProduct(f, self.up)) < 0.9999:
-            up = self.up
+        base = -self.up if self.inverted else self.up
+        if abs(QVector3D.dotProduct(f, base)) < 0.9999:
+            up = base
         else:
             sign = -1.0 if self.pitch > 0 else 1.0
+            if self.inverted:
+                sign = -sign
             up = QVector3D(sign * math.cos(self.yaw),
                            sign * math.sin(self.yaw), 0.0)
         if self.roll_deg and self._level_forward() is None:
@@ -436,7 +687,8 @@ class OrbitCamera:
         roll (see :meth:`up_vector`), so there it does nothing.
         """
         angle = float(angle_rad)
-        if not math.isfinite(angle) or abs(angle) < 1e-12 or self.two_point:
+        if (not math.isfinite(angle) or abs(angle) < 1e-12 or self.two_point
+                or self.is_oblique()):
             return
         self.roll_deg = math.remainder(self.roll_deg + math.degrees(angle),
                                        360.0)
@@ -449,6 +701,9 @@ class OrbitCamera:
     def look_from(self, eye: QVector3D, direction: QVector3D) -> None:
         """Put the eye at ``eye`` looking along ``direction`` (any length).
         A near-vertical look keeps just off the pole, like ``orbit``."""
+        # Orbit locked: the look never turns (Look Around, a walk).
+        if self.part_locked("orbit"):
+            return
         d = QVector3D(direction)
         if d.lengthSquared() < 1e-18:
             d = self.forward()
@@ -468,6 +723,9 @@ class OrbitCamera:
         """Turn the head: the eye stays put, the look direction swings by
         ``d_yaw_deg`` to the right (clockwise seen from above) and
         ``d_pitch_deg`` upward."""
+        # Orbit locked: the head does not turn either.
+        if self.part_locked("orbit"):
+            return
         eye = self.eye()
         d = self.forward()
         yaw = math.atan2(d.y(), d.x()) - math.radians(d_yaw_deg)
@@ -534,6 +792,7 @@ class OrbitCamera:
         # A locked camera refuses a new target; its eye is a new camera
         # (copy.copy carried the lock along).
         eye.locked = False
+        eye.lock_parts = frozenset()
         eye.up = QVector3D(self.up)
         eye.target = QVector3D(self.target)
         eye.eye_offset = float(offset)
@@ -607,6 +866,19 @@ class OrbitCamera:
                 near, far = -depth, depth
             m.ortho(-half_w + sx, half_w + sx, -half_h + sy, half_h + sy,
                     near, far)
+            shear = self._oblique_shear()
+            if shear is not None:
+                # An oblique view (#1257): a point Z deep is drawn
+                # (a, b) * (Z - C) off the picture plane's own projection,
+                # C being the orbit target's depth — the target's plane stays
+                # where an ordinary parallel view has it. Depth is untouched,
+                # so what hides what does not change.
+                a, b = shear
+                c = self.distance
+                m = m * QMatrix4x4(1.0, 0.0, -a, -a * c,
+                                   0.0, 1.0, -b, -b * c,
+                                   0.0, 0.0, 1.0, 0.0,
+                                   0.0, 0.0, 0.0, 1.0)
             if self.eye_offset and self.zero_parallax > 0.0:
                 # One eye of a pair: x' = x + (offset / C) * (Z - C), with
                 # Z = -z in eye space, a shear about the plane at depth C.
@@ -673,7 +945,8 @@ class OrbitCamera:
         return max(self.zfar, self.distance * FAR_PER_DISTANCE)
 
     # ---- Navigation ---------------------------------------------------------
-    def orbit(self, dx_pixels: float, dy_pixels: float, viewport_h: int) -> None:
+    def orbit(self, dx_pixels: float, dy_pixels: float, viewport_h: int,
+              free: bool = False) -> None:
         """Turn the model under the cursor, Blender style.
 
         Both axes GRAB THE MODEL: drag right and the model swings right,
@@ -690,17 +963,40 @@ class OrbitCamera:
         Callers that let the user ask for the old feel negate ``dy_pixels``
         (Preferences ▸ Invert vertical orbit); the convention itself lives
         here.
+
+        ``free`` (Preferences ▸ Free orbit, #1743) lets the eye go on over
+        the top or under the bottom instead of stopping a degree short: it
+        comes down the far side half a turn round, upside down
+        (:attr:`inverted`). Upside down the picture is turned over, so both
+        angles move the other way and the model keeps following the hand.
         """
+        # Orbit locked (#1772): the view keeps looking the same way.
+        if self.part_locked("orbit"):
+            return
         scale = math.pi / max(viewport_h, 1)
-        self.yaw -= dx_pixels * scale
-        # Clamp to just shy of poles to avoid the up-vector singularity.
-        self.pitch = max(
-            min(self.pitch + dy_pixels * scale, math.radians(89.0)),
-            math.radians(-89.0),
-        )
+        inverted = self.inverted
+        hand = -1.0 if inverted else 1.0
+        yaw = self.yaw - hand * dx_pixels * scale
+        pitch = self.pitch + hand * dy_pixels * scale
+        if free:
+            half = math.pi / 2.0
+            if pitch > half or pitch < -half:
+                # over a pole: the same eye, at the mirrored elevation
+                # seen from half a turn round, with the picture turned over
+                pitch = (math.pi if pitch > 0 else -math.pi) - pitch
+                yaw += math.pi
+                inverted = not inverted
+        else:
+            # Clamp to just shy of poles to avoid the up-vector singularity.
+            pitch = max(min(pitch, math.radians(89.0)), math.radians(-89.0))
+        self.yaw = yaw
+        self.pitch = pitch               # an outside pitch is upright …
+        if inverted and not self.locked:
+            self.inverted = True         # … this one may be upside down
 
     def orbit_about(self, pivot: QVector3D, dx_pixels: float,
-                    dy_pixels: float, viewport_h: int) -> None:
+                    dy_pixels: float, viewport_h: int,
+                    free: bool = False) -> None:
         """:meth:`orbit` around ``pivot`` instead of the target (#164).
 
         Same drag convention and the same yaw/pitch change, but the whole
@@ -711,14 +1007,35 @@ class OrbitCamera:
         The yaw turn is about the world vertical through the pivot, the
         pitch turn about the view's horizontal axis, so the horizon stays
         level (no roll) and the distance to the target never changes.
+
+        A ``free`` orbit (#1743) may carry the eye over a pole, where the
+        angles jump half a turn; the camera then turns as the frame it
+        sees does, from the old right/up/forward to the new ones.
         """
+        # Not even its target moves: the turn about a pivot carries it.
+        if self.part_locked("orbit"):
+            return
         from PySide6.QtGui import QQuaternion
 
         if not all(math.isfinite(c) for c in (pivot.x(), pivot.y(), pivot.z())):
-            self.orbit(dx_pixels, dy_pixels, viewport_h)  # about the target
+            self.orbit(dx_pixels, dy_pixels, viewport_h, free)  # about the target
             return
         old_yaw, old_pitch = self.yaw, self.pitch
+        old_inverted = self.inverted
         old_target = QVector3D(self.target)
+        if free or old_inverted:
+            before = self._view_frame()
+            self.orbit(dx_pixels, dy_pixels, viewport_h, free)
+            after = self._view_frame()
+            v = self.target - pivot
+            coords = [QVector3D.dotProduct(v, axis) for axis in before]
+            self.target = pivot + (after[0] * coords[0] + after[1] * coords[1]
+                                   + after[2] * coords[2])
+            if not self.is_finite():
+                self.yaw, self.pitch, self.target = old_yaw, old_pitch, old_target
+                if old_inverted and not self.locked:
+                    self.inverted = True
+            return
         self.orbit(dx_pixels, dy_pixels, viewport_h)     # the angles, clamped
         d_yaw = self.yaw - old_yaw
         d_pitch = self.pitch - old_pitch
@@ -743,6 +1060,14 @@ class OrbitCamera:
             # gesture had, never a NaN one (#485).
             self.yaw, self.pitch, self.target = old_yaw, old_pitch, old_target
 
+    def _view_frame(self) -> tuple[QVector3D, QVector3D, QVector3D]:
+        """Right, up and forward of the picture, orthonormal: the frame an
+        orbit about a pivot turns the camera with (:meth:`orbit_about`)."""
+        f = self.forward()
+        right = QVector3D.crossProduct(f, self.up_vector()).normalized()
+        up = QVector3D.crossProduct(right, f).normalized()
+        return right, up, f
+
     def pan(self, dx_pixels: float, dy_pixels: float, viewport_h: int,
             depth: float | None = None) -> None:
         """Slide the view by a drag of ``(dx, dy)`` pixels.
@@ -754,6 +1079,9 @@ class OrbitCamera:
         the orbit target, which zooming in shrinks to 2 cm: at full zoom a
         wall metres away barely moved (Alejandro Limón, #184). Parallel
         views scale the same at every depth and ignore it."""
+        # Pan locked (#1772).
+        if self.part_locked("pan"):
+            return
         if self._level_forward() is not None:
             # In two-point mode, move the picture across the frame like a
             # drafting canvas. The eye and target stay fixed, so perspective
@@ -773,6 +1101,10 @@ class OrbitCamera:
         # target + distance·(cp·cy, cp·sy, sp), so forward is its negation.
         # Using +that vector flipped screen-right, inverting horizontal pan.
         forward = QVector3D(-cp * cy, -cp * sy, -sp)
+        if self.is_oblique():
+            # An oblique view's picture plane is not where the angles put
+            # the eye (see ``_oblique_axes``); the pan slides along it.
+            forward = self.forward()
         right = QVector3D.crossProduct(forward, self.up_vector()).normalized()
         screen_up = QVector3D.crossProduct(right, forward).normalized()
         span = self.distance
@@ -789,6 +1121,9 @@ class OrbitCamera:
         self.target = self.target + screen_up * (dy_pixels * world_per_pixel)
 
     def zoom(self, steps: float) -> None:
+        # Zoom locked (#1772).
+        if self.part_locked("zoom"):
+            return
         factor = 0.9 ** steps
         self.distance = max(self.min_distance(),
                             min(self.distance * factor, MAX_DISTANCE))
@@ -813,6 +1148,9 @@ class OrbitCamera:
         ×1.11 per notch with the distance already pinned — 125 km after a
         hundred notches, where float32 can no longer draw the model, then
         infinity and NaN, and a camera that refused to save (#383)."""
+        # Zoom locked (#1772): toward the cursor would slide the view.
+        if self.part_locked("zoom"):
+            return
         eye_before = self.eye()
         if steps < 0 and (eye_before - focus).length() >= MAX_DISTANCE:
             self.zoom(steps)
@@ -854,7 +1192,9 @@ class OrbitCamera:
         looks upward. The ground's shadows are not drawn then (#1301)."""
         if self.perspective:
             return self.eye().z() <= z
-        return self.forward().z() > 0.0
+        # ``sight``: a cavalier seen from below looks up at the ground
+        # though its picture plane stands upright.
+        return self.sight().z() > 1e-9
 
     def set_aspect(self, w: int, h: int) -> None:
         self.aspect = max(w, 1) / max(h, 1)
@@ -862,6 +1202,7 @@ class OrbitCamera:
     def toggle_projection(self) -> None:
         self.perspective = not self.perspective
         self.two_point = False
+        self.oblique = None
 
     def toggle_two_point(self) -> None:
         """Camera ▸ Two-Point Perspective; turning it on also
@@ -869,29 +1210,63 @@ class OrbitCamera:
         self.two_point = not self.two_point
         if self.two_point:
             self.perspective = True
+            self.oblique = None
 
-    #: The three projections the View toolbar's quick buttons offer.
-    PROJECTIONS = ("parallel", "perspective", "two_point")
+    #: The projections a camera can show: the View toolbar's three quick
+    #: buttons, then the oblique ones (Camera ▸ Oblique Projection).
+    PROJECTIONS = ("parallel", "perspective", "two_point", "oblique")
+
+    #: The oblique projection a camera that never had one takes, and the
+    #: last one this camera showed (``set_projection("oblique")`` brings it
+    #: back after a spell in perspective).
+    _last_oblique = None
 
     def projection_mode(self) -> str:
-        """``"parallel"``, ``"perspective"`` or ``"two_point"`` — what the
-        camera is showing, as the quick buttons name it. ``two_point`` set
-        on a parallel camera is no two-point view, so it reads parallel."""
+        """``"parallel"``, ``"perspective"``, ``"two_point"`` or
+        ``"oblique"`` — what the camera is showing. ``two_point`` set on a
+        parallel camera is no two-point view, so it reads parallel."""
         if not self.perspective:
-            return "parallel"
+            return "oblique" if self.oblique is not None else "parallel"
         return "two_point" if self.two_point else "perspective"
 
     def set_projection(self, mode: str) -> None:
         """Put the camera in one of :attr:`PROJECTIONS` (an unknown name
-        is ignored). The pose — target, angles, distance — is untouched."""
+        is ignored). The pose — target, angles, distance — is untouched,
+        but for an oblique view's face (see :meth:`set_oblique`)."""
         if mode not in self.PROJECTIONS:
             return
+        if mode == "oblique":
+            self.set_oblique(self.oblique or self._last_oblique or Oblique())
+            return
+        if self.oblique is not None:
+            self._last_oblique = self.oblique
         self.perspective = mode != "parallel"
         self.two_point = mode == "two_point"
+        self.oblique = None
+
+    def set_oblique(self, oblique: "Oblique") -> None:
+        """Show ``oblique`` (an :class:`Oblique`). Coming from another
+        projection, the camera turns to face the side of the world it
+        looked at most squarely — from a corner, the face on its left, so
+        the classic iso corner gives the front — and orbiting then steps
+        from face to face."""
+        if not isinstance(oblique, Oblique):
+            return
+        if self.part_locked("orbit"):          # the projection is the orbit's
+            return
+        if not self.is_oblique():
+            self.yaw = _face_yaw(self.yaw)
+        self.perspective = False
+        self.two_point = False
+        self.oblique = oblique
+        self._last_oblique = oblique
 
     # ---- Navigation presets ------------------------------------------------
     def fit_to(self, min_pt: QVector3D, max_pt: QVector3D, margin: float = 1.3) -> None:
         """Center the camera on the AABB and back up enough to frame it."""
+        # Pan or zoom locked: framing would half move the view; it stays.
+        if self.part_locked("pan") or self.part_locked("zoom"):
+            return
         center = QVector3D(
             (min_pt.x() + max_pt.x()) * 0.5,
             (min_pt.y() + max_pt.y()) * 0.5,
@@ -920,6 +1295,9 @@ class OrbitCamera:
         fills the window in this orientation and for this window shape;
         in perspective the camera also backs off by how far the box comes
         toward it, so the near side is not cut by the frame."""
+        # Pan or zoom locked: framing would half move the view; it stays.
+        if self.part_locked("pan") or self.part_locked("zoom"):
+            return
         f = self.forward()
         r = QVector3D.crossProduct(f, self.up_vector())
         if r.lengthSquared() < 1e-18:
@@ -934,6 +1312,15 @@ class OrbitCamera:
         center = (min_pt + max_pt) * 0.5
         pr = [QVector3D.dotProduct(c - center, r) for c in corners]
         pu = [QVector3D.dotProduct(c - center, u) for c in corners]
+        shear = self._oblique_shear()
+        if shear is not None:
+            # An oblique view draws a corner off by its depth past the
+            # target's (#1257); sliding the target across the picture
+            # keeps that depth, so the box is measured as drawn.
+            a, b = shear
+            pf = [QVector3D.dotProduct(c - center, f) for c in corners]
+            pr = [x + a * d for x, d in zip(pr, pf)]
+            pu = [y + b * d for y, d in zip(pu, pf)]
         target = center + r * ((max(pr) + min(pr)) * 0.5) \
             + u * ((max(pu) + min(pu)) * 0.5)
         half_w = (max(pr) - min(pr)) * 0.5
@@ -1019,6 +1406,9 @@ class OrbitCamera:
     _ISO_BELOW_DEG = 10.0
 
     def set_view(self, name: str) -> None:
+        # Orbit locked: no other standard view.
+        if self.part_locked("orbit"):
+            return
         preset = self._STANDARD_VIEWS.get(name)
         if preset is None:
             return
@@ -1039,6 +1429,9 @@ class OrbitCamera:
         up by more than ``_ISO_BELOW_DEG`` (#1181) — nearly level, a
         degree up was enough to land underneath the model.
         """
+        # Orbit locked: no other standard view.
+        if self.part_locked("orbit"):
+            return
         f = self.forward()
         below = f.z() > math.sin(math.radians(self._ISO_BELOW_DEG))
         best_yaw = math.radians(self._ISO_YAWS[0])

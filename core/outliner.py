@@ -298,7 +298,7 @@ def scene_usage(scene) -> dict:
 def sheets_shape(scene) -> tuple:
     """A fingerprint of everything the Sheets tab lists."""
     return (tuple(v.name for v in getattr(scene, "saved_views", None) or ()),
-            tuple((c.name, c.paper,
+            tuple((c.name, c.paper, c.page_size_mm(),
                    tuple((f.view_key, f.scale_n, id(f)) for f in c.frames))
                   for c in getattr(scene, "compositions", None) or ()))
 

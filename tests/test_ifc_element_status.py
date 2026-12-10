@@ -73,7 +73,7 @@ def test_loose_face_tag_carries_status(tmp_path):
 
 def test_unknown_class_falls_back_to_proxy_pset(tmp_path):
     scene = Scene()
-    _group(scene, "IfcSolarDevice", "PV module", "NEW")
+    _group(scene, "IfcNotAClassWeKnow", "Odd part", "NEW")
     path = tmp_path / "proxy.ifc"
     save_ifc(scene, path)
     text = path.read_text()

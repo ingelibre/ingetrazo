@@ -1208,6 +1208,16 @@ def split_face_by_chord(
     """
     if face.holes or len(face.vertices) < 3:
         return None
+    # A face whose outline runs through any vertex twice (a ring cut open by
+    # one line from its hole to its rim: the cut is walked both ways) cannot
+    # be sliced unambiguously by index — even when the chord lands on the
+    # interior of the slit edge rather than its repeated corners, inserting
+    # it on only one pass produces a self-intersecting loop and drops a
+    # region (#1723). Leave it to the plane rebuild, which traces the true
+    # minimal pieces.
+    face_keys = [_key(v) for v in face.vertices]
+    if len(set(face_keys)) < len(face_keys):
+        return None
     la = _locate_on_loop(face.vertices, a)
     lb = _locate_on_loop(face.vertices, b)
     if la is None or lb is None:
@@ -1229,11 +1239,6 @@ def split_face_by_chord(
                 aug.append(p)
 
     keys = [_key(v) for v in aug]
-    # A face whose outline runs through a vertex twice (a ring cut open by
-    # one line from its hole to its rim: the cut is walked both ways) has
-    # two places the chord could start from, and the first one is not
-    # always the right one: the 10 × 10 corner of an offset ring cut twice
-    # was dropped (#1723). The plane rebuild traces the true pieces.
     if keys.count(_key(a)) > 1 or keys.count(_key(b)) > 1:
         return None
     ia = keys.index(_key(a))
@@ -1282,21 +1287,23 @@ def find_chord_split(
 def _loop_with_point(
     loop: list[QVector3D], ka: tuple, kb: tuple, point: QVector3D
 ) -> Optional[list[QVector3D]]:
-    """Copy of ``loop`` with ``point`` inserted between the first consecutive
+    """Copy of ``loop`` with ``point`` inserted between every consecutive
     vertex pair whose keys are ``ka``/``kb`` (either order). ``None`` if no such
     boundary edge exists or ``point`` already is one of those vertices."""
     kp = _key(point)
+    if kp in (ka, kb):
+        return None
     n = len(loop)
+    out: list[QVector3D] = []
+    inserted = False
     for i in range(n):
         j = (i + 1) % n
         ki, kj = _key(loop[i]), _key(loop[j])
+        out.append(loop[i])
         if {ki, kj} == {ka, kb}:
-            if kp in (ki, kj):
-                return None
-            new = list(loop)
-            new.insert(i + 1, QVector3D(point))
-            return new
-    return None
+            out.append(QVector3D(point))
+            inserted = True
+    return out if inserted else None
 
 
 def split_edge_in_faces(
@@ -1428,6 +1435,13 @@ def split_face_by_chain(
     """Split ``face`` along ``chain`` (``[P, ...interior..., Q]``, ends on the
     boundary) into its two sub-loops. On-edge ends are inserted into the
     boundary. Returns ``None`` if the ends can't be located."""
+    # A slit face (outline visiting a vertex more than once, such as a ring
+    # cut open from rim to hole) cannot be sliced by first-index lookup: the
+    # wrong occurrence turns the remainder inside out and loses a region
+    # during the plane rebuild (#1723). Leave it intact for the rebuild.
+    face_keys = [_key(v) for v in face.vertices]
+    if len(set(face_keys)) < len(face_keys):
+        return None
     p, q = chain[0], chain[-1]
     middles = list(chain[1:-1])
     on_edge: dict[int, list[QVector3D]] = {}

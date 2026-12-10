@@ -28,14 +28,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
                                QMessageBox, QPushButton, QSizePolicy,
                                QStyledItemDelegate,
                                QToolButton, QTreeWidget, QTreeWidgetItem,
-                               QTreeWidgetItemIterator, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from core import layers as L
 from core.i18n import tr
 from core.outliner import natural_key  # noqa: F401 — the Browser's too
 from views.icons import mark_pixmap
 from views.outliner import node_icon
-from views.side_tree import SideTree, StayOpenMenu, _HeaderButton
+from views.side_tree import SideTree, StayOpenMenu, _HeaderButton, tree_rows
 
 (COL_NAME, COL_ACTIVE, COL_EYE, COL_LOCK, COL_COLOR, COL_COUNT,
  COL_ISOLATE, COL_LINETYPE, COL_WEIGHT, COL_OPACITY, COL_PRINT,
@@ -610,6 +610,8 @@ class HatchGrid(QWidget):
     brick_for_document = Signal(object)
     import_requested = Signal()
     export_requested = Signal()
+    #: «Show the hatches in the model's cuts», ticked or not.
+    model_toggled = Signal(bool)
     done = Signal()
     cancelled = Signal()
     #: QSettings key of the patterns used last, newest first, and how many.
@@ -663,7 +665,8 @@ class HatchGrid(QWidget):
                  " background: palette(alternate-base); }")
 
     def __init__(self, current, parent=None, ground=None, layer=None,
-                 ink=None, patterns=None, form=None, recent=None) -> None:
+                 ink=None, patterns=None, form=None, recent=None,
+                 in_model=None) -> None:
         super().__init__(parent)
         from PySide6.QtCore import QSize
         from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout,
@@ -848,11 +851,17 @@ class HatchGrid(QWidget):
         body.addLayout(band, 1)
         outer.addLayout(body, 1)
 
-        # 4. Footer.
-        line = QFrame(self)
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
-        outer.addWidget(line)
+        # 4. Footer. Whether the hatch is seen in the model too is the
+        # style's choice: offered here, where the hatch is picked and would
+        # not show, on a band right over the answers.
+        self.model_check = None
+        if in_model is not None:
+            outer.addWidget(self._model_band(*in_model))
+        else:
+            line = QFrame(self)
+            line.setFrameShape(QFrame.HLine)
+            line.setFrameShadow(QFrame.Sunken)
+            outer.addWidget(line)
         foot = QHBoxLayout()
         # The pattern files on the left, apart from the answers on the
         # right: two plain buttons, each saying what it does — one click,
@@ -927,10 +936,103 @@ class HatchGrid(QWidget):
         self.layout().activate()
         self.setFixedSize(self.sizeHint().width(),
                           self.minimumSizeHint().height())
+        self._fit_the_screen(outer, body)
         for n, b in self.more_boxes.items():
             b.setVisible(self.more_buttons[n].isChecked())
         self._refresh_preview()
         QTimer.singleShot(0, self.search.setFocus)
+
+    def _room_height(self) -> int:
+        """How tall the picker may be: the height of the screen it opens on
+        (the one under the pointer), less the popover's frame."""
+        from PySide6.QtGui import QCursor
+        screen = (QApplication.screenAt(QCursor.pos())
+                  or QApplication.primaryScreen())
+        if screen is None:
+            return 1 << 20
+        return screen.availableGeometry().height() - 4 * MENU_MARGIN
+
+    def _fit_the_screen(self, outer, body) -> None:
+        """A picker taller than its screen — a script whose font is taller
+        than the Latin one (Arabic, Lao, Thai… on a laptop of 768 px) —
+        puts its catalogue and settings in a scroll area, so the answers at
+        the foot stay in sight; one that fits is left exactly as it is."""
+        self.fit_scroll = None
+        room = self._room_height()
+        if self.height() <= room:
+            return
+        from PySide6.QtWidgets import QFrame, QScrollArea
+        at = outer.indexOf(body)
+        outer.takeAt(at)
+        holder = QWidget()
+        body.setContentsMargins(0, 0, 0, 0)   # a widget's own: no style margins
+        holder.setLayout(body)
+        area = QScrollArea(self)
+        area.setObjectName("hatchPickerScroll")
+        area.setFrameShape(QFrame.NoFrame)
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(holder)
+        area.viewport().setAutoFillBackground(False)
+        holder.setAutoFillBackground(False)
+        outer.insertWidget(at, area, 1)
+        self.fit_scroll = area
+        self.setFixedSize(self.width()
+                          + area.verticalScrollBar().sizeHint().width(),
+                          room)
+
+    def _model_band(self, shown: bool, own: bool, fill: str):
+        """«Show the hatches in the model's cuts» on a band of its own, with
+        a line under it saying what the model shows now: framed in the
+        accent colour while the hatches are not seen there, quiet once they
+        are, greyed with the reason when the cut has a fill of its own
+        (``own``). ``shown`` and ``own`` as core.section
+        .layer_hatches_in_cuts; ``fill``: what the cuts are filled with
+        while the box is not ticked, as shown to the user. The band is as
+        tall in every state: nothing jumps."""
+        from PySide6.QtWidgets import (QCheckBox, QFrame, QLabel,
+                                       QSizePolicy, QVBoxLayout)
+        band = self.model_band = QFrame(self)
+        band.setObjectName("hatchModelBand")
+        rows = QVBoxLayout(band)
+        rows.setContentsMargins(10, 5, 10, 5)
+        rows.setSpacing(1)
+        check = self.model_check = QCheckBox(
+            tr("Show the hatches in the model's cuts"), band)
+        font = check.font()
+        font.setBold(True)
+        check.setFont(font)
+        check.setChecked(shown)
+        check.setEnabled(not own)
+        rows.addWidget(check)
+        note = self.model_note = QLabel(band)
+        note.setIndent(24)
+        # The longest note must not widen the picker.
+        note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        rows.addWidget(note)
+
+        def say(on: bool) -> None:
+            if own:
+                text = tr("This cut has a fill of its own: {browser} ▸ "
+                          "right-click the section plane ▸ {fill}",
+                          browser=tr("Browser"), fill=tr("Fill of this cut"))
+            elif on:
+                text = tr("The same as «{name}» in the Styles panel: every "
+                          "cut without a fill of its own takes it",
+                          name=tr("Layers' hatches"))
+            else:
+                text = tr("Now they only come out on the sheets. Fill in "
+                          "the model: {fill}", fill=fill)
+            note.setText(text)
+            check.setAccessibleDescription(text)
+            edge = "mid" if on or own else "highlight"
+            band.setStyleSheet(
+                "QFrame#hatchModelBand { border: 1px solid palette(%s);"
+                " border-radius: 4px; }" % edge)
+        say(shown)
+        check.toggled.connect(say)
+        check.toggled.connect(self.model_toggled.emit)
+        return band
 
     def _preview_card(self):
         """The preview as one card: the pattern's name on top, its face,
@@ -2667,6 +2769,34 @@ class _LayerTree(SideTree):
     #: shortcut.
     DELETE_KEY = True
 
+    def clear(self) -> None:
+        """Empty the tree without deleting its rows on the spot (#1713).
+
+        ``QTreeWidget.clear()`` deletes every row at once, and with an
+        accessibility bridge or an input method watching the tree (Linux
+        sessions set ``QT_ACCESSIBILITY=1``) something may still hold the
+        current or a selected row: the rebuild closed the app inside
+        Qt. The selection and the current row are let go first, the rows
+        are taken out of the tree, and they are deleted on the next turn
+        of the event loop, once whatever watched them has moved on."""
+        sm = self.selectionModel()
+        if sm is not None:
+            sm.clearSelection()
+            sm.clearCurrentIndex()
+        # One by one, from the end: takeTopLevelItem hands each row to
+        # Python, which deletes it (and the rows it holds) when let go;
+        # takeChildren would leave them to nobody.
+        taken = [self.takeTopLevelItem(i)
+                 for i in reversed(range(self.topLevelItemCount()))]
+        if not taken:
+            return
+        retired = getattr(self, "_retired", None)
+        if retired is None:
+            retired = self._retired = []
+        if not retired:
+            QTimer.singleShot(0, self, retired.clear)
+        retired.extend(taken)
+
     def editing(self) -> bool:
         return self.state() == QAbstractItemView.EditingState
 
@@ -2705,12 +2835,9 @@ class _LayerTree(SideTree):
 
     def folder_item(self, name: str):
         """The row of folder `name`, or None."""
-        it = QTreeWidgetItemIterator(self)
-        while it.value() is not None:
-            item = it.value()
+        for item in tree_rows(self):
             if self._panel._key(item) == (KIND_FOLDER, name):
                 return item
-            it += 1
         return None
 
     def drop_items(self, folder):
@@ -2758,7 +2885,6 @@ class LayersPanel(QWidget):
         #: ``"check"`` — and the rows renamed since the last rebuild.
         self._waiting: str | None = None
         self._renamed: dict[tuple, str] = {}
-        self._collapsed: set[str] = set()
         self._counts: dict[str, int] = {}
         self._counted_version = None
         lay = QVBoxLayout(self)
@@ -3018,6 +3144,13 @@ class LayersPanel(QWidget):
     # ---- Model → view --------------------------------------------------------
     def _scene(self):
         return self._window.viewport.scene
+
+    @property
+    def _collapsed(self) -> set:
+        """The folders folded shut, by name — the document's own set, so
+        they open as they were left after a save and reopen (#1694)."""
+        from core.tree_folds import LAYERS, folds
+        return folds(self._scene(), LAYERS)
 
     @staticmethod
     def _key(item):
@@ -5281,12 +5414,25 @@ class LayersPanel(QWidget):
         a = QWidgetAction(menu)
         a.setText(tr("Cut hatch"))
         grows = L.hatch_grows(ly) if ly is not None else False
+        styles = getattr(self._window, "styles_panel", None)
+        in_model = None
+        if styles is not None:
+            from core.section import layer_hatches_in_cuts
+            fill_before = styles.section_fill_choice()
+            # Unticked: the fill there was, or the plain one.
+            plain = (fill_before if fill_before != (True, "layers")
+                     else (True, "solid"))
+            in_model = (*layer_hatches_in_cuts(self._scene(),
+                                               styles._style()),
+                        tr(dict(styles._FILL_PATTERNS)[plain[1]])
+                        if plain[0] else tr("No fill"))
         grid = HatchGrid(getattr(ly, "hatch", None) if ly is not None
                          else None, menu,
                          ground=getattr(ly, "hatch_ground", None), layer=ly,
                          ink=getattr(ly, "hatch_color", None),
                          patterns=getattr(self._scene(), "hatch_patterns",
                                           None),
+                         in_model=in_model,
                          form={"hatch_angle": getattr(ly, "hatch_angle", 0.0),
                                "hatch_scale": getattr(ly, "hatch_scale", 1.0),
                                "hatch_offset": getattr(ly, "hatch_offset",
@@ -5318,6 +5464,10 @@ class LayersPanel(QWidget):
         grid.brick_picked.connect(
             lambda size: self.set_style(names, brick=size))
         grid.brick_for_document.connect(self.set_document_brick)
+        if styles is not None:
+            grid.model_toggled.connect(
+                lambda on: styles.set_section_fill_choice(
+                    *((True, "layers") if on else plain)))
         # A .pat file is chosen in a dialog of its own: the picker closes
         # for it, keeping what was picked.
         grid.import_requested.connect(
@@ -5344,6 +5494,8 @@ class LayersPanel(QWidget):
         def put_back() -> None:
             kept[0] = True             # once
             changed = False
+            if styles is not None:
+                styles.set_section_fill_choice(*fill_before)
             if (getattr(scene, "bricks", None) or {}) != doc_before[0]:
                 scene.bricks = dict(doc_before[0])
                 for ly in scene.layers:

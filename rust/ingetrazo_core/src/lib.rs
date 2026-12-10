@@ -31,6 +31,7 @@ mod pick;
 mod plane2d;
 mod preview;
 mod rays;
+mod skpread;
 mod snap;
 mod visible;
 mod weld;
@@ -40,6 +41,7 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("SOURCE_HASH", env!("INGETRAZO_SOURCE_HASH"))?;
     m.add_class::<HlrOccluders>()?;
+    m.add_function(wrap_pyfunction!(skpread::skp_read, m)?)?;
     m.add_function(wrap_pyfunction!(touching_boxes, m)?)?;
     m.add_class::<ParityTris>()?;
     m.add_function(wrap_pyfunction!(occlusion_span, m)?)?;

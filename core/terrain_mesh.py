@@ -16,10 +16,13 @@ mesh read from a DXF or a group of loose triangles deform the same way.
   or with natural irregularities (:func:`relief_heights`)
   (Draw ▸ Terrain ▸ Terrain from Scratch).
 - :func:`terrain_group` — a ``Group`` holding those triangles, inner
-  edges soft.
+  edges soft, and its grid shown (:func:`grid_shown`): the soft edges are
+  drawn as fine lines, so the cells read while the ground stays smooth.
 - :func:`falloff` / :func:`deform_offsets` — how far each vertex rises
   when the ground is pushed up or down at a point: all of it at the
-  centre, nothing at the radius, a smooth cosine in between.
+  centre, nothing at the radius, a smooth cosine in between. Given the
+  selected vertices instead (:func:`selection_anchors`), all of it on them
+  and the cosine out to the radius round them.
 - :func:`imprint_segments` — cut lines drawn in plan into the ground: the
   triangles they cross are split along them, the new points lie on the
   ground, and the lines become hard edges (Draw ▸ Terrain ▸ Drape).
@@ -180,11 +183,92 @@ def terrain_mesh(vertices, triangles):
 
 
 def terrain_group(vertices, triangles, name: Optional[str] = None):
-    """A new :class:`core.group.Group` holding the terrain triangles."""
+    """A new :class:`core.group.Group` holding the terrain triangles, its
+    grid shown."""
     from core.group import Group
     from core.i18n import tr
 
-    return Group(terrain_mesh(vertices, triangles), name or tr("Terrain"))
+    group = Group(terrain_mesh(vertices, triangles), name or tr("Terrain"))
+    set_grid_shown(group, True)
+    return group
+
+
+# ---- Grid shown --------------------------------------------------------------
+#
+# A terrain's inner edges are soft, so it shades as one smooth surface — and
+# its cells vanish with them. «Show Grid» draws those soft edges as fine
+# lines, on that group only: the shading, Flip Edge (soft edges only) and
+# the soft seams of every other curved surface stay as they are. The switch
+# lives in the group's ``ext`` (saved in the .igz, copied with the group),
+# like the openings of :mod:`core.openings`.
+
+#: The ``ext`` key of the terrain switches.
+GRID_EXT_KEY = "terrain"
+
+
+def grid_shown(group) -> bool:
+    """Whether ``group`` draws its soft edges as a grid."""
+    ext = getattr(group, "ext", None)
+    entry = ext.get(GRID_EXT_KEY) if isinstance(ext, dict) else None
+    return bool(isinstance(entry, dict) and entry.get("grid"))
+
+
+def set_grid_shown(group, on: bool) -> None:
+    """Show (or hide) ``group``'s grid. Hidden, the entry stays with
+    ``grid: False``: the group is still known for a terrain, and the
+    right-click menu keeps offering the switch."""
+    ext = dict(group.ext) if isinstance(getattr(group, "ext", None), dict) else {}
+    entry = dict(ext.get(GRID_EXT_KEY) or {})
+    entry["grid"] = bool(on)
+    ext[GRID_EXT_KEY] = entry
+    group.ext = ext
+
+
+def is_terrain(group) -> bool:
+    """Whether ``group`` is marked as a terrain: the Terrain tools built it,
+    or «Show Grid» was used on it (its entry is there, on or off). Cheap:
+    no walk over the mesh."""
+    ext = getattr(group, "ext", None)
+    return isinstance(ext, dict) and isinstance(ext.get(GRID_EXT_KEY), dict)
+
+
+def grid_applies(group) -> bool:
+    """Whether the «Show Grid» switch makes sense on ``group``: a terrain
+    the Terrain tools built (its entry is there, on or off), or any group of
+    triangles with soft edges — a terrain an extension or an import made."""
+    ext = getattr(group, "ext", None)
+    if isinstance(ext, dict) and isinstance(ext.get(GRID_EXT_KEY), dict):
+        return True
+    mesh = getattr(group, "mesh", None)
+    if mesh is None or getattr(group, "children", None) or not mesh.faces:
+        return False
+    if any(len(f.loop) != 3 or f.hole_loops for f in mesh.faces):
+        return False
+    return any(getattr(e, "soft", False) for e in mesh.edges)
+
+
+class SetTerrainGridCommand(Command):
+    """Show or hide the grid of some groups, one undo step."""
+
+    keeps_paint = True
+
+    def __init__(self, groups, on: bool) -> None:
+        self.groups = list(groups)
+        self.on = bool(on)
+        self._before = None
+
+    def do(self, scene) -> None:
+        import copy
+        self._before = [copy.deepcopy(getattr(g, "ext", None))
+                        for g in self.groups]
+        for g in self.groups:
+            set_grid_shown(g, self.on)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, ext in zip(self.groups, self._before or ()):
+            g.ext = ext
+        scene.version += 1
 
 
 # ---- Deform ------------------------------------------------------------------
@@ -203,7 +287,7 @@ def _world(xform, p: QVector3D) -> QVector3D:
 
 
 def deform_offsets(mesh, center: QVector3D, radius: float, height: float,
-                   xform=None) -> dict:
+                   xform=None, anchors=None) -> dict:
     """``{vertex: local offset}`` for the vertices a push of ``height`` at
     ``center`` moves: straight up (down for a negative height) in the world,
     by the :func:`falloff` of their distance from ``center`` measured in plan
@@ -211,23 +295,27 @@ def deform_offsets(mesh, center: QVector3D, radius: float, height: float,
 
     ``mesh`` is in its own coordinates, placed in the world by ``xform``
     (``None`` = already in the world, a classic group or the loose
-    geometry); the offsets come back in those same local coordinates."""
+    geometry); the offsets come back in those same local coordinates.
+
+    ``anchors`` — world points (the selected vertices, see
+    :func:`selection_anchors`) — replaces the centre: the distance is to
+    the nearest of them, so they rise by all of ``height`` and the ground
+    round them eases off to ``radius``. A radius of 0 then moves the
+    anchors alone."""
     out = {}
-    if radius <= 0.0 or abs(height) < 1e-9:
+    if abs(height) < 1e-9:
+        return out
+    if radius <= 0.0 and not anchors:
         return out
     inv = None
     if xform is not None:
         inv, ok = xform.inverted()
         if not ok:
             return out
-    cx, cy = center.x(), center.y()
-    r2 = radius * radius
-    for v in mesh.vertices:
-        w = _world(xform, v.position)
-        d2 = (w.x() - cx) ** 2 + (w.y() - cy) ** 2
-        if d2 >= r2:
-            continue
-        rise = falloff(math.sqrt(d2), radius) * height
+    radius = max(float(radius), 0.0)
+    for v, share in _plan_shares(mesh, center, radius, xform,
+                                 anchors).items():
+        rise = share * height
         if abs(rise) < 1e-9:
             continue
         up = QVector3D(0.0, 0.0, rise)
@@ -235,10 +323,79 @@ def deform_offsets(mesh, center: QVector3D, radius: float, height: float,
     return out
 
 
-def deform_preview(mesh, center, radius, height, xform=None):
+def _plan_shares(mesh, center, radius, xform, anchors) -> dict:
+    """``{vertex: share of the push}`` (0–1, see :func:`falloff`) by the
+    plan distance to ``center`` — or, given ``anchors``, to the nearest of
+    them, which take all of it. The distances run in NumPy, a block of
+    vertices against every anchor at a time: a ridge of fifty selected
+    vertices over the 20 000 of a fine terrain stays a frame's work."""
+    import numpy as np
+
+    verts = mesh.vertices
+    if not verts:
+        return {}
+    pts = [_world(xform, v.position) for v in verts]
+    xy = np.array([(w.x(), w.y()) for w in pts], dtype=np.float64)
+    if anchors:
+        plan = np.array([(a.x(), a.y()) for a in anchors], dtype=np.float64)
+    else:
+        plan = np.array([(center.x(), center.y())], dtype=np.float64)
+    d2 = np.empty(len(xy))
+    block = max(1, 4_000_000 // max(len(plan), 1))
+    for i in range(0, len(xy), block):
+        part = xy[i:i + block, None, :] - plan[None, :, :]
+        d2[i:i + block] = np.einsum("ijk,ijk->ij", part, part).min(axis=1)
+    reach = radius + (_ON_ANCHOR if anchors else 0.0)
+    out = {}
+    for k in np.nonzero(d2 < reach * reach)[0].tolist():
+        d = math.sqrt(d2[k])
+        if anchors and d <= _ON_ANCHOR:
+            out[verts[k]] = 1.0
+        else:
+            share = falloff(d, radius)
+            if share > 0.0:
+                out[verts[k]] = share
+    return out
+
+
+#: In plan, this close to an anchor (model units) is on it: it takes the
+#: whole height. Two copies of one vertex in a mesh that is not welded rise
+#: together.
+_ON_ANCHOR = 1e-6
+
+
+def selection_anchors(scene, mesh, xform=None) -> list:
+    """World positions of the selected vertices of ``mesh``: the ends of its
+    selected edges and the corners of its selected faces. IngeTrazo selects
+    edges and faces, not lone points — with the grid shown, a terrain's
+    soft edges can be clicked inside its group, so a row of them is a ridge
+    and a face a patch. Empty when nothing of ``mesh`` is selected."""
+    from core.mesh import Edge, Face
+
+    own_edges = {id(e) for e in mesh.edges}
+    own_faces = {id(f) for f in mesh.faces}
+    seen = set()
+    out = []
+
+    def take(v):
+        if id(v) not in seen:
+            seen.add(id(v))
+            out.append(_world(xform, v.position))
+
+    for item in getattr(scene, "selection", ()):
+        if isinstance(item, Edge) and id(item) in own_edges:
+            take(item.v0)
+            take(item.v1)
+        elif isinstance(item, Face) and id(item) in own_faces:
+            for v in item.loop:
+                take(v)
+    return out
+
+
+def deform_preview(mesh, center, radius, height, xform=None, anchors=None):
     """The edges a push would move, as world ``[(a, b), ...]`` at their new
     places — the live preview while the height is being chosen."""
-    offsets = deform_offsets(mesh, center, radius, height, xform)
+    offsets = deform_offsets(mesh, center, radius, height, xform, anchors)
     if not offsets:
         return []
     seen = set()
@@ -255,7 +412,8 @@ def deform_preview(mesh, center, radius, height, xform=None):
     return lines
 
 
-def deform_mesh(mesh, center, radius, height, xform=None) -> int:
+def deform_mesh(mesh, center, radius, height, xform=None,
+                anchors=None) -> int:
     """Push the ground at ``center`` up (or down) by ``height`` over
     ``radius``. Faces with more than three corners that the push bends out
     of their plane are folded into planar pieces, the way a moved vertex
@@ -263,7 +421,7 @@ def deform_mesh(mesh, center, radius, height, xform=None) -> int:
     from core.mesh import _key
     from core.topology import fold_nonplanar_faces
 
-    offsets = deform_offsets(mesh, center, radius, height, xform)
+    offsets = deform_offsets(mesh, center, radius, height, xform, anchors)
     for v, off in offsets.items():
         mesh.place_vertex(v, v.position + off)
     if offsets and any(len(f.loop) > 3 or f.hole_loops for f in mesh.faces):
@@ -974,11 +1132,16 @@ class DeformTerrainCommand(_TerrainEdit):
     how many vertices it moved."""
 
     def __init__(self, mesh, center: QVector3D, radius: float, height: float,
-                 xform=None) -> None:
+                 xform=None, anchors=None) -> None:
         super().__init__(mesh, xform)
         self.center = QVector3D(center)
         self.radius = float(radius)
         self.height = float(height)
+        #: World points (the selected vertices) that rise by all of the
+        #: height, or ``None`` for a push at ``center``. Positions, not
+        #: vertices: a snapshot undo replaces the vertex objects.
+        self.anchors = ([QVector3D(p) for p in anchors] if anchors
+                        else None)
 
     @property
     def moved(self) -> int:
@@ -986,7 +1149,7 @@ class DeformTerrainCommand(_TerrainEdit):
 
     def apply(self) -> int:
         return deform_mesh(self.mesh, self.center, self.radius, self.height,
-                           self.xform)
+                           self.xform, self.anchors)
 
 
 class DrapeCommand(_TerrainEdit):

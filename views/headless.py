@@ -102,6 +102,35 @@ def open_quietly(window, path: Path) -> bool:
         return bool(window.open_path(Path(path)))
 
 
+class QuietStream:
+    """A text stream whose messages are dropped, not raised, once the
+    console behind it is gone: a message nobody can see must not turn a
+    command-line run into a crash."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+
+    def write(self, text):
+        try:
+            return self._stream.write(text)
+        except (OSError, ValueError):
+            self._drop()
+            return len(text)
+
+    def flush(self) -> None:
+        try:
+            self._stream.flush()
+        except (OSError, ValueError):
+            self._drop()
+
+    def _drop(self) -> None:
+        import os
+        self._stream = open(os.devnull, "w")
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
 def attach_console() -> None:
     """A windowed Windows exe has no sys.stdout: borrow the console of
     the shell that started us, so the messages are seen there."""
@@ -111,10 +140,15 @@ def attach_console() -> None:
     if sys.platform == "win32":
         try:
             import ctypes
-            ctypes.windll.kernel32.AttachConsole(-1)   # ATTACH_PARENT_PROCESS
-            sys.stdout = open("CONOUT$", "w", encoding="utf-8")
-            sys.stderr = sys.stdout
-            return
+            # ATTACH_PARENT_PROCESS. When it fails (no console to borrow)
+            # CONOUT$ may still open, and the first message then raised
+            # «[Errno 22] Invalid argument» into PyInstaller's crash box
+            # instead of the exit code (Windows round 0.6.5).
+            if ctypes.windll.kernel32.AttachConsole(-1):
+                sys.stdout = QuietStream(
+                    open("CONOUT$", "w", encoding="utf-8"))
+                sys.stderr = sys.stdout
+                return
         except (OSError, AttributeError):
             pass
     # Nobody to talk to: the messages go nowhere instead of raising.

@@ -36,6 +36,113 @@ from core import progress as _progress
 _T_EPS = 1e-6
 
 
+class GroupPart(tuple):
+    """A group cut by its own section planes (#1776), WHOLE, for a drawing
+    to cut: ``(tris, hard, soft, soft_n, ttags, htags, stags, planes)``.
+
+    Arrays as ``Viewport.hlr_geometry`` gives them (``soft_n`` NaN where an
+    open boundary has no second face), or the tuple lists
+    :func:`collect_geometry` walks (``soft`` of ``(p0, p1, na, nb)`` and
+    ``soft_n`` ``None``). The tags are ``None`` when nobody asked for
+    layers. ``planes`` are the group's own: the model's cut comes on top."""
+
+    def __new__(cls, tris, hard, soft, soft_n, ttags, htags, stags, planes):
+        return super().__new__(cls, (tris, hard, soft, soft_n, ttags, htags,
+                                     stags, tuple(planes)))
+
+    @property
+    def planes(self):
+        return self[7]
+
+
+class HlrGeometry(tuple):
+    """The geometry tuple of ``Viewport.hlr_geometry`` (four arrays, or seven
+    with the layers) with the groups their own planes cut beside it (#1776).
+
+    The tuple's rows hold those groups as the viewport draws them, already
+    cut, so whoever only wants what shows — a sheet's snapping, a layer's
+    lines — reads them as ever. A drawing needs them whole, to find their
+    cut's outline and fill: ``cut_rows`` (a boolean mask per triangle, hard
+    edge and soft edge, True for a cut group's row) says which rows to leave
+    out, and ``group_parts`` (:class:`GroupPart`) brings them whole."""
+
+    def __new__(cls, arrays, group_parts=(), cut_rows=None):
+        out = super().__new__(cls, arrays)
+        out.group_parts = tuple(group_parts)
+        out.cut_rows = cut_rows
+        return out
+
+
+def _drop_cut_rows(geometry):
+    """``geometry``'s arrays without the rows of the groups that come whole
+    in its ``group_parts`` — the plain tuple when there are none."""
+    rows = getattr(geometry, "cut_rows", None)
+    if not getattr(geometry, "group_parts", None) or rows is None:
+        return tuple(geometry) if geometry is not None else None
+    arrays = list(geometry)
+    keep_t, keep_h, keep_s = (~np.asarray(m, dtype=bool) for m in rows)
+    arrays[0] = np.asarray(arrays[0])[keep_t]
+    arrays[1] = np.asarray(arrays[1])[keep_h]
+    arrays[2] = np.asarray(arrays[2])[keep_s]
+    arrays[3] = np.asarray(arrays[3])[keep_s]
+    if len(arrays) == 7:
+        arrays[4] = np.asarray(arrays[4], dtype=object)[keep_t]
+        arrays[5] = np.asarray(arrays[5], dtype=object)[keep_h]
+        arrays[6] = np.asarray(arrays[6], dtype=object)[keep_s]
+    return tuple(arrays)
+
+
+def _part_lists(part, tagged: bool):
+    """A :class:`GroupPart`'s geometry as the tuple lists the clipper walks,
+    with a tag per row when ``tagged`` (``None`` where it brought none)."""
+    tris, hard, soft, soft_n, ttags, htags, stags, _planes = part
+    if soft_n is not None:
+        tris, hard, soft = _geometry_as_lists(tris, hard, soft, soft_n)
+    else:
+        tris, hard, soft = list(tris), list(hard), list(soft)
+    if not tagged:
+        return tris, hard, soft, None, None, None
+
+    def tags(t, n):
+        return list(t) if t is not None and len(t) == n else [None] * n
+    return (tris, hard, soft, tags(ttags, len(tris)), tags(htags, len(hard)),
+            tags(stags, len(soft)))
+
+
+def _cut_piece(tris, hard, soft, ttags, htags, stags, planes):
+    """One piece of a drawing — the model, or a group its own planes cut —
+    clipped by ``planes`` in turn: ``(tris, hard, soft, ttags, htags,
+    stags, cut_edges, cut_tags)``, each plane's chords trimmed by the planes
+    after it, and the lines where two planes meet inside the material.
+    Untagged (``htags`` None) the tags come back ``None``/``[]``."""
+    cut_edges: list = []
+    cut_tags: list = []
+    if not planes:
+        return tris, hard, soft, ttags, htags, stags, cut_edges, cut_tags
+    whole = tris
+    if htags is None:
+        tris, hard, soft, cut_edges = clip_to_planes(tris, hard, soft,
+                                                     planes)
+    else:
+        # Clipped layer by layer, so each piece keeps its tag.
+        for sp in planes:
+            if cut_edges:
+                cut_edges, cut_tags = _clip_tagged(cut_edges, cut_tags, sp,
+                                                   soft=False)
+            tris, ttags, chords, ctags = _clip_tris_tagged_kept(tris, ttags,
+                                                                sp)
+            cut_edges = list(cut_edges) + list(chords)
+            cut_tags = list(cut_tags) + list(ctags)
+            hard, htags = _clip_tagged(hard, htags, sp, soft=False)
+            soft, stags = _clip_tagged(soft, stags, sp, soft=True)
+    if len(planes) > 1:
+        corners = corner_lines(whole, planes)
+        cut_edges = list(cut_edges) + corners
+        if htags is not None:
+            cut_tags = list(cut_tags) + [None] * len(corners)
+    return tris, hard, soft, ttags, htags, stags, cut_edges, cut_tags
+
+
 # ── Camera basis ────────────────────────────────────────────────────────────
 
 def camera_basis(camera):
@@ -56,6 +163,35 @@ def camera_basis(camera):
     return e, r, u, f
 
 
+def drawing_basis(camera):
+    """:func:`camera_basis` as the picture is DRAWN: the same in every
+    view but an oblique one (#1257), whose right and up lean into the depth
+    so that :func:`_to_cam` lands a point where the view draws it — x and y
+    slide by the camera's shear per metre past the target's depth, the
+    target stays at (0, 0) and the depth is untouched. For drawing only:
+    moving the camera, or a direction in the world, takes the true axes."""
+    eye, right, up, fwd = camera_basis(camera)
+    shear_of = getattr(camera, "_oblique_shear", None)
+    shear = shear_of() if shear_of is not None else None
+    if shear is None:
+        return eye, right, up, fwd
+    a, b = shear
+    c = float(camera.distance)
+    return (eye + right * (a * c) + up * (b * c), right + fwd * a,
+            up + fwd * b, fwd)
+
+
+def _sight(camera, fwd):
+    """The way the picture projects (``OrbitCamera.sight``) as a NumPy row:
+    what a face turned away or a profile is judged by. ``fwd`` for a
+    camera without one."""
+    sight = getattr(camera, "sight", None)
+    if sight is None:
+        return fwd
+    s = sight()
+    return np.array([s.x(), s.y(), s.z()], dtype=np.float64)
+
+
 def _to_cam(points: np.ndarray, eye, right, up, fwd) -> np.ndarray:
     """World (N,3) → camera space (N,3): x right, y up, z = depth AWAY
     from the camera (bigger = farther)."""
@@ -65,7 +201,7 @@ def _to_cam(points: np.ndarray, eye, right, up, fwd) -> np.ndarray:
 
 # ── Scene collection ────────────────────────────────────────────────────────
 
-def collect_geometry(scene, layers: bool = False):
+def collect_geometry(scene, layers: bool = False, parts: list | None = None):
     """World-space triangles (T,3,3) and edge segments (E,2,3) of every
     visible, non-billboard entity; instance groups are baked through their
     transform. Soft edges come back separately with their two face normals
@@ -81,7 +217,12 @@ def collect_geometry(scene, layers: bool = False):
     The hard and soft edges of a folded group still take the top-level
     object's layer: the fold welds them, so a shared edge no longer knows
     which placement it came from — only the triangles carry the nearest
-    container's layer there (#1503)."""
+    container's layer there (#1503).
+
+    ``parts``, a list handed in, takes the groups their own section planes
+    cut (#1776) apart, each whole as a :class:`GroupPart` with the planes
+    that cut it; they are then left out of what comes back. Without it they
+    come back whole with the rest, as everything did before."""
     from core.group import visible_placements, world_mesh
     from core.layers import DEFAULT_LAYER, layer_of
     from core.profile_edges import edge_normal_sign
@@ -92,9 +233,15 @@ def collect_geometry(scene, layers: bool = False):
     hard_l: list = []
     soft_l: list = []
     tri_l: list = []
+    main = (tris, hard, soft, hard_l, soft_l, tri_l)
+    cuts: dict = {}
+    if parts is not None and hasattr(scene, "section_planes"):
+        from core.section import cuts_by_group
+        cuts = cuts_by_group(scene)
 
     def eat_mesh(mesh, visible=lambda _e: True, owner=DEFAULT_LAYER,
-                 owners=None):
+                 owners=None, out=main):
+        tris, hard, soft, hard_l, soft_l, tri_l = out
         windings = {}
         normals = {}
 
@@ -140,9 +287,51 @@ def collect_geometry(scene, layers: bool = False):
                 if layers:
                     hard_l.append(tag)
 
+    def eat_part(mesh, planes, owner, owners=None):
+        out = ([], [], [], [], [], [])
+        eat_mesh(mesh, visible=lambda e: not scene.entity_hidden(e),
+                 owner=owner, owners=owners, out=out)
+        p_tris, p_hard, p_soft, p_hl, p_sl, p_tl = out
+        parts.append(GroupPart(p_tris, p_hard, p_soft, None,
+                               p_tl if layers else None,
+                               p_hl if layers else None,
+                               p_sl if layers else None, planes))
+
     eat_mesh(scene.loose_mesh, visible=scene.entity_visible)
     for g in scene.groups:
         if not scene.entity_visible(g) or getattr(g, "billboard", False):
+            continue
+        if cuts and g.children:
+            # Each placement a group cut reaches goes apart, whole; the
+            # others fold together as below.
+            placed = list(visible_placements(scene, g, with_layer=True))
+            rest = []
+            for pg, m, ly in placed:
+                planes = cuts.get(id(pg))
+                if planes:
+                    eat_part(world_mesh(g, [(pg, m)]), planes,
+                             ly if layers else DEFAULT_LAYER)
+                else:
+                    rest.append((pg, m, ly))
+            if len(rest) == len(placed):
+                pass                     # nothing cut: as below
+            elif not rest:
+                continue
+            else:
+                mesh = world_mesh(g, [(pg, m) for pg, m, _ly in rest])
+                owners = None
+                if layers:
+                    owners = [ly for pg, _m, ly in rest
+                              for _ in range(len(pg.mesh.faces))]
+                    if len(owners) != len(mesh.faces):
+                        owners = None
+                eat_mesh(mesh, visible=lambda e: not scene.entity_hidden(e),
+                         owner=layer_of(g) if layers else DEFAULT_LAYER,
+                         owners=owners)
+                continue
+        elif cuts.get(id(g)):
+            eat_part(world_mesh(g) if g.xform is not None else g.mesh,
+                     cuts[id(g)], layer_of(g) if layers else DEFAULT_LAYER)
             continue
         placed = None
         if g.children:
@@ -1105,52 +1294,63 @@ def hlr_drawing(scene, camera, geometry=None, profiles: bool = True,
     htags = stags = ttags = None
     whole_tris = whole_tags = ()
     cut_tags: list = []
+    # The groups their own planes cut (#1776) come apart and whole: each
+    # is cut by its planes and the model's, the rest by the model's alone.
+    parts: list = []
+    if geometry is not None:
+        parts = list(getattr(geometry, "group_parts", ()) or ())
+        geometry = _drop_cut_rows(geometry)
     if layers and geometry is not None and len(geometry) == 7:
         tris, hard, soft, soft_n, ttags, htags, stags = geometry
         ttags, htags, stags = list(ttags), list(htags), list(stags)
     elif layers:
         tris, hard, soft, htags, stags, ttags = collect_geometry(
-            scene, layers=True)
+            scene, layers=True, parts=parts)
     elif geometry is None:
-        tris, hard, soft = collect_geometry(scene)
+        tris, hard, soft = collect_geometry(scene, parts=parts)
     else:
-        tris, hard, soft, soft_n = geometry
+        tris, hard, soft, soft_n = geometry[:4]
     # The section cut: the composer's sheets honour it — the whole
     # reason sections exist here (plans and cross-cuts on paper). The
     # active plane and the section box's faces, each cutting.
     planes = scene_cut_planes(scene)
     cut_edges: list = []
     rings: list = []
-    if planes:
+    pieces: list = []              # (whole, its tags, planes): to be filled
+    if planes or parts:
         if soft_n is not None:          # the clipper walks tuple lists
             tris, hard, soft = _geometry_as_lists(tris, hard, soft, soft_n)
             soft_n = None
-        whole = tris
-        if htags is None:
-            tris, hard, soft, cut_edges = clip_to_planes(tris, hard, soft,
-                                                         planes)
-        else:
-            # The solids whole, for how deep each cut runs (depth_layers).
-            whole_tris, whole_tags = tris, ttags
-            # Clipped layer by layer, so each piece keeps its tag.
-            # Through every plane in turn, as clip_to_planes does: each
-            # plane's chords trimmed by the planes after it.
-            for sp in planes:
-                if cut_edges:
-                    cut_edges, cut_tags = _clip_tagged(cut_edges, cut_tags,
-                                                       sp, soft=False)
-                tris, ttags, chords, ctags = _clip_tris_tagged_kept(
-                    tris, ttags, sp)
-                cut_edges = list(cut_edges) + list(chords)
-                cut_tags = list(cut_tags) + list(ctags)
-                hard, htags = _clip_tagged(hard, htags, sp, soft=False)
-                soft, stags = _clip_tagged(soft, stags, sp, soft=True)
-        if len(planes) > 1:
-            corners = corner_lines(whole, planes)
-            cut_edges = list(cut_edges) + corners
-            if htags is not None:
-                cut_tags = list(cut_tags) + [None] * len(corners)
+        tagged = htags is not None
+        pieces_in = [(tris, hard, soft, ttags, htags, stags, list(planes))]
+        pieces_in += [_part_lists(p, tagged) + (list(planes) + list(p.planes),)
+                      for p in parts]
+        tris, hard, soft = [], [], []
+        if tagged:
+            ttags, htags, stags = [], [], []
+            whole_tris, whole_tags = [], []
+        for (p_tris, p_hard, p_soft, p_tt, p_ht, p_st,
+             p_planes) in pieces_in:
+            if tagged:
+                # The solids whole, for how deep each cut runs.
+                whole_tris += list(p_tris)
+                whole_tags += list(p_tt)
+            if p_planes:
+                pieces.append((p_tris, p_tt if tagged else None, p_planes))
+            (k_tris, k_hard, k_soft, k_tt, k_ht, k_st, k_cut,
+             k_ctags) = _cut_piece(p_tris, p_hard, p_soft, p_tt, p_ht, p_st,
+                                   p_planes)
+            tris += list(k_tris)
+            hard += list(k_hard)
+            soft += list(k_soft)
+            cut_edges += list(k_cut)
+            if tagged:
+                ttags += list(k_tt)
+                htags += list(k_ht)
+                stags += list(k_st)
+                cut_tags += list(k_ctags)
     _e, _r, _u, fwd = camera_basis(camera)
+    fwd = _sight(camera, fwd)       # an oblique view's profiles (#1257)
 
     def empty_drawing():
         return HlrDrawing(np.empty((0, 4)), np.empty((0, 2, 3)),
@@ -1193,7 +1393,7 @@ def hlr_drawing(scene, camera, geometry=None, profiles: bool = True,
     parts = [np.asarray(hard, dtype=np.float64).reshape(-1, 2, 3)]
     if len(cut_edges):
         parts.append(np.asarray(cut_edges, dtype=np.float64).reshape(-1, 2, 3))
-    eye, right, up, fwd = camera_basis(camera)
+    eye, right, up, fwd = drawing_basis(camera)
     E = np.concatenate(parts) if len(parts) > 1 else parts[0]   # (E,2,3)
     A = _to_cam(E[:, 0, :], eye, right, up, fwd)
     B = _to_cam(E[:, 1, :], eye, right, up, fwd)
@@ -1230,21 +1430,24 @@ def hlr_drawing(scene, camera, geometry=None, profiles: bool = True,
     loop_depths: list = []
     cap_list: list = []                 # (P, Q, abg, box) per plane
     cap_eps = 0.0
-    rings = (section_rings(whole, planes,
-                           whole_tags if htags is not None else None)
-             if planes and len(cut_edges) and (fills or caps) else [])
+    rings = ([r for p_whole, p_tags, p_planes in pieces
+              for r in section_rings(p_whole, p_planes, p_tags)]
+             if pieces and len(cut_edges) and (fills or caps) else [])
     if rings:
         zs = np.concatenate([A[:, 2], B[:, 2]])
         cap_eps = max(float(zs.max() - zs.min()) * 1e-4, eps, 1e-9)
     wanted = set(depth_layers or ()) if loop_tags is not None else set()
     by_layer_tris: dict = {}
     for plane, plane_rings in rings:
-        if hasattr(plane, "box") and float(np.dot(
-                [plane.normal.x(), plane.normal.y(), plane.normal.z()],
-                fwd)) > -1e-9:
+        if (hasattr(plane, "box")
+                or getattr(plane, "owner", None) is not None) and float(
+                    np.dot([plane.normal.x(), plane.normal.y(),
+                            plane.normal.z()], fwd)) > -1e-9:
             # A face of the section box seen from behind (or edge-on): its
             # cut faces away, behind the material — no poché on paper, which
-            # is painted over everything, nor a cap.
+            # is painted over everything, nor a cap. A group's own plane
+            # likewise (#1776): it faces wherever its group needs, not the
+            # sheet's view.
             continue
         flat = []
         for ring, tag in plane_rings:
@@ -1558,20 +1761,30 @@ def hlr_perspective(scene, camera, geometry=None) -> np.ndarray:
     from core.camera import OrbitCamera
 
     soft_n = None
+    parts: list = []
     if geometry is None:
-        tris, hard, soft = collect_geometry(scene)
+        tris, hard, soft = collect_geometry(scene, parts=parts)
     else:
-        tris, hard, soft, soft_n = geometry
+        # The groups their own planes cut (#1776) come apart and whole.
+        parts = list(getattr(geometry, "group_parts", ()) or ())
+        tris, hard, soft, soft_n = _drop_cut_rows(geometry)[:4]
     planes = scene_cut_planes(scene)
     cut: list = []
-    if planes:
+    if planes or parts:
         if soft_n is not None:
             tris, hard, soft = _geometry_as_lists(tris, hard, soft, soft_n)
             soft_n = None
-        whole = tris
-        tris, hard, soft, cut = clip_to_planes(tris, hard, soft, planes)
-        if len(planes) > 1:
-            cut = list(cut) + corner_lines(whole, planes)
+        pieces_in = [(tris, hard, soft, list(planes))]
+        pieces_in += [_part_lists(p, False)[:3]
+                      + (list(planes) + list(p.planes),) for p in parts]
+        tris, hard, soft = [], [], []
+        for p_tris, p_hard, p_soft, p_planes in pieces_in:
+            k = _cut_piece(p_tris, p_hard, p_soft, None, None, None,
+                           p_planes)
+            tris += list(k[0])
+            hard += list(k[1])
+            soft += list(k[2])
+            cut += list(k[6])
     if soft_n is None:                  # tuple lists → arrays
         soft_n = np.array([[na, nb if nb is not None else (np.nan,) * 3]
                            for _p0, _p1, na, nb in soft],

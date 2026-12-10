@@ -21,6 +21,11 @@ import tempfile  # noqa: E402
 
 _data_dir = tempfile.mkdtemp(prefix="ingetrazo-tests-data-")
 os.environ["XDG_DATA_HOME"] = _data_dir
+# The AI bridge's discovery records too: a test that starts a bridge wrote
+# its record into the developer's real ai-bridges folder, and registering
+# sweeps the dead records there — the folder a live IngeTrazo and its MCP
+# client share. Tests that need their own folder still set it themselves.
+os.environ["INGETRAZO_AI_REGISTRY"] = os.path.join(_data_dir, "ai-bridges")
 if sys.platform == "win32":
     os.environ["APPDATA"] = _data_dir
     # core.paths.user_log_dir reads it: without this every test that rolls
@@ -96,6 +101,41 @@ os.environ.setdefault("INGETRAZO_CATEGORIES_DB",
 import pytest  # noqa: E402
 
 
+# The community extensions that ship inside IngeTrazo as packages
+# (plugins/render_studio) stay out of the suite's windows, like the user's
+# own extensions above: Render Studio's setup adds ~0.75 s to every
+# MainWindow (1.3 s instead of 0.55 s, 05-12) and the suite builds
+# thousands, and a third party's panels and toolbar would make every
+# menu-, tab- and toolbar-counting test depend on them. Tests about them
+# ask for them with the ``vendored_extensions`` fixture.
+def _leave_vendored_out():
+    from core import extensions
+    from core.paths import app_root
+    real = extensions._candidates
+    shipped = (app_root() / "plugins").resolve()
+    vendored = {p.name for p in extensions.vendored_plugin_dirs()}
+
+    def candidates(p_dir):
+        for found in real(p_dir):
+            if found[0] in vendored and Path(p_dir).resolve() == shipped:
+                continue
+            yield found
+    extensions._candidates = candidates
+    return real
+
+
+from pathlib import Path  # noqa: E402
+
+_real_candidates = _leave_vendored_out()
+
+
+@pytest.fixture
+def vendored_extensions(monkeypatch):
+    """The extensions shipped as packages (Render Studio) load again."""
+    from core import extensions
+    monkeypatch.setattr(extensions, "_candidates", _real_candidates)
+
+
 @pytest.fixture(autouse=True)
 def _world_drawing_axes():
     """The drawing axes are process-wide (core.axes, issue #44): a test that
@@ -104,6 +144,37 @@ def _world_drawing_axes():
     axes.sync(None)
     yield
     axes.sync(None)
+
+
+@pytest.fixture(autouse=True)
+def _pool_tasks_finish_under_their_stubs(monkeypatch):
+    """Work a test queued on Qt's global thread pool (the extension
+    manager's catalog refresh) runs to its end BEFORE the test's
+    monkeypatches are undone — ``monkeypatch`` is set up first, so it is
+    torn down after this. Left running, such a task called the real
+    ``refresh_catalog`` (network, 20 s timeout) and starved the pool for the
+    next manager's refresh: «catalog refresh still pending» failures that
+    moved from test to test (#1721)."""
+    yield
+    from PySide6.QtCore import QThreadPool
+    QThreadPool.globalInstance().waitForDone(30000)
+
+
+@pytest.fixture(autouse=True)
+def _no_window_layout_left_behind():
+    """Every test's main window opens with the factory layout. Closing one
+    saves its layout and size (``ui/window_state``, ``ui/window_geometry``)
+    into the suite's settings, and the next window of the run opened with
+    them: on the offscreen platform that window's 3D view then never drew
+    («QOpenGLWidget: No fbo, cannot render»), so a test that reads the
+    view's buffers found nothing in them — test_mixed_drag_preview after
+    test_material_popup, 05-12. A test that checks the layout is kept does
+    so within itself."""
+    yield
+    from PySide6.QtCore import QSettings
+    st = QSettings()
+    st.remove("ui/window_state")
+    st.remove("ui/window_geometry")
 
 
 _exit_status = [0]
