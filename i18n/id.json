@@ -5273,5 +5273,13 @@
  "Reference images": "Gambar referensi",
  "No reference images in the model": "Tidak ada gambar referensi di model",
  "{n} reference images in the model": "{n} gambar referensi di model",
- "Select a closed path first": "Pilih jalur tertutup terlebih dahulu"
+ "Select a closed path first": "Pilih jalur tertutup terlebih dahulu",
+ "Show selection": "Tampilkan pilihan",
+ "Hide selection": "Sembunyikan pilihan",
+ "Unlock selected objects": "Buka kunci objek terpilih",
+ "Lock selected objects": "Kunci objek terpilih",
+ "Cast shadows": "Hasilkan bayangan",
+ "Don't cast shadows": "Jangan hasilkan bayangan",
+ "Receive shadows": "Terima bayangan",
+ "Don't receive shadows": "Jangan terima bayangan"
 }

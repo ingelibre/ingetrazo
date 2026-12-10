@@ -5269,5 +5269,13 @@
  "Reference images": "Εικόνες αναφοράς",
  "No reference images in the model": "Καμία εικόνα αναφοράς στο μοντέλο",
  "{n} reference images in the model": "{n} εικόνες αναφοράς στο μοντέλο",
- "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή"
+ "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή",
+ "Show selection": "Εμφάνιση επιλογής",
+ "Hide selection": "Απόκρυψη επιλογής",
+ "Unlock selected objects": "Ξεκλείδωμα επιλεγμένων αντικειμένων",
+ "Lock selected objects": "Κλείδωμα επιλεγμένων αντικειμένων",
+ "Cast shadows": "Ρίψη σκιών",
+ "Don't cast shadows": "Χωρίς ρίψη σκιών",
+ "Receive shadows": "Λήψη σκιών",
+ "Don't receive shadows": "Χωρίς λήψη σκιών"
 }

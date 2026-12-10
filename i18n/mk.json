@@ -5269,5 +5269,13 @@
  "Reference images": "Референтни слики",
  "No reference images in the model": "Нема референтни слики во моделот",
  "{n} reference images in the model": "Референтни слики во моделот: {n}",
- "Select a closed path first": "Прво изберете затворена патека"
+ "Select a closed path first": "Прво изберете затворена патека",
+ "Show selection": "Прикажи го изборот",
+ "Hide selection": "Сокриј го изборот",
+ "Unlock selected objects": "Отклучи ги избраните објекти",
+ "Lock selected objects": "Заклучи ги избраните објекти",
+ "Cast shadows": "Фрлај сенки",
+ "Don't cast shadows": "Не фрлај сенки",
+ "Receive shadows": "Примај сенки",
+ "Don't receive shadows": "Не примај сенки"
 }

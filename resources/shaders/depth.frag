@@ -24,6 +24,7 @@ uniform int u_cast_dither;
 uniform float u_cast_opacity;
 
 in vec2 v_uv;
+flat in int v_shadow_flags;
 out vec4 fragColor;
 
 // 4x4 Bayer thresholds strictly inside (0, 1), as basic.frag's.
@@ -42,6 +43,7 @@ void main() {
     // per-texel depth slope; clamped so extreme grazing cannot detach a
     // shadow visibly. Taken before any discard, while the quad is whole.
     float slope = max(abs(dFdx(d)), abs(dFdy(d)));
+    if ((v_shadow_flags & 1) != 0) discard;
     float cover = (u_use_texture == 1) ? texture(u_tex, v_uv).a : 1.0;
     if (u_cast_dither == 1) {
         int bx = int(mod(gl_FragCoord.x, 4.0));

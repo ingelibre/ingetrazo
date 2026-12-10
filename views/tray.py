@@ -7025,6 +7025,26 @@ class EntityInfoPanel(QWidget):
         flags_row.addWidget(self._soft_check)
         flags_row.addStretch(1)
         lay.addLayout(flags_row)
+        self._selection_actions = QWidget()
+        actions = QHBoxLayout(self._selection_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        self._visibility_button = QToolButton()
+        self._visibility_button.clicked.connect(self._toggle_selection_visibility)
+        actions.addWidget(self._visibility_button)
+        self._lock_button = QToolButton()
+        self._lock_button.clicked.connect(self._toggle_selection_lock)
+        actions.addWidget(self._lock_button)
+        self._cast_shadows_button = QToolButton()
+        self._receive_shadows_button = QToolButton()
+        for button, casting in ((self._cast_shadows_button, True),
+                                (self._receive_shadows_button, False)):
+            button.setCheckable(True)
+            button.clicked.connect(
+                lambda _checked=False, cast=casting: self._toggle_shadows(cast))
+            actions.addWidget(button)
+        actions.addStretch()
+        lay.addWidget(self._selection_actions)
+        self._selection_actions.hide()
         # One caption column, so the name, count and layer fields start
         # at the same x (they sat at three different ones).
         fm = self._layer_caption.fontMetrics()
@@ -7128,6 +7148,7 @@ class EntityInfoPanel(QWidget):
         self._refresh_text3d(sel)
         self._refresh_flags(sel)
         self._refresh_soft(sel)
+        self._refresh_selection_actions(sel)
         self._update_minimum_height()
 
     # ---- 3D text --------------------------------------------------------------
@@ -7413,6 +7434,76 @@ class EntityInfoPanel(QWidget):
             count = max(1, int(rec.get("count", 1)))
             self._edit_array({"mode": "x",
                               "angle": 360.0 * sign / (count + 1)})
+
+    def _refresh_selection_actions(self, selection) -> None:
+        from core.history import _is_hidden
+        from views.outliner import mark_icon
+
+        hideable = [e for e in selection if isinstance(e, (Edge, Face, Group))]
+        groups = [e for e in selection if isinstance(e, Group)]
+        self._selection_actions.setVisible(bool(hideable))
+        single_group = len(selection) == 1 and bool(groups)
+        self._visibility_button.setVisible(bool(hideable) and not single_group)
+        hidden = bool(hideable) and all(_is_hidden(e) for e in hideable)
+        self._visibility_button.setIcon(mark_icon("eye_off" if hidden else "eye"))
+        tip = tr("Show selection") if hidden else tr("Hide selection")
+        self._visibility_button.setToolTip(tip)
+        self._visibility_button.setAccessibleName(tip)
+        self._lock_button.setVisible(bool(groups) and not single_group)
+        locked = any(g.locked for g in groups)
+        self._lock_button.setIcon(mark_icon("lock" if locked else "lock_open"))
+        tip = tr("Unlock selected objects") if locked else tr("Lock selected objects")
+        self._lock_button.setToolTip(tip)
+        self._lock_button.setAccessibleName(tip)
+
+        from views.icons import tool_icon
+        for button, field, icon, enable, disable in (
+            (self._cast_shadows_button, "casts_shadows", "shadows",
+             tr("Cast shadows"), tr("Don't cast shadows")),
+            (self._receive_shadows_button, "receives_shadows", "receive_shadows",
+             tr("Receive shadows"), tr("Don't receive shadows")),
+        ):
+            enabled = bool(groups) and all(getattr(g, field) for g in groups)
+            button.setVisible(bool(groups))
+            button.setChecked(enabled)
+            button.setIcon(tool_icon(icon))
+            button.setToolTip(disable if enabled else enable)
+            button.setAccessibleName(disable if enabled else enable)
+
+    def _toggle_shadows(self, casting: bool) -> None:
+        from core.history import GroupShadowCommand
+
+        viewport = self._window.viewport
+        groups = [g for g in viewport.scene.selection if isinstance(g, Group)]
+        if not groups:
+            return
+        field = "casts_shadows" if casting else "receives_shadows"
+        enabled = not all(getattr(g, field) for g in groups)
+        viewport.history.execute(GroupShadowCommand(
+            groups, casting=casting, enabled=enabled))
+        self._refresh_selection_actions(viewport.scene.selection)
+        viewport.update()
+
+    def _toggle_selection_visibility(self) -> None:
+        from core.history import _is_hidden
+
+        selection = self._window.viewport.scene.selection
+        targets = [e for e in selection if isinstance(e, (Edge, Face, Group))]
+        if targets and all(_is_hidden(e) for e in targets):
+            self._window._on_unhide_selected()
+        elif targets:
+            self._window._on_hide()
+
+    def _toggle_selection_lock(self) -> None:
+        from core.history import LockCommand
+
+        viewport = self._window.viewport
+        groups = [g for g in viewport.scene.selection if isinstance(g, Group)]
+        if any(g.locked for g in groups):
+            viewport.history.execute(LockCommand(groups, False))
+            viewport.update()
+        elif groups:
+            self._window._lock_groups(groups)
 
     # ---- Cut opening --------------------------------------------------------
     def _refresh_opening(self, sel: list) -> None:

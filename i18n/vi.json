@@ -5297,5 +5297,13 @@
  "Reference images": "Ảnh tham chiếu",
  "No reference images in the model": "Không có ảnh tham chiếu trong mô hình",
  "{n} reference images in the model": "{n} ảnh tham chiếu trong mô hình",
- "Select a closed path first": "Hãy chọn một đường khép kín trước"
+ "Select a closed path first": "Hãy chọn một đường khép kín trước",
+ "Show selection": "Hiện mục đã chọn",
+ "Hide selection": "Ẩn mục đã chọn",
+ "Unlock selected objects": "Mở khóa các đối tượng đã chọn",
+ "Lock selected objects": "Khóa các đối tượng đã chọn",
+ "Cast shadows": "Đổ bóng",
+ "Don't cast shadows": "Không đổ bóng",
+ "Receive shadows": "Nhận bóng",
+ "Don't receive shadows": "Không nhận bóng"
 }

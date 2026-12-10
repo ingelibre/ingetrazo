@@ -5270,5 +5270,13 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径"
+ "Select a closed path first": "请先选择一条闭合路径",
+ "Show selection": "显示选中项",
+ "Hide selection": "隐藏选中项",
+ "Unlock selected objects": "解锁选中的对象",
+ "Lock selected objects": "锁定选中的对象",
+ "Cast shadows": "投射阴影",
+ "Don't cast shadows": "不投射阴影",
+ "Receive shadows": "接收阴影",
+ "Don't receive shadows": "不接收阴影"
 }

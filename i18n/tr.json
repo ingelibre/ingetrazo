@@ -5269,5 +5269,13 @@
  "Reference images": "Referans görüntüler",
  "No reference images in the model": "Modelde referans görüntü yok",
  "{n} reference images in the model": "Modelde {n} referans görüntü",
- "Select a closed path first": "Önce kapalı bir yol seçin"
+ "Select a closed path first": "Önce kapalı bir yol seçin",
+ "Show selection": "Seçimi göster",
+ "Hide selection": "Seçimi gizle",
+ "Unlock selected objects": "Seçilen nesnelerin kilidini aç",
+ "Lock selected objects": "Seçilen nesneleri kilitle",
+ "Cast shadows": "Gölge oluştur",
+ "Don't cast shadows": "Gölge oluşturma",
+ "Receive shadows": "Gölge al",
+ "Don't receive shadows": "Gölge alma"
 }

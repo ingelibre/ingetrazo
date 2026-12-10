@@ -5306,5 +5306,13 @@
  "Reference images": "صور مرجعية",
  "No reference images in the model": "لا توجد صور مرجعية في النموذج",
  "{n} reference images in the model": "{n} من الصور المرجعية في النموذج",
- "Select a closed path first": "حدد مساراً مغلقاً أولاً"
+ "Select a closed path first": "حدد مساراً مغلقاً أولاً",
+ "Show selection": "إظهار التحديد",
+ "Hide selection": "إخفاء التحديد",
+ "Unlock selected objects": "إلغاء قفل الكائنات المحددة",
+ "Lock selected objects": "قفل الكائنات المحددة",
+ "Cast shadows": "إلقاء الظلال",
+ "Don't cast shadows": "عدم إلقاء الظلال",
+ "Receive shadows": "استقبال الظلال",
+ "Don't receive shadows": "عدم استقبال الظلال"
 }

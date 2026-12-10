@@ -5273,5 +5273,13 @@
  "Reference images": "參考影像",
  "No reference images in the model": "模型中沒有參考影像",
  "{n} reference images in the model": "模型中有 {n} 張參考影像",
- "Select a closed path first": "請先選取一條封閉路徑"
+ "Select a closed path first": "請先選取一條封閉路徑",
+ "Show selection": "顯示選取項目",
+ "Hide selection": "隱藏選取項目",
+ "Unlock selected objects": "解除鎖定選取的物件",
+ "Lock selected objects": "鎖定選取的物件",
+ "Cast shadows": "投射陰影",
+ "Don't cast shadows": "不投射陰影",
+ "Receive shadows": "接收陰影",
+ "Don't receive shadows": "不接收陰影"
 }

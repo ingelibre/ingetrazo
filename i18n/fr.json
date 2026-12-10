@@ -5270,5 +5270,13 @@
  "Reference images": "Images de référence",
  "No reference images in the model": "Aucune image de référence dans le modèle",
  "{n} reference images in the model": "{n} images de référence dans le modèle",
- "Select a closed path first": "Sélectionnez d'abord un tracé fermé"
+ "Select a closed path first": "Sélectionnez d'abord un tracé fermé",
+ "Show selection": "Afficher la sélection",
+ "Hide selection": "Masquer la sélection",
+ "Unlock selected objects": "Déverrouiller les objets sélectionnés",
+ "Lock selected objects": "Verrouiller les objets sélectionnés",
+ "Cast shadows": "Projeter des ombres",
+ "Don't cast shadows": "Ne pas projeter d’ombres",
+ "Receive shadows": "Recevoir les ombres",
+ "Don't receive shadows": "Ne pas recevoir les ombres"
 }

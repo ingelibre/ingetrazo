@@ -5273,5 +5273,13 @@
  "Reference images": "ຮູບອ້າງອີງ",
  "No reference images in the model": "ບໍ່ມີຮູບອ້າງອີງໃນໂມເດລ",
  "{n} reference images in the model": "ມີຮູບອ້າງອີງ {n} ຮູບໃນໂມເດລ",
- "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ"
+ "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ",
+ "Show selection": "ສະແດງສ່ວນທີ່ເລືອກ",
+ "Hide selection": "ເຊື່ອງສ່ວນທີ່ເລືອກ",
+ "Unlock selected objects": "ປົດລັອກວັດຖຸທີ່ເລືອກ",
+ "Lock selected objects": "ລັອກວັດຖຸທີ່ເລືອກ",
+ "Cast shadows": "ສ້າງເງົາ",
+ "Don't cast shadows": "ບໍ່ສ້າງເງົາ",
+ "Receive shadows": "ຮັບເງົາ",
+ "Don't receive shadows": "ບໍ່ຮັບເງົາ"
 }

@@ -5278,5 +5278,13 @@
  "Reference images": "Опорні зображення",
  "No reference images in the model": "У моделі немає опорних зображень",
  "{n} reference images in the model": "Опорних зображень у моделі: {n}",
- "Select a closed path first": "Спочатку виберіть замкнений шлях"
+ "Select a closed path first": "Спочатку виберіть замкнений шлях",
+ "Show selection": "Показати вибране",
+ "Hide selection": "Приховати вибране",
+ "Unlock selected objects": "Розблокувати вибрані об’єкти",
+ "Lock selected objects": "Заблокувати вибрані об’єкти",
+ "Cast shadows": "Відкидати тіні",
+ "Don't cast shadows": "Не відкидати тіні",
+ "Receive shadows": "Приймати тіні",
+ "Don't receive shadows": "Не приймати тіні"
 }

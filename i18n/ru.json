@@ -5270,5 +5270,13 @@
  "Reference images": "Опорные изображения",
  "No reference images in the model": "В модели нет опорных изображений",
  "{n} reference images in the model": "Опорных изображений в модели: {n}",
- "Select a closed path first": "Сначала выберите замкнутый путь"
+ "Select a closed path first": "Сначала выберите замкнутый путь",
+ "Show selection": "Показать выбранное",
+ "Hide selection": "Скрыть выбранное",
+ "Unlock selected objects": "Разблокировать выбранные объекты",
+ "Lock selected objects": "Заблокировать выбранные объекты",
+ "Cast shadows": "Отбрасывать тени",
+ "Don't cast shadows": "Не отбрасывать тени",
+ "Receive shadows": "Принимать тени",
+ "Don't receive shadows": "Не принимать тени"
 }

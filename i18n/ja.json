@@ -5270,5 +5270,13 @@
  "Reference images": "参照画像",
  "No reference images in the model": "モデルに参照画像はありません",
  "{n} reference images in the model": "モデル内の参照画像：{n} 枚",
- "Select a closed path first": "まず閉じたパスを選択してください"
+ "Select a closed path first": "まず閉じたパスを選択してください",
+ "Show selection": "選択項目を表示",
+ "Hide selection": "選択項目を非表示",
+ "Unlock selected objects": "選択したオブジェクトのロックを解除",
+ "Lock selected objects": "選択したオブジェクトをロック",
+ "Cast shadows": "影を落とす",
+ "Don't cast shadows": "影を落とさない",
+ "Receive shadows": "影を受ける",
+ "Don't receive shadows": "影を受けない"
 }

@@ -5273,5 +5273,13 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน",
+ "Show selection": "แสดงรายการที่เลือก",
+ "Hide selection": "ซ่อนรายการที่เลือก",
+ "Unlock selected objects": "ปลดล็อกวัตถุที่เลือก",
+ "Lock selected objects": "ล็อกวัตถุที่เลือก",
+ "Cast shadows": "ทอดเงา",
+ "Don't cast shadows": "ไม่ทอดเงา",
+ "Receive shadows": "รับเงา",
+ "Don't receive shadows": "ไม่รับเงา"
 }

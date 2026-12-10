@@ -5269,5 +5269,13 @@
  "Reference images": "Erreferentzia-irudiak",
  "No reference images in the model": "Ez dago erreferentzia-irudirik ereduan",
  "{n} reference images in the model": "{n} erreferentzia-irudi ereduan",
- "Select a closed path first": "Hautatu lehenik bide itxi bat"
+ "Select a closed path first": "Hautatu lehenik bide itxi bat",
+ "Show selection": "Erakutsi hautapena",
+ "Hide selection": "Ezkutatu hautapena",
+ "Unlock selected objects": "Desblokeatu hautatutako objektuak",
+ "Lock selected objects": "Blokeatu hautatutako objektuak",
+ "Cast shadows": "Itzalak proiektatu",
+ "Don't cast shadows": "Ez proiektatu itzalik",
+ "Receive shadows": "Itzalak jaso",
+ "Don't receive shadows": "Ez jaso itzalik"
 }
