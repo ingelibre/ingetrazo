@@ -110,6 +110,54 @@ def test_entity_info_shadow_buttons_change_the_correct_pass(component):
         assert np.count_nonzero(before != _pixels(vp.grabFramebuffer())) > 50
         assert np.count_nonzero(depth != _depth_pixels(vp)) > 50
         assert vp.history.undo() and caster.casts_shadows
+
+        if not component:
+            from core.history import GroupShadowCommand
+
+            # An open group's faces can join the loose translucent batch.
+            caster.mesh.faces[0].attrs["opacity"] = 0.85
+            vp.begin_group_edit(caster)
+            vp.grabFramebuffer()
+            depth = _depth_pixels(vp)
+            vp.history.execute(GroupShadowCommand(
+                [caster], casting=True, enabled=False))
+            vp.grabFramebuffer()
+            assert np.count_nonzero(depth != _depth_pixels(vp)) > 50
+            assert vp.history.undo()
+            vp.grabFramebuffer()
+            assert np.array_equal(depth, _depth_pixels(vp))
     finally:
         win._saved_version = vp.scene.version
         win.close()
+
+
+def test_projected_sheet_shadows_follow_nested_group_settings():
+    from core.camera import OrbitCamera
+    from core.vista_caras import view_faces
+
+    scene = Scene()
+    receiver = Group(name="Platform")
+    receiver.children.append(_plate("Surface", 5, 0, component=False))
+    caster = Group(name="Canopy")
+    caster.children.append(_plate("Roof", 1, 2.5, component=True))
+    scene.groups.extend([receiver, caster])
+    scene.shadows.enabled = True
+    scene.shadows.month, scene.shadows.day, scene.shadows.hour = 6, 21, 12
+    camera = OrbitCamera()
+    camera.target = QVector3D(0, 0, 0.5)
+    camera.yaw = math.radians(-50)
+    camera.pitch = math.radians(58)
+    camera.distance = 13
+
+    def platform_shadow():
+        faces = view_faces(scene, camera, shadows=True)
+        platform = next(f for f in faces if f.extra.get("world") is not None
+                        and np.allclose(f.extra["world"][0][:, 2], 0))
+        return bool(platform.shadow)
+
+    assert platform_shadow()
+    receiver.receives_shadows = False
+    assert not platform_shadow()
+    receiver.receives_shadows = True
+    caster.casts_shadows = False
+    assert not platform_shadow()
