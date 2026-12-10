@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
+"""An extension's interactive session over the 3D view (0.6.6).
+
+Games, mechanisms and live previews need what a drawing tool does not: a
+call every frame with the time elapsed, every key pressed AND released, the
+mouse as deltas with the pointer held («mouse look»), and keys that reach
+them before the window's shortcuts. Until now extensions put a Qt event
+filter on the viewport and called private methods; this is the supported
+way (#1880).
+
+``ExtensionApp.start_session(handler)`` opens one over the view in front.
+Every method of ``handler`` is optional:
+
+- ``on_frame(dt)`` — about 60 times a second, ``dt`` in seconds (at most
+  0.1: a pause or a slow frame never makes a body jump through a wall).
+  The view is repainted after it.
+- ``on_key(key, pressed, modifiers, text)`` — ``key`` a ``Qt.Key``,
+  ``pressed`` False on release (auto-repeat is left out). While the session
+  is open the window's shortcuts do not take the keys.
+- ``on_mouse(kind, x, y, button, modifiers)`` — ``kind`` is ``"press"``,
+  ``"release"``, ``"double"`` or ``"move"``; ``x, y`` in the view's logical
+  pixels. Return True to keep the event from the active tool and the
+  navigation; anything else lets it through.
+- ``on_look(dx, dy)`` — with ``capture_mouse=True``: how far the mouse moved,
+  in pixels, while the pointer is hidden and held in the middle of the view.
+- ``on_wheel(steps, x, y)`` — notches (positive away from the user). Return
+  True to keep it from the zoom.
+- ``on_end(reason)`` — once, when the session ends: ``"escape"``,
+  ``"ended"`` (``session.end()``), ``"replaced"`` (another session started)
+  or ``"closed"`` (the view went away).
+
+**Esc always ends the session**, whatever the handler does with it: a game
+can never lock the user in. A handler that raises is logged and the session
+ends, so a broken extension cannot leave the view captured.
+
+The frame pulse pauses while the application is not active (another window
+in front) unless ``pause_when_inactive=False``; ``dt`` restarts from zero
+when it comes back.
+"""
+from __future__ import annotations
+
+import logging
+import time
+
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
+from PySide6.QtGui import QCursor, QGuiApplication
+
+log = logging.getLogger("ingetrazo.plugins")
+
+#: The frame pulse, in milliseconds (about 60 frames a second).
+FRAME_MS = 16
+#: The longest ``dt`` handed to ``on_frame``.
+MAX_DT = 0.1
+
+_MOUSE_KINDS = {
+    QEvent.MouseButtonPress: "press",
+    QEvent.MouseButtonRelease: "release",
+    QEvent.MouseButtonDblClick: "double",
+    QEvent.MouseMove: "move",
+}
+
+
+class InteractiveSession(QObject):
+    """See the module docstring. Made by ``ExtensionApp.start_session``."""
+
+    def __init__(self, viewport, handler, *, capture_mouse: bool = False,
+                 pause_when_inactive: bool = True) -> None:
+        super().__init__(viewport)
+        self.viewport = viewport
+        self.handler = handler
+        self.capture_mouse = bool(capture_mouse)
+        self.pause_when_inactive = bool(pause_when_inactive)
+        self.active = True
+        self._last = None
+        self._warp_to = None
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.PreciseTimer)
+        self._timer.setInterval(FRAME_MS)
+        self._timer.timeout.connect(self._tick)
+        viewport.installEventFilter(self)
+        viewport.destroyed.connect(self._view_gone)
+        self._had_tracking = viewport.hasMouseTracking()
+        viewport.setMouseTracking(True)
+        if self.capture_mouse:
+            viewport.setCursor(Qt.BlankCursor)
+            self._centre_pointer()
+        viewport.setFocus(Qt.OtherFocusReason)
+        self._timer.start()
+
+    # ---- life ------------------------------------------------------------
+    def end(self, reason: str = "ended") -> None:
+        """Close the session: the view gets its events, cursor and tracking
+        back, and the handler's ``on_end(reason)`` is called once."""
+        if not self.active:
+            return
+        self.active = False
+        self._timer.stop()
+        vp = self.viewport
+        try:
+            vp.removeEventFilter(self)
+            vp.setMouseTracking(self._had_tracking)
+            if self.capture_mouse:
+                vp.unsetCursor()
+        except RuntimeError:            # the view is already gone
+            pass
+        owner = getattr(vp, "_interactive_session", None)
+        if owner is self:
+            vp._interactive_session = None
+        self._call("on_end", reason, end_on_error=False)
+        try:
+            vp.update()
+        except RuntimeError:
+            pass
+
+    def _view_gone(self, *_args) -> None:
+        self.end("closed")
+
+    def _call(self, name, *args, end_on_error=True):
+        fn = getattr(self.handler, name, None)
+        if fn is None:
+            return None
+        try:
+            return fn(*args)
+        except Exception:  # noqa: BLE001 — never leave the view captured
+            log.exception("interactive session: %s failed; session ended",
+                          name)
+            if end_on_error:
+                self.end("error")
+            return None
+
+    # ---- frames ------------------------------------------------------------
+    def _app_active(self) -> bool:
+        app = QGuiApplication.instance()
+        if app is None or not self.pause_when_inactive:
+            return True
+        return app.applicationState() == Qt.ApplicationActive
+
+    def _tick(self) -> None:
+        if not self.active:
+            return
+        if not self._app_active():
+            self._last = None           # restart dt when it comes back
+            return
+        now = time.perf_counter()
+        dt = 0.0 if self._last is None else min(now - self._last, MAX_DT)
+        self._last = now
+        self._call("on_frame", dt)
+        if self.active:
+            self.viewport.update()
+
+    def step(self, dt: float) -> None:
+        """Run one frame now with this ``dt`` (tests, a paused replay)."""
+        if self.active:
+            self._call("on_frame", min(max(float(dt), 0.0), MAX_DT))
+            if self.active:
+                self.viewport.update()
+
+    # ---- the pointer held in the middle -----------------------------------
+    def _centre(self) -> QPoint:
+        vp = self.viewport
+        return QPoint(vp.width() // 2, vp.height() // 2)
+
+    def _centre_pointer(self) -> None:
+        centre = self._centre()
+        self._warp_to = centre
+        try:
+            QCursor.setPos(self.viewport.mapToGlobal(centre))
+        except RuntimeError:
+            pass
+
+    # ---- events -------------------------------------------------------------
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 — Qt API
+        if not self.active or obj is not self.viewport:
+            return False
+        kind = event.type()
+        if kind == QEvent.ShortcutOverride:
+            # The keys come to the session, not to the window's shortcuts.
+            event.accept()
+            return True
+        if kind in (QEvent.KeyPress, QEvent.KeyRelease):
+            key = event.key()
+            pressed = kind == QEvent.KeyPress
+            if key == Qt.Key_Escape:
+                if pressed:
+                    self.end("escape")
+                return True
+            if event.isAutoRepeat():
+                return True
+            self._call("on_key", key, pressed, event.modifiers(),
+                       event.text())
+            return True
+        if kind in _MOUSE_KINDS:
+            pos = event.position()
+            x, y = pos.x(), pos.y()
+            if self.capture_mouse and kind == QEvent.MouseMove:
+                centre = self._centre()
+                if (self._warp_to is not None
+                        and abs(x - self._warp_to.x()) < 1
+                        and abs(y - self._warp_to.y()) < 1):
+                    self._warp_to = None        # our own warp, not a move
+                    return True
+                dx, dy = x - centre.x(), y - centre.y()
+                if dx or dy:
+                    self._call("on_look", dx, dy)
+                    if self.active:
+                        self._centre_pointer()
+                return True
+            got = self._call("on_mouse", _MOUSE_KINDS[kind], x, y,
+                             event.button(), event.modifiers())
+            return bool(got) or self.capture_mouse
+        if kind == QEvent.Wheel:
+            pos = event.position()
+            steps = event.angleDelta().y() / 120.0
+            got = self._call("on_wheel", steps, pos.x(), pos.y())
+            return bool(got)
+        if kind == QEvent.ContextMenu and self.capture_mouse:
+            return True
+        return False
+
+
+def start_session(viewport, handler, **options) -> InteractiveSession:
+    """Open a session over ``viewport``, ending the one it had."""
+    old = getattr(viewport, "_interactive_session", None)
+    if old is not None and old.active:
+        old.end("replaced")
+    session = InteractiveSession(viewport, handler, **options)
+    viewport._interactive_session = session
+    return session

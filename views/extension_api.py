@@ -402,6 +402,15 @@ class ExtensionApp:
         self.viewport._ext_overlays.append(fn)
         self.viewport.update()
 
+    def remove_overlay(self, fn) -> None:
+        """Take out an ``add_overlay`` function; nothing when it is not
+        there. Since 0.6.6."""
+        try:
+            self.viewport._ext_overlays.remove(fn)
+        except ValueError:
+            return
+        self.viewport.update()
+
     def add_mesh_overlay(self, fn) -> None:
         """``fn(viewport)`` gives triangles drawn IN the 3D view every frame,
         with depth and the style's light, over every tab: debris, a
@@ -422,6 +431,68 @@ class ExtensionApp:
         except ValueError:
             pass
         self.viewport.update()
+
+    # ---- Interactive sessions, rays and the camera (0.6.6) --------------------
+    def start_session(self, handler, *, capture_mouse: bool = False,
+                      pause_when_inactive: bool = True):
+        """Open an interactive session over the view in front: ``handler``
+        gets every frame, every key pressed and released, the mouse (as
+        deltas with the pointer held when ``capture_mouse``) and the wheel,
+        before the window's shortcuts and the active tool. Esc always ends
+        it. Returns the session (``session.end()``, ``session.active``). See
+        :mod:`views.interactive_session` for the handler's methods. Since
+        0.6.6."""
+        from views.interactive_session import start_session
+        return start_session(self.viewport, handler,
+                             capture_mouse=capture_mouse,
+                             pause_when_inactive=pause_when_inactive)
+
+    def session(self):
+        """The interactive session open over the view in front, or None.
+        Since 0.6.6."""
+        s = getattr(self.viewport, "_interactive_session", None)
+        return s if s is not None and s.active else None
+
+    def pixel_to_ray(self, x: float, y: float):
+        """The camera ray through the view's logical pixel ``(x, y)``:
+        ``(origin, direction)`` as ``(x, y, z)`` tuples in metres, the
+        direction of length 1; None when the camera cannot say. Since
+        0.6.6."""
+        o, d = self.viewport._pixel_to_ray(float(x), float(y))
+        if o is None or d is None:
+            return None
+        return (o.x(), o.y(), o.z()), (d.x(), d.y(), d.z())
+
+    def ray_plane(self, origin, direction, point, normal):
+        """Where the ray ``origin + t·direction`` (t > 0) meets the plane
+        through ``point`` with ``normal``, as an ``(x, y, z)`` tuple; None
+        when it is behind the origin or runs along the plane. Since 0.6.6."""
+        from PySide6.QtGui import QVector3D
+        hit = self.viewport._ray_plane(QVector3D(*origin), QVector3D(*direction),
+                                       QVector3D(*point), QVector3D(*normal))
+        return None if hit is None else (hit.x(), hit.y(), hit.z())
+
+    def cast_ray(self, origin, direction, reach: float | None = None):
+        """Distance from ``origin`` along ``direction`` (made unit here) to
+        the nearest VISIBLE face of the model, or None when the ray meets
+        nothing (within ``reach``, when given). The query the walkthrough
+        tools use: the floor under a character, the wall ahead. Since
+        0.6.6."""
+        from PySide6.QtGui import QVector3D
+        d = QVector3D(*direction)
+        if d.length() < 1e-12:
+            return None
+        return self.viewport.ray_distance(QVector3D(*origin), d / d.length(),
+                                          reach)
+
+    def place_camera(self, eye, target) -> bool:
+        """Put the camera of the view in front at ``eye`` looking at
+        ``target`` (``(x, y, z)`` metres), keeping its lens. False when the
+        two points coincide. Since 0.6.6."""
+        from PySide6.QtGui import QVector3D
+        ok = self.viewport.camera.place(QVector3D(*eye), QVector3D(*target))
+        self.viewport.update()
+        return bool(ok)
 
     # ---- Sheets ----------------------------------------------------------------
     def add_sheet_annotations(self, fn) -> None:

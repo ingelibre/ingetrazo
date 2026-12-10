@@ -438,6 +438,74 @@ closing the wall again; all in a submenu (`add_menu`) and the right-click
 menu (`add_context_menu`), each command one undo step. A port of Rick
 Wilson's Windowizer 3 by Bane Andreev, an architect, written with AI help.
 
+### Games, mechanisms and animation (since 0.6.6)
+
+Everything in this section is new in **0.6.6**. Check for it with
+`hasattr(app, "start_session")` if your extension also runs on older
+versions.
+
+**Moving geometry every frame without touching the model.**
+`app.add_mesh_overlay(fn)` (since 0.6.6) draws triangles of your own in the
+3D view, every frame, with depth (the model hides them and they hide the
+model) and the style's light, but they are not part of the document: no
+undo steps, nothing saved. `fn(viewport)` returns `(tris, colors)` — `tris`
+an `(T, 3, 3)` NumPy array of triangle corners in metres, `colors` one
+`(r, g, b)` in 0–1 or one per triangle `(T, 3)` — or `None` to draw
+nothing this frame. A function that raises is logged and taken out.
+`app.remove_mesh_overlay(fn)` takes it out yourself. Debris, characters,
+machines and moving parts are drawn this way: thousands of triangles a
+frame cost a single draw call.
+
+**An interactive session.** `app.start_session(handler, capture_mouse=False)`
+(since 0.6.6) gives your extension the view in front, like a game: every
+method of `handler` is optional.
+
+```python
+class Walker:
+    def on_frame(self, dt):              # ~60 a second, dt in seconds (≤ 0.1)
+        ...
+    def on_key(self, key, pressed, modifiers, text):   # press AND release
+        ...
+    def on_look(self, dx, dy):           # with capture_mouse=True
+        ...
+    def on_mouse(self, kind, x, y, button, modifiers):  # "press", "move"…
+        return True                      # True keeps it from the active tool
+    def on_wheel(self, steps, x, y):
+        return False
+    def on_end(self, reason):            # "escape", "ended", "replaced"…
+        ...
+
+session = app.start_session(Walker(), capture_mouse=True)
+```
+
+While it is open the keys reach the session before the window's shortcuts
+(W does not start a tool), auto-repeat is left out, and with
+`capture_mouse` the pointer is hidden and held in the middle so `on_look`
+gets endless deltas. **Esc always ends the session**, and a handler that
+raises ends it too, so the user is never locked in. `session.end()` closes
+it from your code; `app.session()` is the open one or `None`. The frame
+pulse pauses while IngeTrazo is not the active window.
+
+**Rays and the camera** (all since 0.6.6, points as `(x, y, z)` tuples in
+metres):
+
+- `app.pixel_to_ray(x, y)` — `(origin, direction)` of the camera ray
+  through a pixel of the view, or `None`.
+- `app.ray_plane(origin, direction, point, normal)` — where a ray meets a
+  plane, or `None`.
+- `app.cast_ray(origin, direction, reach=None)` — distance to the nearest
+  visible face of the model, or `None`: the floor under a character, the
+  wall ahead, where a bullet lands. It uses the same index as picking (and
+  the Rust engine when it is on).
+- `app.remove_overlay(fn)` — take out an `add_overlay` drawing (a game's
+  help text when it ends).
+- `app.place_camera(eye, target)` — put the camera there, keeping its lens:
+  third-person, follow and cinematic cameras.
+
+A typical game plays on a **copy** of the model inside a workspace
+(`enter_workspace`, above), so nothing it breaks ever reaches the user's
+document.
+
 ## Bundled reference plugins
 
 - `plugins/model_info.py` — Model Info dialog (geometry / materials /

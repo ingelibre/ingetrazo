@@ -98,3 +98,13 @@ def test_extension_app_adds_and_removes(vp):
 class _Holder:
     def __init__(self, view):
         self.viewport = view
+
+
+def test_extension_app_removes_a_2d_overlay(vp):
+    from views.extension_api import ExtensionApp
+    fn = (lambda view, painter: None)
+    ExtensionApp.add_overlay.__get__(_Holder(vp))(fn)
+    assert fn in vp._ext_overlays
+    ExtensionApp.remove_overlay.__get__(_Holder(vp))(fn)
+    assert fn not in vp._ext_overlays
+    ExtensionApp.remove_overlay.__get__(_Holder(vp))(fn)        # twice: fine
