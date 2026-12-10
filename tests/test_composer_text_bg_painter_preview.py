@@ -96,3 +96,38 @@ def test_print_preview_painter_produces_a_page(monkeypatch, tmp_path):
         comp.close()
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def test_printing_keeps_the_sheets_page_after_the_printer_changes(
+        monkeypatch, tmp_path):
+    """Choosing another printer in the system's dialog brings that
+    printer's defaults (Letter, portrait): the A4 landscape sheet printed
+    cut off. The page is the sheet's again at the moment it is painted."""
+    from PySide6.QtGui import QPageLayout, QPageSize
+    from PySide6.QtPrintSupport import QPrinter
+    from views.composer import ComposerWindow
+    from views.main_window import MainWindow
+    monkeypatch.setattr(ComposerWindow, "render_frame", lambda self, f: None)
+    win = MainWindow()
+    comp = ComposerWindow(win)
+    try:
+        comp.comp.paper = "A4"
+        comp.comp.landscape = True
+        printer = comp._printer_for_sheet()
+        printer.setOutputFormat(QPrinter.PdfFormat)
+        printer.setOutputFileName(str(tmp_path / "lamina.pdf"))
+        # what the dialog leaves behind when the printer is changed in it
+        printer.setPageSize(QPageSize(QPageSize.Letter))
+        printer.setPageOrientation(QPageLayout.Portrait)
+        printer.setFullPage(False)
+        comp._paint_to_printer(printer)
+        layout = printer.pageLayout()
+        assert layout.pageSize().id() == QPageSize.A4
+        assert layout.orientation() == QPageLayout.Landscape
+        assert printer.fullPage()
+        rect = layout.fullRect(QPageLayout.Millimeter)
+        assert (round(rect.width()), round(rect.height())) == (297, 210)
+    finally:
+        comp.close()
+        win._saved_version = win.viewport.scene.version
+        win.close()

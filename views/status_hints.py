@@ -18,6 +18,8 @@ from core.i18n import tr
 #: Tool key → hint per phase. A plain string is the same hint always.
 HINTS: dict = {
     "select": "Shift = add/remove, Ctrl = add. Double-click a group to edit it. F3 = search commands.",
+    "lasso": ("Drag round what to select, or click its corners. Clockwise = inside, anticlockwise = touching.",
+              "Click the next corner; double-click, Enter or the first corner closes. Backspace = back, Esc = drop."),
     "change_axes": ("Click the new origin.",
                     "Click the red direction, then the green one."),
     "scale_manager": "Type the X, Y, Z scale in the window; Enter or leaving the field applies it.",
@@ -33,9 +35,30 @@ HINTS: dict = {
                         "Click another solid (2): only what they share stays."),
     "solid_split": ("Click a solid group or component (1).",
                     "Click another solid (2): three pieces come out."),
+    "solid_split_plane": "Select solids first: a cut plane goes through them.",
+    "solid_live_cut": ("Click the live piece (1).",
+                       "Click the solid it acts on (2). The piece hides and "
+                       "keeps acting."),
+    "solid_live_union": ("Click the live piece (1).",
+                         "Click the solid it acts on (2). The piece hides "
+                         "and keeps acting."),
+    "solid_live_intersect": ("Click the live piece (1).",
+                             "Click the solid it acts on (2). The piece "
+                             "hides and keeps acting."),
+    "live_opening": {
+        "idle": "Draw an opening on a face of a solid, or click an "
+                "opening to edit it.",
+        "started": "Click the opposite corner, or type width;height and "
+                   "Enter.",
+        "over": "Click to edit the object that makes this.",
+        "shape": "Click to turn this shape into an opening.",
+    },
     "eraser": ("Drag over edges to erase them. Shift = hide, "
                "Ctrl = soften, Ctrl+Shift = make visible."),
-    "paint": "Click a face to paint it. Alt = sample the material under the cursor.",
+    # Ctrl, Ctrl+Shift and Shift replace a material as far as they reach
+    # (#1199): faces joined to the clicked one, its object, the model.
+    "paint": ("Click a face to paint it. Ctrl = connected, Ctrl+Shift = object, "
+              "Shift = whole model. Alt = eyedropper."),
     "line": ("Click the start point. Arrows lock an axis, Shift locks the inference.",
              "Click the end point, or type the length and Enter."),
     "freehand": "Press and drag to draw a freehand line.",
@@ -60,10 +83,19 @@ HINTS: dict = {
     # and repeating it ate the room the instruction needs (Marco, 2026-09-17).
     "pushpull": ("Click a face and move.",
                  "Move, or type the distance and Enter. Double-click repeats the last."),
-    "move": ("Click what to move (or select it first). Red + on a group = rotate it.",
-             "Click the destination, or type the distance and Enter."),
-    "rotate": ("Click the centre of rotation — on a face, the protractor takes its plane.",
-               "Click the start of the angle, then the end; or type the degrees."),
+    # «array»: a copy was just made, and «3x» / «/3» would lay an array
+    # of it — said there and then, or nobody finds it (2026-11-25: «no
+    # entendí cómo hacerlo»).
+    "move": {
+        "idle": "Click what to move (or select it first). Red + on a group = rotate it.",
+        "started": "Click the destination, or type the distance and Enter.",
+        "array": "Copy made: type 3x + Enter for 3 more, or /3 to divide the distance.",
+    },
+    "rotate": {
+        "idle": "Click the centre of rotation — on a face, the protractor takes its plane.",
+        "started": "Click the start of the angle, then the end; or type the degrees.",
+        "array": "Copy made: type 3x + Enter for 3 more, or /3 to divide the angle.",
+    },
     "scale": ("Select something, then drag a grip: corners uniform, edges along an axis.",
               "Drag, or type a factor (2) or a size (2m). Ctrl = centre, Shift = uniform."),
     "flip": "Click the plane to mirror the selection across.",
@@ -90,12 +122,12 @@ HINTS: dict = {
     "protractor": ("Click the vertex of the angle.",
                    "Click the start of the angle, then the end; or type the degrees."),
     "guide_point": "Click to leave a guide point, or type x;y;z and Enter.",
-    "terrain_grid": ("Click the first corner. Type cell or cell;relief first.",
+    "terrain_grid": ("Click the first corner, or select a face beforehand. Type cell or cell;relief first.",
                      "Click the opposite corner, or type width;height and Enter."),
     "terrain_deform": ("Click the ground to push. Type the radius first.",
                        "Move up or down and click, or type the height and Enter."),
     "terrain_stamp": {
-        "idle": "Click the face with the platform's shape. Type the slope width first.",
+        "idle": "Click the face with the platform's shape. Type the slope in percent first.",
         "ground": "Click the ground to stamp the platform into.",
         "height": "Move up or down and click, or type the rise above the shape and Enter.",
     },
@@ -104,8 +136,12 @@ HINTS: dict = {
     "terrain_height": ("Click a contour line or a guide point.",
                        "Type its height and Enter."),
     "terrain_drape": "Select edges, then click the ground to drape them onto it.",
+    "terrain_detail": "Click the ground to split its triangles. Type the radius first (0: one).",
+    "terrain_flip": "Click near an edge between two triangles to flip it.",
     "north": ("Click the centre of the compass.",
               "Click toward north, or type the degrees from the green axis."),
+    "dimension_angular": ("Click an edge, or the vertex of the angle.",
+                          "Click the second edge (or the two arms), then place the arc."),
     "dimension": ("Click the first point of the dimension.",
                   "Click the 2nd point, then place it; past an end = linear."),
     # Two phases, because after the anchor click the tool is doing
@@ -116,7 +152,7 @@ HINTS: dict = {
              "Click where the label goes; the text is asked for next."),
     "geopath": "Click the points of the path; Enter or double-click finishes.",
     "section": "Click a face to place the section plane. Shift keeps the orientation.",
-    "section_box": "Drag a face of the box to move it; type a distance while dragging to set it",
+    "section_box": "Drag a face of the box to move it; type a distance while dragging to set it. Enter or Tab: done",
     "texture_position": "Drag a pin: red moves, green scales/rotates, blue shears. Enter finishes.",
     "image": "Click the first corner of the image, then the opposite one. Shift frees the aspect.",
     "paste": "Click where the copy goes. Arrows lock an axis.",
@@ -148,8 +184,17 @@ def phase_of(key: str, tool) -> str:
         if getattr(tool, "start_point", None) is not None:
             return "height"
         return "ground" if getattr(tool, "footprint", None) else "idle"
+    if key == "live_opening" and getattr(tool, "start_point", None) is None:
+        if getattr(tool, "hover_shape", None) is not None:
+            return "shape"
+        if getattr(tool, "hover_piece", None) is not None:
+            return "over"
     if key == "fillet":
         return "sizing" if getattr(tool, "sizing", False) else "idle"
+    if key in ("move", "rotate") and getattr(tool, "start_point", None) is None:
+        last = getattr(tool, "_last", None)
+        if isinstance(last, dict) and (key == "move" or last.get("copy")):
+            return "array"      # the array window is open (array_pending)
     if (key == "tape" and getattr(tool, "start_point", None) is None
             and getattr(tool, "_measure_ends", None) is not None):
         return "measured"
@@ -228,7 +273,7 @@ def _with_alt(text: str, key, tool, linear_mode) -> str:
     # the bar elide (Marco, 2026-09-17: «no sale completo el texto»).
     # A Tape that has just measured is at rest too: the next click starts
     # over, so its Ctrl clause still applies.
-    if phase_of(key, tool) in ("idle", "measured"):
+    if phase_of(key, tool) in ("idle", "measured", "array"):
         own = getattr(tool, "status_clause", None)
         own = own() if callable(own) else ""
         return f"{text} | {own}" if own else text

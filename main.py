@@ -112,6 +112,48 @@ class _ButtonsOnlyTranslator(QTranslator):
         }
     }
 
+    # Languages Qt ships no qtbase_<lang>.qm for: their Cancel, Yes, No…
+    # read in English beside the rest of the window (Greek, Basque,
+    # Indonesian, Lao, Macedonian, Romanian, Serbian and Thai, 0.6.5).
+    _ORDER = ("OK", "Cancel", "Yes", "No", "Save", "Discard", "Close",
+              "Apply", "Open", "Help", "Don't Save", "Reset",
+              "Restore Defaults")
+    _WORDS = {
+        "el": ("OK", "Ακύρωση", "Ναι", "Όχι", "Αποθήκευση", "Απόρριψη",
+               "Κλείσιμο", "Εφαρμογή", "Άνοιγμα", "Βοήθεια",
+               "Χωρίς αποθήκευση", "Επαναφορά", "Επαναφορά προεπιλογών"),
+        "eu": ("Ados", "Utzi", "Bai", "Ez", "Gorde", "Baztertu", "Itxi",
+               "Aplikatu", "Ireki", "Laguntza", "Ez gorde", "Berrezarri",
+               "Berrezarri lehenetsiak"),
+        "id": ("OK", "Batal", "Ya", "Tidak", "Simpan", "Buang", "Tutup",
+               "Terapkan", "Buka", "Bantuan", "Jangan simpan", "Atur ulang",
+               "Kembalikan bawaan"),
+        "lo": ("ຕົກລົງ", "ຍົກເລີກ", "ແມ່ນ", "ບໍ່", "ບັນທຶກ", "ຖິ້ມ", "ປິດ",
+               "ນຳໃຊ້", "ເປີດ", "ຊ່ວຍເຫຼືອ", "ບໍ່ບັນທຶກ", "ຕັ້ງຄືນໃໝ່",
+               "ຄືນຄ່າເລີ່ມຕົ້ນ"),
+        "mk": ("Во ред", "Откажи", "Да", "Не", "Зачувај", "Отфрли",
+               "Затвори", "Примени", "Отвори", "Помош", "Не зачувувај",
+               "Ресетирај", "Врати стандардни"),
+        "ro": ("OK", "Anulează", "Da", "Nu", "Salvează", "Renunță",
+               "Închide", "Aplică", "Deschide", "Ajutor", "Nu salva",
+               "Resetează", "Restabilește valorile implicite"),
+        "sr": ("У реду", "Откажи", "Да", "Не", "Сачувај", "Одбаци",
+               "Затвори", "Примени", "Отвори", "Помоћ", "Не чувај",
+               "Ресетуј", "Врати подразумеване"),
+        "th": ("ตกลง", "ยกเลิก", "ใช่", "ไม่", "บันทึก", "ละทิ้ง", "ปิด",
+               "นำไปใช้", "เปิด", "วิธีใช้", "ไม่บันทึก", "รีเซ็ต",
+               "คืนค่าเริ่มต้น"),
+    }
+    for _code, _words in _WORDS.items():
+        _BUILTIN[_code] = {}
+        for _src, _word in zip(_ORDER, _words):
+            _BUILTIN[_code][_src] = _word
+            _BUILTIN[_code]["&" + _src] = (
+                "&" + _word if _word[:1].isascii() or _code in ("el", "mk",
+                                                                "ro", "sr")
+                else _word)
+    del _code, _words, _src, _word
+
     def __init__(self) -> None:
         super().__init__()
         self._qt = QTranslator()
@@ -170,7 +212,15 @@ def _configure_surface_format() -> None:
     occluding back-facing edges.
     """
     fmt = QSurfaceFormat()
-    fmt.setVersion(3, 3)
+    # On Windows the version stays out of the application default: with an
+    # NVIDIA driver a default that asks for 3.3 made Qt compose the whole
+    # top-level window with a wrong transform — a warped black triangle
+    # where the toolbars and panels were, after a zoom or a pan (#1830).
+    # The viewport asks for its own 3.3 Core context, so nothing that draws
+    # 3D loses it. macOS keeps it: there a Core profile needs the version
+    # for the shared context to match the viewport's.
+    if sys.platform != "win32":
+        fmt.setVersion(3, 3)
     fmt.setProfile(QSurfaceFormat.CoreProfile)
     fmt.setDepthBufferSize(24)
     fmt.setStencilBufferSize(8)
@@ -286,6 +336,11 @@ SHADERS = (
     "edges.frag",
     "edges.geom",
     "edges.vert",
+    "grid.frag",
+    "panorama.frag",
+    "panorama.vert",
+    "points.frag",
+    "points.vert",
     "style_ground.frag",
     "style_ground.vert",
 )
@@ -398,14 +453,32 @@ def _self_check() -> int:
             spec.loader.exec_module(importlib.util.module_from_spec(spec))
         except Exception as exc:  # noqa: BLE001 - any failure is the report
             broken.append(f"{plugin.stem} ({exc})")
+    # The packages (Render Studio) too, every module of them: setup()
+    # imports them only when it runs, so a module the build left out would
+    # show up as a load error on the user's screen, not here.
+    import pkgutil
+    for init in sorted((root / "plugins").glob("*/__init__.py")):
+        name = f"_check_plugin_{init.parent.name}"
+        try:
+            spec = importlib.util.spec_from_file_location(
+                name, init, submodule_search_locations=[str(init.parent)])
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+            for info in pkgutil.iter_modules([str(init.parent)]):
+                if info.ispkg and info.name == "blender":
+                    continue                # Blender's scripts: bpy
+                importlib.import_module(f"{name}.{info.name}")
+        except Exception as exc:  # noqa: BLE001 - any failure is the report
+            broken.append(f"{init.parent.name} ({exc})")
     print(f"  extensions     : {'all load' if not broken else 'BROKEN'}"
           f"  {'; '.join(broken)}")
     if broken:
         problems.append("extensions")
 
-    # openskp ships a blank .skp template that its writer builds files on
-    # top of. IngeTrazo does not distribute it and has no .skp export: a
-    # bundle that still carries it is a packaging regression.
+    # openskp before 1.8 shipped a blank .skp template that its writer
+    # built files on top of. IngeTrazo never distributes it (1.8 builds the
+    # document in code): a bundle that carries it is a packaging regression.
     try:
         from importlib import resources
 
@@ -683,6 +756,10 @@ def _parse_headless(argv: list[str]):
     parser.add_argument("--allow-shutdown", action="store_true",
                         help="let the agent end this IngeTrazo (shutdown); "
                              "that end is exit code 0")
+    parser.add_argument("--no_mcp_python", "--no-mcp-python",
+                        dest="no_mcp_python", action="store_true",
+                        help="refuse run_python: the agent works with the "
+                             "named tools only")
     parser.add_argument("--exit-on-stdin-eof", action="store_true",
                         help="end (code 5) when standard input closes — "
                              "for a parent process that may die")
@@ -737,6 +814,7 @@ def _run_headless(argv: list[str]) -> int:
     bridge = _bridge_of(window.viewport)
     bridge.allow_save = bool(args.allow_save)
     bridge.allow_shutdown = bool(args.allow_shutdown)
+    bridge.allow_python = not args.no_mcp_python
     ended = {"by_agent": False}
 
     def _agent_shutdown():
@@ -980,7 +1058,10 @@ def main() -> int:
         # the next launch.
         app.aboutToQuit.connect(lambda: QLocalServer.removeServer(_SOCKET))
 
-    window.show()
+    if getattr(window, "starts_maximized", False):
+        window.showMaximized()
+    else:
+        window.show()
     from PySide6.QtCore import QTimer
 
     def _first_frame_drawn():
@@ -1010,6 +1091,10 @@ def main() -> int:
         # association's double-click hands it as argv[1]): an extension may
         # register the opener for its own file type.
         window.load_extensions()
+        if not arg:
+            # The first document starts from the default template, when
+            # Preferences name one (#221); a file opened takes its place.
+            window.start_from_default_template()
         if arg:
             doc = Path(arg)
             if doc.exists():
@@ -1025,8 +1110,12 @@ def main() -> int:
         # came up in the middle of it, and the document stayed frozen at
         # 5 % behind it, the view blank, until it was answered.
         from views.workspace_profiles import offer_intro
-        if arg or not offer_intro(window):
+        if arg:
             QTimer.singleShot(0, window.offer_units_at_start)
+        elif not offer_intro(window):
+            # No file: the templates window, or the units question when
+            # the user turned it off (#221).
+            QTimer.singleShot(0, window.offer_start_choice)
         QTimer.singleShot(4000, window.check_updates_quietly)
 
     QTimer.singleShot(0, _after_first_frame)

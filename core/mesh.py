@@ -24,6 +24,7 @@ into the running app yet.
 """
 from __future__ import annotations
 
+import gc
 from typing import Iterable, Optional
 
 from PySide6.QtGui import QVector3D
@@ -177,7 +178,7 @@ class Edge:
     """
 
     __slots__ = ("v0", "v1", "faces", "soft", "curve", "layer",
-                 "hidden", "material")
+                 "hidden", "material", "polygon")
 
     def __init__(self, v0: Vertex, v1: Vertex) -> None:
         self.v0 = v0
@@ -200,6 +201,11 @@ class Edge:
         # ``None`` for a plain edge. A split just leaves each side's segments with
         # the same id → the pieces select as separate arcs.
         self.curve: int | None = None
+        # The curve is a POLYGON (drawn by the Polygon tool), not a circle or
+        # an arc: it selects whole like one, but Push/Pull keeps the sides of
+        # its prism hard — a 12-sided prism is a prism, not a cylinder
+        # (#1547). Only meaningful together with ``curve``.
+        self.polygon: bool = False
 
     # Position accessors keep parity with the legacy ``Edge.a`` / ``Edge.b`` so
     # read-only consumers (render, bounds) port with minimal churn.
@@ -242,8 +248,8 @@ PAINT_KEYS = ("color", "mat", "texture", "opacity")
 #: Marco hid an edge, grouped the drawing, and the edge came back (2026-09-10)
 #: because ``hidden`` was added to ``Edge`` later and only some of the copies
 #: learned about it. Adding a flag here now teaches every one of them at once.
-EDGE_FLAG_NAMES = ("soft", "curve", "layer", "hidden", "material")
-EDGE_FLAG_DEFAULTS = (False, None, None, False, None)
+EDGE_FLAG_NAMES = ("soft", "curve", "layer", "hidden", "material", "polygon")
+EDGE_FLAG_DEFAULTS = (False, None, None, False, None, False)
 
 
 def edge_flags(edge) -> tuple:
@@ -267,6 +273,27 @@ def stamp_edge_flags(edge, flags) -> None:
             import copy
             value = copy.deepcopy(value)
         setattr(edge, name, value)
+
+
+def _newell_normal(loop: list[Vertex]) -> QVector3D:
+    """Accumulate Newell's area-weighted normal in double precision."""
+    if not loop:
+        return QVector3D()
+
+    first_x, first_y, first_z = loop[0].position.toTuple()
+    x0, y0, z0 = first_x, first_y, first_z
+    nx = ny = nz = 0.0
+    for i in range(1, len(loop)):
+        x1, y1, z1 = loop[i].position.toTuple()
+        nx += (y0 - y1) * (z0 + z1)
+        ny += (z0 - z1) * (x0 + x1)
+        nz += (x0 - x1) * (y0 + y1)
+        x0, y0, z0 = x1, y1, z1
+
+    # Close the loop with the coordinates already read for its first vertex.
+    return QVector3D(nx + (y0 - first_y) * (z0 + first_z),
+                     ny + (z0 - first_z) * (x0 + first_x),
+                     nz + (x0 - first_x) * (y0 + first_y))
 
 
 class Face:
@@ -322,18 +349,7 @@ class Face:
         computes in float64 from the same vertices (Marco's pool: every
         horizontal countertop, floor and slab of the .skp). Doubles make
         a constant-z face exactly vertical, like the writer's own plane."""
-        loop = self.loop
-        count = len(loop)
-        nx = ny = nz = 0.0
-        for i in range(count):
-            curr = loop[i].position
-            nxt = loop[(i + 1) % count].position
-            x0, y0, z0 = curr.x(), curr.y(), curr.z()
-            x1, y1, z1 = nxt.x(), nxt.y(), nxt.z()
-            nx += (y0 - y1) * (z0 + z1)
-            ny += (z0 - z1) * (x0 + x1)
-            nz += (x0 - x1) * (y0 + y1)
-        return QVector3D(nx, ny, nz)
+        return _newell_normal(self.loop)
 
     def normal(self) -> QVector3D:
         if len(self.loop) < 3:
@@ -370,19 +386,8 @@ class Face:
             return 0.0
         area = self.area()
         for hole in self.hole_loops:
-            count = len(hole)
-            if count < 3:
-                continue
-            nx = ny = nz = 0.0
-            for i in range(count):
-                curr = hole[i].position
-                nxt = hole[(i + 1) % count].position
-                x0, y0, z0 = curr.x(), curr.y(), curr.z()
-                x1, y1, z1 = nxt.x(), nxt.y(), nxt.z()
-                nx += (y0 - y1) * (z0 + z1)
-                ny += (z0 - z1) * (x0 + x1)
-                nz += (x0 - x1) * (y0 + y1)
-            area -= 0.5 * QVector3D(nx, ny, nz).length()
+            if len(hole) >= 3:
+                area -= 0.5 * _newell_normal(hole).length()
         return max(area, 0.0)
 
     def centroid(self) -> QVector3D:
@@ -515,15 +520,17 @@ class Mesh:
         _CURVE_COUNTER += 1
         return cid
 
-    def tag_curve(self, loop_points, closed: bool = True) -> int | None:
+    def tag_curve(self, loop_points, closed: bool = True,
+                  polygon: bool = False) -> int | None:
         """Mark every edge lying along the drawn ``loop_points`` path as one
         curve (a fresh id), so selecting any segment selects the whole circle/arc.
         Robust to splits: an edge is tagged when both its endpoints fall on one
         of the loop's segments, so a segment split by crossing geometry still has
-        all its pieces tagged. Returns the id, or ``None`` if nothing matched."""
+        all its pieces tagged. Returns the id, or ``None`` if nothing matched.
+        ``polygon`` marks it a polygon rather than a circle (#1547)."""
         self._chunk_dirty = True
         self._mut_serial += 1
-        from core.topology import _point_on_seg_incl
+        from core.topology import _SPLIT_TOLERANCE, _point_on_seg_incl
         global _CURVE_COUNTER
         pts = list(loop_points)
         if len(pts) < 2:
@@ -533,13 +540,29 @@ class Mesh:
         if closed:
             pairs.append((pts[-1], pts[0]))
         tagged = False
+        # Only edges inside the loop's padded box can lie on it: testing
+        # every edge of the mesh against every segment took 0.86 s for one
+        # circle on a 10k-face model (profile 28-11). The pad covers the
+        # test's reach (its t slack grows with the segment's length).
+        longest = max((pb - pa).length() for pa, pb in pairs)
+        pad = 1e-3 + 2.0 * _SPLIT_TOLERANCE * (1.0 + longest)
+        xs = [p.x() for p in pts]
+        ys = [p.y() for p in pts]
+        zs = [p.z() for p in pts]
+        x0, x1 = min(xs) - pad, max(xs) + pad
+        y0, y1 = min(ys) - pad, max(ys) + pad
+        z0, z1 = min(zs) - pad, max(zs) + pad
         for e in self.edges:
             if e.curve is not None:
                 continue
             a, b = e.a, e.b
+            if not (x0 <= a.x() <= x1 and y0 <= a.y() <= y1
+                    and z0 <= a.z() <= z1):
+                continue
             for pa, pb in pairs:
                 if _point_on_seg_incl(a, pa, pb) and _point_on_seg_incl(b, pa, pb):
                     e.curve = cid
+                    e.polygon = bool(polygon)
                     tagged = True
                     break
         if tagged:
@@ -554,8 +577,9 @@ class Mesh:
             return [edge]
         return [e for e in self.edges if e.curve == cid]
 
-    def resplit_curves(self) -> None:
-        """Re-partition curve ids into contiguous contours.
+    def resplit_curves(self, only=None) -> None:
+        """Re-partition curve ids into contiguous contours (every curve, or
+        just the ids in ``only``).
 
         A curve breaks where its own connectivity isn't a simple chain
         (curve-degree ≠ 2), or where other geometry attaches IN ITS PLANE (a
@@ -570,7 +594,7 @@ class Mesh:
         global _CURVE_COUNTER
         by_id: dict[int, list[Edge]] = {}
         for e in self.edges:
-            if e.curve is not None:
+            if e.curve is not None and (only is None or e.curve in only):
                 by_id.setdefault(e.curve, []).append(e)
         for cid, edges in by_id.items():
             eset = set(edges)
@@ -917,6 +941,8 @@ class Mesh:
                 if len(flags[i]) > 4 and flags[i][4]:
                     import copy
                     e.material = copy.deepcopy(flags[i][4])
+                if len(flags[i]) > 5 and flags[i][5]:
+                    e.polygon = True
                 if curve is not None:
                     e.curve = curve
                 if layer is not None:
@@ -1157,6 +1183,20 @@ class Mesh:
 
         Used by the stitch pass, whose splits/merges/collapses interact too much
         for a clean per-op inverse — restoring the whole touched mesh is robust."""
+        # The copy makes a container or two per vertex, edge and face and
+        # frees none: every pass of the cycle collector it sets off walks
+        # the model's objects and finds nothing. On 10 000 faces those
+        # passes took the copy from ~30 ms to 50, with peaks over 100.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            return self._capture_state()
+        finally:
+            if paused:
+                gc.enable()
+
+    def _capture_state(self) -> dict:
         return {
             "vertices": list(self.vertices),
             "edges": list(self.edges),
@@ -1169,6 +1209,7 @@ class Mesh:
             "ehidden": {e: e.hidden for e in self.edges},
             "elayer": {e: e.layer for e in self.edges},
             "ecurve": {e: e.curve for e in self.edges},
+            "epoly": {e: e.polygon for e in self.edges},
             "floop": {f: list(f.loop) for f in self.faces},
             "fholes": {f: [list(h) for h in f.hole_loops] for f in self.faces},
             "fattrs": {f: dict(f.attrs) for f in self.faces},
@@ -1180,6 +1221,17 @@ class Mesh:
     def restore_state(self, snap: dict) -> None:
         """Restore a :meth:`capture_state` snapshot. Objects created since are
         dropped; captured ones are re-listed with their fields reset."""
+        # As in capture_state: thousands of fresh containers, no cycles.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            self._restore_state(snap)
+        finally:
+            if paused:
+                gc.enable()
+
+    def _restore_state(self, snap: dict) -> None:
         self._chunk_dirty = True
         # The faces' attrs come back too, and a repaint moves no vertex: a
         # bake that took this for a move kept the old material on screen.
@@ -1205,6 +1257,8 @@ class Mesh:
             e.layer = layer
         for e, cid in snap.get("ecurve", {}).items():
             e.curve = cid
+        for e, poly in snap.get("epoly", {}).items():
+            e.polygon = poly
         for f, loop in snap["floop"].items():
             f.loop = list(loop)
         for f, holes in snap["fholes"].items():
@@ -1404,11 +1458,33 @@ class Mesh:
         onto the kept vertex; zero-length edges vanish, duplicate edges merge
         their incidence, and faces degenerated below three distinct vertices
         are dropped. Returns whether anything merged. No undo bookkeeping —
-        callers run under a snapshot, like the rest of the stitch."""
+        callers run under a snapshot, like the rest of the stitch.
+
+        Nearly every call finds nothing to weld, after reading the key of
+        every vertex twice (~0.15 s of a push inside a 10 000-face group,
+        28-11). The mesh's mirror says which vertices share a cell and
+        which have a held cell beside theirs: the others are singletons
+        the walk below (:meth:`_weld_coincident_py`) passes over."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        from core import mesh_mirror
+        scan = mesh_mirror.weld_scan(self)
+        if scan is None:
+            return self._weld_coincident_py()
+        shared, beside = scan
+        if not shared:
+            # No same-cell weld: the mesh is what the mirror read, and so
+            # are the candidates of the cross-cell pass.
+            return bool(beside) and self._weld_across_cells()
+        verts = self.vertices
+        return self._weld_coincident_py([verts[i] for i in shared])
+
+    def _weld_coincident_py(self, among=None) -> bool:
+        """The walk of :meth:`weld_coincident`. ``among``: the vertices
+        that share a cell with another, in list order — a vertex alone in
+        its cell forms a group of one, which the loop skips."""
         groups: dict = {}
-        for v in self.vertices:
+        for v in (self.vertices if among is None else among):
             groups.setdefault(_key(v.position), []).append(v)
         changed = False
         for vs in groups.values():
@@ -1499,21 +1575,20 @@ class Mesh:
         removed."""
         self._chunk_dirty = True
         self._mut_serial += 1
+        # Two faces on one cycle have the same corners, so the same lowest
+        # and highest corner: a face alone with its pair can match no
+        # other, and its cycle is never built — every face's was, twice a
+        # push in a 9 674-face group of the Plaza (19-11). The mesh's
+        # mirror pairs them without walking a loop here; any pairing that
+        # keeps the faces with the same corners together, in list order,
+        # drops the same faces.
+        from core import mesh_mirror
+        paired = mesh_mirror.faces_same_ends(self)
+        if paired is None:
+            paired = self._faces_same_ends_py()
         seen: dict = {}
         removed = 0
-        # Two faces on one cycle have the same corners, so the same lowest
-        # and highest corner id: a face alone with its pair can match no
-        # other, and its cycle is never built — every face's was, twice a
-        # push in a 9 674-face group of the Plaza (19-11).
-        faces = list(self.faces)
-        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
-                else None for f in faces]
-        shared: dict = {}
-        for k in ends:
-            shared[k] = k in shared
-        for f, k in zip(faces, ends):
-            if not shared[k]:
-                continue
+        for f in paired:
             sig = frozenset(
                 frozenset((id(f.loop[i]), id(f.loop[(i + 1) % len(f.loop)])))
                 for i in range(len(f.loop))
@@ -1530,6 +1605,18 @@ class Mesh:
             seen[sig] = keep
             removed += 1
         return removed
+
+    def _faces_same_ends_py(self) -> list:
+        """The faces, in list order, whose outer loop has the same lowest
+        and highest corner (by ``id``) as another's — the walk
+        :meth:`dedupe_faces` does when the mirror does not answer."""
+        faces = list(self.faces)
+        ends = [(min(map(id, f.loop)), max(map(id, f.loop))) if f.loop
+                else None for f in faces]
+        shared: dict = {}
+        for k in ends:
+            shared[k] = k in shared
+        return [f for f, k in zip(faces, ends) if shared[k]]
 
     def _weld_into(self, keep: Vertex, dup: Vertex) -> None:
         affected = {f for e in dup.edges for f in e.faces}

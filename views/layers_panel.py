@@ -28,14 +28,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
                                QMessageBox, QPushButton, QSizePolicy,
                                QStyledItemDelegate,
                                QToolButton, QTreeWidget, QTreeWidgetItem,
-                               QTreeWidgetItemIterator, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from core import layers as L
 from core.i18n import tr
 from core.outliner import natural_key  # noqa: F401 — the Browser's too
 from views.icons import mark_pixmap
 from views.outliner import node_icon
-from views.side_tree import SideTree, StayOpenMenu, _HeaderButton
+from views.side_tree import SideTree, StayOpenMenu, _HeaderButton, tree_rows
 
 (COL_NAME, COL_ACTIVE, COL_EYE, COL_LOCK, COL_COLOR, COL_COUNT,
  COL_ISOLATE, COL_LINETYPE, COL_WEIGHT, COL_OPACITY, COL_PRINT,
@@ -610,6 +610,8 @@ class HatchGrid(QWidget):
     brick_for_document = Signal(object)
     import_requested = Signal()
     export_requested = Signal()
+    #: «Show the hatches in the model's cuts», ticked or not.
+    model_toggled = Signal(bool)
     done = Signal()
     cancelled = Signal()
     #: QSettings key of the patterns used last, newest first, and how many.
@@ -663,7 +665,8 @@ class HatchGrid(QWidget):
                  " background: palette(alternate-base); }")
 
     def __init__(self, current, parent=None, ground=None, layer=None,
-                 ink=None, patterns=None, form=None, recent=None) -> None:
+                 ink=None, patterns=None, form=None, recent=None,
+                 in_model=None) -> None:
         super().__init__(parent)
         from PySide6.QtCore import QSize
         from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout,
@@ -848,11 +851,17 @@ class HatchGrid(QWidget):
         body.addLayout(band, 1)
         outer.addLayout(body, 1)
 
-        # 4. Footer.
-        line = QFrame(self)
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
-        outer.addWidget(line)
+        # 4. Footer. Whether the hatch is seen in the model too is the
+        # style's choice: offered here, where the hatch is picked and would
+        # not show, on a band right over the answers.
+        self.model_check = None
+        if in_model is not None:
+            outer.addWidget(self._model_band(*in_model))
+        else:
+            line = QFrame(self)
+            line.setFrameShape(QFrame.HLine)
+            line.setFrameShadow(QFrame.Sunken)
+            outer.addWidget(line)
         foot = QHBoxLayout()
         # The pattern files on the left, apart from the answers on the
         # right: two plain buttons, each saying what it does — one click,
@@ -927,10 +936,103 @@ class HatchGrid(QWidget):
         self.layout().activate()
         self.setFixedSize(self.sizeHint().width(),
                           self.minimumSizeHint().height())
+        self._fit_the_screen(outer, body)
         for n, b in self.more_boxes.items():
             b.setVisible(self.more_buttons[n].isChecked())
         self._refresh_preview()
         QTimer.singleShot(0, self.search.setFocus)
+
+    def _room_height(self) -> int:
+        """How tall the picker may be: the height of the screen it opens on
+        (the one under the pointer), less the popover's frame."""
+        from PySide6.QtGui import QCursor
+        screen = (QApplication.screenAt(QCursor.pos())
+                  or QApplication.primaryScreen())
+        if screen is None:
+            return 1 << 20
+        return screen.availableGeometry().height() - 4 * MENU_MARGIN
+
+    def _fit_the_screen(self, outer, body) -> None:
+        """A picker taller than its screen — a script whose font is taller
+        than the Latin one (Arabic, Lao, Thai… on a laptop of 768 px) —
+        puts its catalogue and settings in a scroll area, so the answers at
+        the foot stay in sight; one that fits is left exactly as it is."""
+        self.fit_scroll = None
+        room = self._room_height()
+        if self.height() <= room:
+            return
+        from PySide6.QtWidgets import QFrame, QScrollArea
+        at = outer.indexOf(body)
+        outer.takeAt(at)
+        holder = QWidget()
+        body.setContentsMargins(0, 0, 0, 0)   # a widget's own: no style margins
+        holder.setLayout(body)
+        area = QScrollArea(self)
+        area.setObjectName("hatchPickerScroll")
+        area.setFrameShape(QFrame.NoFrame)
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(holder)
+        area.viewport().setAutoFillBackground(False)
+        holder.setAutoFillBackground(False)
+        outer.insertWidget(at, area, 1)
+        self.fit_scroll = area
+        self.setFixedSize(self.width()
+                          + area.verticalScrollBar().sizeHint().width(),
+                          room)
+
+    def _model_band(self, shown: bool, own: bool, fill: str):
+        """«Show the hatches in the model's cuts» on a band of its own, with
+        a line under it saying what the model shows now: framed in the
+        accent colour while the hatches are not seen there, quiet once they
+        are, greyed with the reason when the cut has a fill of its own
+        (``own``). ``shown`` and ``own`` as core.section
+        .layer_hatches_in_cuts; ``fill``: what the cuts are filled with
+        while the box is not ticked, as shown to the user. The band is as
+        tall in every state: nothing jumps."""
+        from PySide6.QtWidgets import (QCheckBox, QFrame, QLabel,
+                                       QSizePolicy, QVBoxLayout)
+        band = self.model_band = QFrame(self)
+        band.setObjectName("hatchModelBand")
+        rows = QVBoxLayout(band)
+        rows.setContentsMargins(10, 5, 10, 5)
+        rows.setSpacing(1)
+        check = self.model_check = QCheckBox(
+            tr("Show the hatches in the model's cuts"), band)
+        font = check.font()
+        font.setBold(True)
+        check.setFont(font)
+        check.setChecked(shown)
+        check.setEnabled(not own)
+        rows.addWidget(check)
+        note = self.model_note = QLabel(band)
+        note.setIndent(24)
+        # The longest note must not widen the picker.
+        note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        rows.addWidget(note)
+
+        def say(on: bool) -> None:
+            if own:
+                text = tr("This cut has a fill of its own: {browser} ▸ "
+                          "right-click the section plane ▸ {fill}",
+                          browser=tr("Browser"), fill=tr("Fill of this cut"))
+            elif on:
+                text = tr("The same as «{name}» in the Styles panel: every "
+                          "cut without a fill of its own takes it",
+                          name=tr("Layers' hatches"))
+            else:
+                text = tr("Now they only come out on the sheets. Fill in "
+                          "the model: {fill}", fill=fill)
+            note.setText(text)
+            check.setAccessibleDescription(text)
+            edge = "mid" if on or own else "highlight"
+            band.setStyleSheet(
+                "QFrame#hatchModelBand { border: 1px solid palette(%s);"
+                " border-radius: 4px; }" % edge)
+        say(shown)
+        check.toggled.connect(say)
+        check.toggled.connect(self.model_toggled.emit)
+        return band
 
     def _preview_card(self):
         """The preview as one card: the pattern's name on top, its face,
@@ -2227,12 +2329,14 @@ class LineTypeDialog(QDialog):
         grid.addWidget(self.name_edit, 0, 1, 1, 2)
         # 3. Pieces, typed or added.
         grid.addWidget(caption(tr("Pieces (mm)")), 1, 0)
+        # ``[]``: a continuous line of its own (#1465) — empty pieces.
         self.pattern_edit = QLineEdit(
-            ", ".join(f"{v:g}" for v in (pattern or (6.0, -1.5, 0.0, -1.5))),
+            ", ".join(f"{v:g}" for v in (
+                pattern if pattern is not None else (6.0, -1.5, 0.0, -1.5))),
             self)
         self.pattern_edit.setToolTip(tr(
             "Millimetres on paper, separated by commas: a dash (6), a gap "
-            "(-1.5), a dot (0)"))
+            "(-1.5), a dot (0). Empty or with no gap: a continuous line"))
         grid.addWidget(self.pattern_edit, 1, 1, 1, 2)
         quick = QHBoxLayout()
         quick.setSpacing(4)
@@ -2245,10 +2349,15 @@ class LineTypeDialog(QDialog):
             b.setStyleSheet(css)
             b.clicked.connect(lambda _c=False, v=value: self._append(v))
             quick.addWidget(b)
-        clear = QPushButton(tr("Clear"), self)
-        clear.setStyleSheet(css)
-        clear.clicked.connect(lambda: self.pattern_edit.setText(""))
-        quick.addWidget(clear)
+        # Empty pieces are a continuous line (#1465): the button that
+        # empties them says so — and starts a new pattern all the same.
+        self.continuous_button = QPushButton(tr("Continuous"), self)
+        self.continuous_button.setStyleSheet(css)
+        self.continuous_button.setToolTip(tr(
+            "A continuous line, with no gaps (empties the pieces)"))
+        self.continuous_button.clicked.connect(
+            lambda: self.pattern_edit.setText(""))
+        quick.addWidget(self.continuous_button)
         quick.addStretch(1)
         grid.addLayout(quick, 2, 1, 1, 2)
         # 4. Words along it.
@@ -2379,7 +2488,7 @@ class LineTypeDialog(QDialog):
                 ";", ",").split(",") if v.strip()]
         except ValueError:
             return None
-        return L.clean_pattern(nums)
+        return L.clean_pattern(nums, continuous=True)
 
     def result_text(self) -> tuple:
         """The words to write along the line and their height (mm); an
@@ -2391,10 +2500,17 @@ class LineTypeDialog(QDialog):
         pattern = self.result_pattern()
         ok = pattern is not None and bool(self.name())
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(ok)
-        self.problem.setText("" if pattern is not None else tr(
-            "Use dashes and gaps: at least one piece drawn (≥ 0) and one gap "
-            "(< 0)"))
-        self.problem.setVisible(pattern is None)
+        # Under the line: what is wrong in red, or that it is continuous.
+        if pattern is None:
+            note, ink = tr("Numbers in mm separated by commas, with at least "
+                           "one piece drawn (≥ 0)"), "#c0392b"
+        elif not pattern:
+            note, ink = tr("A continuous line, with no gaps"), "palette(mid)"
+        else:
+            note, ink = "", "#c0392b"
+        self.problem.setText(note)
+        self.problem.setStyleSheet(f"font-size: 8pt; color: {ink};")
+        self.problem.setVisible(bool(note))
         w, h = self.PREVIEW
         dpr = self.devicePixelRatioF()
         px = QPixmap(int(w * dpr), int(h * dpr))
@@ -2653,6 +2769,55 @@ class _LayerTree(SideTree):
     #: shortcut.
     DELETE_KEY = True
 
+    def clear(self) -> None:
+        """Empty the tree without deleting its rows on the spot (#1713).
+
+        ``QTreeWidget.clear()`` deletes every row at once, and with an
+        accessibility bridge or an input method watching the tree (Linux
+        sessions set ``QT_ACCESSIBILITY=1``) something may still hold the
+        current or a selected row: the rebuild closed the app inside
+        Qt. The selection and the current row are let go first, the rows
+        are taken out of the tree, and they are deleted on the next turn
+        of the event loop, once whatever watched them has moved on."""
+        sm = self.selectionModel()
+        if sm is not None:
+            sm.clearSelection()
+            sm.clearCurrentIndex()
+        # One by one, from the end: takeTopLevelItem hands each row to
+        # Python, which deletes it (and the rows it holds) when let go;
+        # takeChildren would leave them to nobody.
+        taken = [self.takeTopLevelItem(i)
+                 for i in reversed(range(self.topLevelItemCount()))]
+        if not taken:
+            return
+        retired = getattr(self, "_retired", None)
+        if retired is None:
+            retired = self._retired = []
+        if not retired:
+            QTimer.singleShot(0, self, retired.clear)
+        retired.extend(taken)
+
+    def editing(self) -> bool:
+        return self.state() == QAbstractItemView.EditingState
+
+    def closeEditor(self, editor, hint) -> None:     # noqa: N802 — Qt override
+        super().closeEditor(editor, hint)
+        # On the next turn: Tab has opened the next name's editor by now.
+        QTimer.singleShot(0, self._panel, self._panel._refresh_waited)
+
+    def finish_editing(self) -> None:
+        """Take the name being typed and close its editor: the action that
+        follows rebuilds the rows at once (a button or a header click does
+        not always move the focus)."""
+        if not self.editing():
+            return
+        for editor in self.viewport().findChildren(
+                QLineEdit, options=Qt.FindDirectChildrenOnly):
+            if not editor.isHidden():
+                self.commitData(editor)
+                self.closeEditor(editor, QStyledItemDelegate.NoHint)
+        self._panel._just_made = None
+
     def target_folder(self, pos) -> str | None:
         """The folder a drop at `pos` (viewport coordinates) files into."""
         item = self.itemAt(pos)
@@ -2670,12 +2835,9 @@ class _LayerTree(SideTree):
 
     def folder_item(self, name: str):
         """The row of folder `name`, or None."""
-        it = QTreeWidgetItemIterator(self)
-        while it.value() is not None:
-            item = it.value()
+        for item in tree_rows(self):
             if self._panel._key(item) == (KIND_FOLDER, name):
                 return item
-            it += 1
         return None
 
     def drop_items(self, folder):
@@ -2719,7 +2881,10 @@ class LayersPanel(QWidget):
         self._window = window
         self._updating = False
         self._told_outline = None
-        self._collapsed: set[str] = set()
+        #: What an open name editor holds back — ``"rebuild"`` or
+        #: ``"check"`` — and the rows renamed since the last rebuild.
+        self._waiting: str | None = None
+        self._renamed: dict[tuple, str] = {}
         self._counts: dict[str, int] = {}
         self._counted_version = None
         lay = QVBoxLayout(self)
@@ -2980,6 +3145,13 @@ class LayersPanel(QWidget):
     def _scene(self):
         return self._window.viewport.scene
 
+    @property
+    def _collapsed(self) -> set:
+        """The folders folded shut, by name — the document's own set, so
+        they open as they were left after a save and reopen (#1694)."""
+        from core.tree_folds import LAYERS, folds
+        return folds(self._scene(), LAYERS)
+
     @staticmethod
     def _key(item):
         return item.data(COL_NAME, Qt.UserRole) or (KIND_LAYER, "")
@@ -2988,6 +3160,11 @@ class LayersPanel(QWidget):
         """Rebuild the tree from the document, keeping the selection, the
         folded folders and the filter; the counts follow a moment later
         (one walk of the model, not one per edit)."""
+        if self.tree.editing():
+            self._waiting = "rebuild"       # never under an open name editor
+            return
+        self._waiting = None
+        self._renamed.clear()
         # This rebuild covers whatever the deferred one was waiting for.
         timer = getattr(self, "_refresh_timer", None)
         if timer is not None and timer.isActive():
@@ -3112,6 +3289,7 @@ class LayersPanel(QWidget):
         """Eye or padlock header: every layer shown or hidden, locked or
         unlocked (all of them hidden or locked → all back). Any other
         header: sort by it, twice to turn the order."""
+        self.tree.finish_editing()
         scene = self._scene()
         names = [ly.name for ly in scene.layers]
         if col == COL_EYE:
@@ -3763,14 +3941,14 @@ class LayersPanel(QWidget):
         being edited, renamed, its layers following — and give it to the
         layers ``names``. Returns its key, or ``None`` for a pattern that
         cannot be drawn."""
-        pattern = L.clean_pattern(pattern)
+        pattern = L.clean_pattern(pattern, continuous=True)
         name = (name or "").strip()[:64]
         if pattern is None or not name:
             return None
         scene = self._scene()
         own = dict(getattr(scene, "line_types", None) or {})
         drawn, spec = L.with_text(pattern, text, text_size)
-        drawn = L.clean_pattern(drawn)
+        drawn = L.clean_pattern(drawn, continuous=True)
         if drawn is None:
             return None
         if replaces and replaces != name:
@@ -3800,14 +3978,55 @@ class LayersPanel(QWidget):
             self.add_line_type(dlg.name(), dlg.result_pattern(), names,
                                words, size, color=dlg.result_color())
 
+    def free_line_type_name(self, base: str) -> str:
+        """``base`` with the first number after it that no line type of
+        the document has: «Continuous 2», «Continuous 3»…"""
+        own = getattr(self._scene(), "line_types", None) or {}
+        base = (base or tr("My line")).strip()[:60]
+        n = 2
+        while f"{base} {n}" in own:
+            n += 1
+        return f"{base} {n}"
+
+    def duplicate_line_type(self, key, names=()) -> None:
+        """«Duplicate…» on any line type, built-in or the document's own:
+        the editor with a copy filled in under a free name, so two layers
+        can have the same line in colours of their own — a continuous line
+        black on one, blue on the other (#1465). On OK the copy is kept and
+        given to the layers ``names``."""
+        scene = self._scene()
+        if key in L.LINETYPES:
+            label = tr(dict(self.LINETYPE_LABELS).get(key, "Continuous"))
+            pieces, words, size = (list(L.file_dashes(L.LINETYPES[key])),
+                                   "", 2.5)
+        else:
+            name = str(key)[len(L.CUSTOM_LINETYPE):]
+            entry = (getattr(scene, "line_types", None) or {}).get(name)
+            if not isinstance(entry, dict):
+                return
+            label = name
+            pieces = entry.get("pieces")
+            if pieces is None:
+                pieces = entry.get("pattern") or []
+            words, size = entry.get("text", ""), entry.get("text_size", 2.5)
+        dlg = LineTypeDialog(self, name=self.free_line_type_name(label),
+                             pattern=list(pieces), text=words, text_size=size,
+                             color=L.linetype_color(key, scene))
+        if dlg.exec() and dlg.result_pattern() is not None:
+            words, size = dlg.result_text()
+            self.add_line_type(dlg.name(), dlg.result_pattern(), names,
+                               words, size, color=dlg.result_color())
+
     def edit_line_type(self, name: str) -> None:
         """«Edit…» on one of the document's line types: the editor with it
         filled in; on OK, it changes (and its layers with it)."""
         entry = (getattr(self._scene(), "line_types", None) or {}).get(name)
         if not isinstance(entry, dict):
             return
+        pieces = entry.get("pieces")
         dlg = LineTypeDialog(self, name=name,
-                             pattern=entry.get("pieces") or entry["pattern"],
+                             pattern=pieces if pieces is not None
+                             else entry.get("pattern") or [],
                              text=entry.get("text", ""),
                              text_size=entry.get("text_size", 2.5),
                              editing=True, color=entry.get("color"))
@@ -4373,7 +4592,9 @@ class LayersPanel(QWidget):
     def _on_item_changed(self, item, column) -> None:
         if self._updating or column != COL_NAME:
             return
-        kind, old = self._key(item)
+        kind, old = key = self._key(item)
+        # Renamed already, the rebuild still waiting (Tab, then back).
+        old = self._renamed.get(key, old)
         new = item.text(COL_NAME).strip()
         scene = self._scene()
         if new and new != old and self._just_made == (kind, old):
@@ -4383,9 +4604,11 @@ class LayersPanel(QWidget):
                 if old in self._collapsed:
                     self._collapsed.discard(old)
                     self._collapsed.add(new)
-                L.rename_folder(scene, old, new)
+                done = L.rename_folder(scene, old, new)
             else:
-                L.rename_layer(scene, old, new)
+                done = L.rename_layer(scene, old, new)
+            if done:
+                self._renamed[key] = new
         QTimer.singleShot(0, self._touch)       # not while the editor closes
 
     #: QSettings key of «New layers start hidden in the existing scenes».
@@ -4418,6 +4641,7 @@ class LayersPanel(QWidget):
     def add_layer(self, folder: str | None = None, edit: bool = True) -> str:
         """A new layer — inside the selected folder, or ``folder`` — with
         its name open for typing. Returns its name."""
+        self.tree.finish_editing()
         scene = self._scene()
         folder = folder or self._selected_folder()
         name = L.unique_name([ly.name for ly in scene.layers], tr("Layer"))
@@ -4432,6 +4656,7 @@ class LayersPanel(QWidget):
     def add_folder(self, parent: str | None = None, edit: bool = True) -> str:
         """A new folder — inside the selected folder, or ``parent`` — with
         its name open for typing. Returns its name."""
+        self.tree.finish_editing()
         scene = self._scene()
         parent = parent or self._selected_folder()
         name = L.add_folder(scene, tr("Folder"), parent)
@@ -4979,7 +5204,9 @@ class LayersPanel(QWidget):
                 pick=lambda k=key: self._line_picked(menu, names, k),
                 colour=L.linetype_color(key, self._scene()),
                 actions=((tr("Colour…"),
-                          lambda k=key: self.ask_linetype_colour(k)),)))
+                          lambda k=key: self.ask_linetype_colour(k)),
+                         (tr("Duplicate…"),
+                          lambda k=key: self.duplicate_line_type(k, names)))))
             menu.addAction(a)
         scene = self._scene()
 
@@ -5016,9 +5243,13 @@ class LayersPanel(QWidget):
                               lambda n=name: self.edit_line_type(n)),
                              (tr("Colour…"),
                               lambda k=key: self.ask_linetype_colour(k)),
+                             (tr("Duplicate…"),
+                              lambda k=key: self.duplicate_line_type(
+                                  k, names)),
                              (tr("Delete"),
                               lambda n=name: self.delete_line_type(n)))))
-                a.setToolTip(tr("Right-click to edit, colour or delete it"))
+                a.setToolTip(tr("Right-click to edit, colour, duplicate or "
+                                "delete it"))
                 menu.addAction(a)
         if picker:
             self._line_panel_parts(menu, names, own, kept, closing)
@@ -5183,12 +5414,25 @@ class LayersPanel(QWidget):
         a = QWidgetAction(menu)
         a.setText(tr("Cut hatch"))
         grows = L.hatch_grows(ly) if ly is not None else False
+        styles = getattr(self._window, "styles_panel", None)
+        in_model = None
+        if styles is not None:
+            from core.section import layer_hatches_in_cuts
+            fill_before = styles.section_fill_choice()
+            # Unticked: the fill there was, or the plain one.
+            plain = (fill_before if fill_before != (True, "layers")
+                     else (True, "solid"))
+            in_model = (*layer_hatches_in_cuts(self._scene(),
+                                               styles._style()),
+                        tr(dict(styles._FILL_PATTERNS)[plain[1]])
+                        if plain[0] else tr("No fill"))
         grid = HatchGrid(getattr(ly, "hatch", None) if ly is not None
                          else None, menu,
                          ground=getattr(ly, "hatch_ground", None), layer=ly,
                          ink=getattr(ly, "hatch_color", None),
                          patterns=getattr(self._scene(), "hatch_patterns",
                                           None),
+                         in_model=in_model,
                          form={"hatch_angle": getattr(ly, "hatch_angle", 0.0),
                                "hatch_scale": getattr(ly, "hatch_scale", 1.0),
                                "hatch_offset": getattr(ly, "hatch_offset",
@@ -5220,6 +5464,10 @@ class LayersPanel(QWidget):
         grid.brick_picked.connect(
             lambda size: self.set_style(names, brick=size))
         grid.brick_for_document.connect(self.set_document_brick)
+        if styles is not None:
+            grid.model_toggled.connect(
+                lambda on: styles.set_section_fill_choice(
+                    *((True, "layers") if on else plain)))
         # A .pat file is chosen in a dialog of its own: the picker closes
         # for it, keeping what was picked.
         grid.import_requested.connect(
@@ -5246,6 +5494,8 @@ class LayersPanel(QWidget):
         def put_back() -> None:
             kept[0] = True             # once
             changed = False
+            if styles is not None:
+                styles.set_section_fill_choice(*fill_before)
             if (getattr(scene, "bricks", None) or {}) != doc_before[0]:
                 scene.bricks = dict(doc_before[0])
                 for ly in scene.layers:
@@ -5315,7 +5565,8 @@ class LayersPanel(QWidget):
         rows are rebuilt on the next turn instead, a burst of changes
         paying one rebuild. A window not shown yet (scripts, tests)
         refreshes at once, as before."""
-        if self.tree.state() == QAbstractItemView.EditingState:
+        if self.tree.editing():
+            self._waiting = self._waiting or "check"
             return                          # never under an open name editor
         if self._window.isVisible() and not self.isVisible():
             self._stale = True
@@ -5333,6 +5584,9 @@ class LayersPanel(QWidget):
         change of the model, the counts — the filter too: «Selection» shows
         the layers of what is picked — when the rows are what they were;
         otherwise the tree is rebuilt."""
+        if self.tree.editing():
+            self._waiting = self._waiting or "check"
+            return
         if (self._signature() == getattr(self, "_drawn_signature", None)
                 and self.tree.topLevelItemCount()):
             self._mark_selection()
@@ -5341,6 +5595,16 @@ class LayersPanel(QWidget):
                 self._count_timer.start(300)
             return
         self.refresh()
+
+    def _refresh_waited(self) -> None:
+        """The name editor closed: what it held back."""
+        if self._waiting is None or self.tree.editing():
+            return
+        what, self._waiting = self._waiting, None
+        if what == "rebuild":
+            self.refresh()
+        else:
+            self.on_scene_changed()
 
     def _signature(self) -> tuple:
         return (layers_signature(self._scene()), tuple(self._isolated))

@@ -49,6 +49,8 @@ class InteractionMixin:
         if (getattr(self, "_middle_drag_active", False)
                 or getattr(self, "_right_drag_active", False)):
             return True
+        if getattr(self, "_touch_gesture", None) is not None:
+            return True                 # fingers on the glass (touch.py)
         now = _time_mod.monotonic()
         for t in (getattr(self, "_cam_moved_t", None),
                   getattr(self, "_hand_t", None)):
@@ -254,6 +256,7 @@ class InteractionMixin:
 
     def _begin_camera_drag(self, pos, *, pan: bool) -> None:
         self._last_pos = pos.toPoint()
+        pan = pan or self._orbit_locked()
         self._pan_mode = pan
         self._orbit_pivot = self._orbit_pivot_at(pos.x(), pos.y())
         self._pan_depth = self._depth_of(self._orbit_pivot)
@@ -275,6 +278,12 @@ class InteractionMixin:
         else:
             self._apply_tool_cursor()
 
+    def _orbit_locked(self) -> bool:
+        """Whether this view's orbit is locked (its label ▸ Lock ▸ Orbit,
+        #1772): the wheel drag pans it instead, as a plan is moved round."""
+        part_locked = getattr(self.camera, "part_locked", None)
+        return bool(part_locked("orbit")) if callable(part_locked) else False
+
     def _set_middle_drag_pan_mode(self, shift: bool) -> None:
         """Switch an active MMB drag between orbit and pan.
 
@@ -284,8 +293,10 @@ class InteractionMixin:
             return
         pan = bool(shift) != bool(getattr(self, "_middle_drag_pans", False))
         # A left button held during the drag pans whatever Shift says
-        # (PR #525); its release puts back the mode from before.
-        pan = pan or self._left_pan_restore is not None
+        # (PR #525); its release puts back the mode from before. A view
+        # whose orbit is locked (#1772) pans too: it cannot turn.
+        pan = (pan or self._left_pan_restore is not None
+               or self._orbit_locked())
         if self._pan_mode == pan:
             return
         self._pan_mode = pan
@@ -359,6 +370,7 @@ class InteractionMixin:
         if mine is not None and mine in self.scene.selection:
             return mine
         picked = (self.pick_text_label(x, y, rect_only=True)
+                  or self.pick_dimension_text(x, y)
                   or self.pick_group(x, y) or self.pick_edge(x, y)
                   or self.pick_geopath(x, y) or self.pick_dimension(x, y)
                   or self.pick_text_label(x, y)
@@ -383,9 +395,55 @@ class InteractionMixin:
         mime = getattr(win, "DOCK_MIME", None)
         return bool(mime) and ev.mimeData().hasFormat(mime)
 
+    # ---- A component dragged from a list: placed where it is let go ------
+    def _place_drag(self, ev) -> bool:
+        """Whether ``ev`` is a drag that places a component (see
+        ``views/place_drag.py``), starting the Place component tool the
+        first time it reaches the view. The piece then follows the pointer
+        as on a hover; a starter that put nothing on the pointer (a file
+        that could not be read) is not asked again in the same drag."""
+        from views import place_drag
+        starter = place_drag.starter_of(ev.mimeData())
+        if starter is None:
+            return False
+        state = getattr(self, "_place_drag_state", None)
+        if state is None or state[0] is not starter:
+            from tools.place_group import PlaceGroupTool
+            starter()
+            tool = self.active_tool
+            if not isinstance(tool, PlaceGroupTool):
+                tool = None
+            state = self._place_drag_state = (starter, tool)
+        if state[1] is None or self.active_tool is not state[1]:
+            return False
+        ev.setDropAction(Qt.CopyAction)
+        ev.accept()
+        return True
+
+    def _place_drag_hover(self, ev) -> None:
+        self._process_hover(ev.position(), ev.modifiers())
+
+    def end_place_drag(self, placed: bool) -> None:
+        """The drag that started a placement is over. Let go outside the
+        view (or Esc): its piece leaves the pointer and Select comes back,
+        as Esc does in the tool."""
+        state = getattr(self, "_place_drag_state", None)
+        self._place_drag_state = None
+        if state is None or placed or state[1] is None:
+            return
+        if self.active_tool is state[1]:
+            state[1].on_cancel(self)
+            win = self.window()
+            if hasattr(win, "_activate_tool"):
+                win._activate_tool("select")
+            self.update()
+
     def dragEnterEvent(self, ev) -> None:
         if self._dock_drag(ev):
             ev.acceptProposedAction()
+            return
+        if self._place_drag(ev):
+            self._place_drag_hover(ev)
             return
         win = self.window()
         image_path = getattr(win, "image_path_from_mime", None)
@@ -398,6 +456,9 @@ class InteractionMixin:
         if self._dock_drag(ev):
             ev.acceptProposedAction()
             return
+        if self._place_drag(ev):
+            self._place_drag_hover(ev)
+            return
         win = self.window()
         image_path = getattr(win, "image_path_from_mime", None)
         if callable(image_path) and image_path(ev.mimeData()) is not None:
@@ -408,6 +469,19 @@ class InteractionMixin:
     def dropEvent(self, ev) -> None:
         if self._dock_drag(ev):
             self.window().drop_dock_on_viewport(ev)
+            return
+        if self._place_drag(ev):
+            # Let go = the click of the tool, at the point under the
+            # pointer with its snap: placed in one undo step.
+            hover = _HoverEvent(ev.position(), ev.modifiers())
+            ctx = self._build_ctx(hover)
+            if ctx is not None:
+                self._note_snap(ctx.snap)
+                self.active_tool.on_click(ctx)
+                ev.setDropAction(Qt.CopyAction)
+                ev.accept()
+            else:
+                ev.ignore()          # no point there: nothing is placed
             return
         win = self.window()
         image_path = getattr(win, "image_path_from_mime", None)
@@ -765,10 +839,15 @@ class InteractionMixin:
             else:
                 pivot = getattr(self, "_orbit_pivot", None)
                 ody = -dy if self._invert_orbit_y else dy
+                # Free orbit (#1743) only when it is on: off, the call is
+                # the one it always was, for whoever stands in for it.
+                free = ({"free": True}
+                        if getattr(self, "_free_orbit", False) else {})
                 if pivot is not None:
-                    self.camera.orbit_about(pivot, dx, ody, self.height())
+                    self.camera.orbit_about(pivot, dx, ody, self.height(),
+                                            **free)
                 else:
-                    self.camera.orbit(dx, ody, self.height())
+                    self.camera.orbit(dx, ody, self.height(), **free)
             self.update()
             return
 
@@ -834,7 +913,8 @@ class InteractionMixin:
             _plog("hover.move", self._hover_cost * 1000.0, floor=80.0)
 
     def _process_hover(self, pos, modifiers) -> None:
-        if self._last_pos is not None or self._box_active:
+        if (self._last_pos is not None or self._box_active
+                or getattr(self, "_touch_gesture", None) is not None):
             return          # a camera drag / box select started meanwhile
         self._tick = getattr(self, "_tick", 0) + 1     # a new epoch memo
         ev = _HoverEvent(pos, modifiers)
@@ -1031,7 +1111,12 @@ class InteractionMixin:
         steps = math.log1p(value) / -math.log(0.9)
         # The zoom-out floor is for a notch; a pinch is many tiny steps,
         # each would take the whole floor and the view would race away.
-        self._zoom_at(steps, ev.position(), floor_share=min(1.0, abs(steps)))
+        # On macOS the gesture's position() is in the top-level window's
+        # coordinates, not the viewport's: inside the main window the zoom
+        # pinned a point offset by the toolbars and the left panel
+        # (+36, +104 px). The screen position is right on every platform.
+        pos = self.mapFromGlobal(ev.globalPosition())
+        self._zoom_at(steps, pos, floor_share=min(1.0, abs(steps)))
         self.update()
 
     def _zoom_at(self, steps: float, pos, floor_share: float = 1.0):
@@ -1082,9 +1167,11 @@ class InteractionMixin:
         if focus is not None:
             # A perceptible retreat even from a close-up: ~1 % of the
             # model's size per notch when the frame scaling alone would move
-            # the eye less than that (the "zoom is stuck" report).
-            self.camera.zoom_to(steps, focus,
-                                min_step=self._zoom_out_step() * floor_share)
+            # the eye less than that (the "zoom is stuck" report). Looking
+            # up the model size can build the lazy pick table, so do it only
+            # when zoom_to uses the retreat floor.
+            min_step = self._zoom_out_step() * floor_share if steps < 0 else 0.0
+            self.camera.zoom_to(steps, focus, min_step=min_step)
         else:
             self.camera.zoom(steps)
         self._zoom_focus = (pose(), pos.x(), pos.y(),
@@ -1142,6 +1229,14 @@ class InteractionMixin:
         # A tool that plays letters as keys (First Person's W/A/S/D) takes
         # them from the window's tool shortcuts while it is active.
         if ev.type() == QEvent.ShortcutOverride and self._tool_claims_key(ev):
+            ev.accept()
+            return True
+        # Tab moves the focus before keyPressEvent ever sees it: a tool that
+        # takes it (the Section Box's «done») gets it first.
+        if (ev.type() == QEvent.KeyPress
+                and ev.key() in (Qt.Key_Tab, Qt.Key_Backtab)
+                and self._tool_claims_key(ev)):
+            self.keyPressEvent(ev)
             ev.accept()
             return True
         # Zoom takes the lens typed in the box (35mm, 60deg): digits, and

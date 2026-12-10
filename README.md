@@ -145,8 +145,9 @@ welcome arch with all its rebar (also attached to every release as
   per-side face materials, translucency, layers, scenes, dimensions and
   leader texts. Pure Python and offline — powered by
   [OpenSKP](https://github.com/iamahsanmehmood/openskp) (see
-  [Acknowledgements](#acknowledgements)). There is no `.skp` export: to take
-  a model to another program, export COLLADA `.dae`, OBJ or glTF.
+  [Acknowledgements](#acknowledgements)). Export ▸ SKP 2017 writes a `.skp`
+  in the classic 2017 format, which the 2017 version and every later one
+  opens; OpenSKP 1.8 builds that file entirely in code, with no template.
 - **Files** — native `.igz` save/open (self-contained: textures travel inside
 the document), **import STL (with principal-plane or advanced all-surface
   coplanar merging), OBJ
@@ -281,6 +282,8 @@ Help ▸ About; those who have given the most are marked with a ★ there.
   UV mapping, image entities, style colors, back-side materials, edge display
   flags, and a full reader for the classic pre-2021 MFC container format. If
   you need to read `.skp` files from Python, use OpenSKP — and give it a star.
+  Its Rust port is compiled into IngeTrazo's engine (`ingetrazo_core`) as a
+  faster reader; its MIT notice is in `rust/ingetrazo_core/LICENSE-openskp`.
 - **[dafrobozao](https://github.com/dafrobozao)** — the Brazilian Portuguese
   translation of the interface (#54), IngeTrazo's third language.
 - **[liuandy](https://github.com/liujvnes)** — the Simplified Chinese

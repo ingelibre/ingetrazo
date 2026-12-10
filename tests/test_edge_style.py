@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from PySide6.QtGui import QVector3D
 
-from core.edge_style import AXIS_COLORS, axis_color, edge_vertices, needs_edge_renderer
+from core.edge_style import (AXIS_COLORS, EDGE_FLOATS, axis_color, edge_vertices,
+                             needs_edge_renderer)
 from core.layers import Layer
 from core.scene import Scene
 from core.style import Style
@@ -28,6 +29,8 @@ def test_edge_settings_survive_copy_library_scene_and_saved_view(tmp_path, monke
                   depth_cue=True, depth_cue_width=6,
                   extensions=True, extension_length=-8, endpoints=True,
                   endpoint_length=7, endpoint_type="triangle", endpoint_size=12,
+                  hand_drawn=True, hand_style="technical", hand_amount=7,
+                  hand_double=False,
                   dashes=False, edge_color_mode="axis")
     library.save_user_style(style)
     assert library.style_by_name("Ink").to_dict() == style.to_dict()
@@ -60,6 +63,14 @@ def test_old_documents_keep_defaults_and_malformed_sizes_are_bounded():
     assert odd.profile_cap == "butt" and odd.endpoint_type == "default"
     assert odd.endpoint_size == 1
     assert Style.from_dict({"extension_length": -999}).extension_length == -50
+    assert not old.hand_drawn and old.hand_amount == 3 and old.hand_double
+    assert old.hand_style == "sketch"
+    assert not ({"hand_drawn", "hand_style", "hand_amount", "hand_double"}
+                & set(Style().to_dict()))
+    assert Style.from_dict({"hand_style": "unknown"}).hand_style == "sketch"
+    assert Style.from_dict({"hand_style": "loose"}).hand_style == "loose"
+    assert Style.from_dict({"hand_amount": 99}).hand_amount == 10
+    assert Style.from_dict({"hand_amount": "x"}).hand_amount == 3
 
 
 def test_default_fast_path_and_layer_dash_switch():
@@ -74,6 +85,10 @@ def test_default_fast_path_and_layer_dash_switch():
     assert needs_edge_renderer(style, scene)
     style.profile_width = 1
     style.profile_cap = "round"
+    assert needs_edge_renderer(style, scene)
+    style.profile_cap = "butt"
+    assert not needs_edge_renderer(style, scene)
+    style.hand_drawn = True
     assert needs_edge_renderer(style, scene)
 
 
@@ -201,4 +216,100 @@ def test_edge_controls_apply_live_and_disabled_values_survive_refresh(tmp_path, 
     assert not panel._extension_length.isEnabled()
     panel._extensions.setChecked(True)
     assert panel._extension_length.value() == -12
+    assert not panel._hand_amount.isEnabled() and not panel._hand_double.isEnabled()
+    assert not any(b.isEnabled() for b in panel._hand_styles.buttons())
+    panel._hand_drawn.setChecked(True)
+    panel._hand_amount.setValue(6)
+    panel._hand_double.setChecked(False)
+    assert style.hand_drawn and style.hand_amount == 6 and not style.hand_double
+    assert style.hand_style == "sketch" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(1).click()
+    assert style.hand_style == "technical"
+    # A technical drawing is inked once: no double stroke to choose.
+    assert not panel._hand_double.isEnabled()
+    panel._hand_styles.button(0).click()
+    assert style.hand_style == "sketch" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(2).click()
+    assert style.hand_style == "loose" and panel._hand_double.isEnabled()
+    panel._hand_styles.button(0).click()
+    panel._hand_drawn.setChecked(False)
+    panel.refresh()
+    assert style.hand_amount == 6 and not panel._hand_amount.isEnabled()
     panel.close()
+
+
+def test_a_line_type_of_the_document_dashes_its_layers_edges():
+    """«Duplicate…» on a dashed line type made one of the document's own,
+    and the layer given it drew continuous in the model: the edges looked
+    their dashes up among the built-in line types only."""
+    from core.edge_style import MAX_DASHES, edge_dashes
+    scene = Scene()
+    scene.line_types = {
+        "Hidden 2": {"label": "Hidden 2", "pattern": [1.5, -0.75]},
+        "Dots": {"label": "Dots", "pattern": [0, -1.0]},
+        "Long": {"label": "Long", "pattern": [3, -1] * 9}}
+    scene.layers.append(Layer("Built-in", linetype="dashed_short"))
+    scene.layers.append(Layer("Own", linetype="lin:Hidden 2"))
+    for y, name in ((0.0, "Built-in"), (1.0, "Own")):
+        scene.mesh.add_edge(QVector3D(0, y, 0), QVector3D(1, y, 0)).layer = name
+    data = edge_vertices(scene.mesh, scene).reshape((-1, 2, EDGE_FLOATS))
+    assert len(data) == 2
+    for row in data:                       # the copy dashes as its original
+        assert row[0, 14] == 2
+        assert row[0, 15:17] == pytest.approx((6.0, 3.0))
+    assert edge_dashes("lin:Dots", scene) == (0.5, 1.0)   # a dot that shows
+    assert len(edge_dashes("lin:Long", scene)) == MAX_DASHES
+    assert edge_dashes("lin:gone", scene) == ()           # continuous
+    assert edge_dashes("phantom", scene) == (12.0, 1.5, 2.0, 1.5, 2.0, 1.5)
+
+
+def test_layer_and_line_type_colours_ride_with_each_edge():
+    from core.layers import set_linetype_color
+    scene = Scene()
+    scene.layers.append(Layer("Walls", color=(0.2, 0.4, 0.6)))
+    scene.layers.append(Layer("Membrane", linetype="dashed"))
+    set_linetype_color(scene, "dashed", (0.85, 0.1, 0.1))
+    for y, name in ((0.0, "Walls"), (1.0, "Membrane"), (2.0, None)):
+        edge = scene.mesh.add_edge(QVector3D(0, y, 0), QVector3D(1, y, 0))
+        if name:
+            edge.layer = name
+    rows = {round(float(r[0, 1])): r[0] for r in
+            edge_vertices(scene.mesh, scene).reshape((-1, 2, EDGE_FLOATS))}
+    assert rows[0][23:26] == pytest.approx((0.2, 0.4, 0.6))
+    assert np.all(rows[0][26:29] == -1)
+    assert rows[1][26:29] == pytest.approx((0.85, 0.1, 0.1))
+    # The default layer with no colour picked keeps the style's colour.
+    assert np.all(rows[2][23:29] == -1)
+
+
+def test_a_coloured_continuous_line_type_needs_the_styled_edges():
+    from core.layers import set_linetype_color
+    scene, style = Scene(), Style()
+    scene.layers.append(Layer("Gas"))
+    assert not needs_edge_renderer(style, scene)
+    set_linetype_color(scene, "continuous", (0.9, 0.8, 0.1))
+    assert needs_edge_renderer(style, scene)
+    style.dashes = False
+    assert not needs_edge_renderer(style, scene)
+    style.edge_color_mode = "layer"
+    assert needs_edge_renderer(style, scene)
+    assert Style.from_dict({"edge_color_mode": "layer"}).edge_color_mode == "layer"
+
+
+def test_edge_vertex_fields_do_not_share_a_name_with_the_shaders_globals():
+    # A block field named like a global of the same stage (``line_color``)
+    # is legal GLSL, yet some drivers then read the wrong attribute: every
+    # edge took another edge's colour and dashes.
+    import re
+    from core.paths import app_root
+
+    directory = app_root() / "resources" / "shaders"
+    for name in ("edges.vert", "edges.geom"):
+        source = (directory / name).read_text(encoding="utf-8")
+        block = re.search(r"EdgeVertex\s*\{(.*?)\}", source, re.S).group(1)
+        fields = set(re.findall(r"\b(\w+)\s*;", block))
+        outside = source.replace(block, "")
+        globals_ = set(re.findall(r"^(?:(?:uniform|flat|noperspective|in|out)\s+)*"
+                                  r"(?:float|int|bool|[iu]?vec[234]|mat[234])\s+(\w+)\s*[;\[=]",
+                                  outside, re.M))
+        assert fields and not fields & globals_, (name, fields & globals_)

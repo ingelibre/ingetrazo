@@ -15,6 +15,9 @@ numpy = "0.29"
 pyo3 = { version = "0.29", features = ["extension-module", "abi3-py310"] }
 rayon = "1.12.0"
 i_overlay = "9.1"
+# .skp reading (formats/skp_rust.py): the Rust port of OpenSKP, MIT,
+# not on crates.io, pinned to the same release as the Python package.
+openskp = { git = "https://github.com/iamahsanmehmood/openskp", tag = "v1.8.0" }
 
 [profile.release]
 opt-level = 3

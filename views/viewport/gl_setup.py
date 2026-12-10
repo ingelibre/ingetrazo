@@ -75,6 +75,9 @@ class GLSetupMixin:
 
         self._program = self._compile_program()
         self._style_ground_program = None
+        self._panorama_program = None
+        self._panorama_cache = None
+        self._grid_program = None
         self._watermark_textures = {}
         self._loc_mvp = self._program.uniformLocation("u_mvp")
         self._loc_color = self._program.uniformLocation("u_color")
@@ -84,6 +87,7 @@ class GLSetupMixin:
         self._loc_fog_enable = self._program.uniformLocation("u_fog_enable")
         self._loc_fog_eye = self._program.uniformLocation("u_fog_eye")
         self._loc_fog_forward = self._program.uniformLocation("u_fog_forward")
+        self._loc_fog_radial = self._program.uniformLocation("u_fog_radial")
         self._loc_fog_color = self._program.uniformLocation("u_fog_color")
         self._loc_fog_start = self._program.uniformLocation("u_fog_start")
         self._loc_fog_end = self._program.uniformLocation("u_fog_end")
@@ -102,8 +106,14 @@ class GLSetupMixin:
         # rotation of each copy (#482), against the bake's own light.
         self._loc_reshade = self._program.uniformLocation("u_reshade")
         self._loc_back_shade = self._program.uniformLocation("u_back_shade")
+        # The style's lighting (#606, #1273): set around the face passes.
+        self._loc_light_mode = self._program.uniformLocation("u_light_mode")
+        self._loc_view_dir = self._program.uniformLocation("u_view_dir")
+        self._loc_color_baked = self._program.uniformLocation("u_color_baked")
         self._program.bind()
         self._program.setUniformValue(self._loc_reshade, 0)
+        self._program.setUniformValue(self._loc_light_mode, 0)
+        self._program.setUniformValue(self._loc_color_baked, 0)
         self._program.setUniformValue(
             self._program.uniformLocation("u_light_fixed"), self._LIGHT)
         self._program.release()
@@ -132,6 +142,15 @@ class GLSetupMixin:
         self._loc_sun_dir = self._program.uniformLocation("u_sun_dir")
         self._loc_shadow_overlay = self._program.uniformLocation(
             "u_shadow_overlay")
+        # The style's shadow look: hatched fill and outline (basic.frag).
+        self._loc_shadow_look = {
+            name: self._program.uniformLocation(name)
+            for name in ("u_shadow_fill", "u_hatch_px", "u_shadow_outline_px",
+                         "u_shadow_ink", "u_shadow_tint", "u_stroke_px", "u_hatch_dir",
+                         "u_hatch_width_px", "u_shadow_dash_count")}
+        self._loc_shadow_look.update({
+            f"u_shadow_dash[{i}]": self._program.uniformLocation(f"u_shadow_dash[{i}]")
+            for i in range(8)})
         self._loc_stipple = self._program.uniformLocation("u_stipple")
         self._loc_viewport_px = self._program.uniformLocation("u_viewport_px")
         self._loc_dash_px = self._program.uniformLocation("u_dash_px")
@@ -149,6 +168,11 @@ class GLSetupMixin:
             "u_bias_const")
         self._loc_d_bias_slope_max = self._depth_program.uniformLocation(
             "u_bias_slope_max")
+        # Translucent shadows (#1387): dithered coverage of a caster.
+        self._loc_d_cast_dither = self._depth_program.uniformLocation(
+            "u_cast_dither")
+        self._loc_d_cast_opacity = self._depth_program.uniformLocation(
+            "u_cast_opacity")
         self._shadow_fbo = None
         self._shadow_key = None
         self._shadow_vp = None
@@ -398,7 +422,9 @@ class GLSetupMixin:
         layer = getattr(sc, "tile_layer", None)
         survey = getattr(sc, "photo_mesh", None)
         if (layer is not None and getattr(layer, "visible", False)) \
-                or (survey is not None and getattr(survey, "visible", False)):
+                or (survey is not None and getattr(survey, "visible", False)) \
+                or any(getattr(c, "visible", False)
+                       for c in getattr(sc, "point_clouds", None) or ()):
             cam.depth_reach = None
             return
         from core import axes as _axes
@@ -425,8 +451,32 @@ class GLSetupMixin:
 
     #: This picture's background is alpha 0 (``render_image``'s ``transparent``).
     _export_transparent = False
+    #: This picture is one face of a 360° panorama (views.panorama_export):
+    #: the sky and the fog are drawn by direction from the eye, the same in
+    #: all six faces, so the joins between them do not show.
+    _export_panorama = False
 
     # ---- Setup helpers ------------------------------------------------------
+    def _frame_program(self, attr: str, vertex: str, fragment: str):
+        """The shader program kept in ``self.<attr>``, made on first use, or
+        ``None`` when this driver does not take it: reported once and
+        remembered (``False``), so no frame raises or compiles it again."""
+        program = getattr(self, attr, None)
+        if program is None:
+            program = QOpenGLShaderProgram(self)
+            if not (program.addShaderFromSourceFile(
+                        QOpenGLShader.Vertex, str(SHADER_DIR / vertex))
+                    and program.addShaderFromSourceFile(
+                        QOpenGLShader.Fragment, str(SHADER_DIR / fragment))
+                    and program.link()):
+                import logging
+                logging.getLogger(__name__).error(
+                    "Shader %s does not work here, what it draws is left "
+                    "out:\n%s", fragment, program.log())
+                program = False
+            setattr(self, attr, program)
+        return None if program is False else program
+
     def _compile_program(self) -> QOpenGLShaderProgram:
         prog = QOpenGLShaderProgram(self)
         ok_v = prog.addShaderFromSourceFile(
@@ -640,6 +690,8 @@ class GLSetupMixin:
         could meet an old entry — the composer's lesson with frames."""
         self._pick_warm = None               # its threads end on their own
         self._inst_obb = None
+        if not keep_bakes:
+            self._inst_bounds_memo = None
         self._pick_warm_due = False
         edge_renderer = getattr(self, "_edge_renderer", None)
         if edge_renderer is not None and self.context() is not None:
@@ -676,9 +728,11 @@ class GLSetupMixin:
         self._pick_loose_memo = None
         self._lazy_native_memo = None
         self._static_occl_memo = None
+        self._overlay_flags = None        # holds the old document's protos
         self._sil_groups = None
         self._billboard_groups = None
         self._placements_memo = None
+        self._group_cuts_memo = None      # the groups' own cuts, by id()
         self._epoch_same = None
         self._pick_lazy_memo = None
         self._pick_near_memo = self._edge_near_memo = None
@@ -724,10 +778,20 @@ class GLSetupMixin:
                 "_pv_dots_vbo", "_pv_sel_e_vao", "_pv_sel_e_vbo",
                 "_pv_plain_e_vao", "_pv_plain_e_vbo",
                 "_ghost_edges_vao", "_ghost_edges_vbo", "_ghost_vcol_vao",
+                "_terrain_grid_vao", "_terrain_grid_vbo",
                 "_ghost_vcol_vbo", "_ghost_tex_vao", "_ghost_tex_vbo",
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
-                "_frame_cache_fbo", "_frame_cache", "_edge_renderer")
+                "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
+                "_cloud_program", "_cloud_gpu", "_cloud_failed",
+                # The figures that face the camera (#1648), and what was
+                # packed into their buffers: kept past a new context, the
+                # first frame bound a dead VAO — a model with a turning tree
+                # crashed going to 4 views or opening a view in a window.
+                "_turn_vcol_vao", "_turn_vcol_vbo", "_turn_tex_vao",
+                "_turn_tex_vbo", "_turn_edges_vao", "_turn_edges_vbo",
+                "_turn_dback_vao", "_turn_dback_vbo", "_turn_pack",
+                "_turning_draws_memo")
 
     def _forget_context_objects(self) -> None:
         """Forget every lazily made GL object (see ``_LAZY_GL``) and the
@@ -742,8 +806,26 @@ class GLSetupMixin:
                 setattr(self, name, None)
         self._frame_cache_prev_mvp = None   # the kept picture is forgotten
         self._fbo_size = (0, 0)
+        # The terrain's and the photo survey's buffers are made again here
+        # with room for two vertices; their old counts made the next frame
+        # read far past them (an out-of-bounds draw a driver may not
+        # survive). Until they are sent again, they are not drawn.
+        self._terrain_count = 0
+        self._photo_count = 0
         if getattr(self, "_proto_draw", None):
             self._proto_draw = {}
+        # The model's buffers (edges, faces, textured faces...) are new and
+        # empty in the new context, but the sync still remembered having
+        # sent the geometry — same version, same content key, same parts
+        # held — and skipped it: the loose model vanished until the next
+        # edit. Qt remakes the context on its own, not only when the
+        # viewport changes parent (a main window shown with a model
+        # already in it, 05-12).
+        parts = getattr(self, "_vbo_parts", None)
+        if parts:
+            parts.clear()
+        self._edges_version = -1
+        self._edges_content_key = None
         self._forget_frame_records()
 
     def _forget_frame_records(self) -> None:
@@ -770,6 +852,10 @@ class GLSetupMixin:
         self._forget_frame_records()
         self.makeCurrent()
         try:
+            panorama = getattr(self, "_panorama_cache", None)
+            if panorama is not None and panorama[1] is not None:
+                panorama[1].destroy()
+            self._panorama_cache = None
             watermarks = getattr(self, "_watermark_textures", None)
             if watermarks:
                 for _key, texture in watermarks.values():

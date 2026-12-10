@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from core.i18n import tr
 from core.watermark import Watermark
 from views.filedialogs import file_dialogs
+from views.fit_rows import min_width
 from views.icons import tool_icon
 from views.watermarks import import_image, watermark_image
 
@@ -41,13 +42,12 @@ class WatermarksPanel(QWidget):
         self.images.setMaximumHeight(120)
         self.images.currentRowChanged.connect(self._select)
         layout.addWidget(self.images)
-        buttons = QHBoxLayout()
+        buttons = self._buttons = QGridLayout()
+        buttons.setColumnStretch(0, 1)
         self.add = QPushButton(tr("Add image…"))
         self.add.clicked.connect(self._choose_image)
         self.remove = QPushButton(tr("Delete"))
         self.remove.clicked.connect(self._remove)
-        buttons.addWidget(self.add, 1)
-        buttons.addWidget(self.remove)
         self.up = QToolButton()
         self.up.setText("↑")
         self.up.setToolTip(tr("Move up"))
@@ -56,12 +56,12 @@ class WatermarksPanel(QWidget):
         self.down.setText("↓")
         self.down.setToolTip(tr("Move down"))
         self.down.clicked.connect(lambda: self._move(1))
-        buttons.addWidget(self.up)
-        buttons.addWidget(self.down)
         layout.addLayout(buttons)
+        self._narrow = None
+        self._place_buttons(False)
 
         self.options = QWidget()
-        form = QGridLayout(self.options)
+        form = self.form = QGridLayout(self.options)
         form.setContentsMargins(0, 4, 0, 0)
         form.setColumnStretch(1, 1)
         self.name = QLineEdit()
@@ -126,6 +126,30 @@ class WatermarksPanel(QWidget):
         form.addWidget(self.create_mask, 8, 0, 1, 2)
         layout.addWidget(self.options)
         layout.addStretch(1)
+
+    def _place_buttons(self, narrow: bool) -> None:
+        """Add, Delete and the arrows on one line; in a narrow panel, Add on
+        a line of its own."""
+        if narrow == self._narrow:
+            return
+        self._narrow = narrow
+        row = (self.remove, self.up, self.down)
+        for button in (self.add, *row):
+            self._buttons.removeWidget(button)
+        if narrow:
+            self._buttons.addWidget(self.add, 0, 0, 1, 3)
+            for column, button in enumerate(row):
+                self._buttons.addWidget(button, 1, column)
+        else:
+            for column, button in enumerate((self.add, *row)):
+                self._buttons.addWidget(button, 0, column)
+
+    def fit_width(self, width: int) -> None:
+        """Called by the page (views.fit_rows) with the width there is."""
+        row = (self.add, self.remove, self.up, self.down)
+        need = (sum(min_width(button) for button in row)
+                + 3 * max(0, self._buttons.horizontalSpacing()))
+        self._place_buttons(need > width)
 
     def _selected(self):
         item = self.images.currentItem()

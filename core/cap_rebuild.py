@@ -34,8 +34,10 @@ import random
 from collections import defaultdict
 from typing import Optional
 
+import numpy as np
 from PySide6.QtGui import QVector3D
 
+from core import topo_native
 from core.arrangement import (
     _TOL,
     _area_floor,
@@ -242,7 +244,71 @@ def _on_plane(pos: QVector3D, origin: QVector3D, normal: QVector3D) -> bool:
 _SAMPLE_OFF = 1e-3
 
 
+def _flat_loops(groups):
+    """``(points, xy (N,2), sizes (L,), counts (G,))`` of ``groups`` — each
+    ``(outer, holes)`` — as the Rust kernels of the "outline" family read
+    them: every loop's points one after another, each loop's length, each
+    group's number of loops. ``points`` is the same run as a list, so a plan
+    can name a point by its row and get the caller's own tuple back.
+    ``None`` when the points are not all plain ``(x, y)`` numbers (or there
+    are none): the Python twin then does the job."""
+    pts: list = []
+    sizes: list = []
+    counts: list = []
+    for outer, holes in groups:
+        loops = (outer, *holes)
+        counts.append(len(loops))
+        for loop in loops:
+            sizes.append(len(loop))
+            pts.extend(loop)
+    if not pts:
+        return None
+    try:
+        xy = np.array(pts, dtype=np.float64)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if xy.ndim != 2 or xy.shape[1] != 2:
+        return None
+    return (pts, xy, np.array(sizes, dtype=np.int64),
+            np.array(counts, dtype=np.int64))
+
+
+def _flat_segs(segs):
+    """2D segments ``((ax, ay), (bx, by))`` as a (K,4) array, or ``None``
+    when they are not plain numbers."""
+    if not segs:
+        return np.empty((0, 4), dtype=np.float64)
+    try:
+        arr = np.array(segs, dtype=np.float64)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if arr.shape != (len(segs), 2, 2):
+        return None
+    return arr.reshape(-1, 4)
+
+
+def _region_test_points(regions_xy):
+    """:func:`_region_test_point` of every ``(outer, holes)`` of
+    ``regions_xy`` in one go, by the Rust kernel — or ``None`` when it is
+    off or abstains; the caller then asks :func:`_region_test_point` region
+    by region, as it always did."""
+    if not topo_native.enabled("outline"):
+        return None
+    flat = _flat_loops(regions_xy)
+    if flat is None:
+        return None
+    return topo_native.call("outline", "outline_region_points",
+                            flat[1], flat[2], flat[3])
+
+
 def _region_test_point(outer_xy, holes_xy):
+    """One region's test point. A lone call stays in Python (handing one
+    quad to the kernel costs more than computing it); the plane rebuild asks
+    for all its regions at once with :func:`_region_test_points`."""
+    return _region_test_point_py(outer_xy, holes_xy)
+
+
+def _region_test_point_py(outer_xy, holes_xy):
     """A point inside ``outer_xy`` but outside every hole — so the classifier
     samples the region's *material*, not a void. The plain centroid of an annular
     region (a cap with a skylight) falls in the hole, which would misread it as
@@ -288,7 +354,46 @@ def _on_seg2(p, a, b, tol: float = _TOL / 2) -> bool:
     return -tol <= dot <= abx * abx + aby * aby + tol
 
 
+def _pairs_on_segs(pairs, segs) -> list:
+    """For each ``(a, b)`` of ``pairs``, whether both points lie on one
+    segment of ``segs`` (:func:`_on_seg2`): the pair runs along it."""
+    if pairs and topo_native.enabled("outline"):
+        p4, s4 = _flat_segs(pairs), _flat_segs(segs)
+        if p4 is not None and s4 is not None:
+            plan = topo_native.call("outline", "outline_pairs_on_segs",
+                                    p4, s4)
+            if plan is not None:
+                return plan
+    return _pairs_on_segs_py(pairs, segs)
+
+
+def _pairs_on_segs_py(pairs, segs) -> list:
+    return [any(_on_seg2(pa, a, b) and _on_seg2(pb, a, b) for a, b in segs)
+            for pa, pb in pairs]
+
+
 def _union_outline(solid_regions_xy, keep_segs=None) -> list:
+    """:func:`_union_outline_py` by the Rust kernel (``outline_union``) when
+    it is on and does not abstain: the kernel reads the loops as flat arrays
+    and answers with the faces as rows of them, so the loops returned hold
+    the very point tuples that came in — as the twin's do."""
+    if not isinstance(solid_regions_xy, (list, tuple)):
+        solid_regions_xy = list(solid_regions_xy)
+    if topo_native.enabled("outline"):
+        flat = _flat_loops(solid_regions_xy)
+        keep = _flat_segs(keep_segs) if flat is not None else None
+        if keep is not None:
+            pts = flat[0]
+            plan = topo_native.call("outline", "outline_union",
+                                    flat[1], flat[2], keep)
+            if plan is not None:
+                return [([pts[i] for i in outer],
+                         [[pts[i] for i in h] for h in holes])
+                        for outer, holes in plan]
+    return _union_outline_py(solid_regions_xy, keep_segs)
+
+
+def _union_outline_py(solid_regions_xy, keep_segs=None) -> list:
     """Union a set of 2D regions (each ``(outer, [holes])`` wound as the
     arrangement winds them — outer CCW, holes CW) into ``[(outer, [holes])]``,
     dropping every edge interior to the union (it appears in two solid regions,
@@ -650,10 +755,14 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
     solid_by_side: dict = {True: [], False: []}  # material on +side / on -side
     partitions: list = []
     sheets: list = []
-    for outer, holes in regions_3d:
-        outer_xy = [to2d(p) for p in outer]
-        holes_xy = [[to2d(p) for p in h] for h in holes]
-        ip_xy = _region_test_point(outer_xy, holes_xy)
+    regions_xy = [([to2d(p) for p in outer],
+                   [[to2d(p) for p in h] for h in holes])
+                  for outer, holes in regions_3d]
+    # Every region's sample point in one native call; None = ask one by one.
+    test_points = _region_test_points(regions_xy)
+    for ri, (outer_xy, holes_xy) in enumerate(regions_xy):
+        ip_xy = (test_points[ri] if test_points is not None
+                 else _region_test_point(outer_xy, holes_xy))
         ip = to3d(ip_xy)
         mat_plus = ray_parity_outside(
             ip + normal * _SAMPLE_OFF, normal, None, rng,
@@ -733,11 +842,6 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
             if _on_plane(a3, origin, normal) and _on_plane(b3, origin, normal):
                 op_rim_segs.append((to2d(a3), to2d(b3)))
 
-    def _on_op_rim(e) -> bool:
-        ea, eb = to2d(e.a), to2d(e.b)
-        return any(_on_seg2(ea, a, b) and _on_seg2(eb, a, b)
-                   for a, b in op_rim_segs)
-
     def _parts_paint(e) -> bool:
         """The edge parts two faces painted differently: the line between
         two coloured quadrants, even where the push's rim runs along it.
@@ -767,15 +871,27 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
                      and _on_plane(b, origin, normal)
                      for a, b in keep_edges)
                  else [])
+    # The plane's edges in order: a crease is kept outright; a flat edge
+    # with faces is kept unless it lies on the op's rim — asked for all of
+    # them at once (one native call), then decided in the same order.
+    plane_segs: list = []
+    flat_edges: list = []       # the edge to ask about, or None for a crease
     for e in scope_edges:
         if not (_on_plane(e.a, origin, normal) and _on_plane(e.b, origin, normal)):
             continue
         if any(abs(QVector3D.dotProduct(_fnormal(f), normal)) < 0.999
                for f in e.faces):
-            keep_segs.append((to2d(e.a), to2d(e.b)))
-        elif op is not None and e.faces and (not _on_op_rim(e)
-                                             or _parts_paint(e)):
-            keep_segs.append((to2d(e.a), to2d(e.b)))
+            plane_segs.append((to2d(e.a), to2d(e.b)))
+            flat_edges.append(None)
+        elif op is not None and e.faces:
+            plane_segs.append((to2d(e.a), to2d(e.b)))
+            flat_edges.append(e)
+    on_op_rim = iter(_pairs_on_segs(
+        [s for s, e in zip(plane_segs, flat_edges) if e is not None],
+        op_rim_segs))
+    for seg, e in zip(plane_segs, flat_edges):
+        if e is None or not next(on_op_rim) or _parts_paint(e):
+            keep_segs.append(seg)
 
     result = []
     for mat_plus, regions in solid_by_side.items():
@@ -808,6 +924,22 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
                  [[to3d(p) for p in h] for h in holes], False)
             )
     return result
+
+
+def _donor_indices(faces_xy, donors):
+    """For each ``(outer, holes)`` of ``faces_xy``, the index of the first
+    of ``donors`` — ``(outer, holes, attrs)`` — whose polygon holds the
+    face's test point, ``-1`` for none: by the Rust kernel, or ``None`` when
+    it is off or abstains."""
+    if not topo_native.enabled("outline"):
+        return None
+    flat = _flat_loops(faces_xy)
+    dflat = _flat_loops((o, hs) for o, hs, _attrs in donors)
+    if flat is None or dflat is None:
+        return None
+    plan = topo_native.call("outline", "outline_donors", flat[1], flat[2],
+                            flat[3], dflat[1], dflat[2], dflat[3])
+    return None if plan is None else plan[1]
 
 
 def _coplanar_on(face, origin, normal, cache=None) -> bool:
@@ -891,12 +1023,22 @@ def apply_rebuild(mesh, origin: QVector3D, normal: QVector3D,
          [[to2d(p) for p in h] for h in f.holes], dict(f.attrs))
         for f in old if f.attrs
     ]
+    # Which donor each rebuilt face takes after, in one native call (the
+    # loops are positions, not mesh objects: asking before the faces exist
+    # changes nothing); None = found face by face below, as always.
+    donor_idx = _donor_indices(
+        [([to2d(p) for p in outer],
+          [[to2d(p) for p in h] for h in (holes or [])])
+         for outer, holes, _i in rebuilt], donors) if donors else None
     for f in old:
         mesh.remove_face(f)
-    for outer, holes, interior in rebuilt:
+    for fi, (outer, holes, interior) in enumerate(rebuilt):
         nf = mesh.add_face(outer, holes or None)
         nf.interior = interior
-        if donors:
+        if donor_idx is not None:
+            if donor_idx[fi] >= 0:
+                nf.attrs = dict(donors[donor_idx[fi]][2])
+        elif donors:
             ip = _region_test_point([to2d(p) for p in outer],
                                     [[to2d(p) for p in h] for h in (holes or [])])
             for o_xy, hs_xy, attrs in donors:

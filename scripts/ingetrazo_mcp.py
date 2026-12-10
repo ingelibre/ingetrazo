@@ -15,10 +15,10 @@ Tools: list_documents (start here: every other call names its
 document_id, #892), run_python (transactional, one undo step per call),
 query_model, screenshot (the agent SEES the viewport), undo, redo — and
 named tools with a schema, for clients that do not allow code:
-get_scene_info, get_object_info, list_layers, set_layer_visibility,
-list_scenes, show_scene, set_camera, select, render_sheet, export_view,
-list_materials, apply_material, import_file, export_file; and for
-automation document_info, open_document, save_document, export_pdf and
+get_scene_info, get_object_info, get_takeoff, list_layers,
+set_layer_visibility, list_scenes, show_scene, set_camera, select,
+render_sheet, export_view, list_materials, apply_material, import_file,
+export_file; and for automation document_info, open_document, save_document, export_pdf and
 shutdown. Every mutation goes through IngeTrazo's command engine — the
 hermeticity guard validates the agent's recipes, and Ctrl+Z always works.
 
@@ -27,6 +27,10 @@ start first:
 
     ingetrazo_mcp.py --headless --open Casa.igz [--allow-save]
                      [--save-format json] [--allow-shutdown]
+                     [--no_mcp_python]
+
+``--no_mcp_python`` (with or without ``--headless``) takes ``run_python``
+away: not listed, refused when called — only the named tools remain.
 
 starts an IngeTrazo of its own with no window (``ingetrazo --headless``)
 on a free port, talks to it, and ends it when the client goes. When that
@@ -60,7 +64,23 @@ HOST = os.environ.get("INGETRAZO_AI_HOST", "").strip() or "127.0.0.1"
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 PROTOCOL = PROTOCOLS[0]
 DISCOVERY_TIMEOUT = 0.5
-OPERATION_TIMEOUT = 180.0
+
+
+def _operation_timeout() -> float:
+    """How long to wait for a reply: the bridge's own limit
+    (``INGETRAZO_AI_TIMEOUT``, default 180 s — plugins/ai_bridge.py
+    ``call_timeout``) plus a margin, so a slow call ends with the bridge's
+    "timed out on the UI thread" and not with a bare socket timeout here.
+    Kept stdlib-only: this process never imports the Qt plugin."""
+    raw = os.environ.get("INGETRAZO_AI_TIMEOUT", "").strip()
+    try:
+        value = float(raw) if raw else 180.0
+    except ValueError:
+        value = 180.0
+    return (value if value > 0 else 180.0) + 30.0
+
+
+OPERATION_TIMEOUT = _operation_timeout()
 
 # The recipe book the model needs, from the app's own copy — the SAME text
 # the in-app assistant teaches (core/ai_recipes.py explains what its absence
@@ -74,32 +94,52 @@ try:
     from core.ai_discovery import read_endpoints
     try:
         from core.ai_recipes import reference as _reference
-        REFERENCE = _reference("llamada")
+        REFERENCE = _reference("call", lang="en")
     except ImportError:                         # pragma: no cover - packaging
-        REFERENCE = ("IngeTrazo: Z arriba, unidades en METROS. En el scope: "
+        REFERENCE = ("IngeTrazo: Z up, units in METRES. In scope: "
                      "scene, mesh, selection, groups, layers, viewport, "
-                     "QVector3D, Mesh, Group, Edge, Face, bim. Recetario: "
-                     "revolve / extrude / prism / wall / house.")
+                     "QVector3D, Mesh, Group, Edge, Face, bim. Recipe book: "
+                     "box / revolve / extrude / prism / wall / house.")
 finally:
     if sys.path and sys.path[0] == _APP_ROOT:   # leave the process as found
         del sys.path[0]
+
+#: ``--no_mcp_python`` (or ``--no-mcp-python``): no ``run_python`` — the
+#: tool is not listed, a call to it is refused, and a window-less IngeTrazo
+#: started with ``--headless`` refuses it in its bridge too. Only the named
+#: tools with a schema remain.
+NO_PYTHON_FLAGS = ("--no_mcp_python", "--no-mcp-python")
+PYTHON_ALLOWED = True
+
+_STANCE = (
+    "These tools operate on OPEN IngeTrazo documents, live: what you write "
+    "appears on the user's screen and enters their undo history. Start "
+    "with list_documents and choose a document_id explicitly for every "
+    "call. If the document changes or closes, call list_documents again; "
+    "a window is never chosen by default.\n")
+_AUTOMATION = (
+    "Automation: document_info says what is open and what is allowed "
+    "(and the new document_id after open_document); save_document saves "
+    "(if IngeTrazo allows it); export_pdf exports the sheets; shutdown "
+    "ends a window-less IngeTrazo when you are done.")
 
 #: MCP's ``initialize`` hands this to the client before any tool is listed —
 #: the stance, with the recipes themselves on ``run_python`` where every
 #: client is sure to put them in front of the model.
 INSTRUCTIONS = (
-    "Estas herramientas operan documentos ABIERTOS de IngeTrazo, en vivo: "
-    "lo que escribas aparece en la pantalla del usuario y entra en su "
-    "historial de deshacer. Empieza por list_documents y elige explícitamente "
-    "un document_id para cada llamada. Si cambia o se cierra el documento, "
-    "vuelve a list_documents; nunca se elige una ventana por defecto.\n"
-    + REFERENCE + "\nLuego get_scene_info para ver qué hay, construye con "
-    "run_python (o con las herramientas con nombre si tu cliente no permite "
-    "código) y MIRA el resultado con screenshot, export_view o render_sheet. "
-    "Automatización: document_info dice qué está abierto y qué se permite "
-    "(y el document_id nuevo tras open_document); save_document guarda (si "
-    "IngeTrazo lo permite); export_pdf saca las láminas; shutdown cierra un "
-    "IngeTrazo sin ventana al terminar.")
+    _STANCE + REFERENCE + "\nThen get_scene_info to see what is there, "
+    "build with run_python (or with the named tools if your client does "
+    "not allow code) and LOOK at the result with screenshot, export_view "
+    "or render_sheet. " + _AUTOMATION)
+
+#: The same without ``run_python`` (``--no_mcp_python``): no recipe book —
+#: nothing here could run it.
+INSTRUCTIONS_NO_PYTHON = (
+    _STANCE + "run_python is disabled on this server (--no_mcp_python): "
+    "work with the named tools. Units are METRES, Z up. Start with "
+    "get_scene_info to see what is there, change the document with the "
+    "named tools and LOOK at the result with screenshot, export_view or "
+    "render_sheet. " + _AUTOMATION)
 
 TOOLS = [
     {
@@ -183,8 +223,8 @@ TOOLS = [
         "name": "document_info",
         "description": ("The open document: its path, whether it has unsaved "
                         "changes, the save format, its sheets and scenes "
-                        "(saved views), and whether save_document and "
-                        "shutdown are allowed."),
+                        "(saved views), and whether save_document, "
+                        "shutdown and run_python are allowed."),
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -292,6 +332,26 @@ TOOLS += [
                         "properties": {"name": _STR, "id": _STR}},
     },
     {
+        "name": "get_takeoff",
+        "description": ("Quantity takeoff (metrado) of the BIM-tagged "
+                        "objects as inge-takeoff v1 JSON: IFC GlobalId (the "
+                        "one the IFC export writes), class, name, type, "
+                        "storey, layer, material, quantities and budget "
+                        "measure in SI units (m, m2, m3, kg, und). What "
+                        "cannot be measured is absent. \"dirty\": true "
+                        "when the model has unsaved changes (the takeoff "
+                        "reads it live). Optionally only some IFC classes, "
+                        "or only the selection."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "classes": {"type": "array", "items": {"type": "string"},
+                            "description": "IFC classes, e.g. IfcWall"},
+                "selection_only": {"type": "boolean"},
+            },
+        },
+    },
+    {
         "name": "list_layers",
         "description": "The layers: name, visible, locked, folder; the active one.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -342,12 +402,17 @@ TOOLS += [
     },
     {
         "name": "select",
-        "description": ("Select groups / components by names or ids "
-                        "(mode replace, add, remove, toggle), or clear."),
+        "description": ("Select groups / components by names or ids, or "
+                        "BIM objects by IFC global_ids (mode replace, add, "
+                        "remove, toggle), or clear. global_ids the model "
+                        "does not have come back in not_found."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "names": _NAMES, "ids": _IDS,
+                "global_ids": {"type": "array", "items": {"type": "string"},
+                               "description": "IFC GlobalIds "
+                                              "(get_takeoff's global_id)"},
                 "clear": {"type": "boolean"},
                 "mode": {"type": "string",
                          "enum": ["replace", "add", "remove", "toggle"]},
@@ -390,7 +455,7 @@ TOOLS += [
         "name": "export_file",
         "description": ("Export the model by the file's extension "
                         "(absolute path): .ifc (BIM-tagged objects), .glb, "
-                        ".dae, .stl (unit, default mm), .obj, .dxf (the "
+                        ".usdz, .usda, .dae, .stl (unit, default mm), .obj, .dxf (the "
                         "view's lines). Sheets: export_pdf; pictures: "
                         "screenshot, export_view, render_sheet."),
         "inputSchema": {
@@ -439,7 +504,7 @@ _req_id = 0
 #: auto-approve; running code or opening another document is not. Every
 #: other tool changes the document through one undoable step.
 _READ_ONLY = ("list_documents", "query_model", "screenshot", "get_scene_info",
-              "get_object_info", "list_layers", "list_scenes",
+              "get_object_info", "get_takeoff", "list_layers", "list_scenes",
               "list_materials", "render_sheet", "document_info",
               "export_view")
 # Opening another document, overwriting a file or ending the program can
@@ -455,7 +520,8 @@ for _tool in TOOLS:
 
 
 def _bridge(endpoint: dict, tool: str, args: dict,
-            document_id: str | None = None) -> dict:
+            document_id: str | None = None,
+            timeout: float | None = None) -> dict:
     """Send once on a fresh socket; an uncertain operation is never replayed."""
     global _req_id
     _req_id += 1
@@ -464,7 +530,9 @@ def _bridge(endpoint: dict, tool: str, args: dict,
         request["instance_id"] = endpoint["instance_id"]
     if document_id is not None:
         request["document_id"] = document_id
-    timeout = DISCOVERY_TIMEOUT if tool == "list_documents" else OPERATION_TIMEOUT
+    if timeout is None:
+        timeout = (DISCOVERY_TIMEOUT if tool == "list_documents"
+                   else OPERATION_TIMEOUT)
     with socket.create_connection((endpoint["host"], endpoint["port"]),
                                   timeout=timeout) as connection:
         connection.sendall((json.dumps(request) + "\n").encode())
@@ -484,42 +552,103 @@ def _bridge(endpoint: dict, tool: str, args: dict,
     return reply
 
 
-def _discover() -> list[tuple[dict, dict]]:
-    """Read registry and live metadata anew; stale records are never targets."""
+def _documents_of(endpoint: dict,
+                  timeout: float | None = None) -> list[tuple[dict, dict]]:
+    """The live documents one endpoint reports. Raises OSError / ValueError
+    when it does not answer (``socket.timeout`` when it accepted the
+    connection but did not reply in time: alive, but busy)."""
+    reply = _bridge(endpoint, "list_documents", {}, timeout=timeout)
+    if not reply["ok"]:
+        return []
+    metadata = reply["result"].get("documents")
+    if not isinstance(metadata, list):
+        return []
+    documents = []
+    for document in metadata:
+        if not isinstance(document, dict):
+            continue
+        instance_id = document.get("instance_id")
+        document_id = document.get("document_id")
+        if (not isinstance(instance_id, str) or not instance_id
+                or not isinstance(document_id, str)
+                or not document_id.startswith(instance_id + ":")
+                or document_id == instance_id + ":"
+                or (endpoint.get("instance_id") is not None
+                    and endpoint["instance_id"] != instance_id)):
+            continue
+        live_endpoint = dict(endpoint, instance_id=instance_id)
+        documents.append((document, live_endpoint))
+    return documents
+
+
+def _surely_gone(endpoint: dict) -> bool:
+    """A record whose process certainly no longer exists (same machine,
+    same PID namespace): its port may belong to someone else by now."""
+    try:
+        from core import ai_discovery
+        node = endpoint.get("node")
+        if node is not None and node != ai_discovery._node():
+            return False
+        return ("pid_ns" in endpoint
+                and endpoint["pid_ns"] == ai_discovery._pid_namespace()
+                and ai_discovery._pid_gone(endpoint.get("pid")))
+    except Exception:  # noqa: BLE001 — a probe, never a failure
+        return False
+
+
+def _discover(wait_for: str | None = "*",
+              unanswered: list | None = None) -> list[tuple[dict, dict]]:
+    """Read registry and live metadata anew; stale records are never targets.
+
+    A window that takes the connection but does not answer within
+    ``DISCOVERY_TIMEOUT`` is not gone: it is busy — running a long call of
+    this agent or of another client, or drawing what one just made. Taking
+    it for gone told the agent «Document … is no longer available» and gave
+    an empty list while IngeTrazo was only working (#1838). Such a window is
+    asked again, waiting as long as an operation may take, when it is the
+    one ``wait_for`` names (an instance id, or ``"*"`` for any). A refused
+    connection is still taken at once for a window that is gone."""
     endpoints = ([{"host": HOST, "port": PORT}] if PORT is not None
                  else read_endpoints())
     documents = []
+    busy = []
     for endpoint in endpoints:
         try:
-            reply = _bridge(endpoint, "list_documents", {})
-            if not reply["ok"]:
-                continue
-            metadata = reply["result"].get("documents")
-            if not isinstance(metadata, list):
-                continue
-            for document in metadata:
-                if not isinstance(document, dict):
-                    continue
-                instance_id = document.get("instance_id")
-                document_id = document.get("document_id")
-                if (not isinstance(instance_id, str) or not instance_id
-                        or not isinstance(document_id, str)
-                        or not document_id.startswith(instance_id + ":")
-                        or document_id == instance_id + ":"
-                        or (endpoint.get("instance_id") is not None
-                            and endpoint["instance_id"] != instance_id)):
-                    continue
-                live_endpoint = dict(endpoint, instance_id=instance_id)
-                documents.append((document, live_endpoint))
+            documents.extend(_documents_of(endpoint))
+        except socket.timeout:
+            busy.append(endpoint)
+        except (OSError, ValueError):
+            continue
+    for endpoint in busy:
+        if wait_for is None or _surely_gone(endpoint):
+            continue
+        if wait_for != "*" and endpoint.get("instance_id") not in (
+                None, wait_for):
+            continue
+        try:
+            documents.extend(_documents_of(endpoint, OPERATION_TIMEOUT))
+        except socket.timeout:
+            if unanswered is not None:
+                unanswered.append(endpoint)
         except (OSError, ValueError):
             continue
     return documents
 
 
 def _target(document_id: str) -> dict:
-    for document, endpoint in _discover():
+    instance_id = document_id.split(":", 1)[0]
+    unanswered: list = []
+    for document, endpoint in _discover(wait_for=instance_id,
+                                        unanswered=unanswered):
         if document["document_id"] == document_id:
             return endpoint
+    if unanswered:
+        raise ValueError(
+            f"the IngeTrazo window of document {document_id!r} is still busy:"
+            f" it took the connection but did not answer in "
+            f"{OPERATION_TIMEOUT:g} s (a long call still running, or the "
+            "window waiting on something). The document was not closed and "
+            "nothing was undone; wait and call list_documents again")
     location = f" at {HOST}:{PORT}" if PORT is not None else ""
     raise ValueError(
         f"Document {document_id!r} is no longer available{location}. "
@@ -532,7 +661,20 @@ def _tool_result(text: str, is_error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
+def _tools() -> list[dict]:
+    """The tools this server offers: all of them, or all but
+    ``run_python`` under ``--no_mcp_python``."""
+    if PYTHON_ALLOWED:
+        return TOOLS
+    return [tool for tool in TOOLS if tool["name"] != "run_python"]
+
+
 def _call(name: str, args: dict) -> dict:
+    if name == "run_python" and not PYTHON_ALLOWED:
+        return _tool_result(
+            "run_python is disabled on this server (--no_mcp_python). "
+            "Use the named tools instead (get_scene_info, set_camera, "
+            "apply_material, import_file and the rest).", is_error=True)
     if name not in {tool["name"] for tool in TOOLS}:
         return _tool_result(f"Unknown tool: {name}", is_error=True)
     if not isinstance(args, dict):
@@ -611,11 +753,12 @@ def handle(msg: dict) -> dict | None:
                                 else PROTOCOL),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "ingetrazo", "version": "2.0.0"},
-            "instructions": INSTRUCTIONS,
+            "instructions": (INSTRUCTIONS if PYTHON_ALLOWED
+                             else INSTRUCTIONS_NO_PYTHON),
         }}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": msg_id,
-                "result": {"tools": TOOLS}}
+                "result": {"tools": _tools()}}
     if method == "tools/call":
         params = msg.get("params") or {}
         result = _call(params.get("name", ""),
@@ -709,9 +852,26 @@ def _child_ended(wait: float = 0.0) -> int | None:
         return None
 
 
+def _utf8_stdio() -> None:
+    """MCP's stdio transport is UTF-8 by definition, but Python reads and
+    writes pipes in the locale's encoding — cp1252 on Windows: a «Küche»
+    in run_python code arrived as «KÃ¼che» and matched nothing."""
+    for stream in (sys.stdin, sys.stdout):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):   # not a text file (tests)
+            pass
+
+
 def main() -> None:
-    global PORT
+    global PORT, PYTHON_ALLOWED
+    _utf8_stdio()
     argv = sys.argv[1:]
+    if any(flag in argv for flag in NO_PYTHON_FLAGS):
+        # Refused here for any IngeTrazo this server reaches; a headless
+        # child gets the flag too (_start_child passes argv on) and
+        # refuses it in its own bridge.
+        PYTHON_ALLOWED = False
     if "--headless" in argv:
         PORT = _start_child(argv)
     for line in sys.stdin:

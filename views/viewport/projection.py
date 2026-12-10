@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 from typing import Optional
+from weakref import ref
 from PySide6.QtGui import QMatrix4x4, QVector3D, QVector4D
 from views.viewport._support import _PROJECT_NATIVE_MIN, _project_px_numpy
 
@@ -207,6 +208,16 @@ class ProjectionMixin:
         if captured is not None and self._same_plane(captured, face_plane):
             return None        # the face it started on: nothing to re-plan
         return face_plane
+
+    def _sight_line(self) -> QVector3D:
+        """The way the view projects, away from the eye: eye → target in
+        every view but an oblique one (#1257), which slants — a cavalier
+        looking square at a facade still shows the ground from above, so
+        the ground, not that facade's plane, is where its points fall."""
+        sight = getattr(self.camera, "sight", None)
+        if sight is not None:
+            return sight()
+        return self.camera.target - self.camera.eye()
 
     def _ray_plane(self, origin: QVector3D, direction: QVector3D,
                    plane_point: QVector3D, plane_normal: QVector3D,
@@ -431,7 +442,7 @@ class ProjectionMixin:
             # frontal plane instead of dropping to the ground. Oblique
             # orbit views keep the ground fallback (freehand unchanged).
             from core.snap import first_point_work_plane
-            forward = self.camera.target - self.camera.eye()
+            forward = self._sight_line()
             lo, hi = self.scene.bounds()
             center = ((lo + hi) * 0.5 if lo is not None
                       else QVector3D(0.0, 0.0, 0.0))
@@ -588,7 +599,7 @@ class ProjectionMixin:
 
     def _start_point_plane(self, tool, start):
         """The camera-aware plane through the active start point."""
-        forward = (self.camera.target - self.camera.eye())
+        forward = self._sight_line()
         if forward.length() < 1e-9:
             return start, QVector3D(0.0, 0.0, 1.0)
         forward = forward.normalized()
@@ -617,7 +628,7 @@ class ProjectionMixin:
         """The vertical work plane through ``start`` when the camera sits near
         the horizon — the only orientation where cursor→ground is ambiguous
         and dragging up must move in Z. ``None`` at steeper tilts."""
-        forward = (self.camera.target - self.camera.eye())
+        forward = self._sight_line()
         if forward.length() < 1e-9:
             return None
         forward = forward.normalized()
@@ -788,10 +799,9 @@ class ProjectionMixin:
         m = self.camera.projection_matrix() * self.camera.view_matrix()
         return np.array(m.data(), dtype=np.float64).reshape(4, 4, order="F")
 
-    def _project_px(self, pts):
-        """Batch world points (N, 3) → ``(px, py, in_front)`` arrays — the
-        exact math of :meth:`_world_to_pixel`, vectorised."""
-        M = self._np_mvp()
+    def _project_px(self, pts, mvp=None):
+        """Batch world points into pixel and in-front arrays for one camera pose."""
+        M = self._np_mvp() if mvp is None else mvp
         if len(pts) >= _PROJECT_NATIVE_MIN:
             from core import _native
             mod = _native.native
@@ -957,11 +967,24 @@ class ProjectionMixin:
             table = (self._pick_lazy_table()
                      if hasattr(self, "_pick_lazy_table") else None)
             if table is not None:
-                import numpy as np
                 lo, hi = table[1], table[2]
-                ok = np.isfinite(lo).all(axis=1) & np.isfinite(hi).all(axis=1)
-                if ok.any():
-                    return float(np.linalg.norm(hi[ok].max(axis=0)
-                                                - lo[ok].min(axis=0)))
+                # Moving a placement publishes new box arrays. Reuse the
+                # diagonal while they stay, without retaining the old table.
+                memo = getattr(self, "_zoom_diag_memo", None)
+                if memo is not None and memo[0]() is lo and memo[1]() is hi:
+                    diag = memo[2]
+                else:
+                    import numpy as np
+                    ok = np.isfinite(lo).all(axis=1) & np.isfinite(hi).all(axis=1)
+                    diag = (float(np.linalg.norm(hi[ok].max(axis=0)
+                                                 - lo[ok].min(axis=0)))
+                            if ok.any() else None)
+                    self._zoom_diag_memo = (ref(lo), ref(hi), diag)
+                if diag is not None:
+                    return diag
         lo, hi = self.scene.bounds()
         return (hi - lo).length() if lo is not None else 0.0
+
+
+# The implementation that accepts a precomputed camera matrix.
+_PROJECT_PX_WITH_MVP = ProjectionMixin._project_px

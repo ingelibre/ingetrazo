@@ -121,3 +121,73 @@ def test_contributor_lines_have_translations():
     assert not missing, (
         f"{len(missing)} contributor lines have no translation entry: "
         f"{missing[:3]}")
+
+
+def test_every_message_of_the_interface_is_in_spanish():
+    """A message written in the code and in no catalogue reads in English
+    in every language with no warning: the Properties panel («Hidden»,
+    «Soft», «Front:»), the extension sources and the guide circle did in
+    a Spanish interface. Spanish is the catalogue the others are checked
+    against, so it must carry every literal ``tr("…")`` of the program."""
+    import ast
+    from core.extensions import vendored_plugin_dirs
+    root = _I18N_DIR.parent
+    spanish = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    # An included community extension (Render Studio) translates itself
+    # with its own catalogues and its own tr().
+    vendored = tuple(v.resolve() for v in vendored_plugin_dirs())
+    missing = {}
+    for folder in ("views", "tools", "plugins", "core", "formats", "georef",
+                   "analysis"):
+        for path in sorted((root / folder).rglob("*.py")):
+            if any(v in path.resolve().parents for v in vendored):
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Call)
+                        and getattr(node.func, "id", None) == "tr"
+                        and node.args
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                        and node.args[0].value
+                        and node.args[0].value not in spanish):
+                    missing.setdefault(node.args[0].value,
+                                       f"{path.name}:{node.lineno}")
+    assert not missing, f"{len(missing)} not in es.json: {list(missing.items())[:5]}"
+
+
+def test_spanish_says_tag_in_spanish():
+    data = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    odd = [v for v in data.values() if "tagge" in v.lower()]
+    assert not odd, odd[:3]
+    assert data["Workspace"] == "Espacio de trabajo"
+
+
+#: Names that read the same in most languages.
+_SAME_EVERYWHERE = frozenset({"Wavefront OBJ (*.obj)", "Wavefront OBJ (.obj)…",
+                              "SUV"})
+
+
+def test_no_message_is_left_in_english_across_the_catalogs():
+    """A message added with its English text copied into every catalog, as a
+    placeholder until translated, passes the test above and reads in English
+    everywhere: 63 of 0.6.5 (extension sources, guide circle, the
+    Properties panel) did so in 23 languages. A word that stays the same in
+    a few languages (Imperial, Expert) is fine; in most of them it is a
+    placeholder."""
+    source = json.loads((_I18N_DIR / "es.json").read_text(encoding="utf-8"))
+    others = [json.loads(p.read_text(encoding="utf-8")) for p in _FILES
+              if p.stem not in ("en", "es")]
+    copied = [k for k, v in source.items()
+              if v != k and k not in _SAME_EVERYWHERE
+              and sum(data.get(k) == k for data in others) > len(others) // 2]
+    assert not copied, f"{len(copied)} messages in English in most catalogs: {copied[:3]}"
+
+
+def test_landscape_is_the_papers_orientation():
+    """«Landscape» is the sheet turned sideways (Composer, SVG export), the
+    partner of «Portrait»: Arabic said «natural scenery» and Russian
+    «terrain» beside their «vertical» and «book» (0.6.5)."""
+    for lang, word in (("ar", "أفقي"), ("ru", "Альбомная")):
+        data = json.loads((_I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
+        assert data["Landscape"] == word

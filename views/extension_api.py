@@ -73,6 +73,14 @@ class ExtensionApp:
         self._window = window
         self.key = str(key)
 
+    @property
+    def display_name(self) -> str | None:
+        """The name IngeTrazo shows this extension by, when it is not the
+        extension's own (an included one: Render Studio is «Render»); None
+        otherwise. An extension that wants to may say it in its texts."""
+        from core.extensions import shown_name
+        return shown_name(self.key)
+
     # ---- Where things are ------------------------------------------------
     @property
     def window(self):
@@ -157,6 +165,12 @@ class ExtensionApp:
                     lambda _v, v=vp: fn() if v is win.viewport else None)
             return
         self.viewport.sceneVersionChanged.connect(lambda _v: fn())
+
+    def on_style_changed(self, fn) -> None:
+        """Call ``fn()`` whenever the display style is set or edited — the
+        Styles window, the View menu, a scene recalled — which is no edit
+        of the model and does not reach :meth:`on_document_changed`."""
+        self._window.__dict__.setdefault("_style_change_hooks", []).append(fn)
 
     def on_document_closed(self, fn) -> None:
         """Call ``fn(scene)`` when a project's tab is closed, with the

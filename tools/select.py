@@ -18,13 +18,19 @@ Behavior:
 """
 from __future__ import annotations
 
+import math
+
 from views import prompts as _prompts
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QMatrix4x4
 
 from core.dimension import Dimension
 from core.textlabel import TextLabel
-from core.group import Group
+from core.group import Group, effective_material
+from core.layers import object_layer
+from core.materials import material_sig
+from core.scene import Scene
 from core.mesh import Edge, Face
 from core.guide import is_guide
 from core.section import SectionBox, SectionPlane
@@ -87,6 +93,296 @@ def _seg_rect_mask(ax, ay, bx, by, ok, rect, crossing):
     return cross
 
 
+# ---- Regions: the box, and the lasso drawn around what to take ----------------
+#
+# Every test the box makes asks the same few questions of its rectangle: is
+# this point inside, does this segment touch it, does it lie wholly inside.
+# A region answers them, so a lasso — any closed outline on the screen —
+# takes exactly what the box would take, by the same rules, wherever the
+# box looks: loose geometry, groups and components, guides, dimensions and
+# labels. The rectangle keeps the box's own arithmetic, unchanged.
+
+class _Region:
+    """A selection outline on the screen, in pixels."""
+    #: A projection keeps what is inside a box inside the hull of its
+    #: corners; a region that is not convex cannot be trusted with that.
+    convex = True
+    bbox: tuple = (0.0, 0.0, 0.0, 0.0)
+
+    def contains(self, p) -> bool:
+        raise NotImplementedError
+
+    def touches(self, a, b) -> bool:
+        """Segment ``a-b`` has a point inside or crosses the outline."""
+        raise NotImplementedError
+
+    def encloses(self, a, b) -> bool:
+        """Segment ``a-b`` lies wholly inside."""
+        raise NotImplementedError
+
+    def inside_mask(self, xs, ys, ok):
+        raise NotImplementedError
+
+    def seg_mask(self, ax, ay, bx, by, ok, crossing):
+        raise NotImplementedError
+
+
+class _RectRegion(_Region):
+    """The rubber-band box: ``(x0, y0, x1, y1)``, normalized."""
+
+    def __init__(self, rect) -> None:
+        self.rect = tuple(float(v) for v in rect)
+        self.bbox = self.rect
+
+    def contains(self, p) -> bool:
+        return _pt_in_rect(p, self.rect)
+
+    def touches(self, a, b) -> bool:
+        return _seg_rect_overlap(a, b, self.rect)
+
+    def encloses(self, a, b) -> bool:
+        return _pt_in_rect(a, self.rect) and _pt_in_rect(b, self.rect)
+
+    def inside_mask(self, xs, ys, ok):
+        x0, y0, x1, y1 = self.rect
+        return ok & (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+
+    def seg_mask(self, ax, ay, bx, by, ok, crossing):
+        return _seg_rect_mask(ax, ay, bx, by, ok, self.rect, crossing)
+
+
+#: A lasso keeps at most this many corners: a freehand stroke delivers one
+#: point per mouse move, and every test walks the outline once per corner.
+LASSO_MAX_POINTS = 256
+
+
+def simplify_outline(points, tolerance: float = 1.5,
+                     limit: int = LASSO_MAX_POINTS) -> list:
+    """``points`` (screen pixels) with the corners that bend it less than
+    ``tolerance`` px dropped (Ramer–Douglas–Peucker, iterative), the
+    tolerance doubled until at most ``limit`` remain. Repeated points go
+    first."""
+    pts = []
+    for p in points:
+        q = (float(p[0]), float(p[1]))
+        if not pts or abs(q[0] - pts[-1][0]) + abs(q[1] - pts[-1][1]) > 1e-9:
+            pts.append(q)
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts.pop()
+    if len(pts) <= 3:
+        return pts
+
+    def rdp(tol):
+        keep = [False] * len(pts)
+        keep[0] = keep[-1] = True
+        stack = [(0, len(pts) - 1)]
+        while stack:
+            i, j = stack.pop()
+            ax, ay = pts[i]
+            bx, by = pts[j]
+            dx, dy = bx - ax, by - ay
+            norm = (dx * dx + dy * dy) ** 0.5
+            far, at = -1.0, -1
+            for k in range(i + 1, j):
+                px, py = pts[k]
+                if norm < 1e-12:
+                    d = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
+                else:
+                    d = abs(dy * (px - ax) - dx * (py - ay)) / norm
+                if d > far:
+                    far, at = d, k
+            if at >= 0 and far > tol:
+                keep[at] = True
+                stack.append((i, at))
+                stack.append((at, j))
+        return [p for p, k in zip(pts, keep) if k]
+
+    tol = tolerance
+    out = rdp(tol)
+    while len(out) > limit:
+        tol *= 2.0
+        out = rdp(tol)
+    return out
+
+
+def outline_area(points) -> float:
+    """Signed area of the closed outline in screen pixels (y down):
+    positive when it was drawn clockwise as seen on the screen."""
+    n = len(points)
+    s = 0.0
+    for i in range(n):
+        x0, y0 = points[i]
+        x1, y1 = points[(i + 1) % n]
+        s += x0 * y1 - x1 * y0
+    return 0.5 * s
+
+
+class LassoRegion(_Region):
+    """Any closed outline on the screen. Inside is the even–odd rule; a
+    point on the outline counts as inside, as on the box's border."""
+
+    def __init__(self, points) -> None:
+        import numpy as np
+        pts = simplify_outline(points)
+        if len(pts) < 3:
+            # A lasso smaller than the thinning's tolerance keeps its own
+            # corners rather than collapse to a line.
+            pts = simplify_outline(points, tolerance=0.0)
+        if len(pts) < 3:
+            raise ValueError("a lasso needs three corners")
+        self.points = pts
+        self.px = np.array([p[0] for p in pts], dtype=np.float64)
+        self.py = np.array([p[1] for p in pts], dtype=np.float64)
+        self.qx = np.roll(self.px, -1)
+        self.qy = np.roll(self.py, -1)
+        self.bbox = (float(self.px.min()), float(self.py.min()),
+                     float(self.px.max()), float(self.py.max()))
+        self.convex = self._is_convex()
+
+    def _is_convex(self) -> bool:
+        n = len(self.points)
+        sign = 0
+        for i in range(n):
+            ax, ay = self.points[i]
+            bx, by = self.points[(i + 1) % n]
+            cx, cy = self.points[(i + 2) % n]
+            z = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+            if abs(z) < 1e-9:
+                continue
+            s = 1 if z > 0 else -1
+            if sign == 0:
+                sign = s
+            elif s != sign:
+                return False
+        return True
+
+    # ---- One at a time (the per-entity walk) ---------------------------------
+    def _in_bbox(self, p) -> bool:
+        x0, y0, x1, y1 = self.bbox
+        return x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+
+    def _on_outline(self, p) -> bool:
+        x, y = p
+        pts = self.points
+        n = len(pts)
+        for i in range(n):
+            ax, ay = pts[i]
+            bx, by = pts[(i + 1) % n]
+            cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+            if abs(cross) > 1e-6 * max(1.0, abs(bx - ax) + abs(by - ay)):
+                continue
+            if (min(ax, bx) - 1e-9 <= x <= max(ax, bx) + 1e-9
+                    and min(ay, by) - 1e-9 <= y <= max(ay, by) + 1e-9):
+                return True
+        return False
+
+    def contains(self, p) -> bool:
+        if not self._in_bbox(p):
+            return False
+        x, y = p
+        inside = False
+        pts = self.points
+        n = len(pts)
+        j = n - 1
+        for i in range(n):
+            xi, yi = pts[i]
+            xj, yj = pts[j]
+            if (yi > y) != (yj > y):
+                xc = xj + (y - yj) * (xi - xj) / (yi - yj)
+                if x < xc:
+                    inside = not inside
+            j = i
+        return inside or self._on_outline(p)
+
+    def _crosses(self, a, b) -> bool:
+        pts = self.points
+        n = len(pts)
+        return any(_seg_seg_2d(a, b, pts[i], pts[(i + 1) % n])
+                   for i in range(n))
+
+    def touches(self, a, b) -> bool:
+        if self.contains(a) or self.contains(b):
+            return True
+        x0, y0, x1, y1 = self.bbox
+        if (max(a[0], b[0]) < x0 or min(a[0], b[0]) > x1
+                or max(a[1], b[1]) < y0 or min(a[1], b[1]) > y1):
+            return False
+        return self._crosses(a, b)
+
+    def encloses(self, a, b) -> bool:
+        if not (self.contains(a) and self.contains(b)):
+            return False
+        return self.convex or not self._crosses(a, b)
+
+    # ---- Many at once (NumPy, import-scale meshes) ----------------------------
+    def inside_mask(self, xs, ys, ok):
+        import numpy as np
+        x0, y0, x1, y1 = self.bbox
+        cand = ok & (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+        out = np.zeros(len(xs), dtype=bool)
+        idx = np.nonzero(cand)[0]
+        if not len(idx):
+            return out
+        x = xs[idx]
+        y = ys[idx]
+        inside = np.zeros(len(idx), dtype=bool)
+        on = np.zeros(len(idx), dtype=bool)
+        for ax, ay, bx, by in zip(self.px, self.py, self.qx, self.qy):
+            straddle = (ay > y) != (by > y)
+            if straddle.any():
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    xc = bx + (y - by) * (ax - bx) / (ay - by)
+                inside ^= straddle & (x < xc)
+            cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+            tol = 1e-6 * max(1.0, abs(bx - ax) + abs(by - ay))
+            on |= ((np.abs(cross) <= tol)
+                   & (x >= min(ax, bx) - 1e-9) & (x <= max(ax, bx) + 1e-9)
+                   & (y >= min(ay, by) - 1e-9) & (y <= max(ay, by) + 1e-9))
+        out[idx] = inside | on
+        return out
+
+    def _cross_mask(self, ax, ay, bx, by, todo):
+        """Which of the ``todo`` segments properly cross the outline."""
+        import numpy as np
+        hit = np.zeros(len(ax), dtype=bool)
+        x0, y0, x1, y1 = self.bbox
+        todo = (todo & (np.maximum(ax, bx) >= x0) & (np.minimum(ax, bx) <= x1)
+                & (np.maximum(ay, by) >= y0) & (np.minimum(ay, by) <= y1))
+        idx = np.nonzero(todo)[0]
+        if not len(idx):
+            return hit
+        sax, say, sbx, sby = ax[idx], ay[idx], bx[idx], by[idx]
+        got = np.zeros(len(idx), dtype=bool)
+        for px, py, qx, qy in zip(self.px, self.py, self.qx, self.qy):
+            d1 = (qx - px) * (say - py) - (qy - py) * (sax - px)
+            d2 = (qx - px) * (sby - py) - (qy - py) * (sbx - px)
+            d3 = (sbx - sax) * (py - say) - (sby - say) * (px - sax)
+            d4 = (sbx - sax) * (qy - say) - (sby - say) * (qx - sax)
+            got |= (d1 * d2 < 0) & (d3 * d4 < 0)
+        hit[idx] = got
+        return hit
+
+    def seg_mask(self, ax, ay, bx, by, ok, crossing):
+        in_a = self.inside_mask(ax, ay, ok)
+        in_b = self.inside_mask(bx, by, ok)
+        if not crossing:
+            both = in_a & in_b
+            if self.convex or not both.any():
+                return both
+            return both & ~self._cross_mask(ax, ay, bx, by, both)
+        cross = in_a | in_b
+        todo = ok & ~cross
+        if todo.any():
+            cross |= self._cross_mask(ax, ay, bx, by, todo)
+        return cross
+
+
+def as_region(rect) -> _Region:
+    """The region a box test reads: a region as it is, a rectangle tuple
+    as the classic box."""
+    return rect if isinstance(rect, _Region) else _RectRegion(rect)
+
+
 def _box_loose_fast(viewport, rect, crossing):
     """Vectorized box select over the loose mesh: edges via the cached
     screen projection, faces derived from their boundary edges. Returns
@@ -107,7 +403,7 @@ def _box_loose_fast(viewport, rect, crossing):
     edges_all = idx.edges
     if len(edges_all) != len(ax):
         return None
-    mask = _seg_rect_mask(ax, ay, bx, by, ok, rect, crossing)
+    mask = as_region(rect).seg_mask(ax, ay, bx, by, ok, crossing)
     sel = viewport.scene.entity_selectable
     # What the context lets a click take. The index also carries the rest of
     # the model's loose edges (a reference while a group is open); those are
@@ -216,7 +512,7 @@ def _local_bounds(ch):
     return bounds
 
 
-def _placement_side(viewport, pg, rect):
+def _placement_side(viewport, pg, rect, project):
     """``"in"`` when everything the box test reads of placement ``pg``
     projects inside ``rect``, ``"out"`` when all of it lies past one side
     of it, ``"empty"`` when it has nothing, None when that takes the full
@@ -241,11 +537,14 @@ def _placement_side(viewport, pg, rect):
                     for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
     if tp is not None:
         box = tp(box)
-    xs, ys, ok = viewport._project_px(box)
+    xs, ys, ok = project(box)
     if not ok.all():
         return None
-    x0, y0, x1, y1 = rect
-    if ((xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)).all():
+    region = as_region(rect)
+    x0, y0, x1, y1 = region.bbox
+    # «In» trusts the hull of the corners: only a convex outline holds a
+    # hull whose corners it holds (a lasso bent round a corner does not).
+    if region.convex and region.inside_mask(xs, ys, ok).all():
         return "in"
     if (xs < x0).all() or (xs > x1).all() or (ys < y0).all() \
             or (ys > y1).all():
@@ -253,12 +552,13 @@ def _placement_side(viewport, pg, rect):
     return None
 
 
-def _box_group_fast(viewport, group, rect, crossing):
+def _box_group_fast(viewport, group, rect, crossing, project=None):
     """Vectorized box test for one (non-billboard) group via its chunk
     arrays. True/False, or None to fall back to the per-vertex walk."""
+    if project is None:
+        project = getattr(viewport, "_project_px", None)
     if (getattr(group, "billboard", False)
-            or getattr(viewport, "_group_chunk", None) is None
-            or getattr(viewport, "_project_px", None) is None):
+            or getattr(viewport, "_group_chunk", None) is None or project is None):
         return None
     # A component's geometry lives in the placements it holds, each with its
     # own chunk: reading only the top-level one found an EMPTY array for an
@@ -266,6 +566,7 @@ def _box_group_fast(viewport, group, rect, crossing):
     # walk — 1.15M vertices for the hedge.
     expand = getattr(viewport, "_expand_placements", None)
     places = expand(group) if expand is not None else [group]
+    region = as_region(rect)
     seen = False
     try:
         for pg in places:
@@ -273,7 +574,7 @@ def _box_group_fast(viewport, group, rect, crossing):
             # wholly past one of its sides, answers without its triangles:
             # on a model of 2 000 instances the corners of every triangle
             # carried to world and projected were most of a box's 5 s.
-            side = _placement_side(viewport, pg, rect)
+            side = _placement_side(viewport, pg, region, project)
             if side == "empty":
                 continue
             seen = True
@@ -287,21 +588,129 @@ def _box_group_fast(viewport, group, rect, crossing):
                 continue
             ch, tv, tp = _box_source(viewport, pg)
             for points, paired in _box_point_batches(ch, tv, tp):
-                xs, ys, ok = viewport._project_px(points)
-                x0, y0, x1, y1 = rect
-                inside = ok & (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+                xs, ys, ok = project(points)
+                inside = region.inside_mask(xs, ys, ok)
                 if not crossing:
                     if not inside.all():
                         return False
+                    # Every corner inside a bent lasso, an edge still
+                    # running out past its bend.
+                    if paired and not region.convex and not region.seg_mask(
+                            xs[0::2], ys[0::2], xs[1::2], ys[1::2],
+                            ok[0::2] & ok[1::2], False).all():
+                        return False
                 elif inside.any():
                     return True
-                elif paired and _seg_rect_mask(
+                elif paired and region.seg_mask(
                         xs[0::2], ys[0::2], xs[1::2], ys[1::2],
-                        ok[0::2] & ok[1::2], rect, True).any():
+                        ok[0::2] & ok[1::2], True).any():
                     return True
     except Exception:  # noqa: BLE001
         return None
     return (not crossing) if seen else None
+
+
+# Batch only the built-in selection policy. Reordered calls can be observable
+# when a test viewport or a plugin uses custom selection or visibility rules.
+_BOX_SCENE_METHODS = {
+    name: getattr(Scene, name) for name in (
+        "entity_selectable", "entity_visible", "entity_locked", "entity_hidden",
+        "_object_hidden", "_face_hidden", "similar_hidden", "outside_section_box",
+        "_layer_state", "layer", "edit_definition", "_open_group_layer",
+    )
+}
+
+
+def _box_broad_verdicts(viewport, groups, rect, project):
+    """Classify the flat placements with conclusive projections in one tile."""
+    import numpy as np
+    from views.viewport import _paint_of, _proto_wrapper
+
+    slots, boxes, matrices = [], [], []
+    by_source, by_wrapper = {}, {}
+    for row, g in enumerate(groups):
+        xf, mesh = g.xform, g.mesh
+        if type(xf) is not QMatrix4x4 or mesh is None or g.children or g.billboard:
+            continue
+        try:
+            key = (id(mesh), object_layer(g), material_sig(effective_material(g)))
+            if key not in by_source:
+                wrapper = _proto_wrapper(viewport, mesh, _paint_of(viewport, g))
+                wrapper_id = id(wrapper)
+                if wrapper_id not in by_wrapper:
+                    by_wrapper[wrapper_id] = _local_bounds(viewport._group_chunk(wrapper))
+                by_source[key] = by_wrapper[wrapper_id]
+            bounds = by_source[key]
+            if bounds is None:
+                continue
+            values = xf.data()
+        except Exception:  # noqa: BLE001 — the original per-group path can answer
+            continue
+        slots.append(row)
+        boxes.append(bounds)
+        matrices.append(values)
+    if not slots:
+        return {}
+    try:
+        bounds = np.asarray(boxes, dtype=np.float64)
+        m = np.asarray(matrices, dtype=np.float64)
+        # Match _placed_maps' term and corner order.
+        tx = bounds[:, :, 0, None] * m[:, None, 0:3]
+        ty = bounds[:, :, 1, None] * m[:, None, 4:7]
+        tz = bounds[:, :, 2, None] * m[:, None, 8:11]
+        world = (tx[:, :, None, None, :] + ty[:, None, :, None, :]) + tz[:, None, None, :, :]
+        world += m[:, None, None, None, 12:15]
+        x, y, ok = (a.reshape(-1, 8) for a in project(world.reshape(-1, 3)))
+        left, top, right, bottom = rect
+        inside = ((x >= left) & (x <= right) & (y >= top) & (y <= bottom)).all(axis=1)
+        outside = ((x < left).all(axis=1) | (x > right).all(axis=1)
+                   | (y < top).all(axis=1) | (y > bottom).all(axis=1))
+        return {row: bool(hit) for row, good, hit in zip(
+            slots, ok.all(axis=1) & (inside | outside), inside) if good}
+    except Exception:  # noqa: BLE001 — try the existing geometry path
+        return {}
+
+
+def _box_group_verdicts(viewport, candidates, rect, crossing):
+    """Share a camera matrix per marquee and batch conclusive group bounds."""
+    from views.viewport import Viewport, _BOX_GROUP_METHODS
+    from views.viewport.projection import _PROJECT_NATIVE_MIN, _PROJECT_PX_WITH_MVP
+
+    scene = viewport.scene
+    selectable = scene.entity_selectable
+    project = project_px = getattr(viewport, "_project_px", None)
+    stock_project = getattr(project_px, "__func__", None) is _PROJECT_PX_WITH_MVP
+    if stock_project:
+        mvp = None
+
+        def project(points):
+            nonlocal mvp
+            if mvp is None:
+                mvp = viewport._np_mvp()
+            return project_px(points, mvp)
+
+    tile = min(255, (_PROJECT_NATIVE_MIN - 1) // 8)
+    if (type(candidates) is not list or len(candidates) < 64
+            or tile < 2 or type(viewport) is not Viewport or not stock_project
+            or type(scene) is not Scene or any(
+                name in vars(scene) or getattr(Scene, name) is not method
+                for name, method in _BOX_SCENE_METHODS.items())
+            or (getattr(viewport._expand_placements, "__func__", None),
+                getattr(viewport._group_chunk, "__func__", None)) != _BOX_GROUP_METHODS
+            or any(type(g) is not Group for g in candidates)):
+        for g in candidates:
+            if selectable(g):
+                yield g, _box_group_fast(viewport, g, rect, crossing, project)
+        return
+
+    for offset in range(0, len(candidates), tile):
+        groups = [g for g in candidates[offset:offset+tile] if selectable(g)]
+        verdicts = _box_broad_verdicts(viewport, groups, rect, project)
+        for row, group in enumerate(groups):
+            verdict = verdicts.get(row)
+            if verdict is None:
+                verdict = _box_group_fast(viewport, group, rect, crossing, project)
+            yield group, verdict
 
 
 def _frame_projector(viewport):
@@ -357,11 +766,179 @@ class SelectTool(Tool):
     uses_snap = False  # selecting picks geometry; no snap markers
     box_select = True   # supports the rubber-band window / crossing box
 
+    #: A live platform's handle being dragged (tools/terrain_platform.py).
+    _platform_drag = None
+    #: The platform handle under the cursor, ``(kind, index)``.
+    _platform_hover = None
+    #: A terrain outline's corner being dragged (tools/terrain_outline.py),
+    #: and the outline handle under the cursor.
+    _outline_drag = None
+    _outline_hover = None
+
     def on_activate(self, viewport) -> None:
-        pass
+        self._platform_drag = None
+        self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
 
     def on_deactivate(self, viewport) -> None:
         viewport.set_hover(None)
+        self._platform_drag = None
+        self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
+
+    # ---- A live platform's handles (core/terrain_platform.py) ---------------
+    def _platform_press(self, ctx: ToolContext) -> bool:
+        """A press on a handle of the selected platform starts dragging it."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        if got is None:
+            return False
+        platform, terrain = got
+        from core.terrain_platform import describe
+        desc = describe(platform)
+        if desc is None:
+            return False
+        hit = handles.pick(ctx.viewport, terrain, handles.State(*desc),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._platform_drag = handles.Drag(
+            ctx.viewport, platform, terrain, hit[0], hit[1],
+            ctx.screen.x(), ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _outline_press(self, ctx: ToolContext) -> bool:
+        """A press on a corner (or a side's middle) of the selected
+        terrain's outline starts dragging it."""
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        if terrain is None:
+            return False
+        from core.terrain_outline import outline as outline_of
+        hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._outline_drag = outline.Drag(ctx.viewport, terrain, hit[0],
+                                          hit[1], ctx.screen.x(),
+                                          ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _outline_finish(self, viewport) -> None:
+        drag, self._outline_drag = self._outline_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.terrain])
+        viewport.update()
+
+    def _outline_hover_at(self, ctx: ToolContext) -> bool:
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        hit = None
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                               ctx.screen.x(), ctx.screen.y())
+        if hit != self._outline_hover:
+            self._outline_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(outline.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
+
+    def _platform_finish(self, viewport) -> None:
+        drag, self._platform_drag = self._platform_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.platform])
+        viewport.update()
+
+    def on_release(self, viewport) -> None:
+        if self._platform_drag is not None:
+            self._platform_finish(viewport)
+        if self._outline_drag is not None:
+            self._outline_finish(viewport)
+
+    def on_cancel(self, viewport) -> None:
+        if (self._platform_drag is not None
+                or self._outline_drag is not None):
+            self._platform_drag = None
+            self._outline_drag = None
+            viewport.update()
+
+    def on_value(self, viewport, value) -> bool:
+        drag = self._platform_drag
+        if drag is None or isinstance(value, tuple):
+            return False
+        if not drag.type_value(float(value)):
+            return False
+        self._platform_finish(viewport)
+        return True
+
+    def draw_overlay(self, viewport, painter) -> None:
+        from tools import terrain_platform as handles
+        from tools import terrain_outline as outline
+        odrag = self._outline_drag
+        if odrag is not None:
+            outline.draw(viewport, painter, odrag.terrain, odrag.poly,
+                         drag=odrag)
+            return
+        terrain = outline.selected_terrain(viewport)
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            outline.draw(viewport, painter, terrain, outline_of(terrain),
+                         hover=self._outline_hover)
+            return
+        drag = self._platform_drag
+        if drag is not None:
+            handles.draw(viewport, painter, drag.terrain, drag.state, drag)
+            return
+        got = handles.selected_platform(viewport)
+        if got is None:
+            return
+        from core.terrain_platform import describe
+        desc = describe(got[0])
+        if desc is not None:
+            handles.draw(viewport, painter, got[1], handles.State(*desc),
+                         hover=self._platform_hover)
+
+    def _platform_hover_at(self, ctx: ToolContext) -> bool:
+        """Track the handle under the cursor; True while one is (the status
+        bar names what it does, and the pick below is skipped)."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        hit = None
+        if got is not None:
+            from core.terrain_platform import describe
+            desc = describe(got[0])
+            if desc is not None:
+                hit = handles.pick(ctx.viewport, got[1],
+                                   handles.State(*desc),
+                                   ctx.screen.x(), ctx.screen.y())
+        if hit != self._platform_hover:
+            self._platform_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(handles.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
 
     def _pick(self, viewport, screen_x: float, screen_y: float):
         """A group (picked as a unit) takes priority; then the edge under the
@@ -375,6 +952,11 @@ class SelectTool(Tool):
             label = pick_label(screen_x, screen_y, rect_only=True)
             if label is not None:
                 return label
+        # A dimension's value text overdraws the model the same way (#1039).
+        pick_dim_text = getattr(viewport, "pick_dimension_text", None)
+        dim = pick_dim_text(screen_x, screen_y) if pick_dim_text else None
+        if dim is not None:
+            return dim
         group = viewport.pick_group(screen_x, screen_y)
         # Only an edge the user can SEE takes the click (issue #71): the
         # hidden seams of a smooth surface, or edges behind the model, left
@@ -439,8 +1021,11 @@ class SelectTool(Tool):
         """The viewport asks before a press turns into a rubber band: a
         press on an arrow of the SELECTED section box picks up the Section
         Box tool and starts sliding that face — the arrows are there to be
-        pulled. True if it took the press."""
+        pulled. A press on a handle of the selected live platform starts
+        dragging that handle. True if it took the press."""
         viewport = ctx.viewport
+        if self._platform_press(ctx) or self._outline_press(ctx):
+            return True
         shown = getattr(viewport, "_section_boxes_shown", None)
         if shown is None:
             return False
@@ -528,14 +1113,26 @@ class SelectTool(Tool):
         viewport = ctx.viewport
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         if isinstance(entity, Group):
+            # A live boolean's result: a double click on what one of its
+            # pieces made (a hole's side, what a union added) opens THAT
+            # piece, a box or a cylinder alike, and the result follows each
+            # change (core/live_cut.py). Its own surface opens it as before.
+            from core.live_cut import piece_at
+            piece = piece_at(viewport.scene, entity,
+                             getattr(ctx, "world", None))
+            if piece is not None:
+                entity = piece
             # A 3D text too: double-click ENTERS it, as users expect (its
             # letters are groups); re-editing the text is the right-click's
             # «Edit 3D Text…» (Marco, 2026-09-18).
             viewport.begin_group_edit(entity)
             return
         if isinstance(entity, SectionBox):
-            # Double-clicking the section box takes up its tool: its faces
-            # and arrows to drag.
+            # Double-clicking the section box takes up its tool on THAT box:
+            # it cuts, its faces and arrows to drag. Selected first — a grey
+            # one (Show all section boxes) not yet picked made the tool put a
+            # new box in instead (#1552).
+            viewport.scene.select([entity])
             window = viewport.window() if hasattr(viewport, "window") \
                 else None
             activate = getattr(window, "_activate_tool", None)
@@ -545,7 +1142,8 @@ class SelectTool(Tool):
         if isinstance(entity, SectionPlane):
             # Double-clicking a section plane toggles the active cut.
             viewport.history.execute(SetActiveSectionCommand(
-                None if entity.active else entity))
+                None if entity.active else entity,
+                owner=getattr(entity, "owner", None)))
             viewport.scene.select([entity])
             viewport.update()
             return
@@ -568,10 +1166,8 @@ class SelectTool(Tool):
             from PySide6.QtWidgets import QInputDialog
             from core.i18n import tr
             from core.history import EditDimensionTextCommand
-            fmt = getattr(viewport, "_format_dim_value", None)
             style = getattr(viewport.scene, "dimension_style", {}) or {}
-            measured = (fmt(entity.value(), style) if fmt is not None
-                        else entity.label())
+            measured = entity.formatted_value(style)
             current = entity.text if entity.text else measured
             text, ok = _prompts.get_text(
                 viewport.window(), tr("Dimension"),
@@ -622,6 +1218,18 @@ class SelectTool(Tool):
 
     def on_hover(self, ctx: ToolContext) -> None:
         viewport = ctx.viewport
+        drag = self._platform_drag
+        if drag is not None:
+            drag.hover(viewport, ctx.screen.x(), ctx.screen.y(), ctx.world)
+            viewport.update()
+            return
+        odrag = self._outline_drag
+        if odrag is not None:
+            odrag.hover(viewport, ctx.screen.x(), ctx.screen.y())
+            viewport.update()
+            return
+        if self._platform_hover_at(ctx) or self._outline_hover_at(ctx):
+            return
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         # A face under the cursor is not marked (#832:
         # «very visually distracting»); edges still light up, thin lines
@@ -631,9 +1239,10 @@ class SelectTool(Tool):
 
     def on_box_select(self, viewport, rect, crossing: bool,
                       additive: bool = False, mode: str | None = None) -> None:
+        region = as_region(rect)
         w2p = _frame_projector(viewport)
         picked = []
-        fast = _box_loose_fast(viewport, rect, crossing)
+        fast = _box_loose_fast(viewport, region, crossing)
         if fast is not None:
             picked.extend(fast[0])
             picked.extend(fast[1])
@@ -647,9 +1256,9 @@ class SelectTool(Tool):
             if pa is None or pb is None:
                 continue
             if crossing:
-                if _seg_rect_overlap(pa, pb, rect):
+                if region.touches(pa, pb):
                     picked.append(edge)
-            elif _pt_in_rect(pa, rect) and _pt_in_rect(pb, rect):
+            elif region.encloses(pa, pb):
                 picked.append(edge)
         for face in loose_iter[1]:
             if not viewport.scene.entity_selectable(face):
@@ -659,12 +1268,13 @@ class SelectTool(Tool):
                 continue
             if crossing:
                 n = len(pts)
-                touches = any(_pt_in_rect(p, rect) for p in pts) or any(
-                    _seg_rect_overlap(pts[i], pts[(i + 1) % n], rect) for i in range(n)
+                touches = any(region.contains(p) for p in pts) or any(
+                    region.touches(pts[i], pts[(i + 1) % n]) for i in range(n)
                 )
                 if touches:
                     picked.append(face)
-            elif all(_pt_in_rect(p, rect) for p in pts):
+            elif all(region.encloses(pts[i], pts[(i + 1) % len(pts)])
+                     for i in range(len(pts))):
                 picked.append(face)
         # Groups and component instances (the "box select skips groups"
         # report). Window mode: every vertex inside. Crossing mode: any vertex
@@ -679,10 +1289,7 @@ class SelectTool(Tool):
         candidates = (getattr(viewport.scene, "groups", []) if ctx is None
                       else (getattr(ctx, "children", None) or []))
         if candidates:
-            for group in candidates:
-                if not viewport.scene.entity_selectable(group):
-                    continue
-                verdict = _box_group_fast(viewport, group, rect, crossing)
+            for group, verdict in _box_group_verdicts(viewport, candidates, rect, crossing):
                 if verdict is not None:
                     if verdict:
                         picked.append(group)
@@ -705,7 +1312,7 @@ class SelectTool(Tool):
                     for pg, xf in places:
                         for v in pg.mesh.vertices:
                             p = gw2p(v.position, xf)
-                            if p is not None and _pt_in_rect(p, rect):
+                            if p is not None and region.contains(p):
                                 hit = True
                                 break
                         if hit:
@@ -715,7 +1322,7 @@ class SelectTool(Tool):
                             for e in pg.mesh.edges:
                                 pa, pb = gw2p(e.a, xf), gw2p(e.b, xf)
                                 if (pa is not None and pb is not None
-                                        and _seg_rect_overlap(pa, pb, rect)):
+                                        and region.touches(pa, pb)):
                                     hit = True
                                     break
                             if hit:
@@ -727,11 +1334,22 @@ class SelectTool(Tool):
                     for pg, xf in places:
                         for v in pg.mesh.vertices:
                             p = gw2p(v.position, xf)
-                            if p is None or not _pt_in_rect(p, rect):
+                            if p is None or not region.contains(p):
                                 inside = False
                                 break
                         if not inside:
                             break
+                    if inside and not region.convex:
+                        # A bent lasso: an edge may still run out past it.
+                        for pg, xf in places:
+                            for e in pg.mesh.edges:
+                                pa, pb = gw2p(e.a, xf), gw2p(e.b, xf)
+                                if (pa is None or pb is None
+                                        or not region.encloses(pa, pb)):
+                                    inside = False
+                                    break
+                            if not inside:
+                                break
                     if inside:
                         picked.append(group)
         # Guides: an infinite line can never be fully enclosed, so a window
@@ -750,7 +1368,7 @@ class SelectTool(Tool):
                     continue
                 pa, pb = w2p(seg[0]), w2p(seg[1])
                 if (pa is not None and pb is not None
-                        and _seg_rect_overlap(pa, pb, rect)):
+                        and region.touches(pa, pb)):
                     picked.append(g)
             elif getattr(g, "is_circle", False):
                 # A finite circle: a window box takes it whole, a crossing
@@ -759,27 +1377,26 @@ class SelectTool(Tool):
                 if any(p is None for p in rim):
                     continue
                 if crossing:
-                    if any(_pt_in_rect(p, rect) for p in rim):
+                    if any(region.contains(p) for p in rim):
                         picked.append(g)
-                elif all(_pt_in_rect(p, rect) for p in rim):
+                elif all(region.contains(p) for p in rim):
                     picked.append(g)
             else:
                 p = w2p(g.point)
-                if p is not None and _pt_in_rect(p, rect):
+                if p is not None and region.contains(p):
                     picked.append(g)
         selectable = getattr(viewport.scene, "entity_selectable",
                              lambda _e: True)
         for dim in getattr(viewport.scene, "dimensions", []):
             if not selectable(dim):
                 continue
-            ap, bp = dim.line_points()
-            pa, pb = w2p(ap), w2p(bp)
-            if pa is None or pb is None:
+            segs = [(w2p(p), w2p(q)) for p, q in dim.box_segments()]
+            if not segs or any(pa is None or pb is None for pa, pb in segs):
                 continue
             if crossing:
-                if _seg_rect_overlap(pa, pb, rect):
+                if any(region.touches(pa, pb) for pa, pb in segs):
                     picked.append(dim)
-            elif _pt_in_rect(pa, rect) and _pt_in_rect(pb, rect):
+            elif all(region.encloses(pa, pb) for pa, pb in segs):
                 picked.append(dim)
         for lab in getattr(viewport.scene, "text_labels", []):
             if not selectable(lab):
@@ -788,11 +1405,11 @@ class SelectTool(Tool):
             if pp is None:
                 continue
             if crossing:
-                if _pt_in_rect(pp, rect) or (
-                        pa is not None and _seg_rect_overlap(pa, pp, rect)):
+                if region.contains(pp) or (
+                        pa is not None and region.touches(pa, pp)):
                     picked.append(lab)
-            elif _pt_in_rect(pp, rect) and (
-                    pa is None or _pt_in_rect(pa, rect)):
+            elif region.contains(pp) and (
+                    pa is None or region.encloses(pa, pp)):
                 picked.append(lab)
         if mode == "replace" and getattr(viewport, "extension_pick",
                                          None) is not None:
@@ -800,7 +1417,90 @@ class SelectTool(Tool):
         viewport.scene.select(picked, additive=additive, mode=mode)
         viewport.update()
 
+    def claims_key(self, key: int, modifiers) -> bool:
+        """Delete or Backspace over a corner of the selected platform or
+        terrain outline: that corner goes, not the selection."""
+        from tools.terrain_platform import CORNER
+        if key not in (Qt.Key_Delete, Qt.Key_Backspace):
+            return False
+        for hover in (self._platform_hover, self._outline_hover):
+            if hover is not None and hover[0] == CORNER:
+                return True
+        return False
+
+    def _corner_hovered(self) -> bool:
+        from tools.terrain_platform import CORNER
+        return any(h is not None and h[0] == CORNER
+                   for h in (self._platform_hover, self._outline_hover))
+
+    def context_menu(self, viewport, global_pos) -> bool:
+        """Right-click on a corner of the selected platform or terrain
+        outline: its own menu, «Delete Corner». Anywhere else, the usual
+        menu."""
+        if not self._corner_hovered():
+            return False
+        menu = self._corner_menu(viewport)
+        menu.exec(global_pos)
+        return True
+
+    def _corner_menu(self, viewport):
+        from PySide6.QtWidgets import QMenu, QWidget
+        from core.i18n import tr
+        menu = QMenu(viewport) if isinstance(viewport, QWidget) else QMenu()
+        act = menu.addAction(tr("Delete Corner"))
+        act.triggered.connect(lambda: self._remove_hovered_corner(viewport))
+        return menu
+
+    def _remove_hovered_corner(self, viewport) -> bool:
+        """Take away the corner of the selected platform or terrain outline
+        under the cursor; at least three stay."""
+        from core.i18n import tr
+        from tools.terrain_platform import CORNER
+        if self._platform_hover and self._platform_hover[0] == CORNER:
+            from tools import terrain_platform as handles
+            from core.terrain_platform import EditPlatformCommand, describe
+            got = handles.selected_platform(viewport)
+            desc = describe(got[0]) if got is not None else None
+            if desc is None:
+                return False
+            pts, h, sl = desc
+            k = self._platform_hover[1]
+            if len(pts) <= 3:
+                viewport.flash_status(tr("A platform keeps at least three corners"))
+                return True
+            # The two sides either side of the corner become one, with the
+            # slope of the first.
+            pts = pts[:k] + pts[k + 1:]
+            sl = sl[:k] + sl[k + 1:]
+            viewport.history.execute(EditPlatformCommand(got[0], pts, h, sl))
+            self._platform_hover = None
+            viewport.scene.select([got[0]])
+            viewport.update()
+            return True
+        if self._outline_hover and self._outline_hover[0] == CORNER:
+            from tools import terrain_outline as outline
+            from core.terrain_outline import ReshapeTerrainCommand
+            from core.terrain_outline import outline as outline_of
+            terrain = outline.selected_terrain(viewport)
+            if terrain is None:
+                return False
+            poly = outline_of(terrain)
+            k = self._outline_hover[1]
+            if len(poly) <= 3:
+                viewport.flash_status(tr("A terrain keeps at least three corners"))
+                return True
+            viewport.history.execute(ReshapeTerrainCommand(
+                terrain, poly[:k] + poly[k + 1:]))
+            self._outline_hover = None
+            viewport.scene.select([terrain])
+            viewport.update()
+            return True
+        return False
+
     def on_key(self, viewport, key: int, modifiers: Qt.KeyboardModifiers) -> bool:
+        if (key in (Qt.Key_Delete, Qt.Key_Backspace)
+                and self._remove_hovered_corner(viewport)):
+            return True
         if key == Qt.Key_Delete:
             delete_selection_or_hover(viewport)
             return True
@@ -810,7 +1510,248 @@ class SelectTool(Tool):
             # the face under the cursor.
             erase_entities(viewport, list(viewport.scene.selection))
             return True
+        if key in (Qt.Key_Return, Qt.Key_Enter):
+            # A section box selected: Enter makes it the one that cuts, with
+            # its tool out — as a double click does; Enter again is done.
+            # The way to a box inside another, picked by its edge or in the
+            # Browser (#1552).
+            boxes = [e for e in viewport.scene.selection
+                     if isinstance(e, SectionBox)]
+            if boxes:
+                viewport.scene.select([boxes[-1]])
+                window = viewport.window() if hasattr(viewport, "window") \
+                    else None
+                activate = getattr(window, "_activate_tool", None)
+                if callable(activate):
+                    activate("section_box")
+                    return True
+            # A cut plane selected (#888): Enter splits along it.
+            from core.cut_plane import is_cut_plane
+            from core.group import Group
+            if any(isinstance(g, Group) and is_cut_plane(g)
+                   for g in viewport.scene.selection):
+                from tools.solid_tools import selected_cut_plane
+                plane = selected_cut_plane(viewport.scene)
+                window = viewport.window() if hasattr(viewport, "window")                     else None
+                split = getattr(window, "split_with_plane", None)
+                if plane is not None and callable(split):
+                    split(plane)
+                    return True
         return False
+
+    def on_lasso_select(self, viewport, points, crossing: bool,
+                        additive: bool = False,
+                        mode: str | None = None) -> None:
+        """A closed outline released: take what it holds (``crossing``
+        False) or what it touches (True), joined to the selection by
+        ``mode`` as a box would be."""
+        try:
+            region = LassoRegion(points)
+        except ValueError:
+            return
+        self.on_box_select(viewport, region, crossing, additive, mode=mode)
+
+
+class LassoSelectTool(SelectTool):
+    """Lasso: select with an outline drawn around what to take.
+
+    Drag to draw it freehand; it closes when the button comes up. Or click
+    corner after corner and close it with a double-click, Enter, or a
+    click back on the first corner — a drag between clicks draws that
+    stretch freehand. Drawn clockwise it takes what lies wholly inside
+    (blue, like a box dragged to the right); anticlockwise, whatever it
+    touches (green and dashed, like a box dragged to the left). Shift,
+    Ctrl and Shift+Ctrl join the catch to the selection as with the box.
+    Backspace takes back the last corner, Esc drops the outline."""
+
+    name = "Lasso Select"
+    icon = "lasso"
+    shortcut = "Shift+Space"
+    description = (
+        "Select with an outline: drag around what to take, or click its "
+        "corners and close with a double-click or Enter. Clockwise takes "
+        "what is inside, anticlockwise what it touches.")
+    box_select = False          # the press is the lasso's own (on_screen_*)
+
+    #: Below this travel a press and release are a click: a corner.
+    DRAG_PX = 4.0
+    #: A freehand stroke keeps a point every this many pixels.
+    STEP_PX = 3.0
+    #: A click this close to the first corner closes the outline.
+    CLOSE_PX = 8.0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._reset()
+
+    def _reset(self) -> None:
+        self.nodes: list = []       # the outline's corners so far (pixels)
+        self._stroke = None         # the stretch being dragged, or None
+        self._press = None
+        self._cursor = None
+
+    # ---- Lifecycle ------------------------------------------------------------
+    def on_activate(self, viewport) -> None:
+        self._reset()
+
+    def on_deactivate(self, viewport) -> None:
+        self._reset()
+        super().on_deactivate(viewport)
+
+    def on_cancel(self, viewport) -> None:
+        self._reset()
+        viewport.update()
+
+    def on_hover(self, ctx: ToolContext) -> None:
+        # A click here sets a corner; it picks nothing to highlight.
+        ctx.viewport.set_hover(None)
+
+    # ---- The outline ----------------------------------------------------------
+    def outline(self) -> list:
+        """The corners drawn so far, the stroke being dragged included."""
+        pts = list(self.nodes)
+        if self._stroke:
+            pts.extend(self._stroke)
+        return pts
+
+    def on_screen_press(self, viewport, pos) -> bool:
+        self._press = (float(pos.x()), float(pos.y()))
+        self._stroke = None
+        return True
+
+    def on_screen_drag(self, viewport, pos) -> None:
+        if self._press is None:
+            return
+        p = (float(pos.x()), float(pos.y()))
+        self._cursor = p
+        if self._stroke is None:
+            if math.hypot(p[0] - self._press[0],
+                          p[1] - self._press[1]) < self.DRAG_PX:
+                return
+            self._stroke = [self._press]
+        last = self._stroke[-1]
+        if math.hypot(p[0] - last[0], p[1] - last[1]) >= self.STEP_PX:
+            self._stroke.append(p)
+
+    def on_screen_release(self, viewport, pos) -> None:
+        press, stroke = self._press, self._stroke
+        self._press = None
+        self._stroke = None
+        if press is None:
+            return
+        p = (float(pos.x()), float(pos.y()))
+        if stroke is not None:
+            stroke.append(p)
+            if not self.nodes:
+                # One drag, start to finish: a freehand lasso.
+                self.nodes = stroke
+                self.finish(viewport)
+                return
+            self.nodes.extend(stroke)        # a freehand stretch, then on
+            viewport.update()
+            return
+        if (len(self.nodes) >= 3 and math.hypot(
+                press[0] - self.nodes[0][0],
+                press[1] - self.nodes[0][1]) <= self.CLOSE_PX):
+            self.finish(viewport)
+            return
+        self.nodes.append(press)
+        viewport.update()
+
+    def on_screen_hover(self, viewport, pos) -> bool:
+        self._cursor = (float(pos.x()), float(pos.y()))
+        if self.nodes:
+            viewport.update()            # the rubber line follows the cursor
+        return False
+
+    def on_double_click(self, ctx: ToolContext) -> None:
+        # The first click of the pair already set the last corner.
+        if len(self.nodes) >= 3:
+            self.finish(ctx.viewport)
+            return
+        # Not an outline yet: a double-click opens a group, as in Select.
+        self._reset()
+        super().on_double_click(ctx)
+
+    def on_triple_click(self, ctx: ToolContext) -> None:
+        self._reset()
+        super().on_triple_click(ctx)
+
+    def on_click(self, ctx: ToolContext) -> None:
+        pass                             # the corners come from on_screen_*
+
+    def on_key(self, viewport, key: int, modifiers: Qt.KeyboardModifiers) -> bool:
+        if self.nodes:
+            if key in (Qt.Key_Return, Qt.Key_Enter):
+                self.finish(viewport)
+                return True
+            if key == Qt.Key_Backspace:
+                self.nodes.pop()
+                viewport.update()
+                return True
+        return super().on_key(viewport, key, modifiers)
+
+    def crossing(self, points=None) -> bool:
+        """Anticlockwise on the screen: a crossing lasso."""
+        pts = self.outline() if points is None else points
+        return outline_area(pts) < 0
+
+    def finish(self, viewport, modifiers=None) -> bool:
+        """Close the outline and select with it. False when it encloses
+        nothing worth the name (fewer than three corners, no area)."""
+        pts = self.outline()
+        self._reset()
+        if len(pts) < 3 or abs(outline_area(pts)) < 1.0:
+            viewport.update()
+            return False
+        if modifiers is None:
+            from PySide6.QtWidgets import QApplication
+            modifiers = QApplication.keyboardModifiers()
+        mode = selection_mode(modifiers)
+        self.on_lasso_select(viewport, pts, self.crossing(pts),
+                             mode != "replace", mode=mode)
+        viewport.update()
+        return True
+
+    # ---- Drawing --------------------------------------------------------------
+    def draw_overlay(self, viewport, painter) -> None:
+        pts = self.outline()
+        if self.nodes and self._stroke is None and self._cursor is not None:
+            pts.append(self._cursor)
+        if len(pts) < 2:
+            return
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
+        crossing = len(pts) >= 3 and self.crossing(pts)
+        if crossing:
+            pen = QPen(QColor(40, 158, 92), 1.5, Qt.DashLine)
+            fill = QColor(40, 158, 92, 28)
+        else:
+            pen = QPen(QColor(51, 102, 199), 1.5, Qt.SolidLine)
+            fill = QColor(51, 102, 199, 28)
+        poly = QPolygonF([QPointF(x, y) for x, y in pts])
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(fill))
+        painter.drawPolygon(poly)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawPolyline(poly)
+        # The closing side, faint: where the outline will shut.
+        faint = QPen(pen)
+        c = pen.color()
+        faint.setColor(QColor(c.red(), c.green(), c.blue(), 110))
+        faint.setStyle(Qt.DotLine)
+        painter.setPen(faint)
+        painter.drawLine(poly[poly.size() - 1], poly[0])
+        if self.nodes and self._stroke is None:
+            # The first corner: click it to close.
+            painter.setPen(pen)
+            painter.setBrush(QBrush(QColor(255, 255, 255)))
+            x, y = self.nodes[0]
+            painter.drawEllipse(QPointF(x, y), 3.5, 3.5)
+        painter.restore()
 
 
 # ---- Delete: the selection, or what is under the cursor ------------------------

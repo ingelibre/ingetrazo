@@ -86,6 +86,69 @@ def _is_hidden_face(face):
                                for e in edges)
 
 
+def _emit_edge_flags(sink, faces) -> dict | None:
+    """Give every soft and hidden edge around ``faces`` its OWN flags, and
+    return the flags each face is to be written with (``id(face)`` →
+    ``(soft, hidden)``), or ``None`` when the sink cannot draw lines — the
+    caller then falls back to the per-face flags.
+
+    The writer's ``add_face`` takes one set of flags for every edge the
+    face CREATES (an edge already written is reused as it is), so going
+    face by face a face with one soft edge softened all its edges, and a
+    hidden edge next to a soft one came out soft: a round-trip showed
+    1 186 hidden edges as 0 and 69 583 soft ones as 103 874. Walking the
+    faces in the order they are written, the edges each face creates are
+    known: when they all carry the same flags the face writes them with
+    those; only a face whose new edges mix flags has its flagged ones
+    written first, one by one, as one-segment lines that the face then
+    reuses. Writing EVERY flagged edge as a line was exact too, but each
+    line costs the writer a pass over all the edges written so far: a
+    terrain of 40 000 soft triangles took 127 s instead of 1.6 s."""
+    add = getattr(sink, "add_polyline", None)
+    if add is None:
+        return None
+    written: set = set()
+    out: dict = {}
+    for face in faces:
+        new = []
+        for loop in [face.loop, *face.hole_loops]:
+            n = len(loop)
+            for i in range(n):
+                a, b = loop[i], loop[(i + 1) % n]
+                e = next((e for e in a.edges if e.other(a) is b), None)
+                if e is None or id(e) in written:
+                    continue
+                written.add(id(e))
+                new.append((e, a, b))
+        kinds = {(bool(getattr(e, "soft", False)),
+                  bool(getattr(e, "hidden", False))) for e, _a, _b in new}
+        if len(kinds) <= 1:
+            out[id(face)] = kinds.pop() if kinds else (False, False)
+            continue
+        out[id(face)] = (False, False)
+        for e, a, b in new:
+            soft = bool(getattr(e, "soft", False))
+            hidden = bool(getattr(e, "hidden", False))
+            if not (soft or hidden):
+                continue
+            try:
+                add(_pts_inches([a.position, b.position]), closed=False,
+                    hidden_edges=hidden, soft_edges=soft,
+                    smooth_edges=soft)
+            except Exception:  # noqa: BLE001 — a zero-length edge
+                continue
+    return out
+
+
+def _face_flags(per_edge, face):
+    """The ``edge_flags`` argument of :func:`_emit_face`: the flags
+    :func:`_emit_edge_flags` worked out for ``face``, or ``True`` (the
+    per-face flags) for a sink that cannot draw lines."""
+    if per_edge is None:
+        return True
+    return per_edge.get(id(face), (False, False))
+
+
 def _supported(fn, *names) -> set:
     """Which of ``names`` the installed OpenSKP's ``fn`` actually accepts.
 
@@ -108,6 +171,29 @@ def _supported(fn, *names) -> set:
     if any(pm.kind is inspect.Parameter.VAR_KEYWORD for pm in params.values()):
         return set(names)
     return {n for n in names if n in params}
+
+
+def _short(text, taken: set | None = None):
+    """``text`` as openskp's string writer takes it: it refuses 255 UTF-16
+    units and more (a layer adds a prefix), and one long note or name
+    failed the whole export.
+    ``taken`` keeps the cut names apart."""
+    def cut(s, limit):
+        units = s.encode("utf-16-le", "replace")
+        if len(units) // 2 <= limit:
+            return s
+        return units[:2 * (limit - 1)].decode("utf-16-le", "ignore") + "…"
+
+    if not isinstance(text, str):
+        return text
+    out = cut(text, 240)
+    if taken is not None:
+        n = 1
+        while out != text and out in taken:
+            n += 1
+            out = f"{cut(text, 240 - len(str(n)) - 1)} {n}"
+        taken.add(out)
+    return out
 
 
 def _stage_texture(src: Path, stage_dir: Path | None, taken: set) -> Path | None:
@@ -184,6 +270,8 @@ def _collect_materials(faces_by_key, builder, stage_dir: Path | None = None,
                         "width", "height", "opacity")
     col_ok = _supported(builder.add_material, "opacity")
     staged_names: set[str] = set()
+    taken = {n for n in names.values() if len(n) < 128}
+    names = {k: _short(n, taken) for k, n in names.items()}
     for key, info in faces_by_key.items():
         if info.get("map"):
             staged = _stage_texture(info["src"], stage_dir, staged_names)
@@ -235,13 +323,20 @@ def _collect_layers(scene, builder, used=None):
     Returns ``layer_handles``: ``layer_name → layer_slot``."""
     from core.layers import DEFAULT_LAYER
     layer_handles = {}
+    taken: set = set()
+    # A layer switched off goes out switched off (the writer's ``hidden``):
+    # until 0.6.5 every tag of an exported .skp opened visible, a hidden
+    # «COTAS» tag and its dimensions with it.
+    hide_ok = "hidden" in _supported(builder.add_layer, "hidden")
     for layer in getattr(scene, "layers", []):
         name = getattr(layer, "name", None)
         if not name or name in layer_handles or name == DEFAULT_LAYER:
             continue
         if used is not None and name not in used:
             continue
-        layer_handles[name] = builder.add_layer(name)
+        extra = ({"hidden": True}
+                 if hide_ok and not getattr(layer, "visible", True) else {})
+        layer_handles[name] = builder.add_layer(_short(name, taken), **extra)
     return layer_handles
 
 
@@ -336,7 +431,7 @@ def _split_containers(scene):
     ``_billboard_definition``), and loose faces come from ``scene.loose_mesh``
     so a group being edited is not double-counted (its mesh is already in
     ``scene.groups``)."""
-    visible = getattr(scene, "entity_visible", None) or (lambda e: True)
+    visible = _export_visible(scene)
     mesh = getattr(scene, "loose_mesh", None) or getattr(scene, "mesh", None)
     faces = mesh.faces if mesh is not None else getattr(scene, "faces", [])
     loose_faces = [f for f in faces if visible(f)]
@@ -347,7 +442,8 @@ def _split_containers(scene):
     def _kids(g):
         return [c for c in (getattr(g, "children", None) or ())
                 if visible(c) and not getattr(c, "billboard", False)
-                and (c.mesh.faces or getattr(c, "children", None))]
+                and (c.mesh.faces or c.mesh.edges
+                     or getattr(c, "children", None))]
 
     def _figures(g):
         return [c for c in (getattr(g, "children", None) or ())
@@ -379,7 +475,9 @@ def _split_containers(scene):
         children = [(_register(c), c) for c in _kids(g)]
         children += [(_register_figure(c), c) for c in _figures(g)]
         idx = index_of[key] = len(defs)
-        defs.append({"name": g.name, "mesh": g.mesh, "children": children})
+        # The definition's own name (#199), the copy's when it has none.
+        defs.append({"name": getattr(g, "definition", None) or g.name,
+                     "mesh": g.mesh, "children": children})
         return idx
 
     classic, roots = [], []
@@ -394,7 +492,9 @@ def _split_containers(scene):
             continue
         kids = _kids(g)
         figures = _figures(g)
-        if not g.mesh.faces and not kids and not figures:
+        # A group of lines alone (a plan drawn or imported as lines) goes
+        # out too: its edges are written as the group's loose edges.
+        if not g.mesh.faces and not g.mesh.edges and not kids and not figures:
             continue
         if (getattr(g, "xform", None) is None
                 or not getattr(g, "component", True)):
@@ -431,6 +531,19 @@ def _split_containers(scene):
                       for j, (pi, xf) in enumerate(copies)])
         classic.append((g, entries, faces))
     return loose_faces, classic, defs, roots
+
+
+def _export_visible(scene):
+    """What goes into the .skp: everything but what Hide took away. Unlike
+    the mesh formats, a .skp keeps tags and their visibility, so what sits
+    on a hidden layer goes out ON that layer, which goes out hidden — the
+    file opens looking the same and nothing on the switched-off tag is
+    lost. A scene without the layer split falls back to ``entity_visible``."""
+    hidden = getattr(scene, "entity_hidden", None)
+    if hidden is None:
+        return getattr(scene, "entity_visible", None) or (lambda e: True)
+    similar = getattr(scene, "similar_hidden", None) or (lambda e: False)
+    return lambda e: not hidden(e) and not similar(e)
 
 
 def _billboard_definition(g) -> dict:
@@ -1119,7 +1232,7 @@ def _face_uv_pairs(face, points=None, quirks=frozenset(), applied=(1.0, 1.0),
 
 
 def _emit_face(sink, face, mat_handles, layer_handles, SkpWriteError,
-               quirks=frozenset(), applied=None):
+               quirks=frozenset(), applied=None, edge_flags=True):
     """Write one face (outer loop + holes) to ``sink`` — the root builder or
     an open group/component definition; all three expose the same
     ``add_face``.
@@ -1156,8 +1269,14 @@ def _emit_face(sink, face, mat_handles, layer_handles, SkpWriteError,
     material = mat_handles.get(key)
     face_layer = face.attrs.get("layer")
     layer = layer_handles.get(face_layer) if face_layer else None
-    soft = _is_soft_face(face)
-    hidden = _is_hidden_face(face)
+    # ``edge_flags`` as ``(soft, hidden)``: what _emit_edge_flags worked
+    # out for the edges this face creates (its flagged edges of mixed kinds
+    # are already written one by one).
+    if isinstance(edge_flags, tuple):
+        soft, hidden = edge_flags
+    else:
+        soft = edge_flags and _is_soft_face(face)
+        hidden = edge_flags and _is_hidden_face(face)
     size = applied.get(key) if applied is not None else (1.0, 1.0)
     ftex = face.attrs.get("texture")
     back = face.attrs.get("back")
@@ -1264,8 +1383,31 @@ def save_skp(scene, path) -> None:
         raise RuntimeError("OpenSKP is required for SKP export") from exc
 
     import tempfile
-    with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
-        _write_skp(scene, path, openskp, SkpWriteError, Path(stage))
+    path = Path(path)
+    # Written to a sibling ``.part`` file and renamed at the end, like the
+    # .igz: a write that fails half-way (disk full) left a truncated .skp
+    # with the name the user chose, over the good one if it existed.
+    # Through a symbolic link into the file it points at, and with the
+    # permissions of the file it replaces — the .igz save's own rules.
+    from formats.igz import _link_target, _replace
+    path = _link_target(path)
+    tmp = path.with_name(path.name + ".part")
+    try:
+        with tempfile.TemporaryDirectory(prefix="ingetrazo-skp-") as stage:
+            _write_skp(scene, tmp, openskp, SkpWriteError, Path(stage))
+        _replace(tmp, path)
+    except BaseException as exc:
+        tmp.unlink(missing_ok=True)
+        if isinstance(exc, OSError) and exc.filename == str(tmp):
+            # The message names the file the user chose, not the .part.
+            raise type(exc)(exc.errno, exc.strerror, str(path)) from exc
+        if not isinstance(exc, SkpWriteError):
+            raise
+        if "no geometry" in str(exc):
+            from core.i18n import tr
+            raise RuntimeError(tr(
+                "The model has no visible faces to export as .skp.")) from exc
+        raise
 
 
 def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
@@ -1328,6 +1470,9 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
     for d in defs:
         used_layers.update(getattr(c, "layer", None) for _i, c in d["children"])
     used_layers.update(getattr(g, "layer", None) for _i, g in roots)
+    annotations = _export_annotations(scene)
+    used_layers.update(getattr(a, "layer", None)
+                       for kind in annotations for a in kind)
     used_layers.discard(None)
     layer_handles = _collect_layers(scene, builder, used_layers)
 
@@ -1356,7 +1501,7 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
                      else container.add_instance)
             place(
                 handles[ci],
-                name=c.name,
+                name=_short(c.name),
                 translation=translation,
                 matrix3x3=matrix3x3,
                 layer=layer_handles.get(getattr(c, "layer", None)),
@@ -1370,10 +1515,13 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
     for d in defs:
         flags = ({"always_faces_camera": True}
                  if d.get("billboard") and faceme_ok else {})
-        with builder.add_component_definition(d["name"], **flags) as defn:
+        with builder.add_component_definition(
+                _short(d["name"]), **flags) as defn:
+            per_edge = _emit_edge_flags(defn, d["mesh"].faces)
             for face in d["mesh"].faces:
                 _emit_face(defn, face, mat_handles, layer_handles,
-                           SkpWriteError, quirks, applied)
+                           SkpWriteError, quirks, applied,
+                           _face_flags(per_edge, face))
             if not d.get("billboard"):
                 _emit_loose_edges(defn, d["mesh"])
             _place_children(defn, d["children"])
@@ -1399,19 +1547,23 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
         else:
             kw = {}
         with builder.add_group(
-                g.name, layer=layer_handles.get(getattr(g, "layer", None)),
+                _short(g.name),
+                layer=layer_handles.get(getattr(g, "layer", None)),
                 **kw,
                 **_opt_material(builder.add_group,
                                 _container_material(g))) as grp:
+            per_edge = _emit_edge_flags(grp, faces)
             for face in faces:
                 _emit_face(grp, face, mat_handles, layer_handles,
-                           SkpWriteError, quirks, applied)
+                           SkpWriteError, quirks, applied,
+                           _face_flags(per_edge, face))
             _emit_loose_edges(grp, g.mesh, edge_xf)
             _place_children(grp, kids)
 
+    per_edge = _emit_edge_flags(builder, loose_faces)
     for face in loose_faces:
         _emit_face(builder, face, mat_handles, layer_handles, SkpWriteError,
-                   quirks, applied)
+                   quirks, applied, _face_flags(per_edge, face))
     loose_mesh = (getattr(scene, "loose_mesh", None)
                   or getattr(scene, "mesh", None))
     if loose_mesh is not None:
@@ -1421,14 +1573,15 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
         translation, matrix3x3 = _placement(defs[di], g)
         builder.add_instance(
             handles[di],
-            name=g.name,
+            name=_short(g.name),
             translation=translation,
             matrix3x3=matrix3x3,
             layer=layer_handles.get(getattr(g, "layer", None)),
             **_opt_material(builder.add_instance, _container_material(g)),
         )
 
-    _emit_annotations(scene, builder)
+    _emit_annotations(scene, builder, layer_handles, annotations)
+    _set_units(scene, builder)
 
     builder.save(str(Path(path)))
     _fix_pid_counter(Path(path), builder)
@@ -1468,7 +1621,39 @@ def _fix_pid_counter(path: Path, builder) -> None:
         return
 
 
-def _emit_annotations(scene, builder) -> None:
+def _export_annotations(scene) -> tuple:
+    """``(dimensions, texts)`` that go into the .skp: the ones Hide did not
+    take away — those on a hidden layer included, they go out on it."""
+    keep = _export_visible(scene)
+    return ([d for d in getattr(scene, "dimensions", []) or [] if keep(d)],
+            [t for t in getattr(scene, "text_labels", []) or [] if keep(t)])
+
+
+#: IngeTrazo's decimal length units → the .skp's ``UnitsOptions`` value.
+_SKP_LENGTH_UNIT = {"in": 0, "ft": 1, "mm": 2, "cm": 3, "m": 4}
+
+
+def _set_units(scene, builder) -> None:
+    """The model's decimal units as the file's display units: a metric model
+    opened in the other program measured its dimensions in inches. The
+    fractional and feet-and-inches formats keep the writer's default."""
+    setter = getattr(builder, "set_document_options", None)
+    units = getattr(scene, "units", None) or {}
+    unit = _SKP_LENGTH_UNIT.get(units.get("length"))
+    if setter is None or unit is None:
+        return
+    try:
+        prec = min(6, max(0, int(units.get("precision", 2))))
+    except (TypeError, ValueError):
+        prec = 2
+    try:
+        setter(length_unit=unit, length_precision=prec)
+    except Exception:  # noqa: BLE001 — units are cosmetic; the file still saves
+        return
+
+
+def _emit_annotations(scene, builder, layer_handles=None,
+                      annotations=None) -> None:
     """Write dimensions and leader texts, when this openskp has the writer
     (add_dimension/add_text — our annotations branch; harmless no-op before
     it lands upstream).
@@ -1481,8 +1666,21 @@ def _emit_annotations(scene, builder) -> None:
     from PySide6.QtGui import QVector3D
     add_dim = getattr(builder, "add_dimension", None)
     add_text = getattr(builder, "add_text", None)
+    layer_handles = layer_handles or {}
+    dims, texts = (annotations if annotations is not None
+                   else _export_annotations(scene))
+
+    def on_layer(fn, item):
+        handle = layer_handles.get(getattr(item, "layer", None))
+        if handle is None or "layer" not in _supported(fn, "layer"):
+            return {}
+        return {"layer": handle}
+
     if add_dim is not None:
-        for dim in getattr(scene, "dimensions", []) or []:
+        vec_ok = "offset_vector" in _supported(add_dim, "offset_vector")
+        for dim in dims:
+            if getattr(dim, "arc_points", None) is not None:
+                continue                # the writer has linear ones only
             seg = dim.b - dim.a
             if seg.length() < 1e-9:
                 continue
@@ -1491,14 +1689,24 @@ def _emit_annotations(scene, builder) -> None:
                 perp = QVector3D.crossProduct(QVector3D(1.0, 0.0, 0.0), seg)
             perp.normalize()
             (pa, pb) = _pts_inches([dim.a, dim.b])
+            if vec_ok and dim.offset.length() > 1e-9:
+                # The offset as the VECTOR it is: projected on cross(Z,
+                # segment), a dimension standing off sideways (along Z for
+                # a horizontal one, along Y for a vertical one) went out
+                # with offset 0, drawn on top of what it measures.
+                (ov,) = _pts_inches([dim.offset])
+                add_dim(pa, pb, offset_vector=ov, **on_layer(add_dim, dim))
+                continue
             add_dim(pa, pb,
-                    offset=QVector3D.dotProduct(dim.offset, perp) * _M_TO_IN)
+                    offset=QVector3D.dotProduct(dim.offset, perp) * _M_TO_IN,
+                    **on_layer(add_dim, dim))
     if add_text is not None:
-        for lab in getattr(scene, "text_labels", []) or []:
+        for lab in texts:
             text = (lab.text or "").strip()
             if not text:
                 continue
             (anchor,) = _pts_inches([lab.anchor])
             leader = (lab.offset.x() * _M_TO_IN, lab.offset.y() * _M_TO_IN,
                       lab.offset.z() * _M_TO_IN)
-            add_text(text, anchor, leader=leader)
+            add_text(_short(text), anchor, leader=leader,
+                     **on_layer(add_text, lab))

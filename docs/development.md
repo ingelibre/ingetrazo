@@ -27,7 +27,7 @@ growing (past 11 GB a sixth of the way in), and every file that switches the
 theme then repaints all those windows: on macOS such a test took more than
 five minutes, and the run did not finish in over an hour. The script runs
 the theme-switching files each in a process of their own and the rest in
-six batches, prints a `batch i/n` line as each one ends, and sums them up in
+twelve batches, prints a `batch i/n` line as each one ends, and sums them up in
 one line at the end; a batch that crashes is reported by name.
 
 Every pull request runs the fast suite. A fix or a feature comes with its

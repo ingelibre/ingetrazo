@@ -11,7 +11,8 @@ from core.group import Group
 from core.mesh import Face
 from core.snap import SnapResult, _AXIS_VECTORS
 from tools.base import ToolContext
-from views.viewport._support import (_NO_SNAP_FAST, _active_cut, _SnapEdge,
+from views.viewport._support import (_NO_SNAP_FAST, _active_cut,
+                                     _open_group_cut, _SnapEdge,
                                      _copy_snap_edge, _snap_context_of,
                                      _group_pseudo_edge, _LOOSE_SNAP_CAP,
                                      _LOOSE_NATIVE_MIN, _proto_wrapper,
@@ -1054,7 +1055,8 @@ class SnappingMixin:
         for dim in getattr(self.scene, "dimensions", None) or []:
             if not self.scene.entity_selectable(dim):
                 continue
-            near.append(_SnapEdge(*dim.line_points()))
+            for p, q in dim.box_segments():
+                near.append(_SnapEdge(p, q))
         # A guide circle's centre is a permanent snap target, like the centre
         # of a visited mesh circle (the rim is resolved in compute_snap).
         for c in circles:
@@ -1067,6 +1069,14 @@ class SnappingMixin:
             def _kept(e):
                 return not (sp.side(e.a) > 1e-6 and sp.side(e.b) > 1e-6)
             near = [e for e in near if _kept(e)]
+        oc = _open_group_cut(self.scene)
+        if oc is not None:
+            # The open group's own edges, past its own cut (#1776): its
+            # closed neighbours' edges come from their clipped chunks.
+            mine = {id(e) for e in getattr(self.scene.mesh, "edges", ())}
+            near = [e for e in near
+                    if id(e) not in mine
+                    or not (oc.side(e.a) > 1e-6 and oc.side(e.b) > 1e-6)]
         # Survey points snap as degenerate pseudo-edges: the endpoint snap
         # lands EXACTLY on the surveyed coordinate (the municipal flow's whole
         # point); direction-based inferences skip zero-length edges safely.
@@ -1075,6 +1085,13 @@ class SnappingMixin:
                 continue                # the section box leaves it out
             near.append(_SnapEdge(QVector3D(gp.position),
                                   QVector3D(gp.position)))
+        # The scanned point under the cursor, the same way: the trace lands
+        # exactly on the measured surface.
+        cloud_snap = getattr(self, "_point_cloud_snap", None)
+        if px is not None and cloud_snap is not None:
+            hit = cloud_snap(px, py)
+            if hit is not None:
+                near.append(_SnapEdge(QVector3D(hit), QVector3D(hit)))
         # The rest of the model's loose geometry — the root mesh drawn faded
         # around an open group / component — is a reference too.
         # Its edges are filtered one by one (each carries its own layer and
@@ -1740,7 +1757,7 @@ class SnappingMixin:
         from PySide6.QtGui import QGuiApplication
 
         modifiers = QGuiApplication.keyboardModifiers()
-        p = self._last_mouse_pos.toPoint()
+        p = self._last_mouse_pos
         snap = self._snap_at(p.x(), p.y(), modifiers)
         if snap is None:
             return                              # the ray casts no world point
@@ -1858,7 +1875,7 @@ class SnappingMixin:
 
     def _build_ctx(self, ev) -> Optional[ToolContext]:
         self._sync_axes()
-        p = ev.position().toPoint()
+        p = ev.position()
         snap = self._snap_at(p.x(), p.y(), ev.modifiers())
         if snap is None:
             return None

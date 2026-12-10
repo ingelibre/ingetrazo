@@ -23,7 +23,7 @@ from pathlib import Path
 
 from core.bim import (IFC_CLASSES, class_quantities, collect_objects,
                       face_set_volume, object_faces)
-from core.ifc_identity import compressed_guid, object_identity, stable_guid
+from core.ifc_identity import compressed_guid, element_guids, stable_guid
 from core.ifc_identity import _CHARS as _GUID_CHARS
 from core.sun import north_vector_xy, scene_north_deg
 from core.version import __version__
@@ -39,8 +39,54 @@ SUPPORTED_SCHEMAS = ("IFC4", "IFC4X3_ADD2")
 #: layouts (doors/windows carry OverallHeight/Width…, IfcSpace has LongName
 #: where others have Tag) just get the right pad width.
 _ATTR_COUNT = {"IfcPile": 10, "IfcDoor": 13, "IfcWindow": 13, "IfcSpace": 11,
-               "IfcReinforcingBar": 14}
+               "IfcReinforcingBar": 14, "IfcStairFlight": 13,
+               "IfcElementAssembly": 10, "IfcMechanicalFastener": 11}
 _DEFAULT_ATTRS = 9
+
+#: Element status (PEnum_ElementStatus): IFC4 keeps it as the ``Status``
+#: property of the class's common property set, not as an attribute (#1030,
+#: docs/iso16739-plan.md section 1.2). A tag carries it as ``"status"``.
+ELEMENT_STATUSES = ("NEW", "EXISTING", "DEMOLISH", "TEMPORARY", "OTHER",
+                    "NOTKNOWN", "UNSET")
+
+#: The common property set that holds ``Status`` for each exported class;
+#: classes not listed (IfcSpace, IfcReinforcingBar) have no Status property.
+_STATUS_PSET = {
+    "IfcWall": "Pset_WallCommon", "IfcSlab": "Pset_SlabCommon",
+    "IfcColumn": "Pset_ColumnCommon", "IfcBeam": "Pset_BeamCommon",
+    "IfcFooting": "Pset_FootingCommon", "IfcRoof": "Pset_RoofCommon",
+    "IfcStair": "Pset_StairCommon", "IfcRamp": "Pset_RampCommon",
+    "IfcDoor": "Pset_DoorCommon", "IfcWindow": "Pset_WindowCommon",
+    "IfcRailing": "Pset_RailingCommon", "IfcCovering": "Pset_CoveringCommon",
+    "IfcPile": "Pset_PileCommon", "IfcMember": "Pset_MemberCommon",
+    "IfcBuildingElementProxy": "Pset_BuildingElementProxyCommon",
+}
+
+
+def element_status(obj) -> str | None:
+    """The tag's ``status`` (upper case), ``None`` when unset.
+
+    Raises ValueError for a value outside PEnum_ElementStatus, so a typo
+    never reaches the file as a status the receiving tool cannot read."""
+    group = obj.get("group")
+    tag = group.ifc if group is not None else (
+        obj["faces"][0].attrs.get("ifc") if obj.get("faces") else None)
+    value = tag.get("status") if isinstance(tag, dict) else None
+    if value is None or value == "":
+        return None
+    status = str(value).strip().upper()
+    if status not in ELEMENT_STATUSES:
+        raise ValueError(f"{obj.get('name') or 'BIM object'}: status "
+                         f"{value!r} is not one of {', '.join(ELEMENT_STATUSES)}")
+    return status
+
+#: Index of PredefinedType where it is not slot 8 (the first after Tag).
+_PREDEFINED_INDEX = {"IfcDoor": 10, "IfcWindow": 10, "IfcSpace": 9,
+                     "IfcStairFlight": 12, "IfcElementAssembly": 9,
+                     "IfcMechanicalFastener": 10,
+                     # After SteelGrade, NominalDiameter, CrossSectionArea
+                     # and BarLength: slot 8 is SteelGrade, not the type.
+                     "IfcReinforcingBar": 12}
 
 
 def ifc_guid() -> str:
@@ -219,10 +265,81 @@ def _write_owner_history(w: _Writer, stamp) -> int:
                  ".NOTDEFINED.", "$", "$", "$", str(int(stamp.timestamp())))
 
 
+_DEFAULT_STOREY = ((), "Storey", 0.0)
+
+
+def _storey_of(obj) -> tuple:
+    """(key, name, elevation) of the building storey an object's tag names
+    as ``"storey": {"name", "elevation", "id"}``, or the default storey.
+
+    ``id`` (any text) keeps a storey's GlobalId when it is renamed; without
+    it the name does. A storey named badly is the default one, so a stray
+    tag never makes the export fail."""
+    tag = (obj["group"].ifc if obj.get("group") is not None
+           else obj["faces"][0].attrs.get("ifc")) or {}
+    storey = tag.get("storey")
+    if not isinstance(storey, dict):
+        return _DEFAULT_STOREY
+    name = storey.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return _DEFAULT_STOREY
+    elevation = storey.get("elevation", 0.0)
+    if isinstance(elevation, bool) or not isinstance(elevation, (int, float)):
+        elevation = 0.0
+    try:
+        elevation = float(elevation)
+    except OverflowError:
+        elevation = 0.0
+    if not math.isfinite(elevation):
+        elevation = 0.0
+    ident = storey.get("id")
+    # An id and an unrelated storey's display name are different identities.
+    if isinstance(ident, str) and ident.strip():
+        key = ("id", ident.strip())
+    else:
+        key = ("name", name.strip())
+    return (key, name.strip(), elevation)
+
+
+def _write_storeys(w, guid, building, base_placement, members) -> None:
+    """One IfcBuildingStorey per storey the objects name, lowest first, each
+    placed at its elevation (element geometry stays in world space, #984).
+    Elements are contained in their storey; spaces decompose it."""
+    storeys, seen = [], set()
+    for key in sorted(members, key=lambda k: (k[2], k[1], k[0])):
+        ident, name, elevation = key
+        # the default storey keeps its usual GlobalIds; an id given to two
+        # storeys of different name or elevation must not give them one
+        parts = ident
+        if parts in seen:
+            parts = ident + (name, repr(elevation))
+        seen.add(parts)
+        origin = w.add("IFCCARTESIANPOINT", f"(0.,0.,{_f(elevation)})")
+        axis = w.add("IFCAXIS2PLACEMENT3D", f"#{origin}", "$", "$")
+        placement = w.add("IFCLOCALPLACEMENT", f"#{base_placement}", f"#{axis}")
+        storey = w.add("IFCBUILDINGSTOREY", _s(guid("storey", *parts)), "$", _s(name),
+                       "$", "$", f"#{placement}", "$", "$", ".ELEMENT.", _f(elevation))
+        storeys.append(storey)
+        elements = [e for e, is_space in members[key] if not is_space]
+        spaces = [e for e, is_space in members[key] if is_space]
+        if elements:
+            w.add("IFCRELCONTAINEDINSPATIALSTRUCTURE",
+                  _s(guid("storey-containment", *parts)), "$", "$", "$",
+                  "(" + ",".join(f"#{e}" for e in elements) + ")", f"#{storey}")
+        if spaces:
+            w.add("IFCRELAGGREGATES", _s(guid("storey-spaces", *parts)), "$", "$", "$",
+                  f"#{storey}", "(" + ",".join(f"#{e}" for e in spaces) + ")")
+    w.add("IFCRELAGGREGATES", _s(guid("building-storey")), "$", "$", "$",
+          f"#{building}", "(" + ",".join(f"#{s}" for s in storeys) + ")")
+
+
 def _properties(w, owner, guid, owner_guid, values):
     sets = {}
     for pset, name, kind, value in values:
-        if kind == "IfcLabelList":
+        if kind == "IfcEnumerated":
+            prop = w.add("IFCPROPERTYENUMERATEDVALUE", _s(name), "$",
+                         f"(IFCLABEL({_s(value)}))", "$")
+        elif kind == "IfcLabelList":
             vals = "(" + ",".join(f"IFCLABEL({_s(v)})" for v in value) + ")"
             prop = w.add("IFCPROPERTYLISTVALUE", _s(name), "$", vals, "$")
         else:
@@ -273,6 +390,7 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
     if any(not isinstance(project_data.get(k, ""), str) for k in ("name", "description", "project_type")):
         raise ValueError("Project information must contain text values")
     for obj in objects:
+        element_status(obj)        # a bad status fails before the file is written
         issues = object_issues(obj, schema, required=False)
         if issues:
             raise ValueError(str(issues))
@@ -281,10 +399,7 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         return stable_guid(scene.ifc_namespace, *parts)
 
     # Reject identity collisions rather than publish an ambiguous IFC file.
-    identities = [object_identity(obj) for obj in objects]
-    element_guids = [guid("element", *key) for key in identities]
-    if len(set(element_guids)) != len(element_guids):
-        raise ValueError("Duplicate BIM object identity; copy or retag the objects")
+    guids = element_guids(scene, objects)
 
     stamp = datetime.datetime.now()
     w = _Writer()
@@ -334,6 +449,7 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         spatial_export = SpatialExport(w, project, placement, project_data, guid)
         from formats.ifc_delivery import survey_annotation
         survey_annotation(w, context, placement, spatial_export.site, project_data, guid, schema)
+    named = set()                   # storeys the tags name (normal export)
     if not full_delivery:
         lat = lon = elev = "$"
         datum = getattr(scene, "georef", None)       # the location, if any
@@ -346,17 +462,26 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         building = w.add("IFCBUILDING", _s(guid("building")), "$", "'Building'", "$",
                          "$", f"#{placement}", "$", "$", ".ELEMENT.",
                          "$", "$", "$")
-        storey = w.add("IFCBUILDINGSTOREY", _s(guid("storey")), "$", "'Storey'", "$",
-                       "$", f"#{placement}", "$", "$", ".ELEMENT.", "0.")
+        # Ignore objects the element-writing loop skips (same test), and preserve
+        # the original STEP order when no exported object names a storey.
+        named = {_storey_of(obj) for obj in objects if object_faces(obj)} - {_DEFAULT_STOREY}
+        if not named:
+            storey = w.add("IFCBUILDINGSTOREY", _s(guid("storey")), "$", "'Storey'", "$",
+                           "$", f"#{placement}", "$", "$", ".ELEMENT.", "0.")
         w.add("IFCRELAGGREGATES", _s(guid("project-site")), "$", "$", "$",
               f"#{project}", f"(#{site})")
         w.add("IFCRELAGGREGATES", _s(guid("site-building")), "$", "$", "$",
               f"#{site}", f"(#{building})")
-        w.add("IFCRELAGGREGATES", _s(guid("building-storey")), "$", "$", "$",
-              f"#{building}", f"(#{storey})")
+        if not named:
+            w.add("IFCRELAGGREGATES", _s(guid("building-storey")), "$", "$", "$",
+                  f"#{building}", f"(#{storey})")
+    members = {}                    # named storeys: key -> [(element, is_space)]
     element_ids = []
     space_ids = []
-    for obj, element_guid in zip(objects, element_guids):
+    warned: set = set()
+    import logging
+    log = logging.getLogger(__name__)
+    for obj, element_guid in zip(objects, guids):
         # World space: a moved group or a component instance lands where it
         # is drawn, not at its definition's origin (#984).
         faces = object_faces(obj)
@@ -366,6 +491,12 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         pds = w.add("IFCPRODUCTDEFINITIONSHAPE", "$", "$", f"(#{rep})")
         cls = obj["class"] if obj["class"] in IFC_CLASSES \
             else "IfcBuildingElementProxy"
+        fallback = obj["class"] if cls != obj["class"] else ""
+        if fallback and fallback not in warned:
+            # The proxy keeps the asked-for class in ObjectType below (#1293).
+            warned.add(fallback)
+            log.warning("IFC export: %s is not a supported class; "
+                        "written as IfcBuildingElementProxy", fallback)
         qset_name, qentries, _metrado = class_quantities(obj["class"], faces)
         total = _ATTR_COUNT.get(cls, _DEFAULT_ATTRS)
         # Slot 8 is the element's own mark (Tag; LongName on IfcSpace):
@@ -393,6 +524,8 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
                       ".NOTDEFINED."]
         attrs += ["$"] * (total - len(attrs))
         data = metadata(obj)
+        if fallback:
+            attrs[4] = _s(fallback)
         if data.get("object_type"):
             attrs[4] = _s(data["object_type"])
         if data.get("tag") and cls != "IfcSpace":
@@ -400,11 +533,18 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         if cls == "IfcSpace" and data.get("room_number"):
             attrs[7] = _s(data["room_number"])
         if data.get("predefined_type"):
-            index = 10 if cls in ("IfcDoor", "IfcWindow") else 9 if cls == "IfcSpace" else 8
+            index = _PREDEFINED_INDEX.get(cls, 8)
             attrs[index] = f".{data['predefined_type']}."
         elem = w.add(cls.upper(), *attrs)
         from core.turkiye_delivery import property_values
-        _properties(w, elem, guid, element_guid, property_values(cls, data))
+        values = list(property_values(cls, data))
+        status = element_status(obj)
+        if status and cls in _STATUS_PSET:
+            pset = _STATUS_PSET[cls]
+            # A delivery profile may already write Status: the tag wins.
+            values = [v for v in values if (v[0], v[1]) != (pset, "Status")]
+            values.append((pset, "Status", "IfcEnumerated", status))
+        _properties(w, elem, guid, element_guid, values)
         if data.get("material"):
             material = w.add("IFCMATERIAL", _s(data["material"]), "$", "$")
             if data.get("layer"):
@@ -424,6 +564,8 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         if spatial_export:
             spatial_export.register(obj, elem, element_guid)
         (space_ids if cls == "IfcSpace" else element_ids).append(elem)
+        if not spatial_export and named:
+            members.setdefault(_storey_of(obj), []).append((elem, cls == "IfcSpace"))
 
         # Per-class BaseQuantities (Qto_* naming): the takeoff numbers in
         # the budget's own measures, straight in the file.
@@ -446,11 +588,13 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         raise ValueError("No tagged BIM objects to export")
     if spatial_export:
         spatial_export.finish()
-    if element_ids and not spatial_export:
+    if not spatial_export and named:
+        _write_storeys(w, guid, building, placement, members)
+    elif element_ids and not spatial_export:
         w.add("IFCRELCONTAINEDINSPATIALSTRUCTURE",
               _s(guid("storey-containment")), "$", "$", "$",
               "(" + ",".join(f"#{e}" for e in element_ids) + ")", f"#{storey}")
-    if space_ids and not spatial_export:
+    if space_ids and not spatial_export and not named:
         # Spaces are spatial structure: decompose the storey, never put
         # them in RelatedElements (IfcRelContainedInSpatialStructure.WR31).
         w.add("IFCRELAGGREGATES", _s(guid("storey-spaces")), "$", "$", "$",

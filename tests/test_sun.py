@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
+
 from core.sun import (
     DEFAULT_LAT,
     DEFAULT_LON,
@@ -96,3 +98,12 @@ def test_shadow_settings_round_trip_and_utc_offset():
     bad = ShadowSettings.from_dict({"month": 40, "hour": "x",
                                     "darkness": 9})
     assert bad.month == 3 and bad.hour == 12 and bad.darkness == 1.0
+
+
+@pytest.mark.parametrize("lon", [4.2e9, -4.2e9, float("nan"), float("inf")])
+def test_a_longitude_no_place_has_still_gives_a_clock(lon):
+    # A survey CSV in the wrong unit put the site there, and every refresh
+    # of the panels raised.
+    from core.sun import default_utc_offset
+    assert -12 <= default_utc_offset(lon) <= 14
+    assert ShadowSettings().when_utc(lon).tzinfo is not None

@@ -59,6 +59,8 @@ class _RadialTool(AxisMagnet, PlaneLock, Tool):
     """Shared centre+radius regular-polygon tool. Subclasses set ``sides``."""
 
     sides: int = 24
+    #: The Polygon tool sets it: its edges are a polygon, not a circle.
+    _polygon = False
     vcb_label = "Radius"
     #: Whether Ctrl toggles the guide-circle mode (only the Circle tool).
     _guide_capable = False
@@ -306,28 +308,41 @@ class _RadialTool(AxisMagnet, PlaneLock, Tool):
         segments = [(pts[i], pts[(i + 1) % n]) for i in range(n)]
         # The outline is drawn (a 24-segment circle reads round). What hides is
         # only a *swept* curve's vertical facets — done by Push/Pull, not here.
-        if flat_drawing(viewport.scene, pts):
-            # Flat drawing: rebuild the plane's faces from the edge graph — the
-            # deterministic planar arrangement. A circle crossing a square
-            # splits both and every region (the quarter inside, the rest of the
-            # disc) becomes its own face; an isolated circle still yields the
-            # disc. TagCurve first so the rebuild carries the curve id over.
-            extra = [TagCurveCommand(list(pts), closed=True),
-                     RebuildPlanarFacesCommand()]
-        elif (plane := busy_plane(viewport.scene, pts)) is not None:
-            # 3D scene, but the drawing plane already carries content: run the
-            # SCOPED arrangement on just that plane. The disc face goes in
-            # first so the new regions count as covered; the rebuild then
-            # splits every intersection (circle over circle next to a solid).
+        if (plane := busy_plane(viewport.scene, pts)) is not None:
+            # The drawing plane already carries content: run the SCOPED
+            # arrangement on just that plane. The disc face goes in first so
+            # the new regions count as covered; the rebuild then splits every
+            # intersection (a circle crossing a square: the quarter inside,
+            # the rest of the disc and of the square, each its own face) and
+            # leaves the regions nobody covered empty. A flat drawing used to
+            # take the full rebuild here, which filled every region — the
+            # holes the user had cut came back (#1702).
+            # The cycles the loop closes with what is there are found as a
+            # drawn Line's are, so a polygon from this tool and the same
+            # polygon drawn with Line give the same faces (#1702).
             from core.history import RebuildPlaneFacesCommand
-            extra = [AddFaceCommand(list(pts)),
-                     TagCurveCommand(list(pts), closed=True),
+            # Its own face only where it traces edges already there — a
+            # circle redrawn on a hole caps it on purpose, and no cycle is
+            # new for the planner to find. Elsewhere that face, laid over
+            # the crossings, left a stray vertex on a crossed facet.
+            mesh = viewport.scene.mesh
+            traced = all(
+                (va := mesh.vertex_at(a)) is not None
+                and (vb := mesh.vertex_at(b)) is not None
+                and mesh.find_edge(va, vb) is not None
+                for a, b in segments)
+            extra = ([AddFaceCommand(list(pts))] if traced else []) + [
+                     TagCurveCommand(list(pts), closed=True,
+                                    polygon=self._polygon),
                      RebuildPlaneFacesCommand(*plane)]
+            detect = True
         else:
             extra = [AddFaceCommand(list(pts)),
-                     TagCurveCommand(list(pts), closed=True)]
+                     TagCurveCommand(list(pts), closed=True,
+                                    polygon=self._polygon)]
+            detect = False
         cmd = build_add_edges(
-            viewport.scene, segments, detect_faces=False, extra=extra)
+            viewport.scene, segments, detect_faces=detect, extra=extra)
         viewport.history.execute(cmd)
         # What «Ns» or a new radius typed next needs to rebuild this shape
         # in place.
@@ -410,6 +425,9 @@ class CircleTool(_RadialTool):
 
 
 class PolygonTool(_RadialTool):
+    #: Its edges select whole like a circle's, but its prism keeps hard
+    #: sides (#1547).
+    _polygon = True
     name = "Polygon"
     shortcut = None  # Polygon has no default; G = Make Component
     description = (

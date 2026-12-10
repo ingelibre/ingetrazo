@@ -29,14 +29,21 @@ permissions:
   contents: read            # tests only ever read the checkout
 
 jobs:
-  tests:
-    name: pytest (not slow)
+  shards:
+    # The fast suite split over three runners (one took ~1 h 40 min):
+    # each runs whole batches of scripts/pytest_batches.py (--shard).
+    name: pytest shard ${{ matrix.shard }}/3
     # In the private development repository Actions minutes are counted, and a
     # push to main has already passed both suites locally before it went up:
     # there the gate runs on pull requests (and by hand) only. The public
     # repository keeps every trigger — its minutes are free.
     if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -54,11 +61,9 @@ jobs:
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
 
       - name: Python dependencies
-        # Straight from requirements.txt — the single source of truth. That
-        # pulls openskp from upstream's `main` branch, so CI always tests
-        # against the same reader/writer local dev uses (the release workflows
-        # pin a SHA instead, on purpose: installers must be reproducible; CI
-        # should track the branch).
+        # Straight from requirements.txt — the single source of truth. It
+        # pins openskp to the same SHA as the release workflows, so CI tests
+        # the reader/writer the installers ship.
         run: |
           python -m pip install --quiet --upgrade pip
           python -m pip install --quiet -r requirements.txt
@@ -81,7 +86,21 @@ jobs:
         # scripts/pytest_batches.py).
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python scripts/pytest_batches.py -m "not slow" tests
+        run: python scripts/pytest_batches.py -m "not slow" --shard ${{ matrix.shard }}/3 tests
+
+  tests:
+    # The check pull requests show (and branch protection names): green only
+    # when the three shards are.
+    name: pytest (not slow)
+    if: always() && (github.event_name != 'push' || !github.event.repository.private)
+    needs: shards
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: All shards passed
+        run: |
+          echo "shards: ${{ needs.shards.result }}"
+          test "${{ needs.shards.result }}" = "success"
 
   macos-accessibility:
     name: Cocoa accessibility (${{ matrix.runner }})
@@ -89,8 +108,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-14, macos-15-intel]
+        runner: [macos-15, macos-15-intel]   # macos-14 left Actions 2026-11-02
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

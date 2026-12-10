@@ -19,6 +19,7 @@ cost stays proportional to the action, not to the model size.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import os as _os
 import time as _time_mod
 from abc import ABC, abstractmethod
@@ -53,7 +54,7 @@ def _plog(tag: str, ms: float, extra: str = "", floor: float = 100.0) -> None:
                      f"{tag} {ms:.0f}ms"
                      f"{' ' + extra if extra else ''}\n")
 
-from PySide6.QtGui import QVector3D
+from PySide6.QtGui import QMatrix4x4, QVector3D
 
 from core.group import Group
 from core.materials import has_own_material
@@ -81,12 +82,28 @@ def _find_face_by_loop(mesh, loop_positions) -> Optional[Face]:
     """The mesh face whose outer loop matches ``loop_positions`` (by key), or
     ``None``. Used to resolve a command's target face against the live mesh."""
     target = frozenset(_key(p) for p in loop_positions)
+    # A match has its corners in ``target``: the mesh's mirror names the
+    # faces with a corner there, and only those are asked, in the same
+    # order.
+    from core import mesh_mirror
+    near = mesh_mirror.faces_near_keys(mesh, target, False)
+    if near is None:
+        return _find_face_by_loop_py(mesh.faces, target)
+    found = _find_face_by_loop_py(near, target)
+    if mesh_mirror.checking():
+        mesh_mirror.same("face by loop", found,
+                         _find_face_by_loop_py(mesh.faces, target))
+    return found
+
+
+def _find_face_by_loop_py(faces, target) -> Optional[Face]:
+    """The first of ``faces`` whose outer loop's keys are ``target``."""
     # A match has every corner in ``target`` — its first one too, and at
     # least as many corners as ``target`` has keys: one key per face first,
     # not all of them (~0.1 s a call inside a 9 674-face group, 18-11).
     # Same faces asked in the same order: the same answer.
     n = len(target)
-    for f in mesh.faces:
+    for f in faces:
         loop = f.loop
         if len(loop) < n or not loop or _key(loop[0].position) not in target:
             continue
@@ -152,6 +169,25 @@ class SetPluginDataCommand(Command):
             scene.plugin_data[self.key] = json.loads(json.dumps(self._before))
         else:
             scene.plugin_data.pop(self.key, None)
+        scene.version += 1
+
+
+class SetVariablesCommand(Command):
+    """Replace the model's variables (``scene.variables``, the names a
+    calculation after «=» reads), undoably: the Variables panel's every
+    edit. ``variables`` is ``{name: text}`` in the order to keep."""
+
+    def __init__(self, variables: dict) -> None:
+        self.variables = {str(k): str(v) for k, v in dict(variables).items()}
+        self._before: dict = {}
+
+    def do(self, scene) -> None:
+        self._before = dict(getattr(scene, "variables", None) or {})
+        scene.variables = dict(self.variables)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        scene.variables = dict(self._before)
         scene.version += 1
 
 
@@ -253,18 +289,34 @@ class History:
         ran, ``False`` when it was refused (``last_rejected``) or failed and
         was rolled back (``last_error``) — nothing then reached the stack."""
         _t0 = _time_mod.perf_counter() if _PERF else 0.0
-        snapshot = self.scene.mesh.capture_state()
+        mesh = self.scene.mesh
+        if (type(cmd) is SnapshotMutation and cmd.mutate is None
+                and cmd.after is not None and cmd._target(self.scene) is mesh):
+            # A staged commit (``from_states``): the model already shows
+            # the command's result, which it holds — the rollback state
+            # would be a second copy of that.
+            snapshot = cmd.after
+        else:
+            snapshot = mesh.capture_state()
         if _PERF:
             _plog("command.snapshot",
                   (_time_mod.perf_counter() - _t0) * 1000.0,
                   extra=type(cmd).__name__)
         self.last_rejected = None
         before = getattr(self.scene, "content_version", None)
-        objs_before = self._objects_before()
+        objs_before = self._objects_before_for(cmd, snapshot)
         from core import openings
         openings_before = openings.records(self.scene)
         try:
-            cmd.do(self.scene)
+            if _ROLLBACK_AS_BEFORE.get(type(cmd)) is type(cmd).do:
+                # The command's own «before» would be a second copy of the
+                # very state just captured: it takes this one. Only while
+                # ``do`` is still ours: an extension or a test that put its
+                # own ``do`` on the class gets the plain call it was written
+                # for.
+                cmd.do(self.scene, _rollback_snapshot=snapshot)
+            else:
+                cmd.do(self.scene)
             self._tag_new_objects(objs_before)
         except CommandRejected as exc:
             self.scene.mesh.restore_state(snapshot)
@@ -294,14 +346,36 @@ class History:
         # looks for its own command on top of the stack (a hot retype)
         # still finds it.
         self._follow_openings(cmd, openings_before)
+        self._follow_platforms(cmd)
+        self._follow_live_pieces(cmd)
         self._keep_paint_cv(cmd, before)
         self.undo_stack.append(cmd)
         cap = int(getattr(self, "max_steps", 0) or 0)
         if cap > 0 and len(self.undo_stack) > cap:
             del self.undo_stack[:len(self.undo_stack) - cap]
         self.redo_stack.clear()
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
+
+    def _follow_platforms(self, cmd) -> None:
+        """Terrains with live platforms (core/terrain_platform.py): made
+        again when a platform changed, settled when something else edited
+        the ground - in this same undo step."""
+        from core import terrain_platform
+        try:
+            made = terrain_platform.follow(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        if not made:
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + made
+        if callable(self.on_notice) and any(m.settled for m in made):
+            from core.i18n import tr
+            self.on_notice(tr(
+                "The terrain was edited by hand: its platforms stay where "
+                "they are, and are no longer editable"))
 
     def _follow_openings(self, cmd, openings_before) -> None:
         from core import openings
@@ -325,6 +399,33 @@ class History:
             self.on_notice(tr(
                 "{name} is a component with other copies: Make Unique to "
                 "cut an opening in it", name=follow.refused[0]))
+
+    def _follow_live_pieces(self, cmd) -> None:
+        """Live pieces (core/live_cut.py) whose object this command took
+        away show again, in this same undo step: undo hides them and they
+        act on their object again."""
+        from core import live_cut
+        try:
+            pieces = live_cut.stray_pieces(self.scene)
+            if not pieces:
+                return
+            release = live_cut.ReleasePiecesCommand(pieces)
+            release.do(self.scene)
+        except Exception as exc:  # noqa: BLE001 - the command itself stands
+            self._log_failure(cmd, exc)
+            return
+        cmd._followers = list(getattr(cmd, "_followers", None) or ()) + [
+            release]
+
+    def _sync_live_cuts(self) -> None:
+        """After every command, undo and redo: the holes of live cuts
+        (core/live_cut.py) follow whatever just changed. Never the reason a
+        command fails: at worst a hole is out of date."""
+        from core import live_cut
+        try:
+            live_cut.sync(self.scene)
+        except Exception as exc:  # noqa: BLE001
+            self._log_failure(self, exc)
 
     def _rebind_dimensions(self) -> None:
         """After every command, undo and redo: a dimension whose vertex
@@ -373,6 +474,7 @@ class History:
         self._in_command_mesh(cmd, back)
         self._keep_paint_cv(cmd, before)
         self.redo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
 
@@ -391,8 +493,39 @@ class History:
         self._keep_paint_cv(cmd, before)
         self._tag_new_objects(objs_before)
         self.undo_stack.append(cmd)
+        self._sync_live_cuts()
         self._rebind_dimensions()
         return True
+
+    def _objects_before_for(self, cmd, snapshot) -> set:
+        """The objects in the document before ``cmd`` runs — the «before» of
+        :func:`core.layers.tag_new_objects`.
+
+        Usually the live model: a command runs on the model as it is. A staged
+        commit (:class:`SnapshotMutation` built by ``from_states``) is the
+        exception — the model already shows its result when it is executed, so
+        read off the live model the pushed cap and walls would count as
+        already there and the #1366 tagging would find nothing new to tag
+        (#1675). Its own ``before`` snapshot is the clean model, so the
+        «before» is read off that instead: restore it, read the identities,
+        restore the staged model. Restores keep object identity, so nothing
+        is lost either way.
+        """
+        before_state = getattr(cmd, "before", None)
+        if not isinstance(cmd, SnapshotMutation) or before_state is None:
+            return self._objects_before()
+        from core.layers import DEFAULT_LAYER, active_layer
+        if active_layer(self.scene) == DEFAULT_LAYER:
+            # No layer active: the «before» is the guides, dimensions and
+            # texts, whichever model the mesh shows — two restores of the
+            # whole mesh for nothing.
+            return self._objects_before()
+        mesh = self.scene.mesh
+        mesh.restore_state(before_state)
+        try:
+            return self._objects_before()
+        finally:
+            mesh.restore_state(snapshot)
 
     def _objects_before(self):
         """The objects in the document before a command runs. With no
@@ -450,7 +583,7 @@ class AddEdgeCommand(Command):
 
     def __init__(self, a: QVector3D, b: QVector3D, merge: bool = True,
                  soft: bool | None = None, curve: int | None = None,
-                 material=None) -> None:
+                 material=None, polygon: bool | None = None) -> None:
         self.a = QVector3D(a)
         self.b = QVector3D(b)
         self.merge = merge  # kept for API parity; the mesh never duplicates
@@ -458,6 +591,7 @@ class AddEdgeCommand(Command):
         # replaces a curve/soft edge with sub-edges, so the pieces inherit.
         self.soft = soft
         self.curve = curve
+        self.polygon = polygon
         self.material = copy.deepcopy(material) if material else None
         self._existing_paint = None
         self.edge: Optional[Edge] = None
@@ -468,6 +602,8 @@ class AddEdgeCommand(Command):
             edge.soft = self.soft
         if self.curve is not None:
             edge.curve = self.curve
+        if self.polygon is not None:
+            edge.polygon = self.polygon
         if self.material is not None:
             if not self._owned:
                 self._existing_paint = (edge, copy.deepcopy(edge.material))
@@ -613,9 +749,10 @@ class EraseSelectionCommand(Command):
         self._face_loops = [[QVector3D(v) for v in f.vertices] for f in faces]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
-        self.snapshot = m.capture_state()
+        self.snapshot = (m.capture_state() if _rollback_snapshot is None
+                         else _rollback_snapshot)
         footprint = winding_footprint(m)
         # Loop->face lookups through ONE index: _find_face_by_loop scans the
         # whole mesh per call, and deleting thousands of box-selected faces
@@ -803,12 +940,14 @@ class TagCurveCommand(Command):
     draw so the id is captured in the enclosing snapshot (redo keeps it); undo is
     a no-op because that snapshot restores the pre-draw state."""
 
-    def __init__(self, loop_points, closed: bool = True) -> None:
+    def __init__(self, loop_points, closed: bool = True,
+                 polygon: bool = False) -> None:
         self.pts = [QVector3D(p) for p in loop_points]
         self.closed = closed
+        self.polygon = polygon
 
     def do(self, scene) -> None:
-        scene.mesh.tag_curve(self.pts, self.closed)
+        scene.mesh.tag_curve(self.pts, self.closed, polygon=self.polygon)
 
     def undo(self, scene) -> None:
         pass
@@ -920,7 +1059,8 @@ class AddFaceCommand(Command):
 
         # Direction A: the new face falls inside an existing mother → the mother
         # gains the new loop as a hole.
-        mother = find_containing_face(m.faces, self.face.vertices, exclude=self.face)
+        mother = find_containing_face(m.faces, self.face.vertices,
+                                      exclude=self.face, mesh=m)
         if mother is not None:
             grown = hole_merged_with_loop(mother, self.face.vertices)
             if grown is not None:
@@ -944,10 +1084,32 @@ class AddFaceCommand(Command):
         nx, ny, nz = plane_n.x(), plane_n.y(), plane_n.z()
         plane_d = (QVector3D.dotProduct(plane_n, self.face.loop[0].position)
                    if self.face.loop else None)
-        for other in list(m.faces):
+        # A face inside the new one has its corners in the new face's
+        # plane and in its box (grown far past every tolerance and float32
+        # rounding of the test): the mesh's mirror names those, and only
+        # they are asked — every face of the plane was, one polygon test
+        # each (a line across one roof of 1 667 at the same height).
+        inside_of = None
+        if plane_d is not None:
+            from core import mesh_mirror
+            cs = [p.toTuple() for p in self.face.vertices]
+            grow = 0.01 + 1e-5 * max(abs(c) for q in cs for c in q)
+            lo = tuple(min(q[k] for q in cs) - grow for k in range(3))
+            hi = tuple(max(q[k] for q in cs) + grow for k in range(3))
+            inside_of = mesh_mirror.faces_on_plane(
+                m, (nx, ny, nz), plane_d, 2.0 * _PLANAR_TOLERANCE,
+                within=(lo, hi))
+            if inside_of is not None and mesh_mirror.checking():
+                mesh_mirror.same(
+                    "faces inside the new face",
+                    [g for g in inside_of if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)],
+                    [g for g in m.faces if g is not self.face
+                     and loop_inside_face(self.face, g.vertices)])
+        for other in (list(m.faces) if inside_of is None else inside_of):
             if other is self.face:
                 continue
-            if plane_d is not None:
+            if plane_d is not None and inside_of is None:
                 off = False
                 for v in other.loop:
                     x, y, z = v.position.toTuple()
@@ -1355,14 +1517,29 @@ class HideCommand(Command):
                 # selection consumer (move, delete, paint) assumes it can see
                 # what it operates on.
                 scene.selection.discard(e)
-        _dirty_group_chunks(scene)
+        self._dirty(scene)
         scene.version += 1
 
     def undo(self, scene) -> None:
         for e, prev in zip(self._entities, self._prev):
             _set_hidden(e, prev)
-        _dirty_group_chunks(scene)
+        self._dirty(scene)
         scene.version += 1
+
+    def _dirty(self, scene) -> None:
+        """Only a face's or an edge's flag is baked into a group's chunk.
+        An object's ``hidden`` is read per placement, and flagging every
+        mesh for it sent each one through the fingerprint walk: hiding a
+        truck beside a dozen library models took ~0.4 s, showing them
+        all again ~0.5 s (28-11)."""
+        from core.group import Group
+        faces = [e for e in self._entities if hasattr(e, "attrs")]
+        others = [e for e in self._entities
+                  if not hasattr(e, "attrs") and not isinstance(e, Group)]
+        if others:
+            _dirty_group_chunks(scene)          # edges: wherever they are
+        elif faces:
+            _dirty_group_chunks(scene, faces)
 
 
 class HideEdgesCommand(HideCommand):
@@ -1396,6 +1573,36 @@ class SoftenEdgesCommand(Command):
     def softens(self) -> bool:
         return self._soft
 
+    def _owners(self, scene) -> list:
+        """The meshes that hold the edges: the one in context, else the
+        placements' (a closed group's or component's, softened through the
+        AI bridge or a script). Found once and kept for undo/redo. Meshes
+        the experimental engine has not built yet are passed over: they
+        hold no Edge object, and asking would build them."""
+        owners = getattr(self, "_owner_meshes", None)
+        if owners is not None:
+            return owners
+        want = {id(e) for e in self._edges}
+        owners = []
+        seen: set = set()
+        meshes = [getattr(scene, "mesh", None)]
+        from core.group import iter_placements
+        for g in getattr(scene, "groups", []):
+            meshes.extend(pg.mesh for pg, _m in iter_placements(g))
+        for m in meshes:
+            if not want:
+                break
+            if (m is None or id(m) in seen
+                    or "_deferred" in getattr(m, "__dict__", {})):
+                continue
+            seen.add(id(m))
+            hit = {id(e) for e in m.edges if id(e) in want}
+            if hit:
+                owners.append(m)
+                want -= hit
+        self._owner_meshes = owners
+        return owners
+
     def _touch(self, scene) -> None:
         # The flag bypasses the mesh primitives: flag the meshes so the
         # cached chunks (lines, smooth normals, pick index) rebuild.
@@ -1403,6 +1610,13 @@ class SoftenEdgesCommand(Command):
         if mesh is not None:
             mesh._chunk_dirty = True
             mesh._mut_serial = getattr(mesh, "_mut_serial", 0) + 1
+        # A closed group's mesh too: the viewport keeps every placement's
+        # lines and faces on an epoch made of the meshes' serials, and with
+        # only the context's serial moved the soft edge went on being drawn
+        # until the file was opened again (#1835).
+        for m in self._owners(scene):
+            if m is not mesh:
+                m._mut_serial = getattr(m, "_mut_serial", 0) + 1
         _dirty_group_chunks(scene)
         scene.version += 1
 
@@ -1416,6 +1630,95 @@ class SoftenEdgesCommand(Command):
         for e, prev in zip(self._edges, self._prev):
             e.soft = prev
         self._touch(scene)
+
+
+SetEdgeSoftCommand = SoftenEdgesCommand
+
+
+#: Below this fold, in degrees, two faces lie in one plane.
+COPLANAR_DEGREES = 0.01
+
+#: How far past the chosen angle a fold still counts as that angle: the
+#: coordinates are single precision, so a 12-sided cylinder's 30° seams
+#: read 30.0001° and must still soften at 30.
+ANGLE_TOLERANCE_DEGREES = 1e-3
+
+
+def edge_fold_degrees(edge) -> Optional[float]:
+    """How far the two faces of ``edge`` fold away from one plane, in
+    degrees: 0 for coplanar faces, 90 for a box's edge, near 180 for a thin
+    wedge's sharp end. None for an edge that does not join exactly two
+    faces (a loose line, a border, a fin of three or more).
+
+    A face turned the other way (a reversed face, an import whose winding
+    does not agree) still measures its true fold: two faces that agree run
+    the shared edge in opposite directions, so when both run it the same
+    way one normal is turned round first — otherwise a nearly flat edge
+    would read as a sharp one, near 180°."""
+    import math
+    faces = list(getattr(edge, "faces", ()))
+    if len(faces) != 2 or faces[0] is faces[1]:
+        return None
+    a, b = faces[0].normal(), faces[1].normal()
+    if a.length() < 1e-9 or b.length() < 1e-9:
+        return None
+    da = _edge_direction_in(faces[0], edge)
+    db = _edge_direction_in(faces[1], edge)
+    sign = -1.0 if (da and db and da == db) else 1.0
+    dot = sign * QVector3D.dotProduct(a, b) / (a.length() * b.length())
+    return math.degrees(math.acos(max(-1.0, min(1.0, dot))))
+
+
+def _edge_direction_in(face, edge) -> int:
+    """+1 when ``face``'s loop runs ``edge`` from v0 to v1, -1 the other
+    way, 0 when the edge is not on its loops."""
+    for lp in (face.loop, *getattr(face, "hole_loops", ())):
+        n = len(lp)
+        for i in range(n):
+            p, q = lp[i], lp[(i + 1) % n]
+            if p is edge.v0 and q is edge.v1:
+                return 1
+            if p is edge.v1 and q is edge.v0:
+                return -1
+    return 0
+
+
+def soften_by_angle(edges, degrees: float, coplanar: bool = False):
+    """Soften by angle (#831): ``(to_soften, to_harden)`` among ``edges`` —
+    the ones whose faces fold ``degrees`` or less turn soft, the others
+    hard. Coplanar ones soften only with ``coplanar``, and are left as they
+    are otherwise; an edge not between two faces is never touched, nor one
+    already as it should be."""
+    soften, harden = [], []
+    for e in edges:
+        fold = edge_fold_degrees(e)
+        if fold is None:
+            continue
+        if fold <= COPLANAR_DEGREES:
+            if coplanar and not e.soft:
+                soften.append(e)
+            continue
+        want = fold <= degrees + ANGLE_TOLERANCE_DEGREES
+        if want and not e.soft:
+            soften.append(e)
+        elif not want and e.soft:
+            harden.append(e)
+    return soften, harden
+
+
+def soften_by_angle_command(edges, degrees: float,
+                            coplanar: bool = False) -> Optional[Command]:
+    """One undo step softening and hardening ``edges`` by angle, or None
+    when every edge already reads right."""
+    soften, harden = soften_by_angle(edges, degrees, coplanar)
+    parts = []
+    if soften:
+        parts.append(SoftenEdgesCommand(soften, soft=True))
+    if harden:
+        parts.append(SoftenEdgesCommand(harden, soft=False))
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else CompoundCommand(parts)
 
 
 def edge_is_invisible(edge) -> bool:
@@ -1667,6 +1970,44 @@ class SetMaterialFinishCommand(Command):
         scene.version += 1
 
 
+_KEEP = object()         # «leave the maps as they are»
+
+
+class SetMaterialRenderCommand(Command):
+    """«Material for the render» (#194): a named material's finish and its
+    own adjustments (core.finish.CHANNELS) in one undoable step, and its
+    maps (core.material_maps) when given. Like the finish, only the registry
+    entry changes: the viewport draws the same — a change of the opacity
+    map, which is drawn, goes through :class:`SetMaterialMapsCommand`."""
+
+    def __init__(self, name, finish, render, maps=_KEEP) -> None:
+        from core.finish import clean
+        from core.material_maps import clean as clean_maps
+        self._maps = maps if maps is _KEEP else clean_maps(maps)
+        self._name = name
+        self._finish = finish
+        self._render = clean(render)
+        self._old = None
+
+    def do(self, scene) -> None:
+        mat = scene.materials.get(self._name)
+        if mat is None:
+            return
+        self._old = (mat.finish, mat.render, mat.maps)
+        if self._maps is not _KEEP:
+            mat.maps = self._maps
+        mat.finish = self._finish
+        mat.render = dict(self._render) if self._render else None
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        mat = scene.materials.get(self._name)
+        if mat is None or self._old is None:
+            return
+        mat.finish, mat.render, mat.maps = self._old
+        scene.version += 1
+
+
 class RestampMaterialCommand(Command):
     """Edit a registry material and RESTAMP every face that wears it.
 
@@ -1845,8 +2186,11 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
             return untinted_texture(out)
         return tinted_texture(out, self._tint, self._tint_mode)
 
+    def _edited_material(self, old):
+        from dataclasses import replace
+        return replace(old, texture=self.edited(old.texture))
+
     def do(self, scene) -> None:
-        from core.materials import Material
         old = scene.materials.get(self._name)
         if old is None or not old.texture:
             return
@@ -1857,9 +2201,7 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
                 for f in self._targets(scene)]
             self._old_groups = [(g, g.material)
                                 for g in self._painted_groups(scene)]
-            self._new = Material(self._name, color=old.color,
-                                 texture=self.edited(old.texture),
-                                 opacity=old.opacity, finish=old.finish)
+            self._new = self._edited_material(old)
         scene.materials[self._name] = self._new
         for f, before in self._old_faces:
             if before["texture"]:
@@ -1888,6 +2230,191 @@ class EditTexturedMaterialCommand(RestampMaterialCommand):
         self._count_meshes(scene)
         _dirty_group_chunks(scene)
         scene.version += 1
+
+
+class SetMaterialOpacityCommand(RestampMaterialCommand):
+    """Change how see-through a registry material is — a colour or a
+    texture — on every face, group, component and edge that wears it, in
+    one undo step (#1326). Only the opacity changes: each face keeps its
+    own texture placement. ``opacity`` 1 (or ``None``) is opaque, and an
+    opaque material says nothing about it, as before."""
+
+    def __init__(self, name, opacity) -> None:
+        super().__init__(name, None)
+        value = None if opacity is None else max(0.0, min(1.0, float(opacity)))
+        self._opacity = None if value is None or value >= 0.99995 else value
+
+    def _with(self, paint):
+        out = dict(paint)
+        if self._opacity is None:
+            out.pop("opacity", None)
+        else:
+            out["opacity"] = self._opacity
+        return out
+
+    def do(self, scene) -> None:
+        from dataclasses import replace
+        old = scene.materials.get(self._name)
+        if old is None:
+            return
+        if self._old_faces is None:
+            self._old_material = old
+            self._old_faces = [
+                (f, {k: f.attrs.get(k) for k in self._KEYS})
+                for f in self._targets(scene)]
+            self._old_groups = [(g, g.material)
+                                for g in self._painted_groups(scene)]
+            self._new = replace(old, opacity=self._opacity)
+        scene.materials[self._name] = self._new
+        for f, _before in self._old_faces:
+            if self._opacity is None:
+                f.attrs.pop("opacity", None)
+            else:
+                f.attrs["opacity"] = self._opacity
+        for g, before in self._old_groups or []:
+            if isinstance(before, dict):
+                g.material = self._with(before)
+        self._count_meshes(scene)
+        _dirty_group_chunks(scene)
+        scene.version += 1
+
+    undo = EditTexturedMaterialCommand.undo
+
+
+class ReplaceMaterialImageCommand(EditTexturedMaterialCommand):
+    """Change the IMAGE of a textured registry material, keeping its name,
+    on every face, group, component and edge that wears it (#1771).
+
+    The name is what other things look the material up by — attributes,
+    formulas, a dynamic component — so painting a new texture, which comes
+    in under the file's name, broke them. Each face keeps its own place
+    (``uvw``), tile width, turn and colour; the tile height follows the new
+    image's proportions where it followed the old one's
+    (:func:`core.texture.image_replaced`). Undo is the edit's: the registry
+    entry and every face's and container's paint exactly as they were."""
+
+    def __init__(self, name, path) -> None:
+        super().__init__(name, None)
+        from core.image_plane import image_aspect
+        self._path = str(path)
+        aspect, w, _h = image_aspect(self._path)
+        self._new_aspect = aspect if w else None
+        self._aspects: dict = {}
+        self._tinted: dict = {}
+        # What the faces wear: the new image, or — under an opacity map —
+        # the new image cut out by that map (see _edited_material).
+        self._picture = self._path
+
+    def _edited_material(self, old):
+        # A material cut out by an opacity map («Material for the render»)
+        # stays cut out: the new image takes the map's transparency, and the
+        # map remembers the NEW image as its base, so removing the map later
+        # gives back this image, not the one it replaced.
+        from dataclasses import replace
+        maps = old.maps
+        opacity = (maps or {}).get("opacity")
+        mask = ((opacity or {}).get("texture") or {}).get("path")
+        if mask:
+            from core.material_maps import cut_out
+            cut = cut_out(self._path, mask, opacity.get("flip") is True)
+            if cut:
+                self._picture = cut
+                item = {**opacity, "texture": {**opacity["texture"],
+                                               "base": self._path}}
+                maps = {**maps, "opacity": item}
+        return replace(old, texture=self.edited(old.texture), maps=maps)
+
+    def _old_aspect(self, tex):
+        base = tex.get("base") or tex.get("path")
+        if base not in self._aspects:
+            from core.image_plane import image_aspect
+            aspect, w, _h = image_aspect(base) if base else (1.0, 0, 0)
+            self._aspects[base] = aspect if w else None
+        return self._aspects[base]
+
+    def edited(self, tex):
+        if not tex:
+            return tex
+        from core.texture import image_replaced, tinted_texture
+        tint = tex.get("tint")
+        plain = {k: v for k, v in tex.items()
+                 if k not in ("tint", "tint_mode")}
+        out = image_replaced(plain, self._picture, self._old_aspect(tex),
+                             self._new_aspect)
+        if not tint:
+            return out
+        # One coloured image per colour, however many faces wear it: the
+        # tint is baked by reading and writing the whole picture.
+        mode = int(tex.get("tint_mode", 0) or 0)
+        key = (tuple(tint), mode)
+        if key not in self._tinted:
+            self._tinted[key] = tinted_texture(
+                {"path": self._picture}, tint, mode)
+        made = self._tinted[key]
+        return {**out, **{k: made[k] for k in
+                          ("path", "base", "tint", "tint_mode") if k in made}}
+
+
+class SetMaterialMapsCommand(EditTexturedMaterialCommand):
+    """«Material for the render» when its opacity map changes: the colour
+    picture becomes ``image`` (core.material_maps.cut_out's, or the original
+    when the map goes) on every face, group and component that wears the
+    material, beside the finish, the adjustments and the maps. Each face's
+    own size, place and colour stay — but for the colour with ``tinted``
+    off, when the picture is already of the colour it must have."""
+
+    def __init__(self, name, image, finish, render, maps,
+                 tinted: bool = True) -> None:
+        from core.finish import clean
+        from core.material_maps import clean as clean_maps
+        super().__init__(name, None)
+        self._image = str(image)
+        self._keep_tint = tinted
+        self._look = {"finish": finish, "render": clean(render),
+                      "maps": clean_maps(maps)}
+        self._tinted: dict = {}        # a colour → its picture, made once
+
+    def edited(self, tex):
+        if not tex:
+            return tex
+        from core.texture import tinted_texture, untinted_texture
+        out = untinted_texture(tex)
+        out["path"] = self._image
+        tint = tex.get("tint") if self._keep_tint else None
+        if tint is None:
+            return out
+        mode = int(tex.get("tint_mode") or 0)
+        key = (tuple(tint), mode)
+        if key not in self._tinted:
+            done = tinted_texture({"path": self._image}, tint, mode)
+            self._tinted[key] = {k: done[k] for k in
+                                 ("path", "base", "tint", "tint_mode")
+                                 if k in done}
+        return {**out, **self._tinted[key]}
+
+    def _edited_material(self, old):
+        from dataclasses import replace
+        return replace(old, texture=self.edited(old.texture), **self._look)
+
+
+class RenameMaterialCommand(RestampMaterialCommand):
+    """Rename the model's material ``name`` to ``new_name`` as the restamp
+    does, taking the material as it is when the command first runs — so it
+    can follow another edit of it in one :class:`CompoundCommand` (a library
+    colour recoloured with its maps becomes «… (modified)» in one step)."""
+
+    def __init__(self, name, new_name) -> None:
+        super().__init__(name, None)
+        self._new_name = str(new_name)
+
+    def do(self, scene) -> None:
+        if self._new is None:
+            old = scene.materials.get(self._name)
+            if old is None:
+                raise CommandRejected("No material called '%s'" % self._name)
+            from dataclasses import replace
+            self._new = replace(old, name=self._new_name)
+        super().do(scene)
 
 
 class PurgeUnusedCommand(Command):
@@ -2122,17 +2649,9 @@ class MoveDimensionsCommand(Command):
     def shift(dim, mode: str, step: QVector3D) -> None:
         """Apply one step — the tool's live preview uses it too."""
         if mode == "line":
-            ab = dim.b - dim.a
-            length = ab.length()
-            if length > 1e-9:
-                d = ab / length
-                step = step - d * QVector3D.dotProduct(step, d)
-            dim.offset = dim.offset + step
+            dim.slide_line(step)
         else:
-            if dim.anchor_a is None:
-                dim.a = dim.a + step
-            if dim.anchor_b is None:
-                dim.b = dim.b + step
+            dim.move_free_ends(lambda p: p + step)
 
     def do(self, scene) -> None:
         for dim, mode in self._modes.items():
@@ -2180,6 +2699,23 @@ class EditDimensionTextCommand(Command):
         scene.version += 1
 
 
+class ChangeCircularDimensionCommand(Command):
+    """Change the measurement type or label position of a circular dimension."""
+
+    def __init__(self, dimension, kind, label_outside) -> None:
+        self.dimension = dimension
+        self.before = (dimension.kind, dimension.label_outside)
+        self.after = (kind, label_outside)
+
+    def do(self, scene) -> None:
+        self.dimension.kind, self.dimension.label_outside = self.after
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        self.dimension.kind, self.dimension.label_outside = self.before
+        scene.version += 1
+
+
 class DeleteTextLabelsCommand(Command):
     """Remove a set of text labels from ``scene.text_labels``."""
 
@@ -2220,14 +2756,16 @@ class AddGuideCommand(Command):
 
 class PlaceSectionPlaneCommand(Command):
     """Place a section plane. The new plane immediately becomes
-    the ACTIVE cut of the context; undo restores the previous one."""
+    the ACTIVE cut of the context — the model's, or its group's when it
+    belongs to one (#1776); undo restores the previous one."""
 
     def __init__(self, plane) -> None:
         self.plane = plane
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        owner = getattr(self.plane, "owner", None)
+        self._prev_active = scene.active_section(owner)
         scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
         scene.selection.clear()
@@ -2240,7 +2778,8 @@ class PlaceSectionPlaneCommand(Command):
         scene.selection.discard(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.bump_sections()
 
 
@@ -2286,19 +2825,24 @@ class SetActiveSectionCommand(Command):
     """Make ``plane`` the active cut (or ``None`` to deactivate) — the
     Active Cut toggle / double-click."""
 
-    def __init__(self, plane) -> None:
+    def __init__(self, plane, owner=None) -> None:
         self.plane = plane
+        #: Whose cut: the plane's context, or — deactivating, ``plane``
+        #: ``None`` — the model's unless a group's uid is given (#1776).
+        self.owner = (getattr(plane, "owner", None) if plane is not None
+                      else owner)
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = scene.active_section()
-        scene.set_active_section(self.plane)
+        self._prev = scene.active_section(self.owner)
+        scene.set_active_section(self.plane, owner=self.owner)
         scene.bump_sections()
 
     def undo(self, scene) -> None:
         prev = self._prev
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=self.owner)
         scene.bump_sections()
 
 
@@ -2314,12 +2858,13 @@ class SetSectionModeCommand(Command):
         self._prev = None
 
     def do(self, scene) -> None:
-        self._prev = (scene.active_section(),
+        owner = getattr(self.plane, "owner", None)
+        self._prev = (scene.active_section(owner),
                       bool(getattr(self.plane, "hidden", False)))
         if self.cut:
             scene.set_active_section(self.plane)
         elif self.plane.active:
-            scene.set_active_section(None)
+            scene.set_active_section(None, owner=owner)
         self.plane.hidden = not self.frame
         if self.plane.hidden:
             scene.selection.discard(self.plane)
@@ -2328,7 +2873,8 @@ class SetSectionModeCommand(Command):
     def undo(self, scene) -> None:
         active, hidden = self._prev
         scene.set_active_section(
-            active if active in scene.section_planes else None)
+            active if active in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         self.plane.hidden = hidden
         scene.bump_sections()
 
@@ -2351,6 +2897,15 @@ class SetSectionFillCommand(Command):
     def undo(self, scene) -> None:
         self.plane.fill = dict(self._prev) if self._prev else None
         scene.bump_sections()
+
+
+def section_fills_as_the_style(cuts) -> "CompoundCommand":
+    """``cuts`` (section planes and boxes) back to the style's fill pattern
+    in one undo step; a colour or a spacing of their own stays."""
+    return CompoundCommand(
+        SetSectionFillCommand(cut, {k: v for k, v in (cut.fill or {}).items()
+                                    if k != "pattern"})
+        for cut in cuts)
 
 
 class SetSectionBoxesCommand(Command):
@@ -2637,7 +3192,8 @@ class CreatePlanCommand(Command):
         self._prev_active = None
 
     def do(self, scene) -> None:
-        self._prev_active = scene.active_section()
+        self._prev_active = scene.active_section(
+            getattr(self.plane, "owner", None))
         if self.add_plane:
             scene.section_planes.append(self.plane)
         scene.set_active_section(self.plane)
@@ -2655,7 +3211,8 @@ class CreatePlanCommand(Command):
             scene.section_planes.remove(self.plane)
         prev = self._prev_active
         scene.set_active_section(
-            prev if prev in scene.section_planes else None)
+            prev if prev in scene.section_planes else None,
+            owner=getattr(self.plane, "owner", None))
         scene.selection.discard(self.plane)
         scene.version += 1
 
@@ -2681,6 +3238,63 @@ class ExplodeCurvesCommand(Command):
             e.curve = None
         scene.mesh._chunk_dirty = True
         scene.mesh._mut_serial += 1
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for e, cid in self._ids:
+            e.curve = cid
+        scene.mesh._chunk_dirty = True
+        scene.mesh._mut_serial += 1
+        scene.version += 1
+
+
+class WeldEdgesCommand(Command):
+    """Weld Edges, the inverse of Explode Curve: loose segments drawn one
+    after another become one curve, picked, moved and offset whole like a
+    circle or an arc. Every point stays where it is (Join Segments is the
+    one that drops points). The edges are walked into chains the way
+    :meth:`Mesh.resplit_curves` would cut them anyway — at a fork, or where
+    other geometry meets them in their plane — and each chain of two or
+    more edges gets a curve id of its own. Undo gives every edge its id
+    back."""
+
+    def __init__(self, edges) -> None:
+        self.edges = list(edges)
+        self._ids: list = []
+        self.curves = 0
+
+    def do(self, scene) -> None:
+        mesh = scene.mesh
+        alive = set(mesh.edges)
+        chosen = [e for e in dict.fromkeys(self.edges) if e in alive]
+        if len(chosen) < 2:
+            raise CommandRejected("No connected edges to weld.")
+        mine = set(chosen)
+        # The curves the chosen edges leave: what stays of them is cut
+        # into its own contours again, as after any other edit.
+        old = {e.curve for e in chosen if e.curve is not None}
+        self._ids = [(e, e.curve) for e in mesh.edges
+                     if e in mine or e.curve in old]
+        before = dict(self._ids)
+        cid = mesh.next_curve_id()
+        for e in chosen:
+            e.curve = cid
+        mesh.resplit_curves(only={cid})
+        runs: dict = {}
+        for e in chosen:
+            runs.setdefault(e.curve, []).append(e)
+        self.curves = 0
+        for run in runs.values():
+            if len(run) > 1:
+                self.curves += 1
+            else:                      # a lone edge: nothing to weld it to
+                run[0].curve = before[run[0]]
+        if not self.curves:
+            raise CommandRejected("No connected edges to weld.")
+        if old:
+            mesh.resplit_curves(only=old)
+        mesh._chunk_dirty = True
+        mesh._mut_serial += 1
         scene.version += 1
 
     def undo(self, scene) -> None:
@@ -2861,6 +3475,23 @@ class ChangeGuideCommand(Command):
         scene.version += 1
 
 
+class SetGuideCircleRadiusCommand(Command):
+    """Change an analytic guide circle's radius, undoably."""
+
+    def __init__(self, guide, radius: float) -> None:
+        self.guide = guide
+        self.radius = radius
+        self.old = guide.radius
+
+    def do(self, scene) -> None:
+        self.guide.radius = self.radius
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        self.guide.radius = self.old
+        scene.version += 1
+
+
 class DeleteGuidesCommand(Command):
     """Remove construction guides (the Eraser, or Edit ▸ Delete Guides)."""
 
@@ -2918,6 +3549,92 @@ class AddImagePlaneCommand(Command):
             if ly is not None:
                 scene.layers.remove(ly)
             self._made_layer = False
+        scene.version += 1
+
+
+class AddPointCloudCommand(Command):
+    """Bring in an imported point cloud (``georef.pointcloud``), one undo
+    step. Like a reference image it rides its own layer, which the command
+    creates when missing and takes back on undo."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, cloud) -> None:
+        self.cloud = cloud
+        self._made_layer = False
+
+    def do(self, scene) -> None:
+        from core.layers import Layer
+        name = getattr(self.cloud, "layer", None)
+        self._made_layer = False
+        if name and scene.layer(name) is None:
+            scene.layers.append(Layer(name))
+            self._made_layer = True
+        scene.point_clouds.append(self.cloud)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        if self.cloud in scene.point_clouds:
+            scene.point_clouds.remove(self.cloud)
+        if self._made_layer:
+            name = getattr(self.cloud, "layer", None)
+            ly = scene.layer(name) if name else None
+            if ly is not None:
+                scene.layers.remove(ly)
+            self._made_layer = False
+        scene.version += 1
+
+
+class RemovePointCloudsCommand(Command):
+    """Take point clouds out of the document; undo puts them back where
+    they were in the list."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds) -> None:
+        self.clouds = list(clouds)
+        self._slots: list = []
+
+    def do(self, scene) -> None:
+        self._slots = [(scene.point_clouds.index(c), c)
+                       for c in self.clouds if c in scene.point_clouds]
+        for _i, cloud in self._slots:
+            scene.point_clouds.remove(cloud)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for i, cloud in sorted(self._slots, key=lambda s: s[0]):
+            scene.point_clouds.insert(i, cloud)
+        scene.version += 1
+
+
+class SetPointCloudDisplayCommand(Command):
+    """Change how the clouds are drawn — shown or not, colour mode, point
+    size — one undo step, like any other change to the document."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds, **changes) -> None:
+        self.clouds = list(clouds)
+        self.changes = {k: v for k, v in changes.items()
+                        if k in ("visible", "color_mode", "point_size")}
+        self._before: list = []
+
+    def do(self, scene) -> None:
+        self._before = [{k: getattr(c, k) for k in self.changes}
+                        for c in self.clouds]
+        for cloud in self.clouds:
+            for key, value in self.changes.items():
+                setattr(cloud, key, value)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for cloud, before in zip(self.clouds, self._before):
+            for key, value in before.items():
+                setattr(cloud, key, value)
         scene.version += 1
 
 
@@ -3334,21 +4051,24 @@ class MoveGeoPathNodeCommand(Command):
 class SetFaceTextureCommand(Command):
     """Apply an image texture (``{"path","sw","sh"}``) to a set of faces, or
     clear it with ``None`` — stored in each face's ``attrs["texture"]`` (rides
-    the rebuild like the colour). Topology-free, so the attrs swap inverts it."""
+    the rebuild like the colour). Topology-free, so the attrs swap inverts it.
+    A list gives each face its own texture."""
 
     def __init__(self, faces, texture) -> None:
         self._faces = list(faces)
-        self._tex = dict(texture) if texture is not None else None
+        if not isinstance(texture, (list, tuple)):
+            texture = [texture] * len(self._faces)
+        self._texs = [dict(t) if t is not None else None for t in texture]
         self._old: Optional[list] = None
 
     def do(self, scene) -> None:
         if self._old is None:
             self._old = [f.attrs.get("texture") for f in self._faces]
-        for f in self._faces:
-            if self._tex is None:
+        for f, tex in zip(self._faces, self._texs):
+            if tex is None:
                 f.attrs.pop("texture", None)
             else:
-                f.attrs["texture"] = dict(self._tex)
+                f.attrs["texture"] = dict(tex)
         _dirty_group_chunks(scene, self._faces)
         scene.version += 1
 
@@ -3373,10 +4093,10 @@ class SetFaceBackCommand(Command):
 
     def __init__(self, faces, backs) -> None:
         self._faces = list(faces)
-        # One dict per face, or None for all.
-        if backs is None or isinstance(backs, dict):
+        # One dict per face, ``True`` (mirror the front) or None for all.
+        if backs is None or backs is True or isinstance(backs, dict):
             backs = [backs] * len(self._faces)
-        self._backs = [dict(b) if isinstance(b, dict) else None for b in backs]
+        self._backs = [dict(b) if isinstance(b, dict) else b for b in backs]
         self._old: Optional[list] = None
 
     @staticmethod
@@ -3406,9 +4126,15 @@ def translate_points(scene, keys: set, delta: QVector3D) -> None:
 
     Because vertices are shared, every edge and face referencing a moved vertex
     follows for free — the mechanic behind raising a ridge into a gable roof.
-    Shared by :class:`MoveVerticesCommand` and the Push/Pull live preview.
     """
-    moving = [v for v in scene.mesh.vertices if _key(v.position) in keys]
+    from core import mesh_mirror
+    near = mesh_mirror.vertices_near_keys(scene.mesh, keys)
+    moving = [v for v in (scene.mesh.vertices if near is None else near)
+              if _key(v.position) in keys]
+    _translate_vertices(scene, moving, delta)
+
+
+def _translate_vertices(scene, moving, delta: QVector3D) -> None:
     for v in moving:
         scene.mesh.move_vertex(v, delta)
     scene.version += 1
@@ -3427,7 +4153,7 @@ def defect_names() -> dict:
     }
 
 
-def _weld_landed(mesh, moving: set) -> bool:
+def _weld_landed(mesh, moved_keys: set) -> None:
     """Merge a moved vertex into the one it landed on.
 
     Lowering a box's top edge onto its bottom edge turns the box into a
@@ -3435,9 +4161,8 @@ def _weld_landed(mesh, moving: set) -> bool:
     vertex. Left as two vertices at one point, the side face became a
     zero-area sliver and the vertical edges zero-length; nothing showed it
     until Make Group copied the geometry, welded on the way, and refused the
-    edge whose ends were now one vertex (#341, @pacaeiro). Only a move that
-    actually lands pays for the weld: the check is one pass over the
-    vertices, the weld runs when two of them share a point.
+    edge whose ends were now one vertex (#341, @pacaeiro). The caller has
+    already found a stationary vertex sharing a moved vertex's key.
 
     The weld drops a wall left with under three corners. A wall flattened
     along a curve keeps more (#1294): push/pull merges an arc's nearly flat
@@ -3446,12 +4171,6 @@ def _weld_landed(mesh, moving: set) -> bool:
     or the whole loop for a wall that was all curve. Spurs reaching a
     landed vertex are cut off (:func:`_without_spurs`); a wall left with
     under three corners goes, the rest is rebuilt on what remains."""
-    moved_keys = {_key(v.position) for v in mesh.vertices if id(v) in moving}
-    if not moved_keys:
-        return False
-    if not any(_key(v.position) in moved_keys for v in mesh.vertices
-               if id(v) not in moving):
-        return False
     mesh.weld_coincident()
     for f in list(mesh.faces):
         if f.hole_loops or not any(_key(v.position) in moved_keys
@@ -3465,7 +4184,6 @@ def _weld_landed(mesh, moving: set) -> bool:
         if len(kept) >= 3:
             g = mesh.add_face([QVector3D(v.position) for v in kept])
             g.attrs = attrs
-    return True
 
 
 def _without_spurs(loop, landed: set) -> list:
@@ -3538,35 +4256,51 @@ class MoveVerticesCommand(Command):
         #: Whether the move joined moved vertices into ones it landed on.
         self.welded = False
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        mesh = scene.mesh
+        # History already captured the same pre-move state for rollback.
+        self._before = (mesh.capture_state() if _rollback_snapshot is None
+                        else _rollback_snapshot)
         keys = {_key(p) for p in self.src}
-        moving = {id(v) for v in scene.mesh.vertices
-                  if _key(v.position) in keys}
         landing = {_key(p + self.delta) for p in self.src}
-        before = None
-        if any(_key(v.position) in landing for v in scene.mesh.vertices
-               if id(v) not in moving):
-            # Something stands where the move lands: note how healthy the
-            # neighbourhood is now, to judge the join against it.
-            before = defects_near(
-                [v for v in scene.mesh.vertices
-                 if _key(v.position) in keys or _key(v.position) in landing])
-        carried = (_carried_faces(scene.mesh, moving)
-                   if self.carry_textures else [])
-        translate_points(scene, keys, self.delta)
+        moving = []
+        nearby = []
+        occupied = set()
+        for v in mesh.vertices:
+            key = _key(v.position)
+            if key in keys:
+                moving.append(v)
+                nearby.append(v)
+            elif key in landing:
+                occupied.add(key)
+                nearby.append(v)
+        # Keep mesh order for the before-check when a destination is occupied.
+        before = defects_near(nearby) if occupied else None
+        moving_ids = {id(v) for v in moving}
+        carried = _carried_faces(mesh, moving_ids) if self.carry_textures else []
+        _translate_vertices(scene, moving, self.delta)
         if carried:
             from PySide6.QtGui import QMatrix4x4
             from core.group import _remap_uvws
             t = QMatrix4x4()
             t.translate(self.delta)
-            _remap_uvws(scene.mesh, t, carried)
-        self.welded = _weld_landed(scene.mesh, moving)
-        fold_nonplanar_faces(scene.mesh, moved=landing)
+            _remap_uvws(mesh, t, carried)
+        moved_keys = {_key(v.position) for v in moving}
+        if moved_keys <= landing:
+            joined = not occupied.isdisjoint(moved_keys)
+        else:
+            # A source point can match a vertex's rounded key but land in a
+            # different cell after translation. Check those actual keys.
+            joined = any(_key(v.position) in moved_keys for v in mesh.vertices
+                         if id(v) not in moving_ids)
+        if joined:
+            _weld_landed(mesh, moved_keys)
+        self.welded = joined
+        fold_nonplanar_faces(mesh, moved=landing)
         if self.welded and before is not None:
             after = defects_near([v for v in scene.mesh.vertices
                                   if _key(v.position) in landing])
@@ -3676,12 +4410,13 @@ class FlipVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = mirror_matrix(self.centre, self.axis)
         rotate_points(scene, {_key(p) for p in self.src}, m)
         for f in self._faces:
@@ -3717,12 +4452,13 @@ class RotateVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = rotation_matrix(self.center, self.axis, self.degrees)
         keys = {_key(p) for p in self.src}
         carried = (_carried_faces(
@@ -3835,6 +4571,32 @@ def invert_scale_factor(factor):
     return inv(float(factor))
 
 
+def _flattens(factor) -> bool:
+    """A typed Scale 0 on some axis (#688)."""
+    fs = factor if isinstance(factor, (tuple, list)) else (factor,)
+    return any(float(f) == 0.0 for f in fs)
+
+
+def _clean_flattened(mesh, landed: set) -> None:
+    """What a Scale 0 leaves on one plane, made clean (#688): vertices that
+    landed on each other merge (zero-length edges go, faces left under three
+    corners go), then the faces with no area — walls squashed to a line —
+    and the doubles of a face that landed on another (a box's top on its
+    bottom) are removed — only among the faces touching a flattened
+    vertex (``landed``: their position keys). Runs under the command's
+    snapshot."""
+    mesh.weld_coincident()
+    seen: set = set()
+    for f in list(mesh.faces):
+        if not any(_key(v.position) in landed for v in f.loop):
+            continue
+        ring = frozenset(id(v) for v in f.loop)
+        if f.area() < 1e-10 or ring in seen:
+            mesh.remove_face(f)
+            continue
+        seen.add(ring)
+
+
 class ScaleVerticesCommand(Command):
     """Uniformly scale every shared vertex at a set of positions about
     ``center`` by ``factor``, then autofold (scaling a subset of connected
@@ -3850,14 +4612,18 @@ class ScaleVerticesCommand(Command):
         self._before: Optional[dict] = None
         self._after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self._after is not None:  # redo
             scene.mesh.restore_state(self._after)
             scene.version += 1
             return
-        self._before = scene.mesh.capture_state()
+        self._before = (scene.mesh.capture_state()
+                        if _rollback_snapshot is None else _rollback_snapshot)
         m = scale_matrix(self.center, self.factor, self.axes)
         rotate_points(scene, {_key(p) for p in self.src}, m)  # generic mapper
+        if _flattens(self.factor):
+            _clean_flattened(scene.mesh,
+                             {_key(m.map(p)) for p in self.src})
         fold_nonplanar_faces(scene.mesh)
         self._after = scene.mesh.capture_state()
 
@@ -4024,8 +4790,9 @@ class StitchSolidCommand(Command):
         self.seed = [QVector3D(p) for p in seed_positions]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         run_stitch(scene.mesh, {_key(p) for p in self.seed})
         scene.version += 1
 
@@ -4044,8 +4811,36 @@ def collapse_collinear(mesh) -> None:
     stitch asked ~400 000 times (night of 19-11). A collapse of ``v`` can
     make only its two neighbours collapsible (their edges change; every
     other vertex keeps its edges, and loops only get shorter, which never
-    makes a vertex collapsible), so the scan goes on from where it was and
-    looks back only at a neighbour it already passed."""
+    makes a vertex collapsible), and only a vertex with two edges is
+    collapsible at all: the vertices asked are those with two edges at the
+    start and the neighbours of each collapse, lowest index first — not
+    every vertex of the mesh (~26 000 calls a push inside a 10 000-face
+    group, 28-11; :func:`collapse_collinear_py` is that scan)."""
+    import heapq
+    verts = list(mesh.vertices)
+    # Ascending, so already a heap.
+    ask = [i for i, v in enumerate(verts) if len(v.edges) == 2]
+    waiting = set(ask)
+    order = None
+    while ask:
+        i = heapq.heappop(ask)
+        waiting.discard(i)
+        v = verts[i]
+        if not mesh.collapsible_vertex(v):
+            continue
+        rec = mesh.collapse_vertex(v)
+        if order is None:
+            order = {id(w): k for k, w in enumerate(verts)}
+        for n in (rec["n1"], rec["n2"]):
+            j = order.get(id(n))
+            if j is not None and j not in waiting:
+                waiting.add(j)
+                heapq.heappush(ask, j)
+
+
+def collapse_collinear_py(mesh) -> None:
+    """The scan of every vertex :func:`collapse_collinear` replaces: the
+    same collapses in the same order (tests/test_mesh_mirror.py)."""
     import heapq
     verts = list(mesh.vertices)
     order = {id(v): i for i, v in enumerate(verts)}
@@ -4284,10 +5079,14 @@ class SnapshotMutation(Command):
     def _target(self, scene) -> Mesh:
         return self._mesh if self._mesh is not None else scene.mesh
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         mesh = self._target(scene)
         if self.after is None:
-            self.before = mesh.capture_state()
+            # History's rollback copy is of the scene's mesh: a mutation
+            # aimed at another one (a closed group's) takes its own.
+            self.before = (_rollback_snapshot
+                           if _rollback_snapshot is not None
+                           and mesh is scene.mesh else mesh.capture_state())
             self.mutate(scene)
             self.after = mesh.capture_state()
         else:
@@ -4310,10 +5109,12 @@ class SimplifyMeshCommand(Command):
         self.before_selection: set = set()
         self.faces_removed = 0
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self.after is None:
             from formats.fuse import simplify_mesh
-            self.before = scene.mesh.capture_state()
+            self.before = (scene.mesh.capture_state()
+                           if _rollback_snapshot is None
+                           else _rollback_snapshot)
             self.before_selection = set(scene.selection)
             self.faces_removed = simplify_mesh(
                 scene.mesh, self.max_angle_degrees)
@@ -4328,6 +5129,202 @@ class SimplifyMeshCommand(Command):
             scene.mesh.restore_state(self.before)
             scene.selection = set(self.before_selection)
             scene.version += 1
+
+
+# ---- What a script changed INSIDE sheets, scenes and layers ----------------
+# SnapshotImport tracks which sheets, scenes and layers exist; these helpers
+# track their content. A snapshot keeps every record (a sheet, a frame, a
+# text, a title block…) and every list BY IDENTITY together with its values,
+# and putting it back writes the values into those same objects. The
+# composer holds frames (its selection, render caches, the items panel) and
+# a sheet's item lists; after an undo they are still the ones on the sheet.
+
+_PLAIN = (str, int, float, bool, type(None))
+
+
+class _Obj:
+    """A record in a content snapshot: the object itself and its values."""
+    __slots__ = ("obj", "state")
+
+    def __init__(self, obj, state: dict) -> None:
+        self.obj, self.state = obj, state
+
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, _Obj) and other.obj is self.obj
+                and other.state == self.state)
+
+    __hash__ = None
+
+
+class _Seq:
+    """A list in a content snapshot: the list object itself and its items."""
+    __slots__ = ("seq", "items")
+
+    def __init__(self, seq: list, items: list) -> None:
+        self.seq, self.items = seq, items
+
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, _Seq) and other.seq is self.seq
+                and other.items == self.items)
+
+    __hash__ = None
+
+
+#: A dataclass's field names, by class (``dataclasses.fields`` per call
+#: was most of the snapshot's time).
+_FIELD_NAMES: dict = {}
+
+
+def _record_fields(cls):
+    """The field names of a dataclass ``cls``, or ``None`` for any other
+    class."""
+    try:
+        return _FIELD_NAMES[cls]
+    except KeyError:
+        dc = cls.__dict__.get("__dataclass_fields__") or getattr(
+            cls, "__dataclass_fields__", None)
+        names = (tuple(n for n, f in dc.items()
+                       if f._field_type is dataclasses._FIELD)
+                 if dc is not None else None)
+        _FIELD_NAMES[cls] = names
+        return names
+
+
+def _is_record(v) -> bool:
+    return not isinstance(v, type) and _record_fields(type(v)) is not None
+
+
+def _own_fields(obj):
+    """The values that make up ``obj``: a dataclass's fields, else its
+    public attributes (caches start with ``_`` and stay out)."""
+    names = _record_fields(type(obj))
+    if names is not None:
+        return names
+    return [k for k in vars(obj) if not k.startswith("_")]
+
+
+def _snap_obj(obj) -> dict:
+    return {k: _snap_val(getattr(obj, k)) for k in _own_fields(obj)}
+
+
+_PLAIN_TYPES = frozenset(_PLAIN)
+
+
+def _snap_val(v):
+    t = type(v)
+    if t in _PLAIN_TYPES:
+        return v
+    if t is not type and _record_fields(t) is not None:
+        return _Obj(v, _snap_obj(v))
+    if isinstance(v, list):
+        return _Seq(v, [_snap_val(x) for x in v])
+    if isinstance(v, tuple):
+        return tuple(_snap_val(x) for x in v)
+    if isinstance(v, dict):
+        return {k: _snap_val(x) for k, x in v.items()}
+    return copy.deepcopy(v)
+
+
+def _same_obj(obj, state: dict) -> bool:
+    """Whether ``obj`` still holds the values of ``state`` — walked in
+    place, without building a second snapshot."""
+    # Plain loops, the plain values inline: this walks every value of
+    # every sheet after each script, and generators doubled its time.
+    names = _own_fields(obj)
+    if len(names) != len(state):
+        return False
+    plain = _PLAIN_TYPES
+    for k in names:
+        if k not in state:
+            return False
+        v, sv = getattr(obj, k), state[k]
+        t = type(sv)
+        if t in plain:
+            if type(v) is not t or v != sv:
+                return False
+        elif not _same(v, sv):
+            return False
+    return True
+
+
+def _same_seq(v, items) -> bool:
+    if len(v) != len(items):
+        return False
+    plain = _PLAIN_TYPES
+    for a, b in zip(v, items):
+        t = type(b)
+        if t in plain:
+            if type(a) is not t or a != b:
+                return False
+        elif not _same(a, b):
+            return False
+    return True
+
+
+def _same(v, sv) -> bool:
+    t = type(sv)
+    if t in _PLAIN_TYPES:
+        return type(v) is t and v == sv
+    if t is _Obj:
+        return v is sv.obj and _same_obj(v, sv.state)
+    if t is _Seq:
+        return v is sv.seq and _same_seq(v, sv.items)
+    if t is tuple:
+        return type(v) is tuple and _same_seq(v, sv)
+    if isinstance(sv, dict):
+        return (type(v) is dict and v.keys() == sv.keys()
+                and all(_same(v[k], sv[k]) for k in sv))
+    if type(v) is not type(sv):
+        return False
+    try:
+        return bool(v == sv)
+    except Exception:              # e.g. an array: no single truth value
+        return False
+
+
+def _put_obj(obj, state: dict) -> None:
+    """Write ``state`` back into ``obj`` (and into the records and lists it
+    holds), keeping every object's identity."""
+    if not _is_record(obj):
+        for k in _own_fields(obj):
+            if k not in state:     # an attribute the script added
+                delattr(obj, k)
+    for k, sv in state.items():
+        setattr(obj, k, _build(sv))
+
+
+def _build(sv):
+    if isinstance(sv, _Obj):
+        _put_obj(sv.obj, sv.state)
+        return sv.obj
+    if isinstance(sv, _Seq):
+        sv.seq[:] = [_build(x) for x in sv.items]
+        return sv.seq
+    if isinstance(sv, tuple):
+        return tuple(_build(x) for x in sv)
+    if isinstance(sv, dict):
+        return {k: _build(x) for k, x in sv.items()}
+    if isinstance(sv, _PLAIN):
+        return sv
+    return copy.deepcopy(sv)       # the snapshot stays good for the next redo
+
+
+#: Called as ``listener(scene, sheets)`` after a script's step changed the
+#: content of these sheets, or put it back (undo, redo, rollback). The
+#: composer listens: see ``ComposerWindow._on_sheets_edited_outside``.
+#: Held weakly (bound methods as ``weakref.WeakMethod``).
+SHEET_CONTENT_LISTENERS: list = []
+
+
+def _notify_sheets(scene, sheets: list) -> None:
+    if not sheets:
+        return
+    for ref in list(SHEET_CONTENT_LISTENERS):
+        fn = ref()
+        if fn is None:
+            SHEET_CONTENT_LISTENERS.remove(ref)
+            continue
+        fn(scene, sheets)
 
 
 class SnapshotImport(Command):
@@ -4359,29 +5356,74 @@ class SnapshotImport(Command):
         ("guides", "added_guides", "removed_guides"),
         # the sheet browser's folders (core.sheet_folders)
         ("sheet_folders", "added_sheet_folders", "removed_sheet_folders"),
+        ("layer_folders", "added_layer_folders", "removed_layer_folders"),
     )
 
     def __init__(self, mutate) -> None:
         self.mutate = mutate
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
+        self._folder_parents_before = None
+        self._folder_parents_after = None
         for _, added, removed in self._TRACKED:
             setattr(self, added, [])
             setattr(self, removed, [])
+        #: ``[(kind, obj, before, after)]``: the sheets, scenes and layers
+        #: whose CONTENT the run changed (``kind`` is "sheet", "scene" or
+        #: "layer"; ``before``/``after`` are content snapshots).
+        self.content_edits: list = []
+
+    #: Scene lists whose members' content is tracked, and what each is.
+    _CONTENT = (("compositions", "sheet"), ("saved_views", "scene"),
+                ("layers", "layer"))
 
     @property
     def changed(self) -> bool:
         """Whether the run did anything undo would have to revert."""
         return (self.before != self.after
+                or bool(self.content_edits)
+                or self._folder_parents_before != self._folder_parents_after
                 or any(getattr(self, added) or getattr(self, removed)
                        for _, added, removed in self._TRACKED))
 
-    def do(self, scene) -> None:
+    # ---- content of sheets, scenes and layers --------------------------------
+    # Membership alone missed every EDIT: a frame's scale set, a scene
+    # renamed, a title block filled in through ``run_python`` reported
+    # «changed: False», left no undo step and no dirty flag, and a script
+    # that raised after hiding a layer left it hidden.
+    #
+    # Cost: ONE snapshot before the run (56 sheets with 1039 items, 157
+    # scenes and 37 layers: ~4 ms). After it, each object is compared in
+    # place, and only the ones that changed are snapshotted again.
+    @classmethod
+    def _content_before(cls, scene) -> list:
+        return [(kind, obj, _snap_obj(obj))
+                for name, kind in cls._CONTENT
+                for obj in (getattr(scene, name, None) or ())
+                if hasattr(obj, "__dict__")]
+
+    @staticmethod
+    def _content_edits(before: list) -> list:
+        return [(kind, obj, old, _snap_obj(obj))
+                for kind, obj, old in before if not _same_obj(obj, old)]
+
+    def _put_content(self, scene, which: int) -> None:
+        """Put back the ``before`` (2) or ``after`` (3) content of every
+        object the run edited, and tell the composer which sheets moved."""
+        for edit in self.content_edits:
+            _put_obj(edit[1], edit[which])
+        _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
+                               if kind == "sheet"])
+
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
         if self.after is None:
             lists_before = {name: list(getattr(scene, name))
                             for name, _, _ in self._TRACKED}
-            self.before = m.capture_state()
+            content_before = self._content_before(scene)
+            self._folder_parents_before = dict(scene.folder_parents)
+            self.before = (m.capture_state() if _rollback_snapshot is None
+                           else _rollback_snapshot)
             try:
                 self.mutate(scene)
             except BaseException:
@@ -4390,8 +5432,18 @@ class SnapshotImport(Command):
                 # Slice assignment preserves references held by scripting scopes.
                 for name, items in lists_before.items():
                     getattr(scene, name)[:] = items
+                # …and what it changed INSIDE them: a layer it hid, a frame
+                # it rescaled before raising.
+                self.content_edits = self._content_edits(content_before)
+                self._put_content(scene, 2)
+                self.content_edits = []
+                scene.folder_parents = dict(self._folder_parents_before)
                 raise
             self.after = m.capture_state()
+            self._folder_parents_after = dict(scene.folder_parents)
+            self.content_edits = self._content_edits(content_before)
+            _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
+                                   if kind == "sheet"])
             for name, added, removed in self._TRACKED:
                 before, now = lists_before[name], getattr(scene, name)
                 setattr(self, added, [x for x in now if x not in before])
@@ -4399,6 +5451,7 @@ class SnapshotImport(Command):
                                         if x not in now])
         else:
             m.restore_state(self.after)
+            scene.folder_parents = dict(self._folder_parents_after)
             for name, added, removed in self._TRACKED:
                 items = getattr(scene, name)
                 for _, x in getattr(self, removed):
@@ -4409,11 +5462,14 @@ class SnapshotImport(Command):
                 for x in getattr(self, added):
                     if x not in items:
                         items.append(x)
+            self._put_content(scene, 3)
         scene.version += 1
 
     def undo(self, scene) -> None:
         if self.before is not None:
             scene.mesh.restore_state(self.before)
+        if self._folder_parents_before is not None:
+            scene.folder_parents = dict(self._folder_parents_before)
         for name, added, removed in self._TRACKED:
             items = getattr(scene, name)
             for x in getattr(self, added):
@@ -4426,6 +5482,7 @@ class SnapshotImport(Command):
             for i, x in getattr(self, removed):
                 if x not in items:
                     items.insert(min(i, len(items)), x)
+        self._put_content(scene, 2)
         scene.version += 1
 
 
@@ -4448,18 +5505,31 @@ class SnapshotCompound(Command):
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         if self.after is None:
             # First run: snapshot before, apply the plan, clean up any coplanar
             # overlap it created (redundant nested holes / spurious mother), then
             # snapshot the result so undo/redo restore exactly.
-            self.before = scene.mesh.capture_state()
+            self.before = (scene.mesh.capture_state()
+                           if _rollback_snapshot is None
+                           else _rollback_snapshot)
             # Which way every face looked before the draw: the heal may
             # align the faces the draw MADE, never the ones already there
             # (a Reverse Faces undone by the next rectangle).
             footprint = winding_footprint(scene.mesh) if self._heal else None
             for cmd in self.inner:
-                cmd.do(scene)
+                if (type(cmd) is RebuildPlaneFacesCommand
+                        and cmd.take_snapshot):
+                    # Its undo is never asked for in here — this command's
+                    # is one restore of ``before`` — so the copy of the
+                    # whole mesh it would take is dropped (as Explode does).
+                    cmd.take_snapshot = False
+                    try:
+                        cmd.do(scene)
+                    finally:
+                        del cmd.take_snapshot
+                else:
+                    cmd.do(scene)
             if self._heal:
                 for f in heal_overlapping_faces(scene.mesh, footprint=footprint):
                     scene.selection.discard(f)
@@ -4495,8 +5565,9 @@ class MeshSnapshotCommand(Command):
         self.seed = [QVector3D(p) for p in stitch_seed]
         self.snapshot: Optional[dict] = None
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         before = set(self.snapshot["faces"])
         for cmd in self.inner:
             cmd.do(scene)
@@ -4559,9 +5630,10 @@ class MakeGroupCommand(Command):
         self.snapshot: Optional[dict] = None
         self.group: Optional[Group] = None
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
-        self.snapshot = m.capture_state()
+        self.snapshot = (m.capture_state() if _rollback_snapshot is None
+                         else _rollback_snapshot)
         # Built once: a redo puts back the SAME group, the one the next
         # commands (Explode, Move, paint…) hold — a fresh one each time
         # left them pointing at a group no longer in the model, and
@@ -4645,6 +5717,18 @@ class MakeGroupCommand(Command):
         elif rot is not None:
             from core.axes import frame_matrix
             group.axes = frame_matrix(corner, *rot)
+        elif pts:
+            # Top level, world axes: the group still gets an origin of its
+            # own — the selection's lowest corner, like a component's —
+            # instead of staying at the drawing's origin, which a later
+            # move then drags along (#1693). The mesh stays in world
+            # coordinates; only the frame moves.
+            from core.axes import frame_matrix
+            corner = QVector3D(min(p.x() for p in pts),
+                               min(p.y() for p in pts),
+                               min(p.z() for p in pts))
+            group.axes = frame_matrix(corner, QVector3D(1, 0, 0),
+                                      QVector3D(0, 1, 0), QVector3D(0, 0, 1))
         return group
 
     def _take_off_loose(self, scene) -> None:
@@ -4689,18 +5773,43 @@ class ReshareInstanceCommand(Command):
     whole edit undoes as one step, back to the definition as it was, with
     the instance shared again. Redo replays it from the edited copy."""
 
-    def __init__(self, group, proto, xform, edited, inner=()) -> None:
+    def __init__(self, group, proto, xform, edited, inner=(),
+                 share=None) -> None:
         self.group = group
         self.proto = proto
         self.xform = xform
         self.edited = edited
         self.inner = list(inner)
         self._before = None
+        self._images = None
+        self._image_before = None
+        self._image_after = None
+        if share is not None and share.images is not None:
+            from core.component_parts import instance_images_changed
+            self._images = list(share.images[0])
+            if instance_images_changed(share):
+                inverse, ok = xform.inverted()
+                if not ok:
+                    inverse = QMatrix4x4()
+                self._image_before = [image.copy() for image in self._images]
+                self._image_after = [image.transformed(inverse)
+                                     for image in group.images]
+
+    def _restore_images(self, states) -> None:
+        if self._images is None:
+            return
+        if states is not None:
+            for image, state in zip(self._images, states):
+                image.origin, image.u, image.v = (
+                    QVector3D(state.origin), QVector3D(state.u),
+                    QVector3D(state.v))
+        self.group.images = self._images
 
     def do(self, scene) -> None:
         if self._before is None:
             self._before = self.proto.capture_state()
         scene.share_back(self.group, self.proto, self.xform, self.edited)
+        self._restore_images(self._image_after)
         scene.version += 1
 
     def undo(self, scene) -> None:
@@ -4708,6 +5817,7 @@ class ReshareInstanceCommand(Command):
         self.proto.note_rewound()
         self.group.mesh = self.proto
         self.group.xform = self.xform
+        self._restore_images(self._image_before)
         scene.version += 1
 
 
@@ -4823,6 +5933,7 @@ class MakeUniqueCommand(Command):
         self._images = None
         self._axes = None
         self._component = True
+        self._definition = None
 
     def do(self, scene) -> None:
         self._proto = self.group.mesh
@@ -4832,10 +5943,21 @@ class MakeUniqueCommand(Command):
         self._axes = self.group.axes
         self._component = self.group.component
         self._name = self.group.name
+        self._definition = getattr(self.group, "definition", None)
         if self._rename and self.group.name:
+            from core.group import has_own_name
             from core.kept_components import names_in_use, numbered_name
             taken = names_in_use(scene, skip=self.group)
-            if self.group.name in taken:
+            own = has_own_name(self.group)
+            if self._definition:
+                # A definition of its own, so a name of its own (#199):
+                # «Puerta» → «Puerta #2»; a copy that only wore it follows.
+                if self._definition in taken:
+                    self.group.definition = numbered_name(self._definition,
+                                                          taken)
+                if not own:
+                    self.group.name = self.group.definition
+            if (own or not self._definition) and self.group.name in taken:
                 self.group.name = numbered_name(self.group.name, taken)
         self.group.make_unique()
         scene.version += 1
@@ -4848,6 +5970,7 @@ class MakeUniqueCommand(Command):
         self.group.axes = self._axes
         self.group.component = self._component
         self.group.name = self._name
+        self.group.definition = self._definition
         scene.version += 1
 
 
@@ -4865,8 +5988,8 @@ class ReplaceComponentCommand(Command):
     Targets that already share ``source``'s definition, and anything that is
     not a component instance, are left alone."""
 
-    _SHARED = ("mesh", "children", "images", "name", "axes", "component",
-               "text3d", "ifc", "ext", "billboard", "exploded")
+    _SHARED = ("mesh", "children", "images", "name", "definition", "axes",
+               "component", "text3d", "ifc", "ext", "billboard", "exploded")
 
     def __init__(self, targets, source) -> None:
         self.source = source
@@ -4877,7 +6000,7 @@ class ReplaceComponentCommand(Command):
 
     def do(self, scene) -> None:
         import copy
-        from core.group import copy_group
+        from core.group import copy_group, definition_name, has_own_name
         from PySide6.QtGui import QMatrix4x4
         src = self.source
         self._before = [{k: getattr(g, k) for k in self._SHARED}
@@ -4889,7 +6012,11 @@ class ReplaceComponentCommand(Command):
             g.children = [copy_group(c, _in_definition=True)
                           for c in (src.children or ())]
             g.images = list(getattr(src, "images", None) or ())
-            g.name = src.name
+            # A copy named on its own («Puerta izquierda») keeps that name:
+            # it is still that piece, now of another definition (#199).
+            if not has_own_name(g):
+                g.name = src.name
+            g.definition = definition_name(src) or None
             g.axes = QMatrix4x4(src.axes) if src.axes is not None else None
             g.component = True
             g.text3d = dict(src.text3d) if src.text3d else None
@@ -4904,6 +6031,42 @@ class ReplaceComponentCommand(Command):
             for k, v in before.items():
                 setattr(g, k, v)
         scene.version += 1
+
+
+class ReloadComponentCommand(ReplaceComponentCommand):
+    """Reload a component from its file: every copy of the definition
+    (``targets``, see :func:`core.insert.placements_of`) takes ``source``,
+    the definition read again from the file, and stays where it is.
+
+    A replacement that keeps the definition's identity in the model: the
+    copies keep their names, and the BIM tag or extensions' data given here
+    when the file brings none. Each copy then remembers ``path``, the file
+    it was read from — a new one after Reload From…"""
+
+    def __init__(self, targets, source, path=None) -> None:
+        super().__init__(targets, source)
+        self.path = None if path is None else str(path)
+        self._sources: list = []
+
+    def do(self, scene) -> None:
+        import copy
+        kept = [(g.name, g.definition, g.ifc, g.ext) for g in self.targets]
+        self._sources = [g.source for g in self.targets]
+        super().do(scene)
+        for g, (name, definition, ifc, ext) in zip(self.targets, kept):
+            g.name = name
+            g.definition = definition
+            if g.ifc is None and ifc:
+                g.ifc = dict(ifc)
+            if g.ext is None and ext:
+                g.ext = copy.deepcopy(ext)
+            if self.path is not None:
+                g.source = self.path
+
+    def undo(self, scene) -> None:
+        super().undo(scene)
+        for g, src in zip(self.targets, self._sources):
+            g.source = src
 
 
 class KeepComponentCommand(Command):
@@ -5022,8 +6185,32 @@ class InsertGroupCommand(Command):
             return ctx
         return None
 
+    @staticmethod
+    def _holds(group, ctx) -> bool:
+        """True when ``ctx`` is ``group`` or lies inside it."""
+        stack = [group]
+        while stack:
+            g = stack.pop()
+            if g is ctx:
+                return True
+            stack.extend(getattr(g, "children", None) or ())
+        return False
+
     def do(self, scene) -> None:
+        if self._owner is not None:
+            # Redo: back where it went the first time, already expressed in
+            # that container's space. Asking the open container again put a
+            # group undone from inside itself into itself (a group that is
+            # its own child: endless loops, a frozen window), and applied the
+            # container's inverse matrix a second time.
+            self._owner.append(self.group)
+            scene.selection.clear()
+            scene.selection.add(self.group)
+            scene.version += 1
+            return
         ctx = self._target(scene)
+        if ctx is not None and self._holds(self.group, ctx):
+            ctx = None
         if ctx is not None:
             owner = ctx.children
             if ctx.xform is not None:
@@ -5079,6 +6266,33 @@ class EditText3DCommand(Command):
         scene.version += 1
 
 
+_UNSET = object()
+
+
+def _lowest_corner_frame(group):
+    """A pure-translation frame at the lowest corner of ``group`` and every
+    placement nested in it, in the space of its own mesh — or ``None``
+    when it holds no geometry at all. ``group`` must not be an instance
+    with a non-identity matrix: its axes live in the mesh's space."""
+    from core.axes import frame_matrix
+    from core.group import iter_placements
+    lo = None
+    for g, m in iter_placements(group):
+        mesh = getattr(g, "mesh", None)
+        if mesh is None:
+            continue
+        for v in mesh.vertices:
+            p = v.position if m is None else m.map(v.position)
+            if lo is None:
+                lo = [p.x(), p.y(), p.z()]
+            else:
+                lo = [min(lo[0], p.x()), min(lo[1], p.y()), min(lo[2], p.z())]
+    if lo is None:
+        return None
+    return frame_matrix(QVector3D(*lo), QVector3D(1, 0, 0),
+                        QVector3D(0, 1, 0), QVector3D(0, 0, 1))
+
+
 class MakeNestedGroupCommand(Command):
     """Make Group when the selection already holds groups.
 
@@ -5104,6 +6318,8 @@ class MakeNestedGroupCommand(Command):
         self.container: Optional[Group] = None
         self._indices: list = []
         self._xform0 = None
+        self._axes0 = _UNSET      # the container's axes before, once known
+        self._axes = None         # and the ones it gets, fixed on first do
 
     def do(self, scene) -> None:
         if self._inner is not None:
@@ -5126,6 +6342,18 @@ class MakeNestedGroupCommand(Command):
         # A GROUP of groups: ``adopt`` gives it a matrix, which does not
         # make it a component (issue #90, @fafecm).
         self.container.component = False
+        # Top level, world axes: the container's origin is the lowest
+        # corner of EVERYTHING it holds, children included — not of its
+        # loose part alone, which put it at the third box, or nowhere when
+        # it held only groups (#1693, minipc 27-11).
+        if self._axes0 is _UNSET:
+            self._axes0 = getattr(self.container, "axes", None)
+            if getattr(scene, "drawing_frame", None) is None:
+                self._axes = _lowest_corner_frame(self.container)
+            else:
+                self._axes = self._axes0
+        if self._axes is not None:
+            self.container.axes = QMatrix4x4(self._axes)
         scene.selection.clear()
         scene.selection.add(self.container)
         scene.version += 1
@@ -5133,6 +6361,8 @@ class MakeNestedGroupCommand(Command):
     def undo(self, scene) -> None:
         self.container.children = []
         self.container.xform = self._xform0
+        if self._axes0 is not _UNSET:
+            self.container.axes = self._axes0
         for idx, g in self._indices:
             scene.groups.insert(min(idx, len(scene.groups)), g)
         if self._inner is not None:
@@ -5299,6 +6529,88 @@ class LockCommand(Command):
         for g, prev in zip(self._groups, self._prev):
             g.locked = prev
         scene.version += 1
+
+
+def face_camera_targets(scene, selection) -> tuple[list, bool]:
+    """``(components, possible)`` for «Always Face Camera» (#1648): the
+    selected components with every copy of each (the turn belongs to the
+    component, as its definition does), and whether the option can be
+    given to them. It cannot to a component holding groups of its own: the
+    face-me pass turns the component's own geometry only, and the groups
+    inside would stay still. Image cutouts (a person picture) are left out:
+    they face the camera already, and always."""
+    from core.group import Group
+    from core.openings import siblings
+    out: list = []
+    seen: set = set()
+    for e in selection:
+        if (not isinstance(e, Group) or not e.is_component()
+                or getattr(e, "billboard", False) is True):
+            continue
+        for g in siblings(scene, e):
+            if id(g) not in seen:
+                seen.add(id(g))
+                out.append(g)
+    # Turning it OFF is always possible (an imported face-me may hold groups).
+    possible = bool(out) and (
+        all(getattr(g, "billboard", False) == "mesh" for g in out)
+        or all(not g.children and g.mesh is not None and g.mesh.faces
+               for g in out))
+    return out, possible
+
+
+class FaceCameraCommand(Command):
+    """Turn «Always Face Camera» on or off for components (#1648). On, the
+    component is a mesh face-me: the viewport turns its geometry about the
+    vertical axis through its feet toward the camera every frame, the way
+    an imported face-me figure turns. Previous flags are kept, so a mixed
+    set undoes exactly."""
+
+    def __init__(self, groups, on: bool = True) -> None:
+        self._groups = list(groups)
+        self._on = bool(on)
+        self._prev: list = []
+
+    def do(self, scene) -> None:
+        self._prev = [self._flag(scene, g) for g in self._groups]
+        for g in self._groups:
+            self._set(scene, g, "mesh" if self._on else False)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, prev in zip(self._groups, self._prev):
+            self._set(scene, g, prev)
+        scene.version += 1
+
+    @staticmethod
+    def _open_level(scene, g):
+        """The edit level that holds ``g`` open, or ``None``."""
+        for lvl in getattr(scene, "_edit_stack", None) or ():
+            if lvl.get("group") is g:
+                return lvl
+        return None
+
+    @classmethod
+    def _flag(cls, scene, g):
+        """``g``'s option as the user sees it: an open component stands
+        still (``billboard`` off) but turns again on leaving."""
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and lvl.get("turning"):
+            return "mesh"
+        return getattr(g, "billboard", False)
+
+    @classmethod
+    def _set(cls, scene, g, flag) -> None:
+        # An open component keeps standing still: what it does on leaving
+        # is what its edit level remembers (Scene.end_one_group_edit). An
+        # undo with the component open used to change the flag only, and
+        # leaving turned it on again (#1778 review).
+        lvl = cls._open_level(scene, g)
+        if lvl is not None and flag in ("mesh", False):
+            lvl["turning"] = flag == "mesh"
+            g.billboard = False
+            return
+        g.billboard = flag
 
 
 class MakeComponentOfCommand(Command):
@@ -5657,14 +6969,65 @@ class RenameGroupCommand(Command):
         self.group = group
         self.name = name
         self.old: Optional[str] = None
+        self._pinned: list = []
 
     def do(self, scene) -> None:
         self.old = self.group.name
+        self._pinned = []
+        if (getattr(self.group, "is_component", lambda: False)()
+                and not getattr(self.group, "definition", None)):
+            # Naming ONE copy of a component that never had a definition
+            # name apart (#199): the old name stays the definition's, for
+            # every copy, so the others keep reading «Puerta» and this one
+            # becomes «Puerta izquierda» OF «Puerta».
+            from core.purge import iter_groups
+            mesh = self.group.mesh
+            sharing = [g for g in iter_groups(getattr(scene, "groups", None))
+                       if g.mesh is mesh and g.is_component()]
+            sharing += [t for t in getattr(scene, "kept_components", None)
+                        or () if t.mesh is mesh]
+            if self.group not in sharing:
+                sharing.append(self.group)
+            for g in sharing:
+                if not getattr(g, "definition", None) and self.old:
+                    g.definition = self.old
+                    self._pinned.append(g)
         self.group.name = self.name
         scene.version += 1
 
     def undo(self, scene) -> None:
         self.group.name = self.old
+        for g in self._pinned:
+            g.definition = None
+        self._pinned = []
+        scene.version += 1
+
+
+class RenameDefinitionCommand(Command):
+    """Give a component's DEFINITION a new name (issue #199): every copy in
+    ``targets`` — the ones sharing it, placed, nested or kept — takes it,
+    and a copy that only wore the old one (not named on its own) takes it
+    as its name too. «Puerta izquierda» stays «Puerta izquierda»."""
+
+    def __init__(self, targets, name: str) -> None:
+        self.targets = list(targets)
+        self.name = name
+        self._before: list = []
+
+    def do(self, scene) -> None:
+        from core.group import has_own_name
+        self._before = [(g.name, getattr(g, "definition", None))
+                        for g in self.targets]
+        for g in self.targets:
+            if not has_own_name(g):
+                g.name = self.name
+            g.definition = self.name
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, (name, definition) in zip(self.targets, self._before):
+            g.name = name
+            g.definition = definition
         scene.version += 1
 
 
@@ -5867,7 +7230,8 @@ class StraightenModelCommand(Command):
                 self._transform_mesh(g.mesh, m, redo)
         self._transform_mesh(scene.mesh, m, redo)
         for d in scene.dimensions:
-            d.a, d.b, d.offset = pt(d.a), pt(d.b), vec(d.offset)
+            d.set_ends([pt(p) for p in d.end_points()])
+            d.offset = vec(d.offset)
         for t in scene.text_labels:
             t.anchor, t.offset = pt(t.anchor), vec(t.offset)
         for gd in scene.guides:
@@ -5986,8 +7350,9 @@ class HealOverlapsCommand(Command):
         self.snapshot: Optional[dict] = None
         self.healed = 0
 
-    def do(self, scene) -> None:
-        self.snapshot = scene.mesh.capture_state()
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         # partial defaults to auto: the aggressive pass runs only on a flat plan.
         # Orientation is not this command's business (Orient Faces is).
         removed = heal_overlapping_faces(
@@ -6103,11 +7468,12 @@ class RebuildPlanarFacesCommand(Command):
         self.rebuilt = 0
         self.flat = True
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         from core.arrangement import coplanar_plane, planar_rebuild
         from core.topology import _point_on_seg_incl
 
-        self.snapshot = scene.mesh.capture_state()
+        self.snapshot = (scene.mesh.capture_state()
+                         if _rollback_snapshot is None else _rollback_snapshot)
         mesh = scene.mesh
         footprint = winding_footprint(mesh)
         if not mesh.edges:
@@ -6222,13 +7588,17 @@ class RebuildPlaneFacesCommand(Command):
     def _on_plane(self, p: QVector3D) -> bool:
         return abs(QVector3D.dotProduct(p - self.origin, self.normal)) < self._TOL
 
-    def do(self, scene) -> None:
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         from core.arrangement import planar_rebuild
         from core.triangulate import triangulate
         from core.topology import _point_on_seg_incl
 
-        self.snapshot = (scene.mesh.capture_state() if self.take_snapshot
-                         else None)
+        if not self.take_snapshot:
+            self.snapshot = None
+        elif _rollback_snapshot is not None:
+            self.snapshot = _rollback_snapshot
+        else:
+            self.snapshot = scene.mesh.capture_state()
         if self.normal.lengthSquared() < 0.5:
             # No plane, nothing to rebuild. _on_plane would otherwise say
             # yes to EVERY point and the arrangement would run over the
@@ -6262,6 +7632,21 @@ class RebuildPlaneFacesCommand(Command):
             ]
         old = [([tuple(t) for t in f.triangulate()], f.normal(), dict(f.attrs))
                for f in plane_faces]
+        # Box of each old face, so covering() only runs the triangle test on
+        # the faces whose box can hold the probe. Testing every region
+        # against every triangle of the plane was quadratic: a line or a
+        # circle on a 30×30 grid took 5.6 s, 44 s on 50×50 (profile 28-11).
+        # The pad dwarfs _point_in_tri's slack, and the candidates keep the
+        # old order, so the first covering face is the same as before.
+        import numpy as np
+        old_lo = np.full((len(old), 3), np.inf)
+        old_hi = np.full((len(old), 3), -np.inf)
+        for i, (old_tris, _n, _a) in enumerate(old):
+            if old_tris:
+                pts = np.array([(p.x(), p.y(), p.z()) for t in old_tris
+                                for p in t], dtype=np.float64)
+                old_lo[i] = pts.min(axis=0) - 1e-4
+                old_hi[i] = pts.max(axis=0) + 1e-4
         segments = [(QVector3D(e.a), QVector3D(e.b)) for e in plane_edges]
         # Copy/Explode can arrive without the drawing planner pre-splitting
         # crossings. Carry flags onto the arrangement's new sub-edges too.
@@ -6273,6 +7658,40 @@ class RebuildPlaneFacesCommand(Command):
         def ring(loop):
             return frozenset(_key(p) for p in loop)
 
+        def slit_openings(face):
+            """CW sub-loops carried inside a slit face's outer loop (a holed
+            face cut open by one line has no ``holes`` entry, yet still frames
+            the opening it walked around)."""
+            verts = face.vertices
+            keys = [_key(p) for p in verts]
+            if len(set(keys)) == len(keys):
+                return ()
+            from core.triangulate import _newell
+
+            normal = face.normal()
+            stack: list[tuple[tuple, QVector3D]] = []
+            pos: dict[tuple, int] = {}
+            found = []
+
+            def collect(sub):
+                if (len(sub) >= 3
+                        and QVector3D.dotProduct(_newell(sub), normal) < -1e-12):
+                    found.append(sub)
+
+            for k, p in zip(keys, verts):
+                if k in pos:
+                    idx = pos[k]
+                    sub = [q for _kk, q in stack[idx:]]
+                    for kk, _q in stack[idx + 1:]:
+                        del pos[kk]
+                    del stack[idx + 1:]
+                    collect(sub)
+                else:
+                    pos[k] = len(stack)
+                    stack.append((k, p))
+            collect([q for _kk, q in stack])
+            return found
+
         # The openings the plane's faces already have, and the outlines a
         # face was drawn exactly along. A region that is one of those
         # openings stays open unless a face traces it (capping a hole on
@@ -6283,7 +7702,7 @@ class RebuildPlaneFacesCommand(Command):
         outlines = Counter(ring(f.vertices) for f in plane_faces)
         openings: dict = {}
         for f in plane_faces:
-            for h in f.holes:
+            for h in (*f.holes, *slit_openings(f)):
                 openings.setdefault(ring(h), set()).add(ring(f.vertices))
 
         def stays_open(outer) -> bool:
@@ -6303,7 +7722,10 @@ class RebuildPlaneFacesCommand(Command):
             big = max(tris, key=lambda t: QVector3D.crossProduct(
                 t[1] - t[0], t[2] - t[0]).lengthSquared())
             probe = (big[0] + big[1] + big[2]) / 3.0
-            for old_tris, nrm, attrs in old:
+            q = np.array((probe.x(), probe.y(), probe.z()))
+            hits = np.flatnonzero(((old_lo <= q) & (q <= old_hi)).all(axis=1))
+            for i in hits.tolist():
+                old_tris, nrm, attrs = old[i]
                 if any(_point_in_tri(probe, t0, t1, t2)
                        for t0, t1, t2 in old_tris):
                     return nrm, attrs
@@ -6590,3 +8012,19 @@ class SetLocationCommand(Command):
         scene.tile_layer = tiles
         scene.terrain = terrain
         scene.version += 1
+
+
+#: The commands whose first act is a copy of ``scene.mesh`` kept as their
+#: undo state. :meth:`History.execute` has just taken that very copy for its
+#: rollback, so it hands it over (``_rollback_snapshot``) instead of the
+#: command taking a second one — a fifth of an edit on a 10 000-face mesh
+#: went on those copies. Exact types only: a subclass may do something
+#: before its snapshot, or override ``do`` without the keyword. Each ``do``
+#: here captures before it changes anything and never writes to the dict.
+_ROLLBACK_AS_BEFORE = {c: c.do for c in (
+    EraseSelectionCommand, MoveVerticesCommand, FlipVerticesCommand,
+    RotateVerticesCommand, ScaleVerticesCommand, StitchSolidCommand,
+    SnapshotMutation, SimplifyMeshCommand, SnapshotImport, SnapshotCompound,
+    MeshSnapshotCommand, MakeGroupCommand, HealOverlapsCommand,
+    RebuildPlanarFacesCommand, RebuildPlaneFacesCommand,
+)}

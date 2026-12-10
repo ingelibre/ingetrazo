@@ -1335,6 +1335,58 @@ class SolidInspectorTool(Tool):
         pass
 
 
+def _document_key(window, panel):
+    """Which document the inspector looks at: the project in front and
+    the file it holds (a file opened into the blank project keeps its
+    scene)."""
+    return (id(panel._viewport.scene),
+            str(getattr(window, "_current_path", None) or ""))
+
+
+def _in_front(panel) -> bool:
+    """The inspector's tab is the one on screen. A tab behind another in
+    the side tray still counts as visible to Qt (the tray's tabs are
+    stacked, the front one raised), so ``isVisible`` alone said yes with
+    Properties in front — and every file opened was inspected whole."""
+    return panel.isVisible() and not panel.visibleRegion().isEmpty()
+
+
+def _follow_document(window, panel) -> None:
+    """A document opened, or another project's tab brought to the front,
+    is inspected at once when the tab is in front (Windows round 0.6.5: it
+    said «0 solids» until Refresh); behind another tab, when it comes to
+    the front (:func:`_tab_to_front`). An edit is not: a large model took
+    seconds each time; showing the tab again or Refresh catch those."""
+    key = _document_key(window, panel)
+    if key == getattr(panel, "_document", None):
+        return
+    panel._document = key
+    if _in_front(panel):
+        panel.refresh()
+
+
+def _tab_to_front(panel, visible: bool) -> None:
+    """The inspector's tab chosen in the side tray: what it shows is
+    brought up to date when the model it read is not the one there now
+    (another document, or edits since) — the check ``showEvent`` makes,
+    which a tab coming to the front does not trigger. A moment later, and
+    only if it is still in front: closing the tab beside it (Render) puts
+    it in front for an instant, and the user is on his way to another."""
+    if not visible:
+        return
+    from PySide6.QtCore import QTimer
+
+    def still_there():
+        if _in_front(panel) and panel._inspected_key() != getattr(
+                panel, "_last_key", None):
+            panel.refresh()
+    QTimer.singleShot(_SETTLE_MS, panel, still_there)
+
+
+#: How long the inspector's tab must stay in front before it inspects.
+_SETTLE_MS = 250
+
+
 def _join_tray(window, dock) -> bool:
     """Tab ``dock`` with the side tray when it stands alone on the tray's
     side. Returns whether it did.
@@ -1366,5 +1418,8 @@ def setup(app) -> None:
                          icon="panel_solid_inspector")
     app.window._solid_inspector = panel
     app.window._solid_inspector_dock = dock
+    panel._document = _document_key(app.window, panel)
+    app.on_document_changed(lambda: _follow_document(app.window, panel))
+    dock.visibilityChanged.connect(lambda on: _tab_to_front(panel, on))
     # Once the window has restored the saved layout (after every setup).
     QTimer.singleShot(0, lambda: _join_tray(app.window, dock))

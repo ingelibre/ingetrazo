@@ -80,7 +80,8 @@ class Group:
     __slots__ = ("mesh", "name", "layer", "ifc", "billboard", "xform",
                  "children", "owner", "context", "text3d", "hidden", "uid",
                  "material", "axes", "component", "exploded",
-                 "explode_offset", "ext", "locked", "images", "source")
+                 "explode_offset", "ext", "locked", "images", "source",
+                 "definition", "array")
 
     def __init__(self, mesh: Mesh | None = None, name: str | None = None) -> None:
         self.mesh = mesh if mesh is not None else Mesh()
@@ -96,6 +97,10 @@ class Group:
         # generated from — text, font, height… — so it can be re-edited and
         # laid out again in place. ``None`` on every other group.
         self.text3d = None
+        # Live array (core/array.py): how this container's copies were
+        # laid out — count, step, repeat or divide — so they can be laid
+        # out again. ``None`` on every other group.
+        self.array = None
         # Extensions' own parameters for this container, by extension key
         # ({"windowizer": {...}}): kept with copies and saved in the .igz,
         # and apart from ``ifc``, which the BIM panel replaces when it
@@ -113,14 +118,24 @@ class Group:
         # Structure plugin of #87 kept it outside the document: «the
         # padlock function is not saved in the .igz file»).
         self.locked = False
-        #: The external file this component was loaded from — its file
-        #: name, from Insert (a document), the component library or the
-        #: kept components of another document — or ``None`` for one
+        #: The external file this component was loaded from — its whole
+        #: path, from Insert (a document), My Library or the kept
+        #: components of another document (Reload reads it again, see
+        #: core/insert.py); its file name alone from the component library
+        #: and in documents written before — or ``None`` for one
         #: modelled here. A Tape Measure resize of the whole model leaves
         #: such a component at its real size and only moves it
         #: (core/resize.py): a chair placed in a plan stays a chair when
         #: the plan is rescaled.
         self.source = None
+        #: The DEFINITION's name — what every copy of a component shares
+        #: («Puerta»), apart from ``name``, this copy's own («Puerta
+        #: izquierda»), as a cut list labels each piece (issue #199). Each
+        #: placement carries it and the copies keep it equal (see
+        #: ``core.history.RenameDefinitionCommand``). ``None`` = the copy's
+        #: own name is the definition's too, as in documents written
+        #: before it existed. Read it through :func:`definition_name`.
+        self.definition = None
         # Stable identity that survives save/load — what a scene names when
         # it remembers which objects it hides. Fresh per object; a copy gets
         # its own (see ``copy_group``).
@@ -487,7 +502,7 @@ def _merged_placements(group, placements=None) -> Mesh:
         for e in src.edges:
             epts.append((e.a.x(), e.a.y(), e.a.z()))
             epts.append((e.b.x(), e.b.y(), e.b.z()))
-            edge_flags.append((e.soft, e.curve, None, e.hidden,
+            edge_flags.append((e.soft, e.curve, e.layer, e.hidden,
                                copy.deepcopy(e.material) if e.material else None))
         for f in src.faces:
             holes = f.holes or []
@@ -644,7 +659,13 @@ def _append_mesh(dst, src) -> None:
         nf.interior = f.interior
     for e in src.edges:
         if not e.faces:
-            dst.add_edge(e.a, e.b)
+            ne = dst.add_edge(e.a, e.b)
+            ne.soft = e.soft
+            ne.curve = e.curve
+            ne.polygon = e.polygon
+            ne.layer = e.layer
+            ne.hidden = e.hidden
+            ne.material = copy.deepcopy(e.material) if e.material else None
 
 
 def np_affine(m):
@@ -714,7 +735,7 @@ def transformed_mesh(src: Mesh, m) -> Mesh:
     vobjs, inverse = new.bulk_weld(pts)
     emap = None
     if src.edges:
-        flags = [(e.soft, e.curve, None, e.hidden,
+        flags = [(e.soft, e.curve, e.layer, e.hidden,
                   copy.deepcopy(e.material) if e.material else None) for e in src.edges]
         emap = new.add_edges_welded(
             vobjs, inverse[0:n_edge_pts:2], inverse[1:n_edge_pts:2], flags)
@@ -754,7 +775,10 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
             except Exception:  # noqa: BLE001
                 continue
         ne.soft = e.soft
+        ne.hidden = e.hidden
         ne.curve = e.curve
+        ne.polygon = e.polygon
+        ne.layer = e.layer
         if e.material:
             ne.material = copy.deepcopy(e.material)
     new.resplit_curves()
@@ -835,13 +859,18 @@ def copy_group(group, delta=None, _in_definition=False):
         if getattr(group, "axes", None) is not None:
             g.axes = t * group.axes
     g.layer = group.layer
-    g.ifc = dict(group.ifc) if group.ifc else None
+    ifc = group.ifc
+    if ifc and not isinstance(ifc, dict):     # a script's bare class (#1527)
+        from formats.igz import _ifc_json
+        ifc = _ifc_json(ifc, group.name)
+    g.ifc = dict(ifc) if ifc else None
     g.billboard = group.billboard
     g.text3d = dict(group.text3d) if group.text3d else None
     g.ext = copy.deepcopy(group.ext) if getattr(group, "ext", None) else None
     g.hidden = group.hidden
     g.locked = getattr(group, "locked", False)
     g.source = getattr(group, "source", None)
+    g.definition = getattr(group, "definition", None)
     g.material = dict(group.material) if getattr(group, "material", None) else None
     g.component = getattr(group, "component", True)
     g.exploded = dict(group.exploded) if group.exploded else None
@@ -854,6 +883,10 @@ def copy_group(group, delta=None, _in_definition=False):
     # parent, and a child's transform is relative to it.
     g.children = [copy_group(c, _in_definition=share)
                   for c in (group.children or ())]
+    if getattr(group, "array", None):
+        # A copied live array names its own children, not the original's.
+        from core.array import remap_uids
+        g.array = remap_uids(group.array, group.children, g.children)
     return g
 
 
@@ -868,6 +901,8 @@ def _independent_copy(group):
     g.uid = group.uid
     g.images = [im.copy() for im in (getattr(group, "images", None) or ())]
     g.children = [_independent_copy(c) for c in (group.children or ())]
+    if getattr(group, "array", None):
+        g.array = copy.deepcopy(group.array)    # same uids, same names
     return g
 
 
@@ -1012,8 +1047,25 @@ def _local_points(mesh):
     verts = mesh.vertices
     if not verts:
         return None
-    return np.array([[v.position.x(), v.position.y(), v.position.z()]
-                     for v in verts], dtype=np.float64)
+    # Kept on the mesh while it stands — its mutation serial, its counts
+    # and a few sampled vertices, as Scene.bounds trusts them: Zoom
+    # Selection on a 43 000-face truck read its 55 000 vertices one by one
+    # on every call (~150 ms, 28-11).
+    sig = (getattr(mesh, "_mut_serial", None), len(verts),
+           len(mesh.edges), len(mesh.faces))
+    memo = getattr(mesh, "_points_memo", None)
+    if memo is not None and sig[0] is not None and memo[0] == sig:
+        from core.scene import _samples_agree
+        if _samples_agree(verts, memo[1]):
+            return memo[1]
+    arr = np.array([[v.position.x(), v.position.y(), v.position.z()]
+                    for v in verts], dtype=np.float64)
+    arr.flags.writeable = False             # shared: nobody edits it in place
+    try:
+        mesh._points_memo = (sig, arr)
+    except AttributeError:
+        pass
+    return arr
 
 
 def placement_points(group, cache=None):
@@ -1119,6 +1171,20 @@ def effective_material(group):
     if owner is not None and owner is not group:
         return getattr(owner, "material", None) or None
     return None
+
+
+def definition_name(group) -> str:
+    """The name of ``group``'s definition — what the copies of a component
+    share (issue #199) — falling back to the copy's own name when none was
+    ever given apart."""
+    return getattr(group, "definition", None) or group.name or ""
+
+
+def has_own_name(group) -> bool:
+    """Whether this copy was named on its own («Puerta izquierda»), not
+    merely wearing its definition's name («Puerta»)."""
+    d = getattr(group, "definition", None)
+    return bool(d) and bool(group.name) and group.name != d
 
 
 def edit_label(group) -> str:

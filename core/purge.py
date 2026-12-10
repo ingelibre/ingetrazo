@@ -31,15 +31,28 @@ def iter_groups(groups):
     so is a face-me billboard's (``Scene.placements`` drops both, on purpose,
     because it answers "what do I draw"). Instances share prototype meshes by
     identity, so ``seen`` keeps one from being counted twice.
+
+    The same order as ``iter_placements`` (depth first, a parent before its
+    children) without its matrices, which no caller here reads: composing
+    one per nested placement was ~0.1 s a walk, and an edit in a model of
+    40 105 groups walked them five times (layer counts, live cuts, the
+    components tray; 06-12). A group met again is not descended again: its
+    children are the same objects, met already.
     """
-    from core.group import iter_placements
     seen: set[int] = set()
-    for g in groups or ():
-        for pg, _m in iter_placements(g):
-            if id(pg) in seen:
-                continue
-            seen.add(id(pg))
-            yield pg
+    stack = list(groups or ())
+    stack.reverse()
+    pop, push = stack.pop, stack.extend
+    while stack:
+        g = pop()
+        k = id(g)
+        if k in seen:
+            continue
+        seen.add(k)
+        yield g
+        children = getattr(g, "children", None)
+        if children:
+            push(reversed(children))
 
 
 def _document_groups(scene) -> list:
@@ -112,14 +125,34 @@ def layer_counts(scene, *, photo: bool = True) -> dict[str, int]:
             # group, night of 19-11); the names fold into the default
             # below exactly as layer_of folds them. Anything else asks.
             faces, edges = mesh.faces, mesh.edges
+            # Kept on the mesh while nothing says it changed (its serial,
+            # counts and the marks a layer or paint change leaves): every
+            # change of the scene counted the ~110 000 faces of a dozen
+            # library models again, ~0.35 s after a hide (28-11).
+            key = (getattr(mesh, "_mut_serial", None), len(faces),
+                   len(edges), getattr(mesh, "_flags_gen", 0))
+            keep = (key[0] is not None
+                    and not getattr(mesh, "_attrs_dirty", False)
+                    and mesh is not getattr(scene, "mesh", None))
+            memo = getattr(mesh, "_layer_tally", None)
+            if keep and memo is not None and memo[0] == key:
+                tally.update(memo[1])
+                continue
+            own: Counter = Counter()
             if all(type(f) is _Face for f in faces):
-                tally.update(f.attrs.get("layer") for f in faces)
+                own.update(f.attrs.get("layer") for f in faces)
             else:
-                tally.update(layer_of(f) for f in faces)
+                own.update(layer_of(f) for f in faces)
             if all(type(e) is _Edge for e in edges):
-                tally.update(e.layer for e in edges)
+                own.update(e.layer for e in edges)
             else:
-                tally.update(layer_of(e) for e in edges)
+                own.update(layer_of(e) for e in edges)
+            tally.update(own)
+            if keep:
+                try:
+                    mesh._layer_tally = (key, own)
+                except AttributeError:
+                    pass
             continue
         tally.update(plan.layer)
         src = mesh.__dict__["_deferred_source"]

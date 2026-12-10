@@ -142,12 +142,13 @@ _IMAGE_MAGIC = (
     b"GIF87a", b"GIF89a",
     b"BM",                              # BMP
     b"II*\x00", b"MM\x00*",             # TIFF
+    b"#?RADIANCE", b"#?RGBE",           # Radiance HDR (360° backdrops)
 )
 
 
 def is_image_bytes(data: bytes) -> bool:
     """True when ``data`` starts like an image file (PNG, JPEG, GIF, BMP,
-    TIFF, WebP). TGA has no signature: it is accepted only through
+    TIFF, WebP, Radiance HDR). TGA has no signature: it is accepted only through
     :func:`is_image_file` by extension plus a Qt decode."""
     head = bytes(data[:16])
     if head.startswith(_IMAGE_MAGIC):
@@ -547,6 +548,100 @@ def continuous_maps(mesh, faces, seed, tex: dict) -> dict:
     return result
 
 
+def turned_maps(mesh, items, degrees: float) -> dict:
+    """The textures of several faces turned by ``degrees`` in place, each on
+    its own plane. ``items`` is a list of ``(face, tex, axis)``: ``axis`` is
+    the face's unit normal on the side being looked at, so a positive turn
+    is counterclockwise to whoever looks. Returns ``{id(face): tex dict with
+    uvw}``; only the map changes, never the image or the tile size.
+
+    What was continuous stays continuous. Faces that share one map (a floor
+    split in two, a row of drawer fronts) turn about one common point, the
+    middle of them all; and where the image runs on across a soft edge (a
+    painted cylinder) the turn is carried over that edge instead of starting
+    again on each facet. A seam that was already there is not crossed."""
+    import math
+    maps, entry, sharing, turned = {}, {}, {}, {}
+    for face, tex, axis in items:
+        n = QVector3D(axis)
+        if n.lengthSquared() < 1e-18:
+            continue
+        n = n.normalized()
+        gu, cu, gv, cv = face_uv_axes(tex, face.normal())
+        key = (tex.get("path"),) + tuple(
+            round(float(x), 4) for x in (gu.x(), gu.y(), gu.z(), cu, gv.x(),
+                                         gv.y(), gv.z(), cv,
+                                         n.x(), n.y(), n.z()))
+        maps[id(face)] = (gu, cu, gv, cv)
+        entry[id(face)] = (face, tex, n, key)
+        sharing.setdefault(key, []).append(face)
+
+    cos_t, sin_t = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+
+    def uv(m, p):
+        return (QVector3D.dotProduct(m[0], p) + m[1],
+                QVector3D.dotProduct(m[2], p) + m[3])
+
+    def across(face, other, edge):
+        """The hinge over ``edge`` when the image runs on across it."""
+        here, there = entry[id(face)], entry[id(other)]
+        if here[1].get("path") != there[1].get("path"):
+            return None
+        d = edge.b - edge.a
+        if d.lengthSquared() < 1e-18:
+            return None
+        d = d.normalized()
+        c = QVector3D.dotProduct(here[2], there[2])
+        s = QVector3D.dotProduct(d, QVector3D.crossProduct(here[2], there[2]))
+        if c < -0.999:
+            return None                         # folded back: no hinge
+        carried = _rotated_map(*maps[id(face)], edge.a, d, c, s)
+        for p in other.vertices:
+            a, b = uv(carried, p), uv(maps[id(other)], p)
+            if abs(a[0] - b[0]) > 1e-2 or abs(a[1] - b[1]) > 1e-2:
+                return None
+        return edge.a, d, c, s
+
+    for fid, (face, _tex, axis, key) in entry.items():
+        if fid in turned:
+            continue
+        pts = [p for f in sharing[key] for p in f.vertices]
+        pivot = QVector3D(*((min(c) + max(c)) / 2.0 for c in zip(
+            *((p.x(), p.y(), p.z()) for p in pts))))
+        new = _rotated_map(*maps[fid], pivot, axis, cos_t, sin_t)
+        stack = []
+        for f in sharing[key]:
+            if id(f) not in turned:
+                turned[id(f)] = new
+                stack.append(f)
+        while stack and mesh is not None:
+            f = stack.pop()
+            for lp in (f.loop, *f.hole_loops):
+                for i in range(len(lp)):
+                    e = mesh.find_edge(lp[i], lp[(i + 1) % len(lp)])
+                    if e is None or not e.soft:
+                        continue
+                    for g in e.faces:
+                        if id(g) in turned or id(g) not in entry:
+                            continue
+                        hinge = across(f, g, e)
+                        if hinge is None:
+                            continue
+                        carried = _rotated_map(*turned[id(f)], *hinge)
+                        for h in sharing[entry[id(g)][3]]:
+                            if id(h) not in turned:
+                                turned[id(h)] = carried
+                                stack.append(h)
+
+    result = {}
+    for fid, (gu, cu, gv, cv) in turned.items():
+        tex = {k: v for k, v in entry[fid][1].items() if k != "rot"}
+        tex["uvw"] = [gu.x(), gu.y(), gu.z(), float(cu),
+                      gv.x(), gv.y(), gv.z(), float(cv)]
+        result[fid] = tex
+    return result
+
+
 def uv_reference_points(points, normal=None):
     """Three points on the face's plane, forming a well-conditioned triangle,
     for pinning an affine UV map. ``None`` when the face is degenerate.
@@ -698,6 +793,44 @@ def colorize_image(data, target_rgb, ctype=COLORIZE_SHIFT):
     except Exception:
         return data
 
+#: (base path, its size, its mtime, RGB 0-255, mode) -> path of the tinted
+#: image already baked for it (#1840). Every face wearing a material has its
+#: own texture dict, so editing the material asked for the same image once
+#: per face — 70 faces on a 2048 px concrete froze the window for minutes.
+#: The file's size and mtime are in the key, so an image rewritten on disk
+#: is tinted again; an entry whose result was deleted is simply redone.
+_TINTED_PATHS: "dict[tuple, str]" = {}
+_TINTED_PATHS_LIMIT = 512
+
+
+def _tinted_path(base: str, rgb255: tuple, ctype: int):
+    """Path of *base* re-tinted toward *rgb255*, colourized once per image
+    and colour; ``None`` if the image cannot be read or tinted."""
+    try:
+        st = Path(base).stat()
+    except OSError:
+        return None
+    key = (base, st.st_size, st.st_mtime_ns, rgb255, ctype)
+    hit = _TINTED_PATHS.get(key)
+    if hit is not None and Path(hit).is_file():
+        return hit
+    try:
+        data = Path(base).read_bytes()
+    except OSError:
+        return None
+    out = colorize_image(data, rgb255, ctype)
+    if out is data:                       # colorize failed: leave it alone
+        return None
+    try:
+        path = str(cache_image(out, Path(base).name, "tinted"))
+    except OSError:
+        return None
+    if len(_TINTED_PATHS) >= _TINTED_PATHS_LIMIT:
+        _TINTED_PATHS.clear()
+    _TINTED_PATHS[key] = path
+    return path
+
+
 def tinted_texture(tex: dict, color, ctype: int = COLORIZE_SHIFT) -> dict:
     """A copy of the ``attrs["texture"]`` dict *tex*, re-tinted toward
     ``color`` (RGB floats 0–1).
@@ -720,18 +853,10 @@ def tinted_texture(tex: dict, color, ctype: int = COLORIZE_SHIFT) -> dict:
     base = tex.get("base") or tex.get("path")
     if not base:
         return dict(tex)
-    try:
-        data = Path(base).read_bytes()
-    except OSError:
-        return dict(tex)
     rgb255 = tuple(int(round(max(0.0, min(1.0, c)) * 255.0))
                    for c in tuple(color)[:3])
-    out = colorize_image(data, rgb255, ctype)
-    if out is data:                       # colorize failed: leave it alone
-        return dict(tex)
-    try:
-        path = cache_image(out, Path(base).name, "tinted")
-    except OSError:
+    path = _tinted_path(str(base), rgb255, int(ctype))
+    if path is None:
         return dict(tex)
     entry = dict(tex)
     entry["path"] = str(path)
@@ -748,4 +873,35 @@ def untinted_texture(tex: dict) -> dict:
              if k not in ("base", "tint", "tint_mode")}
     if base:
         entry["path"] = base
+    return entry
+
+
+#: How close (relative) a tile's height/width must be to its image's own
+#: proportions to count as "following the image" when the image changes.
+_ASPECT_TOLERANCE = 0.01
+
+
+def image_replaced(tex: dict, path, old_aspect=None,
+                   new_aspect=None) -> dict:
+    """The entry *tex* drawing the image at *path* instead (#1771).
+
+    Everything that says WHERE and HOW the image lies stays: the tile width,
+    the turn, a placement by hand (``uvw``) and the colour — re-tinted from
+    the new image, so a coloured brick stays that colour. The tile height
+    follows the new image's proportions only when it followed the old
+    one's (*old_aspect*/*new_aspect* are height/width); a height the user
+    set apart from the picture is theirs and stays. Without both aspects
+    the size is left alone."""
+    if not tex:
+        return tex
+    entry = untinted_texture(tex)
+    entry["path"] = str(path)
+    sw = float(entry.get("sw", 1.0))
+    sh = float(entry.get("sh", 1.0))
+    if (old_aspect and new_aspect and abs(sw) > 1e-9
+            and abs(sh / sw - old_aspect) <= _ASPECT_TOLERANCE * old_aspect):
+        entry["sh"] = sw * new_aspect
+    tint = tex.get("tint")
+    if tint:
+        return tinted_texture(entry, tint, int(tex.get("tint_mode", 0) or 0))
     return entry

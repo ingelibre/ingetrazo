@@ -10,7 +10,7 @@ from PySide6.QtOpenGL import QOpenGLVertexArrayObject
 
 from core.edge_style import EDGE_FLOATS, AXIS_COLORS, edge_vertices, marker_candidates
 from core.group import effective_material
-from core.layers import DEFAULT_LAYER
+from core.layers import DEFAULT_LAYER, linetype_color
 from core.materials import material_sig
 from core.paths import app_root
 from core.style import PROFILE_CAPS, ENDPOINT_TYPES, xray_enabled
@@ -20,31 +20,106 @@ GL_LEQUAL, GL_GREATER = 0x0203, 0x0204
 GL_DEPTH_BUFFER_BIT, GL_CULL_FACE = 0x0100, 0x0B44
 
 
+def visible_depth_range(segments, mvp, eye, forward):
+    """(near, far) axial depths of the edge segments that reach the viewport.
+
+    Each segment is clipped against the view frustum first (Liang-Barsky in
+    clip space, the same clip the geometry shader applies), and only the
+    drawn part counts. A segment wholly outside the viewport — behind the
+    camera, or past a side of the frame — contributes nothing, so it can no
+    longer stretch the interval and thin the strokes that are visible
+    (#1656). A long segment crossing the frame still counts, at the depths
+    of its visible part. Returns ``None`` when no segment reaches the
+    viewport; the caller then falls back to the scene interval.
+
+    ``segments`` is ``(S, 2, 3)`` world-space endpoints, ``mvp`` the (4, 4)
+    row-major world-to-clip matrix, ``eye``/``forward`` the camera.
+    """
+    segments = np.asarray(segments, dtype=np.float64)
+    if segments.size == 0:
+        return None
+    flat = segments.reshape((-1, 2, 3))
+    depths = ((flat - np.asarray(eye, dtype=np.float64))
+              @ np.asarray(forward, dtype=np.float64))
+    homogeneous = np.concatenate(
+        [flat, np.ones(flat.shape[:2] + (1,))], axis=2)
+    clip = homogeneous @ np.asarray(mvp, dtype=np.float64).T
+    # Six frustum inequalities, each ``p + t*q >= 0`` along the segment.
+    values = np.stack([
+        clip[:, :, 0] + clip[:, :, 3],   # left:   x + w >= 0
+        clip[:, :, 3] - clip[:, :, 0],   # right:  w - x >= 0
+        clip[:, :, 1] + clip[:, :, 3],   # bottom: y + w >= 0
+        clip[:, :, 3] - clip[:, :, 1],   # top:    w - y >= 0
+        clip[:, :, 2] + clip[:, :, 3],   # near:   z + w >= 0
+        clip[:, :, 3] - clip[:, :, 2],   # far:    w - z >= 0
+    ], axis=0)
+    p = values[:, :, 0]
+    q = values[:, :, 1] - values[:, :, 0]
+    ratio = np.zeros_like(p)
+    np.divide(-p, q, out=ratio, where=q != 0)
+    visible = ~np.any((q == 0) & (p < 0), axis=0)
+    t0 = np.max(np.where(q > 0, ratio, 0.0), axis=0)
+    t1 = np.min(np.where(q < 0, ratio, 1.0), axis=0)
+    visible &= t0 <= t1
+    if not np.any(visible):
+        return None
+    span = depths[:, 1] - depths[:, 0]
+    start = depths[:, 0] + t0 * span
+    end = depths[:, 0] + t1 * span
+    visible &= np.isfinite(start) & np.isfinite(end)
+    if not np.any(visible):
+        return None
+    near = max(0.0, float(np.min(np.minimum(start[visible], end[visible]))))
+    far = max(near + 1e-4, float(np.max(np.maximum(start[visible], end[visible]))))
+    return near, far
+
+
 class EdgeRenderer:
     """Keep one geometry buffer per prototype and instance matrices per batch."""
 
     def __init__(self, viewport):
         self.viewport = viewport
-        self.program = QOpenGLShaderProgram(viewport)
-        directory = app_root() / "resources" / "shaders"
-        for stage, filename in ((QOpenGLShader.Vertex, "edges.vert"),
-                                (QOpenGLShader.Geometry, "edges.geom"),
-                                (QOpenGLShader.Fragment, "edges.frag")):
-            if not self.program.addShaderFromSourceFile(stage, str(directory / filename)):
-                raise RuntimeError(self.program.log())
-        if not self.program.link():
-            raise RuntimeError(self.program.log())
+        # The ruled program, and the hand-drawn one (the same sources with
+        # HAND_DRAWN defined), built the first time a style asks for it.
+        self.programs = {False: self._build(viewport, hand=False)}
+        self.program = self.programs[False]
         self.locations = {}
         self.geometry = {}
         self.batches = []
         self.batch_key = None
         self.marker_batches = []
         self.marker_key = None
+        self._depth_range_key = None
+        self._depth_range = None
+
+    @staticmethod
+    def _build(viewport, hand: bool):
+        program = QOpenGLShaderProgram(viewport)
+        directory = app_root() / "resources" / "shaders"
+        for stage, filename in ((QOpenGLShader.Vertex, "edges.vert"),
+                                (QOpenGLShader.Geometry, "edges.geom"),
+                                (QOpenGLShader.Fragment, "edges.frag")):
+            source = (directory / filename).read_text(encoding="utf-8")
+            if hand and stage != QOpenGLShader.Vertex:
+                # The define must follow the #version line.
+                version, _newline, rest = source.partition("\n")
+                source = f"{version}\n#define HAND_DRAWN 1\n{rest}"
+            if not program.addShaderFromSourceCode(stage, source):
+                raise RuntimeError(program.log())
+        if not program.link():
+            raise RuntimeError(program.log())
+        return program
+
+    def _use(self, hand: bool):
+        if hand not in self.programs:
+            self.programs[hand] = self._build(self.viewport, hand=True)
+        self.program = self.programs[hand]
 
     def loc(self, name):
-        if name not in self.locations:
-            self.locations[name] = self.program.uniformLocation(name)
-        return self.locations[name]
+        key = (id(self.program), name)
+        if key not in self.locations:
+            self.locations[key] = self.program.uniformLocation(name)
+        return self.locations[key]
 
     def integer(self, name, value):
         self.program.setUniformValue(self.loc(name), int(value))
@@ -71,7 +146,8 @@ class EdgeRenderer:
         vao.bind()
         geometry["vbo"].bind()
         for location, offset, size in ((0, 0, 3), (1, 3, 3), (2, 6, 3),
-                                       (3, 9, 3), (4, 12, 3), (5, 15, 4), (6, 19, 4)):
+                                       (3, 9, 3), (4, 12, 3), (5, 15, 4), (6, 19, 4),
+                                       (11, 23, 3), (12, 26, 3)):
             self.program.enableAttributeArray(location)
             self.program.setAttributeBuffer(location, GL_FLOAT, offset * 4,
                                               size, EDGE_FLOATS * 4)
@@ -120,21 +196,32 @@ class EdgeRenderer:
             geometry["vbo"].destroy()
         self.geometry.clear()
         self.batch_key = None
+        self._depth_range_key = None
+        self._depth_range = None
 
     def forget_context(self):
         """Drop Qt wrappers after their GL context has already gone away."""
         for batch in self.batches + self.marker_batches:
             batch["vao"].deleteLater()
-        self.program.deleteLater()
+        for program in self.programs.values():
+            program.deleteLater()
         self.batches = []
         self.marker_batches = []
         self.marker_key = None
+        self._depth_range_key = None
+        self._depth_range = None
         self.geometry.clear()
         self.batch_key = None
 
     def _sync(self):
         vp, scene = self.viewport, self.viewport.scene
-        layers = tuple((layer.name, layer.visible, layer.linetype) for layer in scene.layers)
+        # A layer's colour and its line type's own colour are baked into
+        # the edge stream (colour by layer, coloured line types): a change
+        # of either rebuilds it.
+        layers = tuple((layer.name, layer.visible, layer.linetype,
+                        tuple(layer.color) if layer.color is not None else None,
+                        linetype_color(layer.linetype, scene))
+                       for layer in scene.layers)
         epoch = vp._placements_epoch()
         key = (id(scene), scene.version, epoch, layers,
                id(scene.edit_group), vp._edit_rest_mode, vp.edit_rest_fade,
@@ -208,7 +295,9 @@ class EdgeRenderer:
         self._clear_markers()
         self.marker_key = key
         eye = np.asarray(vp.camera.eye().toTuple())
-        forward = np.asarray(vp.camera.forward().toTuple())
+        # The profiles' test: the way the picture projects (#1257).
+        sight = getattr(vp.camera, "sight", vp.camera.forward)
+        forward = np.asarray(sight().toTuple())
         streams, fades = [], []
         # Prefer an actively edited edge to a faded neighbour at the same point.
         for batch in sorted(self.batches, key=lambda b: b["fade"]):
@@ -267,6 +356,43 @@ class EdgeRenderer:
                         "count": len(packed), "corners": np.zeros((1, 4))}
             self.marker_batches.append(self._make_batch(geometry, [identity], float(opacity)))
 
+    def _visible_depth_range(self, mvp, eye, forward):
+        """(near, far) depths of the edge segments that reach the viewport.
+
+        Cached on the camera matrix and the batch set: a still view costs
+        nothing extra per frame, and the range is recomputed when the camera
+        or the geometry moves. The local edge stream is the same one the
+        markers use; building it here only fills their cache when depth cue
+        runs without markers.
+        """
+        key = (tuple(mvp.data()), self.batch_key)
+        if key == self._depth_range_key:
+            return self._depth_range
+        vp = self.viewport
+        matrix = np.asarray(mvp.data(), dtype=np.float64).reshape(4, 4).T
+        near = far = None
+        for batch in self.batches:
+            source = batch["source"]
+            if source["marker_data"] is None:
+                source["marker_data"] = edge_vertices(
+                    source["mesh"], vp.scene, source["paint"], source["layer"],
+                    vp._texture_avg_color)
+            local = np.asarray(source["marker_data"], dtype=np.float64)
+            if not len(local):
+                continue
+            positions = local[:, :3].reshape((-1, 2, 3))
+            for transform in batch["transforms"]:
+                world = positions @ transform[:3, :3].T + transform[:3, 3]
+                found = visible_depth_range(world, matrix, eye, forward)
+                if found is None:
+                    continue
+                near = found[0] if near is None else min(near, found[0])
+                far = found[1] if far is None else max(far, found[1])
+        result = None if near is None else (near, far)
+        self._depth_range_key = key
+        self._depth_range = result
+        return result
+
     def draw(self, mvp, width, height, style, mode, fade_color=None):
         """Draw visible edges and optional hidden edges, restoring the main program."""
         vp = self.viewport
@@ -276,6 +402,8 @@ class EdgeRenderer:
         xray = xray_enabled(style) and mode != "wireframe"
         if xray:
             vp._xray_face_depth()
+        hand = float(style.hand_amount) if getattr(style, "hand_drawn", False) else 0.0
+        self._use(hand > 0)
         self.program.bind()
         try:
             self._sync()
@@ -286,6 +414,8 @@ class EdgeRenderer:
                                            QVector2D(float(width), float(height)))
             self.vector("u_eye", vp.camera.eye().toTuple())
             self.vector("u_forward", vp.camera.forward().toTuple())
+            sight = getattr(vp.camera, "sight", vp.camera.forward)
+            self.vector("u_sight", sight().toTuple())
             self.integer("u_perspective", vp.camera.perspective)
             self.integer("u_edges", style.edges or mode == "wireframe")
             self.integer("u_profiles", style.profiles)
@@ -301,9 +431,17 @@ class EdgeRenderer:
             if style.depth_cue:
                 forward = np.asarray(vp.camera.forward().toTuple())
                 eye = np.asarray(vp.camera.eye().toTuple())
-                depths = [(batch["corners"] - eye) @ forward for batch in self.batches]
-                near = max(0.0, min((d.min() for d in depths), default=0.0))
-                far = max(near + 1e-4, max((d.max() for d in depths), default=near))
+                visible = self._visible_depth_range(mvp, eye, forward)
+                if visible is None:
+                    # Nothing reaches the viewport: keep the scene interval
+                    # so the uniforms stay finite instead of collapsing.
+                    depths = [(batch["corners"] - eye) @ forward
+                              for batch in self.batches]
+                    near = max(0.0, min((d.min() for d in depths), default=0.0))
+                    far = max(near + 1e-4, max((d.max() for d in depths),
+                                                default=near))
+                else:
+                    near, far = visible
             self.number("u_depth_near", near)
             self.number("u_depth_range", far - near)
             self.number("u_extension", style.extension_length if style.extensions else 0)
@@ -311,7 +449,13 @@ class EdgeRenderer:
             self.integer("u_endpoint_type", ENDPOINT_TYPES.index(style.endpoint_type))
             self.number("u_endpoint_size", style.endpoint_size)
             self.integer("u_dashes", style.dashes)
-            self.integer("u_color_mode", {"same": 0, "material": 1, "axis": 2}[style.edge_color_mode])
+            hand_style = getattr(style, "hand_style", "sketch")
+            technical = hand_style == "technical"
+            if hand > 0:
+                self.number("u_hand", hand)
+                self.integer("u_hand_mode", {"technical": 1, "loose": 2}.get(hand_style, 0))
+            self.integer("u_color_mode", {"same": 0, "material": 1, "axis": 2,
+                                          "layer": 3}[style.edge_color_mode])
             self.vector("u_color", style.edge_color)
             self.vector("u_background", style.background)
             from core import axes
@@ -322,12 +466,12 @@ class EdgeRenderer:
             if markers:
                 self._sync_markers(mvp, width, height, style, mode)
             self.vector("u_fade_color", style.background if fade_color is None else fade_color)
-            plane = getattr(vp, "_clip_vec", None)
+            planes = getattr(vp, "_clip_vecs", None) or ()
             self.program.setUniformValue(self.loc("u_style_ground_clip"),
                                          getattr(vp, "_style_ground_clip", QVector4D()))
-            self.integer("u_clip_enable", plane is not None)
-            self.program.setUniformValue(self.loc("u_clip_plane"),
-                                           plane if plane is not None else QVector4D())
+            self.integer("u_clip_count", len(planes))
+            for index, plane in enumerate(planes):
+                self.program.setUniformValue(self.loc(f"u_clip_planes[{index}]"), plane)
             self.number("u_scale", scale)
             gl.glDisable(GL_CULL_FACE)
             # Coverage antialiasing must preserve an opaque framebuffer's
@@ -344,17 +488,28 @@ class EdgeRenderer:
             streams = [(False, self.batches)]
             if markers:
                 streams.append((True, self.marker_batches))
+            # A hand-drawn edge may be gone over again: a second, lighter
+            # stroke a little off the first (edges.geom draws it apart).
+            # (A technical drawing is inked once.)
+            hand_passes = [(0, 1.0)]
+            if hand > 0 and not technical and getattr(style, "hand_double", True):
+                hand_passes.append((1, 0.7))
             for marker_pass, batches in streams:
                 self.integer("u_marker_pass", marker_pass)
-                for hidden, hidden_fade in passes:
-                    self.integer("u_hidden", hidden)
-                    self.number("u_hidden_fade", hidden_fade)
-                    gl.glDepthFunc(GL_GREATER if hidden else GL_LEQUAL)
-                    for batch in batches:
-                        self.number("u_fade", batch["fade"])
-                        batch["vao"].bind()
-                        extra.glDrawArraysInstanced(GL_LINES, 0, batch["count"], batch["instances"])
-                        batch["vao"].release()
+                for hand_pass, hand_alpha in (hand_passes[:1] if marker_pass else hand_passes):
+                    if hand > 0:
+                        self.integer("u_hand_pass", hand_pass)
+                        self.number("u_hand_alpha", hand_alpha)
+                    for hidden, hidden_fade in passes:
+                        self.integer("u_hidden", hidden)
+                        self.number("u_hidden_fade", hidden_fade)
+                        gl.glDepthFunc(GL_GREATER if hidden else GL_LEQUAL)
+                        for batch in batches:
+                            self.number("u_fade", batch["fade"])
+                            batch["vao"].bind()
+                            extra.glDrawArraysInstanced(GL_LINES, 0, batch["count"],
+                                                        batch["instances"])
+                            batch["vao"].release()
         finally:
             gl.glBlendFunc(0x0302, 0x0303)
             gl.glDepthFunc(GL_LEQUAL)

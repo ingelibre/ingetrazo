@@ -57,6 +57,24 @@ DEFAULT_PORT = 0
 #: QSettings key of the panel's «Allow the agent to save the document».
 ALLOW_SAVE_KEY = "ai_bridge/allow_save"
 _REFUSED = b'{"id": null, "ok": false, "error": "not a bridge request; closing"}\n'
+#: How long one call may hold the Qt main thread before the agent hears
+#: "timed out on the UI thread", in seconds. Large documents rendered in
+#: software (``--headless`` in a container, Mesa llvmpipe) can need longer
+#: for ``export_sheets`` / ``export_pdf``: ``INGETRAZO_AI_TIMEOUT`` raises it.
+#: ``scripts/ingetrazo_mcp.py`` reads the same variable and waits a little
+#: longer, so the bridge's own answer arrives before the client gives up.
+DEFAULT_CALL_TIMEOUT = 180.0
+
+
+def call_timeout() -> float:
+    """``INGETRAZO_AI_TIMEOUT`` in seconds, else ``DEFAULT_CALL_TIMEOUT``.
+    Read on every call; a value that is not a positive number is ignored."""
+    raw = os.environ.get("INGETRAZO_AI_TIMEOUT", "").strip()
+    try:
+        value = float(raw) if raw else DEFAULT_CALL_TIMEOUT
+    except ValueError:
+        return DEFAULT_CALL_TIMEOUT
+    return value if value > 0 else DEFAULT_CALL_TIMEOUT
 
 
 #: While an agent's code runs, nobody is at the screen to answer a dialog it
@@ -68,6 +86,40 @@ _REFUSED = b'{"id": null, "ok": false, "error": "not a bridge request; closing"}
 #: would) and named in the reply. The same filter the window-less run keeps
 #: on for good (views/headless.py) — one copy since PR #1494.
 _NoDialogs = DialogRefuser
+
+
+def _timeout_message(job: dict, limit: float) -> str:
+    """What the agent hears when a call outlives ``limit`` (#1838). A call
+    the main thread never reached is dropped and never runs. One it is
+    already running cannot be stopped halfway: it goes on to the end, and
+    its changes are kept as one undo step — the agent must not resend it,
+    nor undo blindly, believing it lost."""
+    if not job.get("started"):
+        return "timed out on the UI thread"
+    return (f"IngeTrazo is still running this call: it took longer than "
+            f"{limit:g} s (INGETRAZO_AI_TIMEOUT). It is not cancelled and "
+            "not undone: when it ends, its changes stay in the document as "
+            "one undo step. Do not send it again; call query_model (or "
+            "list_documents) in a moment to see the result.")
+
+
+def _log_bridge_failure(what: str, exc: BaseException) -> None:
+    """An unforeseen failure of the bridge's own thread, in the log the
+    user sends (``ingetrazo-errors.log``) and on stderr. Never raises."""
+    import datetime
+    import traceback
+    text = (f"[{datetime.datetime.now().isoformat(timespec='seconds')}] "
+            f"AI bridge: failure {what}; the bridge goes on:\n"
+            f"{''.join(traceback.format_exception(exc))}\n")
+    try:
+        if sys.stderr is not None:
+            print(text, file=sys.stderr)
+        from core.paths import user_log_dir
+        with open(user_log_dir() / "ingetrazo-errors.log", "a",
+                  encoding="utf-8") as fh:
+            fh.write(text)
+    except Exception:  # noqa: BLE001 — logging never breaks the bridge
+        pass
 
 
 def _expand(path):
@@ -122,6 +174,9 @@ class _Bridge(BridgeTools, QObject):
         #: Whether ``shutdown`` may end the app — set from the command
         #: line only (``--allow-shutdown``), never from the window.
         self.allow_shutdown = False
+        #: Whether ``run_python`` may run — off only from the command line
+        #: (``--no_mcp_python``); the named tools stay available.
+        self.allow_python = True
         #: Called by ``shutdown`` instead of quitting outright, so the
         #: window-less run can tell its exit apart (main._run_headless).
         self.on_shutdown = None
@@ -147,7 +202,11 @@ class _Bridge(BridgeTools, QObject):
         try:
             srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             srv.bind(("127.0.0.1", port))
-            srv.listen(1)
+            # Room for the calls that arrive while one is answered (#1838):
+            # a second MCP client, or the discovery of the agent's next call
+            # while the window is busy. Windows REFUSES a connection past
+            # the backlog, which the client takes for a window gone.
+            srv.listen(8)
             srv.settimeout(0.5)
             port = srv.getsockname()[1]
             registration = ai_discovery.register(self.instance_id, port)
@@ -213,33 +272,49 @@ class _Bridge(BridgeTools, QObject):
                 conn, _addr = srv.accept()
             except socket.timeout:
                 continue
-            except OSError:
-                return
-            with conn:
-                conn.settimeout(0.5)
+            except OSError as exc:
+                if stop.is_set() or srv.fileno() < 0:
+                    return
+                # A client that gave up before its connection was accepted
+                # (Windows: WSAECONNRESET from accept): one call lost, not
+                # the bridge. Returning here ended the thread while the
+                # window still said «on», and every call after found the
+                # document gone until Stop and Start (#1838).
+                _log_bridge_failure("accepting a connection", exc)
+                stop.wait(0.05)
+                continue
+            try:
+                self._serve_connection(conn, stop)
+            except Exception as exc:  # noqa: BLE001 — the bridge outlives one call
+                _log_bridge_failure("serving a connection", exc)
+
+    def _serve_connection(self, conn: socket.socket,
+                          stop: threading.Event) -> None:
+        with conn:
+            conn.settimeout(0.5)
+            with self._lock:
+                if stop.is_set():
+                    return
+                self._connection = conn
+            try:
+                buf = b""
+                while not stop.is_set():
+                    try:
+                        chunk = conn.recv(65536)
+                    except socket.timeout:
+                        continue
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+                    if not self._drain(conn, buf, stop):
+                        break
+                    buf = buf[buf.rfind(b"\n") + 1:]
+            finally:
                 with self._lock:
-                    if stop.is_set():
-                        return
-                    self._connection = conn
-                try:
-                    buf = b""
-                    while not stop.is_set():
-                        try:
-                            chunk = conn.recv(65536)
-                        except socket.timeout:
-                            continue
-                        except OSError:
-                            break
-                        if not chunk:
-                            break
-                        buf += chunk
-                        if not self._drain(conn, buf, stop):
-                            break
-                        buf = buf[buf.rfind(b"\n") + 1:]
-                finally:
-                    with self._lock:
-                        if self._connection is conn:
-                            self._connection = None
+                    if self._connection is conn:
+                        self._connection = None
 
     def _drain(self, conn, buf: bytes, stop: threading.Event) -> bool:
         """Answer every complete line in ``buf``. False when the connection
@@ -294,15 +369,24 @@ class _Bridge(BridgeTools, QObject):
             self._pending_job = job
         try:
             self._dispatch.emit(job)
-            if not job["done"].wait(timeout=180.0):
+            limit = call_timeout()
+            if not job["done"].wait(timeout=limit):
                 job["done"].set()  # An expired queued request must never run later.
             reply = job["reply"] or {"id": req.get("id"), "ok": False,
-                                     "error": "timed out on the UI thread"}
+                                     "error": _timeout_message(job, limit)}
         finally:
             with self._lock:
                 if self._pending_job is job:
                     self._pending_job = None
-        return (json.dumps(reply) + "\n").encode()
+        try:
+            return (json.dumps(reply) + "\n").encode()
+        except (TypeError, ValueError) as exc:
+            # A result that is no JSON must cost this call, not the bridge.
+            _log_bridge_failure(f"replying to {req.get('tool')!r}", exc)
+            return (json.dumps({
+                "id": req.get("id"), "ok": False,
+                "error": f"the reply could not be sent ({exc}); the call "
+                         "itself ran"}) + "\n").encode()
 
     # ---- Main-thread side ----------------------------------------------------
     def _run_on_main(self, job: dict) -> None:
@@ -319,6 +403,9 @@ class _Bridge(BridgeTools, QObject):
             job["done"].set()
             return
         self._busy = True
+        #: From here the call runs to its end, even past the time limit:
+        #: the worker's reply then says so (_timeout_message).
+        job["started"] = True
         from PySide6.QtWidgets import QApplication
         guard = _NoDialogs()
         self._guard = guard          # the named tools read what it cancelled
@@ -401,7 +488,11 @@ class _Bridge(BridgeTools, QObject):
     def _tool_run_python(self, code: str = "") -> dict:
         """Execute ``code`` via the shared transactional executor (core.ai):
         one undoable step, whole-rollback on error, no undo entry when
-        nothing changed."""
+        nothing changed. Refused under ``--no_mcp_python``."""
+        if not self.allow_python:
+            raise PermissionError(
+                "run_python is disabled in this IngeTrazo (--no_mcp_python); "
+                "use the named tools")
         from core.ai import run_transactional
         return run_transactional(self._viewport, code, self._scope)
 
@@ -464,6 +555,7 @@ class _Bridge(BridgeTools, QObject):
                             else "auto"),
             "saving_allowed": self.saving_allowed(),
             "shutdown_allowed": bool(self.allow_shutdown),
+            "python_allowed": bool(self.allow_python),
             "sheets": [getattr(c, "name", "") for c in
                        getattr(scene, "compositions", []) or []],
             "views": [v.name for v in

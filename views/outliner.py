@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
                                QFrame)
 
 from core import outliner
-from core.group import Group
+from core.group import Group, has_own_name
 from core.i18n import tr
 from core.section import SectionBox, SectionPlane
 from views.icons import mark_pixmap
@@ -461,6 +461,12 @@ def _remember_widths(header, key: str, columns, quiet=None) -> None:
             str(header.sectionSize(c)) for c in columns))
 
     header.sectionResized.connect(save)
+
+
+def _head_key(key) -> str:
+    """A heading's ``(kind, name)`` as the string the document keeps."""
+    kind, name = key
+    return f"{kind}:{name}"
 
 
 def _tool_button(text: str, tip: str, slot) -> QToolButton:
@@ -888,6 +894,28 @@ class MaterialPopup(QFrame):
         self.show()
 
 
+def _row_name(g) -> str:
+    """The Name cell: the copy's own name and, when it has one apart from
+    its component's, the definition's after it — «roble ‹Puerta›» (#199),
+    so a copy named on its own still says what it is a copy of."""
+    name = g.name or tr("Unnamed group")
+    if g.is_component() and has_own_name(g):
+        name += f" ‹{g.definition}›"
+    return name
+
+
+class _NameCellDelegate(QStyledItemDelegate):
+    """The Name cell edits the copy's own name alone: the «‹Puerta›» the
+    cell shows after it is the definition's (#199), not part of it."""
+
+    def setEditorData(self, editor, index) -> None:
+        group = index.data(Qt.UserRole)
+        if isinstance(group, Group) and hasattr(editor, "setText"):
+            editor.setText(group.name or "")
+            return
+        super().setEditorData(editor, index)
+
+
 class _MaterialCellDelegate(QStyledItemDelegate):
     """The Material cell with a small ▾ at its right end: the handle that
     opens the material panel. Pressing it does not select the row — the
@@ -1149,10 +1177,13 @@ class OutlinerPanel(QWidget):
         self._box_state: dict = {}
         self._box_shape = None
         #: Ordering by layer: ``(kind, name)`` -> the heading row of a layer
-        #: or a layer folder, and the headings folded by hand — remembered
-        #: while the document stays open, as the rows' own branches.
+        #: or a layer folder. The headings folded by hand and the groups
+        #: opened are the document's (:attr:`_heads_closed`,
+        #: :attr:`_open_uids`), saved with it (#1694).
         self._heads: dict = {}
-        self._heads_closed: set = set()
+        #: ``id`` of the scene the rows were built from: the rows of
+        #: another document say nothing about this one's folds.
+        self._rows_scene = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         lay.setSpacing(4)
@@ -1250,6 +1281,8 @@ class OutlinerPanel(QWidget):
         # columns can be dragged to another order, which is remembered;
         # Window ▸ Panels ▸ Restore default panels puts them back.
         self.tree.setTreePosition(COL_NAME)
+        self._name_delegate = _NameCellDelegate(self.tree)
+        self.tree.setItemDelegateForColumn(COL_NAME, self._name_delegate)
         self._material_delegate = _MaterialCellDelegate(self.tree)
         self.tree.setItemDelegateForColumn(COL_MATERIAL,
                                            self._material_delegate)
@@ -1304,6 +1337,8 @@ class OutlinerPanel(QWidget):
             lambda _i: self._update_expand_button())
         self.tree.itemCollapsed.connect(
             lambda _i: self._update_expand_button())
+        self.tree.itemExpanded.connect(self._remember_folds)
+        self.tree.itemCollapsed.connect(self._remember_folds)
         self._root = None
         lay.addWidget(self.tree, 1)
         self._empty = QLabel(tr(
@@ -1320,6 +1355,40 @@ class OutlinerPanel(QWidget):
     # ---- Model → view --------------------------------------------------------
     def _scene(self):
         return self._window.viewport.scene
+
+    # ---- Folds kept with the document (#1694) --------------------------------
+    @property
+    def _open_uids(self) -> set:
+        """The groups whose rows are unfolded, by ``uid`` — the document's
+        own set: the Browser opens as it was left when the file was
+        saved."""
+        from core.tree_folds import BROWSER, folds
+        return folds(self._scene(), BROWSER)
+
+    @property
+    def _heads_closed(self) -> set:
+        """The layer and folder headings folded by hand (ordering by
+        layer), as ``kind:name`` — the document's own set."""
+        from core.tree_folds import BROWSER_HEADS, folds
+        return folds(self._scene(), BROWSER_HEADS)
+
+    def _remember_folds(self, *_a) -> None:
+        """Write what the rows show folded and unfolded into the
+        document's sets — after a rebuild, a click on an arrow, Expand all
+        or Collapse all (``expandAll`` tells nobody)."""
+        if self._updating or self._rows_scene != id(self._scene()):
+            return
+        opened = self._open_uids
+        opened.clear()
+        opened.update(self._groups[key].uid
+                      for key, item in self._items.items()
+                      if item.isExpanded() and key in self._groups)
+        closed = self._heads_closed
+        for key, item in self._heads.items():
+            if item.isExpanded():
+                closed.discard(_head_key(key))
+            else:
+                closed.add(_head_key(key))
 
     def on_scene_changed(self) -> None:
         """The dock's per-change call: refreshed when on screen, on
@@ -1515,7 +1584,7 @@ class OutlinerPanel(QWidget):
         self._root = None
         self._shape = None
         self._heads = {}
-        self._heads_closed = set()
+        self._rows_scene = None
 
     def _update_summary(self) -> None:
         """The footer: what the model holds, or what the filter found."""
@@ -1537,14 +1606,18 @@ class OutlinerPanel(QWidget):
         """Rows for every group, each born with its texts and icons: one
         constructor call does what a setText per column would, and the
         cache it fills tells ``_update_rows`` there is nothing left to do."""
-        expanded = {self._groups[key].uid
-                    for key, item in self._items.items() if item.isExpanded()}
+        same = self._rows_scene == id(scene)
+        expanded = set(self._open_uids)
+        if same:
+            expanded |= {self._groups[key].uid
+                         for key, item in self._items.items()
+                         if item.isExpanded()}
+            for key, item in self._heads.items():
+                if item.isExpanded():
+                    self._heads_closed.discard(_head_key(key))
+                else:
+                    self._heads_closed.add(_head_key(key))
         expanded |= self.__dict__.pop("_kept_expanded", set())
-        for key, item in self._heads.items():
-            if item.isExpanded():
-                self._heads_closed.discard(key)
-            else:
-                self._heads_closed.add(key)
         scroll = self.tree.verticalScrollBar().value()
         counts = self._counts = outliner.instance_counts(scene.groups)
         opened = {id(g) for g in outliner.open_path(scene)}
@@ -1585,7 +1658,7 @@ class OutlinerPanel(QWidget):
                 self._state[key] = state
             root.setExpanded(True)
             for key, head in self._heads.items():
-                head.setExpanded(key not in self._heads_closed)
+                head.setExpanded(_head_key(key) not in self._heads_closed)
             sec = self._sec_root = QTreeWidgetItem(["", "", "", "", ""])
             sec.setIcon(COL_NAME, node_icon("sections"))
             sec.setFlags(Qt.ItemIsEnabled)
@@ -1610,6 +1683,8 @@ class OutlinerPanel(QWidget):
         finally:
             self.tree.blockSignals(False)
             self._updating = False
+        self._rows_scene = id(scene)
+        self._remember_folds()
         self._shown_selection = ()
         self._shown_path = ()
         self.tree.verticalScrollBar().setValue(scroll)
@@ -1733,7 +1808,7 @@ class OutlinerPanel(QWidget):
             if custom else ""
         copies = (str(counts.get(id(g.mesh), 1)) if g.is_component()
                   else "")
-        return (g.name or tr("Unnamed group"),
+        return (_row_name(g),
                 custom["type"] if custom else self._type_text(g, counts),
                 outliner.layer_name(g), self._kind(g), bool(g.hidden),
                 id(g) in opened, bool(getattr(g, "locked", False)),
@@ -2318,11 +2393,13 @@ class OutlinerPanel(QWidget):
 
     def _expand_all(self) -> None:
         self.tree.expandAll()
+        self._remember_folds()
 
     def _collapse_all(self) -> None:
         self.tree.collapseAll()
         if self._root is not None:
             self._root.setExpanded(True)
+        self._remember_folds()
 
     # ---- View → model --------------------------------------------------------
     def _open_to(self, path) -> bool:
@@ -2369,10 +2446,23 @@ class OutlinerPanel(QWidget):
                                       self._sec_items)
                 self._sec_state = {}
                 self._sec_shape = shape
+            # A group's plane (#1776) says whose it is; one whose group is
+            # gone (deleted, until an undo brings it back) is not listed.
+            owners = (scene.groups_by_uid()
+                      if any(getattr(sp, "owner", None) is not None
+                             for sp in planes) else {})
             for sp in planes:
-                self._paint_cut_row(self._sec_items[id(sp)], sp,
-                                    outliner.section_label(sp), fill,
-                                    self._sec_state)
+                item = self._sec_items[id(sp)]
+                label = outliner.section_label(sp)
+                owner = getattr(sp, "owner", None)
+                group = owners.get(owner) if owner is not None else None
+                if group is not None:
+                    label = f"{label} · {group.name}"
+                item.setHidden(owner is not None and group is None)
+                item.setToolTip(COL_NAME, tr(
+                    "Cuts only «{group}» and what it holds",
+                    group=group.name) if group is not None else "")
+                self._paint_cut_row(item, sp, label, fill, self._sec_state)
             # The folder: the global switches, and the count.
             shown = bool(getattr(scene, "show_section_planes", True))
             cuts = bool(getattr(scene, "show_section_cuts", True))
@@ -2581,6 +2671,9 @@ class OutlinerPanel(QWidget):
                            lambda: self.set_section_mode(box, "both"))
         menu.addAction(tr("Edit Section Box"), lambda: QTimer.singleShot(
             0, lambda: self._edit_box(box)))
+        menu.addAction(tr("Fit the box to the whole model"),
+                       lambda: QTimer.singleShot(
+                           0, lambda: self._fit_box_to_model(box)))
         menu.addSeparator()
         if box.active:
             act = menu.addAction(tr("Show the frame"), lambda: (
@@ -2595,20 +2688,33 @@ class OutlinerPanel(QWidget):
         menu.addAction(tr("Remove Section Box"),
                        lambda: self._window._on_remove_section_box(box))
 
+    def _fit_box_to_model(self, box) -> None:
+        """``box`` around the whole model again — the same box, one undo
+        step — with the tool out to adjust it."""
+        from tools.section_box import place_box
+        scene = self._scene()
+        scene.select([box])
+        place_box(self._window.viewport, fit_selection=False, new=False)
+        self._window._activate_tool("section_box")
+        self.refresh()
+
     def _edit_box(self, box) -> None:
         """Take up the Section Box tool on ``box``: it cuts, its grips out."""
         self._scene().select([box])
         self._window._activate_tool("section_box")
 
     def new_section_box(self) -> None:
-        """A new box around what is selected, else around the whole model,
-        with the tool out to adjust it."""
+        """A NEW box — around the geometry selected, else around the whole
+        model — cutting, the others kept and switched off, with the tool out
+        to adjust it."""
         from tools.section_box import _fit_targets, place_box
         scene = self._scene()
-        if not _fit_targets(scene):
+        around_selection = bool(_fit_targets(scene))
+        if not around_selection:
             scene.clear_selection()
-            place_box(self._window.viewport, fit_selection=False)
-        self._window._activate_tool("section_box")
+        if place_box(self._window.viewport, fit_selection=around_selection,
+                     new=True):
+            self._window._activate_tool("section_box")
         self.refresh()
 
     def rename_box(self, box) -> bool:
@@ -4228,17 +4334,34 @@ class OutlinerPanel(QWidget):
     def isolate_groups(self, keep) -> None:
         """``isolate`` for the groups given — the row's target keeps just
         its own group in view, without touching the selection."""
-        from core.history import HideCommand
+        from core.history import CompoundCommand, HideCommand
         keep = [g for g in keep if g is not None]
         if not keep:
             return
-        hide = outliner.isolate_hides(self._scene().groups, keep)
-        if hide:
-            self._window.viewport.history.execute(HideCommand(hide,
-                                                              hidden=True))
+        groups = self._scene().groups
+        before = self._isolated_now()
+        # A group the current isolation hid, or one holding it, comes back
+        # into view: the isolation moves to it instead of leaving nothing
+        # on screen (#1735). One hidden by hand stays as the user left it.
+        up = outliner.parents(groups)
+        hid = {id(g) for g in before}
+        show, seen = [], set()
+        for g in keep:
+            while g is not None and id(g) not in seen:
+                seen.add(id(g))
+                if g.hidden and id(g) in hid:
+                    show.append(g)
+                g = up.get(id(g))
+        hide = outliner.isolate_hides(groups, keep)
+        steps = ([HideCommand(show, hidden=False)] if show else []) \
+            + ([HideCommand(hide, hidden=True)] if hide else [])
+        if steps:
+            self._window.viewport.history.execute(
+                steps[0] if len(steps) == 1 else CompoundCommand(steps))
             # Remembered, to give back exactly these when leaving it (an
             # isolation inside an isolation adds to it).
-            before = self._isolated_now()
+            shown = {id(g) for g in show}
+            before = [g for g in before if id(g) not in shown]
             self._isolated = before + [g for g in hide if g not in before]
             self._kept = list(keep)
             self._window.viewport.update()
@@ -4303,6 +4426,14 @@ class OutlinerPanel(QWidget):
             self._window.viewport.history.execute(
                 RenameGroupCommand(group, name))
             self._window.viewport.update()
+        # The editor held the copy's name alone: the cell shows the
+        # definition's after it again (#199) — the row's remembered state
+        # already says so, so the refresh would not put it back.
+        self._updating = True
+        try:
+            item.setText(COL_NAME, _row_name(group))
+        finally:
+            self._updating = False
         self.refresh()
 
     def _on_context_menu(self, pos) -> None:

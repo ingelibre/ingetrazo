@@ -96,6 +96,108 @@ def solid_volume(group) -> float | None:
     return vol if ok else None
 
 
+#: From this many faces on, the volume is worked out in slices
+#: (:func:`volume_steps`): the walk of a tube frame of 305 860 faces took
+#: ten seconds, in the middle of a click (#1583).
+SLICED_FROM = 5000
+
+
+def volume_key(group) -> tuple:
+    """What :func:`solid_volume` depends on, ``mesh`` first: equal keys give
+    the same volume, whatever else changed in the scene. The position of a
+    placement is not in it (a move keeps the volume); its scale is."""
+    from core.group import np_affine
+    from core.lazy_mesh import plan_of
+    mesh, m = group.mesh, getattr(group, "xform", None)
+    kids = bool(getattr(group, "children", None))
+    # A face turned over, marked as a partition or given a hole moves no
+    # vertex, so not every one of those edits bumps the serial.
+    faces = 0 if kids or plan_of(mesh) is not None else hash(tuple(
+        (f.interior, len(f.hole_loops), id(f.loop[0]), id(f.loop[1]))
+        for f in mesh.faces))
+    return (mesh, getattr(mesh, "_mut_serial", None), kids, faces,
+            None if m is None else np_affine(m)[0].tobytes())
+
+
+def volume_steps(group):
+    """:func:`solid_volume` of a group without nested ones as a generator:
+    it yields between slices of work and returns the volume or ``None``.
+    Nothing may change the mesh meanwhile (compare :func:`volume_key`)."""
+    from core.lazy_mesh import plan_of
+    mesh, m = group.mesh, getattr(group, "xform", None)
+    plan = plan_of(mesh)
+    if plan is not None:
+        if bool((np.diff(plan.ef_start) != 2).any()):
+            return None
+        pos, corners = plan.pos, plan.corners
+        sizes, counts = plan.ring_sizes, plan.ring_counts
+        nedges = len(plan.edges)
+    else:
+        flat, sizes, counts, index, points = [], [], [], {}, []
+        for k, f in enumerate(mesh.faces):
+            if k % 2000 == 0:
+                yield
+            if f.interior:
+                continue
+            rings = (f.loop, *f.hole_loops)
+            counts.append(len(rings))
+            for ring in rings:
+                sizes.append(len(ring))
+                for v in ring:
+                    at = index.get(v)
+                    if at is None:
+                        at = index[v] = len(points)
+                        points.append(v.position.toTuple())
+                    flat.append(at)
+        nedges = len(mesh.edges)
+        pos = np.array(points, dtype=np.float64).reshape((-1, 3))
+        corners = np.array(flat, dtype=np.int64)
+    sizes = np.asarray(sizes, dtype=np.int64)
+    counts = np.asarray(counts, dtype=np.int64)
+    if not len(counts):
+        return None
+    yield
+    # Every ring's sides, and the face each belongs to.
+    start = np.r_[0, np.cumsum(sizes)[:-1]]
+    ring = np.repeat(np.arange(len(sizes)), sizes)
+    face = np.repeat(np.arange(len(counts)), counts)[ring]
+    nxt = np.arange(len(corners)) + 1
+    nxt[start + sizes - 1] = start
+    a, b = corners, corners[nxt]
+    side = np.minimum(a, b) * len(pos) + np.maximum(a, b)
+    yield
+    order = np.argsort(side, kind="stable")
+    yield
+    side, face = side[order], face[order]
+    if len(side) % 2 or len(side) != 2 * nedges:
+        return None
+    pairs = side.reshape((-1, 2))
+    if ((pairs[:, 0] != pairs[:, 1]).any()
+            or (pairs[1:, 0] == pairs[:-1, 0]).any()
+            or (face.reshape((-1, 2))[:, 0] == face.reshape((-1, 2))[:, 1]).any()):
+        return None
+    yield
+    # Each ring's vector area; a hole counts against its face's outer ring,
+    # whichever way it winds.
+    first = pos[corners[start]][ring]
+    area = np.zeros((len(sizes), 3))
+    cross = np.cross(pos[a] - first, pos[b] - first) * 0.5
+    for axis in range(3):
+        area[:, axis] = np.bincount(ring, cross[:, axis], len(sizes))
+    yield
+    outer = np.r_[0, np.cumsum(counts)[:-1]]
+    owner = np.repeat(outer, counts)
+    hole = np.arange(len(sizes)) != owner
+    same = np.einsum("ij,ij->i", area, area[owner]) > 0
+    area[hole & same] *= -1.0
+    at = pos[corners[start]][owner] - pos[corners[0]]
+    volume = abs(float(np.einsum("ij,ij->", area, at))) / 3.0
+    if m is not None:
+        from core.group import np_affine
+        volume *= abs(float(np.linalg.det(np_affine(m)[0])))
+    return volume if volume > 1e-12 else None
+
+
 # ---- Group <-> manifold --------------------------------------------------------
 
 class _Sources:
@@ -237,6 +339,23 @@ def _conform_t_junctions(v, t, f, rel_tol: float = 1e-9):
             np.asarray(out_f, dtype=np.uint32))
 
 
+def _weld_triangles(v: np.ndarray, t: np.ndarray, fid: np.ndarray):
+    """Normalize kernel output triangles to the vertex identities ``Mesh``
+    will actually weld, substituting one representative position per welded
+    vertex and discarding triangles whose corners collapse to fewer than
+    three distinct vertices."""
+    if len(t) == 0:
+        return [], np.empty((0, 3), dtype=np.int64), np.empty(0, dtype=np.int64)
+    used, inv = np.unique(t.reshape(-1), return_inverse=True)
+    vobjs, pids = Mesh().bulk_weld(v[used])
+    wt = pids[inv.reshape(-1, 3)]
+    keep = ((wt[:, 0] != wt[:, 1])
+            & (wt[:, 1] != wt[:, 2])
+            & (wt[:, 2] != wt[:, 0]))
+    reps = [vobj.position for vobj in vobjs]
+    return reps, wt[keep], fid[keep]
+
+
 def _loops_from(man, sources: _Sources, drop_voids: bool = False):
     """The result's triangles as ``(pts, attrs, fid)`` loops, optionally
     without the inner shells (Outer Shell)."""
@@ -246,14 +365,14 @@ def _loops_from(man, sources: _Sources, drop_voids: bool = False):
     fid = np.asarray(mesh.face_id, dtype=np.int64)
     if len(t) == 0:
         return []
-    keep = np.ones(len(t), dtype=bool)
     if drop_voids:
         keep = _outer_shell_mask(v, t)
+        t = t[keep]
+        fid = fid[keep]
+    reps, wt, fid = _weld_triangles(v, t, fid)
     loops = []
-    for (i, j, k), f, ok in zip(t.tolist(), fid.tolist(), keep.tolist()):
-        if not ok:
-            continue
-        pts = [QVector3D(*v[i]), QVector3D(*v[j]), QVector3D(*v[k])]
+    for (i, j, k), f in zip(wt.tolist(), fid.tolist()):
+        pts = [QVector3D(reps[i]), QVector3D(reps[j]), QVector3D(reps[k])]
         attrs = sources.attrs[f] if 0 <= f < len(sources.attrs) else {}
         loops.append((pts, attrs, f))
     return loops
@@ -541,3 +660,100 @@ class SolidOperationCommand(Command):
             owner.insert(min(i, len(owner)), g)
         scene.selection = set(self._selection or ())
         scene.version += 1
+
+
+# ---- Split by a plane ----------------------------------------------------------
+
+def _half_space(origin, normal, reach: float, fid: int):
+    """A box ``reach`` wide every way that has one face on the plane
+    through ``origin`` and lies on the side ``normal`` points to. Every
+    triangle carries ``fid``: the cut faces it leaves are told apart from
+    the solid's own by that id."""
+    import manifold3d as m3d
+    n = np.asarray(normal, dtype=np.float64)
+    n = n / np.linalg.norm(n)
+    helper = (np.array((1.0, 0.0, 0.0)) if abs(n[0]) < 0.9
+              else np.array((0.0, 1.0, 0.0)))
+    u = np.cross(n, helper)
+    u /= np.linalg.norm(u)
+    w = np.cross(n, u)
+    o = np.asarray(origin, dtype=np.float64)
+    v = np.array([o + reach * (su * u + sw * w) + reach * h * n
+                  for h in (0.0, 1.0) for su in (-1, 1) for sw in (-1, 1)])
+    # Corners: index = 4*h + 2*(su>0) + (sw>0).
+    quads = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1),
+             (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    t = []
+    for a, b, c, d in quads:
+        t += [(a, b, c), (a, c, d)]
+    t = np.asarray(t, dtype=np.uint64)
+    pa, pb, pc = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    if np.einsum("ij,ij->i", pa - o, np.cross(pb - o, pc - o)).sum() < 0:
+        t = t[:, ::-1].copy()
+    f = np.full(len(t), fid, dtype=np.uint64)
+    return m3d.Manifold(m3d.Mesh64(vert_properties=v, tri_verts=t, face_id=f))
+
+
+def _cut_face_attrs(group, paint, effective_attrs) -> dict:
+    """What the faces a plane cut opens wear: the group's paint, else the
+    material that covers most of its surface — a red box cut in two shows
+    red inside, not the default white."""
+    if paint:
+        return dict(effective_attrs({}, paint))
+    keys = ("color", "texture", "opacity", "mat")
+    area: dict = {}
+    first: dict = {}
+    for f in world_mesh(group).faces:
+        if getattr(f, "interior", False):
+            continue
+        attrs = f.attrs or {}
+        mine = {k: attrs[k] for k in keys if k in attrs}
+        key = repr(sorted(mine.items()))
+        area[key] = area.get(key, 0.0) + f.area()
+        first.setdefault(key, mine)
+    if not area:
+        return {}
+    best = max(area, key=area.get)
+    return {k: (dict(v) if isinstance(v, dict) else
+                list(v) if isinstance(v, list) else v)
+            for k, v in first[best].items()}
+
+
+def split_by_plane(group, origin, normal) -> list:
+    """The two pieces a plane cuts a solid group or component into, as new
+    groups: the piece on the side ``normal`` points to first. Both keep the
+    group's name and layer and every face its material; the faces the cut
+    opens take the group's paint, else its most used material. Raises :class:`SolidError` when it is no
+    solid or the plane does not go through it (a plane lying on one of its
+    faces does not cut it either)."""
+    from core.group import effective_material
+    from core.materials import effective_attrs
+    _need_solid(group)
+    sources = _Sources()
+    man = _to_manifold(group, sources)
+    cap = len(sources.attrs)
+    sources.attrs.append(_cut_face_attrs(group, effective_material(group),
+                                         effective_attrs))
+    o = np.array((origin.x(), origin.y(), origin.z()), dtype=np.float64)
+    n = np.array((normal.x(), normal.y(), normal.z()), dtype=np.float64)
+    if np.linalg.norm(n) < 1e-12:
+        raise SolidError("no cut")
+    lo, hi = man.bounding_box()[:3], man.bounding_box()[3:]
+    corners = np.array([(x, y, z) for x in (lo[0], hi[0])
+                        for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    reach = 4.0 * float(np.abs(corners - o).max()) + 1.0
+    box = _half_space(o, n, reach, cap)
+    tiny = 1e-9 * max(1.0, reach) ** 3
+    pieces = []
+    for part in (man ^ box, man - box):
+        if part.is_empty() or part.volume() <= tiny:
+            raise SolidError("no cut")
+        pieces.append(part)
+    layer = getattr(group, "layer", None)
+    made = []
+    for part in pieces:
+        loops = _loops_from(part, sources)
+        if not loops:
+            raise SolidError("no cut")
+        made.append(_group_from_loops(loops, sources, group.name, layer))
+    return made

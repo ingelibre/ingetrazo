@@ -51,6 +51,7 @@ from core.inference import InferenceEngine
 from views.viewport._support import (_bind_bake_store, _load_edit_rest_mode,
                                      _load_edit_rest_fade, _load_hide_similar,
                                      _load_invert_wheel, _load_invert_orbit_y,
+                                     _load_free_orbit,
                                      _load_middle_drag_pans, _load_msaa,
                                      _load_soft_shadows, _AltWatch)
 
@@ -77,6 +78,7 @@ from views.viewport._support import (hand_rested, _HoverEvent, label_clear_of,
                                      _axes_vertices, _box_edge_vertices,
                                      shown_guides, _point_in_screen_hull,
                                      _MIN_CIRCLE_DASHES, _guide_vertices,
+                                     _guide_cache_key,
                                      _ray_triangle, _parse_number,
                                      _parse_length_field, _baked_bytes,
                                      _face_geometry, _curved_faces,
@@ -88,6 +90,7 @@ from views.viewport import (_support, interaction, value_input, snapping,
                             billboards, chunks, image_planes, geo, shadows,
                             gl_setup)
 from views.viewport.interaction import InteractionMixin
+from views.viewport.touch import TouchMixin
 from views.viewport.value_input import ValueInputMixin
 from views.viewport.snapping import SnappingMixin
 from views.viewport.picking import PickingMixin
@@ -103,15 +106,17 @@ from views.viewport.billboards import BillboardMixin
 from views.viewport.chunks import ChunkCacheMixin
 from views.viewport.image_planes import ImagePlaneMixin
 from views.viewport.geo import GeoMixin
+from views.viewport.pointclouds import PointCloudMixin
 from views.viewport.shadows import ShadowMixin
 from views.viewport.gl_setup import GLSetupMixin
 
 
-class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
+class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
+               PickingMixin,
                OcclusionMixin, ProjectionMixin, GroupEditMixin, ClipboardMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,
-               ShadowMixin, GLSetupMixin, QOpenGLWidget):
+               PointCloudMixin, ShadowMixin, GLSetupMixin, QOpenGLWidget):
     """OpenGL viewport with orbital camera, grid, XYZ axes, tools and snapping."""
 
     valueBufferChanged = Signal(str)
@@ -125,7 +130,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
     # UTM coordinate under the cursor, for the status bar readout (Track G).
     coordinateChanged = Signal(str)
     # The camera's projection changed ("parallel" / "perspective" /
-    # "two_point"), whoever changed it — the View toolbar's quick buttons
+    # "two_point" / "oblique"), whoever changed it — the View toolbar's quick buttons
     # follow it.
     projectionChanged = Signal(str)
     # A trackpad's smart zoom (two-finger double tap on macOS): the window
@@ -170,6 +175,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
         "tangent": "Tangent",
         "on_edge": "On edge",
         "on_face": "On face",
+        "grid": "On grid",
         "face_center": "Face center",
         "origin": "Origin",
         "extension": "Extension",
@@ -337,6 +343,7 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
         self.scene.hide_similar_components = _load_hide_similar()
         self._invert_wheel = _load_invert_wheel()
         self._invert_orbit_y = _load_invert_orbit_y()
+        self._free_orbit = _load_free_orbit()
         self._middle_drag_pans = _load_middle_drag_pans()
         self._msaa = _load_msaa()
         self._soft_shadows = _load_soft_shadows()
@@ -583,8 +590,16 @@ class Viewport(InteractionMixin, ValueInputMixin, SnappingMixin, PickingMixin,
         self.update()
 
     def set_projection(self, mode: str) -> None:
-        """Parallel, perspective or two-point (the View toolbar's buttons)."""
+        """Parallel, perspective, two-point (the View toolbar's buttons) or
+        oblique (the last one this view showed)."""
         self.camera.set_projection(mode)
+        self._sync_projection()
+        self.update()
+
+    def set_oblique(self, oblique) -> None:
+        """Show the oblique projection ``oblique`` (``core.camera.Oblique``,
+        Camera ▸ Oblique Projection, #1257)."""
+        self.camera.set_oblique(oblique)
         self._sync_projection()
         self.update()
 
@@ -595,6 +610,8 @@ _support.Viewport = Viewport
 interaction.Viewport = Viewport
 value_input.Viewport = Viewport
 snapping.Viewport = Viewport
+_BOX_GROUP_METHODS = (Viewport._expand_placements, Viewport._group_chunk)
+
 picking.Viewport = Viewport
 projection.Viewport = Viewport
 render.Viewport = Viewport
@@ -602,8 +619,17 @@ chunks.Viewport = Viewport
 geo.Viewport = Viewport
 shadows.Viewport = Viewport
 
+# Stock methods whose inputs are shared during a dense outline update.
+_OUTLINE_FRAME_METHODS = (Viewport._placement_frame, Viewport._proto_base_chunk,
+                          Viewport._group_chunk)
+
 #: Every part of the package; __init__ last, as it holds the least.
 _PARTS = (_support, interaction, value_input, snapping, picking, occlusion, projection, group_edit, clipboard, overlay, sections, render, instancing, billboards, chunks, image_planes, geo, shadows, gl_setup)
+
+#: A part's name set from the package, with what each part held before it:
+#: ``{name: [(part, value), ...]}``. Deleting the name from the package
+#: gives these back instead of taking the name out of the parts.
+_SET_FROM_PACKAGE: dict = {}
 
 
 class _ViewportPackage(_vp_types.ModuleType):
@@ -620,13 +646,28 @@ class _ViewportPackage(_vp_types.ModuleType):
         own_part = (isinstance(value, _vp_types.ModuleType)
                     and value.__name__ == f"{self.__name__}.{name}")
         if not own_part:
+            if held and name not in vars(self):
+                kept = _SET_FROM_PACKAGE.setdefault(
+                    name, [(p, vars(p)[name]) for p in held])
+                if all(value is old for _p, old in kept):
+                    del _SET_FROM_PACKAGE[name]     # given back by hand
             for part in held:
                 setattr(part, name, value)
         if not held or name in vars(self):
             super().__setattr__(name, value)
 
     def __delattr__(self, name):
+        # pytest 9.2's monkeypatch undoes a name it did not find in the
+        # package's own __dict__ by deleting it. Taking it out of every part
+        # left their code without its own globals (NameError in every later
+        # test of the process); the parts get back what they held instead.
+        # Set twice in one test, the name is deleted twice: the second
+        # finds the parts already given back and leaves them as they are.
         held = [p for p in _PARTS if name in vars(p)]
+        if name not in vars(self) and held:
+            for part, old in _SET_FROM_PACKAGE.pop(name, ()):
+                setattr(part, name, old)
+            return
         for part in held:
             delattr(part, name)
         if not held or name in vars(self):

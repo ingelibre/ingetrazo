@@ -69,6 +69,8 @@ show the faces untextured.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from types import SimpleNamespace
 import math
 from pathlib import Path
@@ -78,7 +80,7 @@ from core.version import __version__
 
 from PySide6.QtGui import QVector3D
 
-from core.dimension import Dimension
+from core.dimension import AngleDimension, Dimension
 from core.group import Group
 from core.mesh import Mesh
 from georef.datum import SceneDatum
@@ -100,7 +102,7 @@ PLAIN_JSON_LAYOUT = "plain-json"
 _ASSETS_SUFFIX = ".assets"
 #: The sub-folders of an assets folder the writer owns (and may prune): the
 #: container's member prefixes for textures and the photogrammetric survey.
-_ASSET_DIRS = ("textures", "survey")
+_ASSET_DIRS = ("textures", "survey", "pointclouds")
 _ZIP_MAGIC = b"PK\x03\x04"
 _DOC_ENTRY = "document.json"
 _TEX_PREFIX = "textures/"
@@ -184,32 +186,59 @@ def _texture_slots(node):
             yield from _texture_slots(value)
 
 
-def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
+def _unreadable_reason(src) -> str:
+    """Why the image at ``src`` could not be packed, as a stable code the
+    save dialog translates: ``not_found``, ``no_permission``, ``not_image``
+    (the file opens but is no image this build reads) or ``unreadable``."""
+    try:
+        with open(src, "rb"):
+            pass
+    except FileNotFoundError:
+        return "not_found"
+    except PermissionError:
+        return "no_permission"
+    except OSError:
+        return "unreadable"
+    return "not_image"
+
+
+def _missing_report(failed: dict) -> list[dict]:
+    """``failed`` (source path → material name) as the ``missing_files`` the
+    writers return: ``{"path", "reason", "material"}`` per image, by path."""
+    return [{"path": src, "reason": _unreadable_reason(src),
+             "material": failed[src]}
+            for src in sorted(failed)]
+
+
+def _pack_textures(payload, *, blobs=None, resolved=None,
+                   failed=None) -> tuple[dict, int]:
     """Rewrite the payload's texture entries in place for storage inside the
     container: ``"path"`` (a machine-local absolute path) → ``"embed"`` (an
     archive member name). Returns ``({member name: image bytes}, missing)``,
     where *missing* counts images whose file could not be read — those keep
     their ``"path"``, so a document whose cache was wiped saves no worse than
-    before instead of losing the reference outright."""
+    before instead of losing the reference outright. When given, ``failed``
+    collects those paths (path → name of the material that wears it, or "")
+    so the save can say WHICH images stayed out (#1742)."""
     import hashlib
     from core.texture import is_image_file, texture_file_name
 
     blobs = {} if blobs is None else blobs
     resolved = {} if resolved is None else resolved  # source → member ("" = unreadable)
     missing = 0
-    def _member_for(src):
+    def _member_for(src, owner=""):
         nonlocal missing
         member = resolved.get(src)
         if member is None:
-            if not is_image_file(src):
-                resolved[src] = ""
-                missing += 1
-                return ""
             try:
-                data = Path(src).read_bytes()
+                data = Path(src).read_bytes() if is_image_file(src) else None
             except OSError:
+                data = None
+            if data is None:
                 resolved[src] = ""
                 missing += 1
+                if failed is not None:
+                    failed.setdefault(src, owner)
                 return ""
             digest = hashlib.sha1(data).hexdigest()[:16]
             # ``src`` is usually a cached file already named ``<hash>-<name>``:
@@ -220,6 +249,20 @@ def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
             blobs[member] = data
         return member
 
+    # A material's maps hang one level below it ({"normal": {"texture": …,
+    # "flip": …}}), so the slot's parent has no "name": remember which
+    # material each map belongs to, or the warning would list its picture
+    # without saying whose it is (#1742).
+    map_owner = {}
+    mats = payload.get("materials") if isinstance(payload, dict) else None
+    for mat in mats if isinstance(mats, list) else ():
+        name = mat.get("name") if isinstance(mat, dict) else None
+        maps = mat.get("maps") if isinstance(mat, dict) else None
+        if isinstance(name, str) and isinstance(maps, dict):
+            for entry in maps.values():
+                if isinstance(entry, dict):
+                    map_owner[id(entry)] = name
+
     for parent, key in _texture_slots(payload):
         # Rewrite a copy, never the dict itself: the payload may still share
         # it with the live scene (a group's paint went in through a shallow
@@ -227,9 +270,14 @@ def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
         # the next save, an autosave included, wrote the texture without its
         # image.
         tex = parent[key] = dict(parent[key])
+        # A registry material carries its "name"; a painted face, the
+        # name of the material it wears in "mat".
+        owner = parent.get("name") or parent.get("mat")
+        owner = owner if isinstance(owner, str) else ""
+        owner = owner or map_owner.get(id(parent), "")
         src = tex.get("path")
         if src:
-            member = _member_for(src)
+            member = _member_for(src, owner)
             if member:
                 tex.pop("path", None)
                 tex["embed"] = member
@@ -240,7 +288,7 @@ def _pack_textures(payload, *, blobs=None, resolved=None) -> tuple[dict, int]:
         # material (or with an untinted face) costs nothing extra.
         base = tex.get("base")
         if base:
-            member = _member_for(base)
+            member = _member_for(base, owner)
             if member:
                 tex.pop("base", None)
                 tex["base_embed"] = member
@@ -335,6 +383,26 @@ def _face_json(f) -> dict:
     return entry
 
 
+def _ifc_json(tag, owner: str | None = None) -> dict | None:
+    """A BIM tag as a dict (core/bim.py). Scripts assign ``ifc`` freely: a
+    bare class name becomes a tag of that class, and what cannot be one is
+    left out (``None``) instead of failing the whole save (#1527)."""
+    if isinstance(tag, dict):
+        return dict(tag)
+    import logging
+    if isinstance(tag, str) and tag.strip():
+        fixed = {"class": tag.strip(), "name": owner or ""}
+    else:
+        try:
+            fixed = dict(tag)
+        except (TypeError, ValueError):
+            fixed = None
+    logging.getLogger(__name__).warning(
+        "BIM tag of %r is %s, not a dict: %s", owner or "a face",
+        type(tag).__name__, "left out" if fixed is None else f"saved as {fixed}")
+    return fixed
+
+
 def _face_attrs_json(f) -> dict:
     """Everything a face stores besides its loops — the part a format-3
     geometry block keeps as JSON, in a table shared by equal faces."""
@@ -354,7 +422,9 @@ def _face_attrs_json(f) -> dict:
         entry["layer"] = layer
     ifc = get("ifc")
     if ifc is not None:
-        entry["ifc"] = dict(ifc)
+        ifc = _ifc_json(ifc)
+        if ifc is not None:
+            entry["ifc"] = ifc
     opacity = get("opacity")
     if opacity is not None:
         entry["opacity"] = float(opacity)
@@ -395,6 +465,8 @@ def _edge_json(e) -> dict:
         entry["hidden"] = True
     if getattr(e, "curve", None) is not None:
         entry["curve"] = e.curve
+    if getattr(e, "polygon", False):
+        entry["polygon"] = True         # a polygon, not a circle (#1547)
     if getattr(e, "layer", None) is not None:
         entry["layer"] = e.layer
     if getattr(e, "material", None):
@@ -471,6 +543,8 @@ def _plan_json(mesh, plan) -> dict:
             entry["hidden"] = True
         if plan.curve[i] is not None:
             entry["curve"] = plan.curve[i]
+        if plan.polygon is not None and plan.polygon[i]:
+            entry["polygon"] = True
         if plan.layer[i] is not None:
             entry["layer"] = plan.layer[i]
         paint = paints.get(edge_material_key(pos[a], pos[b])) if paints else None
@@ -533,6 +607,8 @@ def _pack_geometry(mesh, sink: dict) -> dict:
     face_attr: list = []
     table: list = []
     table_index: dict = {}
+    previous_color = previous_mat = None
+    previous_index = -1
     for f in mesh.faces:
         loop = f.loop
         holes = f.hole_loops or ()
@@ -546,26 +622,50 @@ def _pack_geometry(mesh, sink: dict) -> dict:
         for h in holes:
             ring_sizes.append(len(h))
             corners.extend(h)
-        attrs = _face_attrs_json(f) if f.attrs else None
+        raw = f.attrs
+        if not raw:
+            face_attr.append(-1)
+            continue
+        color = mat = remember_color = None
+        if type(raw) is dict and len(raw) == 2:
+            color, mat = raw.get("color"), raw.get("mat")
+        if (type(color) in (list, tuple) and len(color) == 3
+                and type(mat) is str and mat):
+            r, g, b = color
+            # Loaded faces have their own lists but can share immutable RGB
+            # values. Identity keeps signed zero and JSON number types apart.
+            if (previous_color is not None and mat is previous_mat
+                    and r is previous_color[0] and g is previous_color[1]
+                    and b is previous_color[2]):
+                face_attr.append(previous_index)
+                continue
+            attrs = {"color": list(color), "mat": mat}
+            if type(r) is float and type(g) is float and type(b) is float:
+                remember_color = (r, g, b)
+        else:
+            attrs = _face_attrs_json(f)
+        k = -1
         if attrs:
             key = _attrs_key(attrs)
             k = table_index.get(key)
             if k is None:
                 k = table_index[key] = len(table)
                 table.append(attrs)
-            face_attr.append(k)
-        else:
-            face_attr.append(-1)
+        face_attr.append(k)
+        if remember_color is not None:
+            previous_color, previous_mat, previous_index = remember_color, mat, k
 
     # Number the vertex objects by first appearance.
     ids = np.fromiter(map(id, corners), dtype=np.uint64,
                       count=len(corners))
-    _u, first, inverse = np.unique(ids, return_index=True,
-                                   return_inverse=True)
+    unique_ids, first, inverse = np.unique(ids, return_index=True,
+                                          return_inverse=True)
+    del ids, unique_ids
     order = np.argsort(first, kind="stable")
-    rank = np.empty_like(order)
-    rank[order] = np.arange(len(order))
-    index = rank[inverse.reshape(-1)].astype(np.int32)
+    rank = np.empty(len(order), dtype=np.int32)
+    rank[order] = np.arange(len(order), dtype=np.int32)
+    index = rank[inverse.reshape(-1)]
+    del rank, inverse
     pos = np.array([corners[i].position.toTuple()
                     for i in first[order].tolist()],
                    dtype=np.float32).reshape(-1, 3)
@@ -590,6 +690,8 @@ def _pack_geometry(mesh, sink: dict) -> dict:
             flags[i] |= 1
         if e.hidden:
             flags[i] |= 2
+        if e.polygon:
+            flags[i] |= 4
         if e.curve is not None:
             if curves is None:
                 curves = np.full(ne, -1, dtype=np.int64)
@@ -640,6 +742,33 @@ def _write_geometry(arrays, table, layer_table, sink: dict) -> dict:
     return meta
 
 
+def _plan_vertex_indices(corners, vertex_count):
+    """Vertex IDs in first-use order and their int32 indices on disk."""
+    import numpy as np
+
+    count = len(corners)
+    if vertex_count > count:
+        # A file can carry many vertices these edges and rings never use.
+        _, first, inverse = np.unique(corners, return_index=True,
+                                      return_inverse=True)
+        order = np.argsort(first, kind="stable")
+        rank = np.empty(len(order), dtype=np.int32)
+        rank[order] = np.arange(len(order), dtype=np.int32)
+        return corners[first[order]], rank[inverse.reshape(-1)]
+
+    first = np.full(vertex_count, count, dtype=np.intp)
+    np.minimum.at(first, corners, np.arange(count, dtype=np.intp))
+    # Mark first uses in traversal order. The last slot absorbs unused IDs.
+    is_first = np.zeros(count + 1, dtype=bool)
+    is_first[first] = True
+    del first
+    order = corners[is_first[:-1]]
+    del is_first
+    rank = np.empty(vertex_count, dtype=np.int32)
+    rank[order] = np.arange(len(order), dtype=np.int32)
+    return order, rank[corners]
+
+
 def _pack_plan(mesh, plan, sink: dict) -> dict:
     """:func:`_pack_geometry` of the mesh a deferred ``mesh`` would build
     (``plan``, core.lazy_mesh), from its arrays: the same point numbering,
@@ -677,13 +806,8 @@ def _pack_plan(mesh, plan, sink: dict) -> dict:
             sizes = sizes[keep_ring]
     corners = np.concatenate([plan.edges.reshape(-1), corners_v]) \
         if len(plan.edges) else corners_v
-    _u, first, inverse = np.unique(corners, return_index=True,
-                                   return_inverse=True)
-    order = np.argsort(first, kind="stable")
-    rank = np.empty_like(order)
-    rank[order] = np.arange(len(order))
-    index = rank[inverse.reshape(-1)].astype(np.int32)
-    pos = plan.pos[corners[first[order]]].astype(np.float32).reshape(-1, 3)
+    order, index = _plan_vertex_indices(corners, len(plan.pos))
+    pos = plan.pos[order].astype(np.float32).reshape(-1, 3)
     if not np.isfinite(pos).all():
         raise NonFiniteDocumentError("geometry")
     # The attribute table, renumbered in the order faces first use it.
@@ -721,6 +845,8 @@ def _pack_plan(mesh, plan, sink: dict) -> dict:
         "face_attr": face_attr.astype(np.int32),
     }
     flags = (plan.soft.astype(np.uint8) | (plan.hidden.astype(np.uint8) << 1))
+    if plan.polygon is not None:
+        flags |= plan.polygon.astype(np.uint8) << 2
     arrays["edge_flags"] = flags
     # (list.count: a generator over millions of edges took seconds to say no.)
     if plan.curve.count(None) != len(plan.curve):
@@ -749,7 +875,10 @@ def save_scene(scene, path: Path, thumbnail: bytes | None = None,
                progress=None, *, fmt: str = "auto") -> dict:
     """Write ``scene`` to ``path``. Returns ``{"embedded", "missing"}``: how
     many texture images were packed into the document, and how many could not
-    be read (those keep pointing at their original path).
+    be read (those keep pointing at their original path). When some could
+    not, ``"missing_files"`` lists them: ``{"path", "reason", "material"}``
+    each, ``reason`` one of ``not_found``, ``no_permission``, ``not_image``,
+    ``unreadable``.
 
     ``thumbnail``: the PNG bytes of a picture of the model, stored as
     ``thumbnail.png`` (see the module docstring). Anything that is not a
@@ -800,16 +929,30 @@ def _save_scene_inner(scene, path: Path, thumbnail, progress, plain) -> dict:
                           progress=progress, plain=plain)
 
 
+def _loose(scene):
+    """The loose mesh of a Scene, whatever group is open; a bare Mesh as is."""
+    if not hasattr(scene, "mesh"):
+        return scene
+    loose = getattr(scene, "loose_mesh", None)
+    return scene.mesh if loose is None else loose
+
+
 def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                    progress=None, plain=False):
     # Accept a Scene or a bare Mesh (the M1 read-compat path feeds a Mesh).
-    mesh = scene.mesh if hasattr(scene, "mesh") else scene
+    # With a group open ``scene.mesh`` is that group's mesh: the loose
+    # geometry is ``loose_mesh`` (the autosave writes mid-edit; Save and
+    # Export close every edit first).
+    mesh = _loose(scene)
     geom = stream if large else None
+    failed: dict = {}    # images that could not be packed (#1742)
 
     def mesh_json(mesh):
         block = _mesh_json(mesh, geom)
         if stream is not None:
-            _, missing = _pack_textures(block, blobs=stream.blobs, resolved=stream.resolved)
+            _, missing = _pack_textures(block, blobs=stream.blobs,
+                                        resolved=stream.resolved,
+                                        failed=failed)
             stream.missing += missing
             try:
                 block = {key: stream.json(value) for key, value in block.items()}
@@ -855,6 +998,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
             # "Group 7". Older readers ignore the key.
             if getattr(g, "name", None):
                 entry["name"] = g.name
+            if getattr(g, "definition", None):
+                # The definition's name, apart from this copy's own
+                # (#199); older readers ignore it and show the copy's.
+                entry["definition"] = str(g.definition)
             axes = getattr(g, "axes", None)
             if axes is not None:
                 # A classic group's own axes (issue #44), column-major like
@@ -863,11 +1010,18 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
             if getattr(g, "layer", None) is not None:
                 entry["layer"] = g.layer
             if getattr(g, "ifc", None):
-                entry["ifc"] = dict(g.ifc)
-            if getattr(g, "billboard", False):
-                # True = legacy textured-quad face-me; "mesh" = imported
-                # silhouette whose real geometry turns toward the camera.
-                entry["billboard"] = g.billboard
+                tag = _ifc_json(g.ifc, g.name)
+                if tag is not None:
+                    entry["ifc"] = tag
+            # True = legacy textured-quad face-me; "mesh" = a component whose
+            # real geometry turns toward the camera — also while it stands
+            # still for an open edit (Scene.stands_open), for an auto-save.
+            bb = getattr(g, "billboard", False)
+            if not bb and getattr(scene, "stands_open", None) is not None \
+                    and scene.stands_open(g):
+                bb = "mesh"
+            if bb:
+                entry["billboard"] = bb
             if getattr(g, "material", None):
                 # The container's own paint (issue #47); older readers
                 # ignore the key and show the faces in the default.
@@ -876,6 +1030,11 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                 # A 3D text keeps what it was made from, so it reopens
                 # editable. Older readers ignore the key.
                 entry["text3d"] = dict(g.text3d)
+            if getattr(g, "array", None):
+                # A live array keeps its recipe, so it reopens editable
+                # (core/array.py). Older readers ignore the key and see
+                # a plain group of copies.
+                entry["array"] = json.loads(json.dumps(g.array))
             if getattr(g, "ext", None):
                 # Extensions' parameters for this container (JSON-safe by
                 # contract); older readers ignore the key.
@@ -942,8 +1101,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                     **{k: (list(e[k]) if k == "color" else e[k])
                        for k in ("text", "text_size", "text_at", "pieces",
                                  "color") if k in e})
+            # An empty pattern is a continuous line of its own (#1465).
             for n, e in own_lines.items()
-            if isinstance(e, dict) and e.get("pattern")}
+            if isinstance(e, dict)
+            and isinstance(e.get("pattern"), (list, tuple))}
     if getattr(scene, "linetype_colors", None):
         payload["linetype_colors"] = {
             k: [round(float(c), 4) for c in v]
@@ -975,12 +1136,34 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     sheet_folders = getattr(scene, "sheet_folders", None)
     if sheet_folders:
         payload["sheet_folders"] = [f.to_dict() for f in sheet_folders]
+    # Which branches of the side trees are folded (#1694). View state:
+    # older readers ignore the key and open every tree as they always did.
+    from core.tree_folds import to_payload as _folds
+    tree_folds = _folds(scene)
+    if tree_folds:
+        payload["tree_folds"] = tree_folds
     dims = getattr(scene, "dimensions", None)
+    # Angular dimensions go under a key of their own: a reader from before
+    # them skips it, where the linear list would have turned each one into
+    # a wrong linear dimension.
+    angles = [d for d in dims or () if isinstance(d, AngleDimension)]
+    dims = [d for d in dims or () if not isinstance(d, AngleDimension)]
+    if angles:
+        payload["angle_dimensions"] = [
+            {**{k: [p.x(), p.y(), p.z()]
+                for k, p in (("a", d.a), ("b", d.b), ("c", d.c), ("d", d.d),
+                             ("offset", d.offset))},
+             **({"layer": d.layer} if getattr(d, "layer", None) else {}),
+             **({"text": d.text} if getattr(d, "text", None) else {})}
+            for d in angles
+        ]
     if dims:
         payload["dimensions"] = [
             {"a": [d.a.x(), d.a.y(), d.a.z()],
              "b": [d.b.x(), d.b.y(), d.b.z()],
              "offset": [d.offset.x(), d.offset.y(), d.offset.z()],
+             **({"label_outside": True} if getattr(d, "label_outside", False) else {}),
+             **({"kind": d.kind} if getattr(d, "kind", None) else {}),
              **({"axis": d.axis} if getattr(d, "axis", None) else {}),
              **({"layer": d.layer} if getattr(d, "layer", None) else {}),
              **({"text": d.text} if getattr(d, "text", None) else {})}
@@ -1004,6 +1187,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     units = getattr(scene, "units", None)
     if isinstance(units, dict) and units != {"length": "m", "precision": 2}:
         payload["units"] = dict(units)     # only when not the metre default
+    from core.units import model_variables
+    variables = model_variables(scene)
+    if variables:
+        payload["variables"] = variables   # only when the model has some
     pdata = getattr(scene, "plugin_data", None)
     if pdata:
         # Extensions' data: JSON-safe by contract; a value that is not is
@@ -1024,6 +1211,15 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if back:
         payload["back_face_color"] = list(back)
     splanes = getattr(scene, "section_planes", None)
+    if splanes and any(getattr(sp, "owner", None) is not None
+                       for sp in splanes):
+        # A group's planes are written where the group stands now, and go
+        # with it: a group deleted takes its planes out of the file (#1776).
+        from core.section import sync_owned_planes
+        frames = sync_owned_planes(scene)
+        splanes = [sp for sp in splanes
+                   if getattr(sp, "owner", None) is None
+                   or sp.owner in frames]
     sboxes = getattr(scene, "section_boxes", None)
     if sboxes:
         payload["section_boxes"] = [b.to_dict() for b in sboxes]
@@ -1038,7 +1234,8 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         if vis:
             payload["section_view"] = vis
     shown = {}
-    if getattr(scene, "show_hidden_objects", False):
+    from core.live_cut import ghosts_shown
+    if ghosts_shown(scene):          # not the live-cut tools' passing ghosts
         shown["objects"] = True
     if getattr(scene, "show_hidden_geometry", False):
         shown["geometry"] = True
@@ -1046,6 +1243,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         payload["hidden_view"] = shown       # View ▸ Hidden Objects / Geometry
     if not getattr(scene, "show_axes", True):
         payload["axes_hidden"] = True        # Camera ▸ Axes (shown is implicit)
+    from core.grid import to_payload as _grid_payload
+    grid = _grid_payload(scene)
+    if grid is not None:
+        payload["grid"] = grid               # View ▸ Grid (#780), once set
     dstyle = getattr(scene, "display_style", None)
     if dstyle is not None:
         from core.style import Style
@@ -1114,9 +1315,11 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if progress:
         progress(0.6, "Packing textures…")
     if stream is None:
-        blobs, missing = _pack_textures(payload)
+        blobs, missing = _pack_textures(payload, failed=failed)
     else:
-        blobs, missing = _pack_textures(payload, blobs=stream.blobs, resolved=stream.resolved)
+        blobs, missing = _pack_textures(payload, blobs=stream.blobs,
+                                        resolved=stream.resolved,
+                                        failed=failed)
         missing += stream.missing
     # The photogrammetric survey (Track G, G6) rides inside the document too,
     # for the same reason the textures do: a reference mesh that lives in a
@@ -1127,8 +1330,19 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         meta, survey_blobs = pack_mesh(survey)
         payload["photo_mesh"] = meta
         blobs.update(survey_blobs)
+    # Point clouds travel inside the document for the same reason.
+    clouds = getattr(scene, "point_clouds", None)
+    if clouds:
+        from georef.pointcloud import pack_clouds
+        meta, cloud_blobs = pack_clouds(clouds)
+        if meta:
+            payload["point_clouds"] = meta
+            blobs.update(cloud_blobs)
     if plain:
-        return _write_plain_json(path, payload, blobs, missing)
+        stats = _write_plain_json(path, payload, blobs, missing)
+        if failed:
+            stats["missing_files"] = _missing_report(failed)
+        return stats
     embedded = len(blobs)
     if thumbnail and bytes(thumbnail[:8]) == _PNG_MAGIC:
         blobs[THUMBNAIL_ENTRY] = bytes(thumbnail)
@@ -1150,6 +1364,9 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         # it as the bare word NaN — not JSON, and a broken shape for good.
         # Refuse, and leave the file on disk as it was.
         raise NonFiniteDocumentError(_non_finite_where(payload)) from None
+    # Through a symbolic link, into the file it points at (the plain-JSON
+    # layout above keeps its assets beside the path it was given).
+    path = _link_target(Path(path))
     if blobs or geom:
         _write_container(path, doc, blobs, fast=large, deflated=geom)
     else:
@@ -1160,7 +1377,12 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     if progress:
         progress(1.0, "Saved")
     # ``embedded`` counts textures and survey blobs, not the thumbnail.
-    return {"embedded": embedded, "missing": missing}
+    stats = {"embedded": embedded, "missing": missing}
+    if failed:
+        # Which images stayed out, where they were expected and why: the
+        # save dialog names them (#1742).
+        stats["missing_files"] = _missing_report(failed)
+    return stats
 
 
 def _live_element_count(scene) -> int:
@@ -1168,7 +1390,7 @@ def _live_element_count(scene) -> int:
     distinct mesh of the groups (a component prototype is written once,
     however many times it is placed). Only list lengths."""
     from core.lazy_mesh import entity_count
-    mesh = scene.mesh if hasattr(scene, "mesh") else scene
+    mesh = _loose(scene)
     total = entity_count(mesh)
     seen: set = set()
     stack = (list(getattr(scene, "groups", None) or ())
@@ -1214,13 +1436,43 @@ def _non_finite_where(node, path: str = "scene") -> str:
     return path
 
 
+def _link_target(path: Path) -> Path:
+    """The file a save writes: the one a symbolic link points at, so the
+    link stays a link (the temp file + rename put a plain file in its
+    place, and the linked file kept the old version)."""
+    try:
+        if path.is_symlink():
+            return Path(os.path.realpath(path))
+    except OSError:
+        pass
+    return path
+
+
+def _replace(tmp: Path, path: Path) -> None:
+    """``tmp.replace(path)``, the new file wearing the permissions of the
+    one it replaces (a private 0600 document came back readable by the
+    group, a read-only one writable). POSIX only: on Windows the bits are
+    the read-only flag, and a replace onto a read-only file fails anyway."""
+    if os.name == "posix":
+        try:
+            mode = stat.S_IMODE(path.stat().st_mode)
+        except OSError:
+            mode = None                     # a new document: the usual mode
+        if mode is not None:
+            try:
+                os.chmod(tmp, mode)
+            except OSError:
+                pass                        # a drive without permissions
+    tmp.replace(path)
+
+
 def _write_atomic(path: Path, data: bytes) -> None:
     """Write via a sibling temp file + rename: a failure mid-write must not
     leave the user's existing document truncated."""
     tmp = path.with_name(path.name + ".part")
     try:
         tmp.write_bytes(data)
-        tmp.replace(path)
+        _replace(tmp, path)
     except OSError:
         tmp.unlink(missing_ok=True)
         raise
@@ -1229,7 +1481,8 @@ def _write_atomic(path: Path, data: bytes) -> None:
 def _write_container(path: Path, doc: str, blobs: dict,
                      fast: bool = False, deflated: dict | None = None) -> None:
     """The ZIP shape: ``document.json`` deflated, images stored as-is (PNG/JPG
-    are already compressed — deflating them again costs time for nothing).
+    are already compressed — deflating them again costs time for nothing;
+    only an HDR panorama is deflated too).
     ``fast`` deflates at level 1 (see ``_LARGE_DOCUMENT``). ``deflated``
     holds members compressed like the document — the geometry blocks."""
     import zipfile
@@ -1258,8 +1511,12 @@ def _write_container(path: Path, doc: str, blobs: dict,
             for member in sorted(deflated or ()):
                 write(member, deflated[member], zipfile.ZIP_DEFLATED)
             for member in sorted(blobs):
-                write(member, blobs[member], zipfile.ZIP_STORED)
-        tmp.replace(path)
+                # A Radiance .hdr (a 360° backdrop) is barely compressed by
+                # its own run-length scheme: deflate it like the document.
+                write(member, blobs[member],
+                      zipfile.ZIP_DEFLATED if member.lower().endswith(".hdr")
+                      else zipfile.ZIP_STORED)
+        _replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -1272,7 +1529,7 @@ def _write_stream_atomic(path, chunks):
         with tmp.open("wb") as dest:
             for chunk in chunks:
                 dest.write(chunk)
-        tmp.replace(path)
+        _replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -1653,6 +1910,22 @@ def _unpack_photo_mesh(payload: dict, archive):
     return unpack_mesh(meta, read_blob)
 
 
+def _unpack_point_clouds(payload: dict, archive) -> list:
+    """The stored point clouds; an empty list when the document has none."""
+    meta = payload.get("point_clouds")
+    if not meta:
+        return []
+    from georef.pointcloud import unpack_clouds
+
+    def read_blob(member: str) -> bytes:
+        try:
+            return archive.read(member)
+        except KeyError:
+            return b""
+
+    return unpack_clouds(meta, read_blob)
+
+
 def load_into(scene, path: Path, progress=None) -> None:
     """Replace ``scene`` contents with what's stored at ``path``.
 
@@ -1782,6 +2055,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         path, pump=(lambda: tick(0.1, "Reading the document…"))
         if progress is not None else None)
     survey = None
+    clouds: list = []
     geom: dict = {}
     try:
         if archive is not None:
@@ -1794,6 +2068,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             # Rebuilt here, while the archive is still open — it closes below
             # and the survey's blobs live inside it.
             survey = _unpack_photo_mesh(data.get("scene", {}), archive)
+            clouds = _unpack_point_clouds(data.get("scene", {}), archive)
         elif isinstance(data.get("assets"), str):
             # The plain-JSON layout: the same members, from the folder
             # beside the document instead of from inside it. Only the
@@ -1802,6 +2077,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             tick(0.2, "Unpacking textures…")
             _unpack_textures(data.get("scene", {}), folder)
             survey = _unpack_photo_mesh(data.get("scene", {}), folder)
+            clouds = _unpack_point_clouds(data.get("scene", {}), folder)
     finally:
         if archive is not None:
             archive.close()
@@ -1832,6 +2108,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.saved_layout = ("json" if data.get("layout") == PLAIN_JSON_LAYOUT
                           else None)
     scene.photo_mesh = survey
+    scene.point_clouds = clouds
     scene.tile_layer = None
     # The writer leaves a block out when it holds the default (no planes,
     # nothing hidden, no own scales…), so what the file does not bring is
@@ -1852,8 +2129,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.show_section_planes = True
     scene.show_section_cuts = True
     scene.show_hidden_objects = False
+    scene._live_cut_ghosts = False
     scene.show_hidden_geometry = False
     scene.show_axes = True
+    scene.grid = None
     scene.custom_scales = []
     scene.back_face_color = None
     from core.scene import Scene
@@ -1939,6 +2218,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
                            for r in payload.get("sheet_folders", []) or []
                            if isinstance(r, dict)]
     repair(scene)
+    from core.tree_folds import from_payload as _folds
+    _folds(scene, payload.get("tree_folds"))
     proto_meshes: list = []
     import time as _time
     raw_protos = payload.get("protos", [])
@@ -1979,6 +2260,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             vals = [float(x) for x in raw["axes"]]
             group.axes = QMatrix4x4(*[vals[col * 4 + row] for row in range(4)
                                       for col in range(4)])
+        if raw.get("definition"):
+            group.definition = str(raw["definition"])
         if raw.get("layer"):
             group.layer = raw["layer"]
         if raw.get("ifc"):
@@ -2016,6 +2299,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         if depth < 32:              # a corrupt document must not spin
             group.adopt(_group_from(c, depth + 1)
                         for c in raw.get("children", []) or [])
+        if raw.get("array") is not None:
+            from core.array import valid_recipe
+            if valid_recipe(raw["array"], group.children):
+                group.array = dict(raw["array"])
         if "component" in raw:
             group.component = bool(raw["component"])
         elif any(isinstance(c, dict) and "xform" not in c
@@ -2077,8 +2364,22 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         dim = Dimension(
             QVector3D(*raw["a"]), QVector3D(*raw["b"]),
             QVector3D(*raw["offset"]), layer=raw.get("layer") or None,
-            text=raw.get("text") or None, axis=raw.get("axis") or None)
+            text=raw.get("text") or None, axis=raw.get("axis") or None,
+            kind=raw.get("kind"), label_outside=raw.get("label_outside", False))
         dim.bind(scene)         # the vertex at that spot is the one snapped to
+        scene.dimensions.append(dim)
+    for raw in payload.get("angle_dimensions", []):
+        key = json.dumps(raw, sort_keys=True, default=str)
+        if key in seen_dims:
+            continue
+        seen_dims.add(key)
+        try:
+            dim = AngleDimension(
+                *(QVector3D(*raw[k]) for k in ("a", "b", "c", "d", "offset")),
+                layer=raw.get("layer") or None, text=raw.get("text") or None)
+        except (KeyError, TypeError, ValueError):
+            continue                      # a damaged entry: leave it out
+        dim.bind(scene)
         scene.dimensions.append(dim)
 
     # A document from before the ends could be chosen drew oblique ticks:
@@ -2092,6 +2393,10 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     scene.views_home = dict(views) if isinstance(views, dict) else None
     from core.units import model_units_of
     scene.units = model_units_of(payload)   # validated; absent = metres
+    from core.units import model_variables
+    scene.variables = model_variables(payload)   # validated; absent = none
+    from core.grid import from_payload as _grid_from
+    scene.grid = _grid_from(payload, scene.units.get("length", "m"))
     pdata = payload.get("plugin_data")
     scene.plugin_data = dict(pdata) if isinstance(pdata, dict) else {}
     scales = payload.get("custom_scales")
@@ -2124,12 +2429,15 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
         from core.section import SectionPlane
         scene.section_planes = [SectionPlane.from_dict(r)
                                 for r in raw_planes]
-        # One active cut max: keep the FIRST marked active.
-        seen_active = False
+        # One active cut max per context — the model's, each group's
+        # (#1776): keep the FIRST marked active.
+        seen_active: set = set()
         for sp in scene.section_planes:
-            if sp.active and seen_active:
+            owner = getattr(sp, "owner", None)
+            if sp.active and owner in seen_active:
                 sp.active = False
-            seen_active = seen_active or sp.active
+            if sp.active:
+                seen_active.add(owner)
     raw_boxes = payload.get("section_boxes")
     if isinstance(raw_boxes, list):
         from core.section import SectionBox
@@ -2293,6 +2601,8 @@ def _load_mesh_small(mesh, payload) -> None:
             edge.soft = True
         if raw.get("hidden"):
             edge.hidden = True
+        if raw.get("polygon"):
+            edge.polygon = True
         if raw.get("layer"):
             edge.layer = raw["layer"]
         if isinstance(raw.get("material"), dict):
@@ -2378,7 +2688,8 @@ def _json_arrays(payload) -> dict | None:
         flat.append(raw["a"])
         flat.append(raw["b"])
         flags.append((1 if raw.get("soft") else 0)
-                     | (2 if raw.get("hidden") else 0))
+                     | (2 if raw.get("hidden") else 0)
+                     | (4 if raw.get("polygon") else 0))
         cid = raw.get("curve")
         curves.append(-1 if cid is None else int(cid))
         lay = raw.get("layer")
@@ -2463,6 +2774,8 @@ def _payload_from_arrays(src) -> dict:
             raw["soft"] = True
         if flags[i] & 2:
             raw["hidden"] = True
+        if flags[i] & 4:
+            raw["polygon"] = True
         if curves is not None and curves[i] >= 0:
             raw["curve"] = curves[i]
         if layers is not None and layers[i] >= 0:
@@ -2538,7 +2851,8 @@ def _load_mesh_json(mesh, payload) -> None:
             flags.append((bool(raw.get("soft")), cid, raw.get("layer"),
                           bool(raw.get("hidden")),
                           _face_attrs_from_json(raw["material"])
-                          if isinstance(raw.get("material"), dict) else None))
+                          if isinstance(raw.get("material"), dict) else None,
+                          bool(raw.get("polygon"))))
         emap = mesh.add_edges_welded(
             vobjs, inverse[0:n_edge_pts:2], inverse[1:n_edge_pts:2], flags)
         # Keep new curves unique after loading stored ids.
@@ -2626,8 +2940,18 @@ def _document_geometry_arrays(meta, geom: dict) -> dict:
 def _load_geometry(mesh, meta, geom: dict) -> None:
     """Rebuild a mesh from its format-3 block — the same weld and the same
     bulk edge/face creation as the JSON path, fed from arrays."""
+    import copy
+
     import numpy as np
     import core.mesh as _mesh_mod
+
+    # Owned, not borrowed: load_into empties the parsed document tree in
+    # place (_release_in_steps) once it is read, and everything that reads
+    # a still-deferred mesh — build, save, plans, the material tally —
+    # reads this meta. A deep copy: the release also empties any attribute
+    # dict holding a list of more than 64 entries. Same rule the JSON path
+    # already follows: it builds from its own arrays, not from the payload.
+    meta = copy.deepcopy(meta)
 
     a = _document_geometry_arrays(meta, geom)
     pos = a["pos"]
@@ -2701,12 +3025,14 @@ def _build_geometry(mesh, meta, pos, edges, flags, curves, layers, rings,
             names = meta.get("edge_layers") or []
             soft = (flags & 1).astype(bool).tolist()
             hidden = (flags & 2).astype(bool).tolist()
+            poly = (flags & 4).astype(bool).tolist()
             cl = (curves.tolist() if curves is not None
                   else [-1] * len(edges))
             ll = (layers.tolist() if layers is not None
                   else [-1] * len(edges))
             eflags = [(s, c if c >= 0 else None, names[l] if l >= 0 else None,
-                       h) for s, c, l, h in zip(soft, cl, ll, hidden)]
+                       h, None, p)
+                      for s, c, l, h, p in zip(soft, cl, ll, hidden, poly)]
         emap = mesh.add_edges_welded(vobjs, inverse[edges[:, 0]],
                                      inverse[edges[:, 1]], eflags)
     if len(counts):

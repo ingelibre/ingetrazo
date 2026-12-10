@@ -22,6 +22,28 @@ def _polygon(points) -> QPolygonF:
     return QPolygonF([QPointF(x, y) for x, y in points])
 
 
+def _panorama_crop(style):
+    """The view ahead in the style's panorama (a quarter of the way around,
+    from 45° up to 45° down), or None without a readable one."""
+    path = getattr(style, "panorama", "")
+    if not path:
+        return None
+    try:
+        from PySide6.QtGui import QImage
+        from core.panorama_backdrop import load_pixels
+        pixels = load_pixels(path, getattr(style, "panorama_exposure", 0.0))
+    except (OSError, ValueError, MemoryError):
+        return None
+    h, w = pixels.shape[:2]
+    shift = round(getattr(style, "panorama_rotation", 0.0) / 360.0 * w)
+    import numpy as np
+    # Only the columns shown, around the seam if need be (see direction_uv).
+    columns = (np.arange(w * 3 // 8, w * 5 // 8) + shift) % w
+    part = np.ascontiguousarray(pixels[h // 4:h * 3 // 4][:, columns])
+    ph, pw = part.shape[:2]
+    return QImage(part.data, pw, ph, pw * 3, QImage.Format_RGB888).copy()
+
+
 def style_preview(style: Style, size: QSize) -> QPixmap:
     """Paint a sample box with an unpainted face, material and back face.
 
@@ -42,6 +64,11 @@ def style_preview(style: Style, size: QSize) -> QPixmap:
             sky.setColorAt(0, _color(style.sky_color))
             sky.setColorAt(1, _color(horizon))
             painter.fillRect(QRectF(0, 0, 100, 48), sky)
+            crop = _panorama_crop(style)
+            if crop is not None:
+                # The panorama stands for the whole sky and ground.
+                painter.drawImage(QRectF(0, 0, 100, 80 if style.ground is None
+                                         else 48), crop)
         if style.ground is not None:
             paint_watermarks(painter, style, QSize(100, 80), "background")
         if ground_enabled(style):
@@ -121,6 +148,9 @@ def style_preview(style: Style, size: QSize) -> QPixmap:
                     color = _color(AXIS_COLORS[axis])
                 elif style.edge_color_mode == "material" and index in (1, 6, 7, 8):
                     color = _color((0.68, 0.55, 0.39))
+                elif style.edge_color_mode == "layer":
+                    color = _color(((0.80, 0.33, 0.25), (0.27, 0.55, 0.75),
+                                    (0.45, 0.62, 0.30))[index % 3])
                 width = style.profile_width if style.profiles and index in outline else 1.0
                 if style.depth_cue:
                     width = max(width, 1 + (style.depth_cue_width - 1)

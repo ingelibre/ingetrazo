@@ -159,6 +159,45 @@ def test_python_bake_without_the_engine(vp, monkeypatch):
     _same(vp._bake_preview_faces(faces), vp._bake_preview_faces_py(faces))
 
 
+#: Corners at 1e30: two Newell terms are 2e60 and -1e60, which a QVector3D
+#: stores as inf and -inf, so the Newell vector is (0, 0, nan) (#1635).
+#: What its length() makes of that depends on the platform's hypot: NaN on
+#: macOS (libc++), so the normal is NaN; 0 on Linux, so it is the
+#: degenerate (0, 0, 1).
+_BIG = [V(1e30, 0, 0), V(1e30, 1e30, 0), V(0, 1e30, 0)]
+
+
+def test_a_nan_or_infinite_normal_shades_as_a_degenerate_one(vp):
+    """The shade's length test lets a NaN through, and round(nan) raised:
+    the Python bake of the 1e30 face failed on macOS. A normal that is NaN
+    or infinite now shades as a degenerate one (no engine needed)."""
+    from core.vista_caras import shade_factor
+    for n in (V(math.nan, math.nan, math.nan), V(math.inf, 0, 0),
+              V(0, -math.inf, 0)):
+        assert vp._shade_factor(n) == 0.84375
+        assert shade_factor(n.toTuple()) == 0.84375
+    tex = {"texture": {"path": "/x.png"}}
+    vp._bake_preview_faces_py([Face(list(_BIG)), Face(list(_BIG), attrs=tex)])
+
+
+@needs_engine
+def test_the_engine_shades_a_nan_normal_as_python_does(vp):
+    """A plain-colour 1e30 face bakes in the engine as in Python. A
+    textured one, whose UVs come from a normal that may be NaN, is handed
+    back to Python where it is (or baked the same). The array shades agree
+    with Python's on NaN and infinite rows."""
+    from views.array_bake import shade_factors
+    plain = [Face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0)]), Face(list(_BIG))]
+    _same(vp._bake_preview_faces_native(plain), vp._bake_preview_faces_py(plain))
+    textured = [Face(list(_BIG), attrs={"texture": {"path": "/x.png"}})]
+    got = vp._bake_preview_faces_native(textured)
+    assert got is None or (_baked_bytes(got)
+                           == _baked_bytes(vp._bake_preview_faces_py(textured)))
+    rows = [[math.nan, math.nan, math.nan], [math.inf, 0, 0], [0, 0, 1]]
+    want = [vp._shade_factor(V(*r)) for r in rows]
+    assert shade_factors(vp, rows).tolist() == want
+
+
 @needs_engine
 def test_the_drawn_bake_is_the_sweep_one(vp, monkeypatch):
     """The draw takes the tool's sweep (``preview_sweeps``) when it is the

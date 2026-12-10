@@ -342,7 +342,7 @@ QMenuBar::item:selected {{ background: rgba({accent_rgb}, 46);
     color: {bright}; }}
 QMenu {{ background: {raised}; border: 1px solid {edge}; }}
 QMenu::separator {{ height: 1px; background: {border}; margin: 4px 8px; }}
-QMenu::item:selected {{ background: rgba({accent_rgb}, 70); color: {bright}; }}
+QMenu::item:selected {{ background: rgba({accent_rgb}, {menu_alpha}); color: {bright}; }}
 QToolBar {{ background: {raised}; border: none; padding: 4px;
     spacing: 0; }}
 QToolBar::separator {{ background: {border}; width: 1px; height: 1px;
@@ -395,7 +395,27 @@ def sheet_for(mode: str) -> str:
     accent = accent_color()
     return SLATE_SHEET.format(
         accent_rgb=f"{accent.red()}, {accent.green()}, {accent.blue()}",
-        **SHEET_THEMES[mode])
+        menu_alpha=MENU_SELECTED_ALPHA, **SHEET_THEMES[mode])
+
+
+#: How strongly a menu's entry under the pointer wears the accent on the
+#: themes with a sheet (``QMenu::item:selected``).
+MENU_SELECTED_ALPHA = 70
+
+
+def menu_selected_colours() -> tuple[QColor, QColor]:
+    """The background and the text of a menu's entry under the pointer, as
+    the theme in force paints them: the accent over the menu on the themes
+    with a sheet, the palette's highlight on the others (Fusion's). For the
+    rows of widgets a menu holds (views/menu_rows.py), lit as its entries."""
+    app = QGuiApplication.instance()
+    pal = app.palette() if app is not None else QPalette()
+    if _applied in SHEET_THEMES:
+        accent = QColor(accent_color())
+        accent.setAlpha(MENU_SELECTED_ALPHA)
+        return accent, QColor(SHEET_THEMES[_applied]["bright"])
+    return (pal.color(QPalette.ColorRole.Highlight),
+            pal.color(QPalette.ColorRole.HighlightedText))
 
 
 def slate_sheet() -> str:
@@ -429,9 +449,57 @@ ICON_INKS = {DARK: "#d9dce1", LIGHT: "#55595f",
              **{k: e["ink"] for k, e in SHEET_EXTRAS.items()}}
 
 
-def icon_ink() -> QColor:
-    """The icons' ink for the theme in force."""
+# ---- the icons' line colour -------------------------------------------------
+# Preferences ▸ General ▸ Icon line colour: the ink of the icons' lines.
+# «Automatic» — the default — keeps the theme's grey above, so nobody sees
+# a change until they pick a colour; the others hold on every theme, as
+# the accent does.
+AUTO_ICON_INK = "auto"
+ICON_INK_CHOICES = (
+    (AUTO_ICON_INK, "Automatic (follows the theme)", None),
+    ("white", "White", (245, 245, 245)),
+    ("light_grey", "Light grey", (184, 188, 194)),
+    ("dark_grey", "Dark grey", (85, 89, 95)),
+    ("black", "Black", (24, 26, 30)),
+    ("orange", "IngeTrazo orange", (243, 115, 41)),
+    ("blue", "Blue", (53, 132, 228)),
+    ("green", "Green", (46, 160, 67)),
+    ("red", "Red", (224, 27, 36)),
+    ("purple", "Purple", (145, 65, 172)),
+    ("yellow", "Yellow", (229, 165, 10)),
+)
+_ICON_INK_KEY = "icon_ink"   # a General setting, like the accent
+
+
+def saved_icon_ink() -> str:
+    from core import general_settings
+    name = str(general_settings.value(_ICON_INK_KEY, AUTO_ICON_INK)
+               or AUTO_ICON_INK)
+    return (name if any(name == key for key, _l, _c in ICON_INK_CHOICES)
+            else AUTO_ICON_INK)
+
+
+def save_icon_ink(name: str) -> None:
+    from core import general_settings
+    general_settings.set_value(
+        _ICON_INK_KEY,
+        name if any(name == key for key, _l, _c in ICON_INK_CHOICES)
+        else AUTO_ICON_INK)
+
+
+def theme_icon_ink() -> QColor:
+    """The theme's own icon grey, whatever the user chose."""
     return QColor(ICON_INKS.get(_grip_key, ICON_INKS[DARK]))
+
+
+def icon_ink(name: str | None = None) -> QColor:
+    """The icons' ink in force (or ``name``'s): the colour chosen in
+    Preferences, or the theme's grey when it is «Automatic»."""
+    name = saved_icon_ink() if name is None else name
+    for key, _label, rgb in ICON_INK_CHOICES:
+        if key == name and rgb is not None:
+            return QColor(*rgb)
+    return theme_icon_ink()
 
 
 def grip_colour() -> QColor:
@@ -455,6 +523,18 @@ class ChromeStyle(QProxyStyle):
     GRIP_EXTENT = 7
     #: Gap between the line's ends and the bar's edges.
     GRIP_INSET = 6
+
+    #: The property a menu sets to scroll when taller than the room it has
+    #: (views/menu_rows.py: a menu kept inside the views). Fusion would
+    #: never let it scroll inside a screen; the others keep Fusion's way.
+    SCROLLS = "scrollsInViews"
+
+    def styleHint(self, hint, option=None, widget=None,  # noqa: N802
+                  data=None):
+        if (hint == QStyle.SH_Menu_Scrollable and widget is not None
+                and widget.property(self.SCROLLS)):
+            return 1
+        return super().styleHint(hint, option, widget, data)
 
     def pixelMetric(self, metric, option=None, widget=None):
         if metric == QStyle.PM_ToolBarHandleExtent:

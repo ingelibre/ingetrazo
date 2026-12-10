@@ -44,11 +44,14 @@ CONTRIBUTORS = [
      "https://github.com/pacaeiro"),
     ("Gabriel Rodríguez Arregin",
      "Architect. The units system, the Browser, Layers 2.0, the Solid "
-     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ Axes, "
-     "soft ambient occlusion, round curved surfaces, view layouts, scenes "
-     "as tabs, cleaner exports and many everyday editing tools. And for "
-     "0.6.2: the North tool, camera settings, scene transitions with video "
-     "and the view as layered SVG.",
+     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ "
+     "Axes, soft ambient occlusion, round curved surfaces, view "
+     "layouts, scenes as tabs, cleaner exports and many everyday "
+     "editing tools. And for 0.6.2: the North tool, camera settings, "
+     "scene transitions with video and the view as layered SVG. In "
+     "0.6.5, materials for the render with a gallery of finishes, "
+     "Blender passes, the look of shadows, the angular dimension, "
+     "live booleans and Split with Plane.",
      "https://github.com/canalsecuario-blip"),
     ("Félix Riestra",
      "The macOS package: IngeTrazo for Mac. Components that come apart "
@@ -127,7 +130,8 @@ CONTRIBUTORS = [
      "German translation of the interface.",
      "https://github.com/PESI3D"),
     ("Yann Steffan",
-     "French translation of the interface.",
+     "French translation of the interface. In 0.6.5, the report of "
+     "the AI bridge losing a busy document.",
      "https://github.com/YannFR81"),
     ("Piotr Szmitkowski",
      "Polish translation of the interface.",
@@ -146,7 +150,9 @@ CONTRIBUTORS = [
      "https://github.com/PRIDA-TAKON"),
     ("ChangWoo Lee",
      "Korean translation of the interface, and the AI key from an "
-     "environment variable. In 0.6.2, soft shadows and fixes for macOS.",
+     "environment variable. In 0.6.2, soft shadows and fixes for "
+     "macOS. In 0.6.5, Korean completed, also in the Windows "
+     "installer.",
      "https://github.com/ultracat"),
     ("nonasige-ui",
      "Japanese translation of the interface.",
@@ -174,15 +180,17 @@ CONTRIBUTORS = [
      "part.",
      "https://github.com/nicolasmarc"),
     ("BastelBaus",
-     "DAE and .skp imports that keep the file's groups, nested and named, "
-     "BIM tags inside groups and Help ▸ Documentation.",
+     "DAE and .skp imports that keep the file's groups, nested and "
+     "named, BIM tags inside groups and Help ▸ Documentation. In "
+     "0.6.5, 39 more IFC classes and Expand all / Collapse all.",
      "https://github.com/BastelBaus"),
     ("David",
      "The choice of tool cursor: the tool's icon, a crosshair or an "
      "arrow.",
      "https://github.com/Booshdag-io"),
     ("Matt Van Horn",
-     "A fix for the AI Assistant crash in the Flatpak.",
+     "A fix for the AI Assistant crash in the Flatpak. In 0.6.5, cuts "
+     "into an inner corner and subtracted cylinders that stay solid.",
      "https://github.com/mvanhorn"),
     ("Luis Romo",
      "Offset with its distance live in the measurements box, ready to "
@@ -191,7 +199,8 @@ CONTRIBUTORS = [
     ("Victor Crespo",
      "A confirmation before installing an extension nobody has reviewed, "
      "safer archives from outside, COLLADA export with groups and tags, "
-     "and fixes for copies and undone imports.",
+     "and fixes for copies and undone imports. And the design of the "
+     "radial menu: fixed sectors and a held key for the tools.",
      "https://github.com/vicc3d"),
     ("APBureauEtude",
      "OBJ and MTL files read and written as UTF-8 on every system, the "
@@ -281,7 +290,8 @@ CONTRIBUTORS = [
      "Levels: heights in the document's units.",
      "https://github.com/consumr"),
     ("David Mavrov",
-     "The Bulgarian translation.",
+     "The Bulgarian translation. In 0.6.4, five more translations, "
+     "and in 0.6.5, radius and diameter dimensions.",
      "https://github.com/davidsmavrov-debug"),
     ("KuoYaMu",
      "The Traditional Chinese translation.",
@@ -314,8 +324,12 @@ CONTRIBUTORS = [
      "copies (#1148).",
      "https://github.com/mle-gall"),
     ("moominot",
-     "The Catalan translation (#1497) and the Location tab of Model "
-     "Info (#1502).",
+     "Render Studio, IngeTrazo's main render since 0.6.5: looks, "
+     "one-click lights, a live preview, materials and sections for "
+     "Blender. The Catalan translation (#1497) and the Location tab "
+     "of Model Info (#1502). In 0.6.5, also Enscape lights from .skp "
+     "files, per-scene data for extensions and Cut Opening flush with "
+     "the wall.",
      "https://github.com/moominot"),
     ("renancadastros01-gif",
      "Push/Pull bases kept with Ctrl stay sound and cracked results "
@@ -332,6 +346,62 @@ CONTRIBUTORS = [
      "IFC export writes the project north, the site location and "
      "the owning application (#1498).",
      "https://github.com/Urkoh00"),
+    ("Steven South",
+     "The cases of a line across a face that closed its openings.",
+     "https://github.com/Starrigger"),
+    ("Gustavo Grassi",
+     "The report of styled edges seen through faces.",
+     "https://github.com/gusgrassi"),
+    ("Magpius",
+     "The report of huge groups freezing the click.",
+     "https://github.com/Magpius"),
+    ("ahladik",
+     "The report of the layers panel closing the program.",
+     "https://github.com/ahladik"),
+    ("jorce-arg",
+     "Confirming Push/Pull deleting lines on Windows and Linux.",
+     "https://github.com/jorce-arg"),
+    ("刘学森 (LeoSasion)",
+     "Faster saving, selection and zoom in large models "
+     "(#1620–#1633).",
+     "https://github.com/LeoSasion"),
+    ("Gian Martinez",
+     "Edge layers kept across imports and groups (#1589).",
+     "https://github.com/gianmartinez22-pixel"),
+    ("anarchitektur",
+     "The report of sheet frames showing the wrong layers.",
+     "https://github.com/anarchitektur"),
+    ("pkosinski1984-collab",
+     "The report of section cuts not clipping styled edges.",
+     "https://github.com/pkosinski1984-collab"),
+    ("Mark Kennedy",
+     "The report of Push/Pull putting new geometry on the wrong layer.",
+     "https://github.com/mrmonkington"),
+    ("Spirou4D",
+     "The report of groups and components that could not be rotated.",
+     "https://github.com/Spirou4D"),
+    ("Ronaldo Alves",
+     "Sheets: a shape's size typed while drawing it, and pictures that "
+     "resize in proportion.",
+     "https://github.com/ronaldogalves"),
+    ("Debarghya Saha",
+     "Sheets: lines drawn and stretched by their two ends.",
+     "https://github.com/debarghyaRONIN"),
+    ("Felipe Breia",
+     "The idea of the interface contest and its most voted proposal: the "
+     "radial menu.",
+     "https://github.com/Felipe-Breia"),
+    ("BOBOROSE28",
+     "The reports of a texture tint that froze the window and of "
+     "softened edges that did not show.",
+     "https://github.com/BOBOROSE28"),
+    ("lutrigame-code",
+     "The report of the Rectangle's square suggestion pulling it off a "
+     "snap.",
+     "https://github.com/lutrigame-code"),
+    ("FirstLine 3D",
+     "The report of a subtracted cylinder that left an open result.",
+     "https://github.com/firstline3d"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

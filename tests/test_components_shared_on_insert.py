@@ -144,6 +144,9 @@ def test_library_models_are_shared_too_and_save_once(tmp_path, monkeypatch, mult
     obj.write_text(content)
     monkeypatch.setattr(library, "model_file", lambda entry: obj)
     monkeypatch.setattr(library, "model_matrix", lambda entry, path: None)
+    # On disk already: the window places it at once (a model not yet
+    # downloaded is fetched in the background first — test_library_offline).
+    monkeypatch.setattr(library, "model_cached", lambda ident: True)
     win = _window()
     try:
         reads = _counting(win, monkeypatch, "_build_library_component")

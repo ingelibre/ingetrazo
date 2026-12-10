@@ -62,6 +62,41 @@ def _inside(local, d, lo, hi) -> bool:
 _ANNOTATION_KINDS = frozenset({"Dimension", "TextLabel", "Guide", "GeoPoint"})
 
 
+def _samples_agree(vertices, arr) -> bool:
+    """A few vertices still where the array has them — a guard, as the
+    render chunks keep one, against a position written by hand past the
+    mutation serial."""
+    n = len(vertices)
+    if n == 0:
+        return True
+    for i in {0, n // 3, (2 * n) // 3, n - 1}:
+        p = vertices[i].position
+        a = arr[i]
+        if p.x() != a[0] or p.y() != a[1] or p.z() != a[2]:
+            return False
+    return True
+
+
+def _vertex_array(mesh, arrays: dict, kept: dict):
+    """The (n, 3) positions of a built mesh, from ``arrays`` while the mesh
+    has not changed since (its mutation serial and its counts), else read
+    again. What is used goes into ``kept``, so meshes gone from the drawing
+    drop out."""
+    import numpy as np
+    key = id(mesh)
+    sig = (getattr(mesh, "_mut_serial", None), len(mesh.vertices),
+           len(mesh.edges), len(mesh.faces))
+    hit = arrays.get(key)
+    if (hit is not None and hit[0] is mesh and sig[0] is not None
+            and hit[1] == sig and _samples_agree(mesh.vertices, hit[2])):
+        kept[key] = hit
+        return hit[2]
+    arr = np.array([[v.position.x(), v.position.y(), v.position.z()]
+                    for v in mesh.vertices])
+    kept[key] = (mesh, sig, arr)
+    return arr
+
+
 @dataclass
 class Scene:
     #: Runtime document lifetime, never persisted or restored by undo.
@@ -161,6 +196,10 @@ class Scene:
     # The folders the sheet explorer orders them in
     # (core.sheet_folders.SheetFolder); each sheet names its own.
     sheet_folders: list = field(default_factory=list)
+    # Which branches of the side trees are folded (or, for the Browser,
+    # opened), by tree — view state saved with the document
+    # (core.tree_folds, #1694).
+    tree_folds: dict = field(default_factory=dict)
     # Scales (1:N) typed by the user in the composer beyond the common
     # presets — kept with the document so every frame of the file offers
     # them again (Marco, 2026-09-02).
@@ -206,6 +245,11 @@ class Scene:
     #: .igz; the core never reads it. Changed through
     #: ``core.history.SetPluginDataCommand`` so each edit is undoable.
     plugin_data: dict = field(default_factory=dict)
+    #: The model's variables, ``{name: text}`` as typed (``3.20m``, ``4``,
+    #: ``=ancho-2*muro``): what a calculation after «=» reads by name
+    #: (``core.units.model_variables``). Travels in the .igz; changed
+    #: through ``core.history.SetVariablesCommand``.
+    variables: dict = field(default_factory=dict)
     #: The layout the document was opened from, when it was the plain-JSON
     #: one (``"json"``, formats.igz): an Automatic save keeps it, so a
     #: document kept in Git stays diffable. None for everything else.
@@ -246,6 +290,10 @@ class Scene:
     # drawing hides — axis inference and the arrow-key locks still work,
     # and an open group keeps showing its own axes.
     show_axes: bool = True
+    #: View ▸ Grid (#780): the drawing grid on the ground and Snap to Grid,
+    #: as ``core.grid`` reads them; None = never set (hidden, snap off).
+    #: Travels in the .igz.
+    grid: dict | None = None
     # Tools ▸ North without a location: where true north lies, degrees
     # clockwise from the green (Y) axis — the sun turns with it. Once the
     # model has a location the datum's own north angle is the one that
@@ -271,6 +319,10 @@ class Scene:
     # reason: hundreds of thousands of reconstruction triangles are reference
     # geometry to trace over, never topology-engine geometry (invariant #4).
     photo_mesh: object | None = None
+    # Point clouds (laser scans, photogrammetric clouds —
+    # ``georef.pointcloud.PointCloud``). Display-only like the photo mesh:
+    # millions of points to trace over, never topology (invariant #4).
+    point_clouds: list = field(default_factory=list)
     # BIM "active class" (tag-as-you-draw): while set, faces created by the
     # drawing tools are stamped with this tag ({"id", "class", "name"}) at
     # commit time. Runtime UI mode — never serialised.
@@ -495,10 +547,12 @@ class Scene:
         return {g.uid: g for g in iter_groups(self.groups)}
 
     # ---- Sections (section planes) -------------------------------------------
-    def active_section(self):
-        """The section plane currently cutting the model, or ``None``."""
+    def active_section(self, owner=None):
+        """The section plane currently cutting the model, or ``None``.
+        ``owner``: a group's uid — that group's own active cut instead
+        (#1776); each group has one, apart from the model's."""
         for sp in self.section_planes:
-            if sp.active:
+            if sp.active and getattr(sp, "owner", None) == owner:
                 # A plane on a hidden layer cuts nothing (#316).
                 return sp if self._layer_state(sp)[0] else None
         return None
@@ -515,13 +569,36 @@ class Scene:
         for b in self.section_boxes:
             b.active = b is box
 
-    def set_active_section(self, plane) -> None:
-        """Make ``plane`` the ONE active cut (None deactivates all) —
-        one active cut per context."""
+    def set_active_section(self, plane, owner=None) -> None:
+        """Make ``plane`` the ONE active cut of its context — the model's,
+        or its group's (``plane.owner``, #1776) — and leave the other
+        contexts' cuts alone. ``None`` deactivates the cut of ``owner``'s
+        context: the model's unless a group's uid is given."""
+        if plane is not None:
+            owner = getattr(plane, "owner", None)
         for sp in self.section_planes:
-            sp.active = sp is plane
+            if getattr(sp, "owner", None) == owner:
+                sp.active = sp is plane
 
     # ---- Group-edit context (Groups v2) --------------------------------------
+    def _ancestor_chain(self, group) -> list:
+        """``[top, ..., parent]`` of ``group`` in the scene tree — the road
+        a direct entry from the outside walks first (#1642). ``[]`` for a
+        top-level group or one that is not in the tree."""
+        chain: list = []
+
+        def walk(groups, acc) -> bool:
+            for g in groups:
+                if g is group:
+                    chain.extend(acc)
+                    return True
+                if walk(getattr(g, "children", None) or (), acc + [g]):
+                    return True
+            return False
+
+        walk(self.groups, [])
+        return chain
+
     def begin_group_edit(self, group) -> None:
         """Enter a group: tools and commands now edit ITS mesh (the usual
         double-click-into-group).
@@ -529,6 +606,15 @@ class Scene:
         Entering a CHILD of the group already open pushes a level instead of
         starting over — that is the nesting. Anything else closes what is
         open first.
+
+        Entering a NESTED group straight from the outside (#1642) walks its
+        ancestors first, top down: the ancestors' matrices are what put it
+        where it stands, and the entry below only ever applies the group's
+        OWN matrix — a plain child none at all — so the whole assembly
+        jumped back to where it was before its parent moved, until leaving
+        put it back. Each ancestor enters exactly as entering it by hand
+        would (its matrix baked down or session-ized), so by the time the
+        group itself opens it is already in world coordinates.
 
         A group that owns children used to be BAKED on the way in
         (``materialize``): its nine nested groups became one mesh, and both
@@ -542,7 +628,19 @@ class Scene:
                     and group in (getattr(self.edit_group, "children", None) or ()))
         if self.edit_group is not None and not anidando:
             self.end_group_edit()
+        if self.edit_group is None:
+            # #1642: a nested group entered straight from the outside —
+            # walk its ancestors first, top down. Each enters as it would
+            # by hand, so the group's own entry below (which only applies
+            # its own matrix) lands it in world coordinates.
+            for ancestor in self._ancestor_chain(group):
+                self.begin_group_edit(ancestor)
+            anidando = (self.edit_group is not None
+                        and group in (getattr(self.edit_group, "children", None)
+                                      or ()))
         self._refresh_dimension_holds()
+        from core.live_cut import open_base
+        open_base(group)
         anterior = self.mesh
         self._edit_share = None
         # The context's own axes (issue #44), read BEFORE anything below
@@ -598,16 +696,32 @@ class Scene:
             # part of the definition all the same.
             self._edit_share.parts = PartsAtEntry(group, None, xform,
                                                   [], [], group.axes)
+            from core.component_parts import open_instance_images
+            open_instance_images(self._edit_share)
         if not self._edit_stack:
             self._loose_mesh = anterior
+        # A component that always faces the camera (#1648) stands still while
+        # it is open: its geometry is edited where it really stands, with its
+        # edges, not turned toward the eye away from the edit box and axes.
+        # It turns again on leaving; nothing is saved meanwhile (saving and
+        # exporting close every edit first — see end_group_edit).
+        turning = getattr(group, "billboard", False) == "mesh"
+        if turning:
+            group.billboard = False
         self._edit_stack.append(
             {"group": group, "mesh": anterior, "share": self._edit_share,
-             "frame": frame, "definition": definition})
+             "frame": frame, "definition": definition, "turning": turning})
         self.mesh = group.mesh
         self.edit_group = group
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+
+    def stands_open(self, group) -> bool:
+        """True when ``group`` always faces the camera (#1648) but stands
+        still now because it is open for editing: what a save must write."""
+        return any(lvl["group"] is group and lvl.get("turning")
+                   for lvl in self._edit_stack)
 
     def _refresh_dimension_holds(self) -> None:
         """Read every dimension's endpoints once, either side of an edit
@@ -644,6 +758,10 @@ class Scene:
         # has just become the world's.
         from core.explode import rotate_offsets
         rotate_offsets(group, xform)
+        if getattr(group, "array", None):
+            # So does a live array's step (core/array.py).
+            from core.array import rebase_frame
+            rebase_frame(group, xform)
         if getattr(group, "images", None):
             group.images = [image.transformed(xform)
                             for image in group.images]
@@ -651,6 +769,9 @@ class Scene:
             from core.group import transformed_mesh
             group.mesh = transformed_mesh(group.mesh, xform)
         group.xform = QMatrix4x4()
+        # A terrain with live platforms keeps its base in its own frame.
+        from core.terrain_platform import rebase_frame as _rebase_terrain
+        _rebase_terrain(group, xform)
 
     def end_one_group_edit(self) -> None:
         """Leave the INNERMOST group only — Esc, which steps out
@@ -669,6 +790,8 @@ class Scene:
             return
         self._refresh_dimension_holds()
         nivel = self._edit_stack.pop()
+        if nivel.get("turning"):
+            nivel["group"].billboard = "mesh"
         share = nivel["share"]
         nivel["share"] = None
         self._edit_share = None
@@ -676,6 +799,9 @@ class Scene:
             # Headless callers (tests, the AI bridge): share back directly.
             # The viewport takes the share first and wraps it in a command.
             group, proto, xform, state0 = share
+            from core.component_parts import (instance_images_changed,
+                                              settle_instance_images)
+            images_changed = instance_images_changed(share)
             if getattr(share, "parts", None) is not None:
                 from core.component_parts import close_definition
                 close_definition(self, share)
@@ -683,6 +809,7 @@ class Scene:
                 self.restore_sharing(group, proto, xform)
             else:
                 self.share_back(group, proto, xform, group.mesh)
+            settle_instance_images(share, changed=images_changed)
         self.mesh = nivel["mesh"]
         self.edit_group = (self._edit_stack[-1]["group"] if self._edit_stack
                            else None)
@@ -691,6 +818,13 @@ class Scene:
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+        from core import live_cut
+        live_cut.close_edit(nivel["group"])
+        if share is not None:
+            # Shared back above, so the group is whole again and its cut can
+            # be worked out. The viewport takes the share first and comes
+            # here with none: it syncs once it has shared back itself.
+            live_cut.sync(self)
 
     def take_edit_share(self):
         """The pending instance share-back ``(group, proto, xform, state0)``
@@ -846,8 +980,31 @@ class Scene:
     def geometry_version(self) -> int:
         """``content_version`` without the section planes' own bumps, and
         with the objects a frame showed or hid (``shown_version``): what the
-        faces, edges and objects drawn are."""
-        return self.version - self.view_version - self.section_version
+        faces, edges and objects drawn are.
+
+        A GROUP's cut is part of that (#1776): its faces are drawn cut, so a
+        plane of a group moved, turned, switched on or off changes what the
+        faces are, and the caches that ride this version follow it."""
+        return (self.version - self.view_version - self.section_version
+                + self._group_cut_generation())
+
+    def _group_cut_generation(self) -> int:
+        """A counter that moves each time the group cuts change (see
+        :func:`core.section.group_cut_signature`) — read once per scene
+        version; nothing to look at while no plane belongs to a group."""
+        memo = getattr(self, "_group_cut_memo", None)
+        if memo is not None and memo[0] == self.version:
+            return memo[1]
+        last_sig, count = getattr(self, "_group_cut_state", ((), 0))
+        if any(getattr(sp, "owner", None) is not None
+               for sp in self.section_planes) or last_sig:
+            from core.section import group_cut_signature
+            sig = group_cut_signature(self)
+            if sig != last_sig:
+                count += 1
+                self._group_cut_state = (sig, count)
+        self._group_cut_memo = (self.version, count)
+        return count
 
     @property
     def content_version(self) -> int:
@@ -895,6 +1052,7 @@ class Scene:
 
     def clear(self) -> None:
         self.document_id = uuid4().hex
+        self.tree_folds = {}
         self.end_group_edit()
         if (self.mesh.edges or self.mesh.faces or self.selection
                 or self.groups or self.dimensions or self.georef
@@ -902,7 +1060,8 @@ class Scene:
                 or self.guides or self.geo_points or self.text_labels
                 or self.saved_views or self.compositions
                 or self.scene_folders or self.sheet_folders
-                or self.image_planes or self.plugin_data
+                or self.image_planes or self.plugin_data or self.variables
+                or self.point_clouds
                 or self.kept_components or self.section_planes
                 or self.section_boxes
                 or self.materials or self.animation.to_dict()
@@ -923,6 +1082,7 @@ class Scene:
             self.geo_points.clear()
             self.guides.clear()
             self.image_planes.clear()
+            self.point_clouds.clear()
             self.saved_views.clear()
             self.scene_folders = []
             self.scene_folder_parents = {}
@@ -932,6 +1092,7 @@ class Scene:
             self.kept_components.clear()
             self.materials.clear()
             self.plugin_data = {}
+            self.variables = {}
             self.selection.clear()
             from core.layers import DEFAULT_LAYER, Layer
             self.layers = [Layer(DEFAULT_LAYER)]
@@ -962,10 +1123,12 @@ class Scene:
         # Outside the guard: an empty document has a camera to forget too.
         self.camera_home = None
         self.views_home = None
+        self.grid = None                 # the grid of #780, as new
         self.ifc_namespace = new_identity()
         self.ifc_project = {}
         self.units = {"length": "m", "precision": 2}
         self.plugin_data = {}
+        self.variables = {}
 
     # ---- Queries ------------------------------------------------------------
     def iter_world_faces(self):
@@ -1109,6 +1272,15 @@ class Scene:
         # id is not reused while the box is kept.
         parts = getattr(self, "_bounds_parts", None) or {}
         kept: dict = {}
+        # A built mesh's vertex array is kept too, trusted while its
+        # mutation serial and counts stand — the same O(1) test the render
+        # chunks pass. Without it every edit re-read every vertex of every
+        # imported model one QVector3D at a time: with 40 library pieces in
+        # the drawing (~160 000 vertices) the first move after each
+        # placement stalled for a third of a second, and it grew with each
+        # piece placed (28-11).
+        arrays = getattr(self, "_bounds_arrays", None) or {}
+        kept_arrays: dict = {}
         from core.lazy_mesh import plan_of
         for g, m in self.placements():
             for image in getattr(g, "images", None) or ():
@@ -1125,9 +1297,7 @@ class Scene:
                     arr = plan.pos
                     lazy = True
                 else:
-                    arr = np.array(
-                        [[v.position.x(), v.position.y(), v.position.z()]
-                         for v in g.mesh.vertices])
+                    arr = _vertex_array(g.mesh, arrays, kept_arrays)
                     lazy = False
                 # Its own box, centre and half size, for _inside below.
                 local = None
@@ -1167,6 +1337,7 @@ class Scene:
             maxx = max(maxx, ghi[0]); maxy = max(maxy, ghi[1])
             maxz = max(maxz, ghi[2])
         self._bounds_parts = kept
+        self._bounds_arrays = kept_arrays
         if not seen:
             self._bounds_cache = (self.version, (None, None), content)
             return None, None

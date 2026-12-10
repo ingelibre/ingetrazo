@@ -20,7 +20,9 @@ X-ray is an independent overlay: it keeps the face mode and makes faces
 transparent while allowing inference through them. Legacy ``face_mode=xray``
 documents load as textured faces with this overlay enabled.
 
-Deferred (documented, not lost): jitter.
+Hand-drawn edges (``hand_drawn``): every edge drawn as a freehand stroke —
+an architect's sketch, or ink along a ruler (``hand_style``) — in
+``resources/shaders/edges.geom``.
 """
 from __future__ import annotations
 
@@ -31,14 +33,37 @@ from core.modeling_style import load_modeling_colors, load_modeling_visibility
 
 FACE_MODES = ("textures", "shaded", "hidden_line", "monochrome",
               "wireframe")
-EDGE_COLOR_MODES = ("same", "material", "axis")
+EDGE_COLOR_MODES = ("same", "material", "axis", "layer")
 PROFILE_CAPS = ("butt", "round", "square", "round_extended")
 ENDPOINT_TYPES = ("default", "round", "square", "triangle")
 EDGE_WIDTH_RANGE = (1, 20)
 EDGE_LENGTH_RANGE = (1, 50)
 EDGE_EXTENSION_RANGE = (-50, 50)
+#: How far, in logical pixels, a hand-drawn edge may stray from its line.
+HAND_AMOUNT_RANGE = (1, 10)
+#: The hands: an architect's loose sketch, or a technical drawing inked by
+#: hand along a ruler.
+HAND_STYLES = ("sketch", "technical", "loose")
 TRANSPARENCY_QUALITIES = ("faster", "nicer")
 XRAY_OPACITY_RANGE = (20, 80)
+#: How cast shadows are filled: the usual darkening, slanted hatching
+#: lines, the same hatching drawn by hand — uneven strokes, as in a sketch
+#: — or a scribble: the pen going to and fro fast, a dense zigzag (a
+#: watercolour wash is planned next).
+SHADOW_FILLS = ("plain", "hatch", "hand", "scribble")
+#: Hatching line spacing and shadow outline width, in logical pixels.
+HATCH_SPACING_RANGE = (3, 30)
+SHADOW_OUTLINE_RANGE = (1, 10)
+#: The hatching's slant (degrees from the horizontal, counter-clockwise)
+#: and its lines' width in logical pixels.
+HATCH_ANGLE_RANGE = (0, 179)
+HATCH_WIDTH_RANGE = (1, 5)
+#: How the faces are lit (Styles ▸ Faces ▸ Lighting, #606 #1273): the
+#: usual fixed light from above, a light from the camera — a face seen
+#: head-on shows its true colour, an oblique one darker — or none: every
+#: face in its true colour (white stays white). Cast shadows, when the
+#: scene has them on, draw over any of the three.
+FACE_LIGHTINGS = ("default", "camera", "none")
 
 #: The soft warm white of the faces that wear no material in the shaded
 #: modes — the matte cardstock of an architecture model. The style's Front
@@ -48,6 +73,11 @@ DEFAULT_FACE_COLOR = (0.96, 0.95, 0.925)
 #: The classic default back-face blue-grey: a visible back face means "you are
 #: looking at the inside" (or at a genuinely inverted face).
 DEFAULT_BACK_COLOR = (0.62, 0.70, 0.78)
+
+
+#: How the style can fill the section cuts — core.section.FILL_PATTERNS but
+#: «none», which is Section Fill off.
+SECTION_FILL_PATTERNS = ("solid", "hatch", "cross", "layers")
 
 
 @dataclass
@@ -72,6 +102,14 @@ class Style:
     endpoint_length: int = 3
     endpoint_type: str = "default"
     endpoint_size: int = 6
+    # Hand-drawn edges: each edge bows and wavers like a freehand stroke, by
+    # up to ``hand_amount`` logical pixels; ``hand_double`` adds a second,
+    # lighter pass a little off the first (sketch only); ``hand_style`` is
+    # the hand (``HAND_STYLES``). Only the drawing changes.
+    hand_drawn: bool = False
+    hand_style: str = "sketch"
+    hand_amount: int = 3
+    hand_double: bool = True
     dashes: bool = True
     edge_color_mode: str = "same"
     material_transparency: bool = True
@@ -94,14 +132,46 @@ class Style:
     sky_color: tuple = (0.925, 0.935, 0.945)
     horizon_color: tuple | None = None
     ground_color: tuple = (0.815, 0.820, 0.815)
+    # A 360° panorama in place of the sky/ground gradient (drawn when ``sky``
+    # is on): an equirectangular JPG/PNG or Radiance .hdr — see
+    # core.panorama_backdrop. Empty = the gradient. Rotation in degrees
+    # (counter-clockwise from above), exposure in stops (HDR only).
+    panorama: str = ""
+    panorama_rotation: float = 0.0
+    panorama_exposure: float = 0.0
     # Section Fill: paint the cut-through areas of solids.
     # Lives in the STYLE, with the other modeling settings.
     section_fill: bool = True
     section_fill_color: tuple = (0.35, 0.37, 0.41)
+    # What the cuts without a pattern of their own are filled with, one of
+    # SECTION_FILL_PATTERNS ("layers": each layer with its own hatch).
+    section_fill_pattern: str = "solid"
     # Ambient occlusion (#954): the soft darkening where
     # surfaces meet. Off in every preset; the distance is in metres (how
     # far a surface still darkens its neighbour), the intensity 0–2.
     ambient_occlusion: bool = False
+    # Cast shadows drawn as in a sketch (Styles ▸ Faces): ``shadow_fill``
+    # (``SHADOW_FILLS``) with lines ``shadow_hatch_spacing`` px apart, and
+    # an outline along the shadow's edge, ``shadow_outline_width`` px. The
+    # sun, hour and darkness stay the scene's.
+    shadow_fill: str = "plain"
+    shadow_hatch_spacing: int = 6
+    shadow_outline: bool = False
+    shadow_outline_width: int = 1
+    # The shadow lines themselves: the hatching's slant and width, and the
+    # line type (a layer line type key) both the hatching and the outline
+    # are drawn with — dashed, dotted…
+    shadow_hatch_angle: int = 58
+    shadow_hatch_width: int = 1
+    shadow_linetype: str = "continuous"
+    # The shadows' colour: the tone they tint towards (as strong as the
+    # scene's darkness says) and their lines' ink. ``None`` = automatic:
+    # black, with the lines in the edge colour — see ``shadow_tint`` and
+    # ``shadow_ink``.
+    shadow_color: tuple | None = None
+    # FACE_LIGHTINGS. Saved only when not the default, so a style or a
+    # document from before keeps its bytes.
+    face_lighting: str = "default"
     ao_distance: float = 0.5
     ao_intensity: float = 1.0
     # Fog: a depth fade measured along the camera's view direction. Distance
@@ -180,25 +250,41 @@ class Style:
             out["modeling_visibility"] = dict(self.modeling_visibility)
         # Keep old/default styles byte-for-byte compatible. New fields are
         # optional, including the values of currently disabled effects.
-        defaults = {"profile_width": 1, "profile_cap": "butt", "depth_cue": False,
+        defaults = {"section_fill_pattern": "solid",
+                    "profile_width": 1, "profile_cap": "butt", "depth_cue": False,
                     "depth_cue_width": 4, "extensions": False,
                     "extension_length": 3, "endpoints": False,
                     "endpoint_length": 3, "endpoint_type": "default",
-                    "endpoint_size": 6, "dashes": True,
+                    "endpoint_size": 6, "hand_drawn": False,
+                    "hand_style": "sketch",
+                    "hand_amount": 3, "hand_double": True, "dashes": True,
                     "edge_color_mode": "same", "material_transparency": True,
                     "transparency_quality": "faster", "xray_opacity": 60,
                     "ground": None, "ground_transparency": 0,
                     "ground_from_below": True, "show_guides": True,
-                    "section_cut_width": 2.5}
+                    "section_cut_width": 2.5, "shadow_fill": "plain",
+                    "shadow_hatch_spacing": 6, "shadow_outline": False,
+                    "shadow_outline_width": 1, "shadow_hatch_angle": 58,
+                    "shadow_hatch_width": 1, "shadow_linetype": "continuous",
+                    "face_lighting": "default"}
         for attr, default in defaults.items():
             value = getattr(self, attr)
             if value != default:
                 out[attr] = value
+        if self.shadow_color is not None:
+            out["shadow_color"] = list(self.shadow_color)
         # Missing means the legacy gradient. Keeping that state implicit makes
         # new/default documents and styles saved by older versions render
         # exactly as before; an explicitly picked white remains distinguishable.
         if self.horizon_color is not None:
             out["horizon_color"] = list(self.horizon_color)
+        # Hung under a "texture" key on purpose: the .igz embeds every such
+        # entry (formats.igz._pack_textures), so the picture travels inside
+        # the document — and is stored once however many scenes share it.
+        if self.panorama:
+            out["panorama"] = {"texture": {"path": self.panorama},
+                               "rotation": self.panorama_rotation,
+                               "exposure": self.panorama_exposure}
         return out
 
     @classmethod
@@ -235,6 +321,12 @@ class Style:
                            if raw.get("endpoint_type") in ENDPOINT_TYPES else d.endpoint_type),
             endpoint_size=_pixel_value(raw.get("endpoint_size"), d.endpoint_size,
                                        EDGE_LENGTH_RANGE),
+            hand_drawn=bool(raw.get("hand_drawn", d.hand_drawn)),
+            hand_style=(raw.get("hand_style")
+                        if raw.get("hand_style") in HAND_STYLES else d.hand_style),
+            hand_amount=_pixel_value(raw.get("hand_amount"), d.hand_amount,
+                                     HAND_AMOUNT_RANGE),
+            hand_double=bool(raw.get("hand_double", d.hand_double)),
             dashes=bool(raw.get("dashes", d.dashes)),
             edge_color_mode=(raw.get("edge_color_mode")
                              if raw.get("edge_color_mode") in EDGE_COLOR_MODES else "same"),
@@ -262,8 +354,29 @@ class Style:
             section_fill=bool(raw.get("section_fill", d.section_fill)),
             section_fill_color=tuple(raw.get("section_fill_color",
                                              d.section_fill_color)),
+            section_fill_pattern=(raw.get("section_fill_pattern")
+                                  if raw.get("section_fill_pattern")
+                                  in SECTION_FILL_PATTERNS else "solid"),
             ambient_occlusion=bool(raw.get("ambient_occlusion",
                                            d.ambient_occlusion)),
+            shadow_fill=(raw.get("shadow_fill")
+                         if raw.get("shadow_fill") in SHADOW_FILLS else d.shadow_fill),
+            shadow_hatch_spacing=_pixel_value(raw.get("shadow_hatch_spacing"),
+                                              d.shadow_hatch_spacing, HATCH_SPACING_RANGE),
+            shadow_outline=bool(raw.get("shadow_outline", d.shadow_outline)),
+            shadow_outline_width=_pixel_value(raw.get("shadow_outline_width"),
+                                              d.shadow_outline_width, SHADOW_OUTLINE_RANGE),
+            shadow_hatch_angle=_pixel_value(raw.get("shadow_hatch_angle"),
+                                            d.shadow_hatch_angle, HATCH_ANGLE_RANGE),
+            shadow_hatch_width=_pixel_value(raw.get("shadow_hatch_width"),
+                                            d.shadow_hatch_width, HATCH_WIDTH_RANGE),
+            shadow_linetype=(raw.get("shadow_linetype")
+                             if isinstance(raw.get("shadow_linetype"), str)
+                             and raw.get("shadow_linetype") else d.shadow_linetype),
+            shadow_color=_rgb(raw.get("shadow_color"), None),
+            face_lighting=(raw.get("face_lighting")
+                           if raw.get("face_lighting") in FACE_LIGHTINGS
+                           else d.face_lighting),
             ao_distance=_clamped(raw.get("ao_distance"), d.ao_distance,
                                  AO_DISTANCE_RANGE),
             ao_intensity=_clamped(raw.get("ao_intensity"), d.ao_intensity,
@@ -278,6 +391,7 @@ class Style:
                                             d.fog_use_background)),
             color_by_layer=bool(raw.get("color_by_layer", False)),
             model_linetypes=raw.get("model_linetypes") is not False,
+            **_panorama_fields(raw.get("panorama")),
         )
 
     def copy(self) -> "Style":
@@ -292,6 +406,27 @@ AO_INTENSITY_RANGE = (0.0, 2.0)
 #: working reach without tying the effect to its clipping-plane safety margin.
 FOG_DISTANCE_RANGE = (0.0, 40000.0)
 FOG_THICKNESS_RANGE = (0.01, 40000.0)
+
+
+#: The panorama's rotation, in degrees.
+PANORAMA_ROTATION_RANGE = (-360.0, 360.0)
+
+
+def _panorama_fields(raw) -> dict:
+    """The panorama keys of a serialized style; anything malformed (or a
+    picture whose embedded file was lost) leaves the gradient."""
+    from core.panorama_backdrop import EXPOSURE_RANGE
+    if not isinstance(raw, dict):
+        return {}
+    tex = raw.get("texture")
+    path = tex.get("path") if isinstance(tex, dict) else None
+    if not isinstance(path, str) or not path:
+        return {}
+    return {"panorama": path,
+            "panorama_rotation": _clamped(raw.get("rotation"), 0.0,
+                                          PANORAMA_ROTATION_RANGE),
+            "panorama_exposure": _clamped(raw.get("exposure"), 0.0,
+                                          EXPOSURE_RANGE)}
 
 
 def _pixel_value(raw, default: int, bounds: tuple) -> int:
@@ -343,7 +478,7 @@ def _opt_rgb(raw) -> tuple | None:
     return rgb[:3] if len(rgb) >= 3 else None
 
 
-def _rgb(raw, default: tuple) -> tuple:
+def _rgb(raw, default: tuple | None) -> tuple | None:
     """A finite RGB triplet clamped to 0..1, or ``default`` when a
     hand-edited style contains malformed colour data."""
     try:
@@ -366,6 +501,22 @@ def effective_back_color(style, scene=None) -> tuple:
     if adopted is not None:
         return tuple(adopted[:3])
     return DEFAULT_BACK_COLOR
+
+
+def shadow_tint(style) -> tuple:
+    """The colour shadows darken towards: the style's own
+    ``shadow_color`` if picked, else black."""
+    picked = getattr(style, "shadow_color", None)
+    return (0.0, 0.0, 0.0) if picked is None else tuple(picked[:3])
+
+
+def shadow_ink(style) -> tuple:
+    """The colour of the shadow lines (hatching and outline): the style's
+    own ``shadow_color`` if picked, else the edge colour."""
+    picked = getattr(style, "shadow_color", None)
+    if picked is None:
+        picked = getattr(style, "edge_color", (0.0, 0.0, 0.0))
+    return tuple(picked[:3])
 
 
 # The usual style collections, adapted: Default (working look),

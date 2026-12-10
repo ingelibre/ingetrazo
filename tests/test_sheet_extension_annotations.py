@@ -20,6 +20,7 @@ def _setup():
     frame = comp.comp.frames[0]
     frame.view_key, frame.style = "std:top", "vectorial"
     frame.w_mm, frame.h_mm, frame.scale_n = 200.0, 100.0, 500.0
+    frame.annotations = False   # extension annotations need no opt-in
     return win, comp, frame, ExtensionApp(win, "test_ext")
 
 
