@@ -5269,5 +5269,8 @@
  "Reference images": "Imagini de referință",
  "No reference images in the model": "Nicio imagine de referință în model",
  "{n} reference images in the model": "{n} imagini de referință în model",
- "Select a closed path first": "Selectați mai întâi un traseu închis"
+ "Select a closed path first": "Selectați mai întâi un traseu închis",
+ "Back-to-index button in the PDF": "Buton de întoarcere la index în PDF",
+ "Button size": "Dimensiunea butonului",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "În PDF-ul tuturor planșelor fiecare rând își deschide planșa; acest buton de pe celelalte pagini duce înapoi la index."
 }

@@ -5273,5 +5273,8 @@
  "Reference images": "參考影像",
  "No reference images in the model": "模型中沒有參考影像",
  "{n} reference images in the model": "模型中有 {n} 張參考影像",
- "Select a closed path first": "請先選取一條封閉路徑"
+ "Select a closed path first": "請先選取一條封閉路徑",
+ "Back-to-index button in the PDF": "PDF 中的「返回目錄」按鈕",
+ "Button size": "按鈕大小",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "在所有圖紙的 PDF 中，每一列都會開啟對應的圖紙；其他頁面上的此按鈕可返回目錄。"
 }

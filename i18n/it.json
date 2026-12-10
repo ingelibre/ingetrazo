@@ -5270,5 +5270,8 @@
  "Reference images": "Immagini di riferimento",
  "No reference images in the model": "Nessuna immagine di riferimento nel modello",
  "{n} reference images in the model": "{n} immagini di riferimento nel modello",
- "Select a closed path first": "Seleziona prima un tracciato chiuso"
+ "Select a closed path first": "Seleziona prima un tracciato chiuso",
+ "Back-to-index button in the PDF": "Pulsante «torna all'indice» nel PDF",
+ "Button size": "Dimensione del pulsante",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Nel PDF di tutte le tavole ogni riga apre la sua tavola; questo pulsante sulle altre pagine riporta all'indice."
 }

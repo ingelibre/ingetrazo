@@ -5273,5 +5273,8 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน",
+ "Back-to-index button in the PDF": "ปุ่ม «กลับไปที่สารบัญ» ใน PDF",
+ "Button size": "ขนาดปุ่ม",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "ใน PDF ของแผ่นงานทั้งหมด แต่ละแถวจะเปิดแผ่นงานของตน ปุ่มนี้ในหน้าอื่นๆ จะพากลับไปที่สารบัญ"
 }

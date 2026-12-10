@@ -5272,5 +5272,8 @@
  "Reference images": "Imatges de referència",
  "No reference images in the model": "Cap imatge de referència al model",
  "{n} reference images in the model": "{n} imatges de referència al model",
- "Select a closed path first": "Primer selecciona un traçat tancat"
+ "Select a closed path first": "Primer selecciona un traçat tancat",
+ "Back-to-index button in the PDF": "Botó «tornar a l'índex» al PDF",
+ "Button size": "Mida del botó",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Al PDF de totes les làmines cada fila obre la seva làmina; aquest botó a les altres pàgines torna a l'índex."
 }

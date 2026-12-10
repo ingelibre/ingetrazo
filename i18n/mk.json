@@ -5269,5 +5269,8 @@
  "Reference images": "Референтни слики",
  "No reference images in the model": "Нема референтни слики во моделот",
  "{n} reference images in the model": "Референтни слики во моделот: {n}",
- "Select a closed path first": "Прво изберете затворена патека"
+ "Select a closed path first": "Прво изберете затворена патека",
+ "Back-to-index button in the PDF": "Копче за враќање кон индексот во PDF",
+ "Button size": "Големина на копчето",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Во PDF-от на сите листови секој ред го отвора својот лист; ова копче на секоја друга страница води назад кон индексот."
 }
