@@ -985,3 +985,127 @@ def test_a_long_list_keeps_its_fitted_columns(win):
         assert header.sectionResizeMode(c) == QHeaderView.ResizeToContents
     assert panel._table.updatesEnabled()
     panel.close()
+
+
+def _igz_with_a_solid(path, name="Caja"):
+    from formats import igz as igz_format
+    scene = Scene()
+    g = Group(Mesh(), name=name)
+    _box(g.mesh)
+    scene.groups.append(g)
+    igz_format.save_scene(scene, path)
+    return path
+
+
+@pytest.mark.parametrize("new_tab", [False, True])
+def test_the_open_tab_follows_a_document_opened(win, tmp_path, new_tab):
+    """Windows round 0.6.5: with the tab open, a document opened showed
+    «0 solids» until Refresh was pressed. In the blank project's place
+    and in a tab of its own; and back to the first project's tab."""
+    win.show()
+    dock = win._solid_inspector_dock
+    panel = win._solid_inspector
+    win.set_tray_shown(dock, True)
+    QApplication.processEvents()
+    assert panel.isVisible()
+    if new_tab:
+        _box(win.viewport.scene.mesh)       # not blank: the file gets a tab
+        win.viewport.scene.version += 1
+        win.viewport.notify_scene_changed()
+    assert win.open_path(_igz_with_a_solid(tmp_path / "caja.igz"))
+    QApplication.processEvents()
+    assert "Caja" in [r["name"] for r in panel._rows]
+    assert panel._ok_chip.text().startswith("✔ 1 ") or \
+        panel._ok_chip.text().startswith("✔ 2 ")
+    if new_tab:
+        first = win._documents[0]
+        win.activate_document(first)
+        QApplication.processEvents()
+        assert "Caja" not in [r["name"] for r in panel._rows]
+    win.set_tray_shown(dock, False)
+
+
+def test_an_edit_does_not_inspect_again_while_the_tab_is_open(win,
+                                                              monkeypatch):
+    """Following the document is not inspecting on every edit: a large
+    model took seconds each time; Refresh is for that."""
+    import plugins.solid_inspector as si
+    win.show()
+    win.set_tray_shown(win._solid_inspector_dock, True)
+    QApplication.processEvents()
+    calls = []
+    real = si.inspect_mesh
+    monkeypatch.setattr(si, "inspect_mesh",
+                        lambda m: calls.append(m) or real(m))
+    _box(win.viewport.scene.mesh)
+    win.viewport.scene.version += 1
+    win.viewport.notify_scene_changed()
+    QApplication.processEvents()
+    assert calls == []
+    win.set_tray_shown(win._solid_inspector_dock, False)
+
+
+def _tray_bar_with(win, dock):
+    """The side tray's tab bar that lists ``dock``, and its index there."""
+    for bar in win._dock_tab_bars():
+        if not bar.isVisible():
+            continue
+        for i in range(bar.count()):
+            if win._dock_of_tab(bar, i) is dock:
+                return bar, i
+    return None, -1
+
+
+def test_a_tab_behind_another_waits_to_come_to_the_front(win, tmp_path):
+    """Flujo 0.6.5 on the plaza: with Properties in front (as the app
+    starts) the inspector's tab behind it still counted as open, and every
+    file opened was inspected whole — seconds on a large model, and every
+    lazy mesh of the Rust engine built. It is inspected when its tab is
+    chosen."""
+    import plugins.solid_inspector as si
+    win.resize(1400, 900)
+    win.show()
+    QApplication.processEvents()
+    dock, panel = win._solid_inspector_dock, win._solid_inspector
+    win.set_tray_shown(dock, True)
+    win.set_tray_shown(win.tray, True)          # Properties in front
+    QApplication.processEvents()
+    bar, i = _tray_bar_with(win, dock)
+    assert bar is not None and bar.currentIndex() != i
+    assert win.open_path(_igz_with_a_solid(tmp_path / "caja.igz"))
+    QApplication.processEvents()
+    assert "Caja" not in [r["name"] for r in panel._rows]   # not looked at
+    bar.setCurrentIndex(i)                      # its tab chosen
+    _settle(si._SETTLE_MS + 150)
+    assert "Caja" in [r["name"] for r in panel._rows]
+    seen = []
+    real = panel.refresh
+    panel.refresh = lambda: seen.append(1) or real()
+    try:
+        bar.setCurrentIndex(0)                  # away and back: unchanged
+        _settle(50)
+        bar.setCurrentIndex(i)
+        _settle(si._SETTLE_MS + 150)
+        assert seen == []
+        # In front for an instant only (the tab beside it closed on the
+        # way to another one): nothing is inspected.
+        bar.setCurrentIndex(0)
+        _settle(50)
+        assert win.open_path(_igz_with_a_solid(tmp_path / "otra.igz",
+                                               name="Otra"))
+        _settle(50)
+        bar.setCurrentIndex(i)
+        _settle(10)
+        bar.setCurrentIndex(0)
+        _settle(si._SETTLE_MS + 150)
+        assert seen == []
+    finally:
+        del panel.refresh
+    win.set_tray_shown(dock, False)
+
+
+def _settle(ms):
+    from PySide6.QtCore import QEventLoop, QTimer
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()

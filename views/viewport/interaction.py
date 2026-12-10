@@ -48,6 +48,8 @@ class InteractionMixin:
         orbit, or the first stroke of a line, in the Plaza)."""
         if getattr(self, "_middle_drag_active", False):
             return True
+        if getattr(self, "_touch_gesture", None) is not None:
+            return True                 # fingers on the glass (touch.py)
         now = _time_mod.monotonic()
         for t in (getattr(self, "_cam_moved_t", None),
                   getattr(self, "_hand_t", None)):
@@ -262,6 +264,12 @@ class InteractionMixin:
         else:
             self._apply_tool_cursor()
 
+    def _orbit_locked(self) -> bool:
+        """Whether this view's orbit is locked (its label ▸ Lock ▸ Orbit,
+        #1772): the wheel drag pans it instead, as a plan is moved round."""
+        part_locked = getattr(self.camera, "part_locked", None)
+        return bool(part_locked("orbit")) if callable(part_locked) else False
+
     def _set_middle_drag_pan_mode(self, shift: bool) -> None:
         """Switch an active MMB drag between orbit and pan.
 
@@ -273,8 +281,10 @@ class InteractionMixin:
             return
         pan = bool(shift) != bool(getattr(self, "_middle_drag_pans", False))
         # A left button held during the drag pans whatever Shift says
-        # (PR #525); its release puts back the mode from before.
-        pan = pan or self._left_pan_restore is not None
+        # (PR #525); its release puts back the mode from before. A view
+        # whose orbit is locked (#1772) pans too: it cannot turn.
+        pan = (pan or self._left_pan_restore is not None
+               or self._orbit_locked())
         if self._pan_mode == pan:
             return
         self._pan_mode = pan
@@ -526,8 +536,9 @@ class InteractionMixin:
             self._last_pos = ev.position().toPoint()
             # Shift swaps the drag between orbit and pan; which one is the
             # bare drag is a preference (Preferences ▸ General).
-            self._pan_mode = (bool(ev.modifiers() & Qt.ShiftModifier)
-                              != self._middle_drag_pans)
+            self._pan_mode = ((bool(ev.modifiers() & Qt.ShiftModifier)
+                               != self._middle_drag_pans)
+                              or self._orbit_locked())
             self._middle_drag_active = True
             self._orbit_pivot = self._orbit_pivot_at(
                 ev.position().x(), ev.position().y())
@@ -800,10 +811,15 @@ class InteractionMixin:
             else:
                 pivot = getattr(self, "_orbit_pivot", None)
                 ody = -dy if self._invert_orbit_y else dy
+                # Free orbit (#1743) only when it is on: off, the call is
+                # the one it always was, for whoever stands in for it.
+                free = ({"free": True}
+                        if getattr(self, "_free_orbit", False) else {})
                 if pivot is not None:
-                    self.camera.orbit_about(pivot, dx, ody, self.height())
+                    self.camera.orbit_about(pivot, dx, ody, self.height(),
+                                            **free)
                 else:
-                    self.camera.orbit(dx, ody, self.height())
+                    self.camera.orbit(dx, ody, self.height(), **free)
             self.update()
             return
 
@@ -869,7 +885,8 @@ class InteractionMixin:
             _plog("hover.move", self._hover_cost * 1000.0, floor=80.0)
 
     def _process_hover(self, pos, modifiers) -> None:
-        if self._last_pos is not None or self._box_active:
+        if (self._last_pos is not None or self._box_active
+                or getattr(self, "_touch_gesture", None) is not None):
             return          # a camera drag / box select started meanwhile
         self._tick = getattr(self, "_tick", 0) + 1     # a new epoch memo
         ev = _HoverEvent(pos, modifiers)

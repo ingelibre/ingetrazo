@@ -252,10 +252,11 @@ def _ctx(vp, world, snap_kind="none"):
                        SnapResult(world, snap_kind))
 
 
-def test_the_tool_makes_a_new_box_unless_a_box_is_selected(boxed):
-    """The button's one rule. Nothing selected: a new box round the model,
-    whatever other boxes there are, cutting or not. A box selected: that
-    one. A new box comes selected, so a second press goes on with it."""
+def test_the_tool_edits_the_box_there_is_instead_of_making_another(boxed):
+    """The button's rule (#1734). No box yet: a new one round the model. A
+    box there, nothing selected: that box, to edit — the one cutting, else
+    the last one made — never a new one that throws the cut away. A box
+    selected: that one. Geometry selected: a new box round it."""
     vp = boxed.viewport
     sc = vp.scene
     boxed._activate_tool("section_box")
@@ -268,26 +269,59 @@ def test_the_tool_makes_a_new_box_unless_a_box_is_selected(boxed):
     assert sc.section_boxes == [first]
     boxed._activate_tool("select")
     sc.clear_selection()
-    boxed._activate_tool("section_box")                 # one cuts: a new one
-    assert len(sc.section_boxes) == 2
-    second = sc.active_section_box()
-    assert second is not first and not first.active
-    assert second.name != first.name
+    boxed._activate_tool("section_box")                 # one cuts: that one
+    assert sc.section_boxes == [first]
+    assert sc.active_section_box() is first and first in sc.selection
     boxed._act_section_box.setChecked(False)            # the switch: off
     assert sc.active_section_box() is None
     boxed._activate_tool("select")
     sc.clear_selection()
-    boxed._activate_tool("section_box")                 # none cuts: new too
-    assert len(sc.section_boxes) == 3
-    third = sc.active_section_box()
+    boxed._activate_tool("section_box")                 # none cuts: the box
+    assert sc.section_boxes == [first]                  # there, cutting again
+    assert sc.active_section_box() is first and first in sc.selection
+    boxed._activate_tool("select")
+    sc.select(list(sc.mesh.faces)[:1])                  # geometry: a new box
+    boxed._activate_tool("section_box")
+    second = sc.active_section_box()
+    assert sc.section_boxes == [first, second] and not first.active
+    boxed._act_section_box.setChecked(False)
+    boxed._activate_tool("select")
+    sc.clear_selection()
+    boxed._activate_tool("section_box")                 # none cuts: the last
+    assert sc.section_boxes == [first, second]
+    assert sc.active_section_box() is second
     boxed._activate_tool("select")
     sc.select([first])                                  # picked: that one
     boxed._activate_tool("section_box")
-    assert len(sc.section_boxes) == 3
-    assert sc.active_section_box() is first and not third.active
+    assert sc.section_boxes == [first, second]
+    assert sc.active_section_box() is first and not second.active
     boxed._on_remove_section_box(first)
     assert first not in sc.section_boxes
     assert vp.active_tool is boxed._tools["select"]
+
+
+def test_a_second_press_keeps_the_cut_and_the_camera(boxed):
+    """#1734's steps: a box set to a cut, deselected, the tool again — the
+    same box, its faces where they were, the camera where it was."""
+    vp = boxed.viewport
+    sc = vp.scene
+    boxed._activate_tool("section_box")
+    box = sc.active_section_box()
+    cut = box.copy()
+    cut.hi = V(cut.hi.x(), cut.hi.y(), 1.0)             # the cut you set
+    from core.history import section_box_changed
+    vp.history.execute(section_box_changed(sc, box, cut))
+    box = sc.active_section_box()
+    boxed._activate_tool("select")
+    sc.clear_selection()
+    eye = vp.camera.eye()
+    steps = len(vp.history.undo_stack)
+    boxed._activate_tool("section_box")
+    assert sc.section_boxes == [box] and sc.active_section_box() is box
+    assert box.hi.z() == 1.0                            # the cut stays
+    assert vp.camera.eye() == eye                       # nothing moved
+    assert len(vp.history.undo_stack) == steps          # nothing to undo
+    assert box in sc.selection
 
 
 def test_dragging_a_face_is_one_undo_step_and_esc_puts_it_back(boxed):

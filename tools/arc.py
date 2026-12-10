@@ -591,8 +591,9 @@ class ArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         if callable(placements):
             for g in placements():
                 gm = getattr(g, "mesh", None)
-                if gm is not None and gm.edges and not getattr(g, "billboard", False):
+                if gm is not None and not getattr(g, "billboard", False):
                     spaces.append((gm, getattr(g, "xform", None)))
+        from core.dimension import _may_hold
         for gm, xf in spaces:
             inv = None
             if xf is not None:
@@ -600,6 +601,11 @@ class ArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
                 if not ok:
                     continue
             P = inv.map(self.start_point) if inv is not None else self.start_point
+            # A group's mesh not built yet (a model just opened) is asked
+            # from its stored points first: touching its edges built every
+            # mesh of the model at the first arc (1.7 s on the plaza).
+            if not _may_hold(gm, P, 1e-6) or not gm.edges:
+                continue
             t = self._tangent_in_mesh(gm, P)
             if t is None:
                 continue
@@ -1113,7 +1119,7 @@ class CenterArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         if self.start_point is None:
             return self._set_segments(viewport, value)
         if self.arm_point is None:
-            return False
+            return self._set_radius(viewport, float(value))
         sign = -1.0
         if self.hover_point is not None:
             sweep = self._sweep_to(self.hover_point)
@@ -1121,6 +1127,29 @@ class CenterArcTool(SegmentCount, AxisMagnet, PlaneLock, Tool):
         pts = self._points(sign * abs(value))
         if len(pts) >= 2:
             self._commit(viewport, pts)
+        return True
+
+    def _set_radius(self, viewport, radius: float) -> bool:
+        """A length typed once the centre is down is the RADIUS (the VCB
+        reads «Radius»): the arm goes that far along the cursor's direction
+        on the drawing plane — the first axis of the plane when the cursor
+        sits on the centre or is not over the view — and the tool asks for
+        the angle next, as after the arm's click (#1857)."""
+        if radius <= 0.0:
+            return False
+        if self.hover_point is not None:
+            self.adopt_snapped_plane()   # as the arm's click does
+        u, v = self._axes()
+        x = y = 0.0
+        if self.hover_point is not None:
+            d = self.hover_point - self.start_point
+            x, y = QVector3D.dotProduct(d, u), QVector3D.dotProduct(d, v)
+        if math.hypot(x, y) < 1e-9:
+            x, y = 1.0, 0.0
+        ang = math.atan2(y, x)
+        self.arm_point = (self.start_point
+                          + (u * math.cos(ang) + v * math.sin(ang)) * radius)
+        viewport.update()
         return True
 
     def on_cancel(self, viewport) -> None:

@@ -3,6 +3,7 @@
 """Instanced component drawing: placements, prototype draw entries, recorded GL passes."""
 from __future__ import annotations
 
+import os
 from itertools import compress as _compress
 
 from PySide6.QtGui import QMatrix4x4, QVector2D, QVector3D, QVector4D
@@ -21,11 +22,118 @@ from views.viewport._support import (_NO_INSTANCING, _NO_BACK_TINT, GL_FLOAT,
                                      _callable_proc, _TAPE_FUNCS,
                                      _InstanceBatch, _proto_wrapper,
                                      _layer_look_sig, _paint_of,
-                                     _paint_style, _cache_ver,
+                                     _paint_style, _cache_ver, _content_ver,
                                      EDIT_REST_FADE)
 
 #: Swaps the 0/1 bytes of a placement split (surroundings <-> subject).
 _FLIP_FLAGS = bytes.maketrans(b"\x00\x01", b"\x01\x00")
+
+
+def _group_cut_sig(scene) -> tuple:
+    """The groups' own cuts as they stand (#1776) — ``()`` at once while
+    no plane belongs to a group, which is the common case asked per
+    frame."""
+    planes = getattr(scene, "section_planes", None) or ()
+    if not any(getattr(sp, "owner", None) is not None for sp in planes):
+        return ()
+    from core.section import group_cut_signature
+    return group_cut_signature(scene)
+
+
+#: The fields of a chunk the consolidated passes draw for an instanced
+#: placement: translucent and back-side runs, which need the global draw
+#: order the instanced pass does not keep.
+OVERLAY_FIELDS = ("tcol", "ttex", "back_vcol", "back_tex", "back_tcol",
+                  "back_ttex", "fvcol")
+
+#: The opaque painted backs (colour and textured) of an instanced
+#: placement draw instanced too, in the back-side pass
+#: (``_draw_instanced_backs``): they are depth-tested and opaque, so they
+#: need no global order. Placed one by one they were ~600 MB of the
+#: 1.6 GB of copies in VIVIENDA MULTIFAMILIAR.skp (06-12).
+#: INGETRAZO_INSTANCED_BACKS=0 puts them back in the consolidated passes.
+INSTANCED_BACKS = os.environ.get("INGETRAZO_INSTANCED_BACKS", "1") != "0"
+_INSTANCED_FIELDS = ("back_vcol", "back_tex") if INSTANCED_BACKS else ()
+_PLACED_FIELDS = tuple(k for k in OVERLAY_FIELDS if k not in _INSTANCED_FIELDS)
+
+#: The glass (translucent colour and textured runs) of an instanced
+#: placement draws instanced too (``_draw_instanced_glass``), except under
+#: the «Nicer» transparency quality, which orders every translucent
+#: triangle of the model back to front and so needs them placed, in world
+#: coordinates. ~1 GB of the copies in VIVIENDA MULTIFAMILIAR.skp (06-12).
+#: INGETRAZO_INSTANCED_GLASS=0 keeps them placed always.
+INSTANCED_GLASS = os.environ.get("INGETRAZO_INSTANCED_GLASS", "1") != "0"
+_GLASS_FIELDS = ("tcol", "ttex")
+
+
+def _has_overlay(chunk, glass: bool = False) -> bool:
+    """Whether the chunk has content the consolidated passes draw for an
+    instanced placement (what instanced draws itself does not count);
+    ``glass``: its glass draws instanced (``_glass_inst_sync``)."""
+    return any(chunk.get(k) for k in _PLACED_FIELDS
+               if not (glass and k in _GLASS_FIELDS))
+
+
+def _faces_may_overlay(mesh, paint) -> bool:
+    """False when no face of ``mesh``, painted ``paint``, can bake into a
+    translucent or back-side run: none translucent (opacity under 0.999,
+    its own or the container's) and none with a painted back side. The
+    bake decides on the same effective attrs; True means "bake and see".
+
+    A mesh still deferred (a document opened with the native engine) is
+    read from the document's own table of face paints, never built: the
+    first frame of secador4.igz built every prototype's faces here, 4.6
+    million of them, and went past 12 GB (09-12)."""
+    from core.materials import effective_attrs
+    from core.mesh import DeferredMesh, face_attrs
+    deferred = type(mesh) is DeferredMesh
+    # A deferred mesh yields each distinct set once, each a new dict: no
+    # identity to tell repeats by (a freed one's id comes back).
+    owns = (face_attrs(mesh) if deferred
+            else (f.attrs for f in getattr(mesh, "faces", ())))
+    seen: set = set()
+    for own in owns:
+        if not deferred:
+            k = id(own)
+            if k in seen:
+                continue
+            seen.add(k)
+        at = effective_attrs(own, paint)
+        try:
+            if float(at.get("opacity", 1.0)) < 0.999:
+                return True
+        except (TypeError, ValueError):
+            return True
+        if isinstance(at.get("back"), dict):
+            return True
+    return False
+
+
+def _faces_may_overlay_memo(mesh, paint) -> bool:
+    """:func:`_faces_may_overlay`, kept on ``mesh`` per container paint
+    while its mutation serial, face count and paint generation hold and no
+    repaint is pending (``_attrs_dirty``). A mesh without a serial is asked
+    every time."""
+    serial = getattr(mesh, "_mut_serial", None)
+    if serial is None or getattr(mesh, "_attrs_dirty", False):
+        return _faces_may_overlay(mesh, paint)
+    from core.mesh import DeferredMesh, face_count
+    nfaces = (face_count(mesh) if type(mesh) is DeferredMesh
+              else len(getattr(mesh, "faces", ())))
+    key = (serial, nfaces, getattr(mesh, "_flags_gen", 0))
+    msig = _material_sig(paint)
+    memo = getattr(mesh, "_overlay_probe", None)
+    hit = memo.get(msig) if memo is not None else None
+    if hit is not None and hit[0] == key:
+        return hit[1]
+    ans = _faces_may_overlay(mesh, paint)
+    try:
+        if memo is None:
+            memo = mesh._overlay_probe = {}
+        memo[msig] = (key, ans)
+    except AttributeError:               # a mesh with __slots__
+        pass
+    return ans
 
 
 class InstancingMixin:
@@ -41,6 +149,11 @@ class InstancingMixin:
     def _instanced_eligible(self, g) -> bool:
         if (_NO_INSTANCING or getattr(g, "xform", None) is None
                 or getattr(g, "billboard", False)):
+            return False
+        # A placement its group's own plane cuts (#1776) draws from its
+        # clipped chunk, which the shared prototype cannot be.
+        cuts = getattr(self, "_group_cuts_for", None)
+        if callable(cuts) and cuts(g):
             return False
         # Not the mesh open for editing, which takes the consolidated path
         # like an open top-level group. A nested group or a container, opened,
@@ -62,32 +175,125 @@ class InstancingMixin:
 
     def _proto_instanceable(self, mesh, paint) -> bool:
         """Whether prototype ``mesh`` baked in container ``paint`` can be
-        drawn instanced: not with translucent, back-side or glass content,
-        which rides the consolidated passes."""
-        # The answer is the prototype's (and its paint's), which the
-        # placements epoch covers: once per prototype, not per placement
-        # (64 000 calls per rebuild on the plant of #158, ~1.5 s an undo).
-        epoch_of = getattr(self, "_placements_epoch", None)
-        memo = None
-        if epoch_of is not None:
-            epoch = epoch_of()
-            memo = getattr(self, "_elig_memo", None)
-            if memo is None or memo[0] != epoch:
-                memo = self._elig_memo = (epoch, {})
-            mkey = (id(mesh), _material_sig(paint))
-            hit = memo[1].get(mkey)
-            if hit is not None and hit[0] is mesh:
-                return hit[1]
-        base = self._proto_base_chunk(mesh, paint)
-        # Translucent / back-side / glass content still rides the
-        # consolidated passes (they need global draw ordering).
-        ok = not (base.get("tcol") or base.get("ttex")
-                  or base.get("back_vcol") or base.get("back_tex")
-                  or base.get("back_tcol") or base.get("back_ttex")
-                  or base.get("fvcol"))
-        if memo is not None:
-            memo[1][mkey] = (mesh, ok)
-        return ok
+        drawn instanced: always, since 06-12. Translucent, back-side and
+        glass content needs the global draw order of the consolidated
+        passes, and only that part goes there, placement by placement
+        (``_overlay_chunk``); the opaque rest draws instanced. Before, a
+        prototype with any such content was baked whole for each placement
+        — a window placed a hundred times was a hundred copies of its frame
+        for the sake of its pane, and VIVIENDA MULTIFAMILIAR.skp baked 13
+        million faces so."""
+        return True
+
+    def _proto_has_overlay(self, mesh, paint=None) -> bool:
+        """Whether the prototype has translucent or back-side content, which
+        its instanced placements add to the consolidated passes. Asked of
+        the faces first: one with neither a translucent paint nor a back
+        side of its own cannot make any (``array_bake._bake_arrays``), and
+        baking every prototype only to learn that was ~30 s of opening a
+        model of 6 500 of them. The faces' answer is kept on the mesh while
+        nothing says it changed (the marks ``component_thumbs._probe``
+        trusts): every edit re-asked it of every prototype, ~0.7 s an edit
+        beside a model of 33 746 placements (06-12)."""
+        if not _faces_may_overlay_memo(mesh, paint):
+            return False
+        return _has_overlay(self._proto_base_chunk(mesh, paint),
+                            getattr(self, "_glass_inst_sync", False))
+
+    def _glass_instanced_now(self) -> bool:
+        """Whether the glass of instanced placements draws instanced in the
+        frame to come: always, but under the «Nicer» transparency quality
+        (``INSTANCED_GLASS``)."""
+        if not INSTANCED_GLASS:
+            return False
+        style_of = getattr(self, "_effective_style", None)
+        try:
+            style = style_of() if style_of is not None else None
+        except Exception:                # a stub viewport without a scene
+            style = None
+        return getattr(style, "transparency_quality", "faster") != "nicer"
+
+    def _overlay_chunk(self, g):
+        """The translucent and back-side runs of instanced placement ``g``,
+        in world coordinates — the part of it the consolidated passes draw
+        (the opaque rest draws instanced). Cached per placement on its
+        matrix and its prototype's bake; nothing else of the placement is
+        baked (no pick arrays, no opaque copy)."""
+        base = self._proto_base_chunk(g.mesh, _paint_of(self, g))
+        glass = getattr(self, "_glass_inst_sync", False)
+        key = (base["uid"], tuple(g.xform.data()), base.get("rev"), glass)
+        cache = getattr(self, "_overlay_chunks", None)
+        if cache is None:
+            cache = self._overlay_chunks = {}
+        hit = cache.get(id(g))
+        if hit is not None and hit["okey"] == key:
+            return hit
+        from views.viewport.chunks import placement_makers
+        m = placement_makers(self, base, g.xform)
+        tp32, reshade6, rekey5 = m["tp32"], m["reshade6"], m["rekey5"]
+        out = {"okey": key,
+               # Glass drawn instanced (``_draw_instanced_glass``): not here.
+               "tcol": ({} if glass else
+                        {a: reshade6(raw, tp32(raw, 6))
+                         for a, raw in base.get("tcol", {}).items()}),
+               "ttex": ({} if glass else
+                        rekey5({k: tp32(raw, 5)
+                                for k, raw in base.get("ttex", {}).items()})),
+               # Drawn instanced (``_draw_instanced_backs``), not placed.
+               "back_vcol": (b"" if INSTANCED_BACKS else
+                             reshade6(base.get("back_vcol", b""),
+                                      tp32(base.get("back_vcol", b""), 6))),
+               "back_tex": ({} if INSTANCED_BACKS else
+                            rekey5({k: tp32(raw, 5) for k, raw
+                                    in base.get("back_tex", {}).items()})),
+               "back_tcol": {k: reshade6(raw, tp32(raw, 6)) for k, raw
+                             in base.get("back_tcol", {}).items()},
+               "back_ttex": rekey5({k: tp32(raw, 5) for k, raw
+                                    in base.get("back_ttex", {}).items()}),
+               "fvcol": reshade6(base.get("fvcol", b""),
+                                 tp32(base.get("fvcol", b""), 6))}
+        if len(cache) > 4 * max(64, len(getattr(self, "_inst_pool", (0, ()))[1]
+                                         if getattr(self, "_inst_pool", None)
+                                         else ())):
+            cache.clear()                  # ids of placements long gone
+        cache[id(g)] = out
+        return out
+
+    def _overlay_placements(self, groups):
+        """Of ``groups`` (the placements in draw order), the instanced ones
+        whose prototype has translucent or back-side content, not moving —
+        a moving one draws whole in the groups preview. Read from the
+        instanced pool, asked once per prototype batch rather than once per
+        placement: a walk over every placement on each edit was the cost
+        the plant of #158 (21 406 placements) cut everywhere else."""
+        import numpy as np
+        pool = self._inst_pool_now()
+        _k, pgroups, _lo, _hi, codes_a, protos, _m, _b = pool
+        if not pgroups:
+            return []
+        # The pool's key leaves a repaint inside a closed prototype out (no
+        # placement moved): its marks are part of the memo's key, or a face
+        # of a component made see-through drew no glass (06-12).
+        marks = tuple((getattr(m, "_mut_serial", None),
+                       getattr(m, "_flags_gen", 0),
+                       getattr(m, "_attrs_dirty", False))
+                      for m, _p, _mir in protos)
+        glass = getattr(self, "_glass_inst_sync", False)
+        memo = getattr(self, "_overlay_flags", None)
+        if (memo is not None and memo[0] is protos and memo[1] == _k
+                and memo[3] == marks and memo[4] == glass):
+            flags = memo[2]
+        else:
+            flags = np.fromiter(
+                (self._proto_has_overlay(m, p) for m, p, _mir in protos),
+                dtype=bool, count=len(protos))
+            self._overlay_flags = (protos, _k, flags, marks, glass)
+        if not flags.any():
+            return []
+        pv = getattr(self, "_preview_groups", None) or ()
+        drawn = set(map(id, groups))
+        return [pgroups[i] for i in np.flatnonzero(flags[codes_a]).tolist()
+                if id(pgroups[i]) not in pv and id(pgroups[i]) in drawn]
 
     def _proto_base_chunk(self, mesh, paint=None):
         """The prototype's chunk in LOCAL coordinates (the same wrapper
@@ -128,7 +334,10 @@ class InstancingMixin:
                  bool(getattr(sc, "show_hidden_geometry", False)),
                  tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                  _layer_look_sig(sc, _paint_style(self)),
-                 len(sc.groups))
+                 len(sc.groups),
+                 # A group's own cut changes what its placement draws and
+                 # whether it draws instanced (#1776).
+                 _group_cut_sig(sc))
         # A vertex drag (``begin_verts_preview``: a face moved inside a big
         # group) freezes the version too, but moves no placement and
         # mutates no mesh until its commit, which bumps the version: what
@@ -161,7 +370,9 @@ class InstancingMixin:
                        tuple((ly.name, ly.visible, ly.locked) for ly in sc.layers),
                        # Colour by layer and each layer's colour and
                        # transparency change the paint a placement draws in.
-                       _layer_look_sig(sc, _paint_style(self))]
+                       _layer_look_sig(sc, _paint_style(self)),
+                       # Each group's own cut (#1776).
+                       _group_cut_sig(sc)]
 
         loose = sc.mesh
 
@@ -520,10 +731,12 @@ class InstancingMixin:
         if len(cache) > len(seen) and not getattr(self, "_preview_groups",
                                                   None):
             tops = getattr(self, "_placement_tops", None) or {}
+            real = getattr(self, "_proxy_real", None) or {}
             for k in [k for k in cache if k not in seen]:
                 gone = cache.pop(k, None)
                 if gone is not None:
                     tops.pop(id(gone), None)
+                    real.pop(id(gone), None)
         self._placements_memo = (key, out)
         return out
 
@@ -587,6 +800,9 @@ class InstancingMixin:
                 proxy.layer = forced or child.layer or inherited or node.layer
                 proxy.billboard = child.billboard
                 proxy.images = child.images
+                # Switches kept in ``ext`` that drawing reads (a terrain's
+                # grid, core.terrain_mesh.grid_shown) go with the proxy.
+                proxy.ext = getattr(child, "ext", None)
                 # Hide on an object takes its whole subtree along, and a
                 # hidden child stays hidden inside a visible parent.
                 proxy.hidden = hidden or bool(child.hidden)
@@ -608,6 +824,12 @@ class InstancingMixin:
                 else:
                     proxy.owner, proxy.context = group, None
                 proxy.xform = m
+                # The real group behind the proxy: what a group's own cut
+                # is looked up by (#1776).
+                real = getattr(self, "_proxy_real", None)
+                if real is None:
+                    real = self._proxy_real = {}
+                real[id(proxy)] = child
                 out.append(proxy)
                 if child.children:
                     kid_forced = forced
@@ -734,14 +956,7 @@ class InstancingMixin:
         # it puts it down only that one's row moves (_inst_pool_moved) —
         # each was a new pool, ~0.9 s on the plant of #158. Nor does the
         # frozen preview key it: what the pool holds is the epoch's.
-        key = (self._placements_epoch(), id(self.scene.mesh))
-        pool = getattr(self, "_inst_pool", None)
-        if pool is not None and pool[0] != key:
-            moved = self._inst_pool_moved(pool, key)
-            pool = self._inst_pool = (moved if moved is not None
-                                      else self._inst_pool_build(key, pool))
-        if pool is None or pool[0] != key:
-            pool = self._inst_pool = self._inst_pool_build(key)
+        pool = self._inst_pool_now()
         _k, groups, lo, hi, codes_a, protos, mats, by_code = pool
         out: dict = {}
         if not groups:
@@ -819,6 +1034,20 @@ class InstancingMixin:
         memos[planes is None] = (pool, keep, out, pvkey)
         self._frame_instanced = out
         return out
+
+    def _inst_pool_now(self):
+        """The instanced pool of the current placements epoch: the cached
+        one, its moved rows updated (``_inst_pool_moved``), or one built
+        from it."""
+        key = (self._placements_epoch(), id(self.scene.mesh))
+        pool = getattr(self, "_inst_pool", None)
+        if pool is not None and pool[0] != key:
+            moved = self._inst_pool_moved(pool, key)
+            pool = self._inst_pool = (moved if moved is not None
+                                      else self._inst_pool_build(key, pool))
+        if pool is None or pool[0] != key:
+            pool = self._inst_pool = self._inst_pool_build(key)
+        return pool
 
     def _inst_pool_build(self, key, old=None):
         """The instanced pool for ``key``: every visible, eligible
@@ -1195,11 +1424,19 @@ class InstancingMixin:
         fast = getattr(self, "_proto_draw_fast", None)
         if fast is None or fast[0] != epoch:
             fast = self._proto_draw_fast = (epoch, {})
+        # The epoch leaves a repaint inside a closed prototype out (no
+        # placement moved): the mesh's own marks say it, or a face of a
+        # component made see-through kept drawing as it was (06-12).
+        marks = (getattr(mesh, "_mut_serial", None),
+                 getattr(mesh, "_flags_gen", 0),
+                 getattr(mesh, "_attrs_dirty", False))
         hit = fast[1].get(ckey)
-        if hit is not None and cache.get(ckey) is hit:
-            return hit
+        if hit is not None and hit[1] == marks and cache.get(ckey) is hit[0]:
+            return hit[0]
         entry = self._ensure_proto_draw_slow(mesh, paint, cache)
-        fast[1][ckey] = entry
+        fast[1][ckey] = (entry, (getattr(mesh, "_mut_serial", None),
+                                 getattr(mesh, "_flags_gen", 0),
+                                 getattr(mesh, "_attrs_dirty", False)))
         return entry
 
     def _ensure_proto_draw_slow(self, mesh, paint, cache):
@@ -1214,6 +1451,11 @@ class InstancingMixin:
             # Replacing the entry alone kept 4 VAOs and 5 buffers alive per
             # edit of a component, for the whole session.
             self._destroy_proto_draw_entry(entry)
+            # The recorded lean passes name those VAOs: replayed, they drew
+            # with freed ones (a repaint keeps the frame's batches, which is
+            # all a replay checks).
+            self._lean_faces_rec = None
+            self._lean_edges_rec = None
 
         def static_vbo(raw):
             vbo = QOpenGLBuffer(QOpenGLBuffer.VertexBuffer)
@@ -1237,6 +1479,37 @@ class InstancingMixin:
             n = len(raw) // 20
             tex_runs.append((tkey, start, n))
             start += n
+        # Painted backs (opaque), drawn instanced in the back-side pass.
+        bvcol_raw = base.get("back_vcol", b"") if INSTANCED_BACKS else b""
+        btex_parts = []
+        btex_runs = []
+        bstart = 0
+        if INSTANCED_BACKS:
+            for tkey, raw in base.get("back_tex", {}).items():
+                if not raw:
+                    continue
+                btex_parts.append(raw)
+                n = len(raw) // 20
+                btex_runs.append((tkey, bstart, n))
+                bstart += n
+        # Glass (translucent runs), drawn instanced by the glass passes.
+        gcol_parts, gcol_runs, gstart = [], [], 0
+        gtex_parts, gtex_runs, tstart = [], [], 0
+        if INSTANCED_GLASS:
+            for (a, fc), raw in sorted(base.get("tcol", {}).items()):
+                if not raw:
+                    continue
+                gcol_parts.append(raw)
+                n = len(raw) // 24
+                gcol_runs.append((a, fc, gstart, n))
+                gstart += n
+            for (tkey, a, fc), raw in sorted(base.get("ttex", {}).items()):
+                if not raw:
+                    continue
+                gtex_parts.append(raw)
+                n = len(raw) // 20
+                gtex_runs.append((tkey, a, fc, tstart, n))
+                tstart += n
         entry = {"key": key,
                  "vcol_vbo": static_vbo(vcol_raw),
                  "vcol_count": len(vcol_raw) // 24,
@@ -1245,7 +1518,19 @@ class InstancingMixin:
                  "dback_vbo": static_vbo(dback_raw),
                  "dback_count": len(dback_raw) // 12,
                  "tex_vbo": static_vbo(b"".join(tex_parts)),
-                 "tex_runs": tex_runs}
+                 "tex_runs": tex_runs,
+                 "bvcol_count": len(bvcol_raw) // 24,
+                 "btex_runs": btex_runs,
+                 "gcol_runs": gcol_runs,
+                 "gtex_runs": gtex_runs}
+        if gcol_parts:
+            entry["gcol_vbo"] = static_vbo(b"".join(gcol_parts))
+        if gtex_parts:
+            entry["gtex_vbo"] = static_vbo(b"".join(gtex_parts))
+        if bvcol_raw:
+            entry["bvcol_vbo"] = static_vbo(bvcol_raw)
+        if btex_parts:
+            entry["btex_vbo"] = static_vbo(b"".join(btex_parts))
         entry.update(self._wire_proto_vaos(entry))
         # The main program stays BOUND. This is built mid-frame, from a pass
         # that is drawing with it, and releasing it here left every draw
@@ -1295,7 +1580,21 @@ class InstancingMixin:
             v.release()
             return v
         pos = (self._loc_pos, 0, 3)
-        return {"mat_vbo": mat_vbo, "mat_sig": None,
+        backs = {}
+        # Only a prototype with painted backs gets their VAOs.
+        if statics.get("bvcol_vbo") is not None:
+            backs["bvcol_vao"] = vao(statics["bvcol_vbo"],
+                                     (pos, (self._loc_vcolor, 12, 3)), 24)
+        if statics.get("btex_vbo") is not None:
+            backs["btex_vao"] = vao(statics["btex_vbo"],
+                                    (pos, (self._loc_uv, 12, 2)), 20)
+        if statics.get("gcol_vbo") is not None:
+            backs["gcol_vao"] = vao(statics["gcol_vbo"],
+                                    (pos, (self._loc_vcolor, 12, 3)), 24)
+        if statics.get("gtex_vbo") is not None:
+            backs["gtex_vao"] = vao(statics["gtex_vbo"],
+                                    (pos, (self._loc_uv, 12, 2)), 20)
+        return {**backs, "mat_vbo": mat_vbo, "mat_sig": None,
                 # vcol: pos(3)+rgb(3); edges, default-back tint: pos(3);
                 # textures: pos(3)+uv(2)
                 "vcol_vao": vao(statics["vcol_vbo"],
@@ -1332,7 +1631,8 @@ class InstancingMixin:
         mirror = entry.pop("mirror", None)
         if mirror is not None:
             for k in ("mat_vbo", "vcol_vao", "edges_vao", "dback_vao",
-                      "tex_vao"):
+                      "tex_vao", "bvcol_vao", "btex_vao", "gcol_vao",
+                      "gtex_vao"):
                 obj = mirror.get(k)
                 try:
                     obj.destroy()
@@ -1453,8 +1753,11 @@ class InstancingMixin:
         gl.glFlush()
         back_rgb = effective_back_color(
             self._view_style(), self.scene)
+        # The content version too: a repaint inside a closed prototype
+        # keeps the frame's batches (all a replay checks) while its entry
+        # must be remade — replayed, the tape drew it as it was (06-12).
         key = (mode, tuple(back_rgb), id(getattr(self, "_tex_cache", None)),
-               id(self._program), self.edit_rest_fade)
+               id(self._program), self.edit_rest_fade, _content_ver(self))
         rec = getattr(self, "_lean_faces_rec", None)
         if (rec is not None and rec[0] == key and rec[1] is by_proto
                 and all(e.get("mat_batch") is b for e, b in rec[2])):
@@ -1609,6 +1912,10 @@ class InstancingMixin:
                 if flat or (run.path is not None and not textured):
                     rgb = (style.front_color if flat else
                            tuple(c * run.shade for c in self._texture_avg_color(run.path)))
+                    # The average colour carries the run's shade, which the
+                    # style's own lighting undoes (#606).
+                    self._program.setUniformValue(self._loc_color_baked,
+                                                  int(not flat))
                     self._set_color(*rgb, alpha)
                     if mode == "monochrome":
                         self._set_back_face_color()
@@ -1635,6 +1942,7 @@ class InstancingMixin:
             self._program.setUniformValue(self._loc_use_vcolor, 0)
             self._program.setUniformValue1f(self._loc_opacity, 1.0)
             self._program.setUniformValue1f(self._loc_shade, 1.0)
+            self._program.setUniformValue(self._loc_color_baked, 0)
             self._set_back_face_color()
 
     def _draw_instanced_faces(self, mode, style) -> None:
@@ -1734,6 +2042,218 @@ class InstancingMixin:
             self._gl.glDepthMask(GL_FALSE)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
 
+    def _draw_instanced_backs(self, mode, xray) -> None:
+        """The painted backs of the instanced placements (``INSTANCED_BACKS``),
+        drawn as the consolidated back-side pass draws its own: front faces
+        culled, no polygon offset (they win the depth test over the front
+        copy from behind), colour per vertex or the texture, re-shaded for
+        each placement's turn (#482). Opaque and depth-tested, so the order
+        the placements come in changes nothing."""
+        if not INSTANCED_BACKS or mode not in ("textures", "shaded", "xray"):
+            return
+        by_proto = getattr(self, "_frame_instanced", None)
+        if not by_proto:
+            return
+        # The entries the faces pass of this frame made, read as they are:
+        # made or remade here, mid-frame, a prototype's VAOs went back to
+        # the driver under the recorded lean pass that still drew with them
+        # (a copy stretched to the origin in a view drawn cold, 06-12).
+        made = getattr(self, "_proto_draw", None) or {}
+        extra = None
+        for mesh, paint, groups, mirrored in by_proto.values():
+            own = made.get((id(mesh), _material_sig(paint)))
+            if own is None or (not own.get("bvcol_count")
+                               and not own.get("btex_runs")):
+                continue
+            entry = self._proto_view(own, mirrored)
+            if extra is None:
+                extra = self.context().extraFunctions()
+                if xray:
+                    self._gl.glDepthMask(GL_FALSE)
+                self._gl.glEnable(GL_CULL_FACE)
+                self._gl.glCullFace(GL_FRONT)
+                self._program.setUniformValue(self._loc_reshade, 1)
+            self._front_face(mirrored)
+            for lote, fade in self._instanced_batches(groups):
+                if not lote:
+                    continue
+                n = self._update_inst_matrices(entry, lote)
+                self._program.setUniformValue1f(self._loc_fade, fade)
+                if entry.get("bvcol_count"):
+                    self._program.setUniformValue(self._loc_use_vcolor, 1)
+                    entry["bvcol_vao"].bind()
+                    extra.glDrawArraysInstanced(
+                        GL_TRIANGLES, 0, entry["bvcol_count"], n)
+                    entry["bvcol_vao"].release()
+                    self._program.setUniformValue(self._loc_use_vcolor, 0)
+                if entry.get("btex_runs"):
+                    self._program.setUniformValue(self._loc_use_tex, 1)
+                    entry["btex_vao"].bind()
+                    for (path, shade), s0, cnt in entry["btex_runs"]:
+                        tex = self._get_texture(path)
+                        if tex is None:
+                            continue
+                        self._program.setUniformValue1f(self._loc_shade,
+                                                        float(shade))
+                        self._set_cutout(getattr(tex, "_cutout", False))
+                        tex.bind(0)
+                        extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
+                        tex.release(0)
+                    entry["btex_vao"].release()
+                    self._set_cutout(False)
+                    self._program.setUniformValue1f(self._loc_shade, 1.0)
+                    self._program.setUniformValue(self._loc_use_tex, 0)
+        if extra is None:
+            return
+        self._front_face(False)
+        self._program.setUniformValue(self._loc_reshade, 0)
+        self._program.setUniformValue1f(self._loc_fade, 0.0)
+        self._gl.glDisable(GL_CULL_FACE)
+        if xray:
+            self._program.setUniformValue1f(self._loc_opacity, 1.0)
+            self._gl.glDepthMask(GL_FALSE)
+
+    def _instanced_glass_items(self):
+        """``[(entry, groups, mirrored)]`` of this frame's instanced
+        prototypes that have glass, when it draws instanced
+        (``_glass_inst_sync``). Reads the entries the faces pass made,
+        never makes one (see ``_draw_instanced_backs``)."""
+        if not getattr(self, "_glass_inst_sync", False):
+            return []
+        by_proto = getattr(self, "_frame_instanced", None)
+        if not by_proto:
+            return []
+        made = getattr(self, "_proto_draw", None) or {}
+        out = []
+        for mesh, paint, groups, mirrored in by_proto.values():
+            own = made.get((id(mesh), _material_sig(paint)))
+            if own is None or (not own.get("gcol_runs")
+                               and not own.get("gtex_runs")):
+                continue
+            out.append((self._proto_view(own, mirrored), groups, mirrored))
+        return out
+
+    def _draw_instanced_glass(self, mode, style, fast: bool) -> None:
+        """The glass of the instanced placements, drawn instanced after
+        the consolidated glass and the same way, run for run: ``fast`` as
+        the textures / X-ray / monochrome pass draws ``_tcol_runs`` and
+        ``_ttex_runs``, else as ``_draw_face_material_runs`` draws its runs
+        (shaded; and opaque and flat with the transparency off or in
+        hidden line). Re-shaded for each copy's turn (#482); a mirrored
+        batch winds clockwise, so «front only» culls the right side."""
+        items = self._instanced_glass_items()
+        if not items or mode == "wireframe":
+            return
+        extra = self.context().extraFunctions()
+        gl = self._gl
+        xray = xray_enabled(style)
+        if fast:
+            from core.style import MONOCHROME_GLASS_RGB
+            flat_rgb = MONOCHROME_GLASS_RGB if mode == "monochrome" else None
+            flat = flat_rgb is not None
+            opaque = False
+            gl.glDepthMask(GL_FALSE)
+        else:
+            flat = mode in ("hidden_line", "monochrome")
+            opaque = not style.material_transparency or flat
+            flat_rgb = tuple(style.front_color) if flat else None
+            gl.glDepthMask(GL_TRUE if opaque and not xray else GL_FALSE)
+        gl.glEnable(GL_POLYGON_OFFSET_FILL)
+        gl.glPolygonOffset(1.0, 1.0)
+        prog = self._program
+        prog.setUniformValue(self._loc_reshade, 1)
+
+        def cull(side_front):
+            if side_front and not (flat and not fast):
+                gl.glEnable(GL_CULL_FACE)
+                gl.glCullFace(GL_BACK)
+            else:
+                gl.glDisable(GL_CULL_FACE)
+
+        def flat_colour(rgb, alpha, baked):
+            prog.setUniformValue(self._loc_color_baked, int(baked))
+            self._set_color(rgb[0], rgb[1], rgb[2], alpha)
+            if fast:
+                return
+            if mode == "monochrome":
+                self._set_back_face_color()
+            else:
+                prog.setUniformValue(self._loc_back_color,
+                                     QVector4D(rgb[0], rgb[1], rgb[2], alpha))
+
+        try:
+            for entry, groups, mirrored in items:
+                self._front_face(mirrored)
+                for lote, fade in self._instanced_batches(groups):
+                    if not lote:
+                        continue
+                    n = self._update_inst_matrices(entry, lote)
+                    prog.setUniformValue1f(self._loc_fade, fade)
+                    if entry.get("gcol_runs"):
+                        prog.setUniformValue(self._loc_use_tex, 0)
+                        prog.setUniformValue(self._loc_use_vcolor,
+                                             0 if flat else 1)
+                        prog.setUniformValue1f(self._loc_shade, 1.0)
+                        entry["gcol_vao"].bind()
+                        for a, fc, s0, cnt in entry["gcol_runs"]:
+                            alpha = 1.0 if opaque else float(a)
+                            prog.setUniformValue1f(self._loc_opacity, alpha)
+                            if flat:
+                                flat_colour(flat_rgb, alpha, False)
+                            cull(fc)
+                            extra.glDrawArraysInstanced(GL_TRIANGLES, s0,
+                                                        cnt, n)
+                        entry["gcol_vao"].release()
+                        prog.setUniformValue(self._loc_use_vcolor, 0)
+                    if entry.get("gtex_runs"):
+                        prog.setUniformValue(self._loc_use_vcolor, 0)
+                        entry["gtex_vao"].bind()
+                        for (path, shade), a, fc, s0, cnt in entry["gtex_runs"]:
+                            alpha = 1.0 if opaque else float(a)
+                            if fast:
+                                textured = not flat
+                            else:
+                                textured = mode in ("textures", "xray")
+                            tex = self._get_texture(path) if textured else None
+                            if textured and tex is None:
+                                continue
+                            prog.setUniformValue1f(self._loc_opacity, alpha)
+                            prog.setUniformValue(self._loc_use_tex,
+                                                 int(textured))
+                            prog.setUniformValue1f(
+                                self._loc_shade,
+                                1.0 if (fast and flat) else float(shade))
+                            if flat:
+                                flat_colour(flat_rgb, alpha, False)
+                            elif not textured:
+                                # The texture's average, its shade carried
+                                # (the style's own light undoes it, #606).
+                                r, g, b = self._texture_avg_color(path)
+                                flat_colour((r * shade, g * shade, b * shade),
+                                            alpha, True)
+                            cull(fc)
+                            if tex is not None:
+                                tex.bind(0)
+                            extra.glDrawArraysInstanced(GL_TRIANGLES, s0,
+                                                        cnt, n)
+                            if tex is not None:
+                                tex.release(0)
+                        entry["gtex_vao"].release()
+                        prog.setUniformValue(self._loc_use_tex, 0)
+        finally:
+            self._front_face(False)
+            gl.glDisable(GL_CULL_FACE)
+            gl.glDisable(GL_POLYGON_OFFSET_FILL)
+            gl.glDepthMask(GL_FALSE if xray else GL_TRUE)
+            prog.setUniformValue(self._loc_reshade, 0)
+            prog.setUniformValue1f(self._loc_fade, 0.0)
+            prog.setUniformValue(self._loc_use_tex, 0)
+            prog.setUniformValue(self._loc_use_vcolor, 0)
+            prog.setUniformValue1f(self._loc_opacity, 1.0)
+            prog.setUniformValue1f(self._loc_shade, 1.0)
+            prog.setUniformValue(self._loc_color_baked, 0)
+            self._set_back_face_color()
+
     def _draw_instanced_raw(self) -> None:
         """Geometry-only instanced draw — the section-fill stencil pass."""
         by_proto = getattr(self, "_frame_instanced", None)
@@ -1754,6 +2274,14 @@ class InstancingMixin:
                 for _tk, s0, cnt in entry["tex_runs"]:
                     extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
                 entry["tex_vao"].release()
+            # The consolidated depth pass draws the whole textured buffer,
+            # its translucent runs too: the instanced textured glass as well.
+            if (getattr(self, "_glass_inst_sync", False)
+                    and entry.get("gtex_runs")):
+                entry["gtex_vao"].bind()
+                for _tk, _a, _fc, s0, cnt in entry["gtex_runs"]:
+                    extra.glDrawArraysInstanced(GL_TRIANGLES, s0, cnt, n)
+                entry["gtex_vao"].release()
 
     def _draw_back_edges(self, color, w: int, h: int) -> None:
         """Back Edges (K, issue #234): the edges a face hides, dashed, over
@@ -1777,6 +2305,7 @@ class InstancingMixin:
                 self._gl.glDrawArrays(GL_LINES, _vs, _vc)
             self._edges_vao.release()
         self._draw_instanced_edges()
+        self._draw_turning_edges()
         self._gl.glDepthFunc(GL_LEQUAL)
         self._gl.glDepthMask(GL_TRUE)
         self._program.setUniformValue(self._loc_stipple, 0)
@@ -1805,7 +2334,7 @@ class InstancingMixin:
         changes, recorded and replayed while the batches stay (see
         :meth:`_draw_instanced_faces_lean`)."""
         prog = self._program
-        key = (id(self._program), self.edit_rest_fade)
+        key = (id(self._program), self.edit_rest_fade, _content_ver(self))
         rec = getattr(self, "_lean_edges_rec", None)
         if (rec is not None and rec[0] == key and rec[1] is by_proto
                 and all(e.get("mat_batch") is b for e, b in rec[2])):

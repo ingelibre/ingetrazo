@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.desktop_open import open_url
+from core.extensions import builtin_plugin_version, is_newer_version
 from core.i18n import current_language, tr
 from core.extension_manager import (
     Extension,
@@ -793,7 +794,8 @@ class ExtensionManagerDialog(QDialog):
         for extension in self._extensions:
             info = installed_info(extension.id)
             if (installed_only and info is None
-                    and not installation_conflict(extension.id)):
+                    and not installation_conflict(extension.id)
+                    and builtin_plugin_version(extension.id) is None):
                 continue
             if page["tag"] and page["tag"] not in extension.tags:
                 continue
@@ -1055,6 +1057,15 @@ class ExtensionManagerDialog(QDialog):
             # Never left invisible, whatever happens to the first paint.
             QTimer.singleShot(600, self._reveal)
 
+    def hideEvent(self, event) -> None:
+        # A manager closed within 100 ms of opening must not start its
+        # catalog refresh afterwards, hidden: in the test suite such a
+        # dialog fired it inside a later test, with the real network and
+        # none of that test's stubs, and held a thread of the global pool
+        # the next manager's refresh then waited for (#1721).
+        self._initial_load_timer.stop()
+        super().hideEvent(event)
+
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
         if self._waiting_first_paint:
@@ -1091,6 +1102,12 @@ class ExtensionManagerDialog(QDialog):
         load_error = getattr(self.parent(), "_extension_load_errors", {}).get(
             extension.id)
         update_available = managed and not current
+        # Shipped inside IngeTrazo and loaded from there (Render Studio):
+        # nothing to install unless the catalog has a newer version, which
+        # then runs instead of the included one (core.extensions).
+        builtin = builtin_plugin_version(extension.id)
+        catalog_newer = (builtin is not None
+                         and is_newer_version(extension.version, builtin))
 
         row = QWidget(parent)
         row.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -1181,8 +1198,9 @@ class ExtensionManagerDialog(QDialog):
                version=extension.version, tested=extension.minimum_version))
         versions.setObjectName("extVersions")
         version_row.addWidget(versions, 0, Qt.AlignTop)
-        if reviewed or extension.bundled:
-            badge = QLabel(tr("INCLUDED") if extension.bundled
+        if reviewed or extension.bundled or builtin is not None:
+            badge = QLabel(tr("INCLUDED")
+                           if extension.bundled or builtin is not None
                            else tr("REVIEWED"))
             badge.setObjectName("extBadge")
             version_row.addWidget(badge, 0, Qt.AlignTop)
@@ -1253,6 +1271,16 @@ class ExtensionManagerDialog(QDialog):
             if not enabled:
                 state += " · " + tr("Disabled")
             details.addWidget(QLabel(state))
+            if (enabled and builtin is not None and not is_newer_version(
+                    info.get("version"), builtin)):
+                used = QLabel(tr(
+                    "The copy included with IngeTrazo (v{version}) is the "
+                    "one that runs.", version=builtin))
+                used.setWordWrap(True)
+                details.addWidget(used)
+        elif builtin is not None and not conflict:
+            details.addWidget(QLabel(tr("Included with IngeTrazo · v{version}",
+                                        version=builtin)))
         elif conflict:
             hand = QLabel(tr("Installed by hand, outside the extension "
                              "manager."))
@@ -1286,7 +1314,11 @@ class ExtensionManagerDialog(QDialog):
                 else tr("Install") if (extension.bundled
                                        or extension.local_path)
                 else tr("Download"))
-            install.setEnabled(not current and (managed or not conflict))
+            if builtin is not None and not managed and not catalog_newer:
+                install.setText(tr("Up to date"))
+            install.setEnabled(not current and (managed or not conflict)
+                               and (managed or builtin is None
+                                    or catalog_newer))
             install.clicked.connect(
                 lambda _checked=False, e=extension: self._install(e))
             actions.addWidget(install)

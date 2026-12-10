@@ -316,6 +316,26 @@ class PreferencesDialog(QDialog):
         form.addRow("", self._scale_figure)
         self._build_figure_rows(form, st)
 
+        # What File ▸ New starts from (#221): a plain document, or one of
+        # the templates. A template's own units and figure win over the
+        # two settings above.
+        from core import templates as _templates
+        from views.templates_dialog import shown_name
+        self._default_template = QComboBox()
+        self._default_template.addItem(tr("None (a plain new document)"), "")
+        for t in _templates.all_templates():
+            self._default_template.addItem(shown_name(t), t.key)
+        at = self._default_template.findData(_templates.default_key(st))
+        self._default_template.setCurrentIndex(max(0, at))
+        self._default_template.setToolTip(tr(
+            "File ▸ New and the start of IngeTrazo begin from this "
+            "template. File ▸ New from Template… shows them all."))
+        form.addRow(tr("Default template:"), self._default_template)
+        self._templates_at_start = QCheckBox(tr(
+            "Show the templates when IngeTrazo starts"))
+        self._templates_at_start.setChecked(_templates.show_at_start(st))
+        form.addRow("", self._templates_at_start)
+
         self._invert = QCheckBox(tr("Invert mouse wheel zoom"))
         self._invert.setChecked(str(st.value("nav/invert_wheel", "0"))
                                 != "0")
@@ -325,6 +345,15 @@ class PreferencesDialog(QDialog):
         self._invert_orbit.setChecked(str(st.value("nav/invert_orbit_y", "0"))
                                       != "0")
         form.addRow("", self._invert_orbit)
+
+        self._free_orbit = QCheckBox(tr("Free orbit: go over the model"))
+        self._free_orbit.setToolTip(tr(
+            "The camera can turn all the way over the top and under the "
+            "bottom; the model may end up upside down. Any standard view "
+            "puts it upright again."))
+        self._free_orbit.setChecked(str(st.value("nav/free_orbit", "0"))
+                                    != "0")
+        form.addRow("", self._free_orbit)
 
         self._middle_pans = QCheckBox(tr(
             "Middle-button drag pans (Shift + drag orbits)"))
@@ -349,6 +378,7 @@ class PreferencesDialog(QDialog):
         self._cursor_style.setCurrentIndex(max(0, self._cursor_style.findData(
             str(_gs.value("cursor_style", "tool", st)).lower())))
         form.addRow(tr("Tool cursor:"), self._cursor_style)
+        self._build_radial_rows(form, st)
 
         self._msaa = QComboBox()
         for n in (0, 2, 4, 8):
@@ -961,6 +991,41 @@ class PreferencesDialog(QDialog):
         self._figure_last = self._figure.currentIndex()
         self._sync_figure_rows()
 
+    def _build_radial_rows(self, form, st) -> None:
+        """The radial menu (#299): off by default, and its eight tools in
+        a compass, each box where its sector shows round the pointer."""
+        from PySide6.QtWidgets import QGridLayout
+        from views import radial_menu as rm
+        self._radial_on = QCheckBox(tr(
+            "Radial menu: hold a key over the 3D view to pick a tool"))
+        self._radial_on.setToolTip(tr(
+            "Hold the key (V, unless you give «Radial Menu (hold)» another "
+            "one in Keyboard shortcuts) with the pointer over the 3D view: "
+            "eight tools show round it, always in the same places. Move "
+            "toward one and let go of the key, or click it. Esc closes it."))
+        self._radial_on.setChecked(rm.is_enabled(st))
+        form.addRow("", self._radial_on)
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        choices = rm.tool_choices(self._window)
+        # N, NE, E, SE, S, SW, W, NW: clockwise from the top, as drawn.
+        cells = ((0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0),
+                 (0, 0))
+        self._radial_tools = []
+        for (row, col), key in zip(cells, rm.saved_tools(st)):
+            combo = QComboBox()
+            combo.addItem(tr("(empty)"), "")
+            for ckey, label, icon in choices:
+                combo.addItem(icon, label, ckey)
+            combo.setCurrentIndex(max(0, combo.findData(key)))
+            grid.addWidget(combo, row, col)
+            self._radial_tools.append(combo)
+        form.addRow(tr("Radial menu tools:"), box)
+        self._radial_box = box
+        self._radial_on.toggled.connect(box.setEnabled)
+        box.setEnabled(self._radial_on.isChecked())
+
     def _figure_is_custom(self) -> bool:
         from core import scale_figure as sf
         return self._figure.currentData() == sf.CUSTOM
@@ -1091,10 +1156,17 @@ class PreferencesDialog(QDialog):
         self._check_updates.setChecked(True)
         self._scale_figure.setChecked(True)
         pick(self._figure, sf.DEFAULT_PICK)
+        pick(self._default_template, "")
+        self._templates_at_start.setChecked(True)
         self._invert.setChecked(False)
         self._invert_orbit.setChecked(False)
+        self._free_orbit.setChecked(False)
         self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
         pick(self._cursor_style, "tool")
+        from views import radial_menu as rm
+        self._radial_on.setChecked(False)
+        for combo, key in zip(self._radial_tools, rm.DEFAULT_TOOLS):
+            pick(combo, key)
         pick(self._msaa, 4)
         self._soft_shadows.setChecked(False)
         pick(self._soft_level, 2)
@@ -1227,6 +1299,9 @@ class PreferencesDialog(QDialog):
         st.setValue("new_document/scale_figure",
                     "1" if self._scale_figure.isChecked() else "0")
         self._save_figure(st)
+        from core import templates as _templates
+        _templates.set_default(self._default_template.currentData(), st)
+        _templates.set_show_at_start(self._templates_at_start.isChecked(), st)
         _gs.set_value("undo_steps", int(self._undo_steps.value()), st)
         history = getattr(getattr(self._window, "viewport", None), "history", None)
         if history is not None:
@@ -1277,6 +1352,10 @@ class PreferencesDialog(QDialog):
         for v in viewports:
             v._invert_wheel = self._invert.isChecked()
         _gs.set_value("cursor_style", self._cursor_style.currentData(), st)
+        from views import radial_menu as rm
+        rm.save(self._radial_on.isChecked(),
+                [c.currentData() for c in self._radial_tools], st)
+        rm.sync(self._window, st)
         reapply = getattr(self._window.viewport, "_apply_tool_cursor", None)
         if callable(reapply):
             reapply()                  # the active tool's pointer at once
@@ -1285,6 +1364,11 @@ class PreferencesDialog(QDialog):
                     "1" if self._invert_orbit.isChecked() else "0")
         for v in viewports:
             v._invert_orbit_y = self._invert_orbit.isChecked()
+
+        st.setValue("nav/free_orbit",
+                    "1" if self._free_orbit.isChecked() else "0")
+        for v in viewports:
+            v._free_orbit = self._free_orbit.isChecked()
 
         st.setValue("nav/middle_drag_pans",
                     "1" if self._middle_pans.isChecked() else "0")

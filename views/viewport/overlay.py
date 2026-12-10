@@ -214,6 +214,7 @@ class OverlayMixin:
         self._draw_section_planes(painter)
         self._draw_section_box(painter)
         self._draw_section_box_chip(painter)
+        self._draw_cut_arrows(painter)
         # Tool-owned overlay (the Flip planes; the future Axes gizmo): a tool
         # exposing ``draw_overlay(viewport, painter)`` paints after the
         # document annotations, before the edit-group frame.
@@ -241,6 +242,12 @@ class OverlayMixin:
                 painter.setPen(QPen(QColor(255, 255, 255), 1.5))
                 painter.drawEllipse(QPointF(*q), 6, 6)
                 painter.setBrush(Qt.NoBrush)
+
+        curve_lines = getattr(self.active_tool, "curve_highlight_lines", None)
+        if curve_lines is not None:
+            painter.setPen(QPen(QColor("#2676df"), 2.5))
+            for a, b in curve_lines():
+                self._draw_occluded_segment(painter, a, b, samples=2)
 
         # Persistent dimension annotations
         self._draw_dimensions(painter)
@@ -726,6 +733,9 @@ class OverlayMixin:
                 ends = dim.ends_riding(riders)
                 if ends:
                     dim = dim.carried(carry, ends)
+            if getattr(dim, "arc_points", None) is not None:
+                self._draw_angle_dimension(painter, dim, ink, style, font)
+                continue
             ap, bp = dim.line_points()
             pap = self._world_to_pixel(ap)
             pbp = self._world_to_pixel(bp)
@@ -735,8 +745,8 @@ class OverlayMixin:
             # dimension reads as part of the model instead of floating over it.
             # Each 3D segment is sampled and only its visible runs are drawn.
             painter.setPen(QPen(ink, 1.0))
-            self._draw_occluded_segment(painter, dim.a, ap)      # extension
-            self._draw_occluded_segment(painter, dim.b, bp)
+            for start, end in dim.extension_segments(ap, bp):
+                self._draw_occluded_segment(painter, start, end)
             painter.setPen(QPen(ink, 1.5))
             self._draw_occluded_segment(painter, ap, bp)         # dimension line
             # The ends, in screen space, drawn only where the end point
@@ -747,7 +757,10 @@ class OverlayMixin:
             ends = style.get("ends", "arrow") or "arrow"
             if ln > 1e-6 and ends != "none":
                 ux, uy = dx / ln, dy / ln
-                for (cx, cy), w, sign in ((pap, ap, 1.0), (pbp, bp, -1.0)):
+                tips = ((pap, ap, 1.0), (pbp, bp, -1.0))
+                if getattr(dim, "kind", None) == "radius":
+                    tips = tips[1:]
+                for (cx, cy), w, sign in tips:
                     if self._occluded_on_screen(w):
                         continue
                     if ends == "tick":
@@ -771,18 +784,85 @@ class OverlayMixin:
                             QPointF(bx - uy * half, by + ux * half),
                             QPointF(bx + uy * half, by - ux * half)]))
                         painter.restore()
-            # Value label at the dimension line's midpoint — hidden if that
-            # point is behind the solid.
-            mid_world = dim.midpoint()
+            # The label follows the dimension unless its anchor is occluded.
+            mid_world = dim.label_point()
             mid = self._world_to_pixel(mid_world)
             if mid is not None and not self._occluded_on_screen(mid_world):
                 text = dim.display_text(
                     self._format_dim_value(dim.value(), style))
                 painter.setFont(font)
+                x = mid[0] + 4
+                if dim.kind is not None:
+                    width = painter.fontMetrics().horizontalAdvance(text)
+                    if dim.label_outside:
+                        side = -1 if dx < 0 else 1
+                        landing = mid[0] + 12 * side
+                        painter.setPen(QPen(ink, 1.0))
+                        painter.drawLine(QPointF(*mid), QPointF(landing, mid[1]))
+                        x = landing + 4 if side > 0 else landing - width - 4
+                    else:
+                        x = mid[0] - width / 2
                 painter.setPen(QPen(QColor(255, 255, 255, 230)))
-                painter.drawText(QPointF(mid[0] + 5, mid[1] - 4), text)
+                painter.drawText(QPointF(x + 1, mid[1] - 4), text)
                 painter.setPen(QPen(ink))
-                painter.drawText(QPointF(mid[0] + 4, mid[1] - 5), text)
+                painter.drawText(QPointF(x, mid[1] - 5), text)
+
+    def _draw_angle_dimension(self, painter: QPainter, dim, ink: QColor,
+                              style: dict, font: QFont) -> None:
+        """An angular dimension: the extension lines out to the arc, the
+        arc, its ends (the style's arrows along the arc, ticks or none)
+        and the value at the arc's middle — hidden behind the model like
+        a linear one's."""
+        pts = dim.arc_points()
+        if len(pts) < 2:
+            return
+        painter.setPen(QPen(ink, 1.0))
+        for p, q in dim.extension_lines():
+            self._draw_occluded_segment(painter, p, q)
+        painter.setPen(QPen(ink, 1.5))
+        for p, q in zip(pts, pts[1:]):
+            self._draw_occluded_segment(painter, p, q, samples=2)
+        ends = style.get("ends", "arrow") or "arrow"
+        if ends != "none":
+            # Each end points along the arc's tangent there, away from the
+            # middle: the arrow's tip ON the arm, its wings inside the arc.
+            for tip, inner in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+                if self._occluded_on_screen(tip):
+                    continue
+                pt, pi = self._world_to_pixel(tip), self._world_to_pixel(inner)
+                if pt is None or pi is None:
+                    continue
+                dx, dy = pt[0] - pi[0], pt[1] - pi[1]
+                ln = math.hypot(dx, dy)
+                if ln < 1e-6:
+                    continue
+                ux, uy = dx / ln, dy / ln
+                cx, cy = pt
+                if ends == "tick":
+                    k = 4.0 * math.sqrt(0.5)
+                    ox, oy = (ux + uy) * k, (uy - ux) * k
+                    painter.drawLine(QPointF(cx - ox, cy - oy),
+                                     QPointF(cx + ox, cy + oy))
+                    continue
+                L, half = 10.0, 2.2
+                bx, by = cx - ux * L, cy - uy * L
+                painter.save()
+                painter.setBrush(ink)
+                painter.setPen(Qt.NoPen)
+                painter.drawPolygon(QPolygonF([
+                    QPointF(cx, cy),
+                    QPointF(bx - uy * half, by + ux * half),
+                    QPointF(bx + uy * half, by - ux * half)]))
+                painter.restore()
+        mid_world = dim.label_point()
+        mid = self._world_to_pixel(mid_world)
+        if mid is not None and not self._occluded_on_screen(mid_world):
+            text = dim.display_text(dim.formatted_value(style))
+            painter.setFont(font)
+            painter.setPen(QPen(QColor(255, 255, 255, 230)))
+            painter.drawText(QPointF(mid[0] + 5, mid[1] - 4), text)
+            painter.setPen(QPen(ink))
+            painter.drawText(QPointF(mid[0] + 4, mid[1] - 5), text)
 
     @staticmethod
     def _format_dim_value(metres: float, style: dict) -> str:
@@ -1237,6 +1317,43 @@ class OverlayMixin:
         for x, y in cached[1]:
             painter.drawEllipse(QPointF(x, y), 7.0, 7.0)
         painter.setBrush(Qt.NoBrush)
+
+    def _draw_cut_arrows(self, painter: QPainter) -> None:
+        """Over each selected window or door marked «Cut Opening»: an arrow
+        from the middle of its opening into the wall — the way the hole is
+        cut — so the side it cuts from can be told, and flipped."""
+        from core.openings import ARROW_LENGTH, direction, wants_opening
+        from core.group import Group
+        for g in list(self.scene.selection):
+            if not isinstance(g, Group) or not wants_opening(g):
+                continue
+            hit = direction(g)
+            if hit is None:
+                continue
+            c, n = hit
+            a = self._world_to_pixel(c)
+            b = self._world_to_pixel(c + n * ARROW_LENGTH)
+            if a is None or b is None:
+                continue
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length = math.hypot(dx, dy)
+            color = QColor(232, 116, 42)
+            painter.save()
+            painter.setPen(QPen(color, 2.4, Qt.SolidLine, Qt.RoundCap,
+                                Qt.RoundJoin))
+            painter.setBrush(color)
+            painter.drawEllipse(QPointF(*a), 3.5, 3.5)
+            if length >= 6:
+                painter.drawLine(QPointF(*a), QPointF(*b))
+                ux, uy = dx / length, dy / length
+                head = 11.0
+                painter.drawPolygon(QPolygonF([
+                    QPointF(*b),
+                    QPointF(b[0] - head * (ux * 0.87 - uy * 0.5),
+                            b[1] - head * (uy * 0.87 + ux * 0.5)),
+                    QPointF(b[0] - head * (ux * 0.87 + uy * 0.5),
+                            b[1] - head * (uy * 0.87 - ux * 0.5))]))
+            painter.restore()
 
     def _draw_extension_overlays(self, painter: QPainter) -> None:
         """Extensions' overlays (``ExtensionApp.add_overlay``): whatever the

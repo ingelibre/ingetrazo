@@ -64,6 +64,7 @@ def _customised(path):
     st.setValue("new_document/scale_figure", "0")
     st.setValue("nav/invert_wheel", "1")
     st.setValue("nav/invert_orbit_y", "1")
+    st.setValue("nav/free_orbit", "1")
     st.setValue("walk/look_sensitivity", 80)
     st.setValue("display/msaa", 0)
     st.setValue("import/obj_unit", "ft")
@@ -133,6 +134,7 @@ def test_restore_puts_every_control_back_to_its_default(settings_file):
     assert dlg._scale_figure.isChecked()
     assert not dlg._invert.isChecked()
     assert not dlg._invert_orbit.isChecked()
+    assert not dlg._free_orbit.isChecked()
     assert dlg._look_sens.value() == 25
     assert dlg._cursor_style.currentData() == "tool"
     assert dlg._msaa.currentData() == 4

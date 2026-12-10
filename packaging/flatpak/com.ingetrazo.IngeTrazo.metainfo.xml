@@ -75,6 +75,30 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.5.1" date="2026-12-10">
+      <description>
+        <p>Everything in 0.6.5, plus a faster BIM panel: picking a part nested
+        in groups, or expanding and folding the whole list, no longer slows
+        down on models with hundreds of tagged parts.</p>
+      </description>
+    </release>
+    <release version="0.6.5" date="2026-12-09">
+      <description>
+        <p>Render, materials and sheets. Render Studio by moominot comes
+        included as the main render: looks, one-click lights, a live preview,
+        materials, sections and 360° panoramas in Blender, with the old panel
+        kept as Quick render. New: materials for the render with a gallery of
+        finishes, Blender passes, shadow looks and cut fills by style, the
+        angular dimension and radius and diameter dimensions, live booleans,
+        Split with Plane, a Start window with templates, a Site and terrain
+        tab, a view in its own window for a second monitor, a touch screen
+        and an optional radial menu, ANSI, ARCH and custom sheet papers with
+        imperial scales, and SKP 2017 export again. Opening .skp files is
+        faster, with a Rust reader and repeated geometry drawn once, and
+        brings Enscape lights to Render Studio. Fixes for texture tinting,
+        aligned cylinder subtraction and the AI bridge.</p>
+      </description>
+    </release>
     <release version="0.6.4.2" date="2026-11-29">
       <description>
         <p>Everything in 0.6.4.1, plus a fix for .skp import: tag folders and

@@ -176,3 +176,57 @@ def for_save(vp, size: int = SIZE, settings=None) -> bytes | None:
     except Exception:  # noqa: BLE001 — a missing picture only
         _log.warning("No picture for the document.", exc_info=True)
         return None
+
+
+def for_selection(vp, size: int = SIZE, settings=None) -> bytes | None:
+    """The PNG for a document made of the selection alone (File ▸ Export ▸
+    IngeTrazo (.igz), selection only, #483): the view drawing only what is
+    selected, framed on it as Zoom Selection does, square, without the
+    selection's highlight or the drawing axes. Nothing in the model or the
+    camera stays changed — the caller keeps the «saved» mark, since hiding
+    the rest bumps the version. ``None`` as :func:`for_save` gives it."""
+    try:
+        if not enabled(settings):
+            return None
+        from views.svg_export import fitted, pictured_alone
+        scene = vp.scene
+        cam = vp.camera
+        chosen = set(scene.selection)
+        if not chosen:
+            return None
+        bounds = scene.selection_bounds()
+        keep_aspect = cam.aspect
+        keep_axes = getattr(scene, "show_axes", None)
+        image = None
+        own = None
+        with pictured_alone(scene):
+            try:
+                cam.aspect = 1.0
+                if keep_axes is not None:
+                    scene.show_axes = False
+                scene.selection.clear()         # no highlight in the picture
+                # Nor the guides: scaffolding of this model, not saved in
+                # the file the picture stands for.
+                from core.guide import Guide
+                own = vars(scene).get("entity_visible")
+                shown = scene.entity_visible
+                scene.entity_visible = (
+                    lambda e: not isinstance(e, Guide) and shown(e))
+                with fitted(cam, bounds):
+                    image = vp.render_image(size, size, overlays=False)
+            finally:
+                if own is not None:
+                    scene.entity_visible = own
+                elif "entity_visible" in vars(scene):
+                    del scene.entity_visible
+                scene.selection.update(chosen)
+                cam.aspect = keep_aspect
+                if keep_axes is not None:
+                    scene.show_axes = keep_axes
+                vp.update()
+        if image is None or image.isNull():
+            return None
+        return png_bytes(_opaque(image))
+    except Exception:  # noqa: BLE001 — a missing picture only
+        _log.warning("No picture for the saved selection.", exc_info=True)
+        return None

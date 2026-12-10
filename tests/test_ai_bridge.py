@@ -156,6 +156,51 @@ def test_a_sheet_made_through_the_bridge_is_one_undoable_step(monkeypatch):
         win.close()
 
 
+def test_the_recipe_book_teaches_a_frame_to_show_a_saved_scene(monkeypatch):
+    """Carlos Rios, 27-11: the agent had to find out by itself that a
+    sheet's frame shows a saved scene through ``view_key =
+    "scene:<name>"``. Both editions teach it now, and the line they teach
+    works as written through run_python."""
+    from core import ai_recipes
+    from core.saved_views import SavedView
+    from plugins.ai_bridge import _Bridge
+    from views.composer import frame_view_name
+    from views.main_window import MainWindow
+    for book in (ai_recipes.RECIPES, ai_recipes.RECIPES_EN):
+        assert 'view_key = "scene:<' in book
+        assert "f.perspective = True" in book
+    monkeypatch.setenv("INGETRAZO_AI_PORT", "0")
+    win = MainWindow()
+    try:
+        vp = win.viewport
+        vp.scene.saved_views.append(
+            SavedView.capture("Fachada sur", vp.scene, vp.camera))
+        bridge = _Bridge(vp)
+        bridge.start()
+        reply = _ask(bridge, "run_python", {"code": (
+            'c = sheet("Fachadas")\n'
+            'f = c.frames[0]\n'
+            'f.view_key = "scene:Fachada sur"\n'
+            'f.perspective = True\n')})
+        bridge.stop()
+        assert reply["ok"] and not reply["result"]["error"], reply
+        frame = vp.scene.compositions[-1].frames[0]
+        assert frame_view_name(frame) == "Fachada sur"
+        assert frame.perspective is True
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()
+
+
+def test_the_suite_never_touches_the_real_bridge_registry():
+    """A test that starts a bridge registers it, and registering sweeps
+    dead records: in the developer's real folder that is the one a live
+    IngeTrazo and its MCP client share (conftest points it elsewhere)."""
+    from core import ai_discovery
+    real = Path.home() / ".local" / "state" / "ingetrazo" / "ai-bridges"
+    assert ai_discovery.registry_directory() != real
+
+
 def test_a_dialog_opened_by_the_agent_is_cancelled_not_waited_for(monkeypatch):
     """#694: deleting a sheet asks Yes/No, and the last sheet says it must
     stay — over the bridge nobody answers, so exec() held the UI thread for
@@ -257,8 +302,10 @@ def test_mcp_server_protocol_and_bridge_down_message(monkeypatch):
     assert "AI bridge" in result["content"][0]["text"]
 
 
-def test_the_packaged_app_tells_windows_users_the_exe_to_run():
+def test_the_packaged_app_tells_windows_users_the_exe_to_run(monkeypatch):
     import json
+    # The suite's private registry (conftest) would add its -e option.
+    monkeypatch.delenv("INGETRAZO_AI_REGISTRY", raising=False)
     from plugins.ai_bridge import connect_instructions, mcp_command, desktop_config_path
 
     cmd = mcp_command("win32", frozen=True,

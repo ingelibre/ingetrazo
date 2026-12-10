@@ -432,7 +432,10 @@ def test_a_removed_action_leaves_the_page():
         assert "Soon Gone Action" in _names(panel)
         gone.setParent(None)
         gone.deleteLater()
-        App.sendPostedEvents(None, QEvent.DeferredDelete)
+        # Only this action's deletion: flushing every pending one would also
+        # destroy, all at once, whatever earlier tests in the same process
+        # left waiting, and that segfaulted a 28-file batch.
+        App.sendPostedEvents(gone, QEvent.DeferredDelete)
         panel.show()
         assert "Soon Gone Action" not in _names(panel)
         panel.close()

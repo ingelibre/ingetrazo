@@ -273,18 +273,15 @@ def _tile_angle(tool):
     return math.degrees(math.atan2(e.y(), e.x()))
 
 
-def test_the_sweep_snaps_to_15_degree_steps_wherever_the_cursor_is(viewport):
-    """«Te bloquea a los 0, a los 45 y a los 90» (Rafael) — the
-    protractor's 15° steps, which include them; and not only near the
-    disc: Marco's recording shows the steps with the cursor three radii
-    out, and the original «Ctrl = Sin ajuste» says the snap is the
-    default everywhere."""
+def test_ctrl_steps_the_sweep_by_5_degrees_wherever_the_cursor_is(viewport):
+    """Steps are asked for with Ctrl — 5° ones, the 0/45/90 of Rafael among
+    them — and not only near the disc."""
     face = _textured_square(viewport)
     tool = _begin(viewport, face)
     ppm = _px_per_metre(viewport)
     for radius in (tool.DISC_PX / ppm, tool.DISC_PX * 4.0 / ppm):
-        for wanted, off in ((90.0, 87.0), (45.0, 41.0), (0.0, -6.0), (135.0, 138.0)):
-            _green_to(viewport, tool, off, radius=radius)
+        for wanted, off in ((90.0, 88.0), (45.0, 43.0), (0.0, -2.0), (135.0, 137.0)):
+            _green_to(viewport, tool, off, radius=radius, modifiers=Qt.ControlModifier)
             assert tool._sweep_deg == wanted and tool._on_tick, (wanted, off, tool._sweep_deg)
             assert abs(_tile_angle(tool) - wanted) < 1e-6
             assert tool.value_label()[0] == f"{wanted:+.1f}°"
@@ -293,21 +290,21 @@ def test_the_sweep_snaps_to_15_degree_steps_wherever_the_cursor_is(viewport):
             tool.reset()
 
 
-def test_ctrl_keeps_the_sweep_free(viewport):
+def test_without_keys_the_sweep_is_free(viewport):
     face = _textured_square(viewport)
     tool = _begin(viewport, face)
     near = (tool.DISC_PX * 1.0) / _px_per_metre(viewport)
-    _green_to(viewport, tool, 87.0, radius=near, modifiers=Qt.ControlModifier)
+    _green_to(viewport, tool, 87.0, radius=near)
     assert not tool._on_tick
     assert abs(_tile_angle(tool) - 87.0) < 0.11
     tool.on_release(viewport)
 
 
-def test_the_snap_keeps_the_scale_the_cursor_asked_for(viewport):
+def test_the_steps_keep_the_scale_the_cursor_asked_for(viewport):
     face = _textured_square(viewport)
     tool = _begin(viewport, face)
     near = (tool.DISC_PX * 1.0) / _px_per_metre(viewport)
-    _green_to(viewport, tool, 88.0, radius=near)
+    _green_to(viewport, tool, 88.0, radius=near, modifiers=Qt.ControlModifier)
     assert tool._sweep_deg == 90.0
     assert abs(tool.map.e_u.length() - near) < 1e-3     # the tile = the radius
     tool.on_release(viewport)
