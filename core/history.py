@@ -6174,8 +6174,9 @@ class InsertGroupCommand(Command):
 
     keeps_groups = True
 
-    def __init__(self, group) -> None:
+    def __init__(self, group, section_planes=()) -> None:
         self.group = group
+        self.section_planes = tuple(section_planes)
         self._owner: Optional[list] = None
 
     @staticmethod
@@ -6204,6 +6205,7 @@ class InsertGroupCommand(Command):
             # its own child: endless loops, a frozen window), and applied the
             # container's inverse matrix a second time.
             self._owner.append(self.group)
+            self._insert_sections(scene)
             scene.selection.clear()
             scene.selection.add(self.group)
             scene.version += 1
@@ -6226,15 +6228,26 @@ class InsertGroupCommand(Command):
         else:
             owner = scene.groups
         owner.append(self.group)
+        self._insert_sections(scene)
         self._owner = owner
         scene.selection.clear()
         scene.selection.add(self.group)
         scene.version += 1
 
+    def _insert_sections(self, scene) -> None:
+        if self.section_planes:
+            scene.section_planes.extend(self.section_planes)
+            scene.bump_sections()
+
     def undo(self, scene) -> None:
         owner = self._owner if self._owner is not None else scene.groups
         if self.group in owner:
             owner.remove(self.group)
+        if self.section_planes:
+            scene.section_planes[:] = [plane for plane in scene.section_planes
+                                       if plane not in self.section_planes]
+            scene.selection.difference_update(self.section_planes)
+            scene.bump_sections()
         scene.selection.discard(self.group)
         scene.version += 1
 
