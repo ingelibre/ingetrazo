@@ -1742,7 +1742,7 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     needs; when they do not fit ``w_mm`` the text columns give up room
     first (their text is elided), then every column alike."""
     from PySide6.QtGui import QFontMetricsF
-    from core.bim_table import TEXT_COLUMNS, table_columns
+    from core.bim_table import summable, table_columns
     n = len(header)
     if not n:
         return []
@@ -1753,7 +1753,7 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     s = tb.text_mm() / 100.0 * 0.75
     gap = tb.text_mm() * 1.2               # cell padding, both sides
     need = [0.0] * n
-    lines = [header] + [r.cells for r in rows] + (
+    lines = [header] + [r.cells for r in rows if r.kind != "heading"] + (
         [total.cells] if total is not None else [])
     for cells in lines:
         for i, text in enumerate(cells[:n]):
@@ -1762,7 +1762,7 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     widths = list(need)
     if sum(widths) > avail:
         keys = table_columns(tb)
-        text_cols = [i for i, k in enumerate(keys[:n]) if k in TEXT_COLUMNS]
+        text_cols = [i for i, k in enumerate(keys[:n]) if not summable(k)]
         fixed = sum(w for i, w in enumerate(widths) if i not in text_cols)
         room = avail - fixed
         if text_cols and room > gap * len(text_cols):
@@ -1780,13 +1780,14 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
 def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
                        total=None, page: int = 1, pages: int = 1) -> None:
     """A BIM results table (issue #1718): the title, a header row, one row
-    per object or group, and the total row — text columns left, numbers
-    right, thin rules between the rows.
+    per object or group — with the groups' heading rows across the table
+    and their bold subtotal rows —, and the total row; text columns left,
+    sums right, thin rules between the rows.
 
     Like the sheet index, a split table's element set to a page past the
     end draws nothing until the model grows enough to fill that page."""
     from PySide6.QtGui import QFontMetricsF
-    from core.bim_table import TEXT_COLUMNS, table_columns
+    from core.bim_table import summable, table_columns
     if tb.per_page > 0 and page > pages and not rows:
         return
     w = tb.w_mm
@@ -1813,7 +1814,8 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
         y += tb.title_mm()
     widths = bim_table_column_widths(tb, header, rows, total)
     keys = table_columns(tb)
-    numeric = [k not in TEXT_COLUMNS for k in keys]
+    from core.bim_table import GEO_KEYS
+    numeric = [summable(k) or k in GEO_KEYS for k in keys]
     row_h = tb.row_mm()
     half = size * 0.6
     s = size / 100.0 * 0.75
@@ -1845,7 +1847,15 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
         painter.setPen(strong)
         painter.drawLine(QPointF(pad, y), QPointF(x1, y))
     for i, row in enumerate(rows):
-        _line(row.cells)
+        if row.kind == "heading":
+            # A group's title: one cell across the table, indented per level.
+            indent = half + row.level * size
+            _draw_text_mm(painter, QRectF(pad + indent, y + size * 0.2,
+                                          max(1.0, x1 - pad - indent),
+                                          row_h), str(row.cells[0]),
+                          size, bold=True)
+        else:
+            _line(row.cells, bold=row.kind == "subtotal")
         y += row_h
         if tb.grid and i < len(rows) - 1:
             painter.setPen(rule)
@@ -9120,14 +9130,10 @@ class ComposerWindow(QMainWindow):
         form.addRow(self.ix_info)
         return w
 
-    #: The BIM table's column choices, in the order the panel lists them.
-    _BIM_COLUMN_LABELS = (("class", "IFC class"), ("name", "Name"),
-                          ("type", "Type"), ("storey", "Storey"),
-                          ("layer", "Layer"), ("material", "Material"),
-                          ("count", "Count"), ("metrado", "Quantity"))
-
     def _page_bim_table(self) -> QWidget:
-        """The BIM table's properties (issue #1718)."""
+        """The BIM table's properties (issue #1718). Columns, grouping and
+        sorting all pick from the same property keys — whatever the
+        model's objects carry — so any schedule can be built."""
         from PySide6.QtWidgets import QListWidget
         w = QWidget()
         form = QFormLayout(w)
@@ -9148,23 +9154,48 @@ class ComposerWindow(QMainWindow):
         self.bt_mode.addItem(tr("List: one row per object"), "list")
         self.bt_mode.currentIndexChanged.connect(self._on_bim_table_props)
         form.addRow(tr("Rows"), self.bt_mode)
-        self.bt_group = QComboBox()
-        for key, label in (("class", "IFC class"), ("type", "Type"),
-                           ("storey", "Storey"), ("layer", "Layer"),
-                           ("material", "Material"), ("name", "Name")):
-            self.bt_group.addItem(tr(label), key)
-        self.bt_group.setToolTip(tr(
-            "A summary writes one row per value of this column; a list "
-            "is sorted by it."))
-        self.bt_group.currentIndexChanged.connect(self._on_bim_table_props)
-        form.addRow(tr("Group / sort by"), self.bt_group)
+        self.bt_groups = []
+        for i, label in enumerate((tr("Group by"), tr("then by"),
+                                   tr("then by"))):
+            combo = QComboBox()
+            combo.setToolTip(tr(
+                "Any property of the objects: IFC class, storey, layer, "
+                "an outliner level, an IFC property... A summary writes "
+                "one row per group; a list a heading and a subtotal."))
+            combo.currentIndexChanged.connect(self._on_bim_table_props)
+            self.bt_groups.append(combo)
+            form.addRow(label, combo)
+        self.bt_sort = QComboBox()
+        self.bt_sort.currentIndexChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Sort objects by"), self.bt_sort)
+        self.bt_sort_desc = QCheckBox(tr("Descending"))
+        self.bt_sort_desc.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_sort_desc)
+        self.bt_headings = QCheckBox(tr("Group headings in a list"))
+        self.bt_headings.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_headings)
+        self.bt_subtotals = QCheckBox(tr("Subtotals per group"))
+        self.bt_subtotals.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_subtotals)
         self.bt_columns = QListWidget()
-        self.bt_columns.setMaximumHeight(150)
+        self.bt_columns.setMinimumHeight(160)
         self.bt_columns.setToolTip(tr(
-            "Tick the columns to show. A summary keeps the numbers "
-            "(count, quantity, base quantities) after its group column."))
+            "Tick the columns to show: any property, base quantity or "
+            "IFC property the objects carry. Move a ticked column with "
+            "the arrows."))
         self.bt_columns.itemChanged.connect(self._on_bim_table_props)
         form.addRow(tr("Columns"), self.bt_columns)
+        moves = QHBoxLayout()
+        self.bt_col_up = QPushButton("\u25b2")
+        self.bt_col_up.setToolTip(tr("Move the column left"))
+        self.bt_col_up.clicked.connect(lambda: self._move_bim_column(-1))
+        self.bt_col_down = QPushButton("\u25bc")
+        self.bt_col_down.setToolTip(tr("Move the column right"))
+        self.bt_col_down.clicked.connect(lambda: self._move_bim_column(1))
+        moves.addWidget(self.bt_col_up)
+        moves.addWidget(self.bt_col_down)
+        moves.addStretch(1)
+        form.addRow(moves)
         self.bt_classes = QLineEdit()
         self.bt_classes.setPlaceholderText(tr("All classes"))
         self.bt_classes.setToolTip(tr(
@@ -9174,8 +9205,9 @@ class ComposerWindow(QMainWindow):
         form.addRow(tr("IFC classes"), self.bt_classes)
         self.bt_filter = QLineEdit()
         self.bt_filter.setToolTip(tr(
-            "Only objects whose name, class, type, storey, layer or "
-            "material contains this text (* and ? as wildcards)."))
+            "Only objects whose name, class, type, storey, layer, "
+            "material or outliner path contains this text (* and ? as "
+            "wildcards)."))
         self.bt_filter.editingFinished.connect(self._on_bim_table_props)
         form.addRow(tr("Filter"), self.bt_filter)
         self.bt_decimals = QSpinBox()
@@ -14364,37 +14396,24 @@ class ComposerWindow(QMainWindow):
 
     def _sync_bim_table_panel(self, item) -> None:
         """The panel shows BIM table *item* (called with ``_updating``)."""
-        from PySide6.QtWidgets import QListWidgetItem
-        from core.bim_table import QUANTITY_PREFIX, quantity_names
+        from core.bim_table import available_keys, group_keys, valid_key
         tb = item.model
         self.bt_title.setText(tb.title)
         self.bt_show_title.setChecked(bool(tb.show_title))
         self.bt_size.setValue(float(tb.size_pt))
         self.bt_mode.setCurrentIndex(max(0, self.bt_mode.findData(tb.mode)))
-        self.bt_group.setCurrentIndex(
-            max(0, self.bt_group.findData(tb.group_by)))
-        chosen = [c for c in (tb.columns or []) if isinstance(c, str)]
-        options = [(k, tr(label)) for k, label in self._BIM_COLUMN_LABELS]
-        options += [(QUANTITY_PREFIX + q, q)
-                    for q in quantity_names(self._bim_elements())]
-        known = {k for k, _l in options}
-        # a quantity the model no longer has stays listed while it is ticked
-        options += [(c, c[len(QUANTITY_PREFIX):]) for c in chosen
-                    if c not in known and c.startswith(QUANTITY_PREFIX)]
-        # the ticked columns first, in their order, then the rest
-        label = dict(options)
-        order = [c for c in chosen if c in label] + [
-            k for k, _l in options if k not in chosen]
-        self.bt_columns.blockSignals(True)
-        self.bt_columns.clear()
-        for key in order:
-            row = QListWidgetItem(label[key])
-            row.setData(Qt.UserRole, key)
-            row.setFlags(row.flags() | Qt.ItemIsUserCheckable)
-            row.setCheckState(Qt.Checked if key in chosen
-                              else Qt.Unchecked)
-            self.bt_columns.addItem(row)
-        self.bt_columns.blockSignals(False)
+        keys = available_keys(self._bim_elements())
+        chosen = [c for c in (tb.columns or []) if valid_key(c)]
+        groups = group_keys(tb)
+        # a key the model no longer has stays offered while the table uses it
+        for k in chosen + groups + [tb.sort_by]:
+            if valid_key(k) and k not in keys:
+                keys.append(k)
+        self._fill_bim_key_combos(keys, groups, tb.sort_by)
+        self.bt_sort_desc.setChecked(bool(tb.sort_desc))
+        self.bt_headings.setChecked(bool(tb.group_headings))
+        self.bt_subtotals.setChecked(bool(tb.subtotals))
+        self._fill_bim_columns(keys, chosen)
         self.bt_classes.setText(", ".join(
             c for c in (tb.classes or []) if isinstance(c, str)))
         self.bt_filter.setText(str(tb.filter or ""))
@@ -14407,6 +14426,62 @@ class ComposerWindow(QMainWindow):
         self.bt_page.setValue(int(tb.page))
         self._sync_bim_table_info(item)
 
+    def _fill_bim_key_combos(self, keys, groups, sort_by) -> None:
+        from core.bim_table import key_label
+        for i, combo in enumerate(self.bt_groups):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(tr("(none)"), "")
+            for k in keys:
+                if k != "count":
+                    combo.addItem(key_label(k), k)
+            want = groups[i] if i < len(groups) else ""
+            combo.setCurrentIndex(max(0, combo.findData(want)))
+            combo.blockSignals(False)
+        self.bt_sort.blockSignals(True)
+        self.bt_sort.clear()
+        for k in keys:
+            if k != "count":
+                self.bt_sort.addItem(key_label(k), k)
+        self.bt_sort.setCurrentIndex(max(0, self.bt_sort.findData(sort_by)))
+        self.bt_sort.blockSignals(False)
+
+    def _fill_bim_columns(self, keys, chosen) -> None:
+        """The column checklist: the ticked columns first, in their order,
+        then every other key the model offers."""
+        from PySide6.QtWidgets import QListWidgetItem
+        from core.bim_table import key_label
+        self.bt_columns.blockSignals(True)
+        current = self.bt_columns.currentRow()
+        self.bt_columns.clear()
+        for key in chosen + [k for k in keys if k not in chosen]:
+            row = QListWidgetItem(key_label(key))
+            row.setData(Qt.UserRole, key)
+            row.setFlags(row.flags() | Qt.ItemIsUserCheckable)
+            row.setCheckState(Qt.Checked if key in chosen else Qt.Unchecked)
+            self.bt_columns.addItem(row)
+        if 0 <= current < self.bt_columns.count():
+            self.bt_columns.setCurrentRow(current)
+        self.bt_columns.blockSignals(False)
+
+    def _move_bim_column(self, step: int) -> None:
+        """Move the current ticked column one place left (-1) or right."""
+        row = self.bt_columns.currentRow()
+        it = self.bt_columns.item(row) if row >= 0 else None
+        if it is None or it.checkState() != Qt.Checked:
+            return
+        ticked = sum(1 for i in range(self.bt_columns.count())
+                     if self.bt_columns.item(i).checkState() == Qt.Checked)
+        to = row + step
+        if not 0 <= to < ticked:
+            return
+        self.bt_columns.blockSignals(True)
+        moved = self.bt_columns.takeItem(row)
+        self.bt_columns.insertItem(to, moved)
+        self.bt_columns.setCurrentRow(to)
+        self.bt_columns.blockSignals(False)
+        self._on_bim_table_props()
+
     def _on_bim_table_props(self, *_a) -> None:
         item = self._selected_item()
         if self._updating or not isinstance(item, BimTableCanvasItem):
@@ -14414,6 +14489,11 @@ class ComposerWindow(QMainWindow):
         columns = [self.bt_columns.item(i).data(Qt.UserRole)
                    for i in range(self.bt_columns.count())
                    if self.bt_columns.item(i).checkState() == Qt.Checked]
+        groups = []
+        for combo in self.bt_groups:
+            k = combo.currentData()
+            if k and k not in groups:
+                groups.append(k)
         classes = [c.strip() for c in self.bt_classes.text().split(",")
                    if c.strip()]
         self._panel_edit(item, {
@@ -14421,7 +14501,11 @@ class ComposerWindow(QMainWindow):
             "show_title": self.bt_show_title.isChecked(),
             "size_pt": self.bt_size.value(),
             "mode": self.bt_mode.currentData() or "summary",
-            "group_by": self.bt_group.currentData() or "class",
+            "group_by": groups,
+            "sort_by": self.bt_sort.currentData() or "name",
+            "sort_desc": self.bt_sort_desc.isChecked(),
+            "group_headings": self.bt_headings.isChecked(),
+            "subtotals": self.bt_subtotals.isChecked(),
             "columns": columns,
             "classes": classes,
             "filter": self.bt_filter.text().strip(),

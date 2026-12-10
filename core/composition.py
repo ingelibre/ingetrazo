@@ -1099,15 +1099,19 @@ class TablaBim:
     every time it is drawn — like the sheet index reads the sheets — so
     a door added or a wall resized never leaves a stale schedule on paper.
 
-    ``mode`` = ``"summary"`` writes one row per value of ``group_by`` (per
-    IFC class by default) with the count and the summed quantities;
-    ``"list"`` writes one row per object, sorted by ``group_by``. The
-    rows and their text come from :mod:`core.bim_table`.
+    ``mode`` = ``"summary"`` writes one row per combination of the
+    ``group_by`` levels (per IFC class by default) with the count and the
+    summed quantities; ``"list"`` writes one row per object, ordered by
+    the groups (with a heading and a subtotal per group) and ``sort_by``.
+    The rows and their text come from :mod:`core.bim_table`.
 
-    ``columns`` are column keys (:data:`core.bim_table.COLUMN_KEYS`, or
-    ``"q:<Name>"`` for one of the object's base quantities, e.g.
-    ``"q:Width"``). In a summary the text columns give way to the group's
-    value; the numbers are summed per unit.
+    ``columns``, ``group_by`` and ``sort_by`` are property keys (see
+    :mod:`core.bim_table`): the object's text (class, name, storey,
+    layer…), its outliner groups (``"outline:1"``), IFC properties
+    (``"p:Pset_WindowCommon.FireRating"``), base quantities
+    (``"q:Width"``), the budget measure, the count and its heights
+    (``"geo:above_storey"`` — a window's sill). Nothing is specific to
+    one schedule.
 
     ``classes`` (IFC names; empty = every class) and ``filter`` (a text
     with ``*`` / ``?`` matched against name, class, type, storey, layer
@@ -1122,8 +1126,16 @@ class TablaBim:
     show_title: bool = True
     size_pt: float = 8.0
     mode: str = "summary"         # summary | list
-    group_by: str = "class"       # class | type | storey | layer | material | name
+    #: Up to three property keys to group by, outermost first
+    #: (``["outline:1", "class"]``: per top outliner group, then class).
+    group_by: list = field(default_factory=lambda: ["class"])
     columns: list = field(default_factory=lambda: ["count", "metrado"])
+    sort_by: str = "name"         # the order of the objects in a list
+    sort_desc: bool = False
+    #: A grouped list writes a heading row per group…
+    group_headings: bool = True
+    #: …and a subtotal row closes each group (outer groups of a summary).
+    subtotals: bool = True
     classes: list = field(default_factory=list)
     filter: str = ""
     decimals: int = 2
