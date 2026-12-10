@@ -1849,13 +1849,12 @@ def _point_in_face_solid(face: Face, point: QVector3D) -> bool:
 
 
 def winding_footprint(mesh):
-    """How the faces of a flat drawing face BEFORE an edit, for
-    :func:`orient_coplanar_faces` to respect afterwards: ``(face, normal,
-    outer, holes)`` per face, positions copied (a face the edit removes may
-    not keep its loop), plus its bounding box for a cheap first test.
-    ``None`` where the orientation pass never runs — a 3D model, or one
-    past the heal cap."""
-    if len(mesh.faces) > _HEAL_FACE_CAP or not _mesh_is_flat(mesh):
+    """How the faces face BEFORE an edit, for :func:`heal_overlapping_faces`
+    to respect afterwards: ``(face, normal, outer, holes)`` per face,
+    positions copied (a face the edit removes may not keep its loop), plus
+    its bounding box for a cheap first test. ``None`` past the heal cap,
+    where the heal never runs."""
+    if len(mesh.faces) > _HEAL_FACE_CAP:
         return None
     out = []
     for f in mesh.faces:
@@ -2814,8 +2813,20 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
     #    winding the user traced; on a closed solid, orient per face (and
     #    re-mark interior partitions). No-op on open meshes.
     if not flat:
+        from core.mesh import turn_face_over
         from core.orient import orient_outward
         orient_outward(mesh)
+        # ...but a piece the edit cut from a face that was there looks the
+        # way she did. Parity read the overlap of two crossing boxes as a
+        # void and turned Intersect Faces' pieces inside it inwards (#1867).
+        if footprint is not None:
+            owned = {id(f) for f, *_ in footprint}
+            for f in mesh.faces:
+                if id(f) in owned:
+                    continue
+                old_n = _footprint_normal(footprint, f)
+                if old_n is not None and QVector3D.dotProduct(f.normal(), old_n) < 0:
+                    turn_face_over(f)
     return removed
 
 
