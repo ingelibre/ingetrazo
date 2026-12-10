@@ -1,27 +1,32 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""Window ▸ Preferences — the scattered QSettings, gathered in one dialog.
+"""Window ▸ Preferences — the scattered QSettings, gathered in one window.
 
-Three tabs. **General**: UI language (applied on restart, same contract as
-the Window ▸ Language menu) and how the rest of the model reads while
-editing a group (applied live through ``set_edit_rest_mode``, the same path
-the Camera menu uses, so its checkmarks stay honest). **Import**: the units
-suggested by the OBJ and DXF/DWG import dialogs (each dialog still asks —
-these are the preselected answers) and the coordinate-entry mode shared by
-the georef dialogs. **AI Assistant**: the same ``ia/*`` keys the assistant
-dialog reads when it opens — provider, API key, model, Ollama URL,
-screenshots.
+A list of categories on the left (Interface, Viewport, Navigation, Editing,
+Units, Keyboard, Import & Export, Save & Load, AI Assistant, System) and
+the chosen one on the right, in sections that fold away. A search box on
+top filters every category at once.
 
-Values are written on OK (with a ``sync()`` flush, the house crash-safety
-pattern); Cancel touches nothing.
+Every change applies as it is made — written with a ``sync()`` flush (the
+house crash-safety pattern) and pushed to the live window the same way the
+old OK did: the theme, the icons, the viewports, the autosave timer… There
+is no OK nor Cancel, only Close. A few things only take effect at the next
+start (the language, the Rust engine, the graphics server): a note says so
+next to them. Two things wait for Close: a new picture for the scale
+figure (copied into the data folder once, not on every pick) and the text
+boxes of the AI Assistant while they are being typed in.
 """
 from __future__ import annotations
 
+import unicodedata
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSettings, QSize, Qt, Slot
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSpinBox,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -32,12 +37,14 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QInputDialog,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
     QSpinBox,
-    QTabWidget,
+    QStackedWidget,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -79,16 +86,48 @@ _REST_MODES = (("normal", "Show normally"), ("fade", "Fade"),
                ("hide", "Hide (fastest)"))
 _UNITS_FOR_NEW_KEY = "units/use_for_new_documents"
 _DEFAULTS_NOTE = (
-    "Puts the settings of this window back to how IngeTrazo comes. "
-    "Nothing is saved until you press OK. The language, the AI Assistant, "
-    "the keyboard shortcuts and the units of the open document stay as "
-    "they are.")
+    "Puts the settings of this window back to how IngeTrazo comes. The "
+    "language, the AI Assistant, the keyboard shortcuts and the units of "
+    "the open document stay as they are.")
+
+#: The categories down the left, in their order: (key, English name, the
+#: drawn icon shown beside it — None for a letter of its own).
+CATEGORIES = (
+    ("interface", "Interface", "styles"),
+    ("viewport", "Viewport", "view_iso"),
+    ("navigation", "Navigation", "orbit"),
+    ("editing", "Editing", "pushpull"),
+    ("units", "Units", "tape"),
+    ("keyboard", "Keyboard", None),
+    ("import_export", "Import & Export", "file_import"),
+    ("save_load", "Save & Load", "save"),
+    ("ai", "AI Assistant", "panel_ai"),
+    ("system", "System", "panel_options"),
+)
+
+#: Where the window's size is remembered between openings.
+_SIZE_KEY = "preferences/size"
+
+#: The order the live sections apply in when everything is applied at once
+#: (``apply``, Restore defaults): the order the old OK button kept.
+_SECTION_ORDER = (
+    "units", "language", "theme", "accent", "rest", "files", "flags",
+    "new_document", "figure", "platform", "rust", "ndof", "nav", "cursor",
+    "msaa", "soft_shadows", "icon_px", "ext_menus", "import", "ai")
 
 
 def graphics_server_applies(platform: str | None = None) -> bool:
     """Whether choosing the display server means anything here: on Linux."""
     import sys
     return (platform or sys.platform).startswith("linux")
+
+
+def fold_text(text: str) -> str:
+    """``text`` for a search: no accents, no case («Interfaz» finds
+    «interfaz», «edicion» finds «Edición»)."""
+    plain = unicodedata.normalize("NFKD", str(text or ""))
+    return "".join(c for c in plain
+                   if not unicodedata.combining(c)).casefold()
 
 
 class _ScrollingPage(QScrollArea):
@@ -120,6 +159,44 @@ class _ScrollingPage(QScrollArea):
 #: fitted to the screen (they are not part of its own geometry).
 _FRAME_ALLOWANCE = 48
 
+#: The size the window opens at on a screen with room for it: wide enough
+#: for the longest rows, short enough to sit on a laptop screen.
+_OPEN_SIZE = QSize(860, 640)
+
+
+def _row_items(form: QFormLayout, row: int) -> list:
+    return [it for it in (form.itemAt(row, QFormLayout.LabelRole),
+                          form.itemAt(row, QFormLayout.FieldRole),
+                          form.itemAt(row, QFormLayout.SpanningRole))
+            if it is not None]
+
+
+def _item_widgets(item) -> list:
+    """The widgets an item of a form row holds, at its top level."""
+    if item.widget() is not None:
+        return [item.widget()]
+    lay = item.layout()
+    out = []
+    if lay is not None:
+        for i in range(lay.count()):
+            out.extend(_item_widgets(lay.itemAt(i)))
+    return out
+
+
+def _row_text(form: QFormLayout, row: int) -> str:
+    """What a search looks at in a row: its label, the text of its boxes
+    and buttons and their tooltips (not the choices inside a list)."""
+    parts = []
+    for item in _row_items(form, row):
+        for w in _item_widgets(item):
+            for x in [w] + w.findChildren(QWidget):
+                if isinstance(x, QLabel):
+                    parts.append(x.text())
+                elif isinstance(x, QAbstractButton):
+                    parts.append(x.text())
+                parts.append(x.toolTip())
+    return fold_text(" ".join(p for p in parts if p))
+
 
 class PreferencesDialog(QDialog):
     def __init__(self, window) -> None:
@@ -128,22 +205,55 @@ class PreferencesDialog(QDialog):
         self.setWindowTitle(tr("Preferences") + " — IngeTrazo")
         self.setMinimumWidth(440)
         st = QSettings()
+        # While building, and inside a batch (Restore defaults, a 3D mouse
+        # preset), a change only notes which section to apply.
+        self._quiet = True
+        self._batch = 0
+        self._pending: set[str] = set()
+        self._final = False             # Close: store a new figure picture
+        self._search_hidden: set = set()
+        self._live_widgets: list = []
+        self._lang_at_open = current_language()
+        self._rust_at_open = str(_gs.value(_native.SETTING, _native.DEFAULT,
+                                           st)) == "1"
 
         layout = QVBoxLayout(self)
-        tabs = QTabWidget()
-        layout.addWidget(tabs)
+        layout.setSpacing(6)
+        self._search = QLineEdit()
+        self._search.setPlaceholderText(tr("Search settings…"))
+        self._search.setClearButtonEnabled(True)
+        layout.addWidget(self._search)
+        self._no_match = QLabel(tr("No setting matches this search."))
+        self._no_match.hide()
+        layout.addWidget(self._no_match)
 
-        # ---- General --------------------------------------------------------
-        general = QWidget()
-        form = QFormLayout(general)
-        self._lang = QComboBox()
-        self._lang.addItem(tr("Same as the system"), SYSTEM_LANGUAGE)
-        for code in available_languages():
-            self._lang.addItem(_LANGUAGE_NAMES.get(code, code), code)
-        pending = str(st.value("language") or SYSTEM_LANGUAGE)
-        self._lang.setCurrentIndex(max(0, self._lang.findData(pending)))
-        form.addRow(tr("Language:"), self._lang)
+        body = QHBoxLayout()
+        body.setSpacing(8)
+        layout.addLayout(body, 1)
+        self._nav = QListWidget()
+        self._nav.setIconSize(QSize(20, 20))
+        self._nav.setUniformItemSizes(True)
+        body.addWidget(self._nav)
+        self._stack = QStackedWidget()
+        body.addWidget(self._stack, 1)
+        #: The page stack, under the name the tabs had (tests and callers
+        #: ask it for the current page).
+        self._tabs = self._stack
 
+        # Each category's page: a column of folding sections.
+        self._pages: dict[str, tuple[QWidget, QVBoxLayout]] = {}
+        #: (category, section, form) for every form a search goes over.
+        self._forms: list = []
+        self._sections: dict[str, list] = {key: [] for key, *_ in CATEGORIES}
+        for key, _name, _icon in CATEGORIES:
+            page = QWidget()
+            col = QVBoxLayout(page)
+            col.setContentsMargins(0, 0, 4, 0)
+            col.setSpacing(8)
+            self._pages[key] = (page, col)
+
+        # ---- Interface ▸ Appearance -----------------------------------------
+        form = self._section("interface", "appearance", "Appearance")
         from views.theme import (CAMPBELL, DARK, LIGHT, SAND, SLATE,
                                  SOLARIZED, STUDIO, SYSTEM, saved_theme)
         self._theme = QComboBox()
@@ -191,6 +301,104 @@ class PreferencesDialog(QDialog):
             "themes and dark on the light ones. Applies at once."))
         form.addRow(tr("Icon line colour:"), self._icon_ink)
 
+        from views.icons import TOOLBAR_ICON_SIZES, toolbar_icon_px
+        self._icon_px = QComboBox()
+        for px, label in TOOLBAR_ICON_SIZES:
+            self._icon_px.addItem(f"{tr(label)} ({px} px)", px)
+        self._icon_px.setCurrentIndex(max(0, self._icon_px.findData(
+            toolbar_icon_px())))
+        self._icon_px.setToolTip(tr(
+            "Size of the icons on every toolbar — the model's and the "
+            "sheet composer's. Applies at once."))
+        form.addRow(tr("Toolbar icons:"), self._icon_px)
+
+        # ---- Interface ▸ Language -------------------------------------------
+        form = self._section("interface", "language", "Language")
+        self._lang = QComboBox()
+        self._lang.addItem(tr("Same as the system"), SYSTEM_LANGUAGE)
+        for code in available_languages():
+            self._lang.addItem(_LANGUAGE_NAMES.get(code, code), code)
+        pending = str(st.value("language") or SYSTEM_LANGUAGE)
+        self._lang.setCurrentIndex(max(0, self._lang.findData(pending)))
+        form.addRow(tr("Language:"), self._lang)
+        self._lang_code_at_open = self._lang.currentData()
+        # Same contract as the Window ▸ Language menu: saved at once,
+        # shown at the next start.
+        self._lang_note = self._restart_note(
+            tr("Restart IngeTrazo to apply the new language."))
+        form.addRow("", self._lang_note)
+
+        # ---- Interface ▸ Menus ----------------------------------------------
+        form = self._section("interface", "menus", "Menus")
+        # How the extensions' entries show (18-10: with the whole catalog
+        # the Extensions menu and the right-click menu outgrew the screen).
+        self._ext_menus = QComboBox()
+        for code, label in (
+                ("auto", "Group them when there are many"),
+                ("always", "Always in submenus"),
+                ("flat", "Each entry on its own")):
+            self._ext_menus.addItem(tr(label), code)
+        self._ext_menus.setCurrentIndex(max(0, self._ext_menus.findData(
+            str(_gs.value("ext_menus", "auto", st) or "auto"))))
+        self._ext_menus.setToolTip(tr(
+            "How the extensions' entries show in the right-click menu "
+            "(at once) and in the Extensions menu (at the next start)."))
+        form.addRow(tr("Extension menus:"), self._ext_menus)
+
+        self._hover_picture = QCheckBox(tr(
+            "Show a picture of the project on hover over its tab"))
+        self._hover_picture.setChecked(
+            str(st.value("tabs/hover_picture", "1")) != "0")
+        form.addRow("", self._hover_picture)
+        self._build_radial_rows(form, st)
+
+        # ---- Viewport ▸ Quality ---------------------------------------------
+        form = self._section("viewport", "quality", "Quality")
+        self._msaa = QComboBox()
+        for n in (0, 2, 4, 8):
+            self._msaa.addItem(tr("Off") if n == 0 else f"{n}x", n)
+        try:
+            msaa_now = int(st.value("display/msaa", 4))
+        except (TypeError, ValueError):
+            msaa_now = 4
+        self._msaa.setCurrentIndex(max(0, self._msaa.findData(
+            msaa_now if msaa_now in (0, 2, 4, 8) else 4)))
+        form.addRow(tr("Anti-aliasing (MSAA):"), self._msaa)
+
+        # Soft sun shadows (#1281): off by default, they cost the graphics
+        # card more on every frame while the sun casts shadows.
+        from views.viewport import SOFT_SHADOW_SPREAD
+        row = QHBoxLayout()
+        self._soft_shadows = QCheckBox(tr("Soft sun shadows"))
+        self._soft_shadows.setToolTip(tr(
+            "Shadow edges that soften away from what casts them, as in "
+            "daylight. They cost the graphics card more while the sun casts "
+            "shadows."))
+        row.addWidget(self._soft_shadows)
+        self._soft_level = QComboBox()
+        for level, label in ((1, "Slight"), (2, "Moderate"), (3, "Strong")):
+            self._soft_level.addItem(tr(label), level)
+        try:
+            soft_now = int(st.value("display/soft_shadows", 0))
+        except (TypeError, ValueError):
+            soft_now = 0
+        try:
+            level_now = int(st.value("display/soft_shadows_level", 2))
+        except (TypeError, ValueError):
+            level_now = 2
+        if soft_now in SOFT_SHADOW_SPREAD:
+            level_now = soft_now
+        self._soft_level.setCurrentIndex(max(0, self._soft_level.findData(
+            level_now if level_now in SOFT_SHADOW_SPREAD else 2)))
+        self._soft_shadows.setChecked(soft_now in SOFT_SHADOW_SPREAD)
+        self._soft_shadows.toggled.connect(self._soft_level.setEnabled)
+        self._soft_level.setEnabled(self._soft_shadows.isChecked())
+        row.addWidget(self._soft_level)
+        row.addStretch()
+        form.addRow("", row)
+
+        # ---- Viewport ▸ Group editing ---------------------------------------
+        form = self._section("viewport", "group_editing", "Group editing")
         self._rest = QComboBox()
         for key, label in _REST_MODES:
             self._rest.addItem(tr(label), key)
@@ -228,6 +436,149 @@ class PreferencesDialog(QDialog):
             self._sync_rest_fade_controls)
         self._sync_rest_fade_controls()
 
+        # ---- Navigation ▸ Mouse ---------------------------------------------
+        form = self._section("navigation", "mouse", "Mouse")
+        self._invert = QCheckBox(tr("Invert mouse wheel zoom"))
+        self._invert.setChecked(str(st.value("nav/invert_wheel", "0"))
+                                != "0")
+        form.addRow("", self._invert)
+
+        self._invert_orbit = QCheckBox(tr("Invert vertical orbit"))
+        self._invert_orbit.setChecked(str(st.value("nav/invert_orbit_y", "0"))
+                                      != "0")
+        form.addRow("", self._invert_orbit)
+
+        self._free_orbit = QCheckBox(tr("Free orbit: go over the model"))
+        self._free_orbit.setToolTip(tr(
+            "The camera can turn all the way over the top and under the "
+            "bottom; the model may end up upside down. Any standard view "
+            "puts it upright again."))
+        self._free_orbit.setChecked(str(st.value("nav/free_orbit", "0"))
+                                    != "0")
+        form.addRow("", self._free_orbit)
+
+        self._middle_pans = QCheckBox(tr(
+            "Middle-button drag pans (Shift + drag orbits)"))
+        self._middle_pans.setChecked(
+            str(st.value("nav/middle_drag_pans", "0")) != "0")
+        form.addRow("", self._middle_pans)
+
+        # ---- Navigation ▸ First Person --------------------------------------
+        form = self._section("navigation", "first_person", "First Person")
+        from tools.walkthrough import look_sensitivity
+        self._look_sens = QSpinBox()
+        self._look_sens.setRange(1, 100)
+        self._look_sens.setValue(look_sensitivity())
+        self._look_sens.setToolTip(tr(
+            "How fast a drag turns the head in First Person"))
+        form.addRow(tr("Mouse-look sensitivity:"), self._look_sens)
+
+        # ---- Navigation ▸ 3D Mouse (issue #108) -----------------------------
+        form = self._section("navigation", "mouse3d", "3D Mouse")
+        self._build_ndof_rows(form, st)
+
+        # ---- Editing ▸ Tools ------------------------------------------------
+        form = self._section("editing", "tools", "Tools")
+        # The pointer while a tool is active: its own icon (the default),
+        # or the classic crosshair or the plain arrow for who prefers them.
+        self._cursor_style = QComboBox()
+        for key, label in (("tool", "The tool's icon"),
+                           ("crosshair", "Crosshair"), ("arrow", "Arrow")):
+            self._cursor_style.addItem(tr(label), key)
+        self._cursor_style.setCurrentIndex(max(0, self._cursor_style.findData(
+            str(_gs.value("cursor_style", "tool", st)).lower())))
+        form.addRow(tr("Tool cursor:"), self._cursor_style)
+
+        self._undo_steps = QSpinBox()
+        self._undo_steps.setRange(0, 5000)
+        self._undo_steps.setSpecialValueText(tr("unlimited"))
+        self._undo_steps.setValue(int(_gs.value("undo_steps", 200, st)))
+        self._undo_steps.setToolTip(tr(
+            "Steps kept for Undo. Each one holds a snapshot of the model, "
+            "so fewer steps mean less memory on a big model; 0 = unlimited."))
+        form.addRow(tr("Undo steps"), self._undo_steps)
+
+        self._ask_section = QCheckBox(tr(
+            "Ask for a name and symbol when placing a section plane"))
+        self._ask_section.setChecked(
+            str(st.value("section/ask_name", "1")) != "0")
+        form.addRow("", self._ask_section)
+
+        # ---- Units (of THIS document) ---------------------------------------
+        # Issue #33 (@pacaeiro): «when doing architecture I work in meters
+        # and with mechanical pieces all the work is in millimeters». The
+        # unit a bare number is typed in and every readout shows. It is a
+        # property of the document (it travels in the .igz), shown here
+        # because this is where people look for it (Marco, 2026-09-21).
+        sec = self._fold("units", "document", "Units of this document")
+        from core import units as _units
+        from views.units_panel import UnitsPanel
+        scene = getattr(getattr(self._window, "viewport", None), "scene", None)
+        current = _units.model_units_of(scene)
+        # The units panel (profile, length, area, volume, angle, decimal
+        # separator, preview): everything a readout is shown with. Its rows
+        # and the ones below share one form, like the other pages.
+        self._units_panel = UnitsPanel(current)
+        self._initial_units = self._units_panel.settings()
+        form = self._units_panel.form
+        # Issue #121: the choice used to live only in the open document, so
+        # every new file went back to metres.
+        self._units_for_new = QCheckBox(tr("Also use for new documents"))
+        self._units_for_new.setChecked(
+            str(st.value(_UNITS_FOR_NEW_KEY, "1")).lower() not in ("0", "false"))
+        self._units_for_new_explicit = False
+        self._units_for_new.toggled.connect(self._units_for_new_toggled)
+        form.addRow("", self._units_for_new)
+        from views.units_start_dialog import ask_at_start
+        self._units_at_start = QCheckBox(tr("Ask which units to use at startup"))
+        self._units_at_start.setChecked(ask_at_start())
+        form.addRow("", self._units_at_start)
+        note = QLabel(tr(
+            "These are the units of the document you have open — they are "
+            "saved with it. A number typed without a unit is in this unit "
+            "(«2» is 2 mm in a millimetre document; «2m» is always 2 m), and "
+            "every length and area on screen is shown in it. The dimension "
+            "style follows it; its own panel can still set it apart."))
+        note.setWordWrap(True)
+        from views.theme import style as theme_style
+        theme_style(note, "color:{muted}; font-size:11px;")
+        form.addRow("", note)
+        self._style_form(form)
+        box = QVBoxLayout(sec.body)
+        box.setContentsMargins(8, 6, 8, 6)
+        box.addWidget(self._units_panel)
+        self._forms.append(("units", sec, form))
+
+        # ---- Keyboard (issue #138) ------------------------------------------
+        # (Not wrapped: its list already scrolls on its own.)
+        from views.shortcuts import ShortcutsPanel
+        self._shortcuts = ShortcutsPanel(self._window)
+
+        # ---- Import & Export ▸ Import ---------------------------------------
+        form = self._section("import_export", "import", "Import")
+        self._obj_unit = QComboBox()
+        for key, label in _OBJ_UNITS:
+            self._obj_unit.addItem(tr(label), key)
+        self._obj_unit.setCurrentIndex(max(0, self._obj_unit.findData(
+            str(st.value("import/obj_unit", "m") or "m"))))
+        form.addRow(tr("Suggested unit for OBJ:"), self._obj_unit)
+
+        self._dxf_unit = QComboBox()
+        for key, label in _DXF_UNITS:
+            self._dxf_unit.addItem(tr(label), key)
+        self._dxf_unit.setCurrentIndex(max(0, self._dxf_unit.findData(
+            str(st.value("import/dxf_unit", "mm") or "mm"))))
+        form.addRow(tr("Suggested unit for DXF/DWG:"), self._dxf_unit)
+
+        self._coord = QComboBox()
+        self._coord.addItem(tr("Geographic (lat/lon)"), "geo")
+        self._coord.addItem(tr("UTM WGS84"), "utm")
+        self._coord.setCurrentIndex(max(0, self._coord.findData(
+            str(st.value("georef/coord_mode", "geo") or "geo"))))
+        form.addRow(tr("Coordinate entry:"), self._coord)
+
+        # ---- Save & Load ▸ Saving -------------------------------------------
+        form = self._section("save_load", "saving", "Saving")
         row = QHBoxLayout()
         self._autosave = QCheckBox(tr("Auto-save every"))
         self._autosave.setChecked(str(_gs.value("autosave", "1", st))
@@ -275,50 +626,11 @@ class PreferencesDialog(QDialog):
             "the document (Name.assets) that travels with it."))
         form.addRow(tr("Save format"), self._save_format)
 
-        self._undo_steps = QSpinBox()
-        self._undo_steps.setRange(0, 5000)
-        self._undo_steps.setSpecialValueText(tr("unlimited"))
-        self._undo_steps.setValue(int(_gs.value("undo_steps", 200, st)))
-        self._undo_steps.setToolTip(tr(
-            "Steps kept for Undo. Each one holds a snapshot of the model, "
-            "so fewer steps mean less memory on a big model; 0 = unlimited."))
-        form.addRow(tr("Undo steps"), self._undo_steps)
-
-        self._ask_section = QCheckBox(tr(
-            "Ask for a name and symbol when placing a section plane"))
-        self._ask_section.setChecked(
-            str(st.value("section/ask_name", "1")) != "0")
-        form.addRow("", self._ask_section)
-
-        self._hover_picture = QCheckBox(tr(
-            "Show a picture of the project on hover over its tab"))
-        self._hover_picture.setChecked(
-            str(st.value("tabs/hover_picture", "1")) != "0")
-        form.addRow("", self._hover_picture)
-
-        from core.update_check import auto_enabled, store_managed
-        self._check_updates = QCheckBox(tr("Check for new versions at startup"))
-        self._check_updates.setToolTip(tr(
-            "Once a day, IngeTrazo asks GitHub for the latest version number. "
-            "Nothing about you or your files is sent."))
-        self._check_updates.setChecked(auto_enabled(st))
-        # Into the form, or nowhere: setVisible(True) while it had no
-        # parent yet showed it for an instant as a window of its own.
-        if not store_managed():
-            form.addRow("", self._check_updates)
-
-        # A new document starts with the 1.70 m scale figure; someone who
-        # models parts for a 3D printer starts on an empty sheet (#221).
-        self._scale_figure = QCheckBox(tr(
-            "Put the scale figure in new documents"))
-        self._scale_figure.setChecked(
-            str(st.value("new_document/scale_figure", "1")) != "0")
-        form.addRow("", self._scale_figure)
-        self._build_figure_rows(form, st)
-
+        # ---- Save & Load ▸ New documents ------------------------------------
+        form = self._section("save_load", "new_documents", "New documents")
         # What File ▸ New starts from (#221): a plain document, or one of
         # the templates. A template's own units and figure win over the
-        # two settings above.
+        # settings below.
         from core import templates as _templates
         from views.templates_dialog import shown_name
         self._default_template = QComboBox()
@@ -336,145 +648,59 @@ class PreferencesDialog(QDialog):
         self._templates_at_start.setChecked(_templates.show_at_start(st))
         form.addRow("", self._templates_at_start)
 
-        self._invert = QCheckBox(tr("Invert mouse wheel zoom"))
-        self._invert.setChecked(str(st.value("nav/invert_wheel", "0"))
-                                != "0")
-        form.addRow("", self._invert)
+        # A new document starts with the 1.70 m scale figure; someone who
+        # models parts for a 3D printer starts on an empty sheet (#221).
+        self._scale_figure = QCheckBox(tr(
+            "Put the scale figure in new documents"))
+        self._scale_figure.setChecked(
+            str(st.value("new_document/scale_figure", "1")) != "0")
+        form.addRow("", self._scale_figure)
+        self._build_figure_rows(form, st)
 
-        self._invert_orbit = QCheckBox(tr("Invert vertical orbit"))
-        self._invert_orbit.setChecked(str(st.value("nav/invert_orbit_y", "0"))
-                                      != "0")
-        form.addRow("", self._invert_orbit)
-
-        self._free_orbit = QCheckBox(tr("Free orbit: go over the model"))
-        self._free_orbit.setToolTip(tr(
-            "The camera can turn all the way over the top and under the "
-            "bottom; the model may end up upside down. Any standard view "
-            "puts it upright again."))
-        self._free_orbit.setChecked(str(st.value("nav/free_orbit", "0"))
-                                    != "0")
-        form.addRow("", self._free_orbit)
-
-        self._middle_pans = QCheckBox(tr(
-            "Middle-button drag pans (Shift + drag orbits)"))
-        self._middle_pans.setChecked(
-            str(st.value("nav/middle_drag_pans", "0")) != "0")
-        form.addRow("", self._middle_pans)
-
-        from tools.walkthrough import look_sensitivity
-        self._look_sens = QSpinBox()
-        self._look_sens.setRange(1, 100)
-        self._look_sens.setValue(look_sensitivity())
-        self._look_sens.setToolTip(tr(
-            "How fast a drag turns the head in First Person"))
-        form.addRow(tr("Mouse-look sensitivity:"), self._look_sens)
-
-        # The pointer while a tool is active: its own icon (the default),
-        # or the classic crosshair or the plain arrow for who prefers them.
-        self._cursor_style = QComboBox()
-        for key, label in (("tool", "The tool's icon"),
-                           ("crosshair", "Crosshair"), ("arrow", "Arrow")):
-            self._cursor_style.addItem(tr(label), key)
-        self._cursor_style.setCurrentIndex(max(0, self._cursor_style.findData(
-            str(_gs.value("cursor_style", "tool", st)).lower())))
-        form.addRow(tr("Tool cursor:"), self._cursor_style)
-        self._build_radial_rows(form, st)
-
-        self._msaa = QComboBox()
-        for n in (0, 2, 4, 8):
-            self._msaa.addItem(tr("Off") if n == 0 else f"{n}x", n)
+        # ---- AI Assistant ▸ Connection --------------------------------------
+        form = self._section("ai", "connection", "Connection")
+        self._provider = QComboBox()
+        self._provider.addItem(tr("Auto (by key prefix)"), "auto")
         try:
-            msaa_now = int(st.value("display/msaa", 4))
-        except (TypeError, ValueError):
-            msaa_now = 4
-        self._msaa.setCurrentIndex(max(0, self._msaa.findData(
-            msaa_now if msaa_now in (0, 2, 4, 8) else 4)))
-        form.addRow(tr("Anti-aliasing (MSAA):"), self._msaa)
+            from core import ai
+            for prov in ai.PROVIDERS:
+                self._provider.addItem(ai.PROVIDER_INFO[prov][0], prov)
+        except Exception:           # noqa: BLE001 — the page, not the dialog
+            pass
+        self._provider.setCurrentIndex(max(0, self._provider.findData(
+            str(st.value("ia/proveedor", "auto") or "auto"))))
+        form.addRow(tr("Provider:"), self._provider)
 
-        # Soft sun shadows (#1281): off by default, they cost the graphics
-        # card more on every frame while the sun casts shadows.
-        from views.viewport import SOFT_SHADOW_SPREAD
-        row = QHBoxLayout()
-        self._soft_shadows = QCheckBox(tr("Soft sun shadows"))
-        self._soft_shadows.setToolTip(tr(
-            "Shadow edges that soften away from what casts them, as in "
-            "daylight. They cost the graphics card more while the sun casts "
-            "shadows."))
-        row.addWidget(self._soft_shadows)
-        self._soft_level = QComboBox()
-        for level, label in ((1, "Slight"), (2, "Moderate"), (3, "Strong")):
-            self._soft_level.addItem(tr(label), level)
-        try:
-            soft_now = int(st.value("display/soft_shadows", 0))
-        except (TypeError, ValueError):
-            soft_now = 0
-        try:
-            level_now = int(st.value("display/soft_shadows_level", 2))
-        except (TypeError, ValueError):
-            level_now = 2
-        if soft_now in SOFT_SHADOW_SPREAD:
-            level_now = soft_now
-        self._soft_level.setCurrentIndex(max(0, self._soft_level.findData(
-            level_now if level_now in SOFT_SHADOW_SPREAD else 2)))
-        self._soft_shadows.setChecked(soft_now in SOFT_SHADOW_SPREAD)
-        self._soft_shadows.toggled.connect(self._soft_level.setEnabled)
-        self._soft_level.setEnabled(self._soft_shadows.isChecked())
-        row.addWidget(self._soft_level)
-        row.addStretch()
-        form.addRow("", row)
+        self._api_key = QLineEdit(str(st.value("ia/api_key", "") or ""))
+        self._api_key.setEchoMode(QLineEdit.Password)
+        self._api_key.setPlaceholderText(tr("empty = local AI (Ollama, LM Studio)"))
+        form.addRow(tr("API key:"), self._api_key)
+        # The same note as the AI tab: a key the environment lends (#998).
+        self._key_env = QLabel("")
+        self._key_env.setWordWrap(True)
+        form.addRow("", self._key_env)
+        self._provider.currentIndexChanged.connect(self._refresh_key_env)
+        self._api_key.textChanged.connect(self._refresh_key_env)
+        self._refresh_key_env()
 
-        from views.icons import TOOLBAR_ICON_SIZES, toolbar_icon_px
-        self._icon_px = QComboBox()
-        for px, label in TOOLBAR_ICON_SIZES:
-            self._icon_px.addItem(f"{tr(label)} ({px} px)", px)
-        self._icon_px.setCurrentIndex(max(0, self._icon_px.findData(
-            toolbar_icon_px())))
-        self._icon_px.setToolTip(tr(
-            "Size of the icons on every toolbar — the model's and the "
-            "sheet composer's. Applies at once."))
-        form.addRow(tr("Toolbar icons:"), self._icon_px)
+        self._model = QLineEdit(str(st.value("ia/modelo", "") or ""))
+        self._model.setPlaceholderText(tr("model (default per provider)"))
+        form.addRow(tr("Model:"), self._model)
 
-        # How the extensions' entries show (18-10: with the whole catalog
-        # the Extensions menu and the right-click menu outgrew the screen).
-        self._ext_menus = QComboBox()
-        for code, label in (
-                ("auto", "Group them when there are many"),
-                ("always", "Always in submenus"),
-                ("flat", "Each entry on its own")):
-            self._ext_menus.addItem(tr(label), code)
-        self._ext_menus.setCurrentIndex(max(0, self._ext_menus.findData(
-            str(_gs.value("ext_menus", "auto", st) or "auto"))))
-        self._ext_menus.setToolTip(tr(
-            "How the extensions' entries show in the right-click menu "
-            "(at once) and in the Extensions menu (at the next start)."))
-        form.addRow(tr("Extension menus:"), self._ext_menus)
+        self._ollama = QLineEdit(str(st.value("ia/ollama_url",
+                                              "http://localhost:11434") or ""))
+        form.addRow(tr("Local AI URL:"), self._ollama)
 
-        from core.platform_choice import AUTO, WAYLAND, XCB
-        self._platform = QComboBox()
-        for key, label in ((AUTO, tr("Automatic (X11 on KDE Plasma or with a fractional display scale)")),
-                           (WAYLAND, tr("Wayland")), (XCB, tr("X11 (XWayland)"))):
-            self._platform.addItem(label, key)
-        self._platform.setCurrentIndex(max(0, self._platform.findData(
-            str(_gs.value("platform", AUTO, st) or AUTO))))
-        self._platform.setToolTip(tr(
-            "Which display server Qt draws through. Under Wayland with a "
-            "125 % / 150 % display scale the viewport stutters; X11 "
-            "(XWayland) draws smoothly and stays crisp. Takes effect at the "
-            "next start."))
-        # Wayland or X11 is a question only Linux asks: on Windows and
-        # macOS the row spoke of KDE and XWayland to someone with neither
-        # (#1179). The box is still made — reading and saving go through
-        # it — only not shown.
-        if graphics_server_applies():
-            form.addRow(tr("Graphics server:"), self._platform)
-        else:
-            self._platform.setParent(general)
-            self._platform.hide()
+        self._shots = QCheckBox(tr("Send viewport screenshots to the model"))
+        self._shots.setChecked(str(st.value("ia/capturas", "1")) != "0")
+        form.addRow("", self._shots)
 
+        # ---- System ▸ Engine ------------------------------------------------
+        form = self._section("system", "engine", "Engine")
         # The Rust engine (core._native): on by default, read
         # once at start. Greyed out in a build that does not carry it.
         self._rust = QCheckBox(tr("Rust engine"))
-        self._rust.setChecked(str(_gs.value(_native.SETTING, _native.DEFAULT, st)) == "1")
+        self._rust.setChecked(self._rust_at_open)
         if _native.available() is None:
             self._rust.setEnabled(False)
             self._rust.setToolTip(tr("This build of IngeTrazo does not carry "
@@ -488,13 +714,398 @@ class PreferencesDialog(QDialog):
                 "different, and report it with the label rust-engine. "
                 "Takes effect at the next start."))
         form.addRow("", self._rust)
-        tabs.addTab(_ScrollingPage(general), tr("General"))
+        self._rust_note = self._restart_note(
+            tr("Restart IngeTrazo to switch the engine."))
+        form.addRow("", self._rust_note)
 
-        # ---- 3D mouse (issue #108) -------------------------------------------
+        # ---- System ▸ Display server ----------------------------------------
+        from core.platform_choice import AUTO, WAYLAND, XCB
+        self._platform = QComboBox()
+        for key, label in ((AUTO, tr("Automatic (X11 on KDE Plasma or with a fractional display scale)")),
+                           (WAYLAND, tr("Wayland")), (XCB, tr("X11 (XWayland)"))):
+            self._platform.addItem(label, key)
+        self._platform.setCurrentIndex(max(0, self._platform.findData(
+            str(_gs.value("platform", AUTO, st) or AUTO))))
+        self._platform_at_open = self._platform.currentData()
+        self._platform.setToolTip(tr(
+            "Which display server Qt draws through. Under Wayland with a "
+            "125 % / 150 % display scale the viewport stutters; X11 "
+            "(XWayland) draws smoothly and stays crisp. Takes effect at the "
+            "next start."))
+        self._platform_note = self._restart_note(
+            tr("Restart IngeTrazo to use it."))
+        # Wayland or X11 is a question only Linux asks: on Windows and
+        # macOS the row spoke of KDE and XWayland to someone with neither
+        # (#1179). The box is still made — reading and saving go through
+        # it — only not shown.
+        if graphics_server_applies():
+            form = self._section("system", "display_server", "Display server")
+            form.addRow(tr("Graphics server:"), self._platform)
+            form.addRow("", self._platform_note)
+        else:
+            for w in (self._platform, self._platform_note):
+                w.setParent(self._pages["system"][0])
+                w.hide()
+
+        # ---- System ▸ Updates -----------------------------------------------
+        from core.update_check import auto_enabled, store_managed
+        self._check_updates = QCheckBox(tr("Check for new versions at startup"))
+        self._check_updates.setToolTip(tr(
+            "Once a day, IngeTrazo asks GitHub for the latest version number. "
+            "Nothing about you or your files is sent."))
+        self._check_updates.setChecked(auto_enabled(st))
+        # Into the form, or kept hidden: setVisible(True) while it had no
+        # parent yet showed it for an instant as a window of its own.
+        if not store_managed():
+            form = self._section("system", "updates", "Updates")
+            form.addRow("", self._check_updates)
+        else:
+            self._check_updates.setParent(self._pages["system"][0])
+            self._check_updates.hide()
+
+        # ---- The pages, the list beside them --------------------------------
+        page_index = {}
+        for key, name, icon in CATEGORIES:
+            if key == "keyboard":
+                widget = self._shortcuts
+            else:
+                page, col = self._pages[key]
+                col.addStretch(1)
+                self._even_labels(key)
+                widget = _ScrollingPage(page)
+                if key == "units":
+                    self._units_page = widget
+            page_index[key] = self._stack.addWidget(widget)
+            item = QListWidgetItem(self._category_icon(name, icon), tr(name))
+            item.setData(Qt.UserRole, key)
+            self._nav.addItem(item)
+        self._page_index = page_index
+        fm = self._nav.fontMetrics()
+        widest = max(fm.horizontalAdvance(self._nav.item(i).text())
+                     for i in range(self._nav.count()))
+        self._nav.setFixedWidth(widest + 20 + 44)
+        self._nav.currentRowChanged.connect(self._stack.setCurrentIndex)
+        self._nav.setCurrentRow(0)
+        self._search.textChanged.connect(self._apply_search)
+
+        # Close, and Restore defaults at the left. Every change is already
+        # applied: there is nothing to confirm nor to cancel.
+        buttons = QDialogButtonBox()
+        self._close_btn = buttons.addButton(tr("Close"),
+                                            QDialogButtonBox.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        self._defaults_btn = buttons.addButton(tr("Restore defaults"),
+                                               QDialogButtonBox.ResetRole)
+        # Never the default button: focused after a click it would take
+        # the highlight from Close, and Enter would restore again.
+        self._defaults_btn.setAutoDefault(False)
+        self._defaults_btn.setToolTip(tr(_DEFAULTS_NOTE))
+        self._defaults_btn.clicked.connect(self._ask_restore_defaults)
+        layout.addWidget(buttons)
+        self._buttons = buttons
+        # Default once inside the dialog: set before, the dialog never
+        # learnt it and picked the first button it found (Keyboard's Clear).
+        self._close_btn.setDefault(True)
+
+        self._wire_live()
+        self._quiet = False
+        self._refresh_restart_notes()
+
+        screen = ((window.screen() if window is not None else None)
+                  or QGuiApplication.primaryScreen())
+        if screen is not None:
+            available = screen.availableGeometry()
+            self.fit_to(available)
+            self._resize_as_last_time(available)
+        self._search.setFocus()
+
+    # ---- building -----------------------------------------------------------
+
+    def _fold(self, category: str, key: str, title: str):
+        from views.fold_section import FoldSection
+        sec = FoldSection(tr(title), f"preferences/open/{key}")
+        sec.setProperty("searchTitle", fold_text(tr(title)))
+        # As tall as its rows, never stretched: the page's spare room
+        # stays below the last section (and a search's few rows close up).
+        from PySide6.QtWidgets import QSizePolicy
+        sec.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self._pages[category][1].addWidget(sec)
+        self._sections[category].append(sec)
+        return sec
+
+    def _section(self, category: str, key: str, title: str) -> QFormLayout:
+        """A folding section of ``category``'s page and the form inside it."""
+        sec = self._fold(category, key, title)
+        form = QFormLayout(sec.body)
+        form.setContentsMargins(8, 6, 8, 6)
+        self._style_form(form)
+        self._forms.append((category, sec, form))
+        return form
+
+    @staticmethod
+    def _style_form(form: QFormLayout) -> None:
+        # Labels right-aligned against their fields, as one column per
+        # page; long rows wrap instead of widening the window.
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        form.setHorizontalSpacing(10)
+        form.setVerticalSpacing(5)
+
+    def _even_labels(self, category: str) -> None:
+        """One label column for the whole page: the sections' fields start
+        at the same place, as in a single form."""
+        labels = []
+        for cat, _sec, form in self._forms:
+            if cat != category:
+                continue
+            for r in range(form.rowCount()):
+                item = form.itemAt(r, QFormLayout.LabelRole)
+                if item is not None and isinstance(item.widget(), QLabel):
+                    labels.append(item.widget())
+        if not labels:
+            return
+        width = max(lab.sizeHint().width() for lab in labels)
+        for lab in labels:
+            lab.setMinimumWidth(width)
+            lab.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+    @staticmethod
+    def _restart_note(text: str) -> QLabel:
+        note = QLabel("⟳ " + text)
+        note.setWordWrap(True)
+        from views.theme import style as theme_style
+        theme_style(note, "color:{muted}; font-size:11px; font-style:italic;")
+        note.hide()
+        return note
+
+    @staticmethod
+    def _category_icon(name: str, icon: str | None) -> QIcon:
+        from views.icons import letter_icon, tool_icon
+        drawn = tool_icon(icon) if icon else QIcon()
+        return drawn if not drawn.isNull() else letter_icon(tr(name))
+
+    def _resize_as_last_time(self, available: QRect) -> None:
+        saved = QSettings().value(_SIZE_KEY)
+        if isinstance(saved, QSize) and saved.isValid():
+            self.resize(max(min(saved.width(), available.width()),
+                            self.minimumSizeHint().width()),
+                        max(min(saved.height(),
+                                available.height() - _FRAME_ALLOWANCE),
+                            self.minimumSizeHint().height()))
+
+    def sizeHint(self) -> QSize:  # noqa: N802 — Qt override
+        """The size it opens at: a fixed, comfortable one (the pages scroll),
+        never narrower than its rows ask."""
+        hint = super().sizeHint()
+        return QSize(max(_OPEN_SIZE.width(), min(hint.width(), 1100)),
+                     _OPEN_SIZE.height())
+
+    def fit_to(self, available: QRect) -> None:
+        """Open no bigger than ``available`` (the screen's free area), so
+        Close stays reachable on a short laptop screen (#1336): the pages
+        scroll instead. With room to spare it opens at its natural size."""
+        self.layout().activate()
+        hint = self.sizeHint()
+        self.resize(min(hint.width(), max(available.width(), 1)),
+                    min(hint.height(),
+                        max(available.height() - _FRAME_ALLOWANCE, 1)))
+
+    # ---- live changes -------------------------------------------------------
+
+    def _wire_live(self) -> None:
+        """Each control applies its section as soon as it changes."""
+        def live(section, *widgets):
+            for w in widgets:
+                self._live_widgets.append((w, section))
+                if isinstance(w, QCheckBox):
+                    w.toggled.connect(lambda _on, s=section: self._changed(s))
+                elif isinstance(w, QComboBox):
+                    w.currentIndexChanged.connect(
+                        lambda _i, s=section: self._changed(s))
+                elif isinstance(w, (QAbstractSpinBox, QSlider)):
+                    w.valueChanged.connect(
+                        lambda _v, s=section: self._changed(s))
+                elif isinstance(w, QLineEdit):
+                    # Typed text applies when the box is left (or Enter);
+                    # Close applies what is still being typed.
+                    w.textEdited.connect(
+                        lambda _t, s=section: self._pending.add(s))
+                    w.editingFinished.connect(
+                        lambda s=section: self._changed(s))
+
+        live("language", self._lang)
+        live("theme", self._theme)
+        live("accent", self._accent, self._icon_ink)
+        live("icon_px", self._icon_px)
+        live("ext_menus", self._ext_menus)
+        live("flags", self._hover_picture, self._ask_section,
+             self._check_updates)
+        live("cursor", self._cursor_style, self._radial_on,
+             *self._radial_tools)
+        live("msaa", self._msaa)
+        live("soft_shadows", self._soft_shadows, self._soft_level)
+        live("rest", self._rest, self._rest_fade)
+        live("nav", self._invert, self._invert_orbit, self._free_orbit,
+             self._middle_pans, self._look_sens)
+        nd_widgets = [self._ndof_on, self._ndof_speed, self._ndof_lock,
+                      self._ndof_preset]
+        for trio in self._ndof_axes.values():
+            nd_widgets.extend(trio)
+        live("ndof", *nd_widgets)
+        live("files", self._autosave, self._autosave_min, self._backup,
+             self._thumbnail, self._save_format, self._undo_steps)
+        live("new_document", self._default_template,
+             self._templates_at_start, self._scale_figure)
+        live("figure", self._figure, self._figure_height, self._figure_name)
+        live("import", self._obj_unit, self._dxf_unit, self._coord)
+        live("ai", self._provider, self._api_key, self._model, self._ollama,
+             self._shots)
+        live("rust", self._rust)
+        live("platform", self._platform)
+        live("units", self._units_for_new, self._units_at_start)
+        self._units_panel.changed.connect(lambda: self._changed("units"))
+
+    def _changed(self, section: str) -> None:
+        if self._quiet:
+            return
+        if self._batch:
+            self._pending.add(section)
+            return
+        self._pending.discard(section)
+        self._run(section)
+
+    def _run(self, *sections: str) -> None:
+        st = QSettings()
+        for name in _SECTION_ORDER:
+            if name in sections:
+                getattr(self, "_apply_" + name)(st)
+        st.sync()
+        self._refresh_restart_notes()
+
+    @contextmanager
+    def _batched(self):
+        """Many controls set in one go apply once, at the end."""
+        self._batch += 1
+        try:
+            yield
+        finally:
+            self._batch -= 1
+            if not self._batch and not self._quiet:
+                self._flush()
+
+    def _flush(self, final: bool = False) -> None:
+        """Apply what is waiting: a batch's sections, the text being typed,
+        and at Close (``final``) a new picture for the scale figure."""
+        pending, self._pending = set(self._pending), set()
+        if self._figure_source:
+            pending.add("figure")
+        # Units set through the panel's code (set_settings) send no signal:
+        # this compares with the document and does nothing when equal.
+        pending.add("units")
+        self._final = final
+        try:
+            self._run(*pending)
+        finally:
+            self._final = False
+
+    def _refresh_restart_notes(self) -> None:
+        # Only for a language picked here, not for one already waiting.
+        code = self._lang.currentData()
+        self._lang_note.setVisible(
+            code != self._lang_code_at_open
+            and resolve_language(code) != self._lang_at_open)
+        self._rust_note.setVisible(self._rust.isEnabled() and
+                                   self._rust.isChecked() != self._rust_at_open)
+        self._platform_note.setVisible(
+            graphics_server_applies()
+            and self._platform.currentData() != self._platform_at_open)
+
+    def accept(self) -> None:  # noqa: D102 — QDialog override
+        self._flush(final=True)
+        super().accept()
+
+    def reject(self) -> None:  # noqa: D102 — QDialog override
+        # Esc and the window's ✕ are Close: every change is already in.
+        self.accept()
+
+    def done(self, result: int) -> None:  # noqa: D102 — QDialog override
+        st = QSettings()
+        st.setValue(_SIZE_KEY, self.size())
+        st.sync()
+        super().done(result)
+
+    # ---- search -------------------------------------------------------------
+
+    def _apply_search(self, text: str) -> None:
+        """Show only the settings whose words hold ``text`` (no accents, no
+        case), on every page; a page with none is greyed in the list."""
+        query = fold_text(text).strip()
+        found = {key: False for key, *_ in CATEGORIES}
+        names = {key: fold_text(tr(name)) for key, name, _ in CATEGORIES}
+        for category, sec, form in self._forms:
+            whole = bool(query) and (query in names[category]
+                                     or query in sec.property("searchTitle"))
+            any_row = False
+            for r in range(form.rowCount()):
+                mark = (id(form), r)
+                if mark not in self._search_hidden and all(
+                        w.isHidden() for item in _row_items(form, r)
+                        for w in _item_widgets(item)):
+                    continue        # hidden by the dialog itself: left so
+                show = (not query or whole or query in _row_text(form, r))
+                if show:
+                    if mark in self._search_hidden:
+                        self._search_hidden.discard(mark)
+                        form.setRowVisible(r, True)
+                    any_row = True
+                elif mark not in self._search_hidden:
+                    self._search_hidden.add(mark)
+                    form.setRowVisible(r, False)
+            sec.setVisible(any_row or not query)
+            if query:
+                # Open for the search, without changing what is remembered.
+                sec.body.setVisible(any_row)
+            else:
+                sec.body.setVisible(sec.header.isChecked())
+            found[category] = found[category] or any_row
+        # The shortcuts: their own list filters by the same words.
+        keys = self._shortcuts
+        keys._filter.setText(text.strip() if query and query
+                             not in names["keyboard"] else "")
+        tree = keys._tree
+        found["keyboard"] = not query or query in names["keyboard"] or any(
+            not tree.topLevelItem(i).isHidden()
+            for i in range(tree.topLevelItemCount()))
+        first = None
+        for i in range(self._nav.count()):
+            item = self._nav.item(i)
+            on = found[item.data(Qt.UserRole)]
+            flags = item.flags()
+            item.setFlags(flags | Qt.ItemIsEnabled if on
+                          else flags & ~Qt.ItemIsEnabled)
+            if on and first is None:
+                first = i
+        self._no_match.setVisible(first is None)
+        current = self._nav.currentRow()
+        if first is not None and not (self._nav.item(current).flags()
+                                      & Qt.ItemIsEnabled):
+            self._nav.setCurrentRow(first)
+
+    def matching_categories(self) -> list[str]:
+        """The categories the search leaves enabled, in their order."""
+        return [self._nav.item(i).data(Qt.UserRole)
+                for i in range(self._nav.count())
+                if self._nav.item(i).flags() & Qt.ItemIsEnabled]
+
+    def show_category(self, key: str) -> None:
+        """Open on the page of category ``key`` (see ``CATEGORIES``)."""
+        self._nav.setCurrentRow(self._page_index[key])
+
+    # ---- the 3D mouse rows --------------------------------------------------
+
+    def _build_ndof_rows(self, form, st) -> None:
         from views.ndof_input import load_settings, shared_input
         nd = load_settings()
-        mouse3d = QWidget()
-        form = QFormLayout(mouse3d)
         self._ndof_on = QCheckBox(tr("Navigate with a 3D mouse (SpaceMouse)"))
         self._ndof_on.setChecked(nd.enabled)
         form.addRow("", self._ndof_on)
@@ -606,11 +1217,12 @@ class PreferencesDialog(QDialog):
                 return
             self._ndof_loading = True
             try:
-                self._ndof_speed.setValue(round(global_speed * 100))
-                for axis, (action, invert, speed) in self._ndof_axes.items():
-                    action.setCurrentIndex(action.findData(mapping[axis]))
-                    invert.setChecked(inversion[axis])
-                    speed.setValue(round(speeds[axis] * 100))
+                with self._batched():
+                    self._ndof_speed.setValue(round(global_speed * 100))
+                    for axis, (action, invert, speed) in self._ndof_axes.items():
+                        action.setCurrentIndex(action.findData(mapping[axis]))
+                        invert.setChecked(inversion[axis])
+                        speed.setValue(round(speeds[axis] * 100))
             finally:
                 self._ndof_loading = False
 
@@ -649,169 +1261,13 @@ class PreferencesDialog(QDialog):
         self._ndof_save = QPushButton(tr("Save profile…"))
         self._ndof_reset = QPushButton(tr("Reset to defaults"))
         for button in (self._ndof_load, self._ndof_save, self._ndof_reset):
+            button.setAutoDefault(False)
             profile_buttons.addWidget(button)
+        profile_buttons.addStretch(1)
         form.addRow("", profile_buttons)
         self._ndof_load.clicked.connect(self._load_ndof_profile)
         self._ndof_save.clicked.connect(self._save_ndof_profile)
         self._ndof_reset.clicked.connect(self._reset_ndof_profile)
-        tabs.addTab(_ScrollingPage(mouse3d), tr("3D Mouse"))
-
-        # ---- Import ---------------------------------------------------------
-        imp = QWidget()
-        form = QFormLayout(imp)
-        self._obj_unit = QComboBox()
-        for key, label in _OBJ_UNITS:
-            self._obj_unit.addItem(tr(label), key)
-        self._obj_unit.setCurrentIndex(max(0, self._obj_unit.findData(
-            str(st.value("import/obj_unit", "m") or "m"))))
-        form.addRow(tr("Suggested unit for OBJ:"), self._obj_unit)
-
-        self._dxf_unit = QComboBox()
-        for key, label in _DXF_UNITS:
-            self._dxf_unit.addItem(tr(label), key)
-        self._dxf_unit.setCurrentIndex(max(0, self._dxf_unit.findData(
-            str(st.value("import/dxf_unit", "mm") or "mm"))))
-        form.addRow(tr("Suggested unit for DXF/DWG:"), self._dxf_unit)
-
-        self._coord = QComboBox()
-        self._coord.addItem(tr("Geographic (lat/lon)"), "geo")
-        self._coord.addItem(tr("UTM WGS84"), "utm")
-        self._coord.setCurrentIndex(max(0, self._coord.findData(
-            str(st.value("georef/coord_mode", "geo") or "geo"))))
-        form.addRow(tr("Coordinate entry:"), self._coord)
-        tabs.addTab(_ScrollingPage(imp), tr("Import"))
-
-        # ---- AI Assistant ---------------------------------------------------
-        ia = QWidget()
-        form = QFormLayout(ia)
-        self._provider = QComboBox()
-        self._provider.addItem(tr("Auto (by key prefix)"), "auto")
-        try:
-            from core import ai
-            for prov in ai.PROVIDERS:
-                self._provider.addItem(ai.PROVIDER_INFO[prov][0], prov)
-        except Exception:           # noqa: BLE001 — the tab, not the dialog
-            pass
-        self._provider.setCurrentIndex(max(0, self._provider.findData(
-            str(st.value("ia/proveedor", "auto") or "auto"))))
-        form.addRow(tr("Provider:"), self._provider)
-
-        self._api_key = QLineEdit(str(st.value("ia/api_key", "") or ""))
-        self._api_key.setEchoMode(QLineEdit.Password)
-        self._api_key.setPlaceholderText(tr("empty = local AI (Ollama, LM Studio)"))
-        form.addRow(tr("API key:"), self._api_key)
-        # The same note as the AI tab: a key the environment lends (#998).
-        self._key_env = QLabel("")
-        self._key_env.setWordWrap(True)
-        form.addRow("", self._key_env)
-        self._provider.currentIndexChanged.connect(self._refresh_key_env)
-        self._api_key.textChanged.connect(self._refresh_key_env)
-        self._refresh_key_env()
-
-        self._model = QLineEdit(str(st.value("ia/modelo", "") or ""))
-        self._model.setPlaceholderText(tr("model (default per provider)"))
-        form.addRow(tr("Model:"), self._model)
-
-        self._ollama = QLineEdit(str(st.value("ia/ollama_url",
-                                              "http://localhost:11434") or ""))
-        form.addRow(tr("Local AI URL:"), self._ollama)
-
-        self._shots = QCheckBox(tr("Send viewport screenshots to the model"))
-        self._shots.setChecked(str(st.value("ia/capturas", "1")) != "0")
-        form.addRow("", self._shots)
-        tabs.addTab(_ScrollingPage(ia), tr("AI Assistant"))
-
-        # ---- Units (of THIS document) ---------------------------------------
-        # Issue #33 (@pacaeiro): «when doing architecture I work in meters
-        # and with mechanical pieces all the work is in millimeters». The
-        # unit a bare number is typed in and every readout shows. It is a
-        # property of the document (it travels in the .igz), shown here
-        # because this is where people look for it (Marco, 2026-09-21).
-        from core import units as _units
-        from views.units_panel import UnitsPanel
-        scene = getattr(getattr(self._window, "viewport", None), "scene", None)
-        current = _units.model_units_of(scene)
-        # The units panel (profile, length, area, volume, angle, decimal
-        # separator, preview): everything a readout is shown with. Its rows
-        # and the ones below share one form, like the other pages.
-        self._units_panel = UnitsPanel(current)
-        self._initial_units = self._units_panel.settings()
-        form = self._units_panel.form
-        # Issue #121: the choice used to live only in the open document, so
-        # every new file went back to metres.
-        self._units_for_new = QCheckBox(tr("Also use for new documents"))
-        self._units_for_new.setChecked(
-            str(st.value(_UNITS_FOR_NEW_KEY, "1")).lower() not in ("0", "false"))
-        self._units_for_new_explicit = False
-        self._units_for_new.toggled.connect(self._units_for_new_toggled)
-        form.addRow("", self._units_for_new)
-        from views.units_start_dialog import ask_at_start
-        self._units_at_start = QCheckBox(tr("Ask which units to use at startup"))
-        self._units_at_start.setChecked(ask_at_start())
-        form.addRow("", self._units_at_start)
-        note = QLabel(tr(
-            "These are the units of the document you have open — they are "
-            "saved with it. A number typed without a unit is in this unit "
-            "(«2» is 2 mm in a millimetre document; «2m» is always 2 m), and "
-            "every length and area on screen is shown in it. The dimension "
-            "style follows it; its own panel can still set it apart."))
-        note.setWordWrap(True)
-        from views.theme import style as theme_style
-        theme_style(note, "color:{muted}; font-size:11px;")
-        form.addRow("", note)
-        un = QWidget()
-        page = QVBoxLayout(un)
-        page.addWidget(self._units_panel)
-        page.addStretch(1)
-        self._units_page = _ScrollingPage(un)
-        tabs.addTab(self._units_page, tr("Units"))
-
-        # ---- Keyboard shortcuts (issue #138) -------------------------------
-        # (Not wrapped: its list already scrolls on its own.)
-        from views.shortcuts import ShortcutsPanel
-        self._shortcuts = ShortcutsPanel(self._window)
-        tabs.addTab(self._shortcuts, tr("Keyboard shortcuts"))
-        self._tabs = tabs
-
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok
-                                   | QDialogButtonBox.Apply
-                                   | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        # Apply: the changes take effect and the dialog stays open.
-        self._apply_btn = buttons.button(QDialogButtonBox.Apply)
-        self._apply_btn.setText(tr("Apply"))
-        self._apply_btn.setAutoDefault(False)
-        self._apply_btn.setToolTip(tr(
-            "Apply the changes and keep Preferences open, to try several "
-            "options one after another."))
-        self._apply_btn.clicked.connect(self.apply)
-        # Back to how IngeTrazo comes: only the controls change, so OK
-        # saves it and Cancel still touches nothing.
-        self._defaults_btn = buttons.addButton(tr("Restore defaults"),
-                                               QDialogButtonBox.ResetRole)
-        # Never the default button: focused after a click it would take
-        # the highlight from OK, and Enter would restore again.
-        self._defaults_btn.setAutoDefault(False)
-        self._defaults_btn.setToolTip(tr(_DEFAULTS_NOTE))
-        self._defaults_btn.clicked.connect(self._ask_restore_defaults)
-        layout.addWidget(buttons)
-        self._buttons = buttons
-        screen = ((window.screen() if window is not None else None)
-                  or QGuiApplication.primaryScreen())
-        if screen is not None:
-            self.fit_to(screen.availableGeometry())
-
-    def fit_to(self, available: QRect) -> None:
-        """Open no bigger than ``available`` (the screen's free area), so
-        OK and Cancel stay reachable on a short laptop screen (#1336):
-        the pages scroll instead. With room to spare it opens at its
-        natural size, as before."""
-        self.layout().activate()
-        hint = self.sizeHint()
-        self.resize(min(hint.width(), max(available.width(), 1)),
-                    min(hint.height(),
-                        max(available.height() - _FRAME_ALLOWANCE, 1)))
 
     def _refresh_key_env(self, *_args) -> None:
         try:
@@ -848,11 +1304,12 @@ class PreferencesDialog(QDialog):
 
     def show_units_page(self) -> None:
         """Open on the Units page (Window ▸ Units…, Ctrl+U)."""
-        self._tabs.setCurrentWidget(self._units_page)
+        self.show_category("units")
 
     def show_shortcut_of(self, action) -> None:
-        """Open on the Keyboard shortcuts page with ``action`` picked."""
-        self._tabs.setCurrentWidget(self._shortcuts)
+        """Open on the Keyboard page with ``action`` picked."""
+        self._search.clear()
+        self.show_category("keyboard")
         self._shortcuts.pick(action)
 
     def _ndof_profile_from_ui(self):
@@ -887,6 +1344,8 @@ class PreferencesDialog(QDialog):
         if index < 0:
             self._ndof_preset.addItem(name, key)
             index = self._ndof_preset.findData(key)
+        if self._ndof_preset.currentIndex() == index:
+            self._changed("ndof")       # a new profile under the same name
         self._ndof_preset.setCurrentIndex(index)
 
     def _load_ndof_profile(self):
@@ -923,20 +1382,21 @@ class PreferencesDialog(QDialog):
         self._add_ndof_named_profile(name, self._ndof_profile_from_ui())
 
     def _reset_ndof_profile(self):
-        self._ndof_preset.setCurrentIndex(self._ndof_preset.findData("original"))
-        self._ndof_lock.setChecked(False)
-        # Explicitly reload even when Original is already selected.
-        if self._ndof_preset.currentData() == "original":
-            from core.ndof import DEFAULT_MAPPING
-            self._ndof_loading = True
-            self._ndof_speed.setValue(100)
-            for axis, (action, invert, speed) in self._ndof_axes.items():
-                action.setCurrentIndex(action.findData(DEFAULT_MAPPING[axis]))
-                invert.setChecked(False)
-                speed.setValue(100)
-            self._ndof_loading = False
+        with self._batched():
+            self._ndof_preset.setCurrentIndex(
+                self._ndof_preset.findData("original"))
+            self._ndof_lock.setChecked(False)
+            # Explicitly reload even when Original is already selected.
+            if self._ndof_preset.currentData() == "original":
+                from core.ndof import DEFAULT_MAPPING
+                self._ndof_loading = True
+                self._ndof_speed.setValue(100)
+                for axis, (action, invert, speed) in self._ndof_axes.items():
+                    action.setCurrentIndex(action.findData(DEFAULT_MAPPING[axis]))
+                    invert.setChecked(False)
+                    speed.setValue(100)
+                self._ndof_loading = False
 
-    # ---- Apply --------------------------------------------------------------
     # ---- Scale figure of new documents (#655) ----------------------------
 
     def _build_figure_rows(self, form, st) -> None:
@@ -955,8 +1415,8 @@ class PreferencesDialog(QDialog):
         self._figure.setCurrentIndex(max(0, self._figure.findData(pick)))
         form.addRow(tr("Scale figure:"), self._figure)
 
-        # The user's own picture: what is stored, a new file only once OK
-        # copies it into the data folder (Cancel leaves nothing behind).
+        # The user's own picture: what is stored, a new file only once
+        # Close copies it into the data folder.
         image = str(st.value(sf.KEY_IMAGE, "") or "")
         self._figure_image = image if Path(image).is_file() else ""
         self._figure_source = ""
@@ -1125,10 +1585,11 @@ class PreferencesDialog(QDialog):
             self.restore_defaults()
 
     def restore_defaults(self) -> None:
-        """Set every control to the value a fresh profile gets. Left alone:
-        the language (it has its own menu), the AI Assistant (a key and a
-        model are an account, not a taste), the keyboard shortcuts (their
-        page resets them) and the units, which belong to the document."""
+        """Set every control to the value a fresh profile gets, and apply
+        it. Left alone: the language (it has its own menu), the AI
+        Assistant (a key and a model are an account, not a taste), the
+        keyboard shortcuts (their page resets them) and the units, which
+        belong to the document."""
         from core import scale_figure as sf
         from core.ndof import NdofSettings
         from core.platform_choice import AUTO
@@ -1139,73 +1600,78 @@ class PreferencesDialog(QDialog):
         def pick(combo, data):
             combo.setCurrentIndex(max(0, combo.findData(data)))
 
-        pick(self._theme, DARK)
-        pick(self._accent, ORANGE)
-        from views.theme import AUTO_ICON_INK
-        pick(self._icon_ink, AUTO_ICON_INK)
-        pick(self._rest, "fade")
-        from views.viewport import EDIT_REST_FADE
-        self._rest_fade.setValue(round(EDIT_REST_FADE * 100))
-        self._autosave.setChecked(True)
-        self._autosave_min.setValue(5)
-        self._backup.setChecked(True)
-        self._thumbnail.setChecked(True)
-        self._undo_steps.setValue(200)
-        self._ask_section.setChecked(True)
-        self._hover_picture.setChecked(True)
-        self._check_updates.setChecked(True)
-        self._scale_figure.setChecked(True)
-        pick(self._figure, sf.DEFAULT_PICK)
-        pick(self._default_template, "")
-        self._templates_at_start.setChecked(True)
-        self._invert.setChecked(False)
-        self._invert_orbit.setChecked(False)
-        self._free_orbit.setChecked(False)
-        self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
-        pick(self._cursor_style, "tool")
-        from views import radial_menu as rm
-        self._radial_on.setChecked(False)
-        for combo, key in zip(self._radial_tools, rm.DEFAULT_TOOLS):
-            pick(combo, key)
-        pick(self._msaa, 4)
-        self._soft_shadows.setChecked(False)
-        pick(self._soft_level, 2)
-        pick(self._icon_px, default_toolbar_icon_px())
-        pick(self._ext_menus, "auto")
-        pick(self._platform, AUTO)
-        if self._rust.isEnabled():
-            self._rust.setChecked(_native.DEFAULT == "1")
+        with self._batched():
+            pick(self._theme, DARK)
+            pick(self._accent, ORANGE)
+            from views.theme import AUTO_ICON_INK
+            pick(self._icon_ink, AUTO_ICON_INK)
+            pick(self._rest, "fade")
+            from views.viewport import EDIT_REST_FADE
+            self._rest_fade.setValue(round(EDIT_REST_FADE * 100))
+            self._autosave.setChecked(True)
+            self._autosave_min.setValue(5)
+            self._backup.setChecked(True)
+            self._thumbnail.setChecked(True)
+            self._undo_steps.setValue(200)
+            self._ask_section.setChecked(True)
+            self._hover_picture.setChecked(True)
+            self._check_updates.setChecked(True)
+            self._scale_figure.setChecked(True)
+            pick(self._figure, sf.DEFAULT_PICK)
+            pick(self._default_template, "")
+            self._templates_at_start.setChecked(True)
+            self._invert.setChecked(False)
+            self._invert_orbit.setChecked(False)
+            self._free_orbit.setChecked(False)
+            self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
+            pick(self._cursor_style, "tool")
+            from views import radial_menu as rm
+            self._radial_on.setChecked(False)
+            for combo, key in zip(self._radial_tools, rm.DEFAULT_TOOLS):
+                pick(combo, key)
+            pick(self._msaa, 4)
+            self._soft_shadows.setChecked(False)
+            pick(self._soft_level, 2)
+            pick(self._icon_px, default_toolbar_icon_px())
+            pick(self._ext_menus, "auto")
+            pick(self._platform, AUTO)
+            if self._rust.isEnabled():
+                self._rust.setChecked(_native.DEFAULT == "1")
 
-        # The 3D Mouse page has its own reset (Original mapping, every axis
-        # at 100 %, nothing inverted); the saved named profiles stay.
-        nd = NdofSettings()
-        self._ndof_on.setChecked(nd.enabled)
-        self._reset_ndof_profile()
-        self._ndof_lock.setChecked(nd.lock_rotation)
+            # The 3D Mouse section has its own reset (Original mapping,
+            # every axis at 100 %, nothing inverted); the saved named
+            # profiles stay.
+            nd = NdofSettings()
+            self._ndof_on.setChecked(nd.enabled)
+            self._reset_ndof_profile()
+            self._ndof_lock.setChecked(nd.lock_rotation)
 
-        pick(self._obj_unit, "m")
-        pick(self._dxf_unit, "mm")
-        pick(self._coord, "geo")
+            pick(self._obj_unit, "m")
+            pick(self._dxf_unit, "mm")
+            pick(self._coord, "geo")
 
-        # Quietly: an explicit tick would copy this document's units over
-        # the ones new documents start with.
-        self._units_for_new.blockSignals(True)
-        self._units_for_new.setChecked(True)
-        self._units_for_new.blockSignals(False)
-        self._units_at_start.setChecked(True)
+            # Quietly: an explicit tick would copy this document's units
+            # over the ones new documents start with.
+            self._units_for_new.blockSignals(True)
+            self._units_for_new.setChecked(True)
+            self._units_for_new.blockSignals(False)
+            self._units_at_start.setChecked(True)
 
-    def accept(self) -> None:  # noqa: D102 — QDialog override
-        self.apply()
-        super().accept()
+    # ---- Apply --------------------------------------------------------------
 
     def apply(self) -> None:
-        """Save and apply every page as it stands, leaving the dialog
-        open: Apply tries one choice after another (an icon colour, a
-        theme, a size) without closing Preferences each time. OK is Apply
-        and close; Cancel after an Apply keeps what was applied."""
-        st = QSettings()
+        """Save and apply every section as it stands. Each change already
+        applies its own section as it is made; this is everything at once
+        (what the old Apply button did), kept for scripts and tests."""
+        self._pending.clear()
+        self._final = True
+        try:
+            self._run(*_SECTION_ORDER)
+        finally:
+            self._final = False
 
-        # Units of the open document (issue #33).
+    def _apply_units(self, st) -> None:
+        """Units of the open document (issue #33)."""
         from core import units as _units
         scene = getattr(getattr(self._window, "viewport", None), "scene", None)
         chosen = self._units_panel.settings()
@@ -1227,10 +1693,15 @@ class PreferencesDialog(QDialog):
                 _units.remember_new_document_units(chosen)
         from views.units_start_dialog import set_ask_at_start
         set_ask_at_start(self._units_at_start.isChecked())
+        # What is applied is the new starting point: the next change
+        # compares with it, and does not redo the units.
+        self._initial_units = chosen
+        self._units_for_new_explicit = False
 
-        # Language: same contract as the menu (persists; applies on restart).
-        # Reverting a still-pending change back to the running language just
-        # rewrites the stored value — no restart note for a no-op (nor for
+    def _apply_language(self, st) -> None:
+        # Same contract as the menu (persists; shown at the next start, the
+        # note beside the box says so). Going back to the running language
+        # just rewrites the stored value: no note for a no-op (nor for
         # "Same as the system" when the system's is the running language).
         code = self._lang.currentData()
         saved = str(st.value("language") or SYSTEM_LANGUAGE)
@@ -1240,11 +1711,9 @@ class PreferencesDialog(QDialog):
             if lang != current_language():
                 from core.i18n import set_language
                 set_language(lang)
-                QMessageBox.information(
-                    self, tr("Language changed"),
-                    tr("Restart IngeTrazo to apply the new language."))
 
-        # Theme: applies at once (a no-op re-apply is cheap).
+    def _apply_theme(self, st) -> None:
+        # Applies at once (a no-op re-apply is cheap).
         from views.theme import apply_theme, save_theme, saved_theme
         theme = self._theme.currentData()
         if theme != saved_theme():
@@ -1252,6 +1721,7 @@ class PreferencesDialog(QDialog):
             from PySide6.QtWidgets import QApplication
             apply_theme(QApplication.instance(), theme)
 
+    def _apply_accent(self, st) -> None:
         from views.theme import apply_accent, save_accent, saved_accent
         accent = self._accent.currentData()
         from views.theme import save_icon_ink, saved_icon_ink
@@ -1266,9 +1736,10 @@ class PreferencesDialog(QDialog):
             # The same repaint as the accent: every drawn icon again.
             apply_accent(QApplication.instance())
 
-        # Rest-of-model mode: through the viewport (it persists the setting),
-        # then the Camera menu checkmark follows.
-        # Every project's viewport, so a tab in the back follows too (#1066).
+    def _apply_rest(self, st) -> None:
+        # Rest-of-model mode: through the viewport (it persists the
+        # setting), then the Camera menu checkmark follows. Every project's
+        # viewport, so a tab in the back follows too (#1066).
         fade = self._rest_fade.value() / 100.0
         mode = self._rest.currentData()
         mode_changed = mode != self._window.viewport.edit_rest_mode
@@ -1283,6 +1754,7 @@ class PreferencesDialog(QDialog):
             if act is not None:
                 act.setChecked(True)
 
+    def _apply_files(self, st) -> None:
         _gs.set_value("autosave", "1" if self._autosave.isChecked() else "0",
                       st)
         _gs.set_value("autosave_min", self._autosave_min.value(), st)
@@ -1290,35 +1762,49 @@ class PreferencesDialog(QDialog):
         _gs.set_value("save_thumbnail",
                       "1" if self._thumbnail.isChecked() else "0", st)
         _gs.set_value("save_format", self._save_format.currentData(), st)
+        _gs.set_value("undo_steps", int(self._undo_steps.value()), st)
+        history = getattr(getattr(self._window, "viewport", None), "history", None)
+        if history is not None:
+            history.max_steps = int(self._undo_steps.value())
+        setup = getattr(self._window, "_setup_autosave", None)
+        if callable(setup):
+            setup()                     # re-arm the timer with the new pace
+
+    def _apply_flags(self, st) -> None:
         st.setValue("section/ask_name",
                     "1" if self._ask_section.isChecked() else "0")
         st.setValue("tabs/hover_picture",
                     "1" if self._hover_picture.isChecked() else "0")
         from core.update_check import KEY_AUTO
         st.setValue(KEY_AUTO, "1" if self._check_updates.isChecked() else "0")
+
+    def _apply_new_document(self, st) -> None:
         st.setValue("new_document/scale_figure",
                     "1" if self._scale_figure.isChecked() else "0")
-        self._save_figure(st)
         from core import templates as _templates
         _templates.set_default(self._default_template.currentData(), st)
         _templates.set_show_at_start(self._templates_at_start.isChecked(), st)
-        _gs.set_value("undo_steps", int(self._undo_steps.value()), st)
-        history = getattr(getattr(self._window, "viewport", None), "history", None)
-        if history is not None:
-            history.max_steps = int(self._undo_steps.value())
+
+    def _apply_figure(self, st) -> None:
+        # A new picture of one's own is copied into the data folder once,
+        # at Close: not one copy for every picture tried on the way.
+        if (self._figure_is_custom() and self._figure_source
+                and not getattr(self, "_final", False)):
+            self._pending.add("figure")
+            return
+        self._save_figure(st)
+
+    def _apply_platform(self, st) -> None:
         _gs.set_value("platform", self._platform.currentData(), st)
+
+    def _apply_rust(self, st) -> None:
         rust = "1" if self._rust.isChecked() else "0"
         if self._rust.isEnabled() and rust != str(
                 _gs.value(_native.SETTING, _native.DEFAULT, st)):
             _gs.set_value(_native.SETTING, rust, st)
             _native.chosen_by_user(st)
-            QMessageBox.information(
-                self, tr("Rust engine"),
-                tr("Restart IngeTrazo to switch the engine."))
-        setup = getattr(self._window, "_setup_autosave", None)
-        if callable(setup):
-            setup()                     # re-arm the timer with the new pace
 
+    def _apply_ndof(self, st) -> None:
         from core.ndof import NdofSettings
         from views.ndof_input import save_settings
         nd = NdofSettings(enabled=self._ndof_on.isChecked(),
@@ -1346,11 +1832,27 @@ class PreferencesDialog(QDialog):
                     else "")
         save_settings(nd)                # every window reads it live
 
+    def _apply_nav(self, st) -> None:
+        viewports = self._viewports()
         st.setValue("nav/invert_wheel",
                     "1" if self._invert.isChecked() else "0")
-        viewports = self._viewports()
         for v in viewports:
             v._invert_wheel = self._invert.isChecked()
+        st.setValue("nav/invert_orbit_y",
+                    "1" if self._invert_orbit.isChecked() else "0")
+        for v in viewports:
+            v._invert_orbit_y = self._invert_orbit.isChecked()
+        st.setValue("nav/free_orbit",
+                    "1" if self._free_orbit.isChecked() else "0")
+        for v in viewports:
+            v._free_orbit = self._free_orbit.isChecked()
+        st.setValue("nav/middle_drag_pans",
+                    "1" if self._middle_pans.isChecked() else "0")
+        self._window.viewport._middle_drag_pans = self._middle_pans.isChecked()
+        # First Person reads it on every look move: nothing to push.
+        st.setValue("walk/look_sensitivity", int(self._look_sens.value()))
+
+    def _apply_cursor(self, st) -> None:
         _gs.set_value("cursor_style", self._cursor_style.currentData(), st)
         from views import radial_menu as rm
         rm.save(self._radial_on.isChecked(),
@@ -1360,26 +1862,10 @@ class PreferencesDialog(QDialog):
         if callable(reapply):
             reapply()                  # the active tool's pointer at once
 
-        st.setValue("nav/invert_orbit_y",
-                    "1" if self._invert_orbit.isChecked() else "0")
-        for v in viewports:
-            v._invert_orbit_y = self._invert_orbit.isChecked()
-
-        st.setValue("nav/free_orbit",
-                    "1" if self._free_orbit.isChecked() else "0")
-        for v in viewports:
-            v._free_orbit = self._free_orbit.isChecked()
-
-        st.setValue("nav/middle_drag_pans",
-                    "1" if self._middle_pans.isChecked() else "0")
-        self._window.viewport._middle_drag_pans = self._middle_pans.isChecked()
-
-        # First Person reads it on every look move: nothing to push.
-        st.setValue("walk/look_sensitivity", int(self._look_sens.value()))
-
+    def _apply_msaa(self, st) -> None:
         msaa = self._msaa.currentData()
         st.setValue("display/msaa", msaa)
-        for vp in viewports:
+        for vp in self._viewports():
             if getattr(vp, "_msaa", None) != msaa:
                 vp._msaa = msaa
                 # Void the FBO size so the next paint rebuilds it at the new
@@ -1389,15 +1875,17 @@ class PreferencesDialog(QDialog):
                 if callable(update):
                     update()
 
+    def _apply_soft_shadows(self, st) -> None:
         # The same switch as the Shadows dropdown's (#1587), which follows.
         from views.viewport._support import set_soft_shadows
-        set_soft_shadows(viewports, self._soft_shadows.isChecked(),
+        set_soft_shadows(self._viewports(), self._soft_shadows.isChecked(),
                          int(self._soft_level.currentData()), st)
         refresh_soft = getattr(getattr(self._window, "shadows_panel", None),
                                "refresh_soft_shadows", None)
         if callable(refresh_soft):
             refresh_soft()
 
+    def _apply_icon_px(self, st) -> None:
         px = int(self._icon_px.currentData())
         from views.icons import toolbar_icon_px
         if px != toolbar_icon_px():
@@ -1408,12 +1896,15 @@ class PreferencesDialog(QDialog):
                 from views.icons import save_toolbar_icon_px
                 save_toolbar_icon_px(px)
 
+    def _apply_ext_menus(self, st) -> None:
         _gs.set_value("ext_menus", self._ext_menus.currentData(), st)
 
+    def _apply_import(self, st) -> None:
         st.setValue("import/obj_unit", self._obj_unit.currentData())
         st.setValue("import/dxf_unit", self._dxf_unit.currentData())
         st.setValue("georef/coord_mode", self._coord.currentData())
 
+    def _apply_ai(self, st) -> None:
         st.setValue("ia/proveedor", self._provider.currentData())
         st.setValue("ia/api_key", self._api_key.text())
         st.setValue("ia/modelo", self._model.text().strip())
@@ -1423,7 +1914,3 @@ class PreferencesDialog(QDialog):
         panel = getattr(self._window, "_ai_assistant", None)
         if panel is not None:          # the AI tab lives on: show the change
             panel._load_settings()
-        # What is applied is the new starting point: a second Apply (or
-        # OK) compares with it, and does not redo the units.
-        self._initial_units = chosen
-        self._units_for_new_explicit = False

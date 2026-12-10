@@ -77,11 +77,11 @@ def test_on_a_short_screen_it_opens_within_it_with_the_buttons_in_reach():
     dlg.show()
     QApplication.processEvents()
     try:
-        # OK and Cancel sit inside the dialog, not cut off below it.
+        # Close sits inside the dialog, not cut off below it.
         assert dlg._buttons.isVisible()
         assert dlg._buttons.geometry().bottom() < dlg.height()
-        # The tallest page scrolls instead.
-        dlg._tabs.setCurrentIndex(0)
+        # The tallest page (Navigation, with the 3D mouse) scrolls instead.
+        dlg.show_category("navigation")
         QApplication.processEvents()
         page = dlg._tabs.currentWidget()
         assert isinstance(page, QScrollArea)
@@ -98,8 +98,8 @@ def test_with_room_to_spare_it_opens_at_its_natural_size():
 
 def test_the_pages_are_all_there_and_units_still_opens_on_its_page():
     dlg = PreferencesDialog(_Win())
-    names = [dlg._tabs.tabText(i) for i in range(dlg._tabs.count())]
-    assert len(names) == 6
+    names = [dlg._nav.item(i).text() for i in range(dlg._nav.count())]
+    assert len(names) == len(prefs_mod.CATEGORIES) == dlg._tabs.count()
     for i in range(dlg._tabs.count()):
         page = dlg._tabs.widget(i)
         if page is dlg._shortcuts:          # its list scrolls on its own
