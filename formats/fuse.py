@@ -12,8 +12,8 @@ melts at that scale, so imports get this dedicated O(F) pass instead:
 - a region's boundary is the edges used exactly once — trace them into
   closed loops; the largest is the outer contour, the rest are holes.
 
-Anything irregular (non-manifold edge use, boundary vertex of degree ≠ 2,
-open walks) bails out to the original loops for that region — the pass only
+Anything irregular (non-manifold edge use, boundary vertex of odd degree)
+bails out to the original loops for that region — the pass only
 ever merges what it can prove clean.
 """
 from __future__ import annotations
@@ -301,32 +301,25 @@ def _trace_region(loops):
         a, b = tuple(e)
         adj.setdefault(a, []).append(b)
         adj.setdefault(b, []).append(a)
-    if any(len(v) != 2 for v in adj.values()):
-        return None                       # touching contours — keep triangles
-    # Walk the boundary into closed loops.
+    if any(len(v) % 2 for v in adj.values()):
+        return None                       # open boundary — keep triangles
+    # Walk the boundary into closed loops. Where two contours touch at a
+    # corner (a hole meeting the outline, #1863) four boundary edges meet;
+    # the walk passes that corner twice and is cut there into simple loops.
     unvisited = set(boundary)
     traced: list = []
     while unvisited:
-        e0 = next(iter(unvisited))
-        start, cur = tuple(e0)
-        unvisited.discard(e0)
-        walk = [start, cur]
-        while True:
-            a, b = adj[cur]
-            nxt = b if a == walk[-2] else a
-            edge = frozenset((cur, nxt))
-            if edge not in unvisited:
-                break
-            unvisited.discard(edge)
-            if nxt == start:
-                break
-            walk.append(nxt)
+        start, cur = tuple(unvisited.pop())
+        walk = [start]
+        while cur != start:
+            walk.append(cur)
+            nxt = next(k for k in adj[cur] if frozenset((cur, k)) in unvisited)
+            unvisited.discard(frozenset((cur, nxt)))
             cur = nxt
-        if walk[-1] == start:
-            walk.pop()
-        if len(walk) < 3:
-            return None
-        traced.append([QVector3D(pos[k]) for k in walk])
+        for loop in _simple_loops(walk):
+            if len(loop) < 3:
+                return None
+            traced.append([QVector3D(pos[k]) for k in loop])
     # Largest loop is the outer contour; orient it with the region's normal,
     # holes against it (the triangulator's convention for nested loops).
     n_ref = loops[0][2]
@@ -341,6 +334,23 @@ def _trace_region(loops):
             lp = list(reversed(lp))
         holes.append(lp)
     return (outer, holes, loops[0][1], [pts for pts, _a, _n in loops])
+
+
+def _simple_loops(walk):
+    """A closed walk cut at every corner it passes more than once."""
+    loops: list = []
+    stack: list = []
+    at: dict = {}
+    for k in walk + walk[:1]:
+        i = at.get(k)
+        if i is not None:
+            loops.append(stack[i:])
+            for q in stack[i:]:
+                del at[q]
+            del stack[i:]
+        at[k] = len(stack)
+        stack.append(k)
+    return loops
 
 
 def _smooth_sig(attrs):
