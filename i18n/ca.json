@@ -5315,5 +5315,7 @@
  "Top elevation": "Cota superior",
  "Yes": "Sí",
  "then by": "després per",
- "{name} (base quantity)": "{name} (quantitat base)"
+ "{name} (base quantity)": "{name} (quantitat base)",
+ "Column heading": "Capçalera de columna",
+ "The heading of the selected column on the sheet (empty: its default name).": "La capçalera de la columna triada al plànol (buit: el seu nom per defecte)."
 }

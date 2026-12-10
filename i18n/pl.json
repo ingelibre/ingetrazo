@@ -5321,5 +5321,7 @@
  "Top elevation": "Rzędna górna",
  "Yes": "Tak",
  "then by": "następnie według",
- "{name} (base quantity)": "{name} (ilość bazowa)"
+ "{name} (base quantity)": "{name} (ilość bazowa)",
+ "Column heading": "Nagłówek kolumny",
+ "The heading of the selected column on the sheet (empty: its default name).": "Nagłówek wybranej kolumny na arkuszu (puste: nazwa domyślna)."
 }

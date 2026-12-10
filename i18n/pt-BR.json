@@ -5319,5 +5319,7 @@
  "Top elevation": "Cota superior",
  "Yes": "Sim",
  "then by": "depois por",
- "{name} (base quantity)": "{name} (quantidade base)"
+ "{name} (base quantity)": "{name} (quantidade base)",
+ "Column heading": "Cabeçalho da coluna",
+ "The heading of the selected column on the sheet (empty: its default name).": "O cabeçalho da coluna escolhida na prancha (vazio: seu nome padrão)."
 }

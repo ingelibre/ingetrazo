@@ -5313,5 +5313,7 @@
  "Top elevation": "上端高さ",
  "Yes": "はい",
  "then by": "次に",
- "{name} (base quantity)": "{name}(基本数量)"
+ "{name} (base quantity)": "{name}(基本数量)",
+ "Column heading": "列見出し",
+ "The heading of the selected column on the sheet (empty: its default name).": "シート上の選択した列の見出し(空欄:既定の名前)。"
 }

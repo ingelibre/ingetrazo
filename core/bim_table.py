@@ -127,8 +127,30 @@ def valid_key(key) -> bool:
 
 
 def summable(key: str) -> bool:
-    """Numbers that add up over a group (count, metrado, quantities)."""
+    """Number columns that may add up over a group: the count, the metrado
+    and the base quantities (see :func:`adds_up` for which really do)."""
     return key in SUM_KEYS or key.startswith(QUANTITY_PREFIX)
+
+
+#: Base quantities in metres that still add up: a length of beams or
+#: pipes, a perimeter. Any other length (a window's Width, a slab's Depth)
+#: is a size of one object — a group shows its range, never a sum.
+_ADDING_LENGTHS = ("Length", "Perimeter")
+
+
+def adds_up(key: str, elements) -> bool:
+    """Whether column ``key`` is summed over ``elements``: the count, the
+    metrado, areas, volumes and weights do; a size in metres does not."""
+    if key in SUM_KEYS:
+        return True
+    if not key.startswith(QUANTITY_PREFIX):
+        return False
+    name = key[len(QUANTITY_PREFIX):]
+    if any(name.endswith(n) for n in _ADDING_LENGTHS):
+        return True
+    units = {value_of(e, key)[1] for e in elements
+             if value_of(e, key)[0] is not None}
+    return bool(units) and units != {"m"}
 
 
 def key_label(key: str) -> str:
@@ -145,9 +167,14 @@ def key_label(key: str) -> str:
     return tr(_LABELS.get(key, key))
 
 
-def header_text(key: str) -> str:
-    """A column's heading on paper: short — a property or quantity reads
-    its own name."""
+def header_text(key: str, tb=None) -> str:
+    """A column's heading on paper: the text the user typed for it on
+    table ``tb``, else a short default — a property or quantity reads its
+    own name."""
+    custom = getattr(tb, "headings", None)
+    if isinstance(custom, dict) and isinstance(custom.get(key), str) \
+            and custom[key].strip():
+        return custom[key].strip()
     if key.startswith(QUANTITY_PREFIX):
         return key[len(QUANTITY_PREFIX):]
     if key.startswith(PROPERTY_PREFIX):
@@ -418,7 +445,7 @@ def _cell(key: str, group: list, decimals: int, sums_only=False) -> str:
     rows) leaves the non-summed columns blank."""
     if key == "count":
         return str(len(group))
-    if summable(key):
+    if adds_up(key, group):
         sums: dict = {}
         for e in group:
             value, unit = value_of(e, key)
@@ -513,7 +540,7 @@ def bim_table(elements, tb) -> tuple:
     The total row is ``None`` when ``show_total`` is off or nothing is
     listed."""
     cols = table_columns(tb)
-    header = [header_text(c) for c in cols]
+    header = [header_text(c, tb) for c in cols]
     items = table_elements(elements, tb)
     groups = group_keys(tb)
     d = tb.decimals
@@ -541,9 +568,9 @@ def bim_table(elements, tb) -> tuple:
                 if tb.group_headings and tb.subtotals:
                     first = f"{tr('Subtotal')} ({len(sub)})"
                     cells = [first] + [
-                        _cell(c, sub, d, sums_only=True) if summable(c)
-                        else "" for c in cols[1:]]
-                    if summable(cols[0]):
+                        _cell(c, sub, d, sums_only=True)
+                        for c in cols[1:]]
+                    if adds_up(cols[0], sub):
                         cells[0] = (f"{tr('Subtotal')}: "
                                     f"{_cell(cols[0], sub, d)}")
                     rows.append(BimRow(tuple(cells), "subtotal", level))
@@ -578,11 +605,11 @@ def bim_table(elements, tb) -> tuple:
     if tb.show_total and items:
         cells = []
         for i, c in enumerate(cols):
-            if summable(c):
+            if adds_up(c, items):
                 cells.append(_cell(c, items, d))
             else:
                 cells.append(tr("Total") if i == 0 else "")
-        if summable(cols[0]):
+        if adds_up(cols[0], items):
             cells[0] = f"{tr('Total')}: {cells[0]}"
         total = BimRow(tuple(cells), "total")
     return header, rows, total

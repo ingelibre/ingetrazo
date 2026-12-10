@@ -85,7 +85,8 @@ def test_a_list_writes_one_row_per_object_sorted_by_the_group_column():
     assert header == ["Name", "Storey", "Width", "Quantity"]
     assert _cells(rows) == [("W2", "First", "0.80 m", "1 pcs"),
                             ("W1", "Ground", "1.20 m", "1 pcs")]
-    assert total.cells == ("Total", "", "2.00 m", "2 pcs")
+    # a window's width is a size, not an amount: never summed
+    assert total.cells == ("Total", "", "", "2 pcs")
 
 
 def test_a_summary_groups_by_storey_text_columns_show_a_common_value():
@@ -115,12 +116,36 @@ def test_windows_listed_per_outliner_floor_in_the_outliners_order():
     assert [(r.kind, r.cells) for r in rows] == [
         ("heading", ("Ground floor",)),
         ("row", ("W1", "1.20 m", "1.50 m", "0.90 m", "EI30", "1")),
-        ("subtotal", ("Subtotal (1)", "1.20 m", "1.50 m", "", "", "1")),
+        ("subtotal", ("Subtotal (1)", "", "", "", "", "1")),
         ("heading", ("First floor",)),
         ("row", ("W2", "0.80 m", EMPTY, "1.10 m", EMPTY, "1")),
-        ("subtotal", ("Subtotal (1)", "0.80 m", EMPTY, "", "", "1")),
+        ("subtotal", ("Subtotal (1)", "", "", "", "", "1")),
     ]
-    assert total.cells == ("Total", "2.00 m", "1.50 m", "", "", "2")
+    assert total.cells == ("Total", "", "", "", "", "2")
+
+
+def test_areas_volumes_and_lengths_add_up_sizes_show_a_range():
+    els = [_el("IfcBeam", "B1", quantities={"Length": (4.0, "m"),
+                                            "Width": (0.2, "m"),
+                                            "GrossVolume": (0.4, "m3")}),
+           _el("IfcBeam", "B2", quantities={"Length": (6.0, "m"),
+                                            "Width": (0.3, "m"),
+                                            "GrossVolume": (0.9, "m3")})]
+    tb = TablaBim(columns=["q:Length", "q:Width", "q:GrossVolume"])
+    _h, rows, total = bim_table(els, tb)
+    assert _cells(rows) == [("IfcBeam", "10.00 m", "0.20 – 0.30 m",
+                             "1.30 m³")]
+    assert total.cells == ("Total", "10.00 m", "", "1.30 m³")
+
+
+def test_column_headings_can_be_typed():
+    tb = TablaBim(group_by=["outline:2"], columns=["count"],
+                  headings={"outline:2": "Floor", "count": "  "})
+    header, _r, _t = bim_table(ELEMENTS, tb)
+    assert header == ["Floor", "Count"]
+    back = Composicion.from_dict(
+        Composicion(bim_tables=[tb]).to_dict()).bim_tables[0]
+    assert back.headings == {"outline:2": "Floor", "count": "  "}
 
 
 def test_headings_and_subtotals_can_be_switched_off():

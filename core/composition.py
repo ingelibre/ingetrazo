@@ -1136,6 +1136,9 @@ class TablaBim:
     group_headings: bool = True
     #: …and a subtotal row closes each group (outer groups of a summary).
     subtotals: bool = True
+    #: Column headings typed by the user, by key (``{"outline:2":
+    #: "Floor"}``); a key not here reads its default heading.
+    headings: dict = field(default_factory=dict)
     classes: list = field(default_factory=list)
     filter: str = ""
     decimals: int = 2

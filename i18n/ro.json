@@ -5312,5 +5312,7 @@
  "Top elevation": "Cotă superioară",
  "Yes": "Da",
  "then by": "apoi după",
- "{name} (base quantity)": "{name} (cantitate de bază)"
+ "{name} (base quantity)": "{name} (cantitate de bază)",
+ "Column heading": "Antetul coloanei",
+ "The heading of the selected column on the sheet (empty: its default name).": "Antetul coloanei alese pe planșă (gol: numele implicit)."
 }

@@ -5312,5 +5312,7 @@
  "Top elevation": "Cota superior",
  "Yes": "Sí",
  "then by": "luego por",
- "{name} (base quantity)": "{name} (cantidad base)"
+ "{name} (base quantity)": "{name} (cantidad base)",
+ "Column heading": "Encabezado de columna",
+ "The heading of the selected column on the sheet (empty: its default name).": "El encabezado de la columna elegida en la lámina (vacío: su nombre por defecto)."
 }

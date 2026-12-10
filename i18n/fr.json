@@ -5313,5 +5313,7 @@
  "Top elevation": "Cote supérieure",
  "Yes": "Oui",
  "then by": "puis par",
- "{name} (base quantity)": "{name} (quantité de base)"
+ "{name} (base quantity)": "{name} (quantité de base)",
+ "Column heading": "Titre de colonne",
+ "The heading of the selected column on the sheet (empty: its default name).": "Le titre de la colonne choisie sur la feuille (vide : son nom par défaut)."
 }

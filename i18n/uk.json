@@ -5321,5 +5321,7 @@
  "Top elevation": "Позначка верху",
  "Yes": "Так",
  "then by": "потім за",
- "{name} (base quantity)": "{name} (базова кількість)"
+ "{name} (base quantity)": "{name} (базова кількість)",
+ "Column heading": "Заголовок стовпця",
+ "The heading of the selected column on the sheet (empty: its default name).": "Заголовок вибраного стовпця на аркуші (порожньо: назва за замовчуванням)."
 }

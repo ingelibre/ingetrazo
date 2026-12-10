@@ -5316,5 +5316,7 @@
  "Top elevation": "ລະດັບເທິງ",
  "Yes": "ແມ່ນ",
  "then by": "ແລ້ວຕາມ",
- "{name} (base quantity)": "{name} (ປະລິມານພື້ນຖານ)"
+ "{name} (base quantity)": "{name} (ປະລິມານພື້ນຖານ)",
+ "Column heading": "ຫົວຖັນ",
+ "The heading of the selected column on the sheet (empty: its default name).": "ຫົວຂອງຖັນທີ່ເລືອກໃນແຜ່ນ (ຫວ່າງ: ຊື່ເລີ່ມຕົ້ນ)."
 }

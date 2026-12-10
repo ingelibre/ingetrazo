@@ -5312,5 +5312,7 @@
  "Top elevation": "Кота горе",
  "Yes": "Да",
  "then by": "потоа по",
- "{name} (base quantity)": "{name} (основна количина)"
+ "{name} (base quantity)": "{name} (основна количина)",
+ "Column heading": "Наслов на колона",
+ "The heading of the selected column on the sheet (empty: its default name).": "Насловот на избраната колона на листот (празно: стандардното име)."
 }

@@ -5312,5 +5312,7 @@
  "Top elevation": "Goiko kota",
  "Yes": "Bai",
  "then by": "ondoren honen arabera",
- "{name} (base quantity)": "{name} (oinarrizko kantitatea)"
+ "{name} (base quantity)": "{name} (oinarrizko kantitatea)",
+ "Column heading": "Zutabearen goiburua",
+ "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia)."
 }

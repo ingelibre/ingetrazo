@@ -5316,5 +5316,7 @@
  "Top elevation": "Elevasi atas",
  "Yes": "Ya",
  "then by": "lalu menurut",
- "{name} (base quantity)": "{name} (kuantitas dasar)"
+ "{name} (base quantity)": "{name} (kuantitas dasar)",
+ "Column heading": "Judul kolom",
+ "The heading of the selected column on the sheet (empty: its default name).": "Judul kolom yang dipilih pada lembar (kosong: nama bawaannya)."
 }

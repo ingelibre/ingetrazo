@@ -5313,5 +5313,7 @@
  "Top elevation": "상단 높이",
  "Yes": "예",
  "then by": "다음 기준",
- "{name} (base quantity)": "{name}(기본 수량)"
+ "{name} (base quantity)": "{name}(기본 수량)",
+ "Column heading": "열 제목",
+ "The heading of the selected column on the sheet (empty: its default name).": "시트에서 선택한 열의 제목(비우면 기본 이름)."
 }

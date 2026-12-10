@@ -5313,5 +5313,7 @@
  "Top elevation": "顶标高",
  "Yes": "是",
  "then by": "然后按",
- "{name} (base quantity)": "{name}(基本数量)"
+ "{name} (base quantity)": "{name}(基本数量)",
+ "Column heading": "列标题",
+ "The heading of the selected column on the sheet (empty: its default name).": "所选列在图纸上的标题(留空:默认名称)。"
 }

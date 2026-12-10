@@ -9196,6 +9196,13 @@ class ComposerWindow(QMainWindow):
         moves.addWidget(self.bt_col_down)
         moves.addStretch(1)
         form.addRow(moves)
+        self.bt_heading = QLineEdit()
+        self.bt_heading.setToolTip(tr(
+            "The heading of the selected column on the sheet (empty: its "
+            "default name)."))
+        self.bt_heading.editingFinished.connect(self._on_bim_table_props)
+        self.bt_columns.currentRowChanged.connect(self._sync_bim_heading)
+        form.addRow(tr("Column heading"), self.bt_heading)
         self.bt_classes = QLineEdit()
         self.bt_classes.setPlaceholderText(tr("All classes"))
         self.bt_classes.setToolTip(tr(
@@ -14410,6 +14417,8 @@ class ComposerWindow(QMainWindow):
             if valid_key(k) and k not in keys:
                 keys.append(k)
         self._fill_bim_key_combos(keys, groups, tb.sort_by)
+        self._bim_headings = dict(tb.headings) if isinstance(
+            tb.headings, dict) else {}
         self.bt_sort_desc.setChecked(bool(tb.sort_desc))
         self.bt_headings.setChecked(bool(tb.group_headings))
         self.bt_subtotals.setChecked(bool(tb.subtotals))
@@ -14463,6 +14472,20 @@ class ComposerWindow(QMainWindow):
         if 0 <= current < self.bt_columns.count():
             self.bt_columns.setCurrentRow(current)
         self.bt_columns.blockSignals(False)
+        self._sync_bim_heading()
+
+    def _sync_bim_heading(self, *_a) -> None:
+        """The heading field shows the selected column's own heading."""
+        from core.bim_table import header_text
+        it = self.bt_columns.currentItem()
+        was = self._updating
+        self._updating = True
+        key = it.data(Qt.UserRole) if it is not None else None
+        self.bt_heading.setEnabled(key is not None)
+        self.bt_heading.setPlaceholderText(header_text(key) if key else "")
+        self.bt_heading.setText(
+            getattr(self, "_bim_headings", {}).get(key, "") if key else "")
+        self._updating = was
 
     def _move_bim_column(self, step: int) -> None:
         """Move the current ticked column one place left (-1) or right."""
@@ -14496,11 +14519,22 @@ class ComposerWindow(QMainWindow):
                 groups.append(k)
         classes = [c.strip() for c in self.bt_classes.text().split(",")
                    if c.strip()]
+        headings = dict(getattr(self, "_bim_headings", {}))
+        current = self.bt_columns.currentItem()
+        if current is not None:
+            key = current.data(Qt.UserRole)
+            text = self.bt_heading.text().strip()
+            if text:
+                headings[key] = text
+            else:
+                headings.pop(key, None)
+        self._bim_headings = headings
         self._panel_edit(item, {
             "title": self.bt_title.text(),
             "show_title": self.bt_show_title.isChecked(),
             "size_pt": self.bt_size.value(),
             "mode": self.bt_mode.currentData() or "summary",
+            "headings": headings,
             "group_by": groups,
             "sort_by": self.bt_sort.currentData() or "name",
             "sort_desc": self.bt_sort_desc.isChecked(),

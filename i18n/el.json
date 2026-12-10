@@ -5312,5 +5312,7 @@
  "Top elevation": "Άνω στάθμη",
  "Yes": "Ναι",
  "then by": "έπειτα κατά",
- "{name} (base quantity)": "{name} (βασική ποσότητα)"
+ "{name} (base quantity)": "{name} (βασική ποσότητα)",
+ "Column heading": "Επικεφαλίδα στήλης",
+ "The heading of the selected column on the sheet (empty: its default name).": "Η επικεφαλίδα της επιλεγμένης στήλης στο φύλλο (κενό: το προεπιλεγμένο όνομα)."
 }

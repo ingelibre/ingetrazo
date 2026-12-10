@@ -5313,5 +5313,7 @@
  "Top elevation": "Quota superiore",
  "Yes": "Sì",
  "then by": "poi per",
- "{name} (base quantity)": "{name} (quantità di base)"
+ "{name} (base quantity)": "{name} (quantità di base)",
+ "Column heading": "Intestazione della colonna",
+ "The heading of the selected column on the sheet (empty: its default name).": "L'intestazione della colonna scelta sulla tavola (vuoto: il suo nome predefinito)."
 }

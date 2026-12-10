@@ -5349,5 +5349,7 @@
  "Top elevation": "المنسوب العلوي",
  "Yes": "نعم",
  "then by": "ثم حسب",
- "{name} (base quantity)": "{name} (كمية أساسية)"
+ "{name} (base quantity)": "{name} (كمية أساسية)",
+ "Column heading": "عنوان العمود",
+ "The heading of the selected column on the sheet (empty: its default name).": "عنوان العمود المحدد على اللوحة (فارغ: اسمه الافتراضي)."
 }
