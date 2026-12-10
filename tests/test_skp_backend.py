@@ -1260,8 +1260,9 @@ def test_openskp_adapter_keeps_a_group_with_tagged_subgroups_nested():
 
 def _tagged_container_with_extracted_parts(monkeypatch, *, nested):
     """A container tagged "Fachada" that places a component twice (shared as
-    a prototype), a face-me person and an image. All three are pulled out of
-    the container into objects of their own. ``nested``: the container sits
+    a prototype), a face-me person and an image. The copies and the person
+    are pulled out of the container's mesh into objects of their own; the
+    image, a plain one, stays in it (#1329). ``nested``: the container sits
     in an untagged group instead of at the top level."""
     import formats.dae as dae_mod
     monkeypatch.setattr(dae_mod, "_INST_MIN_POLYS", 1)
@@ -1292,10 +1293,10 @@ def _tagged_container_with_extracted_parts(monkeypatch, *, nested):
 def test_openskp_adapter_extracted_parts_keep_the_tag_of_their_group(
         monkeypatch, nested):
     # Hiding the "Fachada" tag must hide everything inside the tagged
-    # group. The face-me person, the image and the component copies are
-    # extracted into objects of their own, and they used to land on
-    # Layer 0: the tag rode on the container's group but never reached
-    # what was pulled out of it, so they stayed on screen.
+    # group. The face-me person and the component copies are extracted
+    # into objects of their own, and they used to land on Layer 0: the tag
+    # rode on the container's group but never reached what was pulled out
+    # of it, so they stayed on screen.
     payload = _tagged_container_with_extracted_parts(monkeypatch,
                                                      nested=nested)
     groups = {gp["name"]: gp for gp in payload["groups"]}
@@ -1308,9 +1309,12 @@ def test_openskp_adapter_extracted_parts_keep_the_tag_of_their_group(
         assert kid["layer"] == "Fachada"
     else:
         assert protos["Muro"]["instance_layers"] == ["Fachada"]
-    # The billboards leave it, and take the tag along.
+    # The billboard leaves it, and takes the tag along.
     assert groups["Susan"].get("layer") == "Fachada"
-    assert groups["Foto"].get("layer") == "Fachada"
+    # The plain image is part of the container (#1329), beside its own
+    # face: the container's tag hides it with the rest.
+    assert "Foto" not in groups
+    assert len(protos["Muro"]["faces"]) == 2
     # The component copies stay inside it, so its tag hides them.
     muro_kids = [payload["protos"][k["proto"]]["name"]
                  for k in protos["Muro"]["children"]]
