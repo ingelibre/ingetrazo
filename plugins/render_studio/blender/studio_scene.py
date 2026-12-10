@@ -57,6 +57,14 @@ def _world_nodes(scene):
     return world.node_tree.nodes, world.node_tree.links
 
 
+def _seen_strength(bg):
+    """The Strength the camera sees a world's Background with. IngeTrazo's day
+    sky links it (what is seen and what lights the model differ), so the
+    socket's own value says nothing then."""
+    socket = bg.inputs["Strength"]
+    return core.get("SKY_SEEN", 0.12) if socket.is_linked else socket.default_value
+
+
 def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 1.0, 1.03)):
     """A cloud layer over whatever the world's Background shows: noise on a
     flat ceiling seen from below, thresholded by ``coverage`` (0 clear … 1
@@ -71,7 +79,7 @@ def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 
         return
     sky_link = next(iter(bg.inputs["Color"].links), None)
     sky_out = sky_link.from_socket if sky_link else None
-    sky_strength = bg.inputs["Strength"].default_value
+    sky_strength = _seen_strength(bg)
 
     coord = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -1216,7 +1224,7 @@ def haze_ground(scene, near=120.0, far=1200.0, eye_height=None, obj=None):
     wsky = next((n for n in wnodes if n.type == "TEX_SKY"), None)
     whdri = wnodes.get("hdri")
     bg = wnodes.get("hdri_background") or next((n for n in wnodes if n.type == "BACKGROUND"), None)
-    strength = bg.inputs["Strength"].default_value if bg else 1.0
+    strength = _seen_strength(bg) if bg else 1.0
     emit = nodes.new("ShaderNodeEmission")
     emit.inputs["Strength"].default_value = strength
     if whdri is not None:
@@ -4191,6 +4199,8 @@ def _calibrate_lux(scene):
     if scene.world is not None and scene.world.node_tree:
         for n in scene.world.node_tree.nodes:
             if n.type == "BACKGROUND" and n.name != "hdri_background":
+                for link in list(n.inputs["Strength"].links):     # IngeTrazo's day sky drives it
+                    scene.world.node_tree.links.remove(link)
                 n.inputs["Strength"].default_value = sun_w / 1000.0 * 1.0
     if hasattr(scene, "compositing_node_group"):
         scene.compositing_node_group = None
