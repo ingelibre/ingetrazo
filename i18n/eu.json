@@ -5269,5 +5269,8 @@
  "Reference images": "Erreferentzia-irudiak",
  "No reference images in the model": "Ez dago erreferentzia-irudirik ereduan",
  "{n} reference images in the model": "{n} erreferentzia-irudi ereduan",
- "Select a closed path first": "Hautatu lehenik bide itxi bat"
+ "Select a closed path first": "Hautatu lehenik bide itxi bat",
+ "Back-to-index button in the PDF": "Aurkibidera itzultzeko botoia PDFan",
+ "Button size": "Botoiaren tamaina",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Lamina guztien PDFan errenkada bakoitzak bere lamina irekitzen du; beste orri guztietako botoi honek aurkibidera eramaten du."
 }
