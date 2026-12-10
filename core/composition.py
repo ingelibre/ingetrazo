@@ -1794,6 +1794,11 @@ class Composicion:
     folder_id: Optional[str] = None
     #: Whether Print all and Export all take this sheet.
     print_in_all: bool = True
+    #: A stable identity for the sheet sets (#1519, see
+    #: :mod:`core.sheet_sets`), which name their sheets by it so a rename
+    #: or a move keeps them. "" until the sheet first joins a set — a
+    #: document without sets saves as before. A copy of a sheet gets none.
+    uid: str = ""
 
     def paper_size_mm(self) -> tuple[float, float]:
         """The paper, portrait (before ``landscape`` turns it). A name this
@@ -1901,6 +1906,8 @@ class Composicion:
             d["folder_id"] = self.folder_id
         if not self.print_in_all:
             d["print_in_all"] = False
+        if self.uid:
+            d["uid"] = self.uid
         return d
 
     @classmethod
@@ -1944,6 +1951,7 @@ class Composicion:
         fid = d.get("folder_id")
         c.folder_id = str(fid) if fid is not None else None
         c.print_in_all = bool(d.get("print_in_all", True))
+        c.uid = str(d.get("uid") or "")
         _migrate_fixed_scale_labels(c)
         return c
 
@@ -2060,14 +2068,19 @@ FIELD_NAMES = {
     "nombre": ("name", "planname", "sheet_name"),   # {sheet} is the LÁMINA row
     "hoja": ("page", "blatt"),
     "total": ("total", "gesamt"),
+    # The sheet set being printed or exported (#1519); "" otherwise.
+    "juego": ("set", "plansatz"),
 }
 
 
 def set_field_context(comp=None, scene=None, path=None, index=None,
-                      total=None) -> None:
+                      total=None, set_name: str = "") -> None:
+    """What the next sheet drawn knows about itself. ``index`` / ``total``
+    are its place and the count in what is being drawn — the document, or
+    the sheet set being printed (``set_name``, #1519)."""
     _FIELD_CTX.clear()
     _FIELD_CTX.update(comp=comp, scene=scene, path=path, index=index,
-                      total=total)
+                      total=total, set_name=set_name or "")
 
 
 def field_values(frame_uid: str = "") -> dict:
@@ -2118,6 +2131,7 @@ def field_values(frame_uid: str = "") -> dict:
         "archivo": Path(str(path)).stem if path else "",
         "hoja": str(idx + 1) if idx is not None else "",
         "total": str(total) if total else "",
+        "juego": str(_FIELD_CTX.get("set_name") or ""),
     }
     for es, names in FIELD_NAMES.items():
         for name in names:
@@ -2144,8 +2158,9 @@ _FIELD_RE = None
 
 def expand_fields(text, frame_uid: str = "") -> str:
     """Replace ``{proyecto}``, ``{lamina}``, ``{escala}``, ``{escena}``,
-    ``{fecha}``, ``{archivo}``, ``{autor}``, ``{nombre}``, ``{hoja}`` and
-    ``{total}`` — or their English and German names, see ``FIELD_NAMES`` —
+    ``{fecha}``, ``{archivo}``, ``{autor}``, ``{nombre}``, ``{hoja}``,
+    ``{total}`` and ``{juego}`` (the sheet set printed) — or their English
+    and German names, see ``FIELD_NAMES`` —
     with the sheet's live values (QGIS-style dynamic text).
     Unknown fields — the scale label's ``{n}`` included — stay as typed."""
     global _FIELD_RE
