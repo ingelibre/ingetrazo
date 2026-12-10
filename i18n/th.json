@@ -5295,5 +5295,7 @@
  "Search settings…": "ค้นหาการตั้งค่า…",
  "No setting matches this search.": "ไม่มีการตั้งค่าที่ตรงกับการค้นหานี้",
  "Restart IngeTrazo to use it.": "เริ่ม IngeTrazo ใหม่เพื่อใช้งาน",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "คืนการตั้งค่าในหน้าต่างนี้เป็นค่าที่มากับ IngeTrazo ภาษา ผู้ช่วย AI ปุ่มลัด และหน่วยของเอกสารที่เปิดอยู่จะคงเดิม"
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "คืนการตั้งค่าในหน้าต่างนี้เป็นค่าที่มากับ IngeTrazo ภาษา ผู้ช่วย AI ปุ่มลัด และหน่วยของเอกสารที่เปิดอยู่จะคงเดิม",
+ "Answer timeout:": "เวลารอคำตอบ:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "รอคำตอบของโมเดลนานเท่าใด โมเดลขนาดใหญ่บนคอมพิวเตอร์ของคุณอาจใช้เวลาหลายนาที (#1871)"
 }

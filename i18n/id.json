@@ -5295,5 +5295,7 @@
  "Search settings…": "Cari pengaturan…",
  "No setting matches this search.": "Tidak ada pengaturan yang cocok dengan pencarian ini.",
  "Restart IngeTrazo to use it.": "Mulai ulang IngeTrazo untuk menggunakannya.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Mengembalikan pengaturan jendela ini seperti bawaan IngeTrazo. Bahasa, Asisten AI, pintasan keyboard, dan satuan dokumen yang terbuka tetap seperti semula."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Mengembalikan pengaturan jendela ini seperti bawaan IngeTrazo. Bahasa, Asisten AI, pintasan keyboard, dan satuan dokumen yang terbuka tetap seperti semula.",
+ "Answer timeout:": "Batas waktu jawaban:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Berapa lama menunggu jawaban model. Model besar di komputer Anda sendiri bisa butuh beberapa menit (#1871)."
 }

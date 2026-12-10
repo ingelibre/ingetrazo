@@ -5291,5 +5291,7 @@
  "Search settings…": "Ayarlarda ara…",
  "No setting matches this search.": "Bu aramayla eşleşen ayar yok.",
  "Restart IngeTrazo to use it.": "Kullanmak için IngeTrazo'yu yeniden başlatın.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Bu pencerenin ayarlarını IngeTrazo'nun ilk kurulum değerlerine döndürür. Dil, Yapay Zekâ Asistanı, klavye kısayolları ve açık belgenin birimleri değişmez."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Bu pencerenin ayarlarını IngeTrazo'nun ilk kurulum değerlerine döndürür. Dil, Yapay Zekâ Asistanı, klavye kısayolları ve açık belgenin birimleri değişmez.",
+ "Answer timeout:": "Yanıt zaman aşımı:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Modelin yanıtı için ne kadar beklenecek. Kendi bilgisayarınızdaki büyük bir model birkaç dakika sürebilir (#1871)."
 }

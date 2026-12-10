@@ -5328,5 +5328,7 @@
  "Search settings…": "ابحث في الإعدادات…",
  "No setting matches this search.": "لا يوجد إعداد يطابق هذا البحث.",
  "Restart IngeTrazo to use it.": "أعد تشغيل IngeTrazo لاستخدامه.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "يعيد إعدادات هذه النافذة إلى ما يأتي به IngeTrazo. تبقى اللغة ومساعد الذكاء الاصطناعي واختصارات لوحة المفاتيح ووحدات المستند المفتوح كما هي."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "يعيد إعدادات هذه النافذة إلى ما يأتي به IngeTrazo. تبقى اللغة ومساعد الذكاء الاصطناعي واختصارات لوحة المفاتيح ووحدات المستند المفتوح كما هي.",
+ "Answer timeout:": "مهلة الإجابة:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "المدة التي يُنتظر فيها رد النموذج. قد يحتاج نموذج كبير على حاسوبك إلى عدة دقائق (#1871)."
 }

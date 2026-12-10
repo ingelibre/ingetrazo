@@ -5300,5 +5300,7 @@
  "Search settings…": "Пошук налаштувань…",
  "No setting matches this search.": "Жодне налаштування не відповідає цьому пошуку.",
  "Restart IngeTrazo to use it.": "Перезапустіть IngeTrazo, щоб застосувати.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Повертає налаштування цього вікна до стану, в якому IngeTrazo постачається. Мова, ШІ-асистент, комбінації клавіш і одиниці відкритого документа лишаються без змін."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Повертає налаштування цього вікна до стану, в якому IngeTrazo постачається. Мова, ШІ-асистент, комбінації клавіш і одиниці відкритого документа лишаються без змін.",
+ "Answer timeout:": "Час очікування відповіді:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Скільки чекати на відповідь моделі. Великій моделі на вашому комп'ютері може знадобитися кілька хвилин (#1871)."
 }

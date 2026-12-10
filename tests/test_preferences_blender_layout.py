@@ -422,3 +422,13 @@ def test_the_units_page_opens_and_applies_to_the_document(win):
     panel.length.setCurrentIndex(panel.length.findData("mm"))
     assert win.viewport.scene.units["length"] == "mm"           # at once
     assert win.viewport.scene.version == version + 1
+
+
+def test_ai_answer_timeout_is_saved_at_once(win, monkeypatch):
+    """#1871: the AI page sets how long to wait for the model."""
+    import core.ai as ai
+    monkeypatch.delenv("INGETRAZO_AI_TIMEOUT", raising=False)
+    dlg = PreferencesDialog(win)
+    dlg._ai_timeout.setValue(900)
+    assert ai.answer_timeout() == 900
+    dlg.close()

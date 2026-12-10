@@ -5292,5 +5292,7 @@
  "Search settings…": "Rechercher un réglage…",
  "No setting matches this search.": "Aucun réglage ne correspond à cette recherche.",
  "Restart IngeTrazo to use it.": "Redémarrez IngeTrazo pour l'utiliser.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Remet les réglages de cette fenêtre tels qu'IngeTrazo les fournit. La langue, l'Assistant IA, les raccourcis clavier et les unités du document ouvert restent tels quels."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Remet les réglages de cette fenêtre tels qu'IngeTrazo les fournit. La langue, l'Assistant IA, les raccourcis clavier et les unités du document ouvert restent tels quels.",
+ "Answer timeout:": "Délai de réponse :",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Combien de temps attendre la réponse du modèle. Un gros modèle sur votre propre ordinateur peut demander plusieurs minutes (#1871)."
 }

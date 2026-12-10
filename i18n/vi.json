@@ -5319,5 +5319,7 @@
  "Search settings…": "Tìm thiết lập…",
  "No setting matches this search.": "Không có thiết lập nào khớp với tìm kiếm này.",
  "Restart IngeTrazo to use it.": "Khởi động lại IngeTrazo để dùng.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Đưa các thiết lập của cửa sổ này về như khi cài IngeTrazo. Ngôn ngữ, Trợ lý AI, phím tắt và đơn vị của tài liệu đang mở được giữ nguyên."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Đưa các thiết lập của cửa sổ này về như khi cài IngeTrazo. Ngôn ngữ, Trợ lý AI, phím tắt và đơn vị của tài liệu đang mở được giữ nguyên.",
+ "Answer timeout:": "Thời gian chờ trả lời:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Thời gian chờ câu trả lời của mô hình. Một mô hình lớn trên máy của bạn có thể cần vài phút (#1871)."
 }

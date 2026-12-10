@@ -5294,5 +5294,7 @@
  "Search settings…": "Cerca ajustos…",
  "No setting matches this search.": "Cap ajust coincideix amb aquesta cerca.",
  "Restart IngeTrazo to use it.": "Reinicia IngeTrazo per fer-lo servir.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Torna els ajustos d'aquesta finestra a com ve IngeTrazo. L'idioma, l'Assistent d'IA, les dreceres de teclat i les unitats del document obert es queden com estan."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Torna els ajustos d'aquesta finestra a com ve IngeTrazo. L'idioma, l'Assistent d'IA, les dreceres de teclat i les unitats del document obert es queden com estan.",
+ "Answer timeout:": "Temps d'espera de la resposta:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Quant de temps cal esperar la resposta del model. Un model gran al teu ordinador pot trigar diversos minuts (#1871)."
 }

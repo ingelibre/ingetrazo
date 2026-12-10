@@ -5292,5 +5292,7 @@
  "Search settings…": "設定を検索…",
  "No setting matches this search.": "この検索に一致する設定はありません。",
  "Restart IngeTrazo to use it.": "使うには IngeTrazo を再起動してください。",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "このウィンドウの設定を IngeTrazo の初期状態に戻します。言語、AI アシスタント、キーボードショートカット、開いている文書の単位はそのままです。"
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "このウィンドウの設定を IngeTrazo の初期状態に戻します。言語、AI アシスタント、キーボードショートカット、開いている文書の単位はそのままです。",
+ "Answer timeout:": "応答のタイムアウト:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "モデルの応答を待つ時間。自分のコンピューター上の大きなモデルは数分かかることがあります (#1871)。"
 }

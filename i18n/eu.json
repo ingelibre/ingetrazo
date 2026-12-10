@@ -5291,5 +5291,7 @@
  "Search settings…": "Bilatu ezarpenak…",
  "No setting matches this search.": "Ez dago bilaketa honekin bat datorren ezarpenik.",
  "Restart IngeTrazo to use it.": "Berrabiarazi IngeTrazo erabiltzeko.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Leiho honen ezarpenak IngeTrazo dakarren moduan uzten ditu berriro. Hizkuntza, IA laguntzailea, teklatuko lasterbideak eta irekitako dokumentuaren unitateak dauden bezala geratzen dira."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Leiho honen ezarpenak IngeTrazo dakarren moduan uzten ditu berriro. Hizkuntza, IA laguntzailea, teklatuko lasterbideak eta irekitako dokumentuaren unitateak dauden bezala geratzen dira.",
+ "Answer timeout:": "Erantzunaren itxaron-denbora:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Ereduaren erantzunari zenbat itxaron. Zure ordenagailuko eredu handi batek hainbat minutu behar ditzake (#1871)."
 }

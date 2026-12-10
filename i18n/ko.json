@@ -5292,5 +5292,7 @@
  "Search settings…": "설정 검색…",
  "No setting matches this search.": "이 검색과 일치하는 설정이 없습니다.",
  "Restart IngeTrazo to use it.": "사용하려면 IngeTrazo를 다시 시작하세요.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "이 창의 설정을 IngeTrazo 기본 상태로 되돌립니다. 언어, AI 도우미, 단축키, 열린 문서의 단위는 그대로 유지됩니다."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "이 창의 설정을 IngeTrazo 기본 상태로 되돌립니다. 언어, AI 도우미, 단축키, 열린 문서의 단위는 그대로 유지됩니다.",
+ "Answer timeout:": "응답 대기 시간:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "모델의 응답을 기다리는 시간입니다. 내 컴퓨터의 큰 모델은 몇 분이 걸릴 수 있습니다 (#1871)."
 }

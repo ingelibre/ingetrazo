@@ -5291,5 +5291,7 @@
  "Search settings…": "Αναζήτηση ρυθμίσεων…",
  "No setting matches this search.": "Καμία ρύθμιση δεν ταιριάζει με αυτή την αναζήτηση.",
  "Restart IngeTrazo to use it.": "Επανεκκινήστε το IngeTrazo για να το χρησιμοποιήσετε.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Επαναφέρει τις ρυθμίσεις αυτού του παραθύρου όπως έρχονται με το IngeTrazo. Η γλώσσα, ο Βοηθός AI, οι συντομεύσεις πληκτρολογίου και οι μονάδες του ανοιχτού εγγράφου μένουν όπως είναι."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Επαναφέρει τις ρυθμίσεις αυτού του παραθύρου όπως έρχονται με το IngeTrazo. Η γλώσσα, ο Βοηθός AI, οι συντομεύσεις πληκτρολογίου και οι μονάδες του ανοιχτού εγγράφου μένουν όπως είναι.",
+ "Answer timeout:": "Χρόνος αναμονής απάντησης:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Πόσο να περιμένει την απάντηση του μοντέλου. Ένα μεγάλο μοντέλο στον υπολογιστή σας μπορεί να χρειαστεί αρκετά λεπτά (#1871)."
 }

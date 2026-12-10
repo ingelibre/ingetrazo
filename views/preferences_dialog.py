@@ -691,6 +691,19 @@ class PreferencesDialog(QDialog):
                                               "http://localhost:11434") or ""))
         form.addRow(tr("Local AI URL:"), self._ollama)
 
+        self._ai_timeout = QSpinBox()
+        self._ai_timeout.setRange(10, 7200)
+        self._ai_timeout.setSingleStep(30)
+        self._ai_timeout.setSuffix(" s")
+        try:
+            self._ai_timeout.setValue(int(float(st.value("ia/timeout", 180))))
+        except (TypeError, ValueError):
+            self._ai_timeout.setValue(180)
+        self._ai_timeout.setToolTip(tr(
+            "How long to wait for the model's answer. A big model on your "
+            "own computer may need several minutes (#1871)."))
+        form.addRow(tr("Answer timeout:"), self._ai_timeout)
+
         self._shots = QCheckBox(tr("Send viewport screenshots to the model"))
         self._shots.setChecked(str(st.value("ia/capturas", "1")) != "0")
         form.addRow("", self._shots)
@@ -959,7 +972,7 @@ class PreferencesDialog(QDialog):
         live("figure", self._figure, self._figure_height, self._figure_name)
         live("import", self._obj_unit, self._dxf_unit, self._coord)
         live("ai", self._provider, self._api_key, self._model, self._ollama,
-             self._shots)
+             self._shots, self._ai_timeout)
         live("rust", self._rust)
         live("platform", self._platform)
         live("units", self._units_for_new, self._units_at_start)
@@ -1910,6 +1923,7 @@ class PreferencesDialog(QDialog):
         st.setValue("ia/modelo", self._model.text().strip())
         st.setValue("ia/ollama_url", self._ollama.text().strip())
         st.setValue("ia/capturas", "1" if self._shots.isChecked() else "0")
+        st.setValue("ia/timeout", int(self._ai_timeout.value()))
         st.sync()
         panel = getattr(self._window, "_ai_assistant", None)
         if panel is not None:          # the AI tab lives on: show the change

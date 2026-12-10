@@ -873,7 +873,7 @@ DEFAULT_TIMEOUT = 180.0
 def answer_timeout() -> float:
     """How long a chat turn waits for the model (#1871): the environment
     variable ``INGETRAZO_AI_TIMEOUT`` (seconds) wins, then the setting
-    ``ai/timeout``, then :data:`DEFAULT_TIMEOUT`. A big local model on a
+    ``ia/timeout``, then :data:`DEFAULT_TIMEOUT`. A big local model on a
     modest machine can think for many minutes before its first byte; a
     value below 10 s or not a number is ignored."""
     import os
@@ -881,7 +881,7 @@ def answer_timeout() -> float:
     if raw is None:
         try:
             from PySide6.QtCore import QSettings
-            raw = QSettings().value("ai/timeout", None)
+            raw = QSettings().value("ia/timeout", None)
         except Exception:  # noqa: BLE001 — no Qt: the default
             raw = None
     try:

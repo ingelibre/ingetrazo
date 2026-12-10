@@ -13,7 +13,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
-- **Asistente de IA:** el tiempo de espera de la respuesta respeta `INGETRAZO_AI_TIMEOUT` o el ajuste `ai/timeout`; antes cortaba siempre a los 180 s (#1871).
+- **Asistente de IA:** el tiempo de espera de la respuesta respeta `INGETRAZO_AI_TIMEOUT` o el campo «Tiempo de espera de la respuesta» de Preferencias ▸ Asistente IA; antes cortaba siempre a los 180 s (#1871).
 
 ## [0.6.5.1] — 2026-12-10
 

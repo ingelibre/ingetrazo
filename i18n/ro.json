@@ -5291,5 +5291,7 @@
  "Search settings…": "Caută setări…",
  "No setting matches this search.": "Nicio setare nu se potrivește cu această căutare.",
  "Restart IngeTrazo to use it.": "Repornește IngeTrazo pentru a-l folosi.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Readuce setările acestei ferestre la cele inițiale ale IngeTrazo. Limba, Asistentul IA, comenzile rapide de la tastatură și unitățile documentului deschis rămân cum sunt."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Readuce setările acestei ferestre la cele inițiale ale IngeTrazo. Limba, Asistentul IA, comenzile rapide de la tastatură și unitățile documentului deschis rămân cum sunt.",
+ "Answer timeout:": "Timp de așteptare a răspunsului:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cât să se aștepte răspunsul modelului. Un model mare pe propriul calculator poate avea nevoie de câteva minute (#1871)."
 }

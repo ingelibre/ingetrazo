@@ -5295,5 +5295,7 @@
  "Search settings…": "搜尋設定…",
  "No setting matches this search.": "沒有符合此搜尋的設定。",
  "Restart IngeTrazo to use it.": "重新啟動 IngeTrazo 以使用它。",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "將此視窗的設定還原為 IngeTrazo 的初始狀態。語言、AI 助理、鍵盤快速鍵與開啟中文件的單位都會維持不變。"
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "將此視窗的設定還原為 IngeTrazo 的初始狀態。語言、AI 助理、鍵盤快速鍵與開啟中文件的單位都會維持不變。",
+ "Answer timeout:": "回答逾時:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "等待模型回答的時間。在您自己電腦上執行的大型模型可能需要幾分鐘 (#1871)。"
 }

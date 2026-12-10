@@ -5291,5 +5291,7 @@
  "Search settings…": "Претражи подешавања…",
  "No setting matches this search.": "Ниједно подешавање не одговара претрази.",
  "Restart IngeTrazo to use it.": "Поново покрените IngeTrazo да бисте га користили.",
- "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Враћа подешавања овог прозора на фабричка подешавања програма IngeTrazo. Језик, ИИ асистент, пречице на тастатури и јединице отвореног документа остају какви јесу."
+ "Puts the settings of this window back to how IngeTrazo comes. The language, the AI Assistant, the keyboard shortcuts and the units of the open document stay as they are.": "Враћа подешавања овог прозора на фабричка подешавања програма IngeTrazo. Језик, ИИ асистент, пречице на тастатури и јединице отвореног документа остају какви јесу.",
+ "Answer timeout:": "Време чекања одговора:",
+ "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Колико чекати одговор модела. Великом моделу на вашем рачунару може бити потребно неколико минута (#1871)."
 }
