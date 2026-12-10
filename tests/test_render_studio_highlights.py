@@ -49,7 +49,7 @@ def _curve():
 
 def test_highlights_leave_the_picture_below_the_knee_and_bring_down_what_burns():
     curve = _curve()
-    for lum in (0.0, 0.05, 0.18, 0.5, 1.0):                    # shadows, mid-grey, light grey: untouched
+    for lum in (0.0, 0.05, 0.18, 0.4, 0.6):                    # shadows, mid-grey, light grey: untouched
         assert curve(lum, 1.0) == pytest.approx(lum)
     for lum in (2.0, 8.0, 16.0, 64.0):                         # a sky, a window, the sun on glass
         assert curve(lum, 0.0) == pytest.approx(lum)           # off: as rendered
@@ -62,8 +62,8 @@ def test_highlights_leave_the_picture_below_the_knee_and_bring_down_what_burns()
 def test_the_knee_follows_the_exposure():
     """The compositor works before the view's exposure: with +2 EV the knee is 4 × lower in the scene's light."""
     curve = _curve()
-    assert curve(0.5, 1.0, exposure=2.0) < 0.5
-    assert curve(0.2, 1.0, exposure=2.0) == pytest.approx(0.2)
+    assert curve(0.3, 1.0, exposure=2.0) < 0.3
+    assert curve(0.1, 1.0, exposure=2.0) == pytest.approx(0.1)
 
 
 def test_the_slider_is_a_correction_of_the_simple_view_and_reaches_blender():

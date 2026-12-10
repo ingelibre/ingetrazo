@@ -2898,9 +2898,9 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
 
 
 #: «Highlights»: where the compression starts and how far it reaches, in the light as the view shows it (after its exposure;
-#: AgX turns about 1.0 into a light grey and burns out towards 16).
-HIGHLIGHT_KNEE = 1.0
-HIGHLIGHT_REACH = 2.0
+#: AgX turns 0.6 into a light grey and burns out towards 16; mid-grey, 0.18, is far below).
+HIGHLIGHT_KNEE = 0.6
+HIGHLIGHT_REACH = 1.0
 
 
 def highlight_curve(lum: float, amount: float, exposure: float = 0.0) -> float:
