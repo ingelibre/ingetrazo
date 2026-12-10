@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "تعذّر رندر العينة.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "المادة على كرة قطرها متر، يرندرها Blender بالخطوات نفسها المتبعة في الرندر (EEVEE وإضاءة خاصة: قد يختلف ضوء النموذج والمحرك النهائي).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "الضوء وحده في غرفة صغيرة، برندر Blender (EEVEE): حزمته ولونه وسطوعه وحجمه وظلاله. موضعه واتجاهه هما موضع الغرفة واتجاهها؛ ولا يُعرض ملف IES.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "فُتح في Blender مع المشهد كاملًا. عدّل الأضواء هناك واحفظ (Ctrl+S): فتعود إلى هنا."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "فُتح في Blender مع المشهد كاملًا. عدّل الأضواء هناك واحفظ (Ctrl+S): فتعود إلى هنا.",
+"Highlights": "الإضاءات العالية",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "يستعيد الأجزاء الساطعة المحترقة (السماء، النوافذ، الجدران في الشمس) دون تعتيم الباقي (0 = إيقاف)",
+"Use a photo of mine as the background…": "استخدم صورة لي كخلفية…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "يعرض صورتك مسطحة خلف النموذج بدلًا من السماء (الخلفية ▸ عرض ▸ صورة ثابتة)."
 }

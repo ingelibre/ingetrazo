@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "サンプルをレンダリングできませんでした。",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "直径1メートルの球に適用したマテリアルを、レンダリングと同じ手順で Blender が描画します（EEVEE と独自の光源。モデルの照明や最終エンジンとは異なる場合があります）。",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "小部屋にこのライトだけを置いて Blender でレンダリングしたもの（EEVEE）：光束、色、明るさ、大きさ、影。位置と向きは部屋のもので、IES プロファイルは表示されません。",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "シーン全体を Blender で開きました。そこでライトを編集して保存（Ctrl+S）すると、ここへ戻ります。"
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "シーン全体を Blender で開きました。そこでライトを編集して保存（Ctrl+S）すると、ここへ戻ります。",
+"Highlights": "ハイライト",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "白飛びした明るい部分（空、窓、日の当たる壁）を、ほかを暗くせずに取り戻します（0 = オフ）",
+"Use a photo of mine as the background…": "自分の写真を背景に使う…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "空の代わりに、あなたの画像をモデルの後ろに平らに表示します（背景 ▸ 表示 ▸ 固定画像）。"
 }

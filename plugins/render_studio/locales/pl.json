@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Nie udało się wyrenderować próbki.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Materiał na kuli o średnicy metra, wyrenderowany przez Blendera tymi samymi krokami co render (EEVEE i własne światło: światło modelu i silnik końcowy mogą się różnić).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "Samo światło w małym pokoju, wyrenderowane przez Blendera (EEVEE): wiązka, kolor, jasność, rozmiar i cienie. Położenie i kierunek są takie jak w pokoju; profil IES nie jest pokazywany.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Otwarto w Blenderze z całą sceną. Edytuj tam światła i zapisz (Ctrl+S): wrócą tutaj."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Otwarto w Blenderze z całą sceną. Edytuj tam światła i zapisz (Ctrl+S): wrócą tutaj.",
+"Highlights": "Światła",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Odzyskuje przepalone jasne obszary (niebo, okna, ściany w słońcu) bez przyciemniania reszty (0 = wył.)",
+"Use a photo of mine as the background…": "Użyj mojego zdjęcia jako tła…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Pokazuje Twoje zdjęcie płasko za modelem zamiast nieba (Tło ▸ Pokaż ▸ Stały obraz)."
 }

@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Örnek renderlanamadı.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Bir metrelik küre üzerinde malzeme; Blender tarafından renderın adımlarıyla işlenir (EEVEE ve kendi ışığı: modelin ışığı ve son motor farklı olabilir).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "Küçük bir odada tek başına ışık, Blender ile renderlandı (EEVEE): huzmesi, rengi, parlaklığı, boyutu ve gölgeleri. Yeri ve yönü odanınkidir; IES profili gösterilmez.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Tüm sahneyle Blender'da açıldı. Işıkları orada düzenleyip kaydedin (Ctrl+S): buraya geri dönerler."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Tüm sahneyle Blender'da açıldı. Işıkları orada düzenleyip kaydedin (Ctrl+S): buraya geri dönerler.",
+"Highlights": "Parlak alanlar",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Yanmış parlak alanları (gökyüzü, pencereler, güneşteki duvarlar) geri kalanı karartmadan geri getirir (0 = kapalı)",
+"Use a photo of mine as the background…": "Kendi fotoğrafımı arka plan yap…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Gökyüzü yerine modelin arkasında kendi resminizi düz olarak gösterir (Arka plan ▸ Göster ▸ Sabit resim)."
 }

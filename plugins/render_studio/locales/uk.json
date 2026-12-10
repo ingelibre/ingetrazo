@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Не вдалося відрендерити зразок.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Матеріал на сфері діаметром 1 м, відрендерений Blender тими самими кроками, що й рендер (EEVEE та власне світло: світло моделі й кінцевий рушій можуть відрізнятися).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "Лише це світло в невеликій кімнаті, відрендерене Blender (EEVEE): промінь, колір, яскравість, розмір і тіні. Місце та напрямок — як у кімнаті; профіль IES не показується.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Відкрито в Blender з усією сценою. Змініть там світло та збережіть (Ctrl+S): воно повернеться сюди."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Відкрито в Blender з усією сценою. Змініть там світло та збережіть (Ctrl+S): воно повернеться сюди.",
+"Highlights": "Світлі ділянки",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Повертає пересвічені світлі ділянки (небо, вікна, стіни на сонці), не затемнюючи решту (0 = вимк.)",
+"Use a photo of mine as the background…": "Використати моє фото як фон…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Показує ваше зображення пласко за моделлю замість неба (Фон ▸ Показувати ▸ Нерухоме зображення)."
 }

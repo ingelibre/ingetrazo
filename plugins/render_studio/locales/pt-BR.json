@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Não foi possível renderizar a amostra.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "O material em uma esfera de um metro, renderizado pelo Blender com as mesmas etapas do render (EEVEE e uma luz própria: a luz do modelo e o motor final podem ser diferentes).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "A luz sozinha em uma pequena sala, renderizada pelo Blender (EEVEE): facho, cor, intensidade, tamanho e sombras. A posição e a orientação são as da sala; um perfil IES não é mostrado.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Aberto no Blender com a cena inteira. Edite as luzes lá e salve (Ctrl+S): elas voltam para cá."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Aberto no Blender com a cena inteira. Edite as luzes lá e salve (Ctrl+S): elas voltam para cá.",
+"Highlights": "Altas luzes",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Recupera as áreas claras estouradas (céu, janelas, paredes ao sol) sem escurecer o resto (0 = desligado)",
+"Use a photo of mine as the background…": "Usar uma foto minha como fundo…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Mostra uma imagem sua plana atrás do modelo, em vez do céu (Fundo ▸ Exibir ▸ Imagem fixa)."
 }

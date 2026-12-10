@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "无法渲染样本。",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "直径一米球体上的材质，由 Blender 按与渲染相同的步骤渲染（EEVEE 和独立光源：模型光照和最终引擎可能有所不同）。",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "小房间中单独的这盏灯，由 Blender 渲染（EEVEE）：光束、颜色、亮度、大小和阴影。位置和朝向以房间为准；不显示 IES 配置文件。",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "已在 Blender 中打开整个场景。请在那里编辑灯光并保存（Ctrl+S）：它们会返回此处。"
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "已在 Blender 中打开整个场景。请在那里编辑灯光并保存（Ctrl+S）：它们会返回此处。",
+"Highlights": "高光",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "找回过曝的明亮部分（天空、窗户、阳光下的墙），不压暗其余部分（0 = 关闭）",
+"Use a photo of mine as the background…": "用我的照片作背景…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "在模型后面平铺显示你自己的图片，代替天空（背景 ▸ 显示 ▸ 固定图片）。"
 }

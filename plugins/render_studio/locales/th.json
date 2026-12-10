@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "ไม่สามารถเรนเดอร์ตัวอย่างได้",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "วัสดุบนทรงกลมขนาดหนึ่งเมตร เรนเดอร์โดย Blender ด้วยขั้นตอนเดียวกับการเรนเดอร์ (EEVEE และแสงของตัวเอง: แสงของโมเดลและเอนจินสุดท้ายอาจต่างกัน)",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "เฉพาะไฟดวงนี้ในห้องเล็ก เรนเดอร์โดย Blender (EEVEE): ลำแสง สี ความสว่าง ขนาด และเงา ตำแหน่งและทิศทางเป็นของห้อง ไม่แสดงโปรไฟล์ IES",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "เปิดใน Blender พร้อมฉากทั้งหมดแล้ว แก้ไขไฟที่นั่นและบันทึก (Ctrl+S): ไฟจะกลับมาที่นี่"
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "เปิดใน Blender พร้อมฉากทั้งหมดแล้ว แก้ไขไฟที่นั่นและบันทึก (Ctrl+S): ไฟจะกลับมาที่นี่",
+"Highlights": "ไฮไลต์",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "กู้คืนส่วนสว่างที่ไหม้ (ท้องฟ้า หน้าต่าง ผนังที่โดนแดด) โดยไม่ทำให้ส่วนอื่นมืดลง (0 = ปิด)",
+"Use a photo of mine as the background…": "ใช้รูปของฉันเป็นพื้นหลัง…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "แสดงรูปของคุณแบบแบนด้านหลังโมเดลแทนท้องฟ้า (พื้นหลัง ▸ แสดง ▸ ภาพคงที่)"
 }

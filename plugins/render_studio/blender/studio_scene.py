@@ -2743,11 +2743,11 @@ def set_look(scene, look_names, white_balance=None, tint=None):
 
 
 def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.0, fog=0.0, fog_start=30.0, fog_night=False,
-                     ao=0.0, ao_distance=1.0, fog_drawing=None):
+                     ao=0.0, ao_distance=1.0, fog_drawing=None, highlights=0.0):
     """Render layers → fog → saturation → bloom → vignette → output, in Blender 5's
     compositor (a node group set as the scene's compositing group). The fog veils what is far with the sky's own light: the
     mist pass (0 at ``fog_start`` metres, 1 a distance further on) times ``fog`` (0..1) mixes the picture into the fog's colour."""
-    if saturation == 1.0 and bloom <= 0.0 and vignette <= 0.0 and fog <= 0.0 and ao <= 0.0 and not fog_drawing:
+    if saturation == 1.0 and bloom <= 0.0 and vignette <= 0.0 and fog <= 0.0 and ao <= 0.0 and not fog_drawing and highlights <= 0.0:
         return
     if not hasattr(scene, "compositing_node_group"):
         say("compositor", "unavailable")
@@ -2831,6 +2831,8 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             links.new(cur, fx.inputs["A"])
             cur = fx.outputs["Result"]
             say("drawing's fog", f"from {fog_drawing.get('start')} m, {fog_drawing.get('thickness')} m thick")
+    if highlights > 0.0:
+        cur = _compress_highlights(nodes, links, cur, float(highlights), float(exposure))
     if saturation != 1.0:
         hs = nodes.new("CompositorNodeHueSat")
         sat = hs.inputs.get("Saturation")
@@ -2884,7 +2886,55 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
     scene.compositing_node_group = ng
     if hasattr(scene.render, "use_compositing"):
         scene.render.use_compositing = True
-    say("compositor", f"saturation {saturation} bloom {bloom} vignette {vignette}", f"fog {fog:g} from {fog_start:g} m" if fog > 0 else "", f"occlusion {ao:g} reach {ao_distance:g} m" if ao > 0 else "")
+    say("compositor", f"saturation {saturation} bloom {bloom} vignette {vignette} highlights {highlights:g}", f"fog {fog:g} from {fog_start:g} m" if fog > 0 else "", f"occlusion {ao:g} reach {ao_distance:g} m" if ao > 0 else "")
+
+
+#: «Highlights»: where the compression starts and how far it reaches, in the light as the view shows it (after its exposure;
+#: AgX turns about 1.0 into a light grey and burns out towards 16).
+HIGHLIGHT_KNEE = 1.0
+HIGHLIGHT_REACH = 2.0
+
+
+def highlight_curve(lum: float, amount: float, exposure: float = 0.0) -> float:
+    """The brightness ``lum`` (scene-linear, before the view's exposure) after «Highlights» ``amount`` (0..1): unchanged up to the
+    knee, above it the excess shrinks the more the brighter (x / (1 + amount * x / reach)). The same sum as the nodes below."""
+    e = 2.0 ** float(exposure)
+    knee, reach = HIGHLIGHT_KNEE / e, HIGHLIGHT_REACH / e
+    excess = max(lum - knee, 0.0)
+    return lum - excess + excess / (1.0 + amount * excess / reach)
+
+
+def _compress_highlights(nodes, links, cur, amount, exposure):
+    """The picture with its light parts brought down (see :func:`highlight_curve`): the curve is worked out on the luminance and
+    the colour is scaled by it, so a bright sky keeps its hue instead of going grey."""
+    e = 2.0 ** float(exposure)
+    knee, reach = HIGHLIGHT_KNEE / e, HIGHLIGHT_REACH / e
+
+    def math(op, a, b):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in ((0, a), (1, b)):
+            if hasattr(v, "node"):
+                links.new(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = float(v)
+        return n.outputs[0]
+
+    sep = nodes.new("CompositorNodeSeparateColor")
+    links.new(cur, sep.inputs[0])
+    r, g, b = sep.outputs[0], sep.outputs[1], sep.outputs[2]
+    lum = math("ADD", math("ADD", math("MULTIPLY", r, 0.2126), math("MULTIPLY", g, 0.7152)), math("MULTIPLY", b, 0.0722))
+    excess = math("MAXIMUM", math("SUBTRACT", lum, knee), 0.0)
+    soft = math("DIVIDE", excess, math("ADD", math("MULTIPLY", excess, amount / reach), 1.0))
+    new_lum = math("ADD", math("SUBTRACT", lum, excess), soft)
+    scale = math("DIVIDE", new_lum, math("MAXIMUM", lum, 1e-6))
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    links.new(cur, mix.inputs["A"])
+    links.new(scale, mix.inputs["B"])
+    return mix.outputs["Result"]
 
 
 # ---- automatic exposure ----------------------------------------------------------------
@@ -3703,7 +3753,8 @@ def _expose(scene, job):
     build_compositor(scene, float(st.get("saturation", 1.0)), float(st.get("bloom", 0.0)),
                      float(st.get("vignette", 0.0)), scene.view_settings.exposure,
                      float(st.get("fog", 0.0)), float(st.get("fog_start", 30.0)), float(st.get("exposure_target", 0.2)) < 0.1,
-                     float(st.get("ao", 0.0)), float(st.get("ao_distance", 1.0)), st.get("fog_drawing"))
+                     float(st.get("ao", 0.0)), float(st.get("ao_distance", 1.0)), st.get("fog_drawing"),
+                     float(st.get("highlights", 0.0)))
     say("exposure", round(scene.view_settings.exposure, 2))
     if job.get("backdrop") and "tune_backdrop" in core:
         # IngeTrazo 0.6.5+: the drone photo shows in its own colours under this look, exposure and white balance.

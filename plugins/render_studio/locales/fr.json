@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "L'échantillon n'a pas pu être rendu.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Le matériau sur une sphère d'un mètre, rendu par Blender avec les mêmes étapes que le rendu (EEVEE et un éclairage propre : la lumière du modèle et le moteur final peuvent différer).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "La lumière seule dans une petite pièce, rendue par Blender (EEVEE) : son faisceau, sa couleur, son intensité, sa taille et ses ombres. Sa position et son orientation sont celles de la pièce ; un profil IES n'est pas montré.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Ouvert dans Blender avec toute la scène. Modifiez-y les lumières et enregistrez (Ctrl+S) : elles reviennent ici."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Ouvert dans Blender avec toute la scène. Modifiez-y les lumières et enregistrez (Ctrl+S) : elles reviennent ici.",
+"Highlights": "Hautes lumières",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Récupère les zones claires brûlées (ciel, fenêtres, murs au soleil) sans assombrir le reste (0 = désactivé)",
+"Use a photo of mine as the background…": "Utiliser une de mes photos comme arrière-plan…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Affiche une image à vous, à plat derrière le modèle, à la place du ciel (Arrière-plan ▸ Afficher ▸ Image fixe)."
 }

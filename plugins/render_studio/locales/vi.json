@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Không thể render mẫu.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Vật liệu trên quả cầu đường kính một mét, do Blender render theo đúng các bước của bản render (EEVEE và ánh sáng riêng: ánh sáng của mô hình và bộ máy cuối có thể khác).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "Chỉ riêng đèn này trong một căn phòng nhỏ, do Blender render (EEVEE): chùm sáng, màu, độ sáng, kích thước và bóng. Vị trí và hướng là của căn phòng; không hiển thị hồ sơ IES.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Đã mở trong Blender cùng toàn bộ cảnh. Sửa đèn ở đó rồi lưu (Ctrl+S): chúng sẽ trở về đây."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Đã mở trong Blender cùng toàn bộ cảnh. Sửa đèn ở đó rồi lưu (Ctrl+S): chúng sẽ trở về đây.",
+"Highlights": "Vùng sáng",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Khôi phục các vùng sáng bị cháy (bầu trời, cửa sổ, tường dưới nắng) mà không làm tối phần còn lại (0 = tắt)",
+"Use a photo of mine as the background…": "Dùng ảnh của tôi làm nền…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Hiển thị ảnh của bạn phẳng phía sau mô hình, thay cho bầu trời (Phông nền ▸ Hiển thị ▸ Ảnh cố định)."
 }

@@ -82,6 +82,7 @@ def studio(key: str) -> tuple:
 #: The sliders the panel shows: key → (label, minimum, maximum, default, unit)
 SLIDERS = {
     "exposure_bias": ("Exposure", -3.0, 3.0, 0.0, "EV"),
+    "highlights": ("Highlights", 0.0, 1.0, 0.0, "%"),
     "clouds": ("Clouds", 0.0, 1.0, None, "%"),
     "sun_scale": ("Sun", 0.0, 2.0, 1.0, "×"),
     "warmth": ("Warmth", -1.0, 1.0, 0.0, ""),
@@ -133,9 +134,9 @@ SKYLINE_DEFAULT = {"type": "", "height": 4.0, "distance": 0.0, "seed": 1, "color
 
 GROUND_DEFAULT = {"type": "", "color": None, "roughness": 0.9, "haze": 1.0, "offset": 0.0, "grass_radius": 0.0, "ground_radius": 0.0}
 
-SIMPLE_SLIDERS = ("exposure_bias", "clouds", "sun_scale", "warmth", "saturation")
+SIMPLE_SLIDERS = ("exposure_bias", "highlights", "clouds", "sun_scale", "warmth", "saturation")
 #: The panel page each slider lives on (the Image tab holds the picture's, the Environment tab the sky's).
-SLIDER_PAGE = {"exposure_bias": "image", "warmth": "image", "saturation": "image", "vignette": "image",
+SLIDER_PAGE = {"exposure_bias": "image", "highlights": "image", "warmth": "image", "saturation": "image", "vignette": "image",
                "dof": "camera", "focus": "camera", "ao": "image", "ao_distance": "image", "fog": "env", "fog_start": "env", "clouds": "sky", "sun_scale": "sky", "stars": "sky", "moon": "sky"}
 
 
@@ -143,12 +144,13 @@ SLIDER_PAGE = {"exposure_bias": "image", "warmth": "image", "saturation": "image
 #: SCENE that the preview and Render draw; the retouch sliders of the preview window (post.py)
 #: change the finished picture instead.
 SLIDER_FORMATS = {
-    "exposure_bias": "{:+.1f} EV", "clouds": "{:.0%}", "sun_scale": "×{:.2f}",
+    "exposure_bias": "{:+.1f} EV", "highlights": "{:.0%}", "clouds": "{:.0%}", "sun_scale": "×{:.2f}",
     "warmth": "{:+.2f}", "saturation": "×{:.2f}", "vignette": "{:.2f}", "dof": "{:.0%}", "focus": "auto|{:.1f} m", "ao": "{:.0%}", "ao_distance": "{:.1f} m", "fog": "{:.0%}", "fog_start": "{:.0f} m",
     "stars": "×{:.2f}", "moon": "×{:.2f}",
 }
 SLIDER_HINTS = {
     "exposure_bias": "Brighter or darker, in stops (on top of the auto exposure)",
+    "highlights": "Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)",
     "clouds": "How cloudy the sky is (off with a 360° background)",
     "sun_scale": "Strength of the sun and its shadows (×1 = the look's)",
     "warmth": "Colour of the light: cooler, bluish ← → warmer, yellowish",
@@ -173,6 +175,8 @@ def apply_sliders(block: dict, sliders: dict) -> dict:
     out = copy.deepcopy(block)
     if "exposure_bias" in sliders:
         out["exposure_bias"] = float(sliders["exposure_bias"])
+    if sliders.get("highlights") is not None:
+        out["highlights"] = max(0.0, min(1.0, float(sliders["highlights"])))
     if sliders.get("clouds") is not None:
         out["clouds"] = max(0.0, min(1.0, float(sliders["clouds"])))
     if "sun_scale" in sliders:

@@ -27,7 +27,7 @@ def controls(panel) -> dict:
         "surface.lux_max": g.lux, "outline.on": g.outline, "outline.width": g.width, "outline.colour": g.line_colour,
         "outline.hand": g.hand, "outline.extend": g.extend, "finish.kind": g.finish, "finish.wetness": g.wetness,
         "finish.edges": g.edges, "finish.paper": g.paper,
-        "image.exposure_bias": s["exposure_bias"], "image.warmth": s["warmth"], "image.saturation": s["saturation"],
+        "image.exposure_bias": s["exposure_bias"], "image.highlights": s["highlights"], "image.warmth": s["warmth"], "image.saturation": s["saturation"],
         "image.vignette": s["vignette"], "image.ao": s["ao"], "image.ao_distance": s["ao_distance"],
         "sky.sun_scale": s["sun_scale"], "sky.clouds": s["clouds"], "sky.stars": s["stars"], "sky.moon": s["moon"],
         "shadows.draw": panel.shadow_draw, "shadows.colour": panel.shadow_colour, "shadows.opacity": panel.shadow_opacity,

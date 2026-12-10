@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "ບໍ່ສາມາດເຣນເດີຕົວຢ່າງໄດ້.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "ວັດສະດຸເທິງໜ່ວຍກົມໜຶ່ງແມັດ ເຣນເດີໂດຍ Blender ດ້ວຍຂັ້ນຕອນດຽວກັບການເຣນເດີ (EEVEE ແລະ ແສງຂອງຕົວເອງ: ແສງຂອງໂມເດວ ແລະ ເອນຈິນສຸດທ້າຍອາດຕ່າງກັນ).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "ສະເພາະໄຟດວງນີ້ໃນຫ້ອງນ້ອຍ ເຣນເດີໂດຍ Blender (EEVEE): ລຳແສງ ສີ ຄວາມແຈ້ງ ຂະໜາດ ແລະ ເງົາ. ຕຳແໜ່ງ ແລະ ທິດທາງ ເປັນຂອງຫ້ອງ; ບໍ່ສະແດງໂປຣໄຟລ໌ IES.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "ເປີດໃນ Blender ພ້ອມສາກທັງໝົດແລ້ວ. ແກ້ໄຂໄຟຢູ່ບ່ອນນັ້ນ ແລະ ບັນທຶກ (Ctrl+S): ໄຟຈະກັບມາບ່ອນນີ້."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "ເປີດໃນ Blender ພ້ອມສາກທັງໝົດແລ້ວ. ແກ້ໄຂໄຟຢູ່ບ່ອນນັ້ນ ແລະ ບັນທຶກ (Ctrl+S): ໄຟຈະກັບມາບ່ອນນີ້.",
+"Highlights": "ສ່ວນແສງຈ້າ",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "ກູ້ຄືນສ່ວນທີ່ສະຫວ່າງເກີນ (ທ້ອງຟ້າ, ປ່ອງຢ້ຽມ, ຝາທີ່ຖືກແດດ) ໂດຍບໍ່ເຮັດໃຫ້ສ່ວນອື່ນມືດລົງ (0 = ປິດ)",
+"Use a photo of mine as the background…": "ໃຊ້ຮູບຂອງຂ້ອຍເປັນພື້ນຫຼັງ…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "ສະແດງຮູບຂອງທ່ານແບບແບນຢູ່ຫຼັງໂມເດວ ແທນທ້ອງຟ້າ (ພື້ນຫຼັງ ▸ ສະແດງ ▸ ຮູບຄົງທີ່)."
 }

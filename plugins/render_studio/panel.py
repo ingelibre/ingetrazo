@@ -879,6 +879,14 @@ class StudioPanel(QWidget):
         form_h.addRow(self.skyline_more)
         self.skyline_note = self._caption("")
         form_h.addRow(self.skyline_note)
+        # A photo of the real place often does better than a drawn skyline: the way to it, where it is looked for.
+        self.own_photo = QToolButton()
+        self.own_photo.setText("Use a photo of mine as the background…")
+        self.own_photo.setAutoRaise(True)
+        self.own_photo.setToolTip("Shows a picture of yours flat behind the model, instead of the sky "
+                                  "(Background ▸ Show ▸ Fixed picture).")
+        self.own_photo.clicked.connect(self._use_own_photo)
+        form_h.addRow(self.own_photo)
         self.skyline_type.currentIndexChanged.connect(lambda _i: self._skyline_enable())
         self.skyline_type.currentIndexChanged.connect(self._swatches_follow)
         self.preset.currentIndexChanged.connect(self._swatches_follow)
@@ -2316,6 +2324,12 @@ class StudioPanel(QWidget):
         self.bg_note.setText(tr("The Output tab leaves the sky transparent, so this background will not show in the "
                                 "render. Untick «Transparent sky» there.") if hidden else "")
         self._form_bg.setRowVisible(self.bg_note, hidden)
+
+    def _use_own_photo(self) -> None:
+        """Horizon's «Use a photo of mine…»: the background becomes the fixed picture, and with none chosen yet, the file dialog."""
+        self.bg_mode.setCurrentIndex(max(0, self.bg_mode.findData("picture")))
+        if not self.backdrop.currentData():
+            self.backdrop.setCurrentIndex(self.backdrop.findData(_CHOOSE))
 
     def _backdrop_changed(self, i):
         if self.backdrop.itemData(i) == _CHOOSE:

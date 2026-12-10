@@ -12,6 +12,7 @@ follow [SemVer](https://semver.org).
 - **Preferencias nuevas:** la ventana se ordena por categorías a la izquierda (Interfaz, Vista 3D, Navegación, Edición del modelo, Unidades, Teclado, Importar y exportar, Guardar y abrir, Asistente IA, Sistema), con secciones plegables y una caja «Buscar ajustes…» que encuentra cualquier ajuste por su nombre o su ayuda. Cada cambio se aplica al momento; ya no hay Aceptar, Aplicar ni Cancelar, solo «Cerrar» (y Esc).
 - **Superficies suaves más rápidas:** el primer fotograma tras cambiar una superficie curva de 4 900 caras pasa de ~220 a ~90 ms con el motor Rust, y `replace_group_mesh` da a una extensión la geometría entera de un grupo desde arreglos en un solo paso de deshacer (#1878, #1879).
 - **En vivo** (extensión incluida): comparte el modelo con un enlace secreto en tu red; los invitados lo ven cambiar en su navegador, siguen tu cámara o recorren solos, y con el enlace de comentar dejan notas sobre un punto del modelo, que vuelven al panel y se guardan en el documento.
+- **Render Studio, a partir de una reseña en vídeo de la 0.6.5:** «Altas luces» en Estilo ▸ Correcciones recupera el cielo, las ventanas y los muros al sol quemados sin oscurecer el resto; el balance de blancos en kelvin pasa a la vista simple, junto a la calidez; y Entorno ▸ Horizonte tiene «Usar una foto mía como fondo…», que lleva a Fondo ▸ Imagen fija.
 
 ### Corregido
 

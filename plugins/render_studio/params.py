@@ -151,6 +151,7 @@ def _build() -> tuple:
               when=textured, simple=True),
         # -- Style: the picture
         _slider("exposure_bias", "style", "image", "image.exposure_bias", simple=True),
+        _slider("highlights", "style", "image", "image.highlights", simple=True),
         _slider("warmth", "style", "image", "image.warmth", simple=True),
         _slider("saturation", "style", "image", "image.saturation", simple=True),
         _slider("vignette", "style", "image", "image.vignette"),
@@ -159,7 +160,7 @@ def _build() -> tuple:
         _fine("surface.albedo_cap", "style", "surface", "Whitest material", "number", 0.8, 0.5, 1.0, 0.01, "{:.0%}",
               hint="No material reflects more than this: white walls keep their shades"),
         _fine("image.contrast", "style", "image", "Tone contrast", "choice", "", choices=tuple(CHOICE_NAMES["image.contrast"])),
-        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN,
+        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN, simple=True,
               hint="The light that comes out white, in kelvin: higher gives a warmer picture. «Warmth» still adds to it"),
         _fine("image.tint", "style", "image", "Green–magenta tint", "number", 0.0, -50.0, 50.0, 1.0, "{:+.0f}"),
         _fine("image.bloom", "style", "image", "Bloom", "number", -0.05, -0.05, 1.0, 0.05, "{:.0%}", special=OWN,

@@ -1180,5 +1180,9 @@
 "The sample could not be rendered.": "Не удалось отрендерить образец.",
 "The material on a one-metre sphere, rendered by Blender with the render's own steps (EEVEE, a light of its own: the model's light and the final engine may differ).": "Материал на сфере диаметром 1 м, отрендеренный Blender теми же шагами, что и рендер (EEVEE и собственный свет: свет модели и итоговый движок могут отличаться).",
 "The light alone in a small room, rendered by Blender (EEVEE): its beam, colour, brightness, size and shadows. Its place and heading are the room's; an IES profile is not shown.": "Только этот свет в небольшой комнате, отрендеренный Blender (EEVEE): луч, цвет, яркость, размер и тени. Место и направление — как в комнате; профиль IES не показывается.",
-"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Открыто в Blender со всей сценой. Измените там свет и сохраните (Ctrl+S): он вернётся сюда."
+"Opened in Blender with the whole scene. Edit the lights there and save (Ctrl+S): they come back here.": "Открыто в Blender со всей сценой. Измените там свет и сохраните (Ctrl+S): он вернётся сюда.",
+"Highlights": "Светлые участки",
+"Brings back the burnt-out light parts (sky, windows, walls in the sun) without darkening the rest (0 = off)": "Возвращает пересвеченные светлые участки (небо, окна, стены на солнце), не затемняя остальное (0 = выкл.)",
+"Use a photo of mine as the background…": "Использовать моё фото как фон…",
+"Shows a picture of yours flat behind the model, instead of the sky (Background ▸ Show ▸ Fixed picture).": "Показывает ваше изображение плоско за моделью вместо неба (Фон ▸ Показать ▸ Фиксированное изображение)."
 }
