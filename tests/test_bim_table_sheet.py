@@ -331,7 +331,7 @@ def test_the_outliner_groups_and_heights_are_read(qapp):
     assert e["geo"]["bottom"] == pytest.approx(0.0)
     assert e["geo"]["top"] == pytest.approx(1.0)
     _h, rows, _t = bim_table([e], TablaBim(group_by=["outline:1"]))
-    assert _cells(rows) == [("Ground floor", "1")]
+    assert _cells(rows) == [("Ground floor", "1", "1.00 m³")]
 
 
 # ---- on paper -----------------------------------------------------------------
