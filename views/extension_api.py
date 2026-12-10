@@ -402,6 +402,27 @@ class ExtensionApp:
         self.viewport._ext_overlays.append(fn)
         self.viewport.update()
 
+    def add_mesh_overlay(self, fn) -> None:
+        """``fn(viewport)`` gives triangles drawn IN the 3D view every frame,
+        with depth and the style's light, over every tab: debris, a
+        character, a vehicle — what an extension animates without touching
+        the model. Return ``(triangles, colors)`` — ``triangles`` an (T, 3,
+        3) array in metres, ``colors`` (T, 3) or one (3,) RGB 0–1 — or None
+        to draw nothing. It is asked once per frame: keep it cheap (numpy),
+        and call ``viewport.update()`` from a timer to animate. A provider
+        that raises is logged once and removed. ``remove_mesh_overlay(fn)``
+        takes it away."""
+        self.viewport._ext_mesh_overlays.append(fn)
+        self.viewport.update()
+
+    def remove_mesh_overlay(self, fn) -> None:
+        """Stop drawing what :meth:`add_mesh_overlay` registered."""
+        try:
+            self.viewport._ext_mesh_overlays.remove(fn)
+        except ValueError:
+            pass
+        self.viewport.update()
+
     # ---- Sheets ----------------------------------------------------------------
     def add_sheet_annotations(self, fn) -> None:
         """What an overlay draws on screen, for the SHEETS too: ``fn(scene,

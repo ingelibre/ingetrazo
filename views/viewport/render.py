@@ -383,7 +383,8 @@ class RenderMixin:
         provider = getattr(tool, "preview_faces", None) if tool else None
         previews_on = (bool(getattr(self, "_preview_groups", None))
                        or getattr(self, "_verts_preview", None) is not None
-                       or (callable(provider) and bool(provider())))
+                       or (callable(provider) and bool(provider()))
+                       or bool(getattr(self, "_ext_mesh_overlays", None)))
         # The view at rest: measure what it shows for the fitted sun map
         # (#958) — read from the depth the model just left, before the
         # rubber band and the overlay draw over it.
@@ -1034,6 +1035,7 @@ class RenderMixin:
         if not getattr(self, "_previews_after", False):
             self._draw_preview_faces()
             self._draw_groups_preview(mvp)
+            self._draw_mesh_overlays()
         self._draw_hidden_ghosts(mvp)
         self._draw_terrain_grids(mvp, style, mode)
 
@@ -1303,6 +1305,7 @@ class RenderMixin:
         self._set_section_clip(False)
         self._draw_preview_faces()
         self._draw_groups_preview(mvp)
+        self._draw_mesh_overlays()
         # The cut stays off: what the frame draws next (the cursor's cues,
         # the rubber band, the axes) is not model geometry (#1552).
 
@@ -3257,6 +3260,84 @@ class RenderMixin:
             if opacity < 1.0:
                 self._program.setUniformValue1f(self._loc_opacity, 1.0)
         self._set_face_lighting(False)
+        self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
+
+    def _mesh_overlay_arrays(self):
+        """The extensions' meshes of this frame (``add_mesh_overlay``), as
+        one float32 array of interleaved position + shaded RGB, or None.
+        Each provider returns ``(triangles, colors)`` or None: ``triangles``
+        (T, 3, 3) in metres, ``colors`` (T, 3) or (3,) RGB 0–1. The shade is
+        the faces' own (0.62–1.0 against the fixed light, as
+        :meth:`_shade_factor`), worked out for all of them at once. A
+        provider that raises is logged once and removed, as an overlay."""
+        providers = getattr(self, "_ext_mesh_overlays", None)
+        if not providers:
+            return None
+        import numpy as np
+        lt = self._LIGHT
+        light = np.array([lt.x(), lt.y(), lt.z()], dtype=np.float32)
+        parts = []
+        for fn in list(providers):
+            try:
+                got = fn(self)
+                if got is None:
+                    continue
+                tris, colors = got
+                tris = np.asarray(tris, dtype=np.float32).reshape(-1, 3, 3)
+                if not len(tris):
+                    continue
+                colors = np.asarray(colors, dtype=np.float32)
+                if colors.ndim == 1:
+                    colors = np.broadcast_to(colors[:3], (len(tris), 3))
+                colors = colors.reshape(len(tris), 3)
+            except Exception:  # noqa: BLE001 — never break the frame
+                import logging
+                logging.getLogger("ingetrazo.plugins").exception(
+                    "mesh overlay %r failed; removed", fn)
+                try:
+                    providers.remove(fn)
+                except ValueError:
+                    pass
+                continue
+            n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+            length = np.linalg.norm(n, axis=1)
+            d = np.abs(n @ light) / np.maximum(length, 1e-12)
+            shade = np.where(length > 1e-12, 0.62 + 0.38 * d, 0.84375)
+            rgb = np.minimum(colors * shade[:, None], 1.0)
+            out = np.empty((len(tris), 3, 6), dtype=np.float32)
+            out[:, :, :3] = tris
+            out[:, :, 3:] = rgb[:, None, :]
+            parts.append(out.reshape(-1))
+        if not parts:
+            return None
+        return parts[0] if len(parts) == 1 else np.concatenate(parts)
+
+    def _draw_mesh_overlays(self) -> None:
+        """Draw :meth:`_mesh_overlay_arrays` with depth, after the model and
+        the tools' previews: debris, a character, a vehicle — what an
+        extension animates, drawn in ONE call, every frame."""
+        vao = getattr(self, "_ext_mesh_vao", None)
+        if vao is None:
+            return
+        data = self._mesh_overlay_arrays()
+        if data is None or not len(data):
+            return
+        raw = data.tobytes()
+        self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
+        self._gl.glPolygonOffset(1.0, 1.0)
+        self._set_face_lighting(True, baked_color=True)
+        self._ext_mesh_vbo.bind()
+        self._ext_mesh_vbo.allocate(raw, len(raw))
+        self._ext_mesh_vbo.release()
+        vao.bind()
+        self._program.setUniformValue(self._loc_use_vcolor, 1)
+        # Both sides in the face's own colour: a chunk tumbling shows its
+        # inside as often as its outside.
+        self._set_color(1.0, 1.0, 1.0, 1.0)
+        self._gl.glDrawArrays(GL_TRIANGLES, 0, len(data) // 6)
+        self._program.setUniformValue(self._loc_use_vcolor, 0)
+        vao.release()
+        self._set_back_face_color()
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
 
     def _bake_preview_faces(self, faces, tool=None):

@@ -529,6 +529,9 @@ def test_extension_hooks_follow_the_tabs(win, tmp_path, monkeypatch):
     assert app.scene is b_scene and app.viewport is win.viewport
     # Registered once, the overlay is in the new tab's viewport too.
     assert win.viewport._ext_overlays is win.documents()[0].viewport._ext_overlays
+    app.add_mesh_overlay(lambda vp: None)
+    assert (win.viewport._ext_mesh_overlays
+            is win.documents()[0].viewport._ext_mesh_overlays)
     n = len(changed)
     _edit(win)                                    # an edit in the new tab
     assert len(changed) > n

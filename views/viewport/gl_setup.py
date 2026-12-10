@@ -207,6 +207,7 @@ class GLSetupMixin:
         self._rubber_vao, self._rubber_vbo = self._create_dynamic()
         self._preview_faces_vao, self._preview_faces_vbo = self._create_dynamic()
         self._preview_tex_vao, self._preview_tex_vbo = self._create_dynamic_uv()
+        self._ext_mesh_vao, self._ext_mesh_vbo = self._create_dynamic_vcol()
         self._section_vao, self._section_vbo = self._create_dynamic()
         self._tile_quad_vao, self._tile_quad_vbo = self._create_dynamic_uv()
         self._watermark_vao, self._watermark_vbo = self._create_dynamic_uv()

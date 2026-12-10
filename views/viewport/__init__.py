@@ -249,6 +249,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         # Extensions' overlays and snap providers (views.extension_api).
         self._ext_overlays: list = []
         self._ext_snap_providers: list = []
+        #: Extensions' 3D meshes, drawn every frame (add_mesh_overlay).
+        self._ext_mesh_overlays: list = []
         # Copy/paste clipboard: copied geometry (faces + edges as positions,
         # groups as snapshot copies) plus a reference corner so Paste can
         # place it under the cursor.
