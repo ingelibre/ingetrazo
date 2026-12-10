@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+
+- **Puente de IA (MCP): vídeos de las escenas en segundo plano (#1714).** `export_video` empieza un vídeo (.mkv o una secuencia PNG) y vuelve en el acto; `video_status` dice cómo va, `video_keyframe` enseña dónde se llega a cada escena mientras se renderiza, `video_download` trae el vídeo terminado por trozos y `cancel_video` lo para y borra el archivo a medio escribir. Las escenas, su orden, la transición y la pausa se eligen en cada llamada; un vídeo a la vez de serie (`--max-videos N`, `INGETRAZO_MAX_VIDEOS`).
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.
