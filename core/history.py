@@ -461,6 +461,32 @@ class History:
         except OSError:
             pass
 
+    def amend_last(self, cmd: Command, extra: Command) -> bool:
+        """Refine ``cmd``, the last step, with ``extra`` inside that same
+        undo step (#1881): a light result shown at once, the full one built
+        a moment later. ``extra`` runs through :meth:`execute` (rolled back
+        if it fails) and rides on ``cmd`` as a follower, so one Undo takes
+        both away and Redo brings both back. False, and nothing done, when
+        ``cmd`` is no longer on top (another step came in between, or it
+        was undone), when the user opened or closed a group since, or when
+        ``extra`` failed."""
+        if (not self.undo_stack or self.undo_stack[-1] is not cmd
+                or self.redo_stack
+                or getattr(cmd, "_history_mesh", None) is not self.scene.mesh):
+            return False
+        self.undo_stack.pop()
+        try:
+            ok = self.execute(extra)
+            if ok:
+                self.undo_stack.pop()               # extra itself
+                cmd._followers = (list(getattr(cmd, "_followers", None)
+                                       or ()) + [extra]
+                                  + list(getattr(extra, "_followers", None)
+                                         or ()))
+        finally:
+            self.undo_stack.append(cmd)
+        return ok
+
     def undo(self) -> bool:
         if not self.undo_stack:
             return False

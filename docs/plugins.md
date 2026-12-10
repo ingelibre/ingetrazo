@@ -497,6 +497,11 @@ metres):
   visible face of the model, or `None`: the floor under a character, the
   wall ahead, where a bullet lands. It uses the same index as picking (and
   the Rust engine when it is on).
+- `app.amend_last(cmd, mutate)` — refine the command you just ran with
+  `viewport.history.execute(cmd)` inside the SAME undo step: show a light
+  result at once, build the full one a moment later, and one Undo still
+  takes everything away. `mutate(scene)` (or a command); False when
+  another step came in between.
 - `app.remove_overlay(fn)` — take out an `add_overlay` drawing (a game's
   help text when it ends).
 - `app.place_camera(eye, target)` — put the camera there, keeping its lens:

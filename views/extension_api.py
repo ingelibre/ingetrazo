@@ -453,6 +453,21 @@ class ExtensionApp:
         s = getattr(self.viewport, "_interactive_session", None)
         return s if s is not None and s.active else None
 
+    def amend_last(self, cmd, mutate) -> bool:
+        """Refine ``cmd`` — the command this extension last ran through
+        ``viewport.history.execute`` — with ``mutate(scene)``, inside the
+        same undo step: one Undo takes both away. ``mutate`` may also be a
+        command. False (nothing done) when another step came in between,
+        ``cmd`` was undone, the user opened or closed a group since, or
+        ``mutate`` failed (then it is rolled back). Since 0.6.6."""
+        from core.history import SnapshotImport
+        extra = mutate if hasattr(mutate, "do") else SnapshotImport(mutate)
+        vp = self.viewport
+        ok = vp.history.amend_last(cmd, extra)
+        if ok and hasattr(vp, "notify_scene_changed"):
+            vp.notify_scene_changed()
+        return ok
+
     def pixel_to_ray(self, x: float, y: float):
         """The camera ray through the view's logical pixel ``(x, y)``:
         ``(origin, direction)`` as ``(x, y, z)`` tuples in metres, the
