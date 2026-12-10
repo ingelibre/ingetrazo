@@ -75,6 +75,13 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.5.1" date="2026-12-10">
+      <description>
+        <p>Everything in 0.6.5, plus a faster BIM panel: picking a part nested
+        in groups, or expanding and folding the whole list, no longer slows
+        down on models with hundreds of tagged parts.</p>
+      </description>
+    </release>
     <release version="0.6.5" date="2026-12-09">
       <description>
         <p>Render, materials and sheets. Render Studio by moominot comes

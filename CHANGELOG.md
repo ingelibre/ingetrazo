@@ -6,6 +6,15 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.5.1] — 2026-12-10
+
+**Panel BIM más rápido.** Todo lo de la 0.6.5, más un arreglo para modelos con cientos de piezas etiquetadas.
+
+### Corregido
+
+- **Panel BIM:** elegir en la lista una pieza que está dentro de grupos tardaba casi 2 segundos en un almacén con 500 piezas etiquetadas; ahora tarda 0,3 s. Desplegar o plegar toda la lista con el botón ⊞ tenía el mismo problema y también va al instante.
+- **Paquetes de la 0.6.5:** la primera compilación del 9 de diciembre tomó una versión de manifold3d publicada ese mismo día que rompía la exportación SVG con caras, las caras de las vistas de las láminas y las sombras dibujadas. Los paquetes de la 0.6.5 se rehicieron esa misma noche y la 0.6.5.1 ya sale con la versión probada.
+
 ## [0.6.5] — 2026-12-09
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.
