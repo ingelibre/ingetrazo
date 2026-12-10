@@ -46,6 +46,37 @@ def test_hole_is_traced():
     assert len(holes[0]) == 4
 
 
+def _without_cells(n, cells):
+    return [t for t in _grid_triangles(n, n)
+            if not any(all(i <= p.x() <= i + 1 and j <= p.y() <= j + 1
+                           for p in t[0]) for i, j in cells)]
+
+
+def _area(loop):
+    a = 0.0
+    for p, q in zip(loop, loop[1:] + loop[:1]):
+        a += p.x() * q.y() - q.x() * p.y()
+    return abs(a) / 2
+
+
+def test_hole_touching_the_outline_at_a_corner_is_traced():
+    # A notch at one corner and a hole that meets it at (1, 1): four
+    # boundary edges share that corner (#1863). It used to stay triangles.
+    fused = fuse_coplanar_loops(_without_cells(3, [(0, 0), (1, 1)]))
+    assert len(fused) == 1
+    outer, holes, _attrs, _orig = fused[0]
+    assert [len(h) for h in holes] == [4]
+    assert _area(outer) - _area(holes[0]) == 7.0
+
+
+def test_holes_touching_each_other_are_traced():
+    fused = fuse_coplanar_loops(_without_cells(4, [(1, 1), (2, 2)]))
+    assert len(fused) == 1
+    outer, holes, _attrs, _orig = fused[0]
+    assert sorted(len(h) for h in holes) == [4, 4]
+    assert _area(outer) == 16.0
+
+
 def test_material_boundary_splits_regions():
     red = {"color": [1.0, 0.0, 0.0]}
     loops = _grid_triangles(2, 1, None) + [
