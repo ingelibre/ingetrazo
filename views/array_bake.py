@@ -672,7 +672,7 @@ def _bake_arrays(vp, mesh, paint, msig, plan, geometry, table, face_attr,
     col_a = _corner_stream(tpa, np.repeat(f_rgb[tfa][:, None, :], 3, axis=1))
     if built_faces is not None and len(pf):
         _round_curved(vp, mesh, built_faces, plain, ent, fk, f_rgb, tfa,
-                      tpa, col_a)
+                      tpa, col_a, plan)
     vcol = _rows(col_a, ct_code, 0)
     fcull_vcol = _rows(col_a, ct_code, 1)
     tcol = {}
@@ -786,7 +786,8 @@ def _bake_arrays(vp, mesh, paint, msig, plan, geometry, table, face_attr,
             "mesh": mesh}
 
 
-def _round_curved(vp, mesh, faces, plain, ent, fk, f_rgb, tfa, tpa, col_a):
+def _round_curved(vp, mesh, faces, plain, ent, fk, f_rgb, tfa, tpa, col_a,
+                  plan=None):
     """The colour rows of the faces on a curved surface (a soft edge joins
     them to another face) shaded corner by corner, as the object bake does
     (``views.viewport._smooth_vcol``, #131): written into ``col_a`` in
@@ -797,7 +798,7 @@ def _round_curved(vp, mesh, faces, plain, ent, fk, f_rgb, tfa, tpa, col_a):
     content (:func:`_curved_shades`) and only the paint is applied here:
     painting a 43 000-face truck re-shaded every corner of its curved
     bodywork in Python, ~3 s for each new paint (28-11)."""
-    shades = _curved_shades(vp, mesh, faces, tfa, tpa)
+    shades = _curved_shades(vp, mesh, faces, tfa, tpa, plan)
     if shades is None:
         return
     rows, flat, shade, face_of = shades
@@ -812,7 +813,7 @@ def _round_curved(vp, mesh, faces, plain, ent, fk, f_rgb, tfa, tpa, col_a):
     col_a[rows, :, 3:6] = rgb.astype(np.float32)
 
 
-def _curved_shades(vp, mesh, faces, tfa, tpa):
+def _curved_shades(vp, mesh, faces, tfa, tpa, plan=None):
     """``(rows, flat, shade, face_of)`` of ``mesh``'s curved faces: for
     each of their triangles (a row of the corner stream), whether each
     corner keeps the flat colour and the shade it takes otherwise, and the
@@ -844,6 +845,15 @@ def _curved_shades(vp, mesh, faces, tfa, tpa):
     index = {id(f): i for i, f in enumerate(faces)}
     ix = sorted(index[id(f)] for f in curved if id(f) in index)
     if ix:
+        try:
+            out = _curved_shades_np(mesh, faces, ix, tfa, tpa, light, plan)
+            ix = []                     # done: skip the per-face walk
+        except Exception:  # noqa: BLE001 — the walk below still answers
+            import logging
+            logging.getLogger("ingetrazo").exception(
+                "curved shades: the array pass failed; per-face walk")
+            out = None
+    if ix:
         order = np.argsort(tfa, kind="stable")
         starts = np.searchsorted(tfa[order], np.asarray(ix), side="left")
         ends = np.searchsorted(tfa[order], np.asarray(ix), side="right")
@@ -871,6 +881,161 @@ def _curved_shades(vp, mesh, faces, tfa, tpa):
         except AttributeError:
             pass
     return out
+
+
+def _curved_shades_np(mesh, faces, ix, tfa, tpa, light, plan=None):
+    """:func:`_curved_shades`'s answer worked out over arrays (#1878): the
+    per-face walk through :class:`formats.meshexport.SmoothNormals` cost
+    ~0.07 ms a face, most of the first frame after an extension replaced a
+    smooth surface of a few thousand faces.
+
+    The same rule, step for step: around each vertex the faces that soft
+    edges join through it form groups (here by label propagation instead
+    of one union-find per vertex); a group of two or more sums its faces'
+    flat normals, each turned to agree with the group's first, and every
+    member takes that sum, turned to agree with its own normal. A corner
+    keeps the flat colour when it has no group or its normal is the face's
+    own (dot > 0.99999); otherwise its shade is ``0.62 + 0.38·|n·light|``.
+    The sign of a group's reference never shows: a member's normal is
+    turned toward its own face whichever face the sum started from."""
+    verts = mesh.vertices
+    whole = (plan is not None and len(plan.edges) == len(mesh.edges)
+             and len(plan.pos) == len(verts)
+             and len(plan.ring_counts) == len(faces)
+             and not (plan.ef_face < 0).any())
+    if whole:
+        # The bake's own arrays: the soft edges and their faces, no walk.
+        nf_e = np.diff(plan.ef_start)
+        live = np.flatnonzero(plan.soft & (nf_e >= 2))
+        if not len(live):
+            return None
+        k = nf_e[live]
+        face_rows = np.concatenate([np.arange(plan.ef_start[i],
+                                              plan.ef_start[i + 1])
+                                    for i in live.tolist()])
+        e_faces = plan.ef_face[face_rows]
+        e_of = np.repeat(np.arange(len(live)), k)
+        start = np.concatenate([[0], np.cumsum(k)[:-1]])
+        nodes_v, nodes_f, la, lb = [], [], [], []
+        base = 0
+        for end in (0, 1):
+            v_end = plan.edges[live, end]
+            nodes_v.append(np.repeat(v_end, k))
+            nodes_f.append(e_faces)
+            pos_in = np.arange(len(e_faces))
+            other = pos_in[pos_in != start[e_of]]
+            la.append(base + start[e_of[other]])
+            lb.append(base + other)
+            base += len(e_faces)
+        nv = np.concatenate(nodes_v)
+        nf = np.concatenate(nodes_f)
+        la = np.concatenate(la)
+        lb = np.concatenate(lb)
+        return _curved_shades_finish(nv, nf, la, lb, faces, ix, tfa, tpa,
+                                     light, plan.pos)
+    vid = {id(v): i for i, v in enumerate(verts)}
+    fid = {id(f): i for i, f in enumerate(faces)}
+    # Links (vertex, face) — (vertex, face) through every soft edge.
+    la, lb, nodes_v, nodes_f = [], [], [], []
+    for e in mesh.edges:
+        if not getattr(e, "soft", False) or len(e.faces) < 2:
+            continue
+        fs = [fid.get(id(f)) for f in e.faces]
+        if any(f is None for f in fs):
+            raise ValueError("a soft edge's face is not in the bake")
+        for v in (e.v0, e.v1) if hasattr(e, "v0") else (e.a, e.b):
+            i = vid[id(v)]
+            for f in fs:
+                nodes_v.append(i)
+                nodes_f.append(f)
+            first = len(nodes_v) - len(fs)
+            for k in range(1, len(fs)):
+                la.append(first)
+                lb.append(first + k)
+    if not la:
+        return None
+    pos = np.array([v.position.toTuple() for v in verts], dtype=np.float32)
+    return _curved_shades_finish(np.asarray(nodes_v, dtype=np.int64),
+                                 np.asarray(nodes_f, dtype=np.int64),
+                                 np.asarray(la, dtype=np.int64),
+                                 np.asarray(lb, dtype=np.int64),
+                                 faces, ix, tfa, tpa, light, pos)
+
+
+def _curved_shades_finish(nv, nf, la, lb, faces, ix, tfa, tpa, light, pos):
+    """The second half of :func:`_curved_shades_np`: from the (vertex,
+    face) nodes and their links to the corners' flags and shades."""
+    # One node per distinct (vertex, face): repeated pairs share a label.
+    key = nv * (len(faces) + 1) + nf
+    ukey, node = np.unique(key, return_inverse=True)
+    node = node.reshape(-1)
+    a = node[la]
+    b = node[lb]
+    label = np.arange(len(ukey))
+    while True:                          # propagate the smallest label
+        m = np.minimum(label[a], label[b])
+        new = label.copy()
+        np.minimum.at(new, a, m)
+        np.minimum.at(new, b, m)
+        new = new[new]                   # jump: converge in a few rounds
+        if np.array_equal(new, label):
+            break
+        label = new
+    u_v = ukey // (len(faces) + 1)
+    u_f = ukey % (len(faces) + 1)
+    # The faces' flat normals, as SmoothNormals.flat takes them.
+    need = np.unique(u_f)
+    fn = np.zeros((len(faces), 3), dtype=np.float64)
+    for i in need.tolist():
+        fn[i] = faces[i].normal().toTuple()
+    n_node = fn[u_f]
+    # Group reference: the normal of the group's first node.
+    order = np.argsort(label, kind="stable")
+    first_of = np.full(len(ukey), -1, dtype=np.int64)
+    lab_sorted = label[order]
+    starts = np.flatnonzero(np.r_[True, lab_sorted[1:] != lab_sorted[:-1]])
+    first_of[lab_sorted[starts]] = order[starts]
+    ref = n_node[first_of[label]]
+    sign = np.where((n_node * ref).sum(1) >= 0, 1.0, -1.0)
+    total = np.zeros((len(ukey), 3))
+    np.add.at(total, label, n_node * sign[:, None])
+    count = np.bincount(label, minlength=len(ukey))
+    s_lab = total[label]
+    length = np.linalg.norm(s_lab, axis=1)
+    ok = (count[label] >= 2) & (length >= 1e-9)
+    unit = s_lab / np.maximum(length, 1e-300)[:, None]
+    turn = np.where((n_node * unit).sum(1) >= 0, 1.0, -1.0)
+    nrm = (unit * turn[:, None]).astype(np.float32)
+    # Each corner of the curved faces' triangles: its vertex by position.
+    pos = np.ascontiguousarray(pos, dtype=np.float32)
+    pkey = pos.view(np.dtype((np.void, 12))).ravel()
+    porder = np.argsort(pkey)
+    psorted = pkey[porder]
+    ixa = np.asarray(ix, dtype=np.int64)
+    sel = np.isin(tfa, ixa)
+    rows = np.flatnonzero(sel)
+    rows = rows[np.argsort(tfa[rows], kind="stable")]
+    corner = np.ascontiguousarray(tpa[rows].astype(np.float32)
+                                  ).reshape(-1, 3)
+    ckey = corner.view(np.dtype((np.void, 12))).ravel()
+    at = np.searchsorted(psorted, ckey)
+    at = np.minimum(at, len(psorted) - 1)
+    found = psorted[at] == ckey
+    cv = porder[at]
+    cf = np.repeat(tfa[rows], 3)
+    nkey = cv * (len(faces) + 1) + cf
+    j = np.searchsorted(ukey, nkey)
+    j = np.minimum(j, len(ukey) - 1)
+    has = found & (ukey[j] == nkey) & ok[j]
+    flat_f = fn[cf].astype(np.float32)
+    cn = nrm[j]
+    dflat = (cn * flat_f).sum(1)
+    keep_flat = ~has | (dflat > 0.99999)
+    lt = np.asarray(light.toTuple(), dtype=np.float32)
+    shade = np.where(keep_flat, 1.0,
+                     0.62 + 0.38 * np.abs((cn * lt).sum(1)))
+    return (rows, keep_flat.reshape(-1, 3),
+            shade.astype(np.float64).reshape(-1, 3), tfa[rows].astype(np.int64))
 
 
 def _corner_shades(face, smoother, tris, light):

@@ -139,6 +139,56 @@ class Command(ABC):
         """Reverse the operation."""
 
 
+def mesh_from_arrays(vertices, faces, smooth: bool = True):
+    """A new :class:`Mesh` from ``vertices`` (V, 3) metres and ``faces`` —
+    one sequence of vertex indices per face, or an (F, k) array — built in
+    one vectorized pass (#1878). With ``smooth`` every edge shared by two
+    faces is soft, so the surface shades round (and its seams hide)."""
+    import numpy as np
+    from core.mesh import Mesh
+    verts = np.asarray(vertices, dtype=np.float64).reshape(-1, 3)
+    if isinstance(faces, np.ndarray) and faces.ndim == 2:
+        flat = faces.astype(np.int64).ravel()
+        sizes = np.full(len(faces), faces.shape[1], dtype=np.int64)
+    else:
+        rings = [np.asarray(f, dtype=np.int64) for f in faces]
+        sizes = np.array([len(r) for r in rings], dtype=np.int64)
+        flat = (np.concatenate(rings) if rings
+                else np.zeros(0, dtype=np.int64))
+    if len(sizes) and (sizes.min() < 3 or flat.min() < 0
+                       or flat.max() >= len(verts)):
+        raise ValueError("faces need 3 or more valid vertex indices")
+    mesh = Mesh()
+    if len(sizes):
+        mesh.add_faces_bulk(verts[flat], sizes,
+                            np.ones(len(sizes), dtype=np.int64))
+    if smooth:
+        for e in mesh.edges:
+            if len(e.faces) >= 2:
+                e.soft = True
+    return mesh
+
+
+class ReplaceGroupMeshCommand(Command):
+    """Give ``group`` another mesh, undoably: the old mesh object is kept
+    and comes back on undo, so nothing is rebuilt either way (#1878)."""
+
+    def __init__(self, group, mesh) -> None:
+        self.group = group
+        self.mesh = mesh
+        self._old = None
+
+    def do(self, scene) -> None:
+        self._old = self.group.mesh
+        self.group.mesh = self.mesh
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        if self._old is not None:
+            self.group.mesh = self._old
+            scene.version += 1
+
+
 class SetPluginDataCommand(Command):
     """Replace one extension's document data (``scene.plugin_data[key]``),
     undoably. ``value`` None removes the key. Values are copied through JSON

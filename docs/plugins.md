@@ -497,6 +497,11 @@ metres):
   visible face of the model, or `None`: the floor under a character, the
   wall ahead, where a bullet lands. It uses the same index as picking (and
   the Rust engine when it is on).
+- `app.replace_group_mesh(group, vertices, faces, smooth=True)` — a
+  group's whole geometry from arrays (vertices `(V, 3)`, faces as vertex
+  indices) in one call and one undo step, with no per-face work; `smooth`
+  softens the edges between faces so the surface shades round. Returns the
+  command, ready for `amend_last`.
 - `app.amend_last(cmd, mutate)` — refine the command you just ran with
   `viewport.history.execute(cmd)` inside the SAME undo step: show a light
   result at once, build the full one a moment later, and one Undo still

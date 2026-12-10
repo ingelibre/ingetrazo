@@ -453,6 +453,25 @@ class ExtensionApp:
         s = getattr(self.viewport, "_interactive_session", None)
         return s if s is not None and s.active else None
 
+    def replace_group_mesh(self, group, vertices, faces, *,
+                           smooth: bool = True):
+        """Replace ``group``'s geometry with ``vertices`` (V, 3) metres and
+        ``faces`` (vertex indices per face, or an (F, k) array) in one call
+        and one undo step, without per-face work (#1878). With ``smooth``
+        the edges between faces are soft, so the surface shades round.
+        Returns the command (to :meth:`amend_last` it later). Since
+        0.6.6."""
+        from core.history import ReplaceGroupMeshCommand, mesh_from_arrays
+        mesh = mesh_from_arrays(vertices, faces, smooth=smooth)
+        cmd = ReplaceGroupMeshCommand(group, mesh)
+        vp = self.viewport
+        if not vp.history.execute(cmd):
+            return None
+        if hasattr(vp, "notify_scene_changed"):
+            vp.notify_scene_changed()
+        vp.update()
+        return cmd
+
     def amend_last(self, cmd, mutate) -> bool:
         """Refine ``cmd`` — the command this extension last ran through
         ``viewport.history.execute`` — with ``mutate(scene)``, inside the
