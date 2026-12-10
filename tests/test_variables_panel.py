@@ -49,7 +49,12 @@ def test_the_tab_is_in_the_tray_and_starts_closed(win):
     dock = win.variables_dock
     assert dock.objectName() == "tray_variables"
     assert dock in win._sidebar_docks()
-    assert "tray_variables" in win._hidden_tray_names(QSettings())
+    # A first run's choice, whatever trays an earlier test opened and saved
+    # in this process (its place in the CI shards moved with 0.6.5.1).
+    st = QSettings()
+    st.remove("ui/hidden_trays")
+    st.remove("ui/known_trays")
+    assert "tray_variables" in win._hidden_tray_names(st)
     assert dock.property("icon_key") == "panel_variables"
 
 
