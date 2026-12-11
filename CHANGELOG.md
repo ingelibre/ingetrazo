@@ -18,6 +18,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Explotar muchos grupos a la vez** ya no se vuelve cada vez más lento, con el mismo resultado: 400 cajas pasan de ~5 s a 0,15 s, 1000 de ~34 s a 0,35 s, y los 1035 grupos de un modelo de plaza de unos 14 minutos a ~14 s. Explotar una selección de varios grupos es ahora un solo paso de deshacer (antes, uno por grupo).
 - **Empujar/Tirar con aros dentro de un marco:** con el marco ya subido, los aros (un rectángulo con desfase alrededor de un panel plano) se negaban a subir con «rompería el sólido»; ahora suben. Y empujar dos aros vecinos ya no tapa los paneles con una cara a la altura de los aros: el panel se queda en el fondo de su hueco. Un aro subido hasta el nivel del marco, o más alto, llega a la altura pedida en vez de quedarse 3 mm por debajo (#1853, gracias a @jftabellano-hub).
 - **Zoom con el trackpad del Mac:** alejar con dos dedos iba mucho más rápido que acercar y lanzaba la vista lejos; ahora aleja al mismo ritmo con el que acerca. Una muesca de la rueda del ratón aleja igual que antes (#1887, gracias a @diimdeep).
 - **Empujar/Tirar a través de Rayos X:** una cara dibujada dentro de una caja agrupada (una habitación sobre la planta, para restarla después) ya se puede tirar hacia arriba con Rayos X sin ocultar la caja de fuera, y la altura sigue al cursor en vez de leerse de la pared de delante. Sin Rayos X todo sigue igual.
