@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+
+- **Exportar IFC con cortes y escenas como dibujos.** Los planos de sección y las escenas guardadas se escriben en el IFC como cámaras de dibujo (IfcAnnotation `DRAWING` con `EPset_Drawing.TargetView`), la convención de Bonsai: al abrir el archivo en Bonsai, o en una herramienta de documentación 2D que la lea, aparecen como plantas, cortes, fachadas y vistas listas. `save_ifc(..., drawings=False)` las omite.
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.
