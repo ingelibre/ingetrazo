@@ -5270,5 +5270,6 @@
  "Reference images": "Images de référence",
  "No reference images in the model": "Aucune image de référence dans le modèle",
  "{n} reference images in the model": "{n} images de référence dans le modèle",
- "Select a closed path first": "Sélectionnez d'abord un tracé fermé"
+ "Select a closed path first": "Sélectionnez d'abord un tracé fermé",
+ "Scale handles": "Poignées de mise à l’échelle"
 }

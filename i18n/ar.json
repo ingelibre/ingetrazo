@@ -5306,5 +5306,6 @@
  "Reference images": "صور مرجعية",
  "No reference images in the model": "لا توجد صور مرجعية في النموذج",
  "{n} reference images in the model": "{n} من الصور المرجعية في النموذج",
- "Select a closed path first": "حدد مساراً مغلقاً أولاً"
+ "Select a closed path first": "حدد مساراً مغلقاً أولاً",
+ "Scale handles": "مقابض التحجيم"
 }

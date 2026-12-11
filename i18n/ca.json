@@ -5272,5 +5272,6 @@
  "Reference images": "Imatges de referència",
  "No reference images in the model": "Cap imatge de referència al model",
  "{n} reference images in the model": "{n} imatges de referència al model",
- "Select a closed path first": "Primer selecciona un traçat tancat"
+ "Select a closed path first": "Primer selecciona un traçat tancat",
+ "Scale handles": "Nanses d'escala"
 }

@@ -5270,5 +5270,6 @@
  "Reference images": "Опорные изображения",
  "No reference images in the model": "В модели нет опорных изображений",
  "{n} reference images in the model": "Опорных изображений в модели: {n}",
- "Select a closed path first": "Сначала выберите замкнутый путь"
+ "Select a closed path first": "Сначала выберите замкнутый путь",
+ "Scale handles": "Маркеры масштабирования"
 }

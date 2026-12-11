@@ -5270,5 +5270,6 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径"
+ "Select a closed path first": "请先选择一条闭合路径",
+ "Scale handles": "缩放手柄"
 }
