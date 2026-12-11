@@ -461,7 +461,7 @@ def test_the_radial_boxes_do_not_widen_the_interface_page(win, monkeypatch):
     grid_need = dlg._radial_box.minimumSizeHint().width()
     name = dlg._radial_tools[0].currentText()
     one = dlg._radial_tools[0].fontMetrics().horizontalAdvance(name)
-    assert grid_need < one          # all three columns: less than ONE name
+    assert grid_need < one          # both columns: less than ONE name
     page = dlg._stack.widget(dlg._page_index["interface"])
     dlg.resize(dlg.sizeHint())
     dlg.show()

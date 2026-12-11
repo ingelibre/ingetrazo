@@ -1473,7 +1473,7 @@ class PreferencesDialog(QDialog):
 
     def _build_radial_rows(self, form, st) -> None:
         """The radial menu (#299): off by default, and its eight tools in
-        a compass, each box where its sector shows round the pointer."""
+        two columns, each box behind the arrow of its sector."""
         from PySide6.QtWidgets import QGridLayout
         from views import radial_menu as rm
         self._radial_on = QCheckBox(tr(
@@ -1489,29 +1489,35 @@ class PreferencesDialog(QDialog):
         grid = QGridLayout(box)
         grid.setContentsMargins(0, 0, 0, 0)
         choices = rm.tool_choices(self._window)
-        # N, NE, E, SE, S, SW, W, NW: clockwise from the top, as drawn.
-        cells = ((0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0),
-                 (0, 0))
+        # N, NE, E, SE, S, SW, W, NW: clockwise from the top. Two columns
+        # of four, each box behind an arrow saying where its sector shows
+        # round the pointer: a 3×3 compass made the window too wide
+        # (Marco, 11-12).
+        arrows = ("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
         self._radial_tools = []
-        for (row, col), key in zip(cells, rm.saved_tools(st)):
+        for i, key in enumerate(rm.saved_tools(st)):
+            row, col = i % 4, (i // 4) * 2
+            arrow = QLabel(arrows[i])
+            arrow.setAlignment(Qt.AlignCenter)
+            grid.addWidget(arrow, row, col)
             combo = QComboBox()
             combo.addItem(tr("(empty)"), "")
             for ckey, label, icon in choices:
                 combo.addItem(icon, label, ckey)
             combo.setCurrentIndex(max(0, combo.findData(key)))
             # A few characters, not the longest tool's name (an
-            # extension's can be long): three of them side by side pushed
-            # the Interface page wider than the dialog, and its third
-            # column was cut (Marco, 11-12). They share the width; the
-            # list still shows every name in full.
+            # extension's can be long): side by side they pushed the
+            # Interface page wider than the dialog, and a column was cut
+            # (Marco, 11-12). They share the width; the list still shows
+            # every name in full.
             combo.setSizeAdjustPolicy(
                 QComboBox.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(self.RADIAL_COMBO_CHARS)
             combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            grid.addWidget(combo, row, col)
+            grid.addWidget(combo, row, col + 1)
             self._radial_tools.append(combo)
-        for col in range(3):
-            grid.setColumnStretch(col, 1)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
         form.addRow(tr("Radial menu tools:"), box)
         self._radial_box = box
         self._radial_on.toggled.connect(box.setEnabled)
