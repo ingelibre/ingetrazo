@@ -356,8 +356,13 @@ def _properties(w, owner, guid, owner_guid, values):
 
 
 def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
-             schema: str = "IFC4", delivery_profile: str | None = None) -> int:
+             schema: str = "IFC4", delivery_profile: str | None = None,
+             drawings: bool = True) -> int:
     """Write tagged objects as IFC4 (default) or IFC4X3_ADD2.
+
+    With ``drawings`` (the default) the section planes and saved scenes are
+    also written as drawing cameras, the convention Bonsai uses
+    (formats.ifc_drawings), so the cuts and views open there ready-made.
 
     Returns the exported element count. Unsupported schemas and an empty
     tagged model raise ValueError before the output file is written.
@@ -599,6 +604,10 @@ def save_ifc(scene, path, project_name: str = "IngeTrazo project", *,
         # them in RelatedElements (IfcRelContainedInSpatialStructure.WR31).
         w.add("IFCRELAGGREGATES", _s(guid("storey-spaces")), "$", "$", "$",
               f"#{storey}", "(" + ",".join(f"#{e}" for e in space_ids) + ")")
+
+    if drawings:
+        from formats.ifc_drawings import write_drawings
+        write_drawings(w, scene, (object_faces(o) for o in objects), body, guid, schema)
 
     stamp = stamp.strftime("%Y-%m-%dT%H:%M:%S")
     footer = "ENDSEC;\nEND-ISO-10303-21;\n"
