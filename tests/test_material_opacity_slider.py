@@ -32,12 +32,7 @@ def scene(tmp_path, monkeypatch):
     from views.main_window import MainWindow
     saved = (PaintTool.current_texture, PaintTool.current_material,
              PaintTool.current_is_default, PaintTool.current_color,
-             PaintTool.current_opacity, list(PaintTool.recent),
-             PaintTool.sample_armed)
-    # The toolbar's pipette is class-wide: an earlier file in the same
-    # process may leave it armed, and every click below would then sample
-    # instead of paint.
-    PaintTool.sample_armed = False
+             PaintTool.current_opacity, list(PaintTool.recent))
     monkeypatch.setattr(tray, "save_recent_materials", lambda *_a: None)
     win = MainWindow()
     win.resize(1200, 900)
@@ -76,8 +71,7 @@ def scene(tmp_path, monkeypatch):
     yield win, panel, sc, (f1, f2, comp)
     (PaintTool.current_texture, PaintTool.current_material,
      PaintTool.current_is_default, PaintTool.current_color,
-     PaintTool.current_opacity, PaintTool.recent,
-     PaintTool.sample_armed) = saved
+     PaintTool.current_opacity, PaintTool.recent) = saved
     win._saved_version = sc.version
     for doc in list(win._documents):
         doc.saved_content = doc.viewport.scene.content_version
