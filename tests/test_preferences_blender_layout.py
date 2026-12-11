@@ -213,8 +213,15 @@ def test_every_key_of_the_old_dialog_is_written_by_the_change_itself(win):
     for widget, _section in dlg._live_widgets:
         _wiggle(widget)
     written = set(QSettings().allKeys())       # no apply(), no button
-    missing = [k for k in OLD_KEYS if k not in written]
+    # What NEW documents get is decided at Close: written live, a unit
+    # picked with «Also use for new documents» still ticked became every
+    # new document's before the box could be unticked.
+    at_close = {"units/new_document", "units/use_for_new_documents"}
+    missing = [k for k in OLD_KEYS if k not in written and k not in at_close]
     assert missing == []
+    assert at_close, "the test no longer sees the units keys"
+    dlg.accept()
+    assert at_close <= set(QSettings().allKeys())
     if dlg._rust.isEnabled():
         assert "General/" + _native.SETTING in written
 

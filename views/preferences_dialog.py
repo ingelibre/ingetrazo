@@ -520,6 +520,9 @@ class PreferencesDialog(QDialog):
         # and the ones below share one form, like the other pages.
         self._units_panel = UnitsPanel(current)
         self._initial_units = self._units_panel.settings()
+        #: The document's units when the window opened: «Also use for new
+        #: documents» is decided against these, at Close.
+        self._units_at_open = self._initial_units
         form = self._units_panel.form
         # Issue #121: the choice used to live only in the open document, so
         # every new file went back to metres.
@@ -1696,20 +1699,27 @@ class PreferencesDialog(QDialog):
                 notify()
             else:
                 self._window.viewport.update()
-        for_new = self._units_for_new.isChecked()
-        # The checkbox is a remembered preference, independent of the model.
-        # An unrelated edit must not copy this model's units over a newer
-        # default chosen in another window. Explicit opt-in copies them too.
-        if chosen != self._initial_units or self._units_for_new_explicit:
-            st.setValue(_UNITS_FOR_NEW_KEY, "1" if for_new else "0")
-            if for_new:
-                _units.remember_new_document_units(chosen)
+        # The document's units apply at once; what NEW documents get is
+        # decided at Close, against the units at opening: applied live, a
+        # unit picked while «Also use for new documents» was still ticked
+        # became every new document's before the box could be unticked.
+        if getattr(self, "_final", False):
+            for_new = self._units_for_new.isChecked()
+            # The checkbox is a remembered preference, independent of the
+            # model. An unrelated edit must not copy this model's units over
+            # a newer default chosen in another window. Explicit opt-in
+            # copies them too.
+            if chosen != self._units_at_open or self._units_for_new_explicit:
+                st.setValue(_UNITS_FOR_NEW_KEY, "1" if for_new else "0")
+                if for_new:
+                    _units.remember_new_document_units(chosen)
+            self._units_at_open = chosen
+            self._units_for_new_explicit = False
         from views.units_start_dialog import set_ask_at_start
         set_ask_at_start(self._units_at_start.isChecked())
         # What is applied is the new starting point: the next change
         # compares with it, and does not redo the units.
         self._initial_units = chosen
-        self._units_for_new_explicit = False
 
     def _apply_language(self, st) -> None:
         # Same contract as the menu (persists; shown at the next start, the
