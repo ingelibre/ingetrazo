@@ -125,6 +125,20 @@ def test_title_settings_survive_save_and_load():
     assert legacy.title_source == "" and legacy.title_path_sep == " / "
 
 
+def test_a_frame_with_todays_title_rule_saves_as_before():
+    """The new fields go into the document only when they are set, so the
+    example documents resave byte for byte (test_igz_formats_unchanged)."""
+    comp = Composicion()
+    comp.frames = [MarcoVista()]
+    record = comp.to_dict()["frames"][0]
+    for key in ("title_source", "title_path_sep", "title_path_levels",
+                "title_path_strip"):
+        assert key not in record
+    comp.frames = [MarcoVista(title_source="name")]
+    record = comp.to_dict()["frames"][0]
+    assert record["title_source"] == "name" and "title_path_sep" not in record
+
+
 def test_panel_switches_the_source_and_shows_path_rows_only_for_the_path():
     composer, _host = _composer()
     frame = composer.comp.frames[0]

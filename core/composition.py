@@ -1867,7 +1867,7 @@ class Composicion:
         from dataclasses import asdict
         d = {"name": self.name, "paper": self.paper,
              "landscape": self.landscape, "margin_mm": self.margin_mm,
-             "frames": [asdict(f) for f in self.frames]}
+             "frames": [_frame_record(f) for f in self.frames]}
         if self.paper not in LEGACY_PAPERS:
             # ANSI, ARCH or a hand-sized paper: 0.6.4.2 and older read
             # ``paper`` straight into their ISO table, so they get the
@@ -2081,6 +2081,20 @@ FIELD_NAMES = {
     "ruta": ("view_path", "ansichtspfad"),
     "carpeta": ("view_folder", "ansichtsordner"),
 }
+
+
+#: Frame fields saved only when they differ from their default (#1691):
+#: a frame that keeps today's title rule saves byte for byte as before.
+_FRAME_OPTIONAL = {"title_source": "", "title_path_sep": " / ",
+                   "title_path_levels": 0, "title_path_strip": False}
+
+
+def _frame_record(frame) -> dict:
+    """A view frame as the document stores it, without the optional title
+    fields at their defaults (older readers never see a new key)."""
+    from dataclasses import asdict
+    return {k: v for k, v in asdict(frame).items()
+            if k not in _FRAME_OPTIONAL or v != _FRAME_OPTIONAL[k]}
 
 
 def frame_view_folders(frame, scene=None) -> list:
