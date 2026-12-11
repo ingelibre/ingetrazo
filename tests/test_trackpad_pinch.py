@@ -109,6 +109,36 @@ def test_many_small_pinch_out_steps_do_not_race_away(vp):
     assert r1 == pytest.approx(r0 / 0.99 ** 20, rel=0.05)
 
 
+def test_a_trackpad_scroll_backs_out_as_gently_as_it_zooms_in(vp):
+    """A Mac trackpad's two-finger scroll is a stream of tiny wheel events
+    (here a twentieth of a notch each). Every one took the whole zoom-out
+    floor, so scrolling back flung the view away while scrolling forward
+    crept in (#1887): out must undo in, step for step."""
+    vp._invert_wheel = False
+    vp.camera.distance = 0.5
+    focus = vp._world_under_cursor(CENTRE.x(), CENTRE.y())
+    assert focus is not None
+    r0 = (vp.camera.eye() - focus).length()
+    for _ in range(20):
+        notch(vp, -6)
+    r1 = (vp.camera.eye() - focus).length()
+    assert r1 == pytest.approx(r0 / 0.9, rel=0.05)       # one notch's worth
+    for _ in range(20):
+        notch(vp, 6)
+    r2 = (vp.camera.eye() - focus).length()
+    assert r2 == pytest.approx(r0, rel=0.05)
+
+
+def test_a_whole_notch_still_backs_out_by_the_floor(vp):
+    vp._invert_wheel = False
+    vp.camera.distance = 0.5
+    focus = vp._world_under_cursor(CENTRE.x(), CENTRE.y())
+    assert focus is not None
+    eye0 = vp.camera.eye()
+    notch(vp, -120)
+    assert (vp.camera.eye() - eye0).length() >= vp._zoom_out_step() - 1e-5
+
+
 def test_the_wheel_preference_does_not_flip_the_pinch(vp):
     vp._invert_wheel = True
     d0 = vp.camera.distance

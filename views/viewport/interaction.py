@@ -1053,7 +1053,12 @@ class InteractionMixin:
         if self._invert_wheel:          # Preferences ▸ General (the usual
             steps = -steps              # Compatibility ▸ invert wheel)
         now = _time.monotonic()
-        reproj, reused = self._zoom_at(steps, ev.position())
+        # A Mac trackpad's two-finger scroll (and a free-spinning wheel)
+        # arrives as dozens of slivers of a notch: each taking the whole
+        # zoom-out floor threw the view back far faster than the same
+        # gesture zoomed in (#1887). The floor is shared like the pinch's.
+        reproj, reused = self._zoom_at(steps, ev.position(),
+                                       floor_share=min(1.0, abs(steps)))
         if _PERF:
             _plog("wheel", (_time_mod.monotonic() - now) * 1000.0,
                   extra=f"reused={'proj' if reproj else reused}", floor=10.0)
