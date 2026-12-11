@@ -68,6 +68,10 @@ class _FakeLocale:
 
 @pytest.fixture
 def system_is_french(monkeypatch):
+    # Modules that take QLocale by name are imported first: imported
+    # while it is patched, they would keep the fake for good (the start
+    # window's recent files then failed in later tests).
+    import views.templates_dialog  # noqa: F401
     monkeypatch.setattr(QtCore, "QLocale", _FakeLocale)
 
 

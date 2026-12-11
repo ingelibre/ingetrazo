@@ -504,6 +504,10 @@ def test_preferences_ok_untouched_keeps_the_motion(tmp_path, monkeypatch):
     from PySide6.QtWidgets import QApplication, QWidget
     QApplication.instance() or QApplication([])
     import views.preferences_dialog as prefs_mod
+    # Imported before QtCore.QSettings is patched below: a module first
+    # imported while it is would keep this test's file for good (the
+    # units-at-start box then wrote to it in later tests).
+    import views.units_start_dialog  # noqa: F401
     from views import ndof_input
     path = tmp_path / "p.ini"
     mk = lambda: QSettings(str(path), QSettings.IniFormat)   # noqa: E731

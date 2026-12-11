@@ -157,10 +157,13 @@ def test_a_unit_picked_in_the_panel_applies_at_once():
     panel = dialog._units_panel
     panel.length.setCurrentIndex(panel.length.findData("mm"))
     assert window.viewport.scene.units["length"] == "mm"     # no button
-    assert units.new_document_units()["length"] == "mm"
     assert window.viewport.notifications == 1
+    # New documents: decided at Close, so «Also use for new documents»
+    # can still be unticked after picking the unit.
+    assert units.new_document_units()["length"] != "mm"
     dialog.accept()                                          # nothing more
     assert window.viewport.notifications == 1
+    assert units.new_document_units()["length"] == "mm"
 
 
 def test_independent_length_and_area_units_roundtrip_in_the_model(tmp_path):
