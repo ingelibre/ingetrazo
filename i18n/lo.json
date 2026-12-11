@@ -5273,5 +5273,6 @@
  "Reference images": "ຮູບອ້າງອີງ",
  "No reference images in the model": "ບໍ່ມີຮູບອ້າງອີງໃນໂມເດລ",
  "{n} reference images in the model": "ມີຮູບອ້າງອີງ {n} ຮູບໃນໂມເດລ",
- "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ"
+ "Select a closed path first": "ເລືອກເສັ້ນທາງປິດກ່ອນ",
+ "Scale handles": "ຕົວຈັບປັບຂະໜາດ"
 }

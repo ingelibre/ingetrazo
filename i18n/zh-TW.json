@@ -5273,5 +5273,6 @@
  "Reference images": "參考影像",
  "No reference images in the model": "模型中沒有參考影像",
  "{n} reference images in the model": "模型中有 {n} 張參考影像",
- "Select a closed path first": "請先選取一條封閉路徑"
+ "Select a closed path first": "請先選取一條封閉路徑",
+ "Scale handles": "縮放控點"
 }

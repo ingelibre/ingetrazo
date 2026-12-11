@@ -5269,5 +5269,6 @@
  "Reference images": "Референтне слике",
  "No reference images in the model": "Нема референтних слика у моделу",
  "{n} reference images in the model": "Референтних слика у моделу: {n}",
- "Select a closed path first": "Прво изаберите затворену путању"
+ "Select a closed path first": "Прво изаберите затворену путању",
+ "Scale handles": "Ручке за скалирање"
 }

@@ -265,5 +265,6 @@
  "Open the other views in a separate window": "Open the other views in a separate window",
  "Return the other views to the main window": "Return the other views to the main window",
  "Swap with": "Swap with",
- "{name} (separate window)": "{name} (separate window)"
+ "{name} (separate window)": "{name} (separate window)",
+ "Scale handles": "Scale handles"
 }

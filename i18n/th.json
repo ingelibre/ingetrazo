@@ -5273,5 +5273,6 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน",
+ "Scale handles": "จุดจับปรับขนาด"
 }

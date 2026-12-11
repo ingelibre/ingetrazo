@@ -5273,5 +5273,6 @@
  "Reference images": "Gambar referensi",
  "No reference images in the model": "Tidak ada gambar referensi di model",
  "{n} reference images in the model": "{n} gambar referensi di model",
- "Select a closed path first": "Pilih jalur tertutup terlebih dahulu"
+ "Select a closed path first": "Pilih jalur tertutup terlebih dahulu",
+ "Scale handles": "Gagang skala"
 }

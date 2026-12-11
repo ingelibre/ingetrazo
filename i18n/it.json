@@ -5270,5 +5270,6 @@
  "Reference images": "Immagini di riferimento",
  "No reference images in the model": "Nessuna immagine di riferimento nel modello",
  "{n} reference images in the model": "{n} immagini di riferimento nel modello",
- "Select a closed path first": "Seleziona prima un tracciato chiuso"
+ "Select a closed path first": "Seleziona prima un tracciato chiuso",
+ "Scale handles": "Maniglie di scala"
 }

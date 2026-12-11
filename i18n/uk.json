@@ -5278,5 +5278,6 @@
  "Reference images": "Опорні зображення",
  "No reference images in the model": "У моделі немає опорних зображень",
  "{n} reference images in the model": "Опорних зображень у моделі: {n}",
- "Select a closed path first": "Спочатку виберіть замкнений шлях"
+ "Select a closed path first": "Спочатку виберіть замкнений шлях",
+ "Scale handles": "Маркери масштабування"
 }
