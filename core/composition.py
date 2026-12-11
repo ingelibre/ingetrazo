@@ -1093,6 +1093,97 @@ def toc_slice(entries: list, toc: IndiceLaminas) -> tuple:
 
 
 @dataclass
+class TablaBim:
+    """A BIM results table on a sheet (issue #1718): the model's
+    BIM-tagged objects and their quantities, read LIVE from the model
+    every time it is drawn — like the sheet index reads the sheets — so
+    a door added or a wall resized never leaves a stale schedule on paper.
+
+    ``mode`` = ``"summary"`` writes one row per combination of the
+    ``group_by`` levels (per IFC class by default) with the count and the
+    summed quantities; ``"list"`` writes one row per object, ordered by
+    the groups (with a heading and a subtotal per group) and ``sort_by``.
+    The rows and their text come from :mod:`core.bim_table`.
+
+    ``columns``, ``group_by`` and ``sort_by`` are property keys (see
+    :mod:`core.bim_table`): the object's text (class, name, storey,
+    layer…), its outliner groups (``"outline:1"``), IFC properties
+    (``"p:Pset_WindowCommon.FireRating"``), base quantities
+    (``"q:Width"``), the budget measure, the count and its heights
+    (``"geo:above_storey"`` — a window's sill). Nothing is specific to
+    one schedule.
+
+    ``classes`` (IFC names; empty = every class) and ``filter`` (a text
+    with ``*`` / ``?`` matched against name, class, type, storey, layer
+    and material, as in the BIM panel) narrow the objects. A long table
+    is split over several sheets like the index: ``per_page`` rows per
+    element (0 = all), ``page`` picks the slice."""
+
+    x_mm: float = 20.0
+    y_mm: float = 20.0
+    w_mm: float = 120.0
+    title: str = ""
+    show_title: bool = True
+    size_pt: float = 8.0
+    mode: str = "summary"         # summary | list
+    #: Up to three property keys to group by, outermost first
+    #: (``["outline:1", "class"]``: per top outliner group, then class).
+    group_by: list = field(default_factory=lambda: ["class"])
+    columns: list = field(default_factory=lambda: ["count", "metrado"])
+    sort_by: str = "name"         # the order of the objects in a list
+    sort_desc: bool = False
+    #: A grouped list writes a heading row per group…
+    group_headings: bool = True
+    #: …and a subtotal row closes each group (outer groups of a summary).
+    subtotals: bool = True
+    #: Column headings typed by the user, by key (``{"outline:2":
+    #: "Floor"}``); a key not here reads its default heading.
+    headings: dict = field(default_factory=dict)
+    classes: list = field(default_factory=list)
+    filter: str = ""
+    decimals: int = 2
+    show_total: bool = True
+    show_header: bool = True
+    per_page: int = 0
+    page: int = 1
+    border: bool = True
+    grid: bool = True             # rule lines between the rows
+    z: float = 0.0            # stacking order on the page (higher = on top)
+    locked: bool = False         # locked: shown but not movable/resizable
+    group_id: str = ""            # sheet group (Ctrl+G); "" = ungrouped
+    #: The name the user gave it in the Items list (issue #93); "" =
+    #: the automatic one (its kind and what it shows).
+    list_name: str = ""
+    #: Hidden from the sheet — not drawn, not printed, not picked;
+    #: shown again from the Items list's eye (QGIS; Marco, 26-09).
+    hidden: bool = False
+
+    # Row geometry, in multiples of the text height (as the index).
+    PAD_MM = 2.0
+    ROW_FACTOR = 1.6
+    TITLE_FACTOR = 1.15 * 1.6
+
+    def text_mm(self) -> float:
+        return max(0.5, float(self.size_pt)) * PT_TO_MM
+
+    def row_mm(self) -> float:
+        return self.text_mm() * self.ROW_FACTOR
+
+    def title_mm(self) -> float:
+        return self.text_mm() * self.TITLE_FACTOR if self.show_title else 0.0
+
+    def height_mm(self, n_rows: int) -> float:
+        """The box for ``n_rows`` body rows plus the header and the total
+        row: it grows with the model. A paged element keeps the height of
+        a FULL page so the slices on every sheet line up."""
+        if self.per_page > 0:
+            n_rows = max(n_rows, self.per_page)
+        extra = int(bool(self.show_header)) + int(bool(self.show_total))
+        return (2 * self.PAD_MM + self.title_mm()
+                + self.row_mm() * max(n_rows + extra, 1))
+
+
+@dataclass
 class FormaItem:
     """A drawing shape: line, arrow, rectangle or ellipse. Lines/arrows run
     corner to corner of the box (``invert`` flips which diagonal)."""
@@ -1775,6 +1866,8 @@ class Composicion:
     llamadas: list = field(default_factory=list)
     #: Tables of contents of the document's sheets (issue #1409).
     indices: list = field(default_factory=list)
+    #: BIM results tables: schedules read from the model (issue #1718).
+    bim_tables: list = field(default_factory=list)
     cajetin: Optional[Cajetin] = None
     #: Sheet border drawn on the margin rectangle: width, colour, rounded
     #: corners and line type (single | double | dashed).
@@ -1843,7 +1936,8 @@ class Composicion:
                + list(self.cotas_ang) + list(self.cotas_rad)
                + list(self.etiquetas)
                + list(self.perfiles) + list(self.niveles)
-               + list(self.llamadas) + list(self.indices))
+               + list(self.llamadas) + list(self.indices)
+               + list(self.bim_tables))
         if self.cajetin is not None:
             out.append(self.cajetin)
         return out
@@ -1887,7 +1981,8 @@ class Composicion:
                          ("perfiles", self.perfiles),
                          ("niveles", self.niveles),
                          ("llamadas", self.llamadas),
-                         ("indices", self.indices)):
+                         ("indices", self.indices),
+                         ("bim_tables", self.bim_tables)):
             if lst:
                 d[key] = [asdict(it) for it in lst]
         if self.cajetin is not None:
@@ -1934,6 +2029,7 @@ class Composicion:
         c.niveles = _items(NivelItem, d.get("niveles"))
         c.llamadas = _items(LlamadaItem, d.get("llamadas"))
         c.indices = _items(IndiceLaminas, d.get("indices"))
+        c.bim_tables = _items(TablaBim, d.get("bim_tables"))
         c.cotas = _items(CotaItem, d.get("cotas"))
         if isinstance(d.get("cajetin"), dict):
             c.cajetin = _build(Cajetin, d["cajetin"])
@@ -2154,11 +2250,61 @@ def expand_fields(text, frame_uid: str = "") -> str:
     import re
     if _FIELD_RE is None:
         _FIELD_RE = re.compile(r"\{([A-Za-z_]+)\}")
+    if "{bim:" in text:
+        text = expand_bim_fields(text, frame_uid)
     vals = field_values(frame_uid)
 
     def rep(m):
         return vals.get(m.group(1).lower(), m.group(0))
     return _FIELD_RE.sub(rep, text)
+
+
+_BIM_FIELD_RE = None
+
+
+def expand_bim_fields(text: str, frame_uid: str = "") -> str:
+    """Replace every ``{bim:<selection>.<property>}`` with a value read
+    live from the model's BIM objects (#1718, Discussion #1891):
+    ``{bim:IfcWindow.count}``, ``{bim:IfcSlab.area}``,
+    ``{bim:layer=Walls.IfcWall.volume}``, ``{bim:name="W0.1".width}``.
+    The syntax is :func:`core.bim_table.parse_field`'s; the numbers are a
+    BIM table's for the same objects.
+
+    In a text bound to a view frame (and a frame's title) only what that
+    frame's scene shows counts: objects on a layer the scene hides are
+    left out. Elsewhere the whole model counts. A field that does not
+    parse stays as typed, so a mistake shows on paper."""
+    global _BIM_FIELD_RE
+    import re
+    from core.bim_table import bim_field, scene_elements
+    if _BIM_FIELD_RE is None:
+        _BIM_FIELD_RE = re.compile(r"\{bim:([^{}]*)\}", re.IGNORECASE)
+    scene = _FIELD_CTX.get("scene")
+    elements = scene_elements(scene)
+    hidden = _frame_hidden_layers(frame_uid, scene)
+    if hidden:
+        elements = [e for e in elements if e.get("layer") not in hidden]
+
+    def rep(m):
+        value = bim_field(m.group(1), elements)
+        return m.group(0) if value is None else value
+    return _BIM_FIELD_RE.sub(rep, text)
+
+
+def _frame_hidden_layers(frame_uid: str, scene) -> set:
+    """The layers the scene of frame ``frame_uid`` hides (none for a live
+    view or an unbound text)."""
+    if not frame_uid or scene is None:
+        return set()
+    comp = _FIELD_CTX.get("comp")
+    frame = next((f for f in getattr(comp, "frames", []) or []
+                  if f.uid == frame_uid), None)
+    if frame is None or not frame.view_key.startswith("scene:"):
+        return set()
+    name = frame.view_key[6:]
+    view = next((v for v in getattr(scene, "saved_views", []) or []
+                 if getattr(v, "name", None) == name), None)
+    return set(getattr(view, "hidden_layers", None) or ())
 
 
 class ComposerCommand:
@@ -2224,6 +2370,8 @@ class AddItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
@@ -2278,6 +2426,8 @@ class RemoveItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
