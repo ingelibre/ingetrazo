@@ -383,6 +383,23 @@ def side_of(group) -> Optional[str]:
     return None
 
 
+#: The ways the outline of the hole is taken (:func:`outline_mode`).
+OUTLINE_MODES = ("auto", "box")
+
+
+def outline_mode(group) -> str:
+    """How ``group``'s hole outline is taken: ``"auto"`` (the outline of
+    what lies on the plane) or ``"box"`` (the rectangle the component
+    covers on it). ``"box"`` is also read from the chosen plane's own
+    ``"outline"`` key, where extensions put it before it had a menu."""
+    entry = _entry(group)
+    plane = entry.get("plane")
+    if (entry.get("outline") == "box"
+            or (isinstance(plane, dict) and plane.get("outline") == "box")):
+        return "box"
+    return "auto"
+
+
 def _distance_out(group, n) -> float:
     """How far the component reaches along ``n`` (its own axes): where its
     face on that side is."""
@@ -430,10 +447,12 @@ def footprint(group, depth: Optional[float] = None) -> Optional[list]:
 
     The plane is the component's base plane (local ``z = 0``) or, when the
     component has chosen one (:func:`side_of`), the plane of that side. The
-    outline is the outer loop of the largest face lying on it; with none
-    there, the rectangle the component covers on it. A plane whose entry
-    says ``"outline": "box"`` always takes the rectangle: a component made of
-    parts (a frame's bars) has no single face that is its outline.
+    outline is the outer loop of the largest face lying on it when that face
+    spans everything the component covers on the plane; otherwise (a frame's
+    bars, a group of windows, or no face there) the rectangle the component
+    covers on it. An entry that says
+    ``"outline": "box"`` (:func:`outline_mode`) always takes the rectangle
+    the component covers.
 
     ``depth`` takes a chosen side's plane that far along its normal instead
     of at its stored distance (:func:`find_host`)."""
@@ -442,8 +461,7 @@ def footprint(group, depth: Optional[float] = None) -> Optional[list]:
     inv, ok = frame.inverted()
     if not ok:
         return None
-    plane = _entry(group).get("plane")
-    use_faces = not (isinstance(plane, dict) and plane.get("outline") == "box")
+    use_faces = outline_mode(group) != "box"
     best, best_area = None, 0.0
     lo = [float("inf")] * 2
     hi = [float("-inf")] * 2
@@ -464,6 +482,16 @@ def footprint(group, depth: Optional[float] = None) -> Optional[list]:
                 q = inv.map(m.map(p) if m is not None else QVector3D(p))
                 lo[0], lo[1] = min(lo[0], q.x()), min(lo[1], q.y())
                 hi[0], hi[1] = max(hi[0], q.x()), max(hi[1], q.y())
+    if best is not None:
+        # The largest face is the outline only when it spans everything the
+        # component covers on the plane (a pane, an arch); a component made
+        # of parts — a frame's bars, a group of windows — takes the
+        # rectangle it covers, so all of it cuts.
+        xs, ys = [p.x() for p in best], [p.y() for p in best]
+        tol = 1e-3
+        if (min(xs) - lo[0] > tol or hi[0] - max(xs) > tol
+                or min(ys) - lo[1] > tol or hi[1] - max(ys) > tol):
+            best = None
     if best is None:
         if not (hi[0] - lo[0] > 1e-4 and hi[1] - lo[1] > 1e-4):
             return None
@@ -490,11 +518,34 @@ def direction(group):
     return _centroid(a), -_normal(a)
 
 
+def depth_of(group) -> Optional[float]:
+    """The depth ``group``'s hole is cut to, in metres, or None for the
+    automatic one: through the wall when its other side stands within
+    :data:`MAX_THICKNESS`."""
+    d = _entry(group).get("depth")
+    try:
+        d = float(d)
+    except (TypeError, ValueError):
+        return None
+    return d if d > _PLANE_EPS else None
+
+
+def _limit(group) -> float:
+    """How far behind the plane a face is still the wall's other side."""
+    d = depth_of(group)
+    return MAX_THICKNESS if d is None else d
+
+
 # ---- Where it cuts -----------------------------------------------------------
-def plan_in(mesh, a) -> Optional[dict]:
+def plan_in(mesh, a, limit: float = None,
+            blind: float = None) -> Optional[dict]:
     """The prism the footprint ``a`` (in ``mesh``'s own coordinates) would
     cut in ``mesh``: ``{"a": front loop, "b": back loop or None}``, or None
-    when it lies on no face of it."""
+    when it lies on no face of it. A face behind is the wall's other side
+    when it is within ``limit`` (default :data:`MAX_THICKNESS`); with none
+    there and a ``blind`` depth, the hole stops that far in, with a bottom
+    of its own — a niche."""
+    limit = MAX_THICKNESS if limit is None else limit
     host = _host_face(mesh, a)
     if host is None or not _covered(mesh, host, a):
         return None
@@ -504,7 +555,7 @@ def plan_in(mesh, a) -> Optional[dict]:
     for f in mesh.faces:
         # The distance first: it is cheap, and rules out nearly every face.
         d = QVector3D.dotProduct(probe - f.loop[0].position, n)
-        if not (_PLANE_EPS < d <= MAX_THICKNESS):
+        if not (_PLANE_EPS < d <= limit):
             continue
         if abs(QVector3D.dotProduct(f.normal(), n)) < _PARALLEL:
             continue
@@ -513,15 +564,21 @@ def plan_in(mesh, a) -> Optional[dict]:
         if (_face_holds(f, probe - n * d, n)
                 and _covered(mesh, f, [p - n * d for p in a])):
             best = (d, f)
-    b = [p - n * best[0] for p in a] if best is not None else None
-    return {"a": a, "b": b}
+    if best is not None:
+        return {"a": a, "b": [p - n * best[0] for p in a]}
+    if blind:
+        # A niche: its bottom is a face of the hole's own, not the wall's.
+        return {"a": a, "b": [p - n * blind for p in a], "blind": True}
+    return {"a": a, "b": None}
 
 
 def plan(mesh, group) -> Optional[dict]:
     """The prism ``group`` would cut in ``mesh`` (in world coordinates)
     where it stands now, or None."""
     a = footprint(group)
-    return plan_in(mesh, a) if a is not None else None
+    if a is None:
+        return None
+    return plan_in(mesh, a, _limit(group), depth_of(group))
 
 
 def _polygons(prism) -> list:
@@ -936,7 +993,7 @@ def intact(mesh, prism) -> bool:
     for i, poly in enumerate(_polygons(prism)):
         if i in keep:
             continue
-        if i < 2:
+        if i < 2 and not (i == 1 and prism.get("blind")):
             if _faces_within(mesh, poly):
                 return False            # a cap was filled or drawn over
         elif _host_face(mesh, poly) is None and not _faces_within(mesh, poly):
@@ -1428,7 +1485,8 @@ def find_host(scene, group):
 def _host_for(scene, group, a):
     """The host and prism the footprint ``a`` of ``group`` cuts, if any."""
     loose = _Host(scene, None)
-    prism = plan_in(loose.mesh, a)
+    limit, blind = _limit(group), depth_of(group)
+    prism = plan_in(loose.mesh, a, limit, blind)
     if prism is not None:
         return loose, prism
     for g, m, depth in _placements(scene, skip=group):
@@ -1438,7 +1496,7 @@ def _host_for(scene, group, a):
         pts = host.mesh_points(a)
         if not _near(_bbox(host.mesh), pts, pad=10 * _PLANE_EPS):
             continue
-        prism = plan_in(host.mesh, pts)
+        prism = plan_in(host.mesh, pts, limit, blind)
         if prism is not None:
             return host, prism
     return None, None
@@ -1580,6 +1638,7 @@ def _prism_from(host, rec) -> dict:
             "b": (host.local_to_mesh([QVector3D(*p) for p in rec["b"]])
                   if rec.get("b") else None),
             "keep": list(rec.get("keep") or ()),
+            "blind": bool(rec.get("blind")),
             "was": _map_was(rec.get("was"), lambda pts: host.local_to_mesh(
                 [QVector3D(*p) for p in pts]))}
 
@@ -1595,14 +1654,14 @@ def _cut_at(scene, host, prism, edits, refused):
                                          for p in prism["a"]]),
                  "b": (host2.mesh_points([host.to_world.map(p)
                                           for p in prism["b"]])
-                       if prism.get("b") else None)}
+                       if prism.get("b") else None),
+                 "blind": prism.get("blind")}
     _in_mesh(scene, host2.mesh, lambda: cut(scene, prism))
     return host2, prism
 
 
-def _heal_at(scene, rec, edits, refused) -> bool:
-    """Close what ``rec`` cut. True when there is nothing left to close (or
-    its wall is gone); False when the hole was edited by hand."""
+def _heal_part(scene, rec, edits, refused) -> bool:
+    """Close what one part of a record cut (:func:`_cut_part`)."""
     if not rec.get("a"):
         return True
     host = _host_of(scene, rec)
@@ -1615,6 +1674,16 @@ def _heal_at(scene, rec, edits, refused) -> bool:
         return False
     prism = _prism_from(host, rec)
     return bool(_in_mesh(scene, host.mesh, lambda: heal(scene, prism)))
+
+
+def _heal_at(scene, rec, edits, refused) -> bool:
+    """Close what ``rec`` cut, layer by layer from the last. True when there
+    is nothing left to close (or its wall is gone); False when a hole was
+    edited by hand."""
+    ok = True
+    for part in reversed(rec.get("more") or ()):
+        ok = _heal_part(scene, part, edits, refused) and ok
+    return _heal_part(scene, rec, edits, refused) and ok
 
 
 # ---- Following the components ------------------------------------------------
@@ -1664,20 +1733,89 @@ def _record(group, host, prism) -> dict:
         if _rule() != __name__:
             rec["fp_rule"] = _rule()
     if prism is not None:
-        rec["host"] = host.uid
-        rec["hxf"] = host.frame_list()
-        if host.depth:
-            rec["nested"] = True
-        rec["a"] = [list(p.toTuple()) for p in host.mesh_to_local(prism["a"])]
-        rec["b"] = ([list(p.toTuple())
-                     for p in host.mesh_to_local(prism["b"])]
-                    if prism.get("b") else None)
-        if prism.get("keep"):
-            rec["keep"] = list(prism["keep"])
-        if prism.get("was"):
-            rec["was"] = _map_was(prism["was"], lambda pts: [
-                list(p.toTuple()) for p in host.mesh_to_local(pts)])
+        rec.update(_cut_part(host, prism))
     return rec
+
+
+def _cut_part(host, prism) -> dict:
+    """What one cut took in one host, in the host's own frame: the part of
+    a record that names the wall (:func:`_record`) — a wall of several
+    layers has one per layer."""
+    part = {"host": host.uid, "hxf": host.frame_list()}
+    if host.depth:
+        part["nested"] = True
+    if prism.get("blind"):
+        part["blind"] = True
+    part["a"] = [list(p.toTuple()) for p in host.mesh_to_local(prism["a"])]
+    part["b"] = ([list(p.toTuple()) for p in host.mesh_to_local(prism["b"])]
+                 if prism.get("b") else None)
+    if prism.get("keep"):
+        part["keep"] = list(prism["keep"])
+    if prism.get("was"):
+        part["was"] = _map_was(prism["was"], lambda pts: [
+            list(p.toTuple()) for p in host.mesh_to_local(pts)])
+    return part
+
+
+#: The most layers a hole goes through, and the thickest the whole wall may
+#: be: past either the cut stops, as a single wall stops at MAX_THICKNESS.
+MAX_LAYERS = 8
+MAX_TOTAL_THICKNESS = 3.0
+
+
+def _next_host(scene, group, world_a, used, limit, blind=None):
+    """``(host, prism)`` for the layer that starts where the last one's cut
+    ended (``world_a``, the hole's back loop), or None. ``used`` holds the
+    meshes already cut."""
+    candidates = []
+    loose = _Host(scene, None)
+    if id(loose.mesh) not in used:
+        candidates.append(loose)
+    for g, m, depth in _placements(scene, skip=group):
+        if _can_host(g) and id(g.mesh) not in used:
+            candidates.append(_Host(scene, g, m, depth))
+    for host in candidates:
+        pts = host.mesh_points(world_a)
+        if host.group is not None and not _near(
+                _bbox(host.mesh), pts, pad=10 * _PLANE_EPS):
+            continue
+        prism = plan_in(host.mesh, pts, limit, blind)
+        if prism is not None:
+            return host, prism
+    return None
+
+
+def _through_layers(scene, group, host, prism, edits, refused) -> list:
+    """Continue a cut through the layers behind the first one: a wall made
+    of groups, one per layer, is cut through every layer the hole reaches.
+    The record parts of the layers cut after the first."""
+    parts = []
+    used = {id(host.mesh)}
+    total = 0.0
+    cap = depth_of(group)
+    cur_host, cur = host, prism
+    for _ in range(MAX_LAYERS):
+        if not cur.get("b"):
+            break
+        a_w = [cur_host.to_world.map(p) for p in cur["a"]]
+        b_w = [cur_host.to_world.map(p) for p in cur["b"]]
+        total += (b_w[0] - a_w[0]).length()
+        room = (cap if cap is not None else MAX_TOTAL_THICKNESS) - total
+        if room <= _PLANE_EPS:
+            break
+        # With a depth chosen, the layer it ends in is opened that far only.
+        found = _next_host(scene, group, b_w, used,
+                           room if cap is not None else min(MAX_THICKNESS, room),
+                           room if cap is not None else None)
+        if found is None:
+            break
+        done = _cut_at(scene, found[0], found[1], edits, refused)
+        if done is None:
+            break
+        cur_host, cur = done
+        used.add(id(cur_host.mesh))
+        parts.append(_cut_part(cur_host, cur))
+    return parts
 
 
 #: ``{uid: (contents key, footprint)}``: the last footprint worked out for
@@ -1748,6 +1886,10 @@ def _stale(scene, g, rec, by_uid) -> bool:
         host = by_uid.get(uid)
         if host is None or rec.get("hxf") != _Host(scene, host).frame_list():
             return True
+    for part in rec.get("more") or ():
+        found = _find_placement(scene, part.get("host"))
+        if found is None or part.get("hxf") != _Host(scene, *found).frame_list():
+            return True
     return False
 
 
@@ -1797,10 +1939,15 @@ def bring_up_to_date(scene, before: dict, edits: _Edits) -> tuple:
             edited.append(g.name)
         if want:
             host, prism = find_host(scene, g)
+            more = []
             if host is not None:
                 done = _cut_at(scene, host, prism, edits, refused)
                 host, prism = done if done is not None else (None, None)
+                if host is not None:
+                    more = _through_layers(scene, g, host, prism, edits, refused)
             entry["made"] = _record(g, host, prism)
+            if more:
+                entry["made"]["more"] = more
         set_ext_entry(g, entry)
     return edited, refused
 
@@ -1940,6 +2087,8 @@ class SetCutPlaneCommand(Command):
             if self.side is None:
                 entry.pop("plane", None)
             else:
+                if outline_mode(g) == "box":
+                    entry["outline"] = "box"   # kept: it lived in the old plane
                 n = PLANE_SIDES[self.side]
                 entry["plane"] = {"n": list(n), "d": _distance_out(g, n)}
             made_rec = entry.get("made")
@@ -1952,6 +2101,106 @@ class SetCutPlaneCommand(Command):
         for g, ext in self._before or ():
             g.ext = copy.deepcopy(ext) if ext else None
         scene.version += 1
+
+
+class SetCutOutlineCommand(Command):
+    """Choose how the hole's outline is taken, ``"auto"`` or ``"box"``
+    (:func:`outline_mode`), for each container. The hole it had is marked
+    out of date, so the history's follow-up closes it and cuts the new one
+    in the same step; the container is marked «Cut opening» too."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, groups, mode: str) -> None:
+        if mode not in OUTLINE_MODES:
+            raise ValueError(mode)
+        self.groups = list(groups)
+        self.mode = mode
+        self._before = None
+
+    def do(self, scene) -> None:
+        self._before = [(g, _copy_ext(g)) for g in self.groups]
+        for g in self.groups:
+            entry = dict(_entry(g))
+            entry["on"] = True
+            plane = entry.get("plane")
+            if isinstance(plane, dict) and "outline" in plane:
+                entry["plane"] = {k: v for k, v in plane.items()
+                                  if k != "outline"}
+            if self.mode == "box":
+                entry["outline"] = "box"
+            else:
+                entry.pop("outline", None)
+            made_rec = entry.get("made")
+            if isinstance(made_rec, dict):
+                entry["made"] = dict(made_rec, xf=None)
+            set_ext_entry(g, entry)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, ext in self._before or ():
+            g.ext = copy.deepcopy(ext) if ext else None
+        scene.version += 1
+
+
+class SetCutDepthCommand(Command):
+    """Choose how deep each container's hole is cut, in metres, or ``None``
+    for the automatic depth (:func:`depth_of`). The hole it had is marked
+    out of date, so the history's follow-up closes it and cuts the new one
+    in the same step; the container is marked «Cut opening» too."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, groups, depth: Optional[float]) -> None:
+        self.groups = list(groups)
+        self.depth = float(depth) if depth else None
+        self._before = None
+
+    def do(self, scene) -> None:
+        self._before = [(g, _copy_ext(g)) for g in self.groups]
+        for g in self.groups:
+            entry = dict(_entry(g))
+            entry["on"] = True
+            if self.depth is None:
+                entry.pop("depth", None)
+            else:
+                entry["depth"] = self.depth
+            made_rec = entry.get("made")
+            if isinstance(made_rec, dict):
+                entry["made"] = dict(made_rec, xf=None)
+            set_ext_entry(g, entry)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for g, ext in self._before or ():
+            g.ext = copy.deepcopy(ext) if ext else None
+        scene.version += 1
+
+
+#: The axes a cut can run along, with the side of a component at each end:
+#: ``(negative, positive)``. The positive end of Z is the base plane.
+AXES = {"x": ("left", "right"), "y": ("front", "back"), "z": ("bottom", None)}
+
+
+def axis_of(group) -> str:
+    """The axis ``group``'s cut runs along: ``"x"``, ``"y"`` or ``"z"``
+    (the base plane is Z)."""
+    side = side_of(group)
+    for axis, ends in AXES.items():
+        if side in ends:
+            return axis
+    return "z"                              # the base plane, or a top face
+
+
+def side_for_axis(group, axis: str) -> Optional[str]:
+    """The side that puts ``group``'s cut along ``axis``, at the same end
+    (positive or negative) it has now."""
+    side = side_of(group)
+    negative = side in ("left", "front", "bottom")
+    low, high = AXES[axis]
+    return low if negative else high
 
 
 def flipped_side(group) -> Optional[str]:
