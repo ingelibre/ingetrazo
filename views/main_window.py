@@ -671,7 +671,7 @@ TERRAIN_TOOLS = ("terrain_grid", "terrain_contours", "terrain_points",
                  "terrain_drape", "terrain_detail", "terrain_flip")
 #: The window's own toolbars that start hidden — a new window, and Restore
 #: default toolbars, leave them off; turned on, the saved layout keeps them.
-TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live")
+TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live", "components")
 
 
 class MainWindow(QMainWindow):
@@ -1525,6 +1525,11 @@ class MainWindow(QMainWindow):
         layers_tb = self._new_toolbar(tr("Layers"), "layers")
         self.toolbars["layers"] = layers_tb
         self.layers_toolbar = LayersToolbar(self, layers_tb)
+        from views.components_toolbar import ComponentsToolbar
+        components_tb = self._new_toolbar(tr("Components"), "components")
+        self.toolbars["components"] = components_tb
+        self.components_toolbar = ComponentsToolbar(self, components_tb)
+        components_tb.hide()                # on from the toolbars menu
 
         # Styles opens its sidebar tab (for a while, when it is closed); the
         # fog (#1139) is part of the style and sits in its Background page.
@@ -1686,7 +1691,8 @@ class MainWindow(QMainWindow):
         # F3 ▸ Toolbars): most models never touch a terrain, nor a live
         # boolean (whose tools are in Tools ▸ Solid Tools as well).
         for oname in TOOLBARS_HIDDEN_BY_DEFAULT:
-            self.toolbars[oname].hide()
+            if oname in self.toolbars:          # the later bars hide as built
+                self.toolbars[oname].hide()
 
         self._build_live_actions(self.toolbars["live"])
         # Bridge (issue #614): a one-shot command, not a tool, so a plain
@@ -3302,6 +3308,18 @@ class MainWindow(QMainWindow):
             "Properties and the Browser open, the other panels closed, "
             "all on the right in the factory order."))
         reset.triggered.connect(self.restore_default_trays)
+
+    def show_tray_section(self, panel) -> None:
+        """Bring the main tray forward with ``panel``'s section open and in
+        view (the Components buttons of the toolbar)."""
+        self._show_tray(self.tray)
+        section = panel.parentWidget()
+        if section is not None and hasattr(section, "unfold"):
+            section.unfold()
+        area = self.tray.widget()
+        if area is not None and hasattr(area, "ensureWidgetVisible") \
+                and section is not None:
+            QTimer.singleShot(0, lambda: area.ensureWidgetVisible(section))
 
     def set_tray_shown(self, dock, shown: bool, area=None) -> None:
         """Show (in front) or hide one side-tray tab and remember it. A
@@ -6191,6 +6209,11 @@ class MainWindow(QMainWindow):
         history = self.viewport.history
         if side == "flip":
             side = flipped_side(targets[0])
+        self._apply_cut_side(targets, side)
+
+    def _apply_cut_side(self, targets, side) -> None:
+        from core.openings import SetCutPlaneCommand, made
+        history = self.viewport.history
         history.execute(SetCutPlaneCommand(targets, side))
         if history.last_error:
             self.viewport.flash_status(
@@ -6200,6 +6223,107 @@ class MainWindow(QMainWindow):
             self.viewport.flash_status(tr(
                 "No face under it to cut: that side has to be flush with "
                 "the wall's face"), 6000)
+        self.viewport.update()
+
+    def _fill_cut_menu(self, menu, targets) -> None:
+        """The way a window or a door cuts, in ``menu``: the axis it cuts
+        along and its direction, how deep, and how the hole is outlined.
+        The right-click menu and the Components toolbar share it."""
+        from core.openings import axis_of
+        plane_menu = menu.addMenu(tr("Cut Plane"))
+        chosen = {axis_of(g) for g in targets}
+        for key, label in (("x", tr("X (red axis)")),
+                           ("y", tr("Y (green axis)")),
+                           ("z", tr("Z (blue axis)"))):
+            item = plane_menu.addAction(label)
+            item.setCheckable(True)
+            item.setChecked(chosen == {key})
+            item.triggered.connect(
+                lambda _c=False, k=key: self.set_cut_axis(k))
+        plane_menu.addSeparator()
+        plane_menu.addAction(
+            tr("Flip Cut Direction"),
+            lambda: self.set_cut_plane("flip"))
+        depth_act = menu.addAction(tr("Cut Depth…"))
+        depth_act.setToolTip(tr(
+            "How deep the hole goes; empty cuts through the wall"))
+        depth_act.triggered.connect(
+            lambda _c=False: self.set_cut_depth())
+        from core.openings import outline_mode
+        outline_menu = menu.addMenu(tr("Cut Outline"))
+        modes = {outline_mode(g) for g in targets}
+        for key, label in (
+                ("auto", tr("Automatic (what lies on the plane)")),
+                ("box", tr("Box (the rectangle it covers)"))):
+            item = outline_menu.addAction(label)
+            item.setCheckable(True)
+            item.setChecked(modes == {key})
+            item.triggered.connect(
+                lambda _c=False, k=key: self.set_cut_outline(k))
+
+    def set_cut_axis(self, axis: str) -> None:
+        """Cut the selected windows and doors (and every copy) along the X,
+        Y or Z axis of the component, keeping the way it runs."""
+        from core.openings import cutting_targets, side_for_axis
+        targets = cutting_targets(self.viewport.scene,
+                                  self.viewport.scene.selection)
+        if targets:
+            self._apply_cut_side(targets, side_for_axis(targets[0], axis))
+
+    def set_cut_depth(self) -> None:
+        """Ask how deep the hole of the selected windows and doors (and of
+        every copy) goes; an empty answer goes back to cutting through the
+        wall."""
+        from PySide6.QtWidgets import QInputDialog
+        from core import units
+        from core.openings import (SetCutDepthCommand, cutting_targets,
+                                   depth_of, made)
+        scene = self.viewport.scene
+        targets = cutting_targets(scene, scene.selection)
+        if not targets:
+            return
+        now = depth_of(targets[0])
+        text, ok = QInputDialog.getText(
+            self, tr("Cut Depth"),
+            tr("Depth of the hole (empty / 0 = through the wall):"),
+            text=("" if now is None else units.format_length(
+                now, units.model_unit(), units.model_precision())))
+        if not ok:
+            return
+        depth = None
+        if text.strip():
+            depth = units.parse_length_field(text.strip())
+            if depth is None or depth < 0:
+                self.viewport.flash_status(tr("Not a length"), 4000)
+                return
+            depth = depth or None            # 0 is the same as empty: all the wall
+        history = self.viewport.history
+        history.execute(SetCutDepthCommand(targets, depth))
+        if history.last_error:
+            self.viewport.flash_status(
+                tr("Operation failed and was undone: {err}",
+                   err=history.last_error), 8000)
+        self.viewport.update()
+
+    def set_cut_outline(self, mode: str) -> None:
+        """Choose how the hole of the selected windows and doors (and of
+        every copy) is outlined: what lies on the cut plane ("auto") or the
+        rectangle the component covers ("box")."""
+        from core.openings import SetCutOutlineCommand, cutting_targets, made
+        scene = self.viewport.scene
+        targets = cutting_targets(scene, scene.selection)
+        if not targets:
+            return
+        history = self.viewport.history
+        history.execute(SetCutOutlineCommand(targets, mode))
+        if history.last_error:
+            self.viewport.flash_status(
+                tr("Operation failed and was undone: {err}",
+                   err=history.last_error), 8000)
+        elif not any((made(g) or {}).get("a") for g in targets):
+            self.viewport.flash_status(tr(
+                "No face under it to cut: place it on a wall, with the cut "
+                "plane flush with the wall's face"), 6000)
         self.viewport.update()
 
     def set_terrain_grid(self, groups, on: bool) -> None:
@@ -8059,22 +8183,7 @@ class MainWindow(QMainWindow):
                     "wall when there is one behind, and moves it with it"))
                 act.triggered.connect(
                     lambda on: self.set_cut_opening(bool(on)))
-                from core.openings import PLANE_SIDES, side_of
-                plane_menu = menu.addMenu(tr("Cut Plane"))
-                chosen = {side_of(g) for g in targets}
-                labels = (("front", tr("Front (−Y)")), ("back", tr("Back (+Y)")),
-                          ("left", tr("Left (−X)")), ("right", tr("Right (+X)")),
-                          ("top", tr("Top (+Z)")), ("bottom", tr("Bottom (−Z)")))
-                for key, label in (("", tr("Base plane (blue axis)")),) + labels:
-                    item = plane_menu.addAction(label)
-                    item.setCheckable(True)
-                    item.setChecked(chosen == {key or None})
-                    item.triggered.connect(
-                        lambda _c=False, k=key: self.set_cut_plane(k or None))
-                plane_menu.addSeparator()
-                plane_menu.addAction(
-                    tr("Flip Cut Direction"),
-                    lambda: self.set_cut_plane("flip"))
+                self._fill_cut_menu(menu, targets)
             # Always Face Camera (#1648): trees and people drawn flat turn
             # toward the camera, every copy of the component with them.
             from core.history import face_camera_targets
@@ -10297,7 +10406,7 @@ class MainWindow(QMainWindow):
         vp.smartZoomRequested.connect(live(lambda: self._on_smart_zoom()))
         for name in ("tray", "bim_tray", "georef_tray", "project_browser",
                      "layers_dock", "scenes_dock", "variables_dock",
-                     "layers_toolbar",
+                     "layers_toolbar", "components_toolbar",
                      "profile_dock"):
             panel = getattr(self, name, None)
             if panel is not None:
