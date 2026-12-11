@@ -5315,5 +5315,6 @@
  "then by": "puis par",
  "{name} (base quantity)": "{name} (quantité de base)",
  "Column heading": "Titre de colonne",
- "The heading of the selected column on the sheet (empty: its default name).": "Le titre de la colonne choisie sur la feuille (vide : son nom par défaut)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Le titre de la colonne choisie sur la feuille (vide : son nom par défaut).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valeurs BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

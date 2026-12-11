@@ -8208,7 +8208,10 @@ class ComposerWindow(QMainWindow):
         fields_note = QLabel(local_field_names(tr(
             "Dynamic fields for texts and the title block: {proyecto} "
             "{autor} {lamina} {escala} {escena} {fecha} {archivo} {hoja} "
-            "{total}")))
+            "{total}")) + "\n" + tr(
+            "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, "
+            "{bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground "
+            "floor.IfcWindow.count}"))
         fields_note.setWordWrap(True)
         theme_style(fields_note, "color:{muted}; font-size: 11px;")
         dis_lay.addWidget(fields_note)
@@ -8914,7 +8917,10 @@ class ComposerWindow(QMainWindow):
         self.text_edit = QPlainTextEdit()
         self.text_edit.setToolTip(local_field_names(tr(
             "Dynamic fields: {proyecto} {autor} {lamina} {escala} {escena} "
-            "{fecha} {archivo} {nombre} {hoja} {total}")))
+            "{fecha} {archivo} {nombre} {hoja} {total}")) + "\n" + tr(
+            "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, "
+            "{bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground "
+            "floor.IfcWindow.count}"))
         self.text_edit.setFixedHeight(70)
         self.text_edit.textChanged.connect(self._on_text_props)
         form.addRow(tr("Text"), self.text_edit)
@@ -9628,7 +9634,10 @@ class ComposerWindow(QMainWindow):
         self.et_text.setMaximumHeight(70)
         self.et_text.setToolTip(local_field_names(tr(
             "Dynamic fields: {proyecto} {autor} {lamina} {escala} {escena} "
-            "{fecha} {archivo} {nombre} {hoja} {total}")))
+            "{fecha} {archivo} {nombre} {hoja} {total}")) + "\n" + tr(
+            "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, "
+            "{bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground "
+            "floor.IfcWindow.count}"))
         self.et_text.textChanged.connect(self._on_etiqueta_props)
         form.addRow(tr("Text"), self.et_text)
         self.et_size = QDoubleSpinBox()

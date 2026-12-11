@@ -5321,5 +5321,6 @@
  "then by": "depois por",
  "{name} (base quantity)": "{name} (quantidade base)",
  "Column heading": "Cabeçalho da coluna",
- "The heading of the selected column on the sheet (empty: its default name).": "O cabeçalho da coluna escolhida na prancha (vazio: seu nome padrão)."
+ "The heading of the selected column on the sheet (empty: its default name).": "O cabeçalho da coluna escolhida na prancha (vazio: seu nome padrão).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

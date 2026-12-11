@@ -2250,11 +2250,61 @@ def expand_fields(text, frame_uid: str = "") -> str:
     import re
     if _FIELD_RE is None:
         _FIELD_RE = re.compile(r"\{([A-Za-z_]+)\}")
+    if "{bim:" in text:
+        text = expand_bim_fields(text, frame_uid)
     vals = field_values(frame_uid)
 
     def rep(m):
         return vals.get(m.group(1).lower(), m.group(0))
     return _FIELD_RE.sub(rep, text)
+
+
+_BIM_FIELD_RE = None
+
+
+def expand_bim_fields(text: str, frame_uid: str = "") -> str:
+    """Replace every ``{bim:<selection>.<property>}`` with a value read
+    live from the model's BIM objects (#1718, Discussion #1891):
+    ``{bim:IfcWindow.count}``, ``{bim:IfcSlab.area}``,
+    ``{bim:layer=Walls.IfcWall.volume}``, ``{bim:name="W0.1".width}``.
+    The syntax is :func:`core.bim_table.parse_field`'s; the numbers are a
+    BIM table's for the same objects.
+
+    In a text bound to a view frame (and a frame's title) only what that
+    frame's scene shows counts: objects on a layer the scene hides are
+    left out. Elsewhere the whole model counts. A field that does not
+    parse stays as typed, so a mistake shows on paper."""
+    global _BIM_FIELD_RE
+    import re
+    from core.bim_table import bim_field, scene_elements
+    if _BIM_FIELD_RE is None:
+        _BIM_FIELD_RE = re.compile(r"\{bim:([^{}]*)\}", re.IGNORECASE)
+    scene = _FIELD_CTX.get("scene")
+    elements = scene_elements(scene)
+    hidden = _frame_hidden_layers(frame_uid, scene)
+    if hidden:
+        elements = [e for e in elements if e.get("layer") not in hidden]
+
+    def rep(m):
+        value = bim_field(m.group(1), elements)
+        return m.group(0) if value is None else value
+    return _BIM_FIELD_RE.sub(rep, text)
+
+
+def _frame_hidden_layers(frame_uid: str, scene) -> set:
+    """The layers the scene of frame ``frame_uid`` hides (none for a live
+    view or an unbound text)."""
+    if not frame_uid or scene is None:
+        return set()
+    comp = _FIELD_CTX.get("comp")
+    frame = next((f for f in getattr(comp, "frames", []) or []
+                  if f.uid == frame_uid), None)
+    if frame is None or not frame.view_key.startswith("scene:"):
+        return set()
+    name = frame.view_key[6:]
+    view = next((v for v in getattr(scene, "saved_views", []) or []
+                 if getattr(v, "name", None) == name), None)
+    return set(getattr(view, "hidden_layers", None) or ())
 
 
 class ComposerCommand:

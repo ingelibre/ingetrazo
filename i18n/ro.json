@@ -5314,5 +5314,6 @@
  "then by": "apoi după",
  "{name} (base quantity)": "{name} (cantitate de bază)",
  "Column heading": "Antetul coloanei",
- "The heading of the selected column on the sheet (empty: its default name).": "Antetul coloanei alese pe planșă (gol: numele implicit)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Antetul coloanei alese pe planșă (gol: numele implicit).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

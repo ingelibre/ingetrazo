@@ -5315,5 +5315,6 @@
  "then by": "dann nach",
  "{name} (base quantity)": "{name} (Basismenge)",
  "Column heading": "Spaltenüberschrift",
- "The heading of the selected column on the sheet (empty: its default name).": "Die Überschrift der gewählten Spalte auf dem Blatt (leer: ihr Standardname)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Die Überschrift der gewählten Spalte auf dem Blatt (leer: ihr Standardname).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM-Werte: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

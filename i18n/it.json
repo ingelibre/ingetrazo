@@ -5315,5 +5315,6 @@
  "then by": "poi per",
  "{name} (base quantity)": "{name} (quantità di base)",
  "Column heading": "Intestazione della colonna",
- "The heading of the selected column on the sheet (empty: its default name).": "L'intestazione della colonna scelta sulla tavola (vuoto: il suo nome predefinito)."
+ "The heading of the selected column on the sheet (empty: its default name).": "L'intestazione della colonna scelta sulla tavola (vuoto: il suo nome predefinito).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

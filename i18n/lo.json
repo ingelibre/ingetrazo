@@ -5318,5 +5318,6 @@
  "then by": "ແລ້ວຕາມ",
  "{name} (base quantity)": "{name} (ປະລິມານພື້ນຖານ)",
  "Column heading": "ຫົວຖັນ",
- "The heading of the selected column on the sheet (empty: its default name).": "ຫົວຂອງຖັນທີ່ເລືອກໃນແຜ່ນ (ຫວ່າງ: ຊື່ເລີ່ມຕົ້ນ)."
+ "The heading of the selected column on the sheet (empty: its default name).": "ຫົວຂອງຖັນທີ່ເລືອກໃນແຜ່ນ (ຫວ່າງ: ຊື່ເລີ່ມຕົ້ນ).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "ຄ່າ BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

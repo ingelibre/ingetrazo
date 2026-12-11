@@ -628,3 +628,145 @@ def bim_table_slice(rows: list, tb) -> tuple:
         return [], page, pages
     start = (page - 1) * tb.per_page
     return list(rows[start:start + tb.per_page]), page, pages
+
+
+# ---- {bim:…} fields in any sheet text -------------------------------------------
+#: Short property names a field may use, each tried in order until one the
+#: selected objects carry: ``{bim:IfcSlab.area}`` sums NetArea, else
+#: GrossArea…
+FIELD_ALIASES = {
+    "area": ("q:NetArea", "q:GrossArea", "q:NetSideArea", "q:GrossSideArea",
+             "q:NetFloorArea", "q:GrossFloorArea", "q:Area"),
+    "volume": ("q:NetVolume", "q:GrossVolume", "q:Volume"),
+    "length": ("q:Length", "q:NetLength", "q:GrossLength"),
+    "width": ("q:Width", "q:OverallWidth"),
+    "height": ("q:Height", "q:OverallHeight"),
+    "perimeter": ("q:Perimeter", "q:GrossPerimeter", "q:NetPerimeter"),
+    "weight": ("q:NetWeight", "q:GrossWeight", "q:Weight"),
+    "quantity": ("metrado",),
+    "sill": ("geo:above_storey",),
+}
+
+
+def _split_field(body: str) -> list:
+    """The ``.``-separated parts of a field body; a part in double quotes
+    may hold dots (``name="W0.1"``) and ``p:<Pset>.<Name>`` stays one part."""
+    parts, cur, quoted = [], "", False
+    for ch in body:
+        if ch == '"':
+            quoted = not quoted
+            cur += ch
+        elif ch == "." and not quoted:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    out: list = []
+    for p in parts:
+        prev = out[-1] if out else None
+        if (prev is not None and prev.strip().startswith(PROPERTY_PREFIX)
+                and "." not in prev and "=" not in prev):
+            out[-1] = prev + "." + p          # p:Pset + Name → p:Pset.Name
+        else:
+            out.append(p)
+    return [p.strip() for p in out]
+
+
+def parse_field(body: str):
+    """``(classes, filters, key)`` of a field body such as
+    ``layer=Walls.IfcWall.volume``, or ``None`` when it does not read as
+    one (the text then stays as typed, so the mistake shows on paper).
+
+    The last part is the property — an alias of :data:`FIELD_ALIASES` or
+    any table key —; every part before it selects objects: an IFC class
+    (several classes add up), or ``key=value`` on any text key
+    (``layer``, ``storey``, ``outline:2``, ``p:Pset_….Name``…) with ``*``
+    and ``?`` as wildcards."""
+    parts = _split_field(body)
+    if len(parts) < 1 or not parts[-1]:
+        return None
+    prop = parts[-1]
+    if prop.lower() in FIELD_ALIASES:
+        key = prop.lower()
+    elif valid_key(prop):
+        key = prop
+    else:
+        return None
+    classes, filters = [], []
+    for part in parts[:-1]:
+        if "=" in part:
+            k, _eq, v = part.partition("=")
+            k, v = k.strip(), v.strip()
+            if len(v) >= 2 and v[0] == v[-1] == '"':
+                v = v[1:-1]
+            if not valid_key(k) or summable(k):
+                return None
+            filters.append((k, v))
+        elif part.lower().startswith("ifc") and part.replace("_", "").isalnum():
+            classes.append(part)
+        else:
+            return None
+    return classes, filters, key
+
+
+def field_elements(elements, classes, filters) -> list:
+    """The objects a field's selectors pick."""
+    from core.outliner import text_matches
+    wanted = {c.casefold() for c in classes}
+    out = []
+    for e in elements:
+        if wanted and e["class"].casefold() not in wanted:
+            continue
+        if any(not text_matches(str(value_of(e, k)[0] or ""), v.casefold())
+               for k, v in filters):
+            continue
+        out.append(e)
+    return out
+
+
+def bim_field(body: str, elements, decimals: int = 2):
+    """The text of field ``{bim:<body>}`` over ``elements``: a count, a sum
+    per unit, the common text of the objects or the range of a size —
+    exactly as a BIM table's cell for the same objects. ``None`` when the
+    body does not parse (the caller leaves the field as typed)."""
+    parsed = parse_field(body)
+    if parsed is None:
+        return None
+    classes, filters, key = parsed
+    picked = field_elements(elements, classes, filters)
+    if key in FIELD_ALIASES:
+        aliases = FIELD_ALIASES[key]
+        key = next((a for a in aliases
+                    if any(value_of(e, a)[0] not in (None, "")
+                           for e in picked)), aliases[0])
+    if key == "count":
+        return str(len(picked))
+    if not picked:
+        return EMPTY
+    return _cell(key, picked, decimals)
+
+
+_FIELD_CACHE: dict = {}
+
+
+def scene_elements(scene) -> list:
+    """:func:`bim_elements` of ``scene``, read once per model version (a
+    sheet with many fields, and every page of a print, share one read)."""
+    if scene is None:
+        return []
+    key = (id(scene), getattr(scene, "version", None))
+    hit = _FIELD_CACHE.get("key")
+    if hit == key:
+        return _FIELD_CACHE["elements"]
+    if _FIELD_CACHE.get("scene_id") != id(scene):
+        _FIELD_CACHE["memo"] = {}            # another document: a fresh memo
+    try:
+        elements = bim_elements(scene, _FIELD_CACHE.setdefault("memo", {}))
+    except Exception:              # a field must never break the sheet
+        import logging
+        logging.getLogger(__name__).exception("BIM field: reading the "
+                                              "model failed")
+        elements = []
+    _FIELD_CACHE.update(key=key, elements=elements, scene_id=id(scene))
+    return elements

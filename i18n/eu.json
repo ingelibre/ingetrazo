@@ -5314,5 +5314,6 @@
  "then by": "ondoren honen arabera",
  "{name} (base quantity)": "{name} (oinarrizko kantitatea)",
  "Column heading": "Zutabearen goiburua",
- "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM balioak: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

@@ -5318,5 +5318,6 @@
  "then by": "lalu menurut",
  "{name} (base quantity)": "{name} (kuantitas dasar)",
  "Column heading": "Judul kolom",
- "The heading of the selected column on the sheet (empty: its default name).": "Judul kolom yang dipilih pada lembar (kosong: nama bawaannya)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Judul kolom yang dipilih pada lembar (kosong: nama bawaannya).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Nilai BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

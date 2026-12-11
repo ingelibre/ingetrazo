@@ -5351,5 +5351,6 @@
  "then by": "ثم حسب",
  "{name} (base quantity)": "{name} (كمية أساسية)",
  "Column heading": "عنوان العمود",
- "The heading of the selected column on the sheet (empty: its default name).": "عنوان العمود المحدد على اللوحة (فارغ: اسمه الافتراضي)."
+ "The heading of the selected column on the sheet (empty: its default name).": "عنوان العمود المحدد على اللوحة (فارغ: اسمه الافتراضي).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "قيم BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

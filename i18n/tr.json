@@ -5314,5 +5314,6 @@
  "then by": "sonra",
  "{name} (base quantity)": "{name} (temel miktar)",
  "Column heading": "Sütun başlığı",
- "The heading of the selected column on the sheet (empty: its default name).": "Seçili sütunun paftadaki başlığı (boş: varsayılan adı)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Seçili sütunun paftadaki başlığı (boş: varsayılan adı).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM değerleri: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

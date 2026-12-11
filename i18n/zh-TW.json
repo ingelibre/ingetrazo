@@ -5318,5 +5318,6 @@
  "then by": "然後依",
  "{name} (base quantity)": "{name}(基本數量)",
  "Column heading": "欄標題",
- "The heading of the selected column on the sheet (empty: its default name).": "所選欄在圖紙上的標題(留空:預設名稱)。"
+ "The heading of the selected column on the sheet (empty: its default name).": "所選欄在圖紙上的標題(留空:預設名稱)。",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM 值:{bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }

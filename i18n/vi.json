@@ -5342,5 +5342,6 @@
  "then by": "rồi theo",
  "{name} (base quantity)": "{name} (khối lượng cơ sở)",
  "Column heading": "Tiêu đề cột",
- "The heading of the selected column on the sheet (empty: its default name).": "Tiêu đề của cột đã chọn trên bản vẽ (để trống: tên mặc định)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Tiêu đề của cột đã chọn trên bản vẽ (để trống: tên mặc định).",
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Giá trị BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
 }
