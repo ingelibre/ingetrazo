@@ -67,6 +67,8 @@ def test_hybrid_round_trips_and_defaults_off():
     again = Composicion.from_dict(comp.to_dict())
     assert again.frames[0].hybrid is True
     assert MarcoVista(**{"x_mm": 1.0}).hybrid is False         # old .igz
+    comp.frames = [MarcoVista()]
+    assert "hybrid" not in comp.to_dict()["frames"][0]   # saves as before
 
 
 def test_only_raster_parallel_frames_are_hybrid():

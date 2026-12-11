@@ -1860,7 +1860,11 @@ class Composicion:
         from dataclasses import asdict
         d = {"name": self.name, "paper": self.paper,
              "landscape": self.landscape, "margin_mm": self.margin_mm,
-             "frames": [asdict(f) for f in self.frames]}
+             # hybrid only when on: a sheet without it saves byte for
+             # byte as before (tests/test_igz_formats_unchanged.py).
+             "frames": [{k: v for k, v in asdict(f).items()
+                         if k != "hybrid" or v}
+                        for f in self.frames]}
         if self.paper not in LEGACY_PAPERS:
             # ANSI, ARCH or a hand-sized paper: 0.6.4.2 and older read
             # ``paper`` straight into their ISO table, so they get the
