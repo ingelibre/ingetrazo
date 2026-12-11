@@ -256,7 +256,7 @@ class ExtensionApp:
         the key of one of IngeTrazo's drawn icons (``"panel_render"``…),
         which then follows the theme. Without one the tab shows the
         title's initial in a rounded square."""
-        from PySide6.QtWidgets import QDockWidget, QVBoxLayout, QWidget
+        from PySide6.QtWidgets import QVBoxLayout, QWidget
         win = self._window
         shared = getattr(win, "_shared_panels", None)
         if shared is None:
@@ -281,13 +281,13 @@ class ExtensionApp:
             box.setSpacing(4)
             box.addWidget(widget, stretch)
             widget = holder
-        dock = QDockWidget(title, win)
+        dock = _extension_dock(title, win)
         dock.setObjectName(object_name)
         if start_hidden:
             if not hasattr(win, "_start_hidden"):
                 win._start_hidden = set()
             win._start_hidden.add(object_name)
-        dock.setWidget(widget)
+        dock.set_panel(widget)
         dock.setTitleBarWidget(QWidget(dock))   # the window puts its header
         if icon is not None:
             self._set_panel_icon(dock, icon)
@@ -660,3 +660,42 @@ class ExtensionApp:
     def workspace(self):
         """The workspace shown instead of the model, or None."""
         return self._window.workspace()
+
+
+
+_EXTENSION_DOCK = None
+
+
+def _extension_dock(title, window):
+    """The tab of an extension's panel: the panel inside a frameless scroll
+    area, so it can never widen the side area. The right-hand tabs share
+    one dock area, so the widest panel's minimum was everyone's: the
+    «Textures» extension's row of three buttons kept the whole side more
+    than twice as wide, and no dragging could narrow it (a user's report
+    with 16 extension tabs, 01-12). Narrower than its panel, the tab
+    scrolls sideways instead; combo boxes ask for a few characters, as in
+    the built-in trays. ``dock.widget()`` still answers the extension's
+    own panel: extensions read it back that way."""
+    global _EXTENSION_DOCK
+    if _EXTENSION_DOCK is None:
+        from PySide6.QtWidgets import QDockWidget, QFrame, QScrollArea
+
+        class ExtensionDock(QDockWidget):
+            def set_panel(self, panel) -> None:
+                from views.tray import _let_narrow
+                _let_narrow(panel)
+                scroll = QScrollArea(self)
+                scroll.setObjectName("extension_panel_scroll")
+                scroll.setWidgetResizable(True)
+                scroll.setFrameShape(QFrame.NoFrame)
+                scroll.setWidget(panel)
+                self._panel = panel
+                self.setWidget(scroll)
+
+            def widget(self):
+                """The extension's panel, not the scroll area around it."""
+                panel = getattr(self, "_panel", None)
+                return panel if panel is not None else super().widget()
+
+        _EXTENSION_DOCK = ExtensionDock
+    return _EXTENSION_DOCK(title, window)

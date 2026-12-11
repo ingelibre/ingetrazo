@@ -5104,9 +5104,11 @@ class MainWindow(QMainWindow):
             return
         frame_h = self.frameGeometry().height() - self.height()
         limit = screen.availableGeometry().height() - max(frame_h, 0)
+        # QDockWidget.widget(d): an extension's tab answers its panel to
+        # Python, but already holds it in a scroll area.
         docks = [d for d in self.findChildren(QDockWidget)
-                 if not d.isFloating() and d.widget() is not None
-                 and not isinstance(d.widget(), QScrollArea)
+                 if not d.isFloating() and QDockWidget.widget(d) is not None
+                 and not isinstance(QDockWidget.widget(d), QScrollArea)
                  and self.dockWidgetArea(d) in (Qt.LeftDockWidgetArea,
                                                 Qt.RightDockWidgetArea)]
         docks.sort(key=lambda d: -d.widget().minimumSizeHint().height())
