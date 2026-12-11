@@ -42,8 +42,8 @@ from core.composition import (COMMON_SCALES, CUSTOM_PAPER, CUSTOM_PAPER_MAX_MM,
                               CotaRadialItem,
                               EditItemCommand, EtiquetaItem, expand_fields, local_field_names, set_field_context, FlechaNorte, FormaItem, LlamadaItem, NivelItem,
                               ImagenItem, IndiceLaminas, Leyenda, MarcoVista,
-                              PerfilTerreno, RemoveItemCommand, TextoItem,
-                              apply_frame_camera, cota_line_deg,
+                              PerfilTerreno, RemoveItemCommand, TablaBim,
+                              TextoItem, apply_frame_camera, cota_line_deg,
                               IMPERIAL_SCALES, format_scale, parse_scale,
                               readable_deg, snap_mm)
 from views.color_dialog import get_color
@@ -1734,6 +1734,136 @@ def paint_indice_mm(painter: QPainter, ix: IndiceLaminas, rows,
                 base -= dot / 2
             painter.setPen(lpen)
             painter.drawLine(QPointF(lead_x0, base), QPointF(lead_x1, base))
+        y += row_h
+
+
+def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
+    """The width (mm) of each column of a BIM table: what its longest text
+    needs; when they do not fit ``w_mm`` the text columns give up room
+    first (their text is elided), then every column alike."""
+    from PySide6.QtGui import QFontMetricsF
+    from core.bim_table import summable, table_columns
+    n = len(header)
+    if not n:
+        return []
+    font = QFont("Sans Serif")
+    font.setPixelSize(100)
+    font.setBold(True)
+    fm = QFontMetricsF(font)
+    s = tb.text_mm() / 100.0 * 0.75
+    gap = tb.text_mm() * 1.2               # cell padding, both sides
+    need = [0.0] * n
+    lines = [header] + [r.cells for r in rows if r.kind != "heading"] + (
+        [total.cells] if total is not None else [])
+    for cells in lines:
+        for i, text in enumerate(cells[:n]):
+            need[i] = max(need[i], fm.horizontalAdvance(str(text)) * s + gap)
+    avail = max(1.0, tb.w_mm - 2 * tb.PAD_MM)
+    widths = list(need)
+    if sum(widths) > avail:
+        keys = table_columns(tb)
+        text_cols = [i for i, k in enumerate(keys[:n]) if not summable(k)]
+        fixed = sum(w for i, w in enumerate(widths) if i not in text_cols)
+        room = avail - fixed
+        if text_cols and room > gap * len(text_cols):
+            want = sum(widths[i] for i in text_cols)
+            for i in text_cols:
+                widths[i] = room * widths[i] / want
+        else:
+            widths = [w * avail / sum(widths) for w in widths]
+    elif sum(widths) < avail:
+        extra = (avail - sum(widths)) / n   # spread the slack evenly
+        widths = [w + extra for w in widths]
+    return widths
+
+
+def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
+                       total=None, page: int = 1, pages: int = 1) -> None:
+    """A BIM results table (issue #1718): the title, a header row, one row
+    per object or group — with the groups' heading rows across the table
+    and their bold subtotal rows —, and the total row; text columns left,
+    sums right, thin rules between the rows.
+
+    Like the sheet index, a split table's element set to a page past the
+    end draws nothing until the model grows enough to fill that page."""
+    from PySide6.QtGui import QFontMetricsF
+    from core.bim_table import summable, table_columns
+    if tb.per_page > 0 and page > pages and not rows:
+        return
+    w = tb.w_mm
+    n_body = len(rows)
+    h = tb.height_mm(n_body)
+    ink = QColor(30, 36, 44)
+    if tb.border:
+        r = QRectF(0, 0, w, h)
+        painter.fillRect(r, QColor(255, 255, 255))
+        pen = QPen(ink)
+        pen.setWidthF(0.3)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRect(r)
+    pad = tb.PAD_MM
+    size = tb.text_mm()
+    y = pad
+    if tb.show_title:
+        title = tb.title or tr("BIM SCHEDULE")
+        if pages > 1:
+            title += f"  ({page}/{pages})"
+        _draw_text_mm(painter, QRectF(pad, y, w - 2 * pad, tb.title_mm()),
+                      title, size * 1.15, bold=True)
+        y += tb.title_mm()
+    widths = bim_table_column_widths(tb, header, rows, total)
+    keys = table_columns(tb)
+    from core.bim_table import GEO_KEYS
+    numeric = [summable(k) or k in GEO_KEYS for k in keys]
+    row_h = tb.row_mm()
+    half = size * 0.6
+    s = size / 100.0 * 0.75
+
+    def _line(cells, bold=False):
+        font = QFont("Sans Serif")
+        font.setPixelSize(100)
+        font.setBold(bold)
+        fm = QFontMetricsF(font)
+        x = pad
+        for i, text in enumerate(cells[:len(widths)]):
+            cw = widths[i]
+            inner = max(0.0, cw - 2 * half)
+            shown = fm.elidedText(str(text), Qt.ElideRight, inner / s)
+            right = i < len(numeric) and numeric[i]
+            align = (Qt.AlignRight if right else Qt.AlignLeft) | Qt.AlignTop
+            _draw_text_mm(painter, QRectF(x + half, y + size * 0.2,
+                                          inner + (size if not right else 0),
+                                          row_h), shown, size, bold=bold,
+                          align=align)
+            x += cw
+
+    rule = QPen(ink, 0.12)
+    strong = QPen(ink, 0.25)
+    x1 = pad + sum(widths)
+    if tb.show_header:
+        _line(header, bold=True)
+        y += row_h
+        painter.setPen(strong)
+        painter.drawLine(QPointF(pad, y), QPointF(x1, y))
+    for i, row in enumerate(rows):
+        if row.kind == "heading":
+            # A group's title: one cell across the table, indented per level.
+            indent = half + row.level * size
+            _draw_text_mm(painter, QRectF(pad + indent, y + size * 0.2,
+                                          max(1.0, x1 - pad - indent),
+                                          row_h), str(row.cells[0]),
+                          size, bold=True)
+        else:
+            _line(row.cells, bold=row.kind == "subtotal")
+        y += row_h
+        if tb.grid and i < len(rows) - 1:
+            painter.setPen(rule)
+            painter.drawLine(QPointF(pad, y), QPointF(x1, y))
+    if total is not None:
+        painter.setPen(strong)
+        painter.drawLine(QPointF(pad, y), QPointF(x1, y))
+        _line(total.cells, bold=True)
         y += row_h
 
 
@@ -3993,6 +4123,42 @@ class IndiceCanvasItem(_SheetItem):
         self._paint_selection(painter)
 
 
+class BimTableCanvasItem(_SheetItem):
+    """A BIM results table on the canvas (issue #1718): its height
+    follows the rows it shows, only the width is dragged (like the
+    sheet index)."""
+
+    def _table(self):
+        return self.composer.bim_table_rows(self.model)
+
+    def size_mm(self):
+        _h, rows, _t, _p, _n = self._table()
+        return self.model.w_mm, self.model.height_mm(len(rows))
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._resizing:
+            self.prepareGeometryChange()
+            self.model.w_mm = max(30.0, event.pos().x())
+            self.update()
+            return
+        super(_SheetItem, self).mouseMoveEvent(event)
+
+    def paint(self, painter, option, widget=None) -> None:
+        header, rows, total, page, pages = self._table()
+        if self.model.per_page > 0 and page > pages and not rows:
+            # Nothing prints, but on screen the element must stay visible
+            # and pickable: a faint dashed box, never exported.
+            w, h = self.size_mm()
+            pen = QPen(QColor(150, 158, 168), 0.25, Qt.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(QRectF(0, 0, w, h))
+        else:
+            paint_bim_table_mm(painter, self.model, header, rows, total,
+                               page, pages)
+        self._paint_selection(painter)
+
+
 class FormaCanvasItem(_SheetItem):
     _LINE_KINDS = frozenset(("linea", "flecha", "terreno"))
     _drag_end_idx: Optional[int] = None
@@ -5110,6 +5276,21 @@ class ComposerCanvasView(QGraphicsView):
     live mm cursor readout, Ctrl+wheel zoom (QGIS habits). A scene dragged
     from the «Views and sheets» panel lands as a view where it is dropped.
     """
+
+    def drawBackground(self, painter, rect) -> None:
+        # The sheet fields ({proyecto}, {hoja}…) read one module-wide
+        # context, and another composer window — or a thumbnail or print
+        # of another sheet — may have pointed it elsewhere since: every
+        # repaint of this canvas reads this window's own sheet. (A second
+        # window's timer firing in between left a text showing the other
+        # sheet's title-block row, and an edit of this one's never showed.)
+        comp = getattr(getattr(self, "composer", None), "comp", None)
+        if comp is not None:
+            try:
+                self.composer._set_field_context(comp)
+            except (AttributeError, RuntimeError):  # mid-construction/teardown
+                pass
+        super().drawBackground(painter, rect)
 
     def dragEnterEvent(self, event) -> None:
         if event.mimeData().hasFormat(SCENE_MIME):
@@ -7384,6 +7565,10 @@ class ComposerWindow(QMainWindow):
         ("indice", "comp_indice",
          "Add a sheet index: the table of contents of the document's "
          "sheets, kept up to date", False),
+        ("tabla_bim", "comp_tabla_bim",
+         "Add a BIM table: the model's BIM objects and their quantities "
+         "(a schedule of doors, windows, areas...), kept up to date",
+         False),
         ("perfil", "comp_perfil",
          "Add a terrain profile along a traced path (two clicks or drag)", True),
         ("linea", "line", "Draw a line (two clicks or drag; Shift locks it horizontal or vertical)", True),
@@ -7434,7 +7619,7 @@ class ComposerWindow(QMainWindow):
         "nivel": "Level mark", "llamada": "Detail callout", "imagen": "Image",
         "cajetin": "Title block", "escala": "Scale bar",
         "norte": "North arrow", "leyenda": "Layer legend",
-        "indice": "Sheet index",
+        "indice": "Sheet index", "tabla_bim": "BIM table",
         "perfil": "Terrain profile", "linea": "Line", "flecha": "Arrow",
         "terreno": "Ground line", "rect": "Rectangle", "elipse": "Ellipse",
         "poligono": "Polygon", "cota": "Dimension",
@@ -7655,6 +7840,8 @@ class ComposerWindow(QMainWindow):
             item = Leyenda(x_mm=x0, y_mm=y0, rows=rows, swatches=swatches)
         elif mode == "indice":
             item = IndiceLaminas(x_mm=x0, y_mm=y0, title=tr("SHEET INDEX"))
+        elif mode == "tabla_bim":
+            item = TablaBim(x_mm=x0, y_mm=y0, title=tr("BIM SCHEDULE"))
         elif mode == "perfil":
             paths = getattr(self._scene(), "geo_paths", None) or []
             item = PerfilTerreno(x_mm=x, y_mm=y, w_mm=max(w, 80.0),
@@ -8212,6 +8399,7 @@ class ComposerWindow(QMainWindow):
         self.props.addWidget(_top_aligned(self._page_llamada()))   # 14
         self.props.addWidget(_top_aligned(self._page_cota_rad()))  # 15
         self.props.addWidget(_top_aligned(self._page_indice()))    # 16
+        self.props.addWidget(_top_aligned(self._page_bim_table()))  # 17
         self._tabs.addTab(self.props, tr("Item properties"))
         #: Every side-panel page by key, and its tab title — the tabs can
         #: be reordered and moved to the other side (see ``move_page``).
@@ -8955,6 +9143,125 @@ class ComposerWindow(QMainWindow):
         form.addRow(tr("Index page"), self.ix_page)
         self.ix_info = QLabel()
         form.addRow(self.ix_info)
+        return w
+
+    def _page_bim_table(self) -> QWidget:
+        """The BIM table's properties (issue #1718). Columns, grouping and
+        sorting all pick from the same property keys — whatever the
+        model's objects carry — so any schedule can be built."""
+        from PySide6.QtWidgets import QListWidget
+        w = QWidget()
+        form = QFormLayout(w)
+        self.bt_title = QLineEdit()
+        self.bt_title.editingFinished.connect(self._on_bim_table_props)
+        form.addRow(tr("Title"), self.bt_title)
+        self.bt_show_title = QCheckBox(tr("Show the title"))
+        self.bt_show_title.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_show_title)
+        self.bt_size = QDoubleSpinBox()
+        self.bt_size.setRange(4.0, 36.0)
+        self.bt_size.setSingleStep(0.5)
+        self.bt_size.setSuffix(" pt")
+        self.bt_size.valueChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Text size"), self.bt_size)
+        self.bt_mode = QComboBox()
+        self.bt_mode.addItem(tr("Summary: one row per group"), "summary")
+        self.bt_mode.addItem(tr("List: one row per object"), "list")
+        self.bt_mode.currentIndexChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Rows"), self.bt_mode)
+        self.bt_groups = []
+        for i, label in enumerate((tr("Group by"), tr("then by"),
+                                   tr("then by"))):
+            combo = QComboBox()
+            combo.setToolTip(tr(
+                "Any property of the objects: IFC class, storey, layer, "
+                "an outliner level, an IFC property... A summary writes "
+                "one row per group; a list a heading and a subtotal."))
+            combo.currentIndexChanged.connect(self._on_bim_table_props)
+            self.bt_groups.append(combo)
+            form.addRow(label, combo)
+        self.bt_sort = QComboBox()
+        self.bt_sort.currentIndexChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Sort objects by"), self.bt_sort)
+        self.bt_sort_desc = QCheckBox(tr("Descending"))
+        self.bt_sort_desc.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_sort_desc)
+        self.bt_headings = QCheckBox(tr("Group headings in a list"))
+        self.bt_headings.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_headings)
+        self.bt_subtotals = QCheckBox(tr("Subtotals per group"))
+        self.bt_subtotals.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_subtotals)
+        self.bt_columns = QListWidget()
+        self.bt_columns.setMinimumHeight(160)
+        self.bt_columns.setToolTip(tr(
+            "Tick the columns to show: any property, base quantity or "
+            "IFC property the objects carry. Move a ticked column with "
+            "the arrows."))
+        self.bt_columns.itemChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Columns"), self.bt_columns)
+        moves = QHBoxLayout()
+        self.bt_col_up = QPushButton("\u25b2")
+        self.bt_col_up.setToolTip(tr("Move the column left"))
+        self.bt_col_up.clicked.connect(lambda: self._move_bim_column(-1))
+        self.bt_col_down = QPushButton("\u25bc")
+        self.bt_col_down.setToolTip(tr("Move the column right"))
+        self.bt_col_down.clicked.connect(lambda: self._move_bim_column(1))
+        moves.addWidget(self.bt_col_up)
+        moves.addWidget(self.bt_col_down)
+        moves.addStretch(1)
+        form.addRow(moves)
+        self.bt_heading = QLineEdit()
+        self.bt_heading.setToolTip(tr(
+            "The heading of the selected column on the sheet (empty: its "
+            "default name)."))
+        self.bt_heading.editingFinished.connect(self._on_bim_table_props)
+        self.bt_columns.currentRowChanged.connect(self._sync_bim_heading)
+        form.addRow(tr("Column heading"), self.bt_heading)
+        self.bt_classes = QLineEdit()
+        self.bt_classes.setPlaceholderText(tr("All classes"))
+        self.bt_classes.setToolTip(tr(
+            "IFC classes to list, separated by commas (IfcDoor, "
+            "IfcWindow). Empty: every class."))
+        self.bt_classes.editingFinished.connect(self._on_bim_table_props)
+        form.addRow(tr("IFC classes"), self.bt_classes)
+        self.bt_filter = QLineEdit()
+        self.bt_filter.setToolTip(tr(
+            "Only objects whose name, class, type, storey, layer, "
+            "material or outliner path contains this text (* and ? as "
+            "wildcards)."))
+        self.bt_filter.editingFinished.connect(self._on_bim_table_props)
+        form.addRow(tr("Filter"), self.bt_filter)
+        self.bt_decimals = QSpinBox()
+        self.bt_decimals.setRange(0, 6)
+        self.bt_decimals.valueChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Decimals"), self.bt_decimals)
+        self.bt_header = QCheckBox(tr("Header row"))
+        self.bt_header.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_header)
+        self.bt_total = QCheckBox(tr("Total row"))
+        self.bt_total.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_total)
+        self.bt_grid = QCheckBox(tr("Lines between the rows"))
+        self.bt_grid.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_grid)
+        self.bt_border = QCheckBox(tr("Border"))
+        self.bt_border.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_border)
+        self.bt_per_page = QSpinBox()
+        self.bt_per_page.setRange(0, 999)
+        self.bt_per_page.setSpecialValueText(tr("All"))
+        self.bt_per_page.setToolTip(tr(
+            "Split a long table over several sheets: put one table on "
+            "each and pick the page each one shows."))
+        self.bt_per_page.valueChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Rows per page"), self.bt_per_page)
+        self.bt_page = QSpinBox()
+        self.bt_page.setRange(1, 999)
+        self.bt_page.valueChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Table page"), self.bt_page)
+        self.bt_info = QLabel()
+        form.addRow(self.bt_info)
         return w
 
     def _page_forma(self) -> QWidget:
@@ -10416,6 +10723,8 @@ class ComposerWindow(QMainWindow):
             self.canvas.addItem(LeyendaItem(self, le))
         for ix in getattr(self.comp, "indices", []) or []:
             self.canvas.addItem(IndiceCanvasItem(self, ix))
+        for tb in getattr(self.comp, "bim_tables", []) or []:
+            self.canvas.addItem(BimTableCanvasItem(self, tb))
         for fo in self.comp.shapes:
             self.canvas.addItem(FormaCanvasItem(self, fo))
         for ct in self.comp.cotas:
@@ -10689,6 +10998,9 @@ class ComposerWindow(QMainWindow):
                 self.ix_page.setValue(int(ix.page))
                 self._sync_indice_info(item)
                 self.props.setCurrentIndex(16)
+            elif isinstance(item, BimTableCanvasItem):
+                self._sync_bim_table_panel(item)
+                self.props.setCurrentIndex(17)
             elif isinstance(item, FormaCanvasItem):
                 fm = item.model
                 fillable = fm.kind in ("rect", "elipse", "poligono")
@@ -12736,6 +13048,8 @@ class ComposerWindow(QMainWindow):
         self._last_model_version = version
         self._invalidate_geometry_caches()
         self.__dict__.setdefault("_profile_cache", {}).clear()   # a path may have moved
+        self.__dict__.pop("_bim_cache", None)      # BIM tables re-read the model
+        self._refresh_bim_items()
         for comp in getattr(self._scene(), "compositions", []) or []:
             for f in comp.frames:
                 self._stale.add(id(f))
@@ -14069,6 +14383,213 @@ class ComposerWindow(QMainWindow):
             comps, ix, here, getattr(self._scene(), "sheet_folders", None)),
             ix)
 
+    # ---- BIM tables (issue #1718) -------------------------------------------
+    def _bim_elements(self) -> list:
+        """The model's BIM objects as :func:`core.bim_table.bim_elements`
+        reads them, once per model version: every table on every sheet
+        (and every page of a print) shares one read."""
+        from core.bim_table import bim_elements
+        scene = self._scene()
+        version = getattr(scene, "version", None)
+        cache = self.__dict__.get("_bim_cache")
+        if cache is not None and cache[0] == version and cache[1] is scene:
+            return cache[2]
+        memo = self.__dict__.setdefault("_bim_memo", {})
+        try:
+            elements = bim_elements(scene, memo)
+        except Exception:          # a table must never break the sheet
+            import logging
+            logging.getLogger(__name__).exception("BIM table: reading "
+                                                  "the model failed")
+            elements = []
+        self._bim_cache = (version, scene, elements)
+        return elements
+
+    def bim_table_rows(self, tb: TablaBim) -> tuple:
+        """``(header, rows, total, page, pages)`` of BIM table *tb*, read
+        from the model now. A split table prints its total on its last
+        page only."""
+        from core.bim_table import bim_table, bim_table_slice
+        header, rows, total = bim_table(self._bim_elements(), tb)
+        shown, page, pages = bim_table_slice(rows, tb)
+        if page != pages:
+            total = None
+        return header, shown, total, page, pages
+
+    def _sync_bim_table_panel(self, item) -> None:
+        """The panel shows BIM table *item* (called with ``_updating``)."""
+        from core.bim_table import available_keys, group_keys, valid_key
+        tb = item.model
+        self.bt_title.setText(tb.title)
+        self.bt_show_title.setChecked(bool(tb.show_title))
+        self.bt_size.setValue(float(tb.size_pt))
+        self.bt_mode.setCurrentIndex(max(0, self.bt_mode.findData(tb.mode)))
+        keys = available_keys(self._bim_elements())
+        chosen = [c for c in (tb.columns or []) if valid_key(c)]
+        groups = group_keys(tb)
+        # a key the model no longer has stays offered while the table uses it
+        for k in chosen + groups + [tb.sort_by]:
+            if valid_key(k) and k not in keys:
+                keys.append(k)
+        self._fill_bim_key_combos(keys, groups, tb.sort_by)
+        self._bim_headings = dict(tb.headings) if isinstance(
+            tb.headings, dict) else {}
+        self.bt_sort_desc.setChecked(bool(tb.sort_desc))
+        self.bt_headings.setChecked(bool(tb.group_headings))
+        self.bt_subtotals.setChecked(bool(tb.subtotals))
+        self._fill_bim_columns(keys, chosen)
+        self.bt_classes.setText(", ".join(
+            c for c in (tb.classes or []) if isinstance(c, str)))
+        self.bt_filter.setText(str(tb.filter or ""))
+        self.bt_decimals.setValue(int(tb.decimals))
+        self.bt_header.setChecked(bool(tb.show_header))
+        self.bt_total.setChecked(bool(tb.show_total))
+        self.bt_grid.setChecked(bool(tb.grid))
+        self.bt_border.setChecked(bool(tb.border))
+        self.bt_per_page.setValue(int(tb.per_page))
+        self.bt_page.setValue(int(tb.page))
+        self._sync_bim_table_info(item)
+
+    def _fill_bim_key_combos(self, keys, groups, sort_by) -> None:
+        from core.bim_table import key_label
+        for i, combo in enumerate(self.bt_groups):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(tr("(none)"), "")
+            for k in keys:
+                if k != "count":
+                    combo.addItem(key_label(k), k)
+            want = groups[i] if i < len(groups) else ""
+            combo.setCurrentIndex(max(0, combo.findData(want)))
+            combo.blockSignals(False)
+        self.bt_sort.blockSignals(True)
+        self.bt_sort.clear()
+        for k in keys:
+            if k != "count":
+                self.bt_sort.addItem(key_label(k), k)
+        self.bt_sort.setCurrentIndex(max(0, self.bt_sort.findData(sort_by)))
+        self.bt_sort.blockSignals(False)
+
+    def _fill_bim_columns(self, keys, chosen) -> None:
+        """The column checklist: the ticked columns first, in their order,
+        then every other key the model offers."""
+        from PySide6.QtWidgets import QListWidgetItem
+        from core.bim_table import key_label
+        self.bt_columns.blockSignals(True)
+        current = self.bt_columns.currentRow()
+        self.bt_columns.clear()
+        for key in chosen + [k for k in keys if k not in chosen]:
+            row = QListWidgetItem(key_label(key))
+            row.setData(Qt.UserRole, key)
+            row.setFlags(row.flags() | Qt.ItemIsUserCheckable)
+            row.setCheckState(Qt.Checked if key in chosen else Qt.Unchecked)
+            self.bt_columns.addItem(row)
+        if 0 <= current < self.bt_columns.count():
+            self.bt_columns.setCurrentRow(current)
+        self.bt_columns.blockSignals(False)
+        self._sync_bim_heading()
+
+    def _sync_bim_heading(self, *_a) -> None:
+        """The heading field shows the selected column's own heading."""
+        from core.bim_table import header_text
+        it = self.bt_columns.currentItem()
+        was = self._updating
+        self._updating = True
+        key = it.data(Qt.UserRole) if it is not None else None
+        self.bt_heading.setEnabled(key is not None)
+        self.bt_heading.setPlaceholderText(header_text(key) if key else "")
+        self.bt_heading.setText(
+            getattr(self, "_bim_headings", {}).get(key, "") if key else "")
+        self._updating = was
+
+    def _move_bim_column(self, step: int) -> None:
+        """Move the current ticked column one place left (-1) or right."""
+        row = self.bt_columns.currentRow()
+        it = self.bt_columns.item(row) if row >= 0 else None
+        if it is None or it.checkState() != Qt.Checked:
+            return
+        ticked = sum(1 for i in range(self.bt_columns.count())
+                     if self.bt_columns.item(i).checkState() == Qt.Checked)
+        to = row + step
+        if not 0 <= to < ticked:
+            return
+        self.bt_columns.blockSignals(True)
+        moved = self.bt_columns.takeItem(row)
+        self.bt_columns.insertItem(to, moved)
+        self.bt_columns.setCurrentRow(to)
+        self.bt_columns.blockSignals(False)
+        self._on_bim_table_props()
+
+    def _on_bim_table_props(self, *_a) -> None:
+        item = self._selected_item()
+        if self._updating or not isinstance(item, BimTableCanvasItem):
+            return
+        columns = [self.bt_columns.item(i).data(Qt.UserRole)
+                   for i in range(self.bt_columns.count())
+                   if self.bt_columns.item(i).checkState() == Qt.Checked]
+        groups = []
+        for combo in self.bt_groups:
+            k = combo.currentData()
+            if k and k not in groups:
+                groups.append(k)
+        classes = [c.strip() for c in self.bt_classes.text().split(",")
+                   if c.strip()]
+        headings = dict(getattr(self, "_bim_headings", {}))
+        current = self.bt_columns.currentItem()
+        if current is not None:
+            key = current.data(Qt.UserRole)
+            text = self.bt_heading.text().strip()
+            if text:
+                headings[key] = text
+            else:
+                headings.pop(key, None)
+        self._bim_headings = headings
+        self._panel_edit(item, {
+            "title": self.bt_title.text(),
+            "show_title": self.bt_show_title.isChecked(),
+            "size_pt": self.bt_size.value(),
+            "mode": self.bt_mode.currentData() or "summary",
+            "headings": headings,
+            "group_by": groups,
+            "sort_by": self.bt_sort.currentData() or "name",
+            "sort_desc": self.bt_sort_desc.isChecked(),
+            "group_headings": self.bt_headings.isChecked(),
+            "subtotals": self.bt_subtotals.isChecked(),
+            "columns": columns,
+            "classes": classes,
+            "filter": self.bt_filter.text().strip(),
+            "decimals": int(self.bt_decimals.value()),
+            "show_header": self.bt_header.isChecked(),
+            "show_total": self.bt_total.isChecked(),
+            "grid": self.bt_grid.isChecked(),
+            "border": self.bt_border.isChecked(),
+            "per_page": int(self.bt_per_page.value()),
+            "page": int(self.bt_page.value())})
+        self._sync_bim_table_info(item)
+
+    def _sync_bim_table_info(self, item) -> None:
+        """The page spin only means something on a split table; the line
+        under it says how many rows and pages the table has."""
+        from core.bim_table import bim_table
+        from core.composition import toc_page_count
+        tb = item.model
+        _h, rows, _t = bim_table(self._bim_elements(), tb)
+        pages = toc_page_count(len(rows), tb.per_page)
+        self.bt_page.setEnabled(tb.per_page > 0)
+        self.bt_info.setText(tr("{n} rows on {pages} page(s)").format(
+            n=len(rows), pages=pages))
+
+    def _refresh_bim_items(self) -> None:
+        """The model changed: every BIM table on the canvas re-reads it
+        (its height may change too)."""
+        canvas = getattr(self, "canvas", None)
+        if canvas is None:
+            return
+        for it in canvas.items():
+            if isinstance(it, BimTableCanvasItem):
+                it.prepareGeometryChange()
+                it.update()
+
     def _refresh_toc_items(self) -> None:
         """A sheet added, renamed, moved or deleted: every index on the
         canvas re-reads the sheets (its height may change too)."""
@@ -14467,6 +14988,8 @@ class ComposerWindow(QMainWindow):
             return model.title or tr("Legend")
         if isinstance(model, IndiceLaminas):
             return model.title or tr("Sheet index")
+        if isinstance(model, TablaBim):
+            return model.title or tr("BIM table")
         if isinstance(model, FormaItem):
             return {"linea": tr("Line"), "flecha": tr("Arrow"),
                     "terreno": tr("Ground line"),
@@ -16658,6 +17181,8 @@ class ComposerWindow(QMainWindow):
                 paint_leyenda_mm(painter, m)
             elif isinstance(m, IndiceLaminas):
                 paint_indice_mm(painter, m, *self.toc_rows(m, comp))
+            elif isinstance(m, TablaBim):
+                paint_bim_table_mm(painter, m, *self.bim_table_rows(m))
             elif isinstance(m, FormaItem):
                 paint_forma_mm(painter, m)
             elif isinstance(m, CotaItem):

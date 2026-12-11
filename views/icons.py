@@ -1806,6 +1806,21 @@ def _comp_indice(p, ink):
         p.drawLine(QPointF(38, y), QPointF(41, y))
 
 
+def _comp_tabla_bim(p, ink):
+    """BIM table: a ruled table with a heading row, a cube in its corner."""
+    p.drawRect(6, 12, 36, 28)
+    p.drawLine(QPointF(6, 19), QPointF(42, 19))
+    p.drawLine(QPointF(6, 26), QPointF(42, 26))
+    p.drawLine(QPointF(6, 33), QPointF(42, 33))
+    p.drawLine(QPointF(24, 12), QPointF(24, 40))
+    # a small isometric cube above the table: the model the rows come from
+    p.drawPolygon(QPolygonF([QPointF(30, 4), QPointF(36, 1), QPointF(42, 4),
+                             QPointF(36, 7)]))
+    p.drawLine(QPointF(30, 4), QPointF(30, 9))
+    p.drawLine(QPointF(42, 4), QPointF(42, 9))
+    p.drawLine(QPointF(36, 7), QPointF(36, 12))
+
+
 def _comp_escala(p, ink):
     p.setBrush(ink)
     p.drawRect(6, 20, 9, 7)
@@ -3477,6 +3492,7 @@ _DRAW = {
     "image": _image_icon,
     "comp_vista": _comp_vista, "comp_norte": _comp_norte,
     "comp_leyenda": _comp_leyenda, "comp_indice": _comp_indice,
+    "comp_tabla_bim": _comp_tabla_bim,
     "comp_escala": _comp_escala,
     "comp_cajetin": _comp_cajetin, "comp_flecha": _comp_flecha,
     "comp_terreno": _comp_terreno,
