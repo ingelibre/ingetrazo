@@ -5304,5 +5304,11 @@
  "Answer timeout:": "Час очікування відповіді:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Скільки чекати на відповідь моделі. Великій моделі на вашому комп'ютері може знадобитися кілька хвилин (#1871).",
  "Vector lines on top (hybrid)": "Векторні лінії зверху (гібрид)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Зображення стилю — кольори, текстури, тіні — з точними векторними лініями зверху: ребра залишаються чіткими лініями в PDF за будь-якого масштабу. Як і векторний стиль, малюється кнопкою «Оновити види» та під час експорту; лише паралельні види."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Зображення стилю — кольори, текстури, тіні — з точними векторними лініями зверху: ребра залишаються чіткими лініями в PDF за будь-якого масштабу. Як і векторний стиль, малюється кнопкою «Оновити види» та під час експорту; лише паралельні види.",
+ "Previous View": "Попередній вигляд",
+ "Next View": "Наступний вигляд",
+ "Back to the view before the last camera move.": "Повернутися до вигляду перед останнім рухом камери.",
+ "Forward again, after Previous View.": "Знову вперед, після «Попередній вигляд».",
+ "No previous view.": "Немає попереднього вигляду.",
+ "No next view.": "Немає наступного вигляду."
 }

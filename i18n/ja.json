@@ -5296,5 +5296,11 @@
  "Answer timeout:": "応答のタイムアウト:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "モデルの応答を待つ時間。自分のコンピューター上の大きなモデルは数分かかることがあります (#1871)。",
  "Vector lines on top (hybrid)": "ベクター線を上に重ねる（ハイブリッド）",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "スタイルの画像（色・テクスチャ・影）の上に正確なベクター線を重ねて描きます。エッジはPDFでどの倍率でも鮮明な線のままです。ベクタースタイルと同様に、「ビューを更新」とエクスポート時に描画されます。平行投影ビューのみ。"
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "スタイルの画像（色・テクスチャ・影）の上に正確なベクター線を重ねて描きます。エッジはPDFでどの倍率でも鮮明な線のままです。ベクタースタイルと同様に、「ビューを更新」とエクスポート時に描画されます。平行投影ビューのみ。",
+ "Previous View": "前のビュー",
+ "Next View": "次のビュー",
+ "Back to the view before the last camera move.": "最後にカメラを動かす前のビューに戻ります。",
+ "Forward again, after Previous View.": "「前のビュー」の後で、再び先に進みます。",
+ "No previous view.": "前のビューはありません。",
+ "No next view.": "次のビューはありません。"
 }

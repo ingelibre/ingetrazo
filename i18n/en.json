@@ -267,5 +267,11 @@
  "Swap with": "Swap with",
  "{name} (separate window)": "{name} (separate window)",
  "Vector lines on top (hybrid)": "Vector lines on top (hybrid)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.",
+ "Previous View": "Previous View",
+ "Next View": "Next View",
+ "Back to the view before the last camera move.": "Back to the view before the last camera move.",
+ "Forward again, after Previous View.": "Forward again, after Previous View.",
+ "No previous view.": "No previous view.",
+ "No next view.": "No next view."
 }

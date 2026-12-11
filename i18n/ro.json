@@ -5295,5 +5295,11 @@
  "Answer timeout:": "Timp de așteptare a răspunsului:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Cât să se aștepte răspunsul modelului. Un model mare pe propriul calculator poate avea nevoie de câteva minute (#1871).",
  "Vector lines on top (hybrid)": "Linii vectoriale deasupra (hibrid)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Imaginea stilului — culori, texturi, umbre — cu liniile vectoriale exacte desenate deasupra: muchiile rămân linii clare în PDF la orice zoom. Ca stilul vectorial, se desenează cu Actualizează vederile și la export; doar vederi paralele."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Imaginea stilului — culori, texturi, umbre — cu liniile vectoriale exacte desenate deasupra: muchiile rămân linii clare în PDF la orice zoom. Ca stilul vectorial, se desenează cu Actualizează vederile și la export; doar vederi paralele.",
+ "Previous View": "Vederea anterioară",
+ "Next View": "Vederea următoare",
+ "Back to the view before the last camera move.": "Înapoi la vederea de dinaintea ultimei mișcări a camerei.",
+ "Forward again, after Previous View.": "Din nou înainte, după Vederea anterioară.",
+ "No previous view.": "Nu există o vedere anterioară.",
+ "No next view.": "Nu există o vedere următoare."
 }

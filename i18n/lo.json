@@ -5299,5 +5299,11 @@
  "Answer timeout:": "ເວລາລໍຖ້າຄຳຕອບ:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "ລໍຖ້າຄຳຕອບຂອງໂມເດວດົນປານໃດ. ໂມເດວໃຫຍ່ໃນຄອມພິວເຕີຂອງທ່ານອາດໃຊ້ເວລາຫຼາຍນາທີ (#1871).",
  "Vector lines on top (hybrid)": "ເສັ້ນເວັກເຕີຢູ່ເທິງ (ປະສົມ)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "ຮູບຂອງສະໄຕລ໌ — ສີ, ພື້ນຜິວ, ເງົາ — ພ້ອມເສັ້ນເວັກເຕີທີ່ຖືກຕ້ອງແຕ້ມທັບຢູ່ເທິງ: ຂອບຍັງເປັນເສັ້ນຄົມຊັດໃນ PDF ທຸກລະດັບການຊູມ. ຄືກັບສະໄຕລ໌ເວັກເຕີ, ຈະແຕ້ມເມື່ອອັບເດດມຸມມອງ ແລະ ເມື່ອສົ່ງອອກ; ສະເພາະມຸມມອງຂະໜານ."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "ຮູບຂອງສະໄຕລ໌ — ສີ, ພື້ນຜິວ, ເງົາ — ພ້ອມເສັ້ນເວັກເຕີທີ່ຖືກຕ້ອງແຕ້ມທັບຢູ່ເທິງ: ຂອບຍັງເປັນເສັ້ນຄົມຊັດໃນ PDF ທຸກລະດັບການຊູມ. ຄືກັບສະໄຕລ໌ເວັກເຕີ, ຈະແຕ້ມເມື່ອອັບເດດມຸມມອງ ແລະ ເມື່ອສົ່ງອອກ; ສະເພາະມຸມມອງຂະໜານ.",
+ "Previous View": "ມຸມມອງກ່ອນໜ້າ",
+ "Next View": "ມຸມມອງຖັດໄປ",
+ "Back to the view before the last camera move.": "ກັບໄປຫາມຸມມອງກ່ອນການເຄື່ອນກ້ອງຄັ້ງສຸດທ້າຍ.",
+ "Forward again, after Previous View.": "ໄປໜ້າອີກຄັ້ງ, ຫຼັງຈາກມຸມມອງກ່ອນໜ້າ.",
+ "No previous view.": "ບໍ່ມີມຸມມອງກ່ອນໜ້າ.",
+ "No next view.": "ບໍ່ມີມຸມມອງຖັດໄປ."
 }

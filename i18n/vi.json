@@ -5323,5 +5323,11 @@
  "Answer timeout:": "Thời gian chờ trả lời:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Thời gian chờ câu trả lời của mô hình. Một mô hình lớn trên máy của bạn có thể cần vài phút (#1871).",
  "Vector lines on top (hybrid)": "Nét vector bên trên (lai)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Hình ảnh của kiểu — màu, vân vật liệu, bóng — với các nét vector chính xác vẽ bên trên: các cạnh vẫn là nét sắc trong PDF ở mọi mức thu phóng. Giống kiểu vector, được vẽ khi Cập nhật lượt xem và khi xuất; chỉ hình chiếu song song."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Hình ảnh của kiểu — màu, vân vật liệu, bóng — với các nét vector chính xác vẽ bên trên: các cạnh vẫn là nét sắc trong PDF ở mọi mức thu phóng. Giống kiểu vector, được vẽ khi Cập nhật lượt xem và khi xuất; chỉ hình chiếu song song.",
+ "Previous View": "Góc nhìn trước",
+ "Next View": "Góc nhìn tiếp theo",
+ "Back to the view before the last camera move.": "Quay lại góc nhìn trước lần di chuyển camera cuối cùng.",
+ "Forward again, after Previous View.": "Tiến lên lại, sau Góc nhìn trước.",
+ "No previous view.": "Không có góc nhìn trước.",
+ "No next view.": "Không có góc nhìn tiếp theo."
 }

@@ -5296,5 +5296,11 @@
  "Answer timeout:": "Tempo di attesa della risposta:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Quanto attendere la risposta del modello. Un modello grande sul tuo computer può richiedere diversi minuti (#1871).",
  "Vector lines on top (hybrid)": "Linee vettoriali sopra (ibrido)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "L'immagine dello stile — colori, texture, ombre — con le linee vettoriali esatte disegnate sopra: gli spigoli restano linee nitide nel PDF a qualsiasi zoom. Come lo stile vettoriale, si disegna con Aggiorna viste e all'esportazione; solo viste parallele."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "L'immagine dello stile — colori, texture, ombre — con le linee vettoriali esatte disegnate sopra: gli spigoli restano linee nitide nel PDF a qualsiasi zoom. Come lo stile vettoriale, si disegna con Aggiorna viste e all'esportazione; solo viste parallele.",
+ "Previous View": "Vista precedente",
+ "Next View": "Vista successiva",
+ "Back to the view before the last camera move.": "Torna alla vista di prima dell'ultimo movimento della camera.",
+ "Forward again, after Previous View.": "Di nuovo avanti, dopo Vista precedente.",
+ "No previous view.": "Nessuna vista precedente.",
+ "No next view.": "Nessuna vista successiva."
 }

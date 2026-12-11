@@ -587,6 +587,39 @@ def _within_segment(seg, outer, tol: float = 1e-5) -> bool:
     return True
 
 
+def _sees_through(viewport) -> bool:
+    """True when the view draws faces see-through (X-ray, wireframe)."""
+    style = getattr(viewport, "_effective_style", None)
+    if style is None:
+        return False
+    from core.style import sees_through_faces
+    try:
+        return bool(sees_through_faces(style()))
+    except Exception:  # noqa: BLE001 — a bare stand-in viewport (tests)
+        return False
+
+
+def _pick_pushable(viewport, x: float, y: float):
+    """The face under the cursor as ``(face, group_or_None)``, as
+    ``pick_face_any`` gives it — but when the view sees through faces
+    (X-ray, wireframe) a closed group's face does not hide a face that CAN
+    be pushed behind it. A box drawn on a plan inside a bigger box (a
+    group, for a subtraction later) could not be pulled up without hiding
+    the bigger one first, X-ray or not: the cursor always landed on the
+    outer box, which a push refuses anyway (an architect's request, 07-12).
+    Without X-ray the front face still wins: what the eye cannot see is
+    not grabbed."""
+    face, grp = viewport.pick_face_any(x, y)
+    if grp is None or face is None:
+        return face, grp
+    if not _sees_through(viewport):
+        return face, grp
+    behind = viewport.pick_face(x, y)
+    if behind is None:
+        return face, grp
+    return behind, None
+
+
 class PushPullTool(Tool):
     name = "Push / Pull"
     #: P is the usual key for this tool (Marco, 2026-09-10). U, the one
@@ -857,8 +890,8 @@ class PushPullTool(Tool):
             # the real one.
             from views.array_bake import LightFace, reading_only
             with reading_only():
-                self.hovered_face, self._hover_group = viewport.pick_face_any(
-                    ctx.screen.x(), ctx.screen.y())
+                self.hovered_face, self._hover_group = _pick_pushable(
+                    viewport, ctx.screen.x(), ctx.screen.y())
             if self._hover_group is None and isinstance(self.hovered_face,
                                                         LightFace):
                 self.hovered_face = self.hovered_face.real()
@@ -1082,7 +1115,8 @@ class PushPullTool(Tool):
             return
         self._sync_keep_base(ctx.modifiers, latch_ctrl=True)
         if not self.dragging:
-            face, grp = viewport.pick_face_any(ctx.screen.x(), ctx.screen.y())
+            face, grp = _pick_pushable(viewport, ctx.screen.x(),
+                                       ctx.screen.y())
             if face is None:
                 return
             if grp is not None:
@@ -2668,6 +2702,14 @@ class PushPullTool(Tool):
         # anything coplanar with it) reads ~0 distance — guarded out so the
         # push doesn't pin to its own plane; a face the staged preview
         # created (its moving cap, a riser) would pin it to itself.
+        # Not through X-ray: the faces are seen through, so the one under
+        # the cursor is not what the hand aims at — a box pulled up inside
+        # a bigger one read the height off the bigger one's front wall
+        # (1.5 m with the cursor at 0.5). Corners and edges still engage.
+        if _sees_through(vp):
+            self._inference_point = None
+            self._inference_kind = None
+            return None
         pick = getattr(vp, "pick_face_placement", None) or vp.pick_face_any
         from views.array_bake import reading_only
         with reading_only():                # its plane is all it is asked
