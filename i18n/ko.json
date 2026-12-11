@@ -5296,5 +5296,11 @@
  "Answer timeout:": "응답 대기 시간:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "모델의 응답을 기다리는 시간입니다. 내 컴퓨터의 큰 모델은 몇 분이 걸릴 수 있습니다 (#1871).",
  "Vector lines on top (hybrid)": "위에 벡터 선 (하이브리드)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "스타일의 이미지(색상, 텍스처, 그림자) 위에 정확한 벡터 선을 그립니다. 모서리는 PDF에서 어떤 배율에서도 선명한 선으로 남습니다. 벡터 스타일처럼 뷰 업데이트와 내보내기 때 그려집니다. 평행 뷰만 해당."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "스타일의 이미지(색상, 텍스처, 그림자) 위에 정확한 벡터 선을 그립니다. 모서리는 PDF에서 어떤 배율에서도 선명한 선으로 남습니다. 벡터 스타일처럼 뷰 업데이트와 내보내기 때 그려집니다. 평행 뷰만 해당.",
+ "Previous View": "이전 뷰",
+ "Next View": "다음 뷰",
+ "Back to the view before the last camera move.": "마지막 카메라 이동 전의 뷰로 돌아갑니다.",
+ "Forward again, after Previous View.": "'이전 뷰' 다음에 다시 앞으로 갑니다.",
+ "No previous view.": "이전 뷰가 없습니다.",
+ "No next view.": "다음 뷰가 없습니다."
 }

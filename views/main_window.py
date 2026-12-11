@@ -851,6 +851,14 @@ class MainWindow(QMainWindow):
         from views.scene_player import ScenePlayer
         self.scene_player = ScenePlayer(self)
         self.scene_player.activeChanged.connect(self._on_player_active)
+        # Previous View: the camera is read a few times a second and a
+        # view it rests on goes into the active viewport's history.
+        self._view_rest = None
+        from PySide6.QtCore import QTimer
+        self._view_rest_timer = QTimer(self)
+        self._view_rest_timer.setInterval(self.VIEW_REST_MS)
+        self._view_rest_timer.timeout.connect(self._note_view_at_rest)
+        self._view_rest_timer.start()
         box.addWidget(scenes)
         # Every project closed: an empty, hatched area with only «+» above
         # (views/empty_area.py), in the stack's place — beside it, not in
@@ -1914,6 +1922,24 @@ class MainWindow(QMainWindow):
         view_tb.addAction(act_zs)
         self._act_zoom_selection = act_zs
 
+        # Previous / Next View: the views the camera rested on, back and
+        # forth (core/view_history.py). Menu only — the toolbars stay as
+        # they were; Alt+Left / Alt+Right are back and forward everywhere.
+        act_vp = QAction(tr("Previous View"), self)
+        act_vp.setObjectName("view_previous")
+        act_vp.setShortcut(QKeySequence("Alt+Left"))
+        act_vp.setStatusTip(tr("Back to the view before the last camera move."))
+        act_vp.triggered.connect(self._on_view_previous)
+        self.addAction(act_vp)
+        self._act_view_previous = act_vp
+        act_vn = QAction(tr("Next View"), self)
+        act_vn.setObjectName("view_next")
+        act_vn.setShortcut(QKeySequence("Alt+Right"))
+        act_vn.setStatusTip(tr("Forward again, after Previous View."))
+        act_vn.triggered.connect(self._on_view_next)
+        self.addAction(act_vn)
+        self._act_view_next = act_vn
+
         # Standard-views toolbar: one-shot camera orientations, icon-only.
         views_tb = self._new_toolbar(tr("Standard Views"), "views")
         self.toolbars["views"] = views_tb
@@ -2401,6 +2427,8 @@ class MainWindow(QMainWindow):
 
         camera_menu.addAction(self._act_zoom_extents)   # la MISMA del botón
         camera_menu.addAction(self._act_zoom_selection)
+        camera_menu.addAction(self._act_view_previous)
+        camera_menu.addAction(self._act_view_next)
 
         # Scenes as window actions, so they can take keys of one's own in
         # Preferences ▸ Shortcuts (#695, discussions #639 and #640): the
@@ -9202,6 +9230,84 @@ class MainWindow(QMainWindow):
         self._on_zoom_extents()
         after = self._camera_pose()
         self._smart_zoom_back = (before, after) if after != before else None
+
+    # ---- Previous / Next View ----------------------------------------------
+    #: How often the camera is read for Previous View: a view counts once
+    #: two readings this far apart find it still.
+    VIEW_REST_MS = 350
+    #: The glide back to a previous view, in seconds.
+    VIEW_GLIDE_S = 0.35
+
+    def _view_entry(self, vp):
+        """The active camera as a history entry: (pose, lens)."""
+        from core.scene_animation import Pose
+        cam = vp.camera
+        lens = cam.lens_dict() if hasattr(cam, "lens_dict") else {}
+        return Pose.of_camera(cam), dict(lens)
+
+    @staticmethod
+    def _same_view(a, b) -> bool:
+        return a[0].close_to(b[0]) and a[1] == b[1]
+
+    def _view_history(self, vp):
+        hist = getattr(vp, "_view_history", None)
+        if hist is None:
+            from core.view_history import ViewHistory
+            hist = vp._view_history = ViewHistory(self._same_view)
+        return hist
+
+    def _note_view_at_rest(self) -> None:
+        """Timer tick: record the camera when it is still, nothing held
+        down and no glide running (a glide's frames are not views)."""
+        vp = getattr(self, "viewport", None)
+        if vp is None or getattr(vp, "camera", None) is None:
+            return
+        from PySide6.QtWidgets import QApplication
+        if (self.scene_player.is_active()
+                or QApplication.mouseButtons() != Qt.NoButton):
+            self._view_rest = None
+            return
+        try:
+            entry = self._view_entry(vp)
+        except (AttributeError, RuntimeError):
+            return
+        last = self._view_rest
+        self._view_rest = (vp, entry)
+        if last is not None and last[0] is vp \
+                and self._same_view(last[1], entry):
+            self._view_history(vp).record(entry)
+
+    def _on_view_previous(self) -> None:
+        vp = self.viewport
+        hist = self._view_history(vp)
+        entry = hist.back(live=self._view_entry(vp))
+        if entry is None:
+            self.statusBar().showMessage(tr("No previous view."), 2000)
+            return
+        self._go_to_view(vp, entry)
+
+    def _on_view_next(self) -> None:
+        vp = self.viewport
+        entry = self._view_history(vp).forward()
+        if entry is None:
+            self.statusBar().showMessage(tr("No next view."), 2000)
+            return
+        self._go_to_view(vp, entry)
+
+    def _go_to_view(self, vp, entry) -> None:
+        pose, lens = entry
+        cam = vp.camera
+
+        def arrive(_pose=None):
+            # The glide put the pose on in its last frame; one cut short by
+            # the user stays where they took it, and only gets the lens.
+            if hasattr(cam, "apply_lens"):
+                cam.apply_lens(lens)
+            vp.update()
+
+        if not self.scene_player.glide_to(pose, self.VIEW_GLIDE_S, arrive):
+            pose.put_on(cam)
+            arrive()
 
     def _on_zoom_selection(self) -> None:
         """Zoom Extents over the selection. Nothing selected: nothing."""

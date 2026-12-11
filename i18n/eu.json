@@ -5295,5 +5295,11 @@
  "Answer timeout:": "Erantzunaren itxaron-denbora:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "Ereduaren erantzunari zenbat itxaron. Zure ordenagailuko eredu handi batek hainbat minutu behar ditzake (#1871).",
  "Vector lines on top (hybrid)": "Lerro bektorialak gainean (hibridoa)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Estiloaren irudia —koloreak, testurak, itzalak— lerro bektorial zehatzak gainean marraztuta: ertzak lerro garbiak izaten jarraitzen dute PDFan edozein zoomekin. Estilo bektorialak bezala, Eguneratu bistak sakatzean eta esportatzean marrazten da; ikuspegi paraleloak soilik."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "Estiloaren irudia —koloreak, testurak, itzalak— lerro bektorial zehatzak gainean marraztuta: ertzak lerro garbiak izaten jarraitzen dute PDFan edozein zoomekin. Estilo bektorialak bezala, Eguneratu bistak sakatzean eta esportatzean marrazten da; ikuspegi paraleloak soilik.",
+ "Previous View": "Aurreko ikuspegia",
+ "Next View": "Hurrengo ikuspegia",
+ "Back to the view before the last camera move.": "Kameraren azken mugimenduaren aurreko ikuspegira itzuli.",
+ "Forward again, after Previous View.": "Berriro aurrera, Aurreko ikuspegiaren ondoren.",
+ "No previous view.": "Ez dago aurreko ikuspegirik.",
+ "No next view.": "Ez dago hurrengo ikuspegirik."
 }

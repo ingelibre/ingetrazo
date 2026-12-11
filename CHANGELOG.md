@@ -14,6 +14,7 @@ follow [SemVer](https://semver.org).
 - **En vivo** (extensión incluida): comparte el modelo con un enlace secreto en tu red; los invitados lo ven cambiar en su navegador, siguen tu cámara o recorren solos, y con el enlace de comentar dejan notas sobre un punto del modelo, que vuelven al panel y se guardan en el documento.
 - **Render Studio, a partir de una reseña en vídeo de la 0.6.5:** «Altas luces» en Estilo ▸ Correcciones recupera el cielo, las ventanas y los muros al sol quemados sin oscurecer el resto; el balance de blancos en kelvin pasa a la vista simple, junto a la calidez; y Entorno ▸ Horizonte tiene «Usar una foto mía como fondo…», que lleva a Fondo ▸ Imagen fija.
 - **Láminas híbridas:** las vistas con estilo de imagen tienen «Líneas vectoriales encima (híbrido)» en las propiedades del marco: la imagen con colores, texturas y sombras queda de fondo, y todas las aristas se dibujan encima como líneas vectoriales exactas, nítidas en el PDF a cualquier zoom, con las plumas, el relleno de corte y las líneas ocultas del estilo vectorial. Como el vectorial, se dibuja con «Actualizar vistas» y al exportar; mientras se arrastra se ve la imagen normal. Solo vistas paralelas.
+- **Vista anterior y Vista siguiente** (Cámara, Alt+← y Alt+→): vuelven a la vista de antes de la última órbita, desplazamiento, zoom, vista estándar o escena, y avanzan de nuevo, como el «zoom previo» de los programas de CAD. Cada vista 3D guarda las suyas.
 
 ### Corregido
 

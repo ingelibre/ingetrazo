@@ -5299,5 +5299,11 @@
  "Answer timeout:": "回答逾時:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "等待模型回答的時間。在您自己電腦上執行的大型模型可能需要幾分鐘 (#1871)。",
  "Vector lines on top (hybrid)": "向量線疊加在上方（混合）",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "樣式的影像（顏色、材質、陰影）上疊加精確的向量線：在 PDF 中任意縮放，邊線始終是清晰的線條。與向量樣式一樣，在「更新檢視」和匯出時繪製；僅限平行檢視。"
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "樣式的影像（顏色、材質、陰影）上疊加精確的向量線：在 PDF 中任意縮放，邊線始終是清晰的線條。與向量樣式一樣，在「更新檢視」和匯出時繪製；僅限平行檢視。",
+ "Previous View": "上一個視圖",
+ "Next View": "下一個視圖",
+ "Back to the view before the last camera move.": "回到上次移動相機之前的視圖。",
+ "Forward again, after Previous View.": "在「上一個視圖」之後再次前進。",
+ "No previous view.": "沒有上一個視圖。",
+ "No next view.": "沒有下一個視圖。"
 }

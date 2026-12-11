@@ -5332,5 +5332,11 @@
  "Answer timeout:": "مهلة الإجابة:",
  "How long to wait for the model's answer. A big model on your own computer may need several minutes (#1871).": "المدة التي يُنتظر فيها رد النموذج. قد يحتاج نموذج كبير على حاسوبك إلى عدة دقائق (#1871).",
  "Vector lines on top (hybrid)": "خطوط متجهة في الأعلى (هجين)",
- "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "صورة النمط — الألوان والخامات والظلال — مع الخطوط المتجهة الدقيقة مرسومة فوقها: تبقى الحواف خطوطًا حادة في ملف PDF عند أي تكبير. مثل النمط المتجه، تُرسم عند «تحديث وجهات النظر» وعند التصدير؛ للمساقط المتوازية فقط."
+ "The style's picture — colours, textures, shadows — with the exact vector lines drawn over it: the edges stay sharp lines in the PDF at any zoom. Like the vector style, it is drawn with Update views and on export; parallel views only.": "صورة النمط — الألوان والخامات والظلال — مع الخطوط المتجهة الدقيقة مرسومة فوقها: تبقى الحواف خطوطًا حادة في ملف PDF عند أي تكبير. مثل النمط المتجه، تُرسم عند «تحديث وجهات النظر» وعند التصدير؛ للمساقط المتوازية فقط.",
+ "Previous View": "العرض السابق",
+ "Next View": "العرض التالي",
+ "Back to the view before the last camera move.": "العودة إلى العرض الذي سبق آخر تحريك للكاميرا.",
+ "Forward again, after Previous View.": "التقدّم مجددًا بعد «العرض السابق».",
+ "No previous view.": "لا يوجد عرض سابق.",
+ "No next view.": "لا يوجد عرض تالٍ."
 }
