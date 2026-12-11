@@ -467,3 +467,36 @@ def test_the_radial_boxes_do_not_widen_the_interface_page(win, monkeypatch):
     dlg.show()
     QApplication.instance().processEvents()
     assert page.widget().minimumSizeHint().width() <= page.viewport().width()
+
+
+def test_every_page_fits_a_700_px_window(win):
+    """Long check-box sentences, long list-box choices and a row of three
+    buttons set how narrow a page could go: below ~880 px a sideways
+    scroll bar, the radial boxes cut (Marco, 11-12). Now they give way:
+    check boxes wrap, list boxes cut their text, buttons go two rows."""
+    dlg = PreferencesDialog(win)
+    dlg.resize(700, 700)
+    dlg.show()
+    app = QApplication.instance()
+    for key, index in dlg._page_index.items():
+        dlg._nav.setCurrentRow(index)
+        app.processEvents()
+        page = dlg._stack.widget(index)
+        if not hasattr(page, "viewport"):
+            continue
+        need = page.widget().minimumSizeHint().width()
+        assert need <= page.viewport().width(), (key, need)
+
+
+def test_a_wrapping_check_box_is_still_a_check_box(win):
+    dlg = PreferencesDialog(win)
+    box = dlg._radial_on
+    assert box.text().startswith("Radial menu")
+    narrow = box.heightForWidth(220)
+    wide = box.heightForWidth(2000)
+    assert narrow > wide                      # more lines when narrow
+    before = box.isChecked()
+    from PySide6.QtCore import QPoint
+    assert box.hitButton(QPoint(box.width() - 2, 2))   # the text clicks
+    box.click()
+    assert box.isChecked() != before

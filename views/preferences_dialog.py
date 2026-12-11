@@ -107,6 +107,114 @@ CATEGORIES = (
 )
 
 #: Where the window's size is remembered between openings.
+class _WrapCheckBox(QCheckBox):
+    """A check box whose text goes onto more lines when the window is
+    narrow. Qt's keeps its whole sentence on one line, and the longest
+    («Radial menu: hold a key…») set how narrow a page could go: below
+    that, a sideways scroll bar and the boxes beside it cut (Marco, 11-12).
+    Same check box otherwise: text(), toggled, the whole width clicks."""
+
+    #: How narrow it may go, in characters of its text.
+    MIN_CHARS = 24
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        # Qt's is Minimum: never narrower than the whole sentence.
+        policy = self.sizePolicy()
+        policy.setHorizontalPolicy(QSizePolicy.Preferred)
+        self.setSizePolicy(policy)
+
+    def _gap(self) -> int:
+        from PySide6.QtWidgets import QStyle
+        st = self.style()
+        return (st.pixelMetric(QStyle.PM_IndicatorWidth, None, self)
+                + st.pixelMetric(QStyle.PM_CheckBoxLabelSpacing, None, self))
+
+    def _text_height(self, width: int) -> int:
+        box = QRect(0, 0, max(1, width - self._gap()), 100000)
+        return self.fontMetrics().boundingRect(
+            box, Qt.TextWordWrap | Qt.TextShowMnemonic, self.text()).height()
+
+    def heightForWidth(self, width: int) -> int:  # noqa: D102
+        return max(super().sizeHint().height(), self._text_height(width) + 4)
+
+    # Not Qt's height-for-width: in the dialog's forms it squeezed the
+    # rows under it and cut the wrapped line (Marco, 11-12). The box asks
+    # for the height of its lines at the width it was given instead.
+    def resizeEvent(self, event) -> None:  # noqa: D102
+        super().resizeEvent(event)
+        need = self.heightForWidth(self.width()) if self.text() else 0
+        if need and need != self.minimumHeight():
+            self.setMinimumHeight(need)
+
+    def setText(self, text: str) -> None:  # noqa: D102 — a new language
+        super().setText(text)
+        self.setMinimumHeight(0)
+        self.updateGeometry()
+
+    def minimumSizeHint(self) -> QSize:  # noqa: D102
+        base = super().minimumSizeHint()
+        least = self._gap() + self.fontMetrics().averageCharWidth() \
+            * self.MIN_CHARS
+        return QSize(min(base.width(), least), base.height())
+
+    def hitButton(self, pos) -> bool:  # noqa: D102 — the text clicks too
+        return self.rect().contains(pos)
+
+    def paintEvent(self, _event) -> None:  # noqa: D102
+        from PySide6.QtGui import QPalette
+        from PySide6.QtWidgets import (QStyle, QStyleOptionButton,
+                                       QStylePainter)
+        painter = QStylePainter(self)
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        text, opt.text = opt.text, ""
+        # The indicator beside the first line, as on a one-line box.
+        line = super().sizeHint().height()
+        opt.rect = QRect(0, 0, self.width(), min(line, self.height()))
+        painter.save()          # the style may clip to that one line
+        painter.drawControl(QStyle.CE_CheckBox, opt)
+        painter.restore()
+        room = self.rect().adjusted(self._gap(), 0, 0, 0)
+        flags = Qt.AlignLeft | Qt.TextWordWrap | Qt.TextShowMnemonic
+        flags |= Qt.AlignVCenter if self._text_height(self.width()) \
+            < line else Qt.AlignTop
+        self.style().drawItemText(painter, room, int(flags), opt.palette,
+                                  self.isEnabled(), text,
+                                  QPalette.WindowText)
+
+
+class _NarrowCombo(QComboBox):
+    """A list box that shows its whole choice when there is room, and
+    gives way when the window is narrow (the text is cut at the end) —
+    Qt's is never narrower than its longest choice («Automatic (X11 on
+    KDE Plasma …)»). The list itself still shows every name in full."""
+
+    #: How narrow it may go, in characters.
+    MIN_CHARS = 12
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        policy = self.sizePolicy()
+        policy.setHorizontalPolicy(QSizePolicy.Preferred)
+        self.setSizePolicy(policy)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: D102
+        base = super().minimumSizeHint()
+        if self.sizeAdjustPolicy() != QComboBox.AdjustToContents and \
+                self.sizeAdjustPolicy() != \
+                QComboBox.AdjustToContentsOnFirstShow:
+            return base
+        least = self.fontMetrics().averageCharWidth() * self.MIN_CHARS \
+            + self.iconSize().width() + 40
+        return QSize(min(base.width(), least), base.height())
+
+
+# Every check box and list box of the dialog gives way (the names keep the
+# call sites).
+QCheckBox = _WrapCheckBox  # noqa: F811
+QComboBox = _NarrowCombo  # noqa: F811
+
 _SIZE_KEY = "preferences/size"
 
 #: The order the live sections apply in when everything is applied at once
@@ -1273,15 +1381,22 @@ class PreferencesDialog(QDialog):
             for axis, (_, invert, _) in self._ndof_axes.items():
                 invert.setChecked(legacy[axis])
             self._ndof_loading = False
+        # Load and Save on one row, Reset under them: three in a row set
+        # how narrow the Navigation page could go (Marco, 11-12).
         profile_buttons = QHBoxLayout()
         self._ndof_load = QPushButton(tr("Load profile…"))
         self._ndof_save = QPushButton(tr("Save profile…"))
         self._ndof_reset = QPushButton(tr("Reset to defaults"))
         for button in (self._ndof_load, self._ndof_save, self._ndof_reset):
             button.setAutoDefault(False)
-            profile_buttons.addWidget(button)
+        profile_buttons.addWidget(self._ndof_load)
+        profile_buttons.addWidget(self._ndof_save)
         profile_buttons.addStretch(1)
         form.addRow("", profile_buttons)
+        reset_row = QHBoxLayout()
+        reset_row.addWidget(self._ndof_reset)
+        reset_row.addStretch(1)
+        form.addRow("", reset_row)
         self._ndof_load.clicked.connect(self._load_ndof_profile)
         self._ndof_save.clicked.connect(self._save_ndof_profile)
         self._ndof_reset.clicked.connect(self._reset_ndof_profile)
