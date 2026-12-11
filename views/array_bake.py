@@ -892,12 +892,12 @@ def _curved_shades_np(mesh, faces, ix, tfa, tpa, light, plan=None):
     The same rule, step for step: around each vertex the faces that soft
     edges join through it form groups (here by label propagation instead
     of one union-find per vertex); a group of two or more sums its faces'
-    flat normals, each turned to agree with the group's first, and every
+    flat normals, each turned to agree with the group's reference, and every
     member takes that sum, turned to agree with its own normal. A corner
     keeps the flat colour when it has no group or its normal is the face's
     own (dot > 0.99999); otherwise its shade is ``0.62 + 0.38·|n·light|``.
-    The sign of a group's reference never shows: a member's normal is
-    turned toward its own face whichever face the sum started from."""
+    The reference is the group's largest normal, so the answer does not
+    hang on the order the faces come in."""
     verts = mesh.vertices
     whole = (plan is not None and len(plan.edges) == len(mesh.edges)
              and len(plan.pos) == len(verts)
@@ -989,8 +989,11 @@ def _curved_shades_finish(nv, nf, la, lb, faces, ix, tfa, tpa, light, pos):
     for i in need.tolist():
         fn[i] = faces[i].normal().toTuple()
     n_node = fn[u_f]
-    # Group reference: the normal of the group's first node.
-    order = np.argsort(label, kind="stable")
+    # Group reference: its largest normal, (x, y, z) compared in that
+    # order — as SmoothNormals takes it, and whatever order the nodes are
+    # in (where three faces meet a seam the reference changes the sum).
+    order = np.lexsort((n_node[:, 2], n_node[:, 1], n_node[:, 0], label))
+    order = order[::-1]             # largest first in each group
     first_of = np.full(len(ukey), -1, dtype=np.int64)
     lab_sorted = label[order]
     starts = np.flatnonzero(np.r_[True, lab_sorted[1:] != lab_sorted[:-1]])

@@ -169,3 +169,25 @@ def test_a_flat_patch_with_a_reversed_half_stays_flat(monkeypatch):
     _same(new, old)
     rows, flat, _shade, face = new
     assert flat[face < 2].any()
+
+
+def test_a_seam_of_three_shades_the_same_wherever_the_mesh_lands(monkeypatch):
+    """The reference the faces of a seam turn to agree with was the first
+    face a vertex's edges (a set) gave: where three faces meet, it changed
+    the sum, and the walk came out one shade or another from run to run —
+    the full suite failed the test above in one order in three. Now both
+    passes take the group's largest normal."""
+    shades = set()
+    for pad in range(24):
+        junk = [object() for _ in range(pad * 37)]  # noqa: F841 — moves ids
+        m = Mesh()
+        m.add_face([V(0, 0, 0), V(4, 0, 0), V(4, 4, 0), V(0, 4, 0)],
+                   [[V(1, 1, 0), V(2, 1, 0), V(2, 2, 0), V(1, 2, 0)]])
+        m.add_face([V(0, 0, 0), V(0, 4, 0), V(0, 4, 3), V(0, 0, 2)])
+        m.add_face([V(0, 0, 0), V(0, 0, 2), V(-2, 1, 1)])
+        m.add_face([V(4, 0, 0), V(4, 4, 0), V(5, 4, 1), V(5, 0, 1)])
+        _soft_all(m)
+        new, old = _both(m, monkeypatch)
+        _same(new, old)
+        shades.add(new[2].tobytes())
+    assert len(shades) == 1
