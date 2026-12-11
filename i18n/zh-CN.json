@@ -5270,5 +5270,16 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径"
+ "Select a closed path first": "请先选择一条闭合路径",
+ "Title source": "标题来源",
+ "View name": "视图名称",
+ "Full path": "完整路径",
+ "Custom text": "自定义文本",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "标题显示的内容：视图名称、它在场景选项卡文件夹中的完整路径，或下方输入的文本。任何标题文本也可以使用 {vista}、{ruta} 和 {carpeta}。",
+ "What goes between the folders and the view's name.": "文件夹与视图名称之间的分隔内容。",
+ "Path separator": "路径分隔符",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "路径保留的最内层文件夹数量；全部 = 从顶层起的每个文件夹。",
+ "Folder levels": "文件夹层级",
+ "Strip folder numbers": "去掉文件夹编号",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "省略用于排序文件夹的编号：«01 Plans» 显示为 «Plans»。"
 }

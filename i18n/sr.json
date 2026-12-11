@@ -5269,5 +5269,16 @@
  "Reference images": "Референтне слике",
  "No reference images in the model": "Нема референтних слика у моделу",
  "{n} reference images in the model": "Референтних слика у моделу: {n}",
- "Select a closed path first": "Прво изаберите затворену путању"
+ "Select a closed path first": "Прво изаберите затворену путању",
+ "Title source": "Извор наслова",
+ "View name": "Име погледа",
+ "Full path": "Пуна путања",
+ "Custom text": "Прилагођени текст",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Шта наслов каже: име погледа, његову пуну путању кроз фасцикле картице Сцене или текст унет испод. Сваки текст наслова може користити и {vista}, {ruta} и {carpeta}.",
+ "What goes between the folders and the view's name.": "Шта стоји између фасцикли и имена погледа.",
+ "Path separator": "Раздвајач путање",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Колико најдубљих фасцикли путања задржава; all = све фасцикле од врха.",
+ "Folder levels": "Нивои фасцикли",
+ "Strip folder numbers": "Без бројева фасцикли",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави бројеве који ређају фасцикле: «01 Планови» постаје «Планови»."
 }

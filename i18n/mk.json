@@ -5269,5 +5269,16 @@
  "Reference images": "Референтни слики",
  "No reference images in the model": "Нема референтни слики во моделот",
  "{n} reference images in the model": "Референтни слики во моделот: {n}",
- "Select a closed path first": "Прво изберете затворена патека"
+ "Select a closed path first": "Прво изберете затворена патека",
+ "Title source": "Извор на насловот",
+ "View name": "Име на погледот",
+ "Full path": "Целосна патека",
+ "Custom text": "Сопствен текст",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Што пишува насловот: името на погледот, неговата целосна патека низ папките на картичката Сцени или текстот внесен подолу. Секој текст на наслов може да користи и {vista}, {ruta} и {carpeta}.",
+ "What goes between the folders and the view's name.": "Што стои меѓу папките и името на погледот.",
+ "Path separator": "Разделувач на патеката",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Колку од највнатрешните папки ги задржува патеката; all = сите папки од врвот.",
+ "Folder levels": "Нивоа на папки",
+ "Strip folder numbers": "Без броеви на папките",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави ги броевите што ги подредуваат папките: «01 Планови» станува «Планови»."
 }
