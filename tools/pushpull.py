@@ -3293,13 +3293,18 @@ class PushPullTool(Tool):
             self._refused = True
             return
         if (guard is not None and not preview
-                and self._cracks_before is not None
-                and _boundary_cracks(mesh) > self._cracks_before):
+                and self._cracks_before == 0
+                and _boundary_cracks(mesh) > 0):
             # Closed, but not sound: a partition left standing where the
             # boundary needed a face (or a boundary face doubled up), so
             # some edge has an odd number of boundary faces. Every
             # edge has two faces or more, so is_closed can't see it, and
             # committing it skewed the volume and broke the pushes after.
+            # Only a solid that was sound is held to it: a raised frame
+            # whose opening is closed by the flat faces still lying on its
+            # base plane already has an odd edge all round the opening, and
+            # how many there are says nothing about the push — a ring
+            # pushed up there moves them (6 → 8) and was refused (#1853).
             mesh.restore_state(guard)
             self._refused = True
             return
@@ -4016,6 +4021,27 @@ class PushPullTool(Tool):
         return commands
 
     # ---- Through-hole -------------------------------------------------------
+    @staticmethod
+    def _meets_a_hole_of(face, g, shift) -> bool:
+        """Whether a point of ``face``'s own material, carried by ``shift``,
+        lands in one of ``g``'s holes (seen along ``g``'s normal)."""
+        if not g.holes:
+            return False
+        from core.arrangement import _point_in_polygon
+        from core.orient import _interior_probe
+        from core.triangulate import plane_axes
+        gn = g.normal().normalized()
+        u, w = plane_axes(gn)
+        origin = g.centroid()
+
+        def proj(p):
+            rel = p - origin
+            return (QVector3D.dotProduct(rel, u), QVector3D.dotProduct(rel, w))
+
+        probe = proj(_interior_probe(face) + shift)
+        return any(_point_in_polygon(probe, [proj(p) for p in h])
+                   for h in g.holes)
+
     def _find_through_face(self, face, d: float, faces):
         """If pushing ``face`` by ``d`` along its normal reaches a face parallel
         to it on the far side of the solid (the opposite wall), return
@@ -4069,6 +4095,14 @@ class PushPullTool(Tool):
                 lo = hi = dist
             if dist <= 1e-4 or lo > abs(d) + 1e-4:
                 continue  # coplanar / behind / farther than the push reaches
+            if self._meets_a_hole_of(face, g, push * dist):
+                # The push rises through the far face's HOLE, not its
+                # material: a ring pushed up level with the frame around it
+                # (#1853) reached the frame's top, whose opening its outline
+                # sits in — the «inside» test reads the outer rim only — and
+                # was punched through it: the ring lost its top and the walls
+                # of its well, and the push stopped 3 mm short.
+                continue
             # Laid ON the far face's plane, not just carried ``dist`` along:
             # a hand-drawn door 0.2 mm out of true (one corner off its
             # plane) arrives that far off the opposite wall, outside every
