@@ -17,7 +17,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
-- **Empujar/Tirar con aros dentro de un marco:** con el marco ya subido, los aros (un rectángulo con desfase alrededor de un panel plano) se negaban a subir con «rompería el sólido»; ahora suben. Y empujar dos aros vecinos ya no tapa los paneles con una cara a la altura de los aros: el panel se queda en el fondo de su hueco (#1853, gracias a @jftabellano-hub).
+- **Empujar/Tirar con aros dentro de un marco:** con el marco ya subido, los aros (un rectángulo con desfase alrededor de un panel plano) se negaban a subir con «rompería el sólido»; ahora suben. Y empujar dos aros vecinos ya no tapa los paneles con una cara a la altura de los aros: el panel se queda en el fondo de su hueco. Un aro subido hasta el nivel del marco, o más alto, llega a la altura pedida en vez de quedarse 3 mm por debajo (#1853, gracias a @jftabellano-hub).
 - **Asistente de IA:** el tiempo de espera de la respuesta respeta `INGETRAZO_AI_TIMEOUT` o el campo «Tiempo de espera de la respuesta» de Preferencias ▸ Asistente IA; antes cortaba siempre a los 180 s (#1871).
 
 ## [0.6.5.1] — 2026-12-10

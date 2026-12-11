@@ -167,3 +167,15 @@ def test_rings_pushed_on_a_flat_frame_leave_no_lids():
     assert r["tapas"] == 0
     # the panels stay flat at the bottom of their wells
     assert sum(1 for z, a, hs in r["final"] if z == 0.0 and hs == 0) == 2
+
+
+@pytest.mark.parametrize("d", [0.2, 0.3], ids=["level-with-frame", "above-frame"])
+def test_a_ring_pushed_up_to_or_past_the_frame_reaches_the_height(d):
+    """Level with the frame's top, the ring's outline sits in the top's
+    opening: it was taken for a far face to punch through, lost its top and
+    the walls of its well, and stopped at 0.197."""
+    r = caso(d=d)
+    assert r["negados"] == 0 and r["tapas"] == 0
+    rings = [z for z, a, hs in r["final"] if hs == 1 and a < 23]
+    assert rings == [d, d]
+    assert r["deshacer_todo_vacio"] and r["rehacer_igual"]
