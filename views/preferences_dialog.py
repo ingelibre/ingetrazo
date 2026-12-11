@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QStackedWidget,
@@ -1467,6 +1468,9 @@ class PreferencesDialog(QDialog):
         self._figure_last = self._figure.currentIndex()
         self._sync_figure_rows()
 
+    #: What a radial-menu box asks for, in characters (see below).
+    RADIAL_COMBO_CHARS = 10
+
     def _build_radial_rows(self, form, st) -> None:
         """The radial menu (#299): off by default, and its eight tools in
         a compass, each box where its sector shows round the pointer."""
@@ -1495,8 +1499,19 @@ class PreferencesDialog(QDialog):
             for ckey, label, icon in choices:
                 combo.addItem(icon, label, ckey)
             combo.setCurrentIndex(max(0, combo.findData(key)))
+            # A few characters, not the longest tool's name (an
+            # extension's can be long): three of them side by side pushed
+            # the Interface page wider than the dialog, and its third
+            # column was cut (Marco, 11-12). They share the width; the
+            # list still shows every name in full.
+            combo.setSizeAdjustPolicy(
+                QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(self.RADIAL_COMBO_CHARS)
+            combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             grid.addWidget(combo, row, col)
             self._radial_tools.append(combo)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
         form.addRow(tr("Radial menu tools:"), box)
         self._radial_box = box
         self._radial_on.toggled.connect(box.setEnabled)

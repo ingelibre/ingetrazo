@@ -439,3 +439,31 @@ def test_ai_answer_timeout_is_saved_at_once(win, monkeypatch):
     dlg._ai_timeout.setValue(900)
     assert ai.answer_timeout() == 900
     dlg.close()
+
+
+def test_the_radial_boxes_do_not_widen_the_interface_page(win, monkeypatch):
+    """Three radial-menu boxes side by side asked for the longest tool's
+    name each, and the Interface page went wider than the dialog — its
+    third column cut, a sideways scroll bar (Marco, 11-12). They ask for a
+    few characters and share the width."""
+    from views import radial_menu as rm
+    real = rm.tool_choices
+
+    def long_names(window):
+        out = list(real(window))
+        return out + [("x_long", "An extension's tool with a very long "
+                       "name indeed, as some of them have", out[0][2])]
+
+    monkeypatch.setattr(rm, "tool_choices", long_names)
+    dlg = PreferencesDialog(win)
+    for combo in dlg._radial_tools:
+        combo.setCurrentIndex(combo.findData("x_long"))
+    grid_need = dlg._radial_box.minimumSizeHint().width()
+    name = dlg._radial_tools[0].currentText()
+    one = dlg._radial_tools[0].fontMetrics().horizontalAdvance(name)
+    assert grid_need < one          # all three columns: less than ONE name
+    page = dlg._stack.widget(dlg._page_index["interface"])
+    dlg.resize(dlg.sizeHint())
+    dlg.show()
+    QApplication.instance().processEvents()
+    assert page.widget().minimumSizeHint().width() <= page.viewport().width()
