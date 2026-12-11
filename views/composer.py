@@ -16112,9 +16112,13 @@ class ComposerWindow(QMainWindow):
             return None
         hybrid = self.frame_is_hybrid(frame)
         bare = hybrid and lines                 # the picture without edges
-        for cache in (self.hlr_cache, self.hlr_kinds, self.hlr_fills,
-                      self.hlr_styles, self.hlr_fill_styles):
-            cache.pop(id(frame), None)
+        # By name: the Scenes tab's SceneThumbnailer borrows this method
+        # and keeps only some of these caches.
+        for name in ("hlr_cache", "hlr_kinds", "hlr_fills", "hlr_styles",
+                     "hlr_fill_styles"):
+            cache = getattr(self, name, None)
+            if cache is not None:
+                cache.pop(id(frame), None)
         if bare:
             self.compute_hlr(frame)
         self._hybrid_previews().discard(id(frame))
@@ -17261,6 +17265,10 @@ class SceneThumbnailer:
     _SCREEN_FRAME_H_MM = ComposerWindow._SCREEN_FRAME_H_MM
     missing_scene = ComposerWindow.missing_scene
     frame_is_perspective = ComposerWindow.frame_is_perspective
+    # render_frame asks it (hybrid sheets): without it every scene picture
+    # came back empty, the error swallowed by the Scenes tab.
+    frame_is_hybrid = ComposerWindow.frame_is_hybrid
+    _hybrid_previews = ComposerWindow._hybrid_previews
     _with_frame_camera = ComposerWindow._with_frame_camera
     _scene = ComposerWindow._scene
     comp = None            # no open sheet: read by the borrowed render_frame
