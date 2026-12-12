@@ -5317,5 +5317,21 @@
  "then by": "després per",
  "{name} (base quantity)": "{name} (quantitat base)",
  "Column heading": "Capçalera de columna",
- "The heading of the selected column on the sheet (empty: its default name).": "La capçalera de la columna triada al plànol (buit: el seu nom per defecte)."
+ "The heading of the selected column on the sheet (empty: its default name).": "La capçalera de la columna triada al plànol (buit: el seu nom per defecte).",
+ "Axonometric view": "Vista axonomètrica",
+ "Front view": "Vista frontal",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Activat: un objecte més petit es veu més petit. Desactivat: cada dibuix omple la seva cel·la.",
+ "One object per column": "Un objecte per columna",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Les propietats i els dibuixos van cap avall, com en un quadre de portes. Sense títols de grup ni subtotals.",
+ "One object per row": "Un objecte per fila",
+ "Overall depth": "Fondària total",
+ "Overall height": "Alçada total",
+ "Overall width": "Amplada total",
+ "Picture height": "Alçada del dibuix",
+ "Picture: {view}": "Dibuix: {view}",
+ "Pictures at the same scale": "Dibuixos a la mateixa escala",
+ "Pictures from the other side": "Dibuixos des de l'altre costat",
+ "Pictures in colour": "Dibuixos en color",
+ "Top above storey": "Part superior sobre la planta",
+ "Width × height": "Amplada × alçada"
 }

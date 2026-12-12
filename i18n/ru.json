@@ -5315,5 +5315,21 @@
  "then by": "затем по",
  "{name} (base quantity)": "{name} (базовое количество)",
  "Column heading": "Заголовок столбца",
- "The heading of the selected column on the sheet (empty: its default name).": "Заголовок выбранного столбца на листе (пусто: имя по умолчанию)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Заголовок выбранного столбца на листе (пусто: имя по умолчанию).",
+ "Axonometric view": "Аксонометрия",
+ "Front view": "Вид спереди",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Вкл.: меньший объект выглядит меньше. Выкл.: каждое изображение заполняет свою ячейку.",
+ "One object per column": "Один объект в столбце",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Свойства и изображения идут сверху вниз, как в ведомости дверей. Без заголовков групп и промежуточных итогов.",
+ "One object per row": "Один объект в строке",
+ "Overall depth": "Общая глубина",
+ "Overall height": "Общая высота",
+ "Overall width": "Общая ширина",
+ "Picture height": "Высота изображения",
+ "Picture: {view}": "Изображение: {view}",
+ "Pictures at the same scale": "Изображения в одном масштабе",
+ "Pictures from the other side": "Изображения с другой стороны",
+ "Pictures in colour": "Цветные изображения",
+ "Top above storey": "Верх над этажом",
+ "Width × height": "Ширина × высота"
 }

@@ -5314,5 +5314,21 @@
  "then by": "luego por",
  "{name} (base quantity)": "{name} (cantidad base)",
  "Column heading": "Encabezado de columna",
- "The heading of the selected column on the sheet (empty: its default name).": "El encabezado de la columna elegida en la lámina (vacío: su nombre por defecto)."
+ "The heading of the selected column on the sheet (empty: its default name).": "El encabezado de la columna elegida en la lámina (vacío: su nombre por defecto).",
+ "Axonometric view": "Vista axonométrica",
+ "Front view": "Vista frontal",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Activado: un objeto más pequeño se ve más pequeño. Desactivado: cada dibujo llena su celda.",
+ "One object per column": "Un objeto por columna",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Las propiedades y los dibujos van hacia abajo, como en un cuadro de puertas. Sin títulos de grupo ni subtotales.",
+ "One object per row": "Un objeto por fila",
+ "Overall depth": "Fondo total",
+ "Overall height": "Alto total",
+ "Overall width": "Ancho total",
+ "Picture height": "Altura del dibujo",
+ "Picture: {view}": "Dibujo: {view}",
+ "Pictures at the same scale": "Dibujos a la misma escala",
+ "Pictures from the other side": "Dibujos desde el otro lado",
+ "Pictures in colour": "Dibujos en color",
+ "Top above storey": "Parte superior sobre la planta",
+ "Width × height": "Ancho × alto"
 }

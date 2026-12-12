@@ -5351,5 +5351,21 @@
  "then by": "ثم حسب",
  "{name} (base quantity)": "{name} (كمية أساسية)",
  "Column heading": "عنوان العمود",
- "The heading of the selected column on the sheet (empty: its default name).": "عنوان العمود المحدد على اللوحة (فارغ: اسمه الافتراضي)."
+ "The heading of the selected column on the sheet (empty: its default name).": "عنوان العمود المحدد على اللوحة (فارغ: اسمه الافتراضي).",
+ "Axonometric view": "منظر أكسونومتري",
+ "Front view": "المنظر الأمامي",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "مفعّل: يظهر الكائن الأصغر أصغر حجمًا. معطّل: تملأ كل صورة خليتها.",
+ "One object per column": "كائن واحد لكل عمود",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "تُرتَّب الخصائص والصور من الأعلى إلى الأسفل كما في جدول الأبواب. دون عناوين مجموعات أو مجاميع فرعية.",
+ "One object per row": "كائن واحد لكل صف",
+ "Overall depth": "العمق الكلي",
+ "Overall height": "الارتفاع الكلي",
+ "Overall width": "العرض الكلي",
+ "Picture height": "ارتفاع الصورة",
+ "Picture: {view}": "الصورة: {view}",
+ "Pictures at the same scale": "الصور بالمقياس نفسه",
+ "Pictures from the other side": "الصور من الجانب الآخر",
+ "Pictures in colour": "صور ملوّنة",
+ "Top above storey": "الحافة العليا فوق الطابق",
+ "Width × height": "العرض × الارتفاع"
 }

@@ -5314,5 +5314,21 @@
  "then by": "ondoren honen arabera",
  "{name} (base quantity)": "{name} (oinarrizko kantitatea)",
  "Column heading": "Zutabearen goiburua",
- "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia).",
+ "Axonometric view": "Ikuspegi axonometrikoa",
+ "Front view": "Aurreko bista",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Aktibatuta: objektu txikiagoa txikiago ikusten da. Desaktibatuta: irudi bakoitzak bere gelaxka betetzen du.",
+ "One object per column": "Objektu bat zutabeko",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Propietateak eta irudiak beherantz doaz, ateen taula batean bezala. Talde-izenbururik eta azpitotalik gabe.",
+ "One object per row": "Objektu bat errenkadako",
+ "Overall depth": "Sakonera osoa",
+ "Overall height": "Altuera osoa",
+ "Overall width": "Zabalera osoa",
+ "Picture height": "Irudiaren altuera",
+ "Picture: {view}": "Irudia: {view}",
+ "Pictures at the same scale": "Irudiak eskala berean",
+ "Pictures from the other side": "Irudiak beste aldetik",
+ "Pictures in colour": "Irudiak koloretan",
+ "Top above storey": "Goiko aldea solairuaren gainetik",
+ "Width × height": "Zabalera × altuera"
 }

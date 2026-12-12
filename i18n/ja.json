@@ -5315,5 +5315,21 @@
  "then by": "次に",
  "{name} (base quantity)": "{name}(基本数量)",
  "Column heading": "列見出し",
- "The heading of the selected column on the sheet (empty: its default name).": "シート上の選択した列の見出し(空欄:既定の名前)。"
+ "The heading of the selected column on the sheet (empty: its default name).": "シート上の選択した列の見出し(空欄:既定の名前)。",
+ "Axonometric view": "アクソメ図",
+ "Front view": "正面図",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "オン：小さいオブジェクトは小さく表示されます。オフ：各図がセルいっぱいに表示されます。",
+ "One object per column": "1列に1オブジェクト",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "建具表のように、プロパティと図を縦に並べます。グループ見出しと小計はありません。",
+ "One object per row": "1行に1オブジェクト",
+ "Overall depth": "全体の奥行き",
+ "Overall height": "全体の高さ",
+ "Overall width": "全体の幅",
+ "Picture height": "図の高さ",
+ "Picture: {view}": "図：{view}",
+ "Pictures at the same scale": "図を同じ縮尺にする",
+ "Pictures from the other side": "反対側から見た図",
+ "Pictures in colour": "図をカラーにする",
+ "Top above storey": "階からの上端高さ",
+ "Width × height": "幅 × 高さ"
 }

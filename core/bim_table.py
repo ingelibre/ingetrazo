@@ -40,6 +40,17 @@ Property keys
 ``geo:bottom`` / ``geo:top`` / ``geo:above_storey``
     the lowest / highest point (m) and the lowest point above the floor
     of its storey (a window's sill, a beam's soffit).
+``geo:top_above_storey``
+    the highest point above the floor of its storey (a door's head).
+``geo:width`` / ``geo:depth`` / ``geo:height``
+    the object's overall size along its own directions, as its front view
+    shows it — for what has no such base quantity (furniture).
+``size``
+    the overall width × height in one cell, the frame included (the base
+    quantity ``q:Width`` of a door is its largest face's, the leaf).
+``pic:plan`` / ``pic:front`` / ``pic:axo``
+    a drawing of the object alone (:mod:`core.object_picture`). A column
+    only: nothing is grouped, sorted or filtered by a picture.
 
 The rule of the takeoff holds: a value that cannot be measured is left
 empty (``—``), never a made-up 0.
@@ -47,7 +58,7 @@ empty (``—``), never a made-up 0.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from core.i18n import tr
 
@@ -60,13 +71,29 @@ TEXT_KEYS = ("class", "name", "type", "storey", "layer", "material",
 SUM_KEYS = ("count", "metrado")
 
 #: Heights of the object (m): not added up, a group shows their range.
-GEO_KEYS = ("geo:bottom", "geo:top", "geo:above_storey")
+GEO_KEYS = ("geo:bottom", "geo:top", "geo:above_storey",
+            "geo:top_above_storey", "geo:width", "geo:depth", "geo:height")
+
+#: Those measured only when a table asks for them (:func:`_overall`).
+_OVERALL_KEYS = ("geo:width", "geo:depth", "geo:height")
+
+#: Width × height in one cell.
+SIZE_KEY = "size"
+
+#: Pictures of the object, by view (:data:`core.object_picture.VIEWS`).
+PICTURE_PREFIX = "pic:"
+PICTURE_KEYS = ("pic:plan", "pic:front", "pic:axo")
 
 #: The fixed keys, in the order the panel offers them (``outline:N``,
 #: ``p:`` and ``q:`` keys come from the model).
-COLUMN_KEYS = TEXT_KEYS + ("outline",) + SUM_KEYS + GEO_KEYS
+COLUMN_KEYS = TEXT_KEYS + ("outline",) + SUM_KEYS + GEO_KEYS + (
+    SIZE_KEY,)
 
 MODES = ("summary", "list")
+
+#: ``rows``: an object (or group) per row; ``columns``: one per column, its
+#: properties down the side.
+ORIENTATIONS = ("rows", "columns")
 
 #: Grouping levels a table can have.
 MAX_GROUP_LEVELS = 3
@@ -82,6 +109,11 @@ _LABELS = {
     "count": "Count", "metrado": "Quantity",
     "geo:bottom": "Bottom elevation", "geo:top": "Top elevation",
     "geo:above_storey": "Height above storey",
+    "geo:top_above_storey": "Top above storey",
+    "geo:width": "Overall width", "geo:depth": "Overall depth",
+    "geo:height": "Overall height", "size": "Width × height",
+    "pic:plan": "Plan", "pic:front": "Front view",
+    "pic:axo": "Axonometric view",
 }
 
 #: The takeoff's SI units as they are printed.
@@ -98,11 +130,14 @@ class BimRow:
     ``kind`` is ``"row"`` (an object or a summary group), ``"heading"``
     (a group's title in a list: one cell, drawn across the table),
     ``"subtotal"`` (the sums of a group) or ``"total"``. ``level`` is the
-    group depth of a heading or subtotal (0 = the outermost)."""
+    group depth of a heading or subtotal (0 = the outermost). ``source``
+    is the object its pictures show — the first one of a group — or
+    ``None`` (:class:`core.object_picture.Source`)."""
 
     cells: tuple
     kind: str = "row"
     level: int = 0
+    source: object = field(default=None, compare=False, repr=False)
 
     @property
     def total(self) -> bool:
@@ -124,6 +159,24 @@ def valid_key(key) -> bool:
     if key.startswith(PROPERTY_PREFIX):
         return "." in key[len(PROPERTY_PREFIX):]
     return False
+
+
+def valid_column(key) -> bool:
+    """Whether ``key`` can be a column: a property or a picture."""
+    return valid_key(key) or key in PICTURE_KEYS
+
+
+def is_picture(key: str) -> bool:
+    return key in PICTURE_KEYS
+
+
+def in_columns(tb) -> bool:
+    """Whether table ``tb`` writes one object per column."""
+    return getattr(tb, "orientation", "rows") == "columns"
+
+
+def has_pictures(tb) -> bool:
+    return any(is_picture(c) for c in table_columns(tb))
 
 
 def summable(key: str) -> bool:
@@ -164,6 +217,8 @@ def key_label(key: str) -> str:
     if key.startswith(PROPERTY_PREFIX):
         pset, _dot, name = key[len(PROPERTY_PREFIX):].partition(".")
         return f"{pset} › {name}"
+    if is_picture(key):
+        return tr("Picture: {view}").format(view=tr(_LABELS[key]))
     return tr(_LABELS.get(key, key))
 
 
@@ -191,7 +246,7 @@ def available_keys(elements) -> list:
     depth = max((len(e.get("outline") or ()) for e in elements), default=0)
     keys = list(TEXT_KEYS) + ["outline"]
     keys += [f"{OUTLINE_PREFIX}{n}" for n in range(1, depth + 1)]
-    keys += list(SUM_KEYS) + list(GEO_KEYS)
+    keys += list(SUM_KEYS) + list(GEO_KEYS) + [SIZE_KEY]
     keys += sorted({PROPERTY_PREFIX + k for e in elements
                     for k in (e.get("props") or {})})
     keys += sorted({QUANTITY_PREFIX + k for e in elements
@@ -230,11 +285,46 @@ def value_of(e: dict, key: str):
         if isinstance(v, (int, float)) and math.isfinite(v):
             return float(v), ""
         return ("" if v is None else str(v)), None
+    if key == SIZE_KEY:
+        return size_text(e, 2), None
+    if key in _OVERALL_KEYS:
+        return _overall(e).get(key[4:]), "m"
     if key in GEO_KEYS:
         v = (e.get("geo") or {}).get(key[4:])
         return (float(v) if isinstance(v, (int, float))
                 and math.isfinite(v) else None), "m"
     return "", None
+
+
+def _overall(e: dict) -> dict:
+    """The object's overall width, depth and height, measured the first
+    time a table asks and kept on the record."""
+    got = e.get("overall")
+    if got is None:
+        from core.object_picture import overall_size
+        src, faces = e.get("source"), e.get("faces")
+        size = overall_size(src, faces) if src is not None and faces else None
+        got = e["overall"] = (
+            {n: float(v) for n, v in zip(("width", "depth", "height"), size)
+             if _measurable(v)} if size else {})
+    return got
+
+
+def size_of(e: dict):
+    """The overall ``(width, height)`` in metres, ``None`` when it cannot
+    be measured."""
+    o = _overall(e)
+    return ((o["width"], o["height"]) if "width" in o and "height" in o
+            else None)
+
+
+def size_text(e: dict, decimals: int) -> str:
+    """«0.90 × 2.05 m», or nothing when it cannot be measured."""
+    wh = size_of(e)
+    if wh is None:
+        return ""
+    return (f"{number_text(wh[0], decimals)} × "
+            f"{number_text(wh[1], decimals, 'm')}")
 
 
 # ---- reading the model --------------------------------------------------------
@@ -245,7 +335,8 @@ def bim_elements(scene, memo: dict | None = None) -> list:
          "tag", "outline": [group names from the top],
          "props": {"Pset.Name": value},
          "quantities": {name: (value, unit)}, "metrado": (value, unit),
-         "geo": {"bottom", "top", "above_storey"}}
+         "geo": {"bottom", "top", "above_storey", "top_above_storey"},
+         "source": where its geometry is, "faces": its world faces}
 
     The same values as :func:`core.takeoff.takeoff`, without the GlobalIds
     (two objects with one identity make the IFC export refuse, a table on
@@ -254,6 +345,7 @@ def bim_elements(scene, memo: dict | None = None) -> list:
     from core import outliner
     from core.bim import (class_quantities, collect_objects, object_faces,
                           object_metrado)
+    from core.object_picture import Source
     from core.takeoff import _UNITS, _layer, _material, exported_class
     try:
         from core.turkiye_delivery import metadata
@@ -281,6 +373,21 @@ def bim_elements(scene, memo: dict | None = None) -> list:
                                 order + [seq.get(id(g), 0)])
         return p
 
+    placed: dict = {}
+
+    def placed_in(g) -> tuple:
+        """``(matrix, paint)`` an object inside group ``g`` inherits."""
+        if g is None:
+            return None, None
+        got = placed.get(id(g))
+        if got is None:
+            base, paint = placed_in(parents.get(id(g)))
+            xf = getattr(g, "xform", None)
+            if xf is not None:
+                base = xf if base is None else base * xf
+            got = placed[id(g)] = (base, getattr(g, "material", None) or paint)
+        return got
+
     out = []
     for obj in collect_objects(scene, memo):
         faces = object_faces(obj)
@@ -299,9 +406,14 @@ def bim_elements(scene, memo: dict | None = None) -> list:
         storey = storeys.get(data.get("storey_id")) or {}
         tag = _tag(obj)
         if "group" in obj:
-            outline, order = path_of(parents.get(id(obj["group"])))
+            parent = parents.get(id(obj["group"]))
+            outline, order = path_of(parent)
+            base, paint = placed_in(parent)
+            source = Source(obj["group"], base, paint)
         else:
             outline, order = path_of(obj.get("owner"))
+            source = Source(paint=placed_in(obj.get("owner"))[1],
+                            faces=tuple(faces))
         out.append({
             "class": cls,
             "name": obj.get("name") or cls,
@@ -317,6 +429,8 @@ def bim_elements(scene, memo: dict | None = None) -> list:
             "quantities": quantities,
             "metrado": (float(value) if _measurable(value) else None, unit),
             "geo": _heights(faces, storey.get("elevation")),
+            "source": source,
+            "faces": faces,
         })
     return out
 
@@ -362,6 +476,7 @@ def _heights(faces, storey_elevation) -> dict:
     if isinstance(storey_elevation, (int, float)) and math.isfinite(
             storey_elevation):
         geo["above_storey"] = min(zs) - float(storey_elevation)
+        geo["top_above_storey"] = max(zs) - float(storey_elevation)
     return geo
 
 
@@ -393,10 +508,10 @@ def group_keys(tb) -> list:
 def table_columns(tb) -> list:
     """The column keys table ``tb`` shows, in order. A summary starts with
     one column per grouping level, then the chosen columns."""
-    cols = [c for c in _str_list(tb.columns) if valid_key(c)]
+    cols = [c for c in _str_list(tb.columns) if valid_column(c)]
     groups = group_keys(tb)
     if tb.mode == "list":
-        if not any(not summable(c) for c in cols):
+        if not any(not summable(c) and not is_picture(c) for c in cols):
             cols = ["name"] + cols         # a list row needs its object
         return cols if len(cols) > 1 else ["class", "name", "metrado"]
     rest = [c for c in cols if c not in groups]
@@ -445,6 +560,12 @@ def _cell(key: str, group: list, decimals: int, sums_only=False) -> str:
     rows) leaves the non-summed columns blank."""
     if key == "count":
         return str(len(group))
+    if is_picture(key):
+        return ""                       # drawn, not written
+    if key == SIZE_KEY:
+        texts = {size_text(e, decimals) for e in group}
+        return "" if sums_only else (
+            texts.pop() if len(texts) == 1 else "") or EMPTY
     if adds_up(key, group):
         sums: dict = {}
         for e in group:
@@ -486,6 +607,9 @@ def _sort_value(e: dict, key: str):
             if len(names) >= n:
                 return (0, tuple(order[:n]), "")
             return (2, (), "")
+    if key == SIZE_KEY:
+        wh = size_of(e)
+        return (0, wh, "") if wh else (2, (), "")
     v, _u = value_of(e, key)
     if v is None or v == "":
         return (2, (), "")
@@ -537,6 +661,9 @@ def bim_table(elements, tb) -> tuple:
       levels the objects are ordered by them, and with ``group_headings``
       each group gets a heading row and (``subtotals``) a subtotal row.
 
+    One object per column (``orientation``) writes neither headings nor
+    subtotals: the rows are its columns, and those belong to rows.
+
     The total row is ``None`` when ``show_total`` is off or nothing is
     listed."""
     cols = table_columns(tb)
@@ -544,6 +671,8 @@ def bim_table(elements, tb) -> tuple:
     items = table_elements(elements, tb)
     groups = group_keys(tb)
     d = tb.decimals
+    headings = bool(tb.group_headings) and not in_columns(tb)
+    subtotals = bool(tb.subtotals) and not in_columns(tb)
     rows: list = []
 
     def sums_row(members, level, label_cells):
@@ -557,15 +686,16 @@ def bim_table(elements, tb) -> tuple:
             if level >= len(groups):
                 for e in _sorted(members, tb):
                     rows.append(BimRow(tuple(_cell(c, [e], d)
-                                             for c in cols)))
+                                             for c in cols),
+                                       source=e.get("source")))
                 return
             key = groups[level]
             for value, sub in _split(members, key):
-                if tb.group_headings:
+                if headings:
                     rows.append(BimRow((value or tr("(none)"),),
                                        "heading", level))
                 emit(sub, level + 1)
-                if tb.group_headings and tb.subtotals:
+                if headings and subtotals:
                     first = f"{tr('Subtotal')} ({len(sub)})"
                     cells = [first] + [
                         _cell(c, sub, d, sums_only=True)
@@ -574,14 +704,15 @@ def bim_table(elements, tb) -> tuple:
                         cells[0] = (f"{tr('Subtotal')}: "
                                     f"{_cell(cols[0], sub, d)}")
                     rows.append(BimRow(tuple(cells), "subtotal", level))
-        if groups and tb.group_headings:
+        if groups and headings:
             emit(items, 0)
         else:
             ordered = _sorted(items, tb)
             for key in reversed(groups):        # stable: outer level last
                 ordered.sort(key=lambda e, k=key: _group_order(e, k))
             for e in ordered:
-                rows.append(BimRow(tuple(_cell(c, [e], d) for c in cols)))
+                rows.append(BimRow(tuple(_cell(c, [e], d) for c in cols),
+                                   source=e.get("source")))
     else:
         levels = groups or ["class"]
 
@@ -591,14 +722,16 @@ def bim_table(elements, tb) -> tuple:
                 here = prefix + [value or tr("(none)")]
                 if level + 1 < len(levels):
                     emit_summary(sub, level + 1, here)
-                    if tb.subtotals:
+                    if subtotals:
                         label = here + [tr("Subtotal")] + [""] * (
                             len(levels) - len(here) - 1)
                         rows.append(sums_row(sub, level, label))
                 else:
                     cells = here + [_cell(c, sub, d)
                                     for c in cols[len(levels):]]
-                    rows.append(BimRow(tuple(cells)))
+                    rows.append(BimRow(tuple(cells),
+                                       source=_sorted(sub, tb)[0].get(
+                                           "source")))
         if items:
             emit_summary(items, 0, [])
     total = None

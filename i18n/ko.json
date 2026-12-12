@@ -5315,5 +5315,21 @@
  "then by": "다음 기준",
  "{name} (base quantity)": "{name}(기본 수량)",
  "Column heading": "열 제목",
- "The heading of the selected column on the sheet (empty: its default name).": "시트에서 선택한 열의 제목(비우면 기본 이름)."
+ "The heading of the selected column on the sheet (empty: its default name).": "시트에서 선택한 열의 제목(비우면 기본 이름).",
+ "Axonometric view": "액소노메트릭 뷰",
+ "Front view": "정면도",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "켬: 작은 객체는 작게 보입니다. 끔: 각 그림이 셀을 채웁니다.",
+ "One object per column": "열마다 객체 하나",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "문 일람표처럼 속성과 그림을 위에서 아래로 배치합니다. 그룹 제목과 소계는 없습니다.",
+ "One object per row": "행마다 객체 하나",
+ "Overall depth": "전체 깊이",
+ "Overall height": "전체 높이",
+ "Overall width": "전체 너비",
+ "Picture height": "그림 높이",
+ "Picture: {view}": "그림: {view}",
+ "Pictures at the same scale": "그림을 같은 축척으로",
+ "Pictures from the other side": "반대쪽에서 본 그림",
+ "Pictures in colour": "컬러 그림",
+ "Top above storey": "층 위 상단 높이",
+ "Width × height": "너비 × 높이"
 }

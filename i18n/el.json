@@ -5314,5 +5314,21 @@
  "then by": "έπειτα κατά",
  "{name} (base quantity)": "{name} (βασική ποσότητα)",
  "Column heading": "Επικεφαλίδα στήλης",
- "The heading of the selected column on the sheet (empty: its default name).": "Η επικεφαλίδα της επιλεγμένης στήλης στο φύλλο (κενό: το προεπιλεγμένο όνομα)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Η επικεφαλίδα της επιλεγμένης στήλης στο φύλλο (κενό: το προεπιλεγμένο όνομα).",
+ "Axonometric view": "Αξονομετρική όψη",
+ "Front view": "Μπροστινή όψη",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Ενεργό: ένα μικρότερο αντικείμενο φαίνεται μικρότερο. Ανενεργό: κάθε εικόνα γεμίζει το κελί της.",
+ "One object per column": "Ένα αντικείμενο ανά στήλη",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Οι ιδιότητες και οι εικόνες μπαίνουν από πάνω προς τα κάτω, όπως σε πίνακα κουφωμάτων. Χωρίς τίτλους ομάδων και μερικά σύνολα.",
+ "One object per row": "Ένα αντικείμενο ανά γραμμή",
+ "Overall depth": "Συνολικό βάθος",
+ "Overall height": "Συνολικό ύψος",
+ "Overall width": "Συνολικό πλάτος",
+ "Picture height": "Ύψος εικόνας",
+ "Picture: {view}": "Εικόνα: {view}",
+ "Pictures at the same scale": "Εικόνες στην ίδια κλίμακα",
+ "Pictures from the other side": "Εικόνες από την άλλη πλευρά",
+ "Pictures in colour": "Έγχρωμες εικόνες",
+ "Top above storey": "Άνω άκρο πάνω από τον όροφο",
+ "Width × height": "Πλάτος × ύψος"
 }

@@ -5315,5 +5315,21 @@
  "then by": "dann nach",
  "{name} (base quantity)": "{name} (Basismenge)",
  "Column heading": "Spaltenüberschrift",
- "The heading of the selected column on the sheet (empty: its default name).": "Die Überschrift der gewählten Spalte auf dem Blatt (leer: ihr Standardname)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Die Überschrift der gewählten Spalte auf dem Blatt (leer: ihr Standardname).",
+ "Axonometric view": "Axonometrie",
+ "Front view": "Vorderansicht",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Ein: Ein kleineres Objekt erscheint kleiner. Aus: Jedes Bild füllt seine Zelle.",
+ "One object per column": "Ein Objekt pro Spalte",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Eigenschaften und Bilder stehen untereinander, wie in einer Türliste. Ohne Gruppenüberschriften und Zwischensummen.",
+ "One object per row": "Ein Objekt pro Zeile",
+ "Overall depth": "Gesamttiefe",
+ "Overall height": "Gesamthöhe",
+ "Overall width": "Gesamtbreite",
+ "Picture height": "Bildhöhe",
+ "Picture: {view}": "Bild: {view}",
+ "Pictures at the same scale": "Bilder im gleichen Maßstab",
+ "Pictures from the other side": "Bilder von der anderen Seite",
+ "Pictures in colour": "Bilder in Farbe",
+ "Top above storey": "Oberkante über Geschoss",
+ "Width × height": "Breite × Höhe"
 }

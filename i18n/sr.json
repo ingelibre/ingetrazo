@@ -5314,5 +5314,21 @@
  "then by": "затим по",
  "{name} (base quantity)": "{name} (основна количина)",
  "Column heading": "Наслов колоне",
- "The heading of the selected column on the sheet (empty: its default name).": "Наслов изабране колоне на листу (празно: подразумевано име)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Наслов изабране колоне на листу (празно: подразумевано име).",
+ "Axonometric view": "Аксонометријски поглед",
+ "Front view": "Поглед спреда",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Укључено: мањи објекат изгледа мање. Искључено: свака слика попуњава своју ћелију.",
+ "One object per column": "Један објекат по колони",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Својства и слике иду одозго надоле, као у шеми врата. Без наслова група и међузбирова.",
+ "One object per row": "Један објекат по реду",
+ "Overall depth": "Укупна дубина",
+ "Overall height": "Укупна висина",
+ "Overall width": "Укупна ширина",
+ "Picture height": "Висина слике",
+ "Picture: {view}": "Слика: {view}",
+ "Pictures at the same scale": "Слике у истој размери",
+ "Pictures from the other side": "Слике са друге стране",
+ "Pictures in colour": "Слике у боји",
+ "Top above storey": "Горња ивица изнад етаже",
+ "Width × height": "Ширина × висина"
 }

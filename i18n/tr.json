@@ -5314,5 +5314,21 @@
  "then by": "sonra",
  "{name} (base quantity)": "{name} (temel miktar)",
  "Column heading": "Sütun başlığı",
- "The heading of the selected column on the sheet (empty: its default name).": "Seçili sütunun paftadaki başlığı (boş: varsayılan adı)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Seçili sütunun paftadaki başlığı (boş: varsayılan adı).",
+ "Axonometric view": "Aksonometrik görünüş",
+ "Front view": "Ön görünüş",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Açık: küçük nesne daha küçük görünür. Kapalı: her resim hücresini doldurur.",
+ "One object per column": "Sütun başına bir nesne",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Özellikler ve resimler, kapı listesinde olduğu gibi yukarıdan aşağıya dizilir. Grup başlığı ve ara toplam yoktur.",
+ "One object per row": "Satır başına bir nesne",
+ "Overall depth": "Toplam derinlik",
+ "Overall height": "Toplam yükseklik",
+ "Overall width": "Toplam genişlik",
+ "Picture height": "Resim yüksekliği",
+ "Picture: {view}": "Resim: {view}",
+ "Pictures at the same scale": "Resimler aynı ölçekte",
+ "Pictures from the other side": "Resimler diğer taraftan",
+ "Pictures in colour": "Renkli resimler",
+ "Top above storey": "Kat üzerindeki üst kot",
+ "Width × height": "Genişlik × yükseklik"
 }

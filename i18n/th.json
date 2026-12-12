@@ -5318,5 +5318,21 @@
  "then by": "แล้วตาม",
  "{name} (base quantity)": "{name} (ปริมาณพื้นฐาน)",
  "Column heading": "หัวคอลัมน์",
- "The heading of the selected column on the sheet (empty: its default name).": "หัวของคอลัมน์ที่เลือกบนแผ่น (ว่าง: ชื่อเริ่มต้น)"
+ "The heading of the selected column on the sheet (empty: its default name).": "หัวของคอลัมน์ที่เลือกบนแผ่น (ว่าง: ชื่อเริ่มต้น)",
+ "Axonometric view": "มุมมองแอกโซโนเมตริก",
+ "Front view": "มุมมองด้านหน้า",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "เปิด: วัตถุที่เล็กกว่าจะดูเล็กกว่า ปิด: แต่ละภาพเต็มเซลล์ของตน",
+ "One object per column": "หนึ่งวัตถุต่อคอลัมน์",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "คุณสมบัติและภาพเรียงจากบนลงล่าง เหมือนในตารางประตู ไม่มีหัวข้อกลุ่มและผลรวมย่อย",
+ "One object per row": "หนึ่งวัตถุต่อแถว",
+ "Overall depth": "ความลึกโดยรวม",
+ "Overall height": "ความสูงโดยรวม",
+ "Overall width": "ความกว้างโดยรวม",
+ "Picture height": "ความสูงของภาพ",
+ "Picture: {view}": "ภาพ: {view}",
+ "Pictures at the same scale": "ภาพในมาตราส่วนเดียวกัน",
+ "Pictures from the other side": "ภาพจากอีกด้าน",
+ "Pictures in colour": "ภาพสี",
+ "Top above storey": "ขอบบนเหนือพื้นชั้น",
+ "Width × height": "กว้าง × สูง"
 }

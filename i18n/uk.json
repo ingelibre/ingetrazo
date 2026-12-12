@@ -5323,5 +5323,21 @@
  "then by": "потім за",
  "{name} (base quantity)": "{name} (базова кількість)",
  "Column heading": "Заголовок стовпця",
- "The heading of the selected column on the sheet (empty: its default name).": "Заголовок вибраного стовпця на аркуші (порожньо: назва за замовчуванням)."
+ "The heading of the selected column on the sheet (empty: its default name).": "Заголовок вибраного стовпця на аркуші (порожньо: назва за замовчуванням).",
+ "Axonometric view": "Аксонометрія",
+ "Front view": "Вигляд спереду",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Увімк.: менший об'єкт виглядає меншим. Вимк.: кожне зображення заповнює свою комірку.",
+ "One object per column": "Один об'єкт у стовпці",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Властивості та зображення йдуть згори вниз, як у відомості дверей. Без заголовків груп і проміжних підсумків.",
+ "One object per row": "Один об'єкт у рядку",
+ "Overall depth": "Загальна глибина",
+ "Overall height": "Загальна висота",
+ "Overall width": "Загальна ширина",
+ "Picture height": "Висота зображення",
+ "Picture: {view}": "Зображення: {view}",
+ "Pictures at the same scale": "Зображення в одному масштабі",
+ "Pictures from the other side": "Зображення з іншого боку",
+ "Pictures in colour": "Кольорові зображення",
+ "Top above storey": "Верх над поверхом",
+ "Width × height": "Ширина × висота"
 }
