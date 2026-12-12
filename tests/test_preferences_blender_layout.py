@@ -198,7 +198,7 @@ def test_sections_fold(win):
     dlg = PreferencesDialog(win)
     sections = dlg._sections["navigation"]
     assert [s.header.text() for s in sections] == ["Mouse", "First Person",
-                                                   "3D Mouse"]
+                                                   "3D Mouse", "Gamepad"]
     mouse = sections[0]
     mouse.set_open(False)
     assert mouse.body.isHidden()

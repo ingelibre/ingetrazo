@@ -108,6 +108,11 @@ class Scene:
     ifc_namespace: str = field(default_factory=new_identity, kw_only=True)
     ifc_project: dict = field(default_factory=dict, kw_only=True)
     selection: set = field(default_factory=set)
+    #: The entity the user put in the selection LAST (a plain click, the
+    #: last of a box, the newest of Ctrl-click). The gamepad navigation
+    #: turns about it; it is view state, never saved or part of undo.
+    last_selected: object | None = field(default=None, repr=False,
+                                         compare=False)
     version: int = 0
     #: How many of ``version``'s bumps changed only what is SHOWN -- the
     #: selection -- and not the document. The GL caches key on ``version``
@@ -937,24 +942,32 @@ class Scene:
         out comes in) and ``"remove"`` (Shift+Ctrl). ``additive=True`` is
         the old spelling of ``"add"`` and still works; an explicit *mode*
         wins over it."""
+        picked = list(edges)
         mode = mode or ("add" if additive else "replace")
         if mode == "replace":
             self.selection.clear()
         if mode == "toggle":
-            for ent in edges:
+            for ent in picked:
                 if ent in self.selection:
                     self.selection.discard(ent)
                 else:
                     self.selection.add(ent)
         elif mode == "remove":
-            self.selection.difference_update(edges)
+            self.selection.difference_update(picked)
         else:
-            self.selection.update(edges)
+            self.selection.update(picked)
+        # What the gamepad turns about: the last thing this click ADDED,
+        # or, when it only took things out, whatever is still in first.
+        self.last_selected = next(
+            (ent for ent in reversed(picked) if ent in self.selection), None)
+        if self.last_selected is None and self.selection:
+            self.last_selected = next(iter(self.selection))
         self.bump_view()
 
     def clear_selection(self) -> None:
         if self.selection:
             self.selection.clear()
+            self.last_selected = None
             self.bump_view()
 
     def bump_view(self) -> None:
@@ -1143,18 +1156,15 @@ class Scene:
             for f in g.mesh.faces:
                 yield f, m
 
-    def selection_bounds(self) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
-        """Axis-aligned bounding box of the SELECTION — what Zoom Selection
-        frames, as ``bounds()`` is what Zoom Extents frames. ``(None, None)``
-        when nothing selected has a place in space.
+    @staticmethod
+    def _entity_points(ent) -> list:
+        """The points that place ONE entity in space, for a bounding box.
 
         Loose edges and faces, whole groups (nested placements included,
-        vectorized per mesh like ``bounds()``), dimensions, reference
-        images and construction guides — by their point only: a guide line
-        is infinite, and its ±10 km segment made Ctrl+A then Zoom Selection
-        frame a dot (#627). Not cached: it runs once per command, over the
-        selection only."""
-        import numpy as np
+        vectorized per mesh like bounds()), dimensions, reference images
+        and construction guides -- by their point only: a guide line is
+        infinite, and its +-10 km segment made Ctrl+A then Zoom Selection
+        frame a dot (#627)."""
         from core.group import placement_points
         from core.guide import is_guide
         pts: list = []
@@ -1162,27 +1172,50 @@ class Scene:
         def add(p: QVector3D) -> None:
             pts.append((p.x(), p.y(), p.z()))
 
+        if is_guide(ent):                # before Edge: it has .a / .b
+            if getattr(ent, "is_circle", False):
+                for p in ent.sample_points(32):
+                    add(p)
+            else:
+                add(ent.point)
+        elif hasattr(ent, "mesh"):        # Group / component instance
+            arr = placement_points(ent)
+            if len(arr):
+                pts.append(tuple(arr.min(axis=0)))
+                pts.append(tuple(arr.max(axis=0)))
+        elif hasattr(ent, "vertices"):    # Face
+            for v in ent.vertices:
+                add(v)
+        elif hasattr(ent, "corners"):     # ImagePlane
+            for c in ent.corners():
+                add(c)
+        elif hasattr(ent, "a") and hasattr(ent, "b"):    # Edge, Dimension
+            add(ent.a)
+            add(ent.b)
+        return pts
+
+    def entity_bounds(self, ent) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
+        """Axis-aligned bounding box of ONE entity, or (None, None) when it
+        has no place in space. Used for the navigation pivot of the object
+        selected last; selection_bounds() is the same over the selection."""
+        import numpy as np
+        pts = self._entity_points(ent)
+        if not pts:
+            return None, None
+        arr = np.array(pts, dtype=float)
+        lo, hi = arr.min(axis=0), arr.max(axis=0)
+        return QVector3D(*lo), QVector3D(*hi)
+
+    def selection_bounds(self) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
+        """Axis-aligned bounding box of the SELECTION -- what Zoom Selection
+        frames, as bounds() is what Zoom Extents frames. (None, None) when
+        nothing selected has a place in space.
+
+        Not cached: it runs once per command, over the selection only."""
+        import numpy as np
+        pts: list = []
         for ent in self.selection:
-            if is_guide(ent):                # before Edge: it has .a / .b
-                if getattr(ent, "is_circle", False):
-                    for p in ent.sample_points(32):
-                        add(p)
-                else:
-                    add(ent.point)
-            elif hasattr(ent, "mesh"):        # Group / component instance
-                arr = placement_points(ent)
-                if len(arr):
-                    pts.append(tuple(arr.min(axis=0)))
-                    pts.append(tuple(arr.max(axis=0)))
-            elif hasattr(ent, "vertices"):    # Face
-                for v in ent.vertices:
-                    add(v)
-            elif hasattr(ent, "corners"):     # ImagePlane
-                for c in ent.corners():
-                    add(c)
-            elif hasattr(ent, "a") and hasattr(ent, "b"):    # Edge, Dimension
-                add(ent.a)
-                add(ent.b)
+            pts.extend(self._entity_points(ent))
         if not pts:
             return None, None
         arr = np.array(pts, dtype=float)

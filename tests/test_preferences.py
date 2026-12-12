@@ -274,3 +274,37 @@ def test_the_graphics_server_is_asked_only_where_there_is_a_choice(
     assert dlg._platform.isHidden()
     dlg.accept()                       # saving still goes through the box
     assert _fresh(settings_file).value("general/platform", "auto") == "auto"
+
+
+
+def test_the_gamepad_page_offers_orbit_z_and_the_roll_buttons(settings_file):
+    """Roll is the third orbit: an axis action and two button steps."""
+    dlg = PreferencesDialog(_Win())
+
+    axis = dlg._pad_axes["right_x"][0]
+    index = axis.findData("orbit_z")
+    assert index >= 0
+    assert "Orbit Z" in axis.itemText(index)
+
+    button = dlg._pad_buttons["y"]
+    left = button.findData("roll_left")
+    right = button.findData("roll_right")
+    assert left >= 0 and right >= 0
+    assert "counterclockwise" in button.itemText(left)
+    assert "clockwise" in button.itemText(right)
+
+
+def test_the_gamepad_section_applies_at_once(settings_file):
+    """In the Navigation page, like every other section (#1913): a change
+    is saved as it is made, and Restore defaults puts the pad back."""
+    from views.gamepad_input import load_settings
+    dlg = PreferencesDialog(_Win())
+    assert "Gamepad" in [s.header.text()
+                         for s in dlg._sections["navigation"]]
+    dlg._pad_speed.setValue(200)
+    assert load_settings().sensitivity == 2.0
+    button = dlg._pad_buttons["y"]
+    button.setCurrentIndex(button.findData("roll_left"))
+    assert load_settings().button_actions["y"] == "roll_left"
+    dlg._reset_gamepad_settings()
+    assert load_settings().sensitivity == 1.0

@@ -253,6 +253,78 @@ class InteractionMixin:
                     return o + d * ((span[0] + span[1]) * 0.5)
         return QVector3D(self.camera.target)
 
+    def _cursor_in_viewport(self):
+        """The live mouse position in this view's pixels, or None when the
+        pointer is outside it (and was never inside). Read from the global
+        cursor, not from the last hover: a gamepad move does not move the
+        mouse, and the reference point must be where the pointer IS."""
+        from PySide6.QtGui import QCursor
+        try:
+            local = self.mapFromGlobal(QCursor.pos())
+        except (RuntimeError, TypeError):
+            local = None
+        if local is not None and self.rect().contains(local):
+            return QPointF(local)
+        last = getattr(self, "_last_mouse_pos", None)
+        if last is not None and self.rect().contains(last.toPoint()):
+            return QPointF(last)
+        return None
+
+    def navigation_pivot(self):
+        """The world point gamepad navigation turns about and moves around.
+
+        1. The object the user selected LAST (the centre of its bounding
+           box), the point the eye should swing around.
+        2. With no selection, the model point under the mouse cursor in
+           this view (or, on sky/ground, where that ray crosses the plane
+           through the centre of the view).
+        3. Else the middle of the model along the central ray.
+        4. Else the camera target -- an empty scene or a model off screen.
+
+        Worked out once per change (selection or cursor pixel) and cached,
+        because a gamepad at 60-125 Hz must not rebuild the pick index on
+        every frame. Returns a copy: callers may keep it.
+        """
+        scene = self.scene
+        pos = self._cursor_in_viewport()
+        key = (getattr(scene, "version", 0), len(scene.selection),
+               id(getattr(scene, "last_selected", None)),
+               None if pos is None else (round(pos.x()), round(pos.y())))
+        cached = getattr(self, "_nav_pivot_cache", None)
+        if cached is not None and cached[0] == key:
+            return QVector3D(cached[1])
+        point = None
+        last = getattr(scene, "last_selected", None)
+        if last is not None and last in scene.selection:
+            bounds = getattr(scene, "entity_bounds", None)
+            if callable(bounds):
+                lo, hi = bounds(last)
+                if lo is not None:
+                    point = (lo + hi) * 0.5
+        if point is None and scene.selection:
+            lo, hi = scene.selection_bounds()
+            if lo is not None:
+                point = (lo + hi) * 0.5
+        if point is None and pos is not None:
+            point = self._model_point_at(pos.x(), pos.y())
+            if point is None:
+                point = self._point_at_centre_depth(pos.x(), pos.y())
+        if point is None:
+            lo, hi = scene.bounds()
+            if lo is not None:
+                o, d = self._pixel_to_ray(self.width() / 2.0,
+                                          self.height() / 2.0)
+                if o is not None and d is not None:
+                    span = _ray_aabb_span(
+                        (o.x(), o.y(), o.z()), (d.x(), d.y(), d.z()),
+                        (lo.x(), lo.y(), lo.z()), (hi.x(), hi.y(), hi.z()))
+                    if span is not None:
+                        point = o + d * ((span[0] + span[1]) * 0.5)
+        if point is None:
+            point = QVector3D(self.camera.target)
+        self._nav_pivot_cache = (key, QVector3D(point))
+        return QVector3D(point)
+
     def _end_camera_drag(self) -> None:
         """Forget a camera drag in progress (orbit, pan or zoom by drag)."""
         self._last_pos = None
