@@ -76,10 +76,26 @@ jobs:
         run: ./venv/bin/python scripts/pytest_batches.py -m "not slow" --shard ${{ matrix.shard }}/3 tests
 
   appimage:
-    name: AppImage + tarball (x86_64)
+    name: AppImage + tarball (${{ matrix.arch }})
     needs: tests
-    runs-on: ubuntu-22.04
+    # Native builders per arch (#127): PyInstaller bundles for the machine
+    # it runs on, and ubuntu-22.04 stays the x86_64 floor for glibc (see
+    # header). The aarch64 leg builds on 24.04 instead: every PySide6
+    # aarch64 wheel is manylinux_2_39 (glibc 2.39), which a 22.04 runner
+    # (glibc 2.35) cannot install at all — the same floor the Flatpak
+    # runtime already sets.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false            # one arch failing never holds the other
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -122,6 +138,26 @@ jobs:
           ./venv/bin/python -m pip install "$RUNNER_TEMP"/wheels/ingetrazo_core-*.whl
           INGETRAZO_RUST=1 ./venv/bin/python -c "import core._native as n; assert n.native is not None; print('engine:', n.engine())"
 
+      # DWG on aarch64 (#127): the vendored dwg2dxf is an x86_64 ELF, which
+      # formats/dwg_bridge.py now rightly refuses on ARM64, so build it from
+      # the release tarball instead (hash from its dist.sha256, the same one
+      # release-macos.yml builds). x86_64 keeps the vendored binary.
+      - name: DWG converter (LibreDWG aarch64, from source)
+        if: matrix.arch == 'aarch64'
+        run: |
+          set -e
+          V=0.15
+          SHA=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O "https://github.com/LibreDWG/libredwg/releases/download/$V/libredwg-$V.tar.xz"
+          echo "$SHA  libredwg-$V.tar.xz" | sha256sum -c -
+          tar xf "libredwg-$V.tar.xz"
+          cd "libredwg-$V"
+          ./configure --disable-shared --disable-bindings --disable-python >/dev/null
+          make -j"$(nproc)" >/dev/null
+          install -m 0755 programs/dwg2dxf "$GITHUB_WORKSPACE/vendor/libredwg/bin/dwg2dxf"
+          "$GITHUB_WORKSPACE/vendor/libredwg/bin/dwg2dxf" --version || true
+
       # The tests ran in the `tests` job, which this one waits for.
       - name: Build the AppImage and the tarball
         run: packaging/build-appimage.sh dist
@@ -130,7 +166,7 @@ jobs:
       # AppImage. This is the harder question: does it start a real GUI?
       - name: Smoke test with a display
         run: |
-          APP=$(ls dist/IngeTrazo-*-x86_64.AppImage)
+          APP=$(ls dist/IngeTrazo-*-${{ matrix.arch }}.AppImage)
           # No --exit-after flag, so give it a few seconds and require that it
           # was still alive: a crash on startup exits well before the timeout.
           set +e
@@ -148,20 +184,20 @@ jobs:
       # runs after extraction, not just that it was packed.
       - name: Smoke test the tarball
         run: |
-          mkdir -p tarcheck && tar -C tarcheck -xzf dist/IngeTrazo-*-linux-x86_64.tar.gz
+          mkdir -p tarcheck && tar -C tarcheck -xzf dist/IngeTrazo-*-linux-${{ matrix.arch }}.tar.gz
           tarcheck/IngeTrazo-*/ingetrazo --check
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IngeTrazo-AppImage-x86_64
-          path: dist/IngeTrazo-*-x86_64.AppImage
+          name: IngeTrazo-AppImage-${{ matrix.arch }}
+          path: dist/IngeTrazo-*-${{ matrix.arch }}.AppImage
           if-no-files-found: error
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IngeTrazo-tarball-x86_64
-          path: dist/IngeTrazo-*-linux-x86_64.tar.gz
+          name: IngeTrazo-tarball-${{ matrix.arch }}
+          path: dist/IngeTrazo-*-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -175,12 +211,15 @@ jobs:
           gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 \
             || gh release create "${GITHUB_REF_NAME}" --title "IngeTrazo ${GITHUB_REF_NAME}" --generate-notes
           gh release upload "${GITHUB_REF_NAME}" \
-            dist/IngeTrazo-*-x86_64.AppImage \
-            dist/IngeTrazo-*-linux-x86_64.tar.gz --clobber
+            dist/IngeTrazo-*-${{ matrix.arch }}.AppImage \
+            dist/IngeTrazo-*-linux-${{ matrix.arch }}.tar.gz --clobber
           # The example documents, under a name without the version so the
           # website can point at .../releases/latest/download/ for good.
-          (cd examples && zip -q -r ../IngeTrazo-ejemplos.zip .)
-          gh release upload "${GITHUB_REF_NAME}" IngeTrazo-ejemplos.zip --clobber
+          # Attached once, by the x86_64 leg.
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            (cd examples && zip -q -r ../IngeTrazo-ejemplos.zip .)
+            gh release upload "${GITHUB_REF_NAME}" IngeTrazo-ejemplos.zip --clobber
+          fi
   snap:
     name: Snap (x86_64)
     runs-on: ubuntu-22.04

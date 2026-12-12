@@ -102,6 +102,45 @@ jobs:
           echo "shards: ${{ needs.shards.result }}"
           test "${{ needs.shards.result }}" = "success"
 
+  linux-arm64:
+    # ARM64 (aarch64) smoke (#127): the full fast suite stays on x86_64
+    # (release.yml's release gate), but dependencies, imports and the
+    # arch-sensitive packaging tests must pass on ARM64 too — that is the
+    # platform a Linux ARM64 user gets. Native ARM64 runner, same recipe.
+    name: Linux ARM64 smoke
+    if: github.event_name != 'push' || !github.event.repository.private
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+
+      - name: Python dependencies
+        run: |
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet -r requirements.txt
+          python -c "import platform, PySide6, numpy, manifold3d, openskp, openskp.legacy; \
+            assert platform.machine() in ('aarch64', 'arm64'), platform.machine(); \
+            print('deps OK on', platform.machine(), 'PySide6', PySide6.__version__)"
+
+      - name: ARM64-relevant tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pytest -q tests/test_linux_arm64.py \
+            tests/test_dwg_bridge.py tests/test_appimage.py \
+            tests/test_flatpak_ships_bytecode.py
+
   macos-accessibility:
     name: Cocoa accessibility (${{ matrix.runner }})
     if: github.event_name != 'push' || !github.event.repository.private
