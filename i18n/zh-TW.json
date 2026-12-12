@@ -5276,5 +5276,6 @@
  "Select a closed path first": "請先選取一條封閉路徑",
  "Snap to points": "鎖點到點",
  "Snap to the points of point clouds.": "鎖點到點雲中的點。",
+ "On the locked «{layer}» layer: unlock it to move the cloud": "位於已鎖定的「{layer}」圖層：解除鎖定後才能移動點雲",
  "Point clouds are not copied": "點雲不會被複製"
 }

@@ -5300,5 +5300,6 @@
  "Select a closed path first": "Hãy chọn một đường khép kín trước",
  "Snap to points": "Bắt vào điểm",
  "Snap to the points of point clouds.": "Bắt vào các điểm của đám mây điểm.",
+ "On the locked «{layer}» layer: unlock it to move the cloud": "Trên lớp bị khóa «{layer}»: mở khóa lớp để di chuyển đám mây",
  "Point clouds are not copied": "Đám mây điểm không được sao chép"
 }

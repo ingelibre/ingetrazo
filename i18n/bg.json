@@ -5276,5 +5276,6 @@
  "Select a closed path first": "Първо изберете затворен път",
  "Snap to points": "Привличане към точките",
  "Snap to the points of point clouds.": "Привличане към точките на облаците от точки.",
+ "On the locked «{layer}» layer: unlock it to move the cloud": "В заключения слой „{layer}“: отключете го, за да преместите облака",
  "Point clouds are not copied": "Облаците от точки не се копират"
 }

@@ -5273,5 +5273,6 @@
  "Select a closed path first": "まず閉じたパスを選択してください",
  "Snap to points": "点にスナップ",
  "Snap to the points of point clouds.": "点群の点にスナップします。",
+ "On the locked «{layer}» layer: unlock it to move the cloud": "ロックされたレイヤー「{layer}」にあります。点群を移動するにはロックを解除してください",
  "Point clouds are not copied": "点群はコピーされません"
 }

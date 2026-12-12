@@ -1460,6 +1460,7 @@ class MainWindow(QMainWindow):
             return
         self.viewport.history.clear()
         self.viewport.reset_texture_cache()
+        self._index_point_clouds()
         self._current_path = None
         self._import_name = None
         self._saved_version = -1        # recovered ≠ saved: title shows *
@@ -10813,7 +10814,9 @@ class MainWindow(QMainWindow):
         geometry and the undo history are not touched — nor the document's
         bakes and the pick index: redoing them cost seconds, and the extra
         views that come next share a lazy mesh's bake only while this one
-        still holds it (#1092)."""
+        still holds it (#1092). With the contexts shared (main.py's
+        ``_share_gl_contexts``) Qt keeps the context and this costs one
+        upload; a QApplication made without it still gets a new one."""
         vp.forget_uploads()
         vp._vbo_parts.clear()
         vp._edges_version = -1
@@ -12018,6 +12021,7 @@ class MainWindow(QMainWindow):
         self.georef_tray.base_map.sync_from_document()
         self.georef_tray.base_map.sync_photo_mesh()
         self.georef_tray.base_map.sync_point_clouds()
+        self._index_point_clouds()
         repaired = getattr(self.viewport.scene, "load_repairs", 0)
         if repaired:
             # Pieces with a coordinate that is not a number (NaN / inf) were
@@ -14286,9 +14290,29 @@ class MainWindow(QMainWindow):
             note += "  ·  " + tr(
                 "{kept:,} of {total:,} points kept",
                 kept=cloud.point_count, total=cloud.total_points)
+        # Why a click on the scan selects nothing and no tool moves it: say
+        # so while the layer is locked, not after the user unlocked it.
+        layer = scene.layer(POINT_CLOUD_LAYER)
+        if layer is not None and layer.locked:
+            note += "  ·  " + tr(
+                "On the locked «{layer}» layer: unlock it to move the cloud",
+                layer=POINT_CLOUD_LAYER)
         self.statusBar().showMessage(
             tr("Imported {name}", name=path.name) + note, 8000)
         return True
+
+    def _index_point_clouds(self) -> None:
+        """Make the snap index of the document's clouds on a thread
+        (``georef.pointcloud.index_in_background``). An opened scan has
+        none — the import makes it in its reading thread, a document does
+        not store it — and the first hover made it on the UI thread: the
+        cursor stood still for a second or more over five million points.
+        The snap leaves a cloud out until its index is there.
+        ``_cloud_indexing`` is the thread, or ``None``."""
+        from georef.pointcloud import index_in_background
+        clouds = list(getattr(self.viewport.scene, "point_clouds", None)
+                      or ())
+        self._cloud_indexing = index_in_background(clouds) if clouds else None
 
     def _load_point_cloud_threaded(self, path, cap, offset, cb):
         """``(cloud, exc)``: the file read off the UI thread — a scanner

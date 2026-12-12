@@ -52,6 +52,7 @@ from __future__ import annotations
 import io
 import re
 import struct
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -148,7 +149,13 @@ class PointCloud:
         self._shade_row = None
         #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
         self._npz = None
+        #: ``(key, SnapIndex)``, put in place in one assignment (see
+        #: :func:`index_in_background`).
         self._snap_index = None
+        #: The key of the index a thread is making now, and of the one that
+        #: could not be made (no thread tries those points again).
+        self._index_building = None
+        self._index_failed = None
         self._box = None
 
     @property
@@ -236,15 +243,36 @@ class PointCloud:
         # 1e-8 crumbs in the row, which must not count as a new tilt.
         self._shade_row = tuple(round(float(v) / norm, 6) for v in row)
 
+    def _index_key(self) -> tuple:
+        """What a snap index is good for: these very points."""
+        return (self.revision, id(self.positions))
+
     def snap_index(self):
-        """The :class:`SnapIndex` of the points, made on first use; ``None``
-        for a cloud small enough to scan."""
+        """The :class:`SnapIndex` of the points, made on first use — here,
+        on the calling thread; ``None`` for a cloud small enough to scan.
+        The import calls it in its reading thread; the cursor asks
+        :meth:`ready_snap_index` instead, which never waits for one."""
         if self.point_count < SNAP_INDEX_FROM:
             return None
-        key = (self.revision, id(self.positions))
-        if self._snap_index is None or self._snap_index[0] != key:
-            self._snap_index = (key, SnapIndex(self.positions))
-        return self._snap_index[1]
+        key = self._index_key()
+        kept = self._snap_index
+        if kept is None or kept[0] != key:
+            kept = (key, SnapIndex(self.positions))
+            self._snap_index = kept         # one assignment, never half made
+        return kept[1]
+
+    def ready_snap_index(self):
+        """``(ready, index)``, building nothing: ``(True, None)`` for a cloud
+        small enough to scan whole, ``(True, index)`` once the index of the
+        points as they are now is made, ``(False, None)`` while it is not —
+        a thread is making it (:func:`index_in_background`), or nobody
+        has asked yet."""
+        if self.point_count < SNAP_INDEX_FROM:
+            return True, None
+        kept = self._snap_index
+        if kept is not None and kept[0] == self._index_key():
+            return True, kept[1]
+        return False, None
 
     def effective_mode(self) -> str:
         """The colour mode actually drawn: a mode the file has no data for
@@ -703,6 +731,68 @@ class SnapIndex:
             return np.empty(0, dtype=np.int32)
         return np.sort(np.concatenate(
             [self.order[self.starts[c]:self.ends[c]] for c in cells]))
+
+
+#: Held while a thread's index is checked against its cloud and put in
+#: place, and while a thread is given a cloud to index.
+_INDEX_LOCK = threading.Lock()
+
+
+def index_in_background(clouds):
+    """Make the snap index of each of ``clouds`` that needs one, on a thread
+    of its own; returns the thread, or ``None`` when none needs it.
+
+    The import makes the index in its reading thread (:func:`load_point_cloud`),
+    but a document OPENED brings its clouds without one, and the first hover
+    made it on the UI thread: a five-million-point scan held the cursor
+    still for a second or more. The window calls this as the document comes
+    in, and the snap leaves a cloud out (:meth:`PointCloud.ready_snap_index`)
+    until its index is there, instead of waiting for it.
+
+    The index goes in place in ONE assignment, under :data:`_INDEX_LOCK`,
+    and only if the cloud still has the points it was made from (its
+    ``(revision, id(positions))``): the snap sees no index or a whole one,
+    and a cloud whose points changed meanwhile never gets one made for the
+    old points. A cloud already being indexed for the same points is not
+    given to a second thread; one whose index could not be made (memory)
+    is not tried again until its points change."""
+    jobs = []
+    with _INDEX_LOCK:
+        for cloud in clouds:
+            if cloud.point_count < SNAP_INDEX_FROM:
+                continue
+            key = cloud._index_key()
+            kept = cloud._snap_index
+            if (kept is not None and kept[0] == key) \
+                    or key in (cloud._index_building, cloud._index_failed):
+                continue
+            cloud._index_building = key
+            jobs.append((cloud, key, cloud.positions))
+    if not jobs:
+        return None
+
+    def work():
+        for cloud, key, positions in jobs:
+            try:
+                index = SnapIndex(positions)
+            except Exception:  # noqa: BLE001 — the snap goes on without it
+                index = None
+            with _INDEX_LOCK:
+                if cloud._index_building == key:
+                    cloud._index_building = None
+                if cloud._index_key() != key:
+                    continue                # the points changed: stale
+                if index is None:
+                    cloud._index_failed = key
+                else:
+                    cloud._snap_index = (key, index)
+
+    # A daemon, as the pick index's warm-up (views/viewport/_support.py):
+    # closing the window does not wait for it.
+    thread = threading.Thread(target=work, daemon=True,
+                              name="pointcloud-snap-index")
+    thread.start()
+    return thread
 
 
 def nearest_screen_point(positions, mvp, width: float, height: float,
