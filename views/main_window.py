@@ -9313,6 +9313,12 @@ class MainWindow(QMainWindow):
         self._sync_foreign_clipboard()
         if self.viewport.clipboard is None:
             return
+        glued = PasteTool.glued(self.viewport.clipboard)
+        if glued is not None:
+            from core.group import copy_group
+            self._start_place(copy_group(glued))
+            self._tool_label.setText(tr("Tool: {name}", name=tr("Paste")))
+            return
         self.viewport.set_active_tool(PasteTool())
         for action in self._tool_actions.values():
             action.setChecked(False)
