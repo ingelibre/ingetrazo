@@ -8431,6 +8431,15 @@ class ComposerWindow(QMainWindow):
         atlas_btn.clicked.connect(self._on_export_all)
         dis_lay.addWidget(atlas_btn)
         dis_lay.addStretch(1)
+        # Scrolls when it does not fit: the plan sets box (#1519) made the
+        # tab taller than a small screen gives the composer window.
+        from PySide6.QtWidgets import QScrollArea
+        dis_scroll = QScrollArea()
+        dis_scroll.setFrameShape(QScrollArea.NoFrame)
+        dis_scroll.setWidgetResizable(True)
+        dis_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        dis_scroll.setWidget(dis)
+        dis = dis_scroll
         self._tabs.addTab(dis, tr("Layout"))
 
         # -- tab Elementos: the item list — names of one's own and folders
