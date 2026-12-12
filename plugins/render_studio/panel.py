@@ -301,7 +301,7 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
                      serve: bool = False, live: bool = False, reuse_model: bool = False,
                      output: dict | None = None, doc_path=None, section_opts: dict | None = None,
                      progress=None, viewport=None, flat: dict | None = None, shadows: dict | None = None,
-                     fine: dict | None = None):
+                     fine: dict | None = None, delta: dict | None = None, model_token: int | None = None):
     """Export the model (IngeTrazo's own job writer) and add the look (and
     the 360° background, if any). ``serve``: Blender builds the scene and then
     waits for cameras on its input (the live view). ``live``: a draft scene
@@ -406,7 +406,7 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
     except Exception:  # noqa: BLE001 - never stops a render: the symbols, as drawn
         _log.exception("light symbols not read")
         symbols = []
-    shared = _shared_copies(scene)
+    shared = _shared_copies(scene, keep=live, delta=None if reuse_model else delta)
     total = 0
     if progress is not None and not reuse_model:
         try:
@@ -437,6 +437,10 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
             o["path"] = str(Path(data["output"]).with_suffix(o["extension"]).with_name(
                 Path(data["output"]).stem + "-final" + o["extension"]))
         block["output"] = o
+    if model_token is not None:
+        block["model_token"] = model_token
+        if shared.delta_out is not None:
+            block["delta"] = shared.delta_out
     data["studio"] = block
     job.write_text(json.dumps(data, indent=2), encoding="utf-8")
     # Both scripts next to the job: IngeTrazo's (the scene) and ours (the look).
@@ -472,7 +476,13 @@ class _shared_copies:
     """While IngeTrazo's job writer runs: a big model is exported with its copies shared (see
     :data:`INSTANCED_FROM_FACES`), by dropping the camera from the call to ``save_glb``."""
 
-    def __init__(self, scene):
+    keep = False
+    delta_in = None             # what the live Blender holds: {"token", "pieces"} (see gltf.last_export)
+    delta_out = None            # what to tell it to change: {"glb", "drop", "from"}, or None
+
+    def __init__(self, scene, keep: bool = False, delta: dict | None = None):
+        self.delta_in = delta
+        self.keep = keep                # the live view: meshes that did not change are not worked out again
         try:
             self.on = expanded_faces(scene) > INSTANCED_FROM_FACES
         except Exception:  # noqa: BLE001 - never stops a render: the flat export, as before
@@ -487,10 +497,51 @@ class _shared_copies:
         real = self.saved = gltf.save_glb
         _log.info("model exported with its copies shared")
 
+        keep = self.keep and hasattr(gltf, "cached_pieces")      # (an older IngeTrazo has no such cache)
+
         def save_glb(scene, path, face_me=None, only=None, **kwargs):
+            if keep:
+                import sys
+                import time
+                t0 = time.perf_counter()
+                tagged = hasattr(gltf, "last_export")             # (an older IngeTrazo cannot say which pieces changed)
+                with (gltf.cached_pieces(tag=True) if tagged else gltf.cached_pieces()):
+                    done = real(scene, path, None, only, **kwargs)
+                    if tagged and self.delta_in is not None and only is None:
+                        try:
+                            self.delta_out = self._delta(gltf, real, scene, path, kwargs)
+                        except Exception:  # noqa: BLE001 - never stops the preview: Blender reads the whole model
+                            _log.exception("changed pieces not written")
+                            self.delta_out = None
+                st = getattr(gltf, "piece_stats", {})
+                print(f"[Render Studio] model export {time.perf_counter() - t0:.1f} s "
+                      f"(meshes reused {st.get('hit', 0)}, worked out {st.get('miss', 0)})"
+                      + (f" {st['names']}" if st.get("names") else ""),
+                      file=sys.stderr, flush=True)
+                return done
             return real(scene, path, None, only, **kwargs)   # whatever else a newer IngeTrazo asks for
         gltf.save_glb = save_glb
         return self
+
+    def _delta(self, gltf, real, scene, path, kwargs):
+        """Only the pieces of the model that changed since the file the live Blender holds, as a file of their own
+        (``delta.glb`` beside ``path``), with the ids of the pieces it replaces. None when too much changed (the
+        whole model is as cheap) or nothing is known of the earlier one."""
+        now, before = gltf.last_export.get("pieces"), self.delta_in.get("pieces")
+        if not now or not before:
+            return None
+        changed = [p for p, sig in now.items() if before.get(p) != sig]
+        gone = [p for p in before if p not in now]
+        if len(changed) + len(gone) > max(3, len(now) // 2):
+            return None
+        out = {"glb": None, "drop": changed + gone, "from": self.delta_in.get("token")}
+        starts = [gltf.last_export["owners"][p] for p in changed if p in gltf.last_export["owners"]]
+        only = set(gltf.last_export.get("loose") or ()) if "loose" in changed else set()
+        if starts or only:
+            glb = Path(path).with_name("delta.glb")
+            real(scene, glb, None, only, starts=starts, **kwargs)
+            out["glb"] = str(glb)
+        return out
 
     def __exit__(self, *exc):
         if self.saved is not None:
@@ -1386,7 +1437,7 @@ class StudioPanel(QWidget):
         return "eevee"
 
     def live_job(self, work: Path, width: int, height: int, reuse_model: bool = False,
-                 materials: dict | None = None):
+                 materials: dict | None = None, delta: dict | None = None, model_token: int | None = None):
         """The job of the live Blender: the current look and settings, a draft
         in serve mode — EEVEE lightened, or Cycles for the Interior look (the
         Engine and Quality chosen are for Render). ``reuse_model``: the model
@@ -1402,7 +1453,7 @@ class StudioPanel(QWidget):
             materials=self.material_specs() if materials is None else materials, serve=True,
             live=True, reuse_model=reuse_model, doc_path=self.doc_path(),
             section_opts=self.section_tab.settings(), progress=self._export_progress(),
-                viewport=getattr(self.app, "viewport", None))
+                viewport=getattr(self.app, "viewport", None), delta=delta, model_token=model_token)
 
     def window_of_the_program(self):
         """IngeTrazo's main window, or None."""

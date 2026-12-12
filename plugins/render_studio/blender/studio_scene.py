@@ -1967,9 +1967,9 @@ def _water_level(obj, mat_indices, cell):
     return level, faces
 
 
-def build_water_waves(specs, only=None):
+def build_water_waves(specs, only=None, objs=None):
     """Real waves on every face of a material of type «water» whose ``waves`` is above 0. Returns the number
-    of objects given waves."""
+    of objects given waves. ``objs``: on those objects alone."""
     todo = {}
     for mat in _live_materials(only):
         spec = _spec_for(mat, specs)
@@ -1985,7 +1985,7 @@ def build_water_waves(specs, only=None):
     if not todo:
         return 0
     plan, budget = [], WATER_MAX_FACES
-    for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+    for obj in [o for o in (objs if objs is not None else bpy.context.scene.objects) if o.type == "MESH"]:
         for i, slot in enumerate(obj.material_slots):
             if slot.material is not None and slot.material.name in todo:
                 mat, wl, h = todo[slot.material.name]
@@ -3625,7 +3625,7 @@ def _rest_signature(job):
     j = {k: v for k, v in job.items() if k not in ("camera", "output", "width", "height", "samples", "studio")}
     st = job.get("studio") or {}
     # Render Studio's lights (a list) are changed in place by :func:`update`; the Render tab's are not.
-    skip = ("materials", "pbr") + (("lights",) if isinstance(st.get("lights"), list) else ())
+    skip = ("materials", "pbr", "model_token", "delta") + (("lights",) if isinstance(st.get("lights"), list) else ())
     s = {k: v for k, v in st.items() if k not in skip}
     return json.dumps([j, s], sort_keys=True, default=str)
 
@@ -3770,12 +3770,123 @@ def update(job):
     return bpy.context.scene, _STATE["figures"]
 
 
+def _heavy(spec):
+    """Whether a material is a package edited in Blender: it brings its own objects and node groups, which a
+    patch of the model cannot follow. (Grass and waves are modifiers of the objects that wear the material: they
+    go with the objects and are grown again on the new ones.)"""
+    return bool((spec or {}).get("blender"))
+
+
+def _model_patch(job):
+    """The ``delta`` of ``job`` when the model it asks for can be had from the scene that is built by replacing
+    some pieces of it, else None (the scene is built again): the scene holds the model the delta goes from, and
+    nothing besides the model changed (not the materials, not a section, not a style on the objects). When it
+    is None it says why (``INGETRAZO patch model refused: …``)."""
+    st = job.get("studio") or {}
+    d = st.get("delta")
+
+    def no(why):
+        say("patch", "model refused:", why)
+        return None
+
+    if not d or d.get("from") is None:
+        return no("the job has no delta")
+    if _STATE["sig"] is None or not _STATE["pristine"]:
+        return no("the scene keeps no copies of its materials")
+    if _STATE.get("model_token") != d["from"]:
+        return no(f"the scene holds model {_STATE.get('model_token')}, the delta goes from {d['from']}")
+    if st.get("section") or st.get("white_model") or st.get("fix_normals"):
+        return no("a section, a white model or fixed normals")
+    parts = style_parts(st.get("style"))        # (the outlines and the finish are laid over the picture: the objects stay)
+    if parts["surface"] != "real" or parts["paper_sky"]:
+        return no("a style that changes the objects")
+    if _STATE["sig"] != _rest_signature(job):
+        old, new = json.loads(_STATE["sig"]), json.loads(_rest_signature(job))
+        diff = [k for k in sorted(set(old[0]) | set(new[0])) if old[0].get(k) != new[0].get(k)]
+        diff += ["studio." + k for k in sorted(set(old[1]) | set(new[1])) if old[1].get(k) != new[1].get(k)]
+        return no("something besides the model changed: " + ", ".join(diff[:8]))
+    if not _same(_STATE["specs"], st.get("materials") or {}):
+        return no("the materials' settings changed")
+    if not _same(_STATE["pbr"], st.get("pbr") or {}):
+        return no("the texture sets changed")
+    return d
+
+
+def update_model(job):
+    """The scene of ``job`` from the one that is built when only some pieces of the model changed: the objects of
+    the pieces that went are removed, those of the changed ones come from the small file of the job (a .glb
+    with only them) and wear the materials the scene already has (told by ``ingetrazo_matkey``). Anything that
+    cannot be done so builds the scene from scratch, as :func:`build` does. Returns (scene, figures)."""
+    d = _model_patch(job)
+    if d is None:
+        return build(job)
+    t0 = time.perf_counter()
+    st = job.get("studio") or {}
+    specs = st.get("materials") or {}
+    drop = set(d.get("drop") or [])
+    doomed = {}
+    for ob in bpy.data.objects:
+        if ob.get("ingetrazo_piece") in drop:
+            doomed[ob.name] = ob
+            for kid in ob.children_recursive:
+                doomed[kid.name] = kid
+    for ob in doomed.values():                       # what grew from those objects (grass, waves) cannot be left behind
+        for slot in ob.material_slots:
+            if slot.material is not None and _heavy(_spec_for(slot.material, specs)):
+                say("patch", "model refused: the pieces that go wear", slot.material.name, "(a package from Blender)")
+                return build(job)
+    scene = bpy.context.scene
+    datas = {ob.data for ob in doomed.values() if ob.type == "MESH"}
+    if doomed:
+        bpy.data.batch_remove(list(doomed.values()))
+    for me in datas:
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    added = 0
+    if d.get("glb"):
+        had = (set(bpy.data.objects.keys()), set(bpy.data.materials.keys()), set(bpy.data.images.keys()))
+        bpy.ops.import_scene.gltf(filepath=d["glb"])
+        new_objs = [o for o in bpy.data.objects if o.name not in had[0]]
+        new_mats = [m for m in bpy.data.materials if m.name not in had[1]]
+        known = {m.get("ingetrazo_matkey"): m for m in _live_materials() if m not in new_mats and m.get("ingetrazo_matkey")}
+        for nm in new_mats:                          # the importer made its own copy of each material: the scene's one is worn
+            target = known.get(nm.get("ingetrazo_matkey"))
+            if target is None or _heavy(_spec_for(target, specs)):
+                say("patch", "model refused: the changed pieces wear", nm.name,
+                    "(not in the scene)" if target is None else "(a package from Blender)")
+                return build(job)                    # a material the scene lacks, or one that builds more than itself
+        for nm in new_mats:
+            nm.user_remap(known[nm.get("ingetrazo_matkey")])
+            bpy.data.materials.remove(nm)
+        for img in [i for i in bpy.data.images if i.name not in had[2] and i.users == 0]:
+            bpy.data.images.remove(img)
+        objs = [o for o in new_objs if o.type == "MESH"]
+        objs += core["bevel_edges"](objs, "eevee")
+        core["part_two_sided_faces"]({o.data for o in objs})
+        added = len(objs)
+        if specs and st.get("grass", True):
+            build_grass(specs, LIVE_GRASS if st.get("live") else 1.0, only=objs)      # grown on the new objects alone
+        if specs:
+            try:
+                build_water_waves(specs, objs=objs)
+            except Exception as exc:  # noqa: BLE001 - flat water is better than no render
+                say("water waves failed", exc)
+    figures = core["find_figures"]()
+    core["face_figures"](figures, job["camera"])
+    _STATE["figures"] = figures
+    _STATE["model_token"] = st.get("model_token")
+    _expose(scene, job)                              # a model that changed meters differently
+    say("patch", f"model: {len(drop)} pieces replaced ({len(doomed)} objects out, {added} in), "
+        f"{time.perf_counter() - t0:.2f} s")
+    return scene, figures
+
+
 def build(job):
     """The whole scene of ``job`` from scratch: model, materials, sky, lights,
     engine, look and exposure. Returns (scene, figures). Called again, in the
     same Blender, when the live view sends a new job (no restart)."""
     st = job.get("studio") or {}
-    _STATE.update(pristine={}, sig=None, specs=None, pbr=None, figures=None, lights=None)
+    _STATE.update(pristine={}, sig=None, specs=None, pbr=None, figures=None, lights=None, model_token=None)
     if job.get("expert") and not bpy.app.background:
         # A Blender with a window: reading the factory settings would leave it without the window's
         # context (no active object); the scene it started with is emptied instead.
@@ -4010,7 +4121,8 @@ def build(job):
         bpy.app.handlers.render_stats.append(_stats)
     _STATE.update(sig=_rest_signature(job), specs=json.loads(json.dumps(st.get("materials") or {})),
                   pbr=json.loads(json.dumps(st.get("pbr") or {})), figures=figures,
-                  lights=json.loads(json.dumps(st["lights"])) if isinstance(st.get("lights"), list) else None)
+                  lights=json.loads(json.dumps(st["lights"])) if isinstance(st.get("lights"), list) else None,
+                  model_token=st.get("model_token"))
     return scene, figures
 
 
@@ -4080,6 +4192,16 @@ def serve(scene, figures):
                 scene, figures = build(job)
             except Exception as exc:  # noqa: BLE001 - say it; the app starts a new Blender
                 say("error", "reload failed", exc)
+                raise
+            say("ready")
+            continue
+        if req.get("update_model"):
+            try:
+                with open(req["update_model"], encoding="utf-8") as fh:
+                    job = json.load(fh)
+                scene, figures = update_model(job)
+            except Exception as exc:  # noqa: BLE001 - say it; the app starts a new Blender
+                say("error", "model update failed", exc)
                 raise
             say("ready")
             continue
