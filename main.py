@@ -760,6 +760,10 @@ def _parse_headless(argv: list[str]):
                         dest="no_mcp_python", action="store_true",
                         help="refuse run_python: the agent works with the "
                              "named tools only")
+    parser.add_argument("--max-videos", type=int, default=None,
+                        metavar="N",
+                        help="how many videos export_video may render at "
+                             "once (default 1)")
     parser.add_argument("--exit-on-stdin-eof", action="store_true",
                         help="end (code 5) when standard input closes — "
                              "for a parent process that may die")
@@ -815,6 +819,8 @@ def _run_headless(argv: list[str]) -> int:
     bridge.allow_save = bool(args.allow_save)
     bridge.allow_shutdown = bool(args.allow_shutdown)
     bridge.allow_python = not args.no_mcp_python
+    if args.max_videos:
+        bridge.max_videos = max(1, args.max_videos)
     ended = {"by_agent": False}
 
     def _agent_shutdown():
