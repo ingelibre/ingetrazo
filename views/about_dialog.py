@@ -152,7 +152,7 @@ CONTRIBUTORS = [
      "Korean translation of the interface, and the AI key from an "
      "environment variable. In 0.6.2, soft shadows and fixes for "
      "macOS. In 0.6.5, Korean completed, also in the Windows "
-     "installer.",
+     "installer. In 0.6.6, two tests made to pass on macOS (#1876).",
      "https://github.com/ultracat"),
     ("nonasige-ui",
      "Japanese translation of the interface.",
@@ -182,7 +182,7 @@ CONTRIBUTORS = [
     ("BastelBaus",
      "DAE and .skp imports that keep the file's groups, nested and "
      "named, BIM tags inside groups and Help ▸ Documentation. In "
-     "0.6.5, 39 more IFC classes and Expand all / Collapse all.",
+     "0.6.5, 39 more IFC classes and Expand all / Collapse all. In 0.6.6, the BIM table, plan sets, linked PDF indexes and sheets over the AI bridge.",
      "https://github.com/BastelBaus"),
     ("David",
      "The choice of tool cursor: the tool's icon, a crosshair or an "
@@ -291,7 +291,7 @@ CONTRIBUTORS = [
      "https://github.com/consumr"),
     ("David Mavrov",
      "The Bulgarian translation. In 0.6.4, five more translations, "
-     "and in 0.6.5, radius and diameter dimensions.",
+     "and in 0.6.5, radius and diameter dimensions. In 0.6.6, seven translations polished (#1884).",
      "https://github.com/davidsmavrov-debug"),
     ("KuoYaMu",
      "The Traditional Chinese translation.",
@@ -329,14 +329,14 @@ CONTRIBUTORS = [
      "Blender. The Catalan translation (#1497) and the Location tab "
      "of Model Info (#1502). In 0.6.5, also Enscape lights from .skp "
      "files, per-scene data for extensions and Cut Opening flush with "
-     "the wall.",
+     "the wall. In 0.6.6, Cut Opening through layered walls, a faster Render Studio live view and dynamic components kept in .skp export.",
      "https://github.com/moominot"),
     ("renancadastros01-gif",
      "Push/Pull bases kept with Ctrl stay sound and cracked results "
-     "are refused (#1155).",
+     "are refused (#1155). In 0.6.6, section planes and scenes written to IFC as drawings (#1907).",
      "https://github.com/renancadastros01-gif"),
     ("Henry Salinas Flores",
-     "Camera roll with a 3D mouse (#1406).",
+     "Camera roll with a 3D mouse (#1406). In 0.6.6, navigation with a gamepad (#1913).",
      "https://github.com/salinashf"),
     ("sneffetsd",
      "A preference to swap orbit and pan on the middle button "
@@ -382,7 +382,7 @@ CONTRIBUTORS = [
      "https://github.com/Spirou4D"),
     ("Ronaldo Alves",
      "Sheets: a shape's size typed while drawing it, and pictures that "
-     "resize in proportion.",
+     "resize in proportion. In 0.6.6, title-block fields in every language and restoring a picture's proportions.",
      "https://github.com/ronaldogalves"),
     ("Debarghya Saha",
      "Sheets: lines drawn and stretched by their two ends.",
@@ -402,6 +402,18 @@ CONTRIBUTORS = [
     ("FirstLine 3D",
      "The report of a subtracted cylinder that left an open result.",
      "https://github.com/firstline3d"),
+    ("이유노 (Leeyuno0419)",
+     "A standard sheet view shows the whole model through a live section box (#1886).",
+     "https://github.com/Leeyuno0419"),
+    ("ToS (SteBuTOS)",
+     "STL export of the selected objects only (#1873).",
+     "https://github.com/SteBuTOS"),
+    ("Dmitry Wolf",
+     "The report of the Mac trackpad zooming out much faster than in (#1887).",
+     "https://github.com/diimdeep"),
+    ("jftabellano-hub",
+     "The report of rings inside a raised frame that would not push up (#1853).",
+     "https://github.com/jftabellano-hub"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.
