@@ -5318,5 +5318,6 @@
  "Back to the view before the last camera move.": "Torna alla vista di prima dell'ultimo movimento della camera.",
  "Forward again, after Previous View.": "Di nuovo avanti, dopo Vista precedente.",
  "No previous view.": "Nessuna vista precedente.",
- "No next view.": "Nessuna vista successiva."
+ "No next view.": "Nessuna vista successiva.",
+ "Export selected objects only": "Esporta solo gli oggetti selezionati"
 }

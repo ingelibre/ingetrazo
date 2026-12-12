@@ -5318,5 +5318,6 @@
  "Back to the view before the last camera move.": "回到上次移动相机之前的视图。",
  "Forward again, after Previous View.": "在“上一视图”之后再次前进。",
  "No previous view.": "没有上一视图。",
- "No next view.": "没有下一视图。"
+ "No next view.": "没有下一视图。",
+ "Export selected objects only": "仅导出选定对象"
 }

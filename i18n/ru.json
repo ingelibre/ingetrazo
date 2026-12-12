@@ -5318,5 +5318,6 @@
  "Back to the view before the last camera move.": "Вернуться к виду до последнего движения камеры.",
  "Forward again, after Previous View.": "Снова вперёд, после «Предыдущий вид».",
  "No previous view.": "Нет предыдущего вида.",
- "No next view.": "Нет следующего вида."
+ "No next view.": "Нет следующего вида.",
+ "Export selected objects only": "Экспортировать только выбранные объекты"
 }

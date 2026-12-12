@@ -5321,5 +5321,6 @@
  "Back to the view before the last camera move.": "回到上次移動相機之前的視圖。",
  "Forward again, after Previous View.": "在「上一個視圖」之後再次前進。",
  "No previous view.": "沒有上一個視圖。",
- "No next view.": "沒有下一個視圖。"
+ "No next view.": "沒有下一個視圖。",
+ "Export selected objects only": "僅匯出選取的物件"
 }

@@ -5326,5 +5326,6 @@
  "Back to the view before the last camera move.": "Повернутися до вигляду перед останнім рухом камери.",
  "Forward again, after Previous View.": "Знову вперед, після «Попередній вигляд».",
  "No previous view.": "Немає попереднього вигляду.",
- "No next view.": "Немає наступного вигляду."
+ "No next view.": "Немає наступного вигляду.",
+ "Export selected objects only": "Експортувати лише вибрані об’єкти"
 }

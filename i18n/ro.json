@@ -5317,5 +5317,6 @@
  "Back to the view before the last camera move.": "Înapoi la vederea de dinaintea ultimei mișcări a camerei.",
  "Forward again, after Previous View.": "Din nou înainte, după Vederea anterioară.",
  "No previous view.": "Nu există o vedere anterioară.",
- "No next view.": "Nu există o vedere următoare."
+ "No next view.": "Nu există o vedere următoare.",
+ "Export selected objects only": "Exportă doar obiectele selectate"
 }

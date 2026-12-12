@@ -5317,5 +5317,6 @@
  "Back to the view before the last camera move.": "Kameraren azken mugimenduaren aurreko ikuspegira itzuli.",
  "Forward again, after Previous View.": "Berriro aurrera, Aurreko ikuspegiaren ondoren.",
  "No previous view.": "Ez dago aurreko ikuspegirik.",
- "No next view.": "Ez dago hurrengo ikuspegirik."
+ "No next view.": "Ez dago hurrengo ikuspegirik.",
+ "Export selected objects only": "Esportatu hautatutako objektuak soilik"
 }

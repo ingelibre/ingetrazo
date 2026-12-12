@@ -5318,5 +5318,6 @@
  "Back to the view before the last camera move.": "最後にカメラを動かす前のビューに戻ります。",
  "Forward again, after Previous View.": "「前のビュー」の後で、再び先に進みます。",
  "No previous view.": "前のビューはありません。",
- "No next view.": "次のビューはありません。"
+ "No next view.": "次のビューはありません。",
+ "Export selected objects only": "選択したオブジェクトのみをエクスポート"
 }

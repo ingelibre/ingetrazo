@@ -289,5 +289,6 @@
  "Back to the view before the last camera move.": "Back to the view before the last camera move.",
  "Forward again, after Previous View.": "Forward again, after Previous View.",
  "No previous view.": "No previous view.",
- "No next view.": "No next view."
+ "No next view.": "No next view.",
+ "Export selected objects only": "Export selected objects only"
 }

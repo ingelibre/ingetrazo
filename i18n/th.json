@@ -5321,5 +5321,6 @@
  "Back to the view before the last camera move.": "กลับไปยังมุมมองก่อนการเคลื่อนกล้องครั้งล่าสุด",
  "Forward again, after Previous View.": "ไปข้างหน้าอีกครั้ง หลังจากมุมมองก่อนหน้า",
  "No previous view.": "ไม่มีมุมมองก่อนหน้า",
- "No next view.": "ไม่มีมุมมองถัดไป"
+ "No next view.": "ไม่มีมุมมองถัดไป",
+ "Export selected objects only": "ส่งออกเฉพาะวัตถุที่เลือกเท่านั้น"
 }

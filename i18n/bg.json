@@ -5321,5 +5321,6 @@
  "Back to the view before the last camera move.": "Назад към изгледа преди последното движение на камерата.",
  "Forward again, after Previous View.": "Отново напред, след „Предишен изглед“.",
  "No previous view.": "Няма предишен изглед.",
- "No next view.": "Няма следващ изглед."
+ "No next view.": "Няма следващ изглед.",
+ "Export selected objects only": "Експортиране само на избраните обекти"
 }

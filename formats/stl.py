@@ -24,10 +24,29 @@ _MAX_FLOAT32 = 3.4028234663852886e38
 _BATCH_SIZE = 4096
 
 
-def _faces(scene):
+def _faces(scene, selection_only: bool = False):
     """Every renderable face in WORLD space: loose mesh + groups. Component
     instances share a prototype mesh in local coordinates, so their faces
     come from a transformed copy."""
+    if selection_only:
+        from core.mesh import Face
+        from core.group import Group, world_mesh
+
+        sel = getattr(scene, "selection", ())
+        seen_faces = set()
+        for item in sel:
+            if isinstance(item, Face):
+                if getattr(scene, "entity_visible", lambda _: True)(item):
+                    if id(item) not in seen_faces:
+                        seen_faces.add(id(item))
+                        yield item
+            elif isinstance(item, Group):
+                if (not getattr(scene, "entity_visible", lambda _: True)(item)
+                        or getattr(item, "billboard", False)):
+                    continue
+                yield from world_mesh(item).faces
+        return
+
     if hasattr(scene, "render_faces"):
         groups = getattr(scene, "groups", [])
         if not any(getattr(g, "xform", None) is not None for g in groups):
@@ -47,10 +66,10 @@ def _faces(scene):
         yield from scene.faces
 
 
-def iter_triangles(scene):
-    """Yield ``(a, b, c)`` world-space triangles for the whole scene."""
+def iter_triangles(scene, selection_only: bool = False):
+    """Yield ``(a, b, c)`` world-space triangles for the scene or selection."""
     from .meshexport import export_triangles
-    for face in _faces(scene):
+    for face in _faces(scene, selection_only=selection_only):
         yield from export_triangles(face)
 
 
@@ -312,12 +331,13 @@ def add_stl_mesh(scene, path, target) -> None:
     scene.version += 1
 
 
-def save_stl(scene, path, unit: str = "m") -> None:
-    """Write the scene as a binary STL to ``path``, its coordinates in
-    ``unit`` (a key of ``STL_UNITS``). The model is in metres; a slicer reads
-    an STL as millimetres, so a metre file came in 1000x too small (#513)."""
+def save_stl(scene, path, unit: str = "m", selection_only: bool = False) -> None:
+    """Write the scene (or current selection) as a binary STL to ``path``, its
+    coordinates in ``unit`` (a key of ``STL_UNITS``). The model is in metres; a
+    slicer reads an STL as millimetres, so a metre file came in 1000x too small
+    (#513)."""
     scale = 1.0 / STL_UNITS[unit]
-    tris = list(iter_triangles(scene))
+    tris = list(iter_triangles(scene, selection_only=selection_only))
     with open(Path(path), "wb") as f:
         f.write(b"IngeTrazo STL export".ljust(80, b"\x00"))  # 80-byte header
         f.write(struct.pack("<I", len(tris)))

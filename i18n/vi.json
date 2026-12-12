@@ -5345,5 +5345,6 @@
  "Back to the view before the last camera move.": "Quay lại góc nhìn trước lần di chuyển camera cuối cùng.",
  "Forward again, after Previous View.": "Tiến lên lại, sau Góc nhìn trước.",
  "No previous view.": "Không có góc nhìn trước.",
- "No next view.": "Không có góc nhìn tiếp theo."
+ "No next view.": "Không có góc nhìn tiếp theo.",
+ "Export selected objects only": "Chỉ xuất các đối tượng đã chọn"
 }

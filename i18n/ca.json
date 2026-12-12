@@ -5320,5 +5320,6 @@
  "Back to the view before the last camera move.": "Torna a la vista d'abans de l'últim moviment de la càmera.",
  "Forward again, after Previous View.": "Endavant de nou, després de Vista anterior.",
  "No previous view.": "No hi ha cap vista anterior.",
- "No next view.": "No hi ha cap vista següent."
+ "No next view.": "No hi ha cap vista següent.",
+ "Export selected objects only": "Exporta només els objectes seleccionats"
 }
