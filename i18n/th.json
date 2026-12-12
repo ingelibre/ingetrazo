@@ -5322,5 +5322,6 @@
  "Forward again, after Previous View.": "ไปข้างหน้าอีกครั้ง หลังจากมุมมองก่อนหน้า",
  "No previous view.": "ไม่มีมุมมองก่อนหน้า",
  "No next view.": "ไม่มีมุมมองถัดไป",
- "Export selected objects only": "ส่งออกเฉพาะวัตถุที่เลือกเท่านั้น"
+ "Export selected objects only": "ส่งออกเฉพาะวัตถุที่เลือกเท่านั้น",
+ "Scale handles": "จุดจับปรับขนาด"
 }

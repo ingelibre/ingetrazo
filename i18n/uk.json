@@ -5327,5 +5327,6 @@
  "Forward again, after Previous View.": "Знову вперед, після «Попередній вигляд».",
  "No previous view.": "Немає попереднього вигляду.",
  "No next view.": "Немає наступного вигляду.",
- "Export selected objects only": "Експортувати лише вибрані об’єкти"
+ "Export selected objects only": "Експортувати лише вибрані об’єкти",
+ "Scale handles": "Маркери масштабування"
 }

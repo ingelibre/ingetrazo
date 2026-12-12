@@ -5322,5 +5322,6 @@
  "Forward again, after Previous View.": "ໄປໜ້າອີກຄັ້ງ, ຫຼັງຈາກມຸມມອງກ່ອນໜ້າ.",
  "No previous view.": "ບໍ່ມີມຸມມອງກ່ອນໜ້າ.",
  "No next view.": "ບໍ່ມີມຸມມອງຖັດໄປ.",
- "Export selected objects only": "ສົ່ງອອກສະເພາະວັດຖຸທີ່ເລືອກເທົ່ານັ້ນ"
+ "Export selected objects only": "ສົ່ງອອກສະເພາະວັດຖຸທີ່ເລືອກເທົ່ານັ້ນ",
+ "Scale handles": "ຕົວຈັບປັບຂະໜາດ"
 }

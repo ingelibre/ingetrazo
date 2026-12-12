@@ -5319,5 +5319,6 @@
  "Forward again, after Previous View.": "「前のビュー」の後で、再び先に進みます。",
  "No previous view.": "前のビューはありません。",
  "No next view.": "次のビューはありません。",
- "Export selected objects only": "選択したオブジェクトのみをエクスポート"
+ "Export selected objects only": "選択したオブジェクトのみをエクスポート",
+ "Scale handles": "スケールハンドル"
 }

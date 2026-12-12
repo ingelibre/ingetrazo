@@ -5318,5 +5318,6 @@
  "Forward again, after Previous View.": "Avanza de nuevo, después de Vista anterior.",
  "No previous view.": "No hay vista anterior.",
  "No next view.": "No hay vista siguiente.",
- "Export selected objects only": "Exportar solo los objetos seleccionados"
+ "Export selected objects only": "Exportar solo los objetos seleccionados",
+ "Scale handles": "Tiradores de escala"
 }
