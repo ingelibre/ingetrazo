@@ -5481,5 +5481,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Стандарден поглед на лист го прикажува целиот модел и покрај активната кутија за пресек (#1886).",
  "STL export of the selected objects only (#1873).": "Извоз во STL само на избраните објекти (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Пријавата дека тракпедот на Mac оддалечува многу побрзо отколку што приближува (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Пријавата за прстени во подигната рамка што не се креваат (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Пријавата за прстени во подигната рамка што не се креваат (#1853).",
+ "Axonometric view": "Аксонометриски поглед",
+ "Front view": "Поглед од напред",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Вклучено: помал објект изгледа помал. Исклучено: секоја слика ја исполнува својата ќелија.",
+ "One object per column": "Еден објект по колона",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Својствата и сликите се редат одозгора надолу, како во преглед на врати. Без наслови на групи и меѓузбирови.",
+ "One object per row": "Еден објект по ред",
+ "Overall depth": "Вкупна длабочина",
+ "Overall height": "Вкупна висина",
+ "Overall width": "Вкупна ширина",
+ "Picture height": "Висина на сликата",
+ "Picture: {view}": "Слика: {view}",
+ "Pictures at the same scale": "Слики во ист размер",
+ "Pictures from the other side": "Слики од другата страна",
+ "Pictures in colour": "Слики во боја",
+ "Top above storey": "Горен раб над катот",
+ "Width × height": "Ширина × висина"
 }

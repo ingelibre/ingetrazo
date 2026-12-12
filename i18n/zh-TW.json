@@ -5485,5 +5485,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "圖紙上的標準視圖即使有即時剖切框也顯示整個模型（#1886）。",
  "STL export of the selected objects only (#1873).": "僅匯出所選物件的 STL（#1873）。",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "回報 Mac 觸控板縮小比放大快得多（#1887）。",
- "The report of rings inside a raised frame that would not push up (#1853).": "回報抬高框架內的環無法推起（#1853）。"
+ "The report of rings inside a raised frame that would not push up (#1853).": "回報抬高框架內的環無法推起（#1853）。",
+ "Axonometric view": "軸測圖",
+ "Front view": "正視圖",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "開啟：較小的物件顯示得較小。關閉：每張圖填滿其儲存格。",
+ "One object per column": "每欄一個物件",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "屬性和圖片由上而下排列，如同門表。沒有群組標題和小計。",
+ "One object per row": "每列一個物件",
+ "Overall depth": "總深度",
+ "Overall height": "總高度",
+ "Overall width": "總寬度",
+ "Picture height": "圖片高度",
+ "Picture: {view}": "圖片：{view}",
+ "Pictures at the same scale": "圖片使用相同比例",
+ "Pictures from the other side": "從另一側看的圖片",
+ "Pictures in colour": "彩色圖片",
+ "Top above storey": "樓層以上頂部高度",
+ "Width × height": "寬 × 高"
 }

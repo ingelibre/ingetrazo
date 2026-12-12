@@ -1168,7 +1168,12 @@ class TablaBim:
     with ``*`` / ``?`` matched against name, class, type, storey, layer
     and material, as in the BIM panel) narrow the objects. A long table
     is split over several sheets like the index: ``per_page`` rows per
-    element (0 = all), ``page`` picks the slice."""
+    element (0 = all), ``page`` picks the slice.
+
+    ``orientation`` = ``"columns"`` turns the table: one object per column,
+    its properties down the side, as door and window schedules are drawn;
+    ``per_page`` then counts objects too. Columns ``"pic:plan"``,
+    ``"pic:front"`` and ``"pic:axo"`` draw the object."""
 
     x_mm: float = 20.0
     y_mm: float = 20.0
@@ -1176,6 +1181,14 @@ class TablaBim:
     title: str = ""
     show_title: bool = True
     size_pt: float = 8.0
+    orientation: str = "rows"     # rows | columns: what an object takes
+    #: Height of a cell that holds a picture, paper mm.
+    picture_mm: float = 25.0
+    #: The pictures of one view all at one scale, so sizes compare; off,
+    #: each fills its cell.
+    picture_same_scale: bool = True
+    picture_colour: bool = True   # the materials' colours; off: lines only
+    picture_flip: bool = False    # looked at from the other side
     mode: str = "summary"         # summary | list
     #: Up to three property keys to group by, outermost first
     #: (``["outline:1", "class"]``: per top outliner group, then class).
@@ -1223,15 +1236,31 @@ class TablaBim:
     def title_mm(self) -> float:
         return self.text_mm() * self.TITLE_FACTOR if self.show_title else 0.0
 
-    def height_mm(self, n_rows: int) -> float:
+    def picture_height_mm(self) -> float:
+        """The height of a cell with a picture: never less than a text
+        row's."""
+        return max(float(self.picture_mm), self.row_mm())
+
+    def height_mm(self, n_rows: int, n_pictured: int = 0) -> float:
         """The box for ``n_rows`` body rows plus the header and the total
-        row: it grows with the model. A paged element keeps the height of
-        a FULL page so the slices on every sheet line up."""
-        if self.per_page > 0:
-            n_rows = max(n_rows, self.per_page)
+        row: it grows with the model. ``n_pictured`` of them hold pictures.
+        A paged element keeps the height of a FULL page so the slices on
+        every sheet line up. With one object per column the rows are its
+        properties, whatever the number of objects."""
+        from core.bim_table import has_pictures, in_columns, is_picture
+        from core.bim_table import table_columns
+        box = 2 * self.PAD_MM + self.title_mm()
+        if in_columns(self):
+            return box + sum(
+                self.picture_height_mm() if is_picture(k) else self.row_mm()
+                for k in table_columns(self))
+        if self.per_page > n_rows:
+            if has_pictures(self):
+                n_pictured += self.per_page - n_rows
+            n_rows = self.per_page
         extra = int(bool(self.show_header)) + int(bool(self.show_total))
-        return (2 * self.PAD_MM + self.title_mm()
-                + self.row_mm() * max(n_rows + extra, 1))
+        return (box + self.row_mm() * max(n_rows - n_pictured + extra, 1)
+                + self.picture_height_mm() * n_pictured)
 
 
 @dataclass

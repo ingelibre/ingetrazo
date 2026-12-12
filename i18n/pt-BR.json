@@ -5488,5 +5488,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Uma vista padrão da prancha mostra o modelo inteiro apesar da caixa de corte ativa (#1886).",
  "STL export of the selected objects only (#1873).": "Exportação STL apenas dos objetos selecionados (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "O relato de que o trackpad do Mac afastava muito mais rápido do que aproximava (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "O relato de anéis dentro de uma moldura elevada que não subiam (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "O relato de anéis dentro de uma moldura elevada que não subiam (#1853).",
+ "Axonometric view": "Vista axonométrica",
+ "Front view": "Vista frontal",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Ativado: um objeto menor aparece menor. Desativado: cada imagem preenche sua célula.",
+ "One object per column": "Um objeto por coluna",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "As propriedades e as imagens ficam de cima para baixo, como em um mapa de portas. Sem títulos de grupo nem subtotais.",
+ "One object per row": "Um objeto por linha",
+ "Overall depth": "Profundidade total",
+ "Overall height": "Altura total",
+ "Overall width": "Largura total",
+ "Picture height": "Altura da imagem",
+ "Picture: {view}": "Imagem: {view}",
+ "Pictures at the same scale": "Imagens na mesma escala",
+ "Pictures from the other side": "Imagens do outro lado",
+ "Pictures in colour": "Imagens em cores",
+ "Top above storey": "Topo acima do pavimento",
+ "Width × height": "Largura × altura"
 }

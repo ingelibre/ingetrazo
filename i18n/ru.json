@@ -5482,5 +5482,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Стандартный вид на листе показывает всю модель, несмотря на активный секущий бокс (#1886).",
  "STL export of the selected objects only (#1873).": "Экспорт в STL только выбранных объектов (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Сообщение о том, что трекпад Mac отдалял намного быстрее, чем приближал (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Сообщение о кольцах в поднятой рамке, которые не поднимались (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Сообщение о кольцах в поднятой рамке, которые не поднимались (#1853).",
+ "Axonometric view": "Аксонометрия",
+ "Front view": "Вид спереди",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Вкл.: меньший объект выглядит меньше. Выкл.: каждое изображение заполняет свою ячейку.",
+ "One object per column": "Один объект в столбце",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Свойства и изображения идут сверху вниз, как в ведомости дверей. Без заголовков групп и промежуточных итогов.",
+ "One object per row": "Один объект в строке",
+ "Overall depth": "Общая глубина",
+ "Overall height": "Общая высота",
+ "Overall width": "Общая ширина",
+ "Picture height": "Высота изображения",
+ "Picture: {view}": "Изображение: {view}",
+ "Pictures at the same scale": "Изображения в одном масштабе",
+ "Pictures from the other side": "Изображения с другой стороны",
+ "Pictures in colour": "Цветные изображения",
+ "Top above storey": "Верх над этажом",
+ "Width × height": "Ширина × высота"
 }

@@ -5485,5 +5485,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Стандартен изглед на лист показва целия модел въпреки активната кутия за сечение (#1886).",
  "STL export of the selected objects only (#1873).": "Износ в STL само на избраните обекти (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Сигналът, че тракпадът на Mac отдалечава много по-бързо, отколкото приближава (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Сигналът за пръстени в повдигната рамка, които не се избутват нагоре (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Сигналът за пръстени в повдигната рамка, които не се избутват нагоре (#1853).",
+ "Axonometric view": "Аксонометричен изглед",
+ "Front view": "Изглед отпред",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Вкл.: по-малък обект изглежда по-малък. Изкл.: всяко изображение запълва клетката си.",
+ "One object per column": "Един обект в колона",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Свойствата и изображенията са подредени отгоре надолу, както в спецификация на врати. Без заглавия на групи и междинни суми.",
+ "One object per row": "Един обект на ред",
+ "Overall depth": "Обща дълбочина",
+ "Overall height": "Обща височина",
+ "Overall width": "Обща ширина",
+ "Picture height": "Височина на изображението",
+ "Picture: {view}": "Изображение: {view}",
+ "Pictures at the same scale": "Изображения в еднакъв мащаб",
+ "Pictures from the other side": "Изображения от другата страна",
+ "Pictures in colour": "Цветни изображения",
+ "Top above storey": "Горен край над етажа",
+ "Width × height": "Ширина × височина"
 }

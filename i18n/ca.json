@@ -5484,5 +5484,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Una vista estàndard de làmina mostra tot el model malgrat la caixa de secció activa (#1886).",
  "STL export of the selected objects only (#1873).": "Exportació STL només dels objectes seleccionats (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "L'avís que el trackpad del Mac allunyava molt més ràpid del que apropava (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "L'avís d'anells dins d'un marc aixecat que no es deixaven pujar (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "L'avís d'anells dins d'un marc aixecat que no es deixaven pujar (#1853).",
+ "Axonometric view": "Vista axonomètrica",
+ "Front view": "Vista frontal",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Activat: un objecte més petit es veu més petit. Desactivat: cada dibuix omple la seva cel·la.",
+ "One object per column": "Un objecte per columna",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Les propietats i els dibuixos van cap avall, com en un quadre de portes. Sense títols de grup ni subtotals.",
+ "One object per row": "Un objecte per fila",
+ "Overall depth": "Fondària total",
+ "Overall height": "Alçada total",
+ "Overall width": "Amplada total",
+ "Picture height": "Alçada del dibuix",
+ "Picture: {view}": "Dibuix: {view}",
+ "Pictures at the same scale": "Dibuixos a la mateixa escala",
+ "Pictures from the other side": "Dibuixos des de l'altre costat",
+ "Pictures in colour": "Dibuixos en color",
+ "Top above storey": "Part superior sobre la planta",
+ "Width × height": "Amplada × alçada"
 }

@@ -5482,5 +5482,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "시트의 표준 보기는 실시간 단면 상자가 있어도 모델 전체를 표시 (#1886).",
  "STL export of the selected objects only (#1873).": "선택한 객체만 STL로 내보내기 (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Mac 트랙패드의 축소가 확대보다 훨씬 빠르다는 보고 (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "올린 프레임 안의 링이 올라가지 않는다는 보고 (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "올린 프레임 안의 링이 올라가지 않는다는 보고 (#1853).",
+ "Axonometric view": "액소노메트릭 뷰",
+ "Front view": "정면도",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "켬: 작은 객체는 작게 보입니다. 끔: 각 그림이 셀을 채웁니다.",
+ "One object per column": "열마다 객체 하나",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "문 일람표처럼 속성과 그림을 위에서 아래로 배치합니다. 그룹 제목과 소계는 없습니다.",
+ "One object per row": "행마다 객체 하나",
+ "Overall depth": "전체 깊이",
+ "Overall height": "전체 높이",
+ "Overall width": "전체 너비",
+ "Picture height": "그림 높이",
+ "Picture: {view}": "그림: {view}",
+ "Pictures at the same scale": "그림을 같은 축척으로",
+ "Pictures from the other side": "반대쪽에서 본 그림",
+ "Pictures in colour": "컬러 그림",
+ "Top above storey": "층 위 상단 높이",
+ "Width × height": "너비 × 높이"
 }

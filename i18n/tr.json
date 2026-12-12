@@ -5481,5 +5481,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Paftadaki standart görünüm, etkin kesit kutusuna rağmen modelin tamamını gösterir (#1886).",
  "STL export of the selected objects only (#1873).": "Yalnızca seçili nesnelerin STL dışa aktarımı (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Mac dokunmatik yüzeyinin yakınlaştırmadan çok daha hızlı uzaklaştırdığı bildirimi (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Yükseltilmiş bir çerçevedeki halkaların yukarı itilemediği bildirimi (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Yükseltilmiş bir çerçevedeki halkaların yukarı itilemediği bildirimi (#1853).",
+ "Axonometric view": "Aksonometrik görünüş",
+ "Front view": "Ön görünüş",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Açık: küçük nesne daha küçük görünür. Kapalı: her resim hücresini doldurur.",
+ "One object per column": "Sütun başına bir nesne",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Özellikler ve resimler, kapı listesinde olduğu gibi yukarıdan aşağıya dizilir. Grup başlığı ve ara toplam yoktur.",
+ "One object per row": "Satır başına bir nesne",
+ "Overall depth": "Toplam derinlik",
+ "Overall height": "Toplam yükseklik",
+ "Overall width": "Toplam genişlik",
+ "Picture height": "Resim yüksekliği",
+ "Picture: {view}": "Resim: {view}",
+ "Pictures at the same scale": "Resimler aynı ölçekte",
+ "Pictures from the other side": "Resimler diğer taraftan",
+ "Pictures in colour": "Renkli resimler",
+ "Top above storey": "Kat üzerindeki üst kot",
+ "Width × height": "Genişlik × yükseklik"
 }

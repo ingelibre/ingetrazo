@@ -5481,5 +5481,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Μια τυπική όψη φύλλου δείχνει όλο το μοντέλο παρά το ενεργό κουτί τομής (#1886).",
  "STL export of the selected objects only (#1873).": "Εξαγωγή STL μόνο των επιλεγμένων αντικειμένων (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Η αναφορά ότι το trackpad του Mac απομάκρυνε πολύ πιο γρήγορα απ' ό,τι πλησίαζε (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Η αναφορά για δακτυλίους μέσα σε υψωμένο πλαίσιο που δεν ανέβαιναν (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Η αναφορά για δακτυλίους μέσα σε υψωμένο πλαίσιο που δεν ανέβαιναν (#1853).",
+ "Axonometric view": "Αξονομετρική όψη",
+ "Front view": "Μπροστινή όψη",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Ενεργό: ένα μικρότερο αντικείμενο φαίνεται μικρότερο. Ανενεργό: κάθε εικόνα γεμίζει το κελί της.",
+ "One object per column": "Ένα αντικείμενο ανά στήλη",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Οι ιδιότητες και οι εικόνες μπαίνουν από πάνω προς τα κάτω, όπως σε πίνακα κουφωμάτων. Χωρίς τίτλους ομάδων και μερικά σύνολα.",
+ "One object per row": "Ένα αντικείμενο ανά γραμμή",
+ "Overall depth": "Συνολικό βάθος",
+ "Overall height": "Συνολικό ύψος",
+ "Overall width": "Συνολικό πλάτος",
+ "Picture height": "Ύψος εικόνας",
+ "Picture: {view}": "Εικόνα: {view}",
+ "Pictures at the same scale": "Εικόνες στην ίδια κλίμακα",
+ "Pictures from the other side": "Εικόνες από την άλλη πλευρά",
+ "Pictures in colour": "Έγχρωμες εικόνες",
+ "Top above storey": "Άνω άκρο πάνω από τον όροφο",
+ "Width × height": "Πλάτος × ύψος"
 }

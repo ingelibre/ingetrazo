@@ -5509,5 +5509,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Khung nhìn tiêu chuẩn trên bản vẽ hiện toàn bộ mô hình dù có hộp cắt đang bật (#1886).",
  "STL export of the selected objects only (#1873).": "Xuất STL chỉ các đối tượng đã chọn (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Báo cáo trackpad của Mac thu nhỏ nhanh hơn nhiều so với phóng to (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Báo cáo các vòng trong khung đã nâng không đẩy lên được (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Báo cáo các vòng trong khung đã nâng không đẩy lên được (#1853).",
+ "Axonometric view": "Hình chiếu trục đo",
+ "Front view": "Mặt trước",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Bật: đối tượng nhỏ hơn trông nhỏ hơn. Tắt: mỗi hình lấp đầy ô của nó.",
+ "One object per column": "Mỗi cột một đối tượng",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Thuộc tính và hình xếp từ trên xuống, như trong bảng thống kê cửa. Không có tiêu đề nhóm và tổng phụ.",
+ "One object per row": "Mỗi hàng một đối tượng",
+ "Overall depth": "Chiều sâu tổng thể",
+ "Overall height": "Chiều cao tổng thể",
+ "Overall width": "Chiều rộng tổng thể",
+ "Picture height": "Chiều cao hình",
+ "Picture: {view}": "Hình: {view}",
+ "Pictures at the same scale": "Các hình cùng tỷ lệ",
+ "Pictures from the other side": "Hình từ phía bên kia",
+ "Pictures in colour": "Hình có màu",
+ "Top above storey": "Đỉnh so với sàn tầng",
+ "Width × height": "Rộng × cao"
 }

@@ -5482,5 +5482,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Eine Standardansicht im Plan zeigt das ganze Modell trotz aktiver Schnittbox (#1886).",
  "STL export of the selected objects only (#1873).": "STL-Export nur der ausgewählten Objekte (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Die Meldung, dass das Mac-Trackpad viel schneller heraus- als hineinzoomte (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Die Meldung von Ringen in einem angehobenen Rahmen, die sich nicht hochziehen ließen (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Die Meldung von Ringen in einem angehobenen Rahmen, die sich nicht hochziehen ließen (#1853).",
+ "Axonometric view": "Axonometrie",
+ "Front view": "Vorderansicht",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Ein: Ein kleineres Objekt erscheint kleiner. Aus: Jedes Bild füllt seine Zelle.",
+ "One object per column": "Ein Objekt pro Spalte",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Eigenschaften und Bilder stehen untereinander, wie in einer Türliste. Ohne Gruppenüberschriften und Zwischensummen.",
+ "One object per row": "Ein Objekt pro Zeile",
+ "Overall depth": "Gesamttiefe",
+ "Overall height": "Gesamthöhe",
+ "Overall width": "Gesamtbreite",
+ "Picture height": "Bildhöhe",
+ "Picture: {view}": "Bild: {view}",
+ "Pictures at the same scale": "Bilder im gleichen Maßstab",
+ "Pictures from the other side": "Bilder von der anderen Seite",
+ "Pictures in colour": "Bilder in Farbe",
+ "Top above storey": "Oberkante über Geschoss",
+ "Width × height": "Breite × Höhe"
 }

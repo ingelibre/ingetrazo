@@ -23,9 +23,9 @@ from PySide6.QtCore import (QEvent, QLineF, QPoint, QPointF, QRectF, QSize,
                             QSizeF, Qt, QTimer)
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QKeySequence,
                            QWheelEvent,
-                           QPageLayout, QPageSize, QPainter, QPalette,
-                           QPdfWriter,
-                           QPen, QShortcut, QTransform, QVector3D)
+                           QPageLayout, QPageSize, QPainter,
+                           QPainterPath, QPalette, QPdfWriter,
+                           QPen, QPolygonF, QShortcut, QTransform, QVector3D)
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
                                QFileDialog, QFormLayout, QGraphicsItem,
                                QGraphicsTextItem,
@@ -1771,10 +1771,11 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     needs; when they do not fit ``w_mm`` the text columns give up room
     first (their text is elided), then every column alike."""
     from PySide6.QtGui import QFontMetricsF
-    from core.bim_table import summable, table_columns
+    from core.bim_table import is_picture, summable, table_columns
     n = len(header)
     if not n:
         return []
+    keys = table_columns(tb)
     font = QFont("Sans Serif")
     font.setPixelSize(100)
     font.setBold(True)
@@ -1787,11 +1788,14 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     for cells in lines:
         for i, text in enumerate(cells[:n]):
             need[i] = max(need[i], fm.horizontalAdvance(str(text)) * s + gap)
+    for i, k in enumerate(keys[:n]):
+        if is_picture(k):
+            need[i] = max(need[i], tb.picture_height_mm() + gap)
     avail = max(1.0, tb.w_mm - 2 * tb.PAD_MM)
     widths = list(need)
     if sum(widths) > avail:
-        keys = table_columns(tb)
-        text_cols = [i for i, k in enumerate(keys[:n]) if not summable(k)]
+        text_cols = [i for i, k in enumerate(keys[:n])
+                     if not summable(k) and not is_picture(k)]
         fixed = sum(w for i, w in enumerate(widths) if i not in text_cols)
         room = avail - fixed
         if text_cols and room > gap * len(text_cols):
@@ -1806,22 +1810,154 @@ def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     return widths
 
 
+def bim_table_height_mm(tb: TablaBim, rows) -> float:
+    """The height of a BIM table showing ``rows``: those of an object or a
+    group are taller when the table has pictures."""
+    from core.bim_table import has_pictures
+    pictured = (sum(1 for r in rows if r.kind == "row")
+                if has_pictures(tb) else 0)
+    return tb.height_mm(len(rows), pictured)
+
+
+def paint_object_picture_mm(painter: QPainter, pic, rect: QRectF,
+                            k: float) -> None:
+    """A :class:`core.object_picture.Picture` centred in ``rect`` (mm) at
+    ``k`` mm per metre: the colours far to near, the lines over them."""
+    ox = rect.x() + (rect.width() - pic.w * k) / 2.0
+    oy = rect.y() + (rect.height() - pic.h * k) / 2.0
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    for rings, rgb, opacity in pic.fills:
+        path = QPainterPath()
+        path.setFillRule(Qt.OddEvenFill)
+        for ring in rings:
+            path.addPolygon(QPolygonF([QPointF(ox + x * k, oy + y * k)
+                                       for x, y in ring]))
+            path.closeSubpath()
+        colour = QColor.fromRgbF(*(max(0.0, min(1.0, float(c)))
+                                   for c in rgb))
+        colour.setAlphaF(max(0.0, min(1.0, opacity)))
+        # A hair of its own colour closes the seam between two faces; on
+        # glass it would show twice.
+        painter.setPen(QPen(colour, 0.05) if opacity >= 1.0 else Qt.NoPen)
+        painter.setBrush(colour)
+        painter.drawPath(path)
+    ink = QColor(30, 36, 44)
+    for outline, width in ((False, 0.09), (True, 0.18)):
+        pen = QPen(ink, width)
+        pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(pen)
+        painter.drawLines([QLineF(ox + a * k, oy + b * k,
+                                  ox + c * k, oy + d * k)
+                           for a, b, c, d in pic.lines[pic.profile == outline]])
+    painter.restore()
+
+
+def _paint_bim_pictures(painter, tb, cells, picture) -> None:
+    """The pictures of one view: ``cells`` are ``(source, rect)``. At one
+    scale, or each filling its cell (``tb.picture_same_scale``)."""
+    from core.object_picture import common_scale
+    if picture is None:
+        return
+    shown = []
+    for source, rect in cells:
+        pic = picture(source) if source is not None else None
+        if pic is not None:
+            m = min(1.0, rect.width() * 0.1, rect.height() * 0.1)
+            shown.append((pic, rect.adjusted(m, m, -m, -m)))
+    if not shown:
+        return
+    one = min(common_scale([pic], r.width(), r.height()) for pic, r in shown)
+    for pic, r in shown:
+        paint_object_picture_mm(
+            painter, pic, r, one if tb.picture_same_scale
+            else common_scale([pic], r.width(), r.height()))
+
+
+def _paint_bim_columns_mm(painter, tb, header, rows, total, y,
+                          pictures) -> None:
+    """The body of a BIM table with one object per column: a line per
+    property, its name at the left, then the objects; the total is the last
+    column. ``y``: under the title. A paged table keeps the column width of
+    a full page."""
+    from PySide6.QtGui import QFontMetricsF
+    from core.bim_table import is_picture, table_columns
+    keys = table_columns(tb)
+    size = tb.text_mm()
+    half, s = size * 0.6, size / 100.0 * 0.75
+    ink = QColor(30, 36, 44)
+    font = QFont("Sans Serif")
+    font.setPixelSize(100)
+    font.setBold(True)
+    bold_fm = QFontMetricsF(font)
+    plain = QFont(font)
+    plain.setBold(False)
+    plain_fm = QFontMetricsF(plain)
+    x0, avail = tb.PAD_MM, max(1.0, tb.w_mm - 2 * tb.PAD_MM)
+    label_w = 0.0
+    if tb.show_header:
+        label_w = min(avail * 0.4, max(
+            (bold_fm.horizontalAdvance(t) * s for t in header),
+            default=0.0) + 2 * half + 0.5)
+    shown = list(rows) + ([total] if total is not None else [])
+    n = max(len(rows), tb.per_page) + (1 if total is not None else 0)
+    cw = (avail - label_w) / max(n, 1)
+    x1 = x0 + label_w + cw * len(shown)
+    tops = [y]
+    for i, key in enumerate(keys):
+        pictured = is_picture(key)
+        h = tb.picture_height_mm() if pictured else tb.row_mm()
+        ty = y + (h - size * 1.2) / 2.0 if pictured else y + size * 0.2
+        if tb.show_header:
+            _draw_text_mm(painter, QRectF(x0 + half, ty,
+                                          label_w - half + size, h),
+                          bold_fm.elidedText(header[i], Qt.ElideRight,
+                                             (label_w - 2 * half) / s),
+                          size, bold=True)
+        for j, row in enumerate(shown):
+            x = x0 + label_w + j * cw
+            bold = row.kind == "total"
+            text = (bold_fm if bold else plain_fm).elidedText(
+                str(row.cells[i]), Qt.ElideRight, max(0.0, cw - 2 * half) / s)
+            _draw_text_mm(painter, QRectF(x, ty, cw, h), text, size,
+                          bold=bold, align=Qt.AlignHCenter | Qt.AlignTop)
+        if pictured and pictures is not None:
+            _paint_bim_pictures(
+                painter, tb, [(r.source, QRectF(x0 + label_w + j * cw, y,
+                                                cw, h))
+                              for j, r in enumerate(rows)],
+                lambda src, v=key[4:]: pictures(src, v))
+        y += h
+        tops.append(y)
+    if tb.grid:
+        painter.setPen(QPen(ink, 0.12))
+        for t in tops:
+            painter.drawLine(QPointF(x0, t), QPointF(x1, t))
+        xs = [x0] + [x0 + label_w + j * cw for j in range(len(shown) + 1)]
+        for x in xs:
+            painter.drawLine(QPointF(x, tops[0]), QPointF(x, tops[-1]))
+
+
 def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
-                       total=None, page: int = 1, pages: int = 1) -> None:
+                       total=None, page: int = 1, pages: int = 1,
+                       pictures=None) -> None:
     """A BIM results table (issue #1718): the title, a header row, one row
     per object or group — with the groups' heading rows across the table
     and their bold subtotal rows —, and the total row; text columns left,
     sums right, thin rules between the rows.
 
     Like the sheet index, a split table's element set to a page past the
-    end draws nothing until the model grows enough to fill that page."""
+    end draws nothing until the model grows enough to fill that page.
+
+    ``pictures(source, view)`` gives the drawing of an object
+    (:func:`core.object_picture.draw`), or ``None`` for an empty cell."""
     from PySide6.QtGui import QFontMetricsF
-    from core.bim_table import summable, table_columns
+    from core.bim_table import (has_pictures, in_columns, is_picture,
+                                summable, table_columns)
     if tb.per_page > 0 and page > pages and not rows:
         return
     w = tb.w_mm
-    n_body = len(rows)
-    h = tb.height_mm(n_body)
+    h = bim_table_height_mm(tb, rows)
     ink = QColor(30, 36, 44)
     if tb.border:
         r = QRectF(0, 0, w, h)
@@ -1841,15 +1977,20 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
         _draw_text_mm(painter, QRectF(pad, y, w - 2 * pad, tb.title_mm()),
                       title, size * 1.15, bold=True)
         y += tb.title_mm()
+    if in_columns(tb):
+        _paint_bim_columns_mm(painter, tb, header, rows, total, y, pictures)
+        return
     widths = bim_table_column_widths(tb, header, rows, total)
     keys = table_columns(tb)
+    tall = tb.picture_height_mm() if has_pictures(tb) else tb.row_mm()
     from core.bim_table import GEO_KEYS
     numeric = [summable(k) or k in GEO_KEYS for k in keys]
     row_h = tb.row_mm()
     half = size * 0.6
     s = size / 100.0 * 0.75
 
-    def _line(cells, bold=False):
+    def _line(cells, bold=False, high=row_h):
+        down = (high - row_h) / 2.0         # beside a picture: centred
         font = QFont("Sans Serif")
         font.setPixelSize(100)
         font.setBold(bold)
@@ -1861,7 +2002,7 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
             shown = fm.elidedText(str(text), Qt.ElideRight, inner / s)
             right = i < len(numeric) and numeric[i]
             align = (Qt.AlignRight if right else Qt.AlignLeft) | Qt.AlignTop
-            _draw_text_mm(painter, QRectF(x + half, y + size * 0.2,
+            _draw_text_mm(painter, QRectF(x + half, y + down + size * 0.2,
                                           inner + (size if not right else 0),
                                           row_h), shown, size, bold=bold,
                           align=align)
@@ -1875,7 +2016,9 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
         y += row_h
         painter.setPen(strong)
         painter.drawLine(QPointF(pad, y), QPointF(x1, y))
+    cells_of: dict = {}                # view → its cells, (source, rect)
     for i, row in enumerate(rows):
+        high = tall if row.kind == "row" else row_h
         if row.kind == "heading":
             # A group's title: one cell across the table, indented per level.
             indent = half + row.level * size
@@ -1884,8 +2027,15 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
                                           row_h), str(row.cells[0]),
                           size, bold=True)
         else:
-            _line(row.cells, bold=row.kind == "subtotal")
-        y += row_h
+            _line(row.cells, bold=row.kind == "subtotal", high=high)
+        if row.kind == "row":
+            x = pad
+            for key, cw in zip(keys, widths):
+                if is_picture(key):
+                    cells_of.setdefault(key[4:], []).append(
+                        (row.source, QRectF(x, y, cw, high)))
+                x += cw
+        y += high
         if tb.grid and i < len(rows) - 1:
             painter.setPen(rule)
             painter.drawLine(QPointF(pad, y), QPointF(x1, y))
@@ -1894,6 +2044,10 @@ def paint_bim_table_mm(painter: QPainter, tb: TablaBim, header, rows,
         painter.drawLine(QPointF(pad, y), QPointF(x1, y))
         _line(total.cells, bold=True)
         y += row_h
+    if pictures is not None:
+        for view, cells in cells_of.items():
+            _paint_bim_pictures(painter, tb, cells,
+                                lambda src, v=view: pictures(src, v))
 
 
 #: The corners the «back to the index» button may sit in (#1695).
@@ -4220,7 +4374,7 @@ class BimTableCanvasItem(_SheetItem):
 
     def size_mm(self):
         _h, rows, _t, _p, _n = self._table()
-        return self.model.w_mm, self.model.height_mm(len(rows))
+        return self.model.w_mm, bim_table_height_mm(self.model, rows)
 
     def mouseMoveEvent(self, event) -> None:
         if self._resizing:
@@ -4242,7 +4396,8 @@ class BimTableCanvasItem(_SheetItem):
             painter.drawRect(QRectF(0, 0, w, h))
         else:
             paint_bim_table_mm(painter, self.model, header, rows, total,
-                               page, pages)
+                               page, pages,
+                               self.composer.bim_pictures(self.model))
         self._paint_selection(painter)
 
 
@@ -9393,6 +9548,15 @@ class ComposerWindow(QMainWindow):
         self.bt_mode.addItem(tr("List: one row per object"), "list")
         self.bt_mode.currentIndexChanged.connect(self._on_bim_table_props)
         form.addRow(tr("Rows"), self.bt_mode)
+        self.bt_orientation = QComboBox()
+        self.bt_orientation.addItem(tr("One object per row"), "rows")
+        self.bt_orientation.addItem(tr("One object per column"), "columns")
+        self.bt_orientation.setToolTip(tr(
+            "Properties and pictures go down the side, as in a door "
+            "schedule. No group headings or subtotals."))
+        self.bt_orientation.currentIndexChanged.connect(
+            self._on_bim_table_props)
+        form.addRow(tr("Layout"), self.bt_orientation)
         self.bt_groups = []
         for i, label in enumerate((tr("Group by"), tr("then by"),
                                    tr("then by"))):
@@ -9442,6 +9606,24 @@ class ComposerWindow(QMainWindow):
         self.bt_heading.editingFinished.connect(self._on_bim_table_props)
         self.bt_columns.currentRowChanged.connect(self._sync_bim_heading)
         form.addRow(tr("Column heading"), self.bt_heading)
+        self.bt_pic_height = QDoubleSpinBox()
+        self.bt_pic_height.setRange(5.0, 300.0)
+        self.bt_pic_height.setDecimals(1)
+        self.bt_pic_height.setSuffix(" mm")
+        self.bt_pic_height.valueChanged.connect(self._on_bim_table_props)
+        form.addRow(tr("Picture height"), self.bt_pic_height)
+        self.bt_pic_scale = QCheckBox(tr("Pictures at the same scale"))
+        self.bt_pic_scale.setToolTip(tr(
+            "On: a smaller object looks smaller. Off: each picture fills "
+            "its cell."))
+        self.bt_pic_scale.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_pic_scale)
+        self.bt_pic_colour = QCheckBox(tr("Pictures in colour"))
+        self.bt_pic_colour.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_pic_colour)
+        self.bt_pic_flip = QCheckBox(tr("Pictures from the other side"))
+        self.bt_pic_flip.toggled.connect(self._on_bim_table_props)
+        form.addRow(self.bt_pic_flip)
         self.bt_classes = QLineEdit()
         self.bt_classes.setPlaceholderText(tr("All classes"))
         self.bt_classes.setToolTip(tr(
@@ -14721,6 +14903,8 @@ class ComposerWindow(QMainWindow):
                                                   "the model failed")
             elements = []
         self._bim_cache = (version, scene, elements)
+        self._bim_keys = {}        # pictures: is each object still the same?
+        self.__dict__.setdefault("_bim_queue", {}).clear()
         return elements
 
     def bim_table_rows(self, tb: TablaBim) -> tuple:
@@ -14734,16 +14918,102 @@ class ComposerWindow(QMainWindow):
             total = None
         return header, shown, total, page, pages
 
+    #: Object pictures kept at most; past it, the cache starts over.
+    _BIM_PICTURES_MAX = 2000
+
+    def bim_pictures(self, tb: TablaBim, when: str = "later"):
+        """The ``pictures`` of :func:`paint_bim_table_mm` for table *tb*. A
+        picture not drawn yet is drawn ``"now"`` (print, export), is queued
+        and its cell left empty meanwhile (``"later"``, the canvas), or is
+        left empty (``"held"``, a page's small picture)."""
+        coloured, flip = bool(tb.picture_colour), bool(tb.picture_flip)
+
+        def picture(source, view):
+            cache = self.__dict__.setdefault("_bim_pics", {})
+            key = (self._bim_source_key(source), view, coloured, flip)
+            if key in cache:
+                return cache[key][0]
+            if when == "now":
+                return self._draw_bim_picture(key, source)
+            if when == "later":
+                queue = self.__dict__.setdefault("_bim_queue", {})
+                queue[key] = source
+                if not self.__dict__.get("_bim_drawing"):
+                    self._bim_drawing = True
+                    QTimer.singleShot(0, self._draw_next_bim_picture)
+            return None
+        return picture
+
+    def _bim_source_key(self, source) -> tuple:
+        """What an object's picture depends on — its geometry, its paint and
+        how it stands — read once per reading of the model."""
+        keys = self.__dict__.setdefault("_bim_keys", {})
+        hit = keys.get(id(source))
+        if hit is not None and hit[0] is source:
+            return hit[1]
+        from core.object_picture import stand_in
+        from views.component_thumbs import _paint_key, _signature
+        if source.group is None:
+            key = (_paint_key(source.paint), tuple(
+                (tuple(v.toTuple() for v in f.vertices),
+                 tuple(tuple(v.toTuple() for v in h) for h in f.holes),
+                 _paint_key(f.attrs)) for f in source.faces))
+        else:
+            g = stand_in(source)
+            key = (None if g.xform is None else tuple(g.xform.data()),
+                   _signature(g))
+        keys[id(source)] = (source, key)
+        return key
+
+    def _draw_bim_picture(self, key, source):
+        from core.object_picture import draw
+        _sig, view, coloured, flip = key
+        try:
+            pic = draw(source, view, coloured, flip)
+        except Exception:          # a picture must never break the sheet
+            import logging
+            logging.getLogger(__name__).exception(
+                "BIM table: drawing an object failed")
+            pic = None
+        cache = self.__dict__.setdefault("_bim_pics", {})
+        if len(cache) >= self._BIM_PICTURES_MAX:
+            cache.clear()
+        # The source is kept too: the key names its meshes by identity.
+        cache[key] = (pic, source)
+        return pic
+
+    def _draw_next_bim_picture(self) -> None:
+        """One queued picture per turn of the loop, so the window answers
+        meanwhile; the tables repaint with each."""
+        self._bim_drawing = False
+        queue = self.__dict__.get("_bim_queue") or {}
+        if not queue:
+            return
+        key = next(iter(queue))
+        source = queue.pop(key)
+        if key not in self.__dict__.setdefault("_bim_pics", {}):
+            self._draw_bim_picture(key, source)
+        if queue:
+            self._bim_drawing = True
+            QTimer.singleShot(0, self._draw_next_bim_picture)
+        try:
+            for it in self.canvas.items():
+                if isinstance(it, BimTableCanvasItem):
+                    it.update()
+        except (AttributeError, RuntimeError):      # the window is closing
+            queue.clear()
+
     def _sync_bim_table_panel(self, item) -> None:
         """The panel shows BIM table *item* (called with ``_updating``)."""
-        from core.bim_table import available_keys, group_keys, valid_key
+        from core.bim_table import (PICTURE_KEYS, available_keys, group_keys,
+                                    valid_column, valid_key)
         tb = item.model
         self.bt_title.setText(tb.title)
         self.bt_show_title.setChecked(bool(tb.show_title))
         self.bt_size.setValue(float(tb.size_pt))
         self.bt_mode.setCurrentIndex(max(0, self.bt_mode.findData(tb.mode)))
         keys = available_keys(self._bim_elements())
-        chosen = [c for c in (tb.columns or []) if valid_key(c)]
+        chosen = [c for c in (tb.columns or []) if valid_column(c)]
         groups = group_keys(tb)
         # a key the model no longer has stays offered while the table uses it
         for k in chosen + groups + [tb.sort_by]:
@@ -14755,7 +15025,15 @@ class ComposerWindow(QMainWindow):
         self.bt_sort_desc.setChecked(bool(tb.sort_desc))
         self.bt_headings.setChecked(bool(tb.group_headings))
         self.bt_subtotals.setChecked(bool(tb.subtotals))
-        self._fill_bim_columns(keys, chosen)
+        at = keys.index("size") + 1 if "size" in keys else len(keys)
+        self._fill_bim_columns(
+            keys[:at] + list(PICTURE_KEYS) + keys[at:], chosen)
+        self.bt_orientation.setCurrentIndex(
+            max(0, self.bt_orientation.findData(tb.orientation)))
+        self.bt_pic_height.setValue(float(tb.picture_mm))
+        self.bt_pic_scale.setChecked(bool(tb.picture_same_scale))
+        self.bt_pic_colour.setChecked(bool(tb.picture_colour))
+        self.bt_pic_flip.setChecked(bool(tb.picture_flip))
         self.bt_classes.setText(", ".join(
             c for c in (tb.classes or []) if isinstance(c, str)))
         self.bt_filter.setText(str(tb.filter or ""))
@@ -14867,6 +15145,11 @@ class ComposerWindow(QMainWindow):
             "show_title": self.bt_show_title.isChecked(),
             "size_pt": self.bt_size.value(),
             "mode": self.bt_mode.currentData() or "summary",
+            "orientation": self.bt_orientation.currentData() or "rows",
+            "picture_mm": self.bt_pic_height.value(),
+            "picture_same_scale": self.bt_pic_scale.isChecked(),
+            "picture_colour": self.bt_pic_colour.isChecked(),
+            "picture_flip": self.bt_pic_flip.isChecked(),
             "headings": headings,
             "group_by": groups,
             "sort_by": self.bt_sort.currentData() or "name",
@@ -14888,12 +15171,18 @@ class ComposerWindow(QMainWindow):
     def _sync_bim_table_info(self, item) -> None:
         """The page spin only means something on a split table; the line
         under it says how many rows and pages the table has."""
-        from core.bim_table import bim_table
+        from core.bim_table import bim_table, has_pictures, in_columns
         from core.composition import toc_page_count
         tb = item.model
         _h, rows, _t = bim_table(self._bim_elements(), tb)
         pages = toc_page_count(len(rows), tb.per_page)
         self.bt_page.setEnabled(tb.per_page > 0)
+        columns, pictures = in_columns(tb), has_pictures(tb)
+        self.bt_headings.setEnabled(not columns)
+        self.bt_subtotals.setEnabled(not columns)
+        for w in (self.bt_pic_height, self.bt_pic_scale, self.bt_pic_colour,
+                  self.bt_pic_flip):
+            w.setEnabled(pictures)
         self.bt_info.setText(tr("{n} rows on {pages} page(s)").format(
             n=len(rows), pages=pages))
 
@@ -17873,7 +18162,12 @@ class ComposerWindow(QMainWindow):
             elif isinstance(m, IndiceLaminas):
                 paint_indice_mm(painter, m, *self.toc_rows(m, comp))
             elif isinstance(m, TablaBim):
-                paint_bim_table_mm(painter, m, *self.bim_table_rows(m))
+                # A page's small picture takes what is drawn already; the
+                # print and the exports wait for every one.
+                paint_bim_table_mm(
+                    painter, m, *self.bim_table_rows(m),
+                    pictures=self.bim_pictures(
+                        m, "held" if small is not None else "now"))
             elif isinstance(m, FormaItem):
                 paint_forma_mm(painter, m)
             elif isinstance(m, CotaItem):

@@ -5490,5 +5490,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Widok standardowy na arkuszu pokazuje cały model mimo aktywnego pudełka przekroju (#1886).",
  "STL export of the selected objects only (#1873).": "Eksport STL tylko zaznaczonych obiektów (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Zgłoszenie, że gładzik Maca oddalał dużo szybciej, niż przybliżał (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Zgłoszenie pierścieni w podniesionej ramie, których nie dało się podnieść (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Zgłoszenie pierścieni w podniesionej ramie, których nie dało się podnieść (#1853).",
+ "Axonometric view": "Widok aksonometryczny",
+ "Front view": "Widok z przodu",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Wł.: mniejszy obiekt wygląda na mniejszy. Wył.: każdy obraz wypełnia swoją komórkę.",
+ "One object per column": "Jeden obiekt na kolumnę",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Właściwości i obrazy są ułożone z góry na dół, jak w zestawieniu drzwi. Bez nagłówków grup i sum częściowych.",
+ "One object per row": "Jeden obiekt na wiersz",
+ "Overall depth": "Głębokość całkowita",
+ "Overall height": "Wysokość całkowita",
+ "Overall width": "Szerokość całkowita",
+ "Picture height": "Wysokość obrazu",
+ "Picture: {view}": "Obraz: {view}",
+ "Pictures at the same scale": "Obrazy w tej samej skali",
+ "Pictures from the other side": "Obrazy z drugiej strony",
+ "Pictures in colour": "Obrazy w kolorze",
+ "Top above storey": "Górna krawędź nad kondygnacją",
+ "Width × height": "Szerokość × wysokość"
 }

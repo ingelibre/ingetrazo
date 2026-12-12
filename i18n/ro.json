@@ -5481,5 +5481,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "O vedere standard de planșă arată tot modelul în ciuda cutiei de secțiune active (#1886).",
  "STL export of the selected objects only (#1873).": "Export STL doar al obiectelor selectate (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Raportul că trackpadul Mac depărta mult mai repede decât apropia (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Raportul despre inele dintr-un cadru ridicat care nu se ridicau (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Raportul despre inele dintr-un cadru ridicat care nu se ridicau (#1853).",
+ "Axonometric view": "Vedere axonometrică",
+ "Front view": "Vedere frontală",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Activat: un obiect mai mic apare mai mic. Dezactivat: fiecare imagine își umple celula.",
+ "One object per column": "Un obiect pe coloană",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Proprietățile și imaginile sunt așezate de sus în jos, ca într-un tablou de uși. Fără titluri de grup și subtotaluri.",
+ "One object per row": "Un obiect pe rând",
+ "Overall depth": "Adâncime totală",
+ "Overall height": "Înălțime totală",
+ "Overall width": "Lățime totală",
+ "Picture height": "Înălțimea imaginii",
+ "Picture: {view}": "Imagine: {view}",
+ "Pictures at the same scale": "Imagini la aceeași scară",
+ "Pictures from the other side": "Imagini din cealaltă parte",
+ "Pictures in colour": "Imagini color",
+ "Top above storey": "Partea superioară deasupra etajului",
+ "Width × height": "Lățime × înălțime"
 }

@@ -5482,5 +5482,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "シートの標準ビューは、ライブの断面ボックスがあってもモデル全体を表示 (#1886)。",
  "STL export of the selected objects only (#1873).": "選択したオブジェクトのみの STL 書き出し (#1873)。",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Mac のトラックパッドで縮小が拡大よりずっと速いという報告 (#1887)。",
- "The report of rings inside a raised frame that would not push up (#1853).": "持ち上げた枠の中のリングが押し上げられないという報告 (#1853)。"
+ "The report of rings inside a raised frame that would not push up (#1853).": "持ち上げた枠の中のリングが押し上げられないという報告 (#1853)。",
+ "Axonometric view": "アクソメ図",
+ "Front view": "正面図",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "オン：小さいオブジェクトは小さく表示されます。オフ：各図がセルいっぱいに表示されます。",
+ "One object per column": "1列に1オブジェクト",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "建具表のように、プロパティと図を縦に並べます。グループ見出しと小計はありません。",
+ "One object per row": "1行に1オブジェクト",
+ "Overall depth": "全体の奥行き",
+ "Overall height": "全体の高さ",
+ "Overall width": "全体の幅",
+ "Picture height": "図の高さ",
+ "Picture: {view}": "図：{view}",
+ "Pictures at the same scale": "図を同じ縮尺にする",
+ "Pictures from the other side": "反対側から見た図",
+ "Pictures in colour": "図をカラーにする",
+ "Top above storey": "階からの上端高さ",
+ "Width × height": "幅 × 高さ"
 }

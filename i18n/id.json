@@ -5485,5 +5485,21 @@
  "A standard sheet view shows the whole model through a live section box (#1886).": "Tampilan standar lembar menampilkan seluruh model meski ada kotak potong aktif (#1886).",
  "STL export of the selected objects only (#1873).": "Ekspor STL hanya objek terpilih (#1873).",
  "The report of the Mac trackpad zooming out much faster than in (#1887).": "Laporan trackpad Mac yang memperkecil jauh lebih cepat daripada memperbesar (#1887).",
- "The report of rings inside a raised frame that would not push up (#1853).": "Laporan cincin di dalam bingkai terangkat yang tidak bisa didorong naik (#1853)."
+ "The report of rings inside a raised frame that would not push up (#1853).": "Laporan cincin di dalam bingkai terangkat yang tidak bisa didorong naik (#1853).",
+ "Axonometric view": "Tampak aksonometri",
+ "Front view": "Tampak depan",
+ "On: a smaller object looks smaller. Off: each picture fills its cell.": "Aktif: objek yang lebih kecil tampak lebih kecil. Nonaktif: setiap gambar memenuhi selnya.",
+ "One object per column": "Satu objek per kolom",
+ "Properties and pictures go down the side, as in a door schedule. No group headings or subtotals.": "Properti dan gambar disusun ke bawah, seperti pada daftar pintu. Tanpa judul grup dan subtotal.",
+ "One object per row": "Satu objek per baris",
+ "Overall depth": "Kedalaman keseluruhan",
+ "Overall height": "Tinggi keseluruhan",
+ "Overall width": "Lebar keseluruhan",
+ "Picture height": "Tinggi gambar",
+ "Picture: {view}": "Gambar: {view}",
+ "Pictures at the same scale": "Gambar dengan skala yang sama",
+ "Pictures from the other side": "Gambar dari sisi lain",
+ "Pictures in colour": "Gambar berwarna",
+ "Top above storey": "Sisi atas di atas lantai",
+ "Width × height": "Lebar × tinggi"
 }
