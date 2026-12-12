@@ -196,7 +196,7 @@ _FILE_FACING = (0.0, -1.0, 0.0)
 PIECE_GROUPS = 60
 
 
-def _file_hierarchy(scene, only=None, report=None, starts=None):
+def _file_hierarchy(scene, only=None, report=None, starts=None, layers=False):
     """The model as a tree for a file: ``(materials, meshes, roots)``.
 
     ``meshes`` maps a key to the triangles of ONE mesh in its own
@@ -206,7 +206,13 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
     (QMatrix4x4 Z-up, or None), "mesh" (a key or None), "children",
     "extras"}``. A face-me figure is a world-space root standing toward
     :data:`_FILE_FACING`, with ``ingetrazo_faceme`` = feet and heading,
-    as the Render with Blender export writes it."""
+    as the Render with Blender export writes it.
+
+    A group or component that does not show leaves its whole subtree out,
+    nested ones too, as on screen (``Scene.placements``). With ``layers``
+    what only its layer hides stays in, and every node names the layer it
+    shows with in ``extras.ingetrazo_layer`` (see :func:`save_glb`); a file
+    with layers is never cut into cached pieces."""
     import math
     from PySide6.QtGui import QVector3D
     from core.group import transformed_mesh
@@ -215,6 +221,8 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
     from .meshexport import (SmoothNormals, _add_face, _drawn,
                              _facing_quad, _feet, _resolve_finishes,
                              _shown, _shown_placements, _turned_toward)
+    kept = (scene.entity_visible_but_for_layer if layers
+            else scene.entity_visible)
     smoother = SmoothNormals()
     materials: dict = {}
     meshes: dict = {}
@@ -226,8 +234,8 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
         return facing
 
     loose = [f for f in scene.loose_mesh.faces
-             if scene.entity_visible(f) and (only is None or f in only)]
-    tag = _piece_used is not None and _tag_pieces
+             if kept(f) and (only is None or f in only)]
+    tag = _piece_used is not None and _tag_pieces and not layers
     pieces: dict = {}
     owners: dict = {}
     ckmap: dict = {}
@@ -259,7 +267,21 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
             prims.infos = {k: dict(materials[k]) for k in prims}
         return prims
 
-    if loose:
+    if loose and layers:
+        # Loose faces each carry a layer of their own: one node per layer,
+        # so a viewer switches them with the layer.
+        by_layer: dict = {}
+        for f in loose:
+            by_layer.setdefault(scene.entity_layer(f), []).append(f)
+        for name, faces in by_layer.items():
+            prims = _Prims()
+            for f in faces:
+                _add_face(f, materials, prims, smoother=smoother)
+            meshes[("loose", name)] = fresh(None, prims)
+            roots.append({"name": tr("Loose geometry"), "matrix": None,
+                          "mesh": ("loose", name), "children": [],
+                          "extras": {"ingetrazo_layer": name}})
+    elif loose:
         ck = ("loose", faces_signature(loose, scene.loose_mesh)) \
             if _piece_used is not None else None
         if reuse(ck, scene.loose_mesh, "loose geometry"):
@@ -280,9 +302,11 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
             pieces["loose"] = str(ck)
         roots.append(node)
 
-    def part(g, base, above, shown, kids=True):
+    def part(g, base, above, shown, kids=True, outer=()):
         # What the view leaves out stays out of the file: a hidden nested
-        # piece, one on a hidden layer, a hidden face.
+        # piece, one on a hidden layer, a hidden face. With ``layers`` only
+        # Hide does (``shown`` is None and ``kept`` walks the tree), so a
+        # viewer can switch the layers back on.
         if shown is not None and id(g) not in shown:
             return None
         m = getattr(g, "xform", None)
@@ -314,6 +338,12 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
                     math.atan2(facing.y(), facing.x())]}
                 if tag:
                     extras["ingetrazo_piece"] = cur_pid[0]
+                if layers:
+                    # A figure is a root of its own, out of the groups
+                    # around it: their layers ride along.
+                    extras["ingetrazo_layer"] = scene.entity_layer(g)
+                    if outer:
+                        extras["ingetrazo_parent_layers"] = list(outer)
                 figures.append({
                     "name": getattr(g, "name", "") or tr("Figure"),
                     "matrix": None, "mesh": key, "children": [],
@@ -345,8 +375,13 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
         node = {"name": getattr(g, "name", "") or tr("Group"),
                 "matrix": m, "mesh": key if meshes[key] else None,
                 "children": []}
+        if layers:
+            node["extras"] = {"ingetrazo_layer": scene.entity_layer(g)}
+            outer = outer + (scene.entity_layer(g),)
         for child in (getattr(g, "children", None) or ()) if kids else ():
-            sub = part(child, world, paint, shown)
+            if layers and not kept(child):
+                continue
+            sub = part(child, world, paint, shown, True, outer)
             if sub is not None:
                 node["children"].append(sub)
         return node
@@ -400,11 +435,12 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
             piece(g, base, above, shown, kids)
     else:
         for g in getattr(scene, "groups", []):
-            if not scene.entity_visible(g):
+            if not kept(g):
                 continue
             if only is not None and g not in only:
                 continue
-            split(g, None, None, _shown_placements(scene, g))
+            split(g, None, None,
+                  None if layers else _shown_placements(scene, g))
     roots.extend(figures)
     _resolve_finishes(scene, materials)
     if report is not None and tag:
@@ -414,7 +450,8 @@ def _file_hierarchy(scene, only=None, report=None, starts=None):
 
 
 def save_glb(scene, path, face_me=None, only=None, by_object=False,
-             linear_colors: bool = False, starts=None) -> None:
+             linear_colors: bool = False, starts=None,
+             layers: bool = False) -> None:
     """Write the scene as a binary glTF (``.glb``) to ``path``.
 
     ``face_me`` turns the face-me figures toward a camera and brings them
@@ -444,7 +481,19 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False,
     for brighter, washed-out colours (a user report: a red of 200, 50, 50
     rendered pink). Render with Blender asks for it; the files for other
     programs and the round trip through our own importer keep the colours
-    as they were."""
+    as they were.
+
+    ``layers`` makes a file a web viewer can switch the model's layers in
+    (opt-in; files for other programs stay as they were): what only its
+    layer hides is written too, every node carries the layer it shows with
+    in ``extras.ingetrazo_layer`` (the loose geometry is one node per
+    layer), and ``asset.extras.ingetrazo_layers`` lists the document's
+    layers in order as ``{"name", "visible", "color"}``. A node shows when
+    its layer is on and its parents show; a face-me figure, a root of its
+    own, also lists its containers' layers in
+    ``extras.ingetrazo_parent_layers``. Faces inside a group show with
+    the group, as on screen. Only for a file: with ``face_me`` it is
+    ignored."""
     def _paint(rgb) -> list:
         if not linear_colors:
             return list(rgb)
@@ -464,8 +513,8 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False,
         if by_object:
             objects, prims = prims, {}
     else:
-        report = {} if (only is None and _piece_used is not None and _tag_pieces) else None
-        materials_in, mesh_prims, tree = _file_hierarchy(scene, only, report, starts)
+        report = {} if (only is None and not layers and _piece_used is not None and _tag_pieces) else None
+        materials_in, mesh_prims, tree = _file_hierarchy(scene, only, report, starts, layers)
         prims = {}
 
     buf = bytearray()
@@ -757,6 +806,13 @@ def save_glb(scene, path, face_me=None, only=None, by_object=False,
     if geo is not None:
         extras["ingetrazo_geolocation"] = {"lat": geo[0], "lon": geo[1],
                                            "alt": geo[2]}
+
+    if layers and tree is not None:
+        from core.layers import layer_color
+        extras["ingetrazo_layers"] = [
+            {"name": ly.name, "visible": bool(ly.visible),
+             "color": [float(c) for c in layer_color(ly)]}
+            for ly in getattr(scene, "layers", ())]
 
     gltf: dict = {
         "asset": {"version": "2.0", "generator": "IngeTrazo", "extras": extras},
