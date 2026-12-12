@@ -91,6 +91,8 @@ def collect_actions(window) -> list:
             continue
         if not _plain(act.text()):
             continue
+        if act.property("same_as_a_menu_entry"):
+            continue                       # a toolbar button: the menu's row
         seen.setdefault(action_key(act), act)
     return sorted(seen.values(), key=lambda a: _plain(a.text()).lower())
 

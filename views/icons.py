@@ -3449,6 +3449,93 @@ def _hand_technical(p, ink):
     p.drawLine(QPointF(30, 41), QPointF(30, 16))
 
 
+# ---- The Components toolbar ----------------------------------------------------
+def _component_cube(p, ink, dot=True):
+    # A cube seen from a corner: the component. The accent dot marks it as
+    # the one object that every copy shares.
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(24, 7), QPointF(39, 15), QPointF(39, 32),
+                             QPointF(24, 41), QPointF(9, 32), QPointF(9, 15)]))
+    p.drawPolyline([QPointF(9, 15), QPointF(24, 23), QPointF(39, 15)])
+    p.drawLine(QPointF(24, 23), QPointF(24, 41))
+    if dot:
+        _dot(p, 24, 23, 3.4)
+
+
+def _make_group(p, ink):
+    # Two pieces held together in one dashed frame.
+    p.setBrush(Qt.NoBrush)
+    pen = _Pen(_accent(), 2.6, Qt.DashLine)
+    p.save()
+    p.setPen(pen)
+    p.drawRoundedRect(QRectF(7, 8, 34, 32), 4, 4)
+    p.restore()
+    p.drawRect(QRectF(13, 14, 12, 12))
+    p.drawRect(QRectF(23, 24, 12, 11))
+
+
+def _make_component(p, ink):
+    _component_cube(p, ink)
+
+
+def _explode_group(p, ink):
+    # The pieces of a group moving out of its middle.
+    p.setBrush(Qt.NoBrush)
+    for x, y in ((7, 7), (29, 7), (7, 29), (29, 29)):
+        p.drawRect(QRectF(x, y, 12, 12))
+    _dot(p, 24, 24, 3.4)
+
+
+def _panel_components(p, ink):
+    # The library: a component beside the list it belongs to.
+    p.save()
+    p.translate(-6, 0)
+    p.scale(0.62, 0.62)
+    p.translate(8, 14)
+    _component_cube(p, ink, dot=False)
+    p.restore()
+    for y in (13, 24, 35):
+        p.drawLine(QPointF(30, y), QPointF(41, y))
+        _dot(p, 27, y, 1.8)
+
+
+def _panel_component_options(p, ink):
+    # The same component with its sliders: the values it is driven by.
+    p.save()
+    p.scale(0.62, 0.62)
+    p.translate(10, 4)
+    _component_cube(p, ink, dot=False)
+    p.restore()
+    for y, knob in ((34, 17), (41, 29)):
+        p.drawLine(QPointF(8, y), QPointF(40, y))
+        _dot(p, knob, y, 3.2)
+
+
+def _cut_opening(p, ink):
+    # A wall with the hole a window makes in it.
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(6, 9, 36, 30))
+    p.save()
+    p.setPen(_Pen(_accent(), 3.0))
+    p.drawRect(QRectF(17, 17, 14, 14))
+    p.restore()
+
+
+def _cut_flip(p, ink):
+    # The direction of the cut, turned the other way.
+    _solid_arrow(p, _accent(), 8, 17, 40, 17)
+    _solid_arrow(p, ink, 40, 31, 8, 31)
+
+
+def _cut_options(p, ink):
+    # The three axes the cut can run along.
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(24, 26), QPointF(40, 26))
+    p.drawLine(QPointF(24, 26), QPointF(24, 8))
+    p.drawLine(QPointF(24, 26), QPointF(10, 38))
+    _dot(p, 24, 26, 3.6)
+
+
 _DRAW = {
     "hand_double": _hand_double,
     "hand_sketch": _hand_sketch,
@@ -3462,6 +3549,11 @@ _DRAW = {
        for mode, key in enumerate(("endpoint_default", "endpoint_round", "endpoint_square", "endpoint_triangle"))},
     **_SOLID_ICONS,
     "live_opening": _live_opening,
+    "make_group": _make_group, "make_component": _make_component,
+    "explode_group": _explode_group, "panel_components": _panel_components,
+    "panel_component_options": _panel_component_options,
+    "cut_opening": _cut_opening, "cut_flip": _cut_flip,
+    "cut_options": _cut_options,
     "live_edit_piece": _live_edit_piece, "live_take_out": _live_take_out,
     "live_apply": _live_apply, "live_remove": _live_remove,
     "select": _select, "lasso": _lasso, "line": _line, "freehand": _freehand,
