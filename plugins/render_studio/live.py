@@ -27,6 +27,7 @@ Two switches, as in other real-time viewers:
 from __future__ import annotations
 
 import json
+import sys
 import logging
 import time
 from pathlib import Path
@@ -104,6 +105,8 @@ class LiveSession(QObject):
         self._scene_key = self._seen_key = None
         self._done_key = self._quick_key = self._motion_key = None
         self._model_key = None
+        self._token = 0                 # which model file the live Blender holds (it reads this number back in a job)
+        self._built = None              # that file's pieces, by id (formats.gltf.last_export), to tell what changed
         self._kept_specs = None                # the materials' settings the live scene has
         self._frozen = None                    # the camera kept while Follow the camera is off
         self.frozen_camera = None              # ...as a camera object (Render and New scene use it)
@@ -277,6 +280,24 @@ class LiveSession(QObject):
         from core import render_blender as rb
         return max(2, round(rb.SYNC_WIDTH / self.panel._aspect()))
 
+    @staticmethod
+    def _forget_export() -> None:
+        """Before an export: what the last one left (formats.gltf.last_export) is not this one's."""
+        try:
+            import formats.gltf as gltf
+            getattr(gltf, "last_export", {}).clear()
+        except Exception:  # noqa: BLE001 - an older IngeTrazo has none
+            pass
+
+    @staticmethod
+    def _exported_pieces():
+        """The pieces of the model the export that just ran wrote (None: it did not say, e.g. a small model)."""
+        try:
+            import formats.gltf as gltf
+            return dict(getattr(gltf, "last_export", {}).get("pieces") or {}) or None
+        except Exception:  # noqa: BLE001
+            return None
+
     def _load(self, key) -> None:
         from core import render_blender as rb
         running = (self._proc is not None and self._ready
@@ -296,9 +317,13 @@ class LiveSession(QObject):
         self._work = rb.work_base().parent / "render-studio" / "live"
         if running:
             self.state.emit("Updating the scene in Blender…")
+            token = self._token if reuse else self._token + 1
+            before = None if reuse or not self._built else {"token": self._token, "pieces": self._built}
+            self._forget_export()
             try:
                 job, _script = self.panel.live_job(self._work, rb.SYNC_WIDTH, self._height(),
-                                                   reuse_model=reuse, materials=specs)
+                                                   reuse_model=reuse, materials=specs, delta=before,
+                                                   model_token=token)
             except Exception as exc:  # noqa: BLE001 - say it, never crash the app
                 _log.exception("live view could not update")
                 self.state.emit(f"Live view stopped: {exc}")
@@ -306,14 +331,20 @@ class LiveSession(QObject):
                 return
             if not reuse:
                 self._model_key = model_key
+                self._token, self._built = token, self._exported_pieces()
             self._kept_specs = specs
             self._ready = False
             self.loads += 1
-            self._proc.write((json.dumps({"reload": str(job)}) + "\n").encode())
+            # A changed model goes as "update_model": Blender replaces only the pieces that changed when it can,
+            # and builds the whole scene as "reload" does when it cannot.
+            self._proc.write((json.dumps({("reload" if reuse else "update_model"): str(job)}) + "\n").encode())
             return
         self.state.emit("Loading the scene into Blender…")
         try:
-            job, script = self.panel.live_job(self._work, rb.SYNC_WIDTH, self._height(), materials=specs)
+            self._forget_export()
+            job, script = self.panel.live_job(self._work, rb.SYNC_WIDTH, self._height(), materials=specs,
+                                              model_token=1)
+            self._token, self._built = 1, self._exported_pieces()
             self._model_key = model_key
             self._kept_specs = specs
             if self._argv_factory is not None:
@@ -418,6 +449,8 @@ class LiveSession(QObject):
         *lines, self._buf = self._buf.split("\n")
         self.tail = (self.tail + lines)[-40:]
         for line in lines:
+            if line.startswith(("INGETRAZO patch model", "INGETRAZO error", "INGETRAZO imported")):
+                print("[Render Studio] Blender:", line[len("INGETRAZO "):], file=sys.stderr, flush=True)    # (what it did with the model)
             if self._final is not None:
                 if line.startswith("INGETRAZO final refused"):
                     (_d, refused), self._final = self._final, None
