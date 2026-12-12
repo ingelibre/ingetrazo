@@ -772,6 +772,19 @@ class OrbitCamera:
             return self.distance
         return max(QVector3D.dotProduct(self.target - self.eye(), level), 1e-9)
 
+    def depth_of(self, point: QVector3D) -> float:
+        """How far ``point`` lies in front of the eye along the sight line
+        (the near plane's normal), at least a hair above zero.
+
+        This is what one pixel of pan is worth at that point and the plane
+        a camera turn about it keeps square to the view — the same measure
+        :meth:`target_depth` gives the orbit target. A gamepad pan and
+        zoom that must feel anchored on a selected object use it instead of
+        the distance to the target, which may be nowhere near the object.
+        """
+        return max(QVector3D.dotProduct(point - self.eye(), self.forward()),
+                   1e-9)
+
     def eye_camera(self, offset: float,
                    zero_parallax: float | None = None) -> "OrbitCamera":
         """A copy of this camera as one eye of a stereo pair, ``offset``

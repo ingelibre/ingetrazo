@@ -948,6 +948,10 @@ class MainWindow(QMainWindow):
             self._give_tray_factory_width()
         if not getattr(self, "_ndof_connected", False):
             self._connect_ndof()
+        # ---- Gamepad connection START ---------------------------------------
+        if not getattr(self, "_gamepad_connected", False):
+            self._connect_gamepad()
+        # ---- Gamepad connection END -----------------------------------------
         if not self.__dict__.get("_float_restored"):
             # Floating panels come back once the window is up, over it.
             self._float_restored = True
@@ -1006,6 +1010,112 @@ class MainWindow(QMainWindow):
                 and current_settings().enabled):
             self._on_zoom_extents()
 
+    # ---- Gamepad utilities START -----------------------------------------
+    def _connect_gamepad(self) -> None:
+        """Listen to the gamepad (XInput on Windows, SDL2 through pygame
+        elsewhere or for DirectInput mode). Silent when there is none."""
+        self._gamepad_connected = True
+        try:
+            from views.gamepad_input import shared_input
+            dev = shared_input()
+            dev.motion.connect(self._on_gamepad_motion)
+            dev.button.connect(self._on_gamepad_button)
+        except Exception as exc:  # noqa: BLE001 — never block the window
+            import sys as _sys
+            print(f"IngeTrazo: gamepad unavailable ({exc!r})",
+                  file=_sys.stderr)
+
+    def _on_gamepad_motion(self, sample, dt: float) -> None:
+        # Only the window being worked in moves, as with the 3D mouse.
+        if not self.isActiveWindow():
+            return
+        from core.gamepad import apply_gamepad
+        from views.gamepad_input import current_settings
+        settings = current_settings()
+        vp = self.viewport
+        # The point the eye turns about: the object selected last, or the
+        # world point under the mouse when nothing is selected.
+        pivot = vp.navigation_pivot() if settings.enabled else None
+        if apply_gamepad(vp.camera, sample, dt, vp.height(), settings,
+                         pivot=pivot):
+            vp.update()
+
+    def _on_gamepad_button(self, name: str, down: bool) -> None:
+        from views.gamepad_input import current_settings
+        action = current_settings().button_actions.get(name, "none")
+        if not down:
+            # A release still stops a repeat, even when the window lost the
+            # focus while the button was held.
+            self._stop_gamepad_repeat(action)
+            return
+        if not (self.isActiveWindow() and current_settings().enabled):
+            return
+        self._run_gamepad_action(action)
+        from core.gamepad import STEP_ACTIONS
+        if action in STEP_ACTIONS:
+            self._start_gamepad_repeat(action)
+
+    #: While a step button is held it walks, one step every this long.
+    _GAMEPAD_REPEAT_MS = 90
+
+    def _gamepad_repeat_timer(self):
+        timer = getattr(self, "_gamepad_repeat", None)
+        if timer is None:
+            from PySide6.QtCore import QTimer
+            timer = QTimer(self)
+            timer.setInterval(self._GAMEPAD_REPEAT_MS)
+            timer.timeout.connect(self._repeat_gamepad_action)
+            self._gamepad_repeat = timer
+        return timer
+
+    def _start_gamepad_repeat(self, action: str) -> None:
+        self._gamepad_repeat_action = action
+        self._gamepad_repeat_timer().start()
+
+    def _stop_gamepad_repeat(self, action: str) -> None:
+        timer = getattr(self, "_gamepad_repeat", None)
+        if (timer is not None
+                and getattr(self, "_gamepad_repeat_action", None) == action):
+            timer.stop()
+            self._gamepad_repeat_action = None
+
+    def _repeat_gamepad_action(self) -> None:
+        action = getattr(self, "_gamepad_repeat_action", None)
+        if action is not None and self.isActiveWindow():
+            self._run_gamepad_action(action)
+        else:
+            self._stop_gamepad_repeat(action)
+
+    def _run_gamepad_action(self, action: str) -> None:
+        """Carry out one button action from Preferences ▸ Gamepad."""
+        if action in (None, "", "none"):
+            return
+        if action in ("top", "bottom", "front", "back", "left", "right",
+                      "iso"):
+            self._on_standard_view(action)
+            return
+        if action == "fit":
+            self._on_zoom_extents()
+            return
+        if action == "projection":
+            self._toggle_projection()
+            return
+        if action == "two_point":
+            vp = self._active_view()
+            vp.camera.toggle_two_point()
+            vp.update()
+            self._sync_projection_buttons(vp.camera.projection_mode())
+            return
+        from core.gamepad import STEP_ACTIONS, apply_button_step
+        from views.gamepad_input import current_settings
+        if action not in STEP_ACTIONS:
+            return
+        vp = self._active_view()
+        pivot = vp.navigation_pivot()
+        if apply_button_step(vp.camera, action, vp.height(), pivot=pivot,
+                             settings=current_settings()):
+            vp.update()
+    # ---- Gamepad utilities END -------------------------------------------
     def _pack_toolbars(self) -> None:
         """Re-seat every docked toolbar so each takes exactly the length of
         what it holds, in the area, order and rows it already has.
