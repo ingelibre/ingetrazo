@@ -5366,5 +5366,7 @@
  "{name} (base quantity)": "{name} (базовое количество)",
  "Column heading": "Заголовок столбца",
  "The heading of the selected column on the sheet (empty: its default name).": "Заголовок выбранного столбца на листе (пусто: имя по умолчанию).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Значения BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Значения BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Восстановить пропорции изображения",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Придаёт рамке собственные пропорции изображения в пределах её нынешнего размера. Если выбрано несколько изображений — всем."
 }

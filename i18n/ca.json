@@ -5368,5 +5368,7 @@
  "{name} (base quantity)": "{name} (quantitat base)",
  "Column heading": "Capçalera de columna",
  "The heading of the selected column on the sheet (empty: its default name).": "La capçalera de la columna triada al plànol (buit: el seu nom per defecte).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valors BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valors BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Restaura les proporcions de la imatge",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "El quadre pren les proporcions pròpies de la imatge, dins de la mida que té ara. Amb diverses imatges seleccionades, a totes."
 }

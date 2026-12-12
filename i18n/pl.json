@@ -5374,5 +5374,7 @@
  "{name} (base quantity)": "{name} (ilość bazowa)",
  "Column heading": "Nagłówek kolumny",
  "The heading of the selected column on the sheet (empty: its default name).": "Nagłówek wybranej kolumny na arkuszu (puste: nazwa domyślna).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Wartości BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Wartości BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Przywróć proporcje obrazu",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Nadaje ramce własne proporcje obrazu, w obrębie jej obecnego rozmiaru. Przy kilku zaznaczonych obrazach — wszystkim."
 }

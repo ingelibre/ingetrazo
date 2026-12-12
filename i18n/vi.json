@@ -5393,5 +5393,7 @@
  "{name} (base quantity)": "{name} (khối lượng cơ sở)",
  "Column heading": "Tiêu đề cột",
  "The heading of the selected column on the sheet (empty: its default name).": "Tiêu đề của cột đã chọn trên bản vẽ (để trống: tên mặc định).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Giá trị BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Giá trị BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Khôi phục tỉ lệ của ảnh",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Đưa khung về tỉ lệ gốc của ảnh, nằm trong kích thước hiện tại. Khi chọn nhiều ảnh, áp dụng cho tất cả."
 }

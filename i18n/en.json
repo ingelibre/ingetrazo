@@ -291,5 +291,7 @@
  "No previous view.": "No previous view.",
  "No next view.": "No next view.",
  "Export selected objects only": "Export selected objects only",
- "Scale handles": "Scale handles"
+ "Scale handles": "Scale handles",
+ "Restore the picture's proportions": "Restore the picture's proportions",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them."
 }

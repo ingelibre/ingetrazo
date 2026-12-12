@@ -5365,5 +5365,7 @@
  "{name} (base quantity)": "{name} (основна количина)",
  "Column heading": "Наслов на колона",
  "The heading of the selected column on the sheet (empty: its default name).": "Насловот на избраната колона на листот (празно: стандардното име).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM вредности: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM вредности: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Врати ги пропорциите на сликата",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Рамката ги добива сопствените пропорции на сликата, во рамките на сегашната големина. Со повеќе избрани слики — на сите."
 }

@@ -5369,5 +5369,7 @@
  "{name} (base quantity)": "{name} (ปริมาณพื้นฐาน)",
  "Column heading": "หัวคอลัมน์",
  "The heading of the selected column on the sheet (empty: its default name).": "หัวของคอลัมน์ที่เลือกบนแผ่น (ว่าง: ชื่อเริ่มต้น)",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "ค่า BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "ค่า BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "คืนสัดส่วนเดิมของรูปภาพ",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "ปรับกรอบให้มีสัดส่วนเดิมของรูปภาพ ภายในขนาดปัจจุบันของกรอบ หากเลือกหลายรูป จะใช้กับทั้งหมด"
 }

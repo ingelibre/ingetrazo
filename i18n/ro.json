@@ -5365,5 +5365,7 @@
  "{name} (base quantity)": "{name} (cantitate de bază)",
  "Column heading": "Antetul coloanei",
  "The heading of the selected column on the sheet (empty: its default name).": "Antetul coloanei alese pe planșă (gol: numele implicit).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Restabilește proporțiile imaginii",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dă casetei proporțiile proprii ale imaginii, în interiorul dimensiunii actuale. Cu mai multe imagini selectate, tuturor."
 }

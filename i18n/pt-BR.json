@@ -5372,5 +5372,7 @@
  "{name} (base quantity)": "{name} (quantidade base)",
  "Column heading": "Cabeçalho da coluna",
  "The heading of the selected column on the sheet (empty: its default name).": "O cabeçalho da coluna escolhida na prancha (vazio: seu nome padrão).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Restaurar as proporções da imagem",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dá à caixa as proporções originais da imagem, dentro do tamanho que ela tem agora. Com várias imagens selecionadas, a todas."
 }

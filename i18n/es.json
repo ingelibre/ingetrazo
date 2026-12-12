@@ -5365,5 +5365,7 @@
  "{name} (base quantity)": "{name} (cantidad base)",
  "Column heading": "Encabezado de columna",
  "The heading of the selected column on the sheet (empty: its default name).": "El encabezado de la columna elegida en la lámina (vacío: su nombre por defecto).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Restaurar las proporciones de la imagen",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Da al recuadro las proporciones propias de la imagen, dentro del tamaño que tiene ahora. Con varias imágenes seleccionadas, a todas."
 }

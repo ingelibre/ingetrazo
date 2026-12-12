@@ -5369,5 +5369,7 @@
  "{name} (base quantity)": "{name} (kuantitas dasar)",
  "Column heading": "Judul kolom",
  "The heading of the selected column on the sheet (empty: its default name).": "Judul kolom yang dipilih pada lembar (kosong: nama bawaannya).",
- "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Nilai BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}"
+ "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Nilai BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
+ "Restore the picture's proportions": "Kembalikan proporsi gambar",
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Memberi kotak proporsi asli gambar, di dalam ukurannya sekarang. Jika beberapa gambar dipilih, semuanya."
 }
