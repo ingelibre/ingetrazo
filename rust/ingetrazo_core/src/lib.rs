@@ -13,6 +13,8 @@ use pyo3::types::PyBytes;
 
 mod arrange;
 mod boxes;
+mod copc;
+mod copc_fixture;
 mod cycles;
 mod earcut;
 mod facegeom;
@@ -93,6 +95,8 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     facesplit::register(m)?;
     orient::register(m)?;
     meshmirror::register(m)?;
+    // #1920: COPC point clouds, read node by node.
+    copc::register(m)?;
     Ok(())
 }
 
