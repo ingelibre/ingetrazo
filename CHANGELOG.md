@@ -6,6 +6,9 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+- **Linux ARM64 (aarch64)** (#127): el AppImage, el tarball y el Flatpak ahora se compilan también para ARM64 en runners nativos, además del x86_64 de siempre, y el `dwg2dxf` de esos paquetes se compila desde el tarball de LibreDWG (el binario en git es x86_64 y en ARM64 no corre; `formats/dwg_bridge.py` ahora lo rechaza por arquitectura en vez de fallar al ejecutarlo). Ejecutar desde el código fuente en ARM64 ya funcionaba y ahora tiene una prueba de humo propia en CI.
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.

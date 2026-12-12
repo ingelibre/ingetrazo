@@ -22,7 +22,42 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 OUT=${1:-$ROOT/dist}
 WORK=${INGETRAZO_BUILD_DIR:-$ROOT/build}
 PYTHON=${PYTHON:-$ROOT/venv/bin/python}
-ARCH=${ARCH:-x86_64}
+# ARCH names the artifact (and selects appimagetool below). PyInstaller
+# bundles for the machine it runs on, so the default is this machine:
+# x86_64, or aarch64 on an ARM64 host (#127; `uname -m` says aarch64 on
+# Linux, arm64 on some others). An explicit ARCH that does not match the
+# host would misname the artifacts, so only the two supported spellings
+# pass, normalised to the AppImage convention (x86_64 / aarch64).
+ARCH=${ARCH:-$(uname -m)}
+case "$ARCH" in
+    amd64) ARCH=x86_64 ;;
+    arm64) ARCH=aarch64 ;;
+esac
+case "$ARCH" in
+    x86_64|aarch64) ;;
+    *)
+        echo "!! unsupported ARCH=$ARCH (expected x86_64 or aarch64)" >&2
+        exit 1
+        ;;
+esac
+
+if [ "$ARCH" = "aarch64" ]; then
+    # The vendored dwg2dxf is an x86_64 ELF and would be ignored at run
+    # time (formats/dwg_bridge.py checks the ELF e_machine). Say so now,
+    # before the long PyInstaller run: build LibreDWG for aarch64 first
+    # (vendor/libredwg/SOURCES.md; release.yml does it from the tarball).
+    if ! "$PYTHON" -c '
+import sys
+head = open(sys.argv[1], "rb").read(20)
+ok = len(head) >= 20 and head[:4] == b"\x7fELF" \
+    and int.from_bytes(head[18:20], "little" if head[5] != 2 else "big") == 183
+sys.exit(0 if ok else 1)
+' "$ROOT/vendor/libredwg/bin/dwg2dxf" 2>/dev/null; then
+        echo "!! vendor/libredwg/bin/dwg2dxf is not an aarch64 binary:" >&2
+        echo "   this bundle would ship without DWG import (and --check would fail)." >&2
+        echo "   Build LibreDWG from source first (vendor/libredwg/SOURCES.md)." >&2
+    fi
+fi
 
 cd "$ROOT"
 VERSION=$("$PYTHON" -c 'from core.version import __version__; print(__version__)')

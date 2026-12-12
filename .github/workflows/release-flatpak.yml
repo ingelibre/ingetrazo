@@ -28,10 +28,21 @@ permissions:
 
 jobs:
   bundle:
-    name: Flatpak bundle (x86_64)
+    name: Flatpak bundle (${{ matrix.arch }})
     # A manual run that names an existing tag only publishes: no rebuild.
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.tag != '') }}
-    runs-on: ubuntu-24.04
+    # Native builders per arch (#127): flatpak-builder builds for the host,
+    # and the Freedesktop runtime/SDK publish an aarch64 variant, so an
+    # ARM64 bundle is one more leg of the same matrix.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false            # one arch failing never holds the other
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
     steps:
       - uses: actions/checkout@v4
 
@@ -106,12 +117,12 @@ jobs:
             pathlib.Path('core/version.py').read_text()).group(1))")
           mkdir -p dist
           cp packaging/flatpak/.staging/IngeTrazo.flatpak \
-             "dist/IngeTrazo-${VERSION}-x86_64.flatpak"
+             "dist/IngeTrazo-${VERSION}-${{ matrix.arch }}.flatpak"
           ls -la dist/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: IngeTrazo-flatpak-x86_64
+          name: IngeTrazo-flatpak-${{ matrix.arch }}
           path: dist/IngeTrazo-*.flatpak
           if-no-files-found: error
           retention-days: 7
@@ -177,8 +188,12 @@ jobs:
           gh release view "$TAG" -R "${GITHUB_REPOSITORY}" >/dev/null \
             || { echo "::error::No existe la release $TAG"; exit 1; }
           gh release download "$TAG" -R "${GITHUB_REPOSITORY}" \
-            -p "IngeTrazo-*-x86_64.flatpak" --dir /tmp/bundle
-          flatpak build-import-bundle flatpak/repo /tmp/bundle/IngeTrazo-*-x86_64.flatpak
+            -p "IngeTrazo-*.flatpak" --dir /tmp/bundle
+          # Every arch the release carries (x86_64 and aarch64, #127): the
+          # ostree repo holds one ref per arch under the same app id.
+          for bundle in /tmp/bundle/IngeTrazo-*.flatpak; do
+            flatpak build-import-bundle flatpak/repo "$bundle"
+          done
           flatpak build-update-repo flatpak/repo
 
       - name: Deploy ingetrazo.com (if credentials exist)

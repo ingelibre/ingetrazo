@@ -96,9 +96,28 @@ modules:
       # DWG import (#101): LibreDWG's dwg2dxf, the same binary the AppImage
       # carries (libc/libm only; runs on the 25.08 runtime). formats.dwg_bridge
       # finds it under app_root()/vendor/libredwg/bin; SOURCES.md says where
-      # its source is, as the GPL asks.
-      - install -Dm755 vendor/libredwg/bin/dwg2dxf ${FLATPAK_DEST}/ingetrazo/vendor/libredwg/bin/dwg2dxf
-      - install -Dm644 vendor/libredwg/SOURCES.md ${FLATPAK_DEST}/ingetrazo/vendor/libredwg/SOURCES.md
+      # its source is, as the GPL asks. On aarch64 (#127) the vendored ELF is
+      # x86_64 and formats.dwg_bridge refuses a wrong-CPU binary, so build
+      # LibreDWG from the release tarball for this arch instead (same SHA
+      # release-macos.yml and release.yml stake their builds on). The x86_64
+      # path keeps the vendored binary, byte for byte.
+      - |
+        SRC="$PWD"
+        ARCH=$(uname -m)
+        if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+          LDWG_VER=0.15
+          LDWG_SHA=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d
+          mkdir -p "$SRC/libredwg-build" && cd "$SRC/libredwg-build"
+          curl -fsSL -o libredwg.tar.xz "https://github.com/LibreDWG/libredwg/releases/download/$LDWG_VER/libredwg-$LDWG_VER.tar.xz"
+          echo "$LDWG_SHA  libredwg.tar.xz" | sha256sum -c -
+          tar xf libredwg.tar.xz && cd "libredwg-$LDWG_VER"
+          ./configure --disable-shared --disable-bindings --disable-python >/dev/null
+          make -j"$(nproc)" >/dev/null
+          install -Dm755 programs/dwg2dxf ${FLATPAK_DEST}/ingetrazo/vendor/libredwg/bin/dwg2dxf
+        else
+          install -Dm755 vendor/libredwg/bin/dwg2dxf ${FLATPAK_DEST}/ingetrazo/vendor/libredwg/bin/dwg2dxf
+        fi
+        install -Dm644 "$SRC/vendor/libredwg/SOURCES.md" ${FLATPAK_DEST}/ingetrazo/vendor/libredwg/SOURCES.md
       - mkdir -p ${FLATPAK_DEST}/ingetrazo/examples
       - cp -a examples/extensions ${FLATPAK_DEST}/ingetrazo/examples/
       - find ${FLATPAK_DEST}/ingetrazo -name '__pycache__' -type d -exec rm -rf {} +

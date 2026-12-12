@@ -44,9 +44,12 @@ dan beberapa bagian masih perlu diperbaiki. Jika menemukan masalah,
 Unduh paket dari [rilis terbaru](https://github.com/ingelibre/ingetrazo/releases/latest).
 
 - **Windows:** gunakan installer `-setup-` atau paket portabel `.zip`.
-- **Linux (x86_64):** gunakan **Flatpak dari repositori IngeTrazo** agar
-  pembaruan tersedia melalui `flatpak update`. Aplikasi muncul di menu
-  aplikasi, dan berkas `.igz` serta `.skp` dikaitkan dengannya.
+- **Linux (x86_64 dan ARM64/aarch64)** (#127): gunakan **Flatpak dari
+  repositori IngeTrazo** agar pembaruan tersedia melalui `flatpak update`.
+  Aplikasi muncul di menu aplikasi, dan berkas `.igz` serta `.skp` dikaitkan
+  dengannya. AppImage, tarball, dan bundle berkas tunggal di bawah ini
+  tersedia untuk kedua arsitektur (`-x86_64` / `-aarch64` pada nama berkas);
+  menjalankan dari sumber juga berfungsi di ARM64.
 
 ```bash
 flatpak remote-add --user --if-not-exists ingetrazo https://ingetrazo.com/ingetrazo.flatpakrepo
@@ -62,6 +65,7 @@ menyediakan FUSE:
 
 ```bash
 chmod +x IngeTrazo-*-x86_64.AppImage && ./IngeTrazo-*-x86_64.AppImage
+# ARM64: perintah yang sama dengan -aarch64 menggantikan -x86_64.
 # or
 tar -xzf IngeTrazo-*-linux-x86_64.tar.gz && IngeTrazo-*/ingetrazo
 ```
