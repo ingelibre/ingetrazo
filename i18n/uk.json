@@ -5453,5 +5453,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Скільки найглибших папок залишає шлях; усі = кожна папка згори.",
  "Folder levels": "Рівні папок",
  "Strip folder numbers": "Прибрати номери папок",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Пропускає номери, що впорядковують папки: «01 Плани» читається «Плани»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Пропускає номери, що впорядковують папки: «01 Плани» читається «Плани».",
+ "Back-to-index button in the PDF": "Кнопка «до змісту» в PDF",
+ "Button size": "Розмір кнопки",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "У PDF з усіма аркушами кожен рядок відкриває свій аркуш; ця кнопка на інших сторінках повертає до змісту."
 }

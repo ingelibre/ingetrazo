@@ -5451,5 +5451,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Quantas das pastas mais internas o caminho mantém; todas = cada pasta desde o topo.",
  "Folder levels": "Níveis de pasta",
  "Strip folder numbers": "Remover números das pastas",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite os números que ordenam as pastas: «01 Plantas» vira «Plantas»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite os números que ordenam as pastas: «01 Plantas» vira «Plantas».",
+ "Back-to-index button in the PDF": "Botão «voltar ao índice» no PDF",
+ "Button size": "Tamanho do botão",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "No PDF de todas as pranchas cada linha abre sua prancha; este botão nas demais páginas leva de volta ao índice."
 }

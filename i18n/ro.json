@@ -5444,5 +5444,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Câte dintre dosarele cele mai interioare păstrează calea; all = toate dosarele de sus.",
  "Folder levels": "Niveluri de dosare",
  "Strip folder numbers": "Fără numerele dosarelor",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite numerele care ordonează dosarele: «01 Planuri» devine «Planuri»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite numerele care ordonează dosarele: «01 Planuri» devine «Planuri».",
+ "Back-to-index button in the PDF": "Buton de întoarcere la index în PDF",
+ "Button size": "Dimensiunea butonului",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "În PDF-ul tuturor planșelor fiecare rând își deschide planșa; acest buton de pe celelalte pagini duce înapoi la index."
 }

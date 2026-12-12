@@ -5448,5 +5448,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "路徑保留的最內層資料夾數量；全部 = 從頂層起的每個資料夾。",
  "Folder levels": "資料夾層級",
  "Strip folder numbers": "去除資料夾編號",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "省略用於排序資料夾的編號：«01 Plans» 顯示為 «Plans»。"
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "省略用於排序資料夾的編號：«01 Plans» 顯示為 «Plans»。",
+ "Back-to-index button in the PDF": "PDF 中的「返回目錄」按鈕",
+ "Button size": "按鈕大小",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "在所有圖紙的 PDF 中，每一列都會開啟對應的圖紙；其他頁面上的此按鈕可返回目錄。"
 }

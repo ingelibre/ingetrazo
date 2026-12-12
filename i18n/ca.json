@@ -5447,5 +5447,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Quantes de les carpetes més internes conserva el camí; totes = cada carpeta des de dalt.",
  "Folder levels": "Nivells de carpeta",
  "Strip folder numbers": "Treure els números de carpeta",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omet els números que ordenen les carpetes: «01 Plànols» es llegeix «Plànols»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omet els números que ordenen les carpetes: «01 Plànols» es llegeix «Plànols».",
+ "Back-to-index button in the PDF": "Botó «tornar a l'índex» al PDF",
+ "Button size": "Mida del botó",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Al PDF de totes les làmines cada fila obre la seva làmina; aquest botó a les altres pàgines torna a l'índex."
 }

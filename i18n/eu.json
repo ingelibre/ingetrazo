@@ -5444,5 +5444,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Barneko zenbat karpeta gordetzen dituen bideak; all = karpeta guztiak goitik hasita.",
  "Folder levels": "Karpeta-mailak",
  "Strip folder numbers": "Kendu karpeten zenbakiak",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Kendu karpetak ordenatzen dituzten zenbakiak: «01 Planoak» «Planoak» bihurtzen da."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Kendu karpetak ordenatzen dituzten zenbakiak: «01 Planoak» «Planoak» bihurtzen da.",
+ "Back-to-index button in the PDF": "Aurkibidera itzultzeko botoia PDFan",
+ "Button size": "Botoiaren tamaina",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Lamina guztien PDFan errenkada bakoitzak bere lamina irekitzen du; beste orri guztietako botoi honek aurkibidera eramaten du."
 }

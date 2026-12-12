@@ -5445,5 +5445,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Wie viele der innersten Ordner der Pfad behält; alle = jeder Ordner von oben.",
  "Folder levels": "Ordnerebenen",
  "Strip folder numbers": "Ordnernummern entfernen",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Lässt die Nummern weg, die die Ordner sortieren: aus «01 Pläne» wird «Pläne»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Lässt die Nummern weg, die die Ordner sortieren: aus «01 Pläne» wird «Pläne».",
+ "Back-to-index button in the PDF": "Schaltfläche „Zum Inhaltsverzeichnis“ im PDF",
+ "Button size": "Größe der Schaltfläche",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Im PDF aller Blätter öffnet jede Zeile ihr Blatt; diese Schaltfläche auf allen anderen Seiten führt zurück zum Inhaltsverzeichnis."
 }

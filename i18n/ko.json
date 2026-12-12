@@ -5445,5 +5445,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "경로에 남길 가장 안쪽 폴더 수; 모두 = 맨 위부터 모든 폴더.",
  "Folder levels": "폴더 단계",
  "Strip folder numbers": "폴더 번호 제거",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "폴더를 정렬하는 번호를 뺍니다: «01 Plans»는 «Plans»가 됩니다."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "폴더를 정렬하는 번호를 뺍니다: «01 Plans»는 «Plans»가 됩니다.",
+ "Back-to-index button in the PDF": "PDF의 «목차로 돌아가기» 버튼",
+ "Button size": "버튼 크기",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "모든 시트의 PDF에서 각 행은 해당 시트를 엽니다. 다른 페이지의 이 버튼은 목차로 돌아갑니다."
 }

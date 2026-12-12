@@ -5472,5 +5472,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Số thư mục trong cùng mà đường dẫn giữ lại; tất cả = mọi thư mục từ trên xuống.",
  "Folder levels": "Cấp thư mục",
  "Strip folder numbers": "Bỏ số thư mục",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Bỏ các số dùng để sắp xếp thư mục: «01 Mặt bằng» thành «Mặt bằng»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Bỏ các số dùng để sắp xếp thư mục: «01 Mặt bằng» thành «Mặt bằng».",
+ "Back-to-index button in the PDF": "Nút «về mục lục» trong PDF",
+ "Button size": "Kích thước nút",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Trong PDF của tất cả các bản vẽ, mỗi dòng mở bản vẽ của nó; nút này trên các trang khác đưa về mục lục."
 }

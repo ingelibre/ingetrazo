@@ -5444,5 +5444,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Πόσους από τους εσωτερικότερους φακέλους κρατά η διαδρομή· all = όλους τους φακέλους από την κορυφή.",
  "Folder levels": "Επίπεδα φακέλων",
  "Strip folder numbers": "Χωρίς αριθμούς φακέλων",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Παράλειψη των αριθμών που ταξινομούν τους φακέλους: το «01 Κατόψεις» γίνεται «Κατόψεις»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Παράλειψη των αριθμών που ταξινομούν τους φακέλους: το «01 Κατόψεις» γίνεται «Κατόψεις».",
+ "Back-to-index button in the PDF": "Κουμπί επιστροφής στο ευρετήριο στο PDF",
+ "Button size": "Μέγεθος κουμπιού",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Στο PDF όλων των φύλλων κάθε γραμμή ανοίγει το φύλλο της· αυτό το κουμπί σε κάθε άλλη σελίδα οδηγεί πίσω στο ευρετήριο."
 }

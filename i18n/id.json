@@ -5448,5 +5448,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Berapa banyak folder terdalam yang disimpan jalur; semua = setiap folder dari atas.",
  "Folder levels": "Tingkat folder",
  "Strip folder numbers": "Hapus nomor folder",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Menghilangkan nomor yang mengurutkan folder: «01 Denah» terbaca «Denah»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Menghilangkan nomor yang mengurutkan folder: «01 Denah» terbaca «Denah».",
+ "Back-to-index button in the PDF": "Tombol «kembali ke indeks» di PDF",
+ "Button size": "Ukuran tombol",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Di PDF semua lembar, setiap baris membuka lembarnya; tombol ini di halaman lain membawa kembali ke indeks."
 }

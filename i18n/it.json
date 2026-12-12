@@ -5445,5 +5445,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Quante delle cartelle più interne mantiene il percorso; tutte = ogni cartella dall'alto.",
  "Folder levels": "Livelli di cartella",
  "Strip folder numbers": "Togli i numeri delle cartelle",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omette i numeri che ordinano le cartelle: «01 Piante» diventa «Piante»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omette i numeri che ordinano le cartelle: «01 Piante» diventa «Piante».",
+ "Back-to-index button in the PDF": "Pulsante «torna all'indice» nel PDF",
+ "Button size": "Dimensione del pulsante",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Nel PDF di tutte le tavole ogni riga apre la sua tavola; questo pulsante sulle altre pagine riporta all'indice."
 }

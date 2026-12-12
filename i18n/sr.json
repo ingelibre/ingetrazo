@@ -5444,5 +5444,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Колико најдубљих фасцикли путања задржава; all = све фасцикле од врха.",
  "Folder levels": "Нивои фасцикли",
  "Strip folder numbers": "Без бројева фасцикли",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави бројеве који ређају фасцикле: «01 Планови» постаје «Планови»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави бројеве који ређају фасцикле: «01 Планови» постаје «Планови».",
+ "Back-to-index button in the PDF": "Дугме за повратак на индекс у PDF-у",
+ "Button size": "Величина дугмета",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "У PDF-у свих листова сваки ред отвара свој лист; ово дугме на свакој другој страници води назад на индекс."
 }

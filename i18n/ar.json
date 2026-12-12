@@ -5481,5 +5481,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "عدد المجلدات الداخلية التي يحتفظ بها المسار؛ الكل = كل مجلد من الأعلى.",
  "Folder levels": "مستويات المجلدات",
  "Strip folder numbers": "إزالة أرقام المجلدات",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "يحذف الأرقام التي ترتب المجلدات: «01 Plans» تصبح «Plans»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "يحذف الأرقام التي ترتب المجلدات: «01 Plans» تصبح «Plans».",
+ "Back-to-index button in the PDF": "زر «العودة إلى الفهرس» في PDF",
+ "Button size": "حجم الزر",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "في ملف PDF لجميع اللوحات يفتح كل سطر لوحته؛ وهذا الزر في الصفحات الأخرى يعيد إلى الفهرس."
 }

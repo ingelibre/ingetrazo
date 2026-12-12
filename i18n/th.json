@@ -5448,5 +5448,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "จำนวนโฟลเดอร์ชั้นในสุดที่เส้นทางเก็บไว้ ทั้งหมด = ทุกโฟลเดอร์จากบนสุด",
  "Folder levels": "ระดับโฟลเดอร์",
  "Strip folder numbers": "ตัดหมายเลขโฟลเดอร์",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "ละหมายเลขที่ใช้เรียงโฟลเดอร์: «01 Plans» อ่านเป็น «Plans»"
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "ละหมายเลขที่ใช้เรียงโฟลเดอร์: «01 Plans» อ่านเป็น «Plans»",
+ "Back-to-index button in the PDF": "ปุ่ม «กลับไปที่สารบัญ» ใน PDF",
+ "Button size": "ขนาดปุ่ม",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "ใน PDF ของแผ่นงานทั้งหมด แต่ละแถวจะเปิดแผ่นงานของตน ปุ่มนี้ในหน้าอื่นๆ จะพากลับไปที่สารบัญ"
 }

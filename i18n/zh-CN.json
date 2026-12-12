@@ -5445,5 +5445,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "路径保留的最内层文件夹数量；全部 = 从顶层起的每个文件夹。",
  "Folder levels": "文件夹层级",
  "Strip folder numbers": "去掉文件夹编号",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "省略用于排序文件夹的编号：«01 Plans» 显示为 «Plans»。"
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "省略用于排序文件夹的编号：«01 Plans» 显示为 «Plans»。",
+ "Back-to-index button in the PDF": "PDF 中的“返回目录”按钮",
+ "Button size": "按钮大小",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "在所有图纸的 PDF 中，每一行都会打开对应的图纸；其他页面上的此按钮可返回目录。"
 }

@@ -5445,5 +5445,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "パスに残す最も内側のフォルダー数。すべて = 最上位からすべてのフォルダー。",
  "Folder levels": "フォルダー階層",
  "Strip folder numbers": "フォルダー番号を除く",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "フォルダーを並べる番号を省きます:「01 Plans」は「Plans」になります。"
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "フォルダーを並べる番号を省きます:「01 Plans」は「Plans」になります。",
+ "Back-to-index button in the PDF": "PDFの「目次へ戻る」ボタン",
+ "Button size": "ボタンのサイズ",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "全シートのPDFでは各行がそのシートを開きます。他のページにあるこのボタンで目次に戻ります。"
 }

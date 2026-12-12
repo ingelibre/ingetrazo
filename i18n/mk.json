@@ -5444,5 +5444,8 @@
  "How many of the innermost folders the path keeps; all = every folder from the top.": "Колку од највнатрешните папки ги задржува патеката; all = сите папки од врвот.",
  "Folder levels": "Нивоа на папки",
  "Strip folder numbers": "Без броеви на папките",
- "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави ги броевите што ги подредуваат папките: «01 Планови» станува «Планови»."
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави ги броевите што ги подредуваат папките: «01 Планови» станува «Планови».",
+ "Back-to-index button in the PDF": "Копче за враќање кон индексот во PDF",
+ "Button size": "Големина на копчето",
+ "In the PDF of all the sheets every row opens its sheet; this button on every other page leads back to the index.": "Во PDF-от на сите листови секој ред го отвора својот лист; ова копче на секоја друга страница води назад кон индексот."
 }
