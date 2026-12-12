@@ -100,6 +100,8 @@ preset or exports and imports them as files to share. <b>Reset all settings</b> 
 values into the sliders it sets.</td></tr>
 <tr><td valign='top'><b>Exposure</b></td><td>How bright the render is, in stops (EV) from -3 to +3, on top of the
 automatic exposure that every look applies. 0 is what the look meters.</td></tr>
+<tr><td valign='top'><b>Highlights</b></td><td>Brings back the burnt-out light parts (sky, windows, walls in the
+sun) without darkening the rest, 0 to 100 % (0 = off).</td></tr>
 <tr><td valign='top'><b>Clouds</b></td><td>Cloud cover, 0 to 100 %. Not available while a 360° background lights
 the scene (its own sky replaces the look's).</td></tr>
 <tr><td valign='top'><b>Sun</b></td><td>The sun's strength as a multiple of the look's: 0 none, 1 as the look has

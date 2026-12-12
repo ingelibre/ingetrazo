@@ -114,3 +114,33 @@ def test_horizons_button_takes_to_the_fixed_picture():
     bg.setCurrentIndex(0)
     panel.StudioPanel._use_own_photo(fake)
     assert bg.currentData() == "picture" and asked == []                    # one already chosen: it is kept
+
+
+def test_highlights_are_saved_with_the_settings_and_explained():
+    """The slider was left out of the saved settings: a document closed and
+    opened again had lost it. Render Studio's own tests asked for it."""
+    params = _studio("params")
+    look_model = _studio("look_model")
+    help_text = _studio("help_text")
+    assert params.SLIDER_KEYS.get("image.highlights") == "highlights"
+    values = dict(params.defaults(), **{"image.highlights": 0.6})
+    again = look_model.from_v1(look_model.to_v1(values))
+    assert again["image.highlights"] == pytest.approx(0.6)
+    assert "<b>Highlights</b>" in help_text.html()
+
+
+def test_the_own_photo_link_wraps_in_a_narrow_tray():
+    """«Use a photo of mine as the background…» was a button wider than a
+    240 px tray; it is a link that wraps and still leads to the picture."""
+    panel = _studio("panel")
+    link = panel._LinkLabel("Use a photo of mine as the background…")
+    assert link.wordWrap()
+    hits = []
+    link.clicked.connect(lambda: hits.append(1))
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    link.resize(200, 40)
+    for kind in (QMouseEvent.MouseButtonPress, QMouseEvent.MouseButtonRelease):
+        ev = QMouseEvent(kind, QPointF(10, 10), QPointF(10, 10), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        QApplication.sendEvent(link, ev)
+    assert hits == [1]

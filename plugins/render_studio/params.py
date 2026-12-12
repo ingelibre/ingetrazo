@@ -280,7 +280,7 @@ def fine_clean(values) -> dict:
 
 
 #: The settings that are sliders of the old format: new key -> its name there.
-SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.warmth": "warmth",
+SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.highlights": "highlights", "image.warmth": "warmth",
                "image.saturation": "saturation", "image.vignette": "vignette", "image.ao": "ao", "image.ao_distance": "ao_distance",
                "sky.sun_scale": "sun_scale", "sky.clouds": "clouds", "sky.stars": "stars", "sky.moon": "moon",
                "fog.amount": "fog", "fog.start": "fog_start"}

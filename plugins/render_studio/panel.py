@@ -595,6 +595,22 @@ class _ReusedProc:
         return QProcess.Running
 
 
+class _LinkLabel(QLabel):
+    """A line of text that wraps and acts like a link: a click on it emits ``clicked``."""
+    clicked = Signal()
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setStyleSheet("color: palette(link); text-decoration: underline")
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+
 class StudioPanel(QWidget):
     finished = Signal(object)            # Path of the image, or None
 
@@ -931,9 +947,8 @@ class StudioPanel(QWidget):
         self.skyline_note = self._caption("")
         form_h.addRow(self.skyline_note)
         # A photo of the real place often does better than a drawn skyline: the way to it, where it is looked for.
-        self.own_photo = QToolButton()
-        self.own_photo.setText("Use a photo of mine as the background…")
-        self.own_photo.setAutoRaise(True)
+        # A label that wraps, not a button: the words are longer than a narrow tray is wide.
+        self.own_photo = _LinkLabel("Use a photo of mine as the background…")
         self.own_photo.setToolTip("Shows a picture of yours flat behind the model, instead of the sky "
                                   "(Background ▸ Show ▸ Fixed picture).")
         self.own_photo.clicked.connect(self._use_own_photo)
