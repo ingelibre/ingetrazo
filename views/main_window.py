@@ -5969,14 +5969,8 @@ class MainWindow(QMainWindow):
 
     def _can_make_here(self) -> bool:
         """Make Group, Make Component and Explode work inside an open
-        group — what they make goes into it (#490, #561) — but not inside
-        a component, whose parts are its shared definition."""
-        from core.outliner import editing_inside_component
-        if editing_inside_component(self.viewport.scene):
-            self.viewport.flash_status(tr(
-                "Components keep their parts: Make Unique first to "
-                "change what is inside one"), 4000)
-            return False
+        group or component — what they make goes into it (#490, #561) and
+        leaving shares it back to every copy of a component."""
         return True
 
     def _execute_make(self, cmd) -> None:

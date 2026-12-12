@@ -3328,11 +3328,6 @@ class OutlinerPanel(QWidget):
                                        or ())) for g in groups}
         if len(paths) > 1:
             return tr("Choose rows inside the same group to group them")
-        # Rows inside a component: its parts are what every copy shares.
-        path = outliner.path_to(scene.groups, groups[0]) if groups else None
-        if path and outliner.in_component(scene.groups, path[-1]):
-            return tr("Components keep their parts: Make Unique first to "
-                      "change what is inside one")
         return ""
 
     def make_from_rows(self, groups, kind: str) -> None:

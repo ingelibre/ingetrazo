@@ -57,7 +57,6 @@ def test_moved_plain_group_is_not_a_component_context():
         scene.groups.append(g)
         win.viewport.begin_group_edit(g)
         assert scene.edit_group is g
-        assert not outliner.editing_inside_component(scene)
     finally:
         _close(win)
 
@@ -120,7 +119,6 @@ def test_nested_moved_groups_make_group_in_the_inner_one():
         win.viewport.begin_group_edit(outer)
         win.viewport.begin_group_edit(inner)
         assert scene.edit_group is inner
-        assert not outliner.editing_inside_component(scene)
         scene.selection.clear()
         scene.selection.add(_far_face(scene))
         win._on_make_group()
@@ -135,17 +133,54 @@ def test_nested_moved_groups_make_group_in_the_inner_one():
         _close(win)
 
 
-def test_a_real_component_still_refuses():
+def test_make_group_inside_an_open_component_reaches_every_copy():
+    """The report: a component (a floor of a building) edited on its own
+    takes new groups, and every copy gets them where it stands."""
+    from core.group import copy_group
     win = _window()
     try:
         scene = win.viewport.scene
-        comp = _moved("Silla", _two_quads(), component=True)
-        scene.groups.append(comp)
-        win.viewport.begin_group_edit(comp)
-        assert outliner.editing_inside_component(scene)
+        a = _moved("Planta", _two_quads(), dx=0.0, component=True)
+        b = copy_group(a, V(30, 0, 0))
+        scene.groups.extend([a, b])
+        win.viewport.begin_group_edit(a)
         scene.selection.clear()
         scene.selection.add(_far_face(scene))
         win._on_make_group()
-        assert comp.children == []
+        assert len(a.children) == 1
+        win.viewport.end_group_edit()
+
+        def kids_x(top):
+            return sorted(round(m.map(v.position).x(), 6)
+                          if m is not None else round(v.position.x(), 6)
+                          for c, m in scene.placements()
+                          if c.name.startswith("Group") for v in c.mesh.vertices)
+        assert len(a.children) == 1 and len(b.children) == 1
+        assert a.is_component() and b.is_component()
+        xs = kids_x(a)
+        assert xs == [5.0, 5.0, 6.0, 6.0, 35.0, 35.0, 36.0, 36.0]
+        win.viewport.history.undo()
+        assert not a.children and not b.children
+        assert len(a.mesh.faces) == 2 and len(b.mesh.faces) == 2
+        win.viewport.history.redo()
+        assert len(a.children) == 1 and len(b.children) == 1
+    finally:
+        _close(win)
+
+
+def test_make_component_inside_an_open_component():
+    win = _window()
+    try:
+        scene = win.viewport.scene
+        a = _moved("Planta", _two_quads(), dx=0.0, component=True)
+        scene.groups.append(a)
+        win.viewport.begin_group_edit(a)
+        scene.selection.clear()
+        scene.selection.add(_far_face(scene))
+        _make_component(win, "Ventana")
+        assert [c.name for c in a.children] == ["Ventana"]
+        assert a.children[0].is_component()
+        win.viewport.end_group_edit()
+        assert [c.name for c in a.children] == ["Ventana"]
     finally:
         _close(win)

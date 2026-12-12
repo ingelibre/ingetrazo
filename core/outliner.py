@@ -400,27 +400,6 @@ def in_component(groups, group) -> bool:
     return False
 
 
-def editing_inside_component(scene) -> bool:
-    """Whether the open group is a component, or sits inside one: what is
-    made there would change a shared definition, so Make Group and Make
-    Component refuse there, as the Browser's drag and drop does. An open
-    component instance has lost its matrix for the session (it edits a
-    world copy), so the edit stack says it, not ``is_component``.
-
-    A PLAIN group that was moved or copied also opens on a world copy (it has
-    a matrix), so it carries a ``share`` too — but it is no definition: what
-    is made inside it belongs to that one group. Only a level whose group was
-    a component (``definition``) refuses — and what is opened inside one has
-    that component's level below it in the stack; refusing on any ``share`` made
-    Make Group / Make Component do nothing inside a group once it had been
-    moved."""
-    stack = getattr(scene, "_edit_stack", None) or ()
-    if any(lvl.get("definition") is not None for lvl in stack):
-        return True
-    ctx = getattr(scene, "edit_group", None)
-    return ctx is not None and in_component(scene.groups, ctx)
-
-
 def reparent_problem(groups, chosen, target) -> str | None:
     """Why ``chosen`` cannot go into ``target`` (``None``: the model) —
     ``"cycle"``, ``"component"``, ``"locked"`` — or ``None`` when it can
