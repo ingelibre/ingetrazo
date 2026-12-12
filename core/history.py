@@ -6595,8 +6595,8 @@ class GroupInContextCommand(Command):
     world's, the same the tools draw in. The open group gets the identity
     matrix a group holding groups always has (``Group.adopt``), as a group.
 
-    Callers refuse it inside a component (``outliner.editing_inside_component``):
-    components keep their parts, as the Browser's drag and drop says."""
+    Inside an open component it works too: leaving shares what was made
+    back to every copy (``ReshareDefinitionCommand``)."""
 
     def __init__(self, inner, context) -> None:
         self.inner = inner
