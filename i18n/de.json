@@ -5477,5 +5477,6 @@
  "Add the selected sheets to the plan set": "Die ausgewählten Blätter zum Plansatz hinzufügen",
  "Take the selected sheets out of the plan set": "Die ausgewählten Blätter aus dem Plansatz nehmen",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Die Blätter, die nicht in diesem Plansatz sind. Einige auswählen (Strg / Umschalt für mehrere) und ▲ drücken, um sie hinzuzufügen. Doppelklick auf ein Blatt öffnet es.",
- "Not in «{name}»:": "Nicht in „{name}“:"
+ "Not in «{name}»:": "Nicht in „{name}“:",
+ "a view did not render": "eine Ansicht wurde nicht gerendert"
 }

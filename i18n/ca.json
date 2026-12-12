@@ -5479,5 +5479,6 @@
  "Add the selected sheets to the plan set": "Afegeix les làmines seleccionades al joc de plànols",
  "Take the selected sheets out of the plan set": "Treu les làmines seleccionades del joc de plànols",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Les làmines que no són en aquest joc de plànols. Selecciona'n algunes (Ctrl / Maj per a diverses) i prem ▲ per afegir-les. Fes doble clic en una làmina per obrir-la.",
- "Not in «{name}»:": "No són a «{name}»:"
+ "Not in «{name}»:": "No són a «{name}»:",
+ "a view did not render": "una vista no s'ha pogut generar"
 }

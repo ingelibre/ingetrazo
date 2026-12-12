@@ -5477,5 +5477,6 @@
  "Add the selected sheets to the plan set": "Aggiungi le tavole selezionate al set",
  "Take the selected sheets out of the plan set": "Togli le tavole selezionate dal set",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Le tavole che non sono in questo set. Selezionane alcune (Ctrl / Maiusc per più tavole) e premi ▲ per aggiungerle. Doppio clic su una tavola per aprirla.",
- "Not in «{name}»:": "Non in «{name}»:"
+ "Not in «{name}»:": "Non in «{name}»:",
+ "a view did not render": "una vista non è stata generata"
 }

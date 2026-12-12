@@ -5513,5 +5513,6 @@
  "Add the selected sheets to the plan set": "إضافة الأوراق المحددة إلى المجموعة",
  "Take the selected sheets out of the plan set": "إخراج الأوراق المحددة من المجموعة",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "الأوراق التي ليست في هذه المجموعة. حدّد بعضها (Ctrl / Shift لعدة أوراق) واضغط ▲ لإضافتها. انقر نقرًا مزدوجًا على ورقة لفتحها.",
- "Not in «{name}»:": "خارج «{name}»:"
+ "Not in «{name}»:": "خارج «{name}»:",
+ "a view did not render": "لم يتم عرض أحد المشاهد"
 }

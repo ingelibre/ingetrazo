@@ -5485,5 +5485,6 @@
  "Add the selected sheets to the plan set": "Додати вибрані аркуші до комплекту",
  "Take the selected sheets out of the plan set": "Вилучити вибрані аркуші з комплекту",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Аркуші, що не входять до цього комплекту. Виберіть кілька (Ctrl / Shift для кількох) і натисніть ▲, щоб додати їх. Двічі клацніть аркуш, щоб відкрити його.",
- "Not in «{name}»:": "Не в «{name}»:"
+ "Not in «{name}»:": "Не в «{name}»:",
+ "a view did not render": "один із видів не відобразився"
 }

@@ -5477,5 +5477,6 @@
  "Add the selected sheets to the plan set": "Ajouter les feuilles sélectionnées au jeu de plans",
  "Take the selected sheets out of the plan set": "Retirer les feuilles sélectionnées du jeu de plans",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Les feuilles hors de ce jeu de plans. Sélectionnez-en (Ctrl / Maj pour plusieurs) et appuyez sur ▲ pour les ajouter. Double-cliquez sur une feuille pour l'ouvrir.",
- "Not in «{name}»:": "Hors de « {name} » :"
+ "Not in «{name}»:": "Hors de « {name} » :",
+ "a view did not render": "une vue n'a pas pu être rendue"
 }

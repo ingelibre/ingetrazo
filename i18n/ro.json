@@ -5476,5 +5476,6 @@
  "Add the selected sheets to the plan set": "Adaugă planșele selectate în setul de planșe",
  "Take the selected sheets out of the plan set": "Scoate planșele selectate din setul de planșe",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Planșele care nu sunt în acest set. Selectează câteva (Ctrl / Shift pentru mai multe) și apasă ▲ ca să le adaugi. Dublu clic pe o planșă o deschide.",
- "Not in «{name}»:": "Nu sunt în «{name}»:"
+ "Not in «{name}»:": "Nu sunt în «{name}»:",
+ "a view did not render": "o vedere nu a putut fi randată"
 }

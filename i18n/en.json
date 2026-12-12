@@ -295,5 +295,6 @@
  "Restore the picture's proportions": "Restore the picture's proportions",
  "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.",
  "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)",
- "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before."
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.",
+ "a view did not render": "a view did not render"
 }
