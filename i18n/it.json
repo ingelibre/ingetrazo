@@ -5368,5 +5368,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "L'intestazione della colonna scelta sulla tavola (vuoto: il suo nome predefinito).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Ripristina le proporzioni dell'immagine",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dà al riquadro le proporzioni proprie dell'immagine, entro la dimensione attuale. Con più immagini selezionate, a tutte."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dà al riquadro le proporzioni proprie dell'immagine, entro la dimensione attuale. Con più immagini selezionate, a tutte.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "La rotella del mouse fa lo zoom sulla tavola (Ctrl + rotella la scorre)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Nel compositore delle tavole, come nel modello. Deseleziona per scorrere la tavola con la rotella e fare lo zoom con Ctrl + rotella, come prima."
 }

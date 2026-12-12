@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Η επικεφαλίδα της επιλεγμένης στήλης στο φύλλο (κενό: το προεπιλεγμένο όνομα).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Τιμές BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Επαναφορά των αναλογιών της εικόνας",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Το πλαίσιο παίρνει τις αναλογίες της ίδιας της εικόνας, μέσα στο τωρινό του μέγεθος. Με πολλές επιλεγμένες εικόνες, σε όλες."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Το πλαίσιο παίρνει τις αναλογίες της ίδιας της εικόνας, μέσα στο τωρινό του μέγεθος. Με πολλές επιλεγμένες εικόνες, σε όλες.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Ο τροχός του ποντικιού κάνει ζουμ στο φύλλο (Ctrl + τροχός για κύλιση)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Στη σύνθεση φύλλων, όπως στο μοντέλο. Καταργήστε την επιλογή για κύλιση του φύλλου με τον τροχό και ζουμ με Ctrl + τροχό, όπως πριν."
 }

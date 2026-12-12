@@ -5395,5 +5395,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Tiêu đề của cột đã chọn trên bản vẽ (để trống: tên mặc định).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Giá trị BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Khôi phục tỉ lệ của ảnh",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Đưa khung về tỉ lệ gốc của ảnh, nằm trong kích thước hiện tại. Khi chọn nhiều ảnh, áp dụng cho tất cả."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Đưa khung về tỉ lệ gốc của ảnh, nằm trong kích thước hiện tại. Khi chọn nhiều ảnh, áp dụng cho tất cả.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Con lăn chuột phóng to/thu nhỏ bản vẽ (Ctrl + con lăn để cuộn)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Trong trình soạn bản vẽ, giống như trong mô hình. Bỏ chọn để cuộn bản vẽ bằng con lăn và phóng to bằng Ctrl + con lăn như trước."
 }

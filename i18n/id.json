@@ -5371,5 +5371,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Judul kolom yang dipilih pada lembar (kosong: nama bawaannya).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Nilai BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Kembalikan proporsi gambar",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Memberi kotak proporsi asli gambar, di dalam ukurannya sekarang. Jika beberapa gambar dipilih, semuanya."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Memberi kotak proporsi asli gambar, di dalam ukurannya sekarang. Jika beberapa gambar dipilih, semuanya.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Roda mouse memperbesar/memperkecil lembar (Ctrl + roda menggulir)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Di penyusun lembar, sama seperti di model. Hapus centang untuk menggulir lembar dengan roda dan memperbesar dengan Ctrl + roda, seperti sebelumnya."
 }

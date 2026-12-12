@@ -5368,5 +5368,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "シート上の選択した列の見出し(空欄:既定の名前)。",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM の値:{bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "画像の縦横比を元に戻す",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "枠を画像本来の縦横比にします（今の枠の内側に収めます）。複数の画像を選択している場合はすべてに適用します。"
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "枠を画像本来の縦横比にします（今の枠の内側に収めます）。複数の画像を選択している場合はすべてに適用します。",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "マウスホイールでシートをズーム（Ctrl + ホイールでスクロール）",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "シートのレイアウトでもモデルと同じ操作になります。オフにすると、以前のようにホイールでスクロールし、Ctrl + ホイールでズームします。"
 }

@@ -5376,5 +5376,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Заголовок вибраного стовпця на аркуші (порожньо: назва за замовчуванням).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Значення BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Відновити пропорції зображення",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Надає рамці власні пропорції зображення в межах її теперішнього розміру. Якщо вибрано кілька зображень — усім."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Надає рамці власні пропорції зображення в межах її теперішнього розміру. Якщо вибрано кілька зображень — усім.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Колесо миші масштабує аркуш (Ctrl + колесо прокручує)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "У компонувальнику аркушів, як у моделі. Зніміть позначку, щоб, як раніше, прокручувати аркуш колесом і масштабувати через Ctrl + колесо."
 }

@@ -5376,5 +5376,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Nagłówek wybranej kolumny na arkuszu (puste: nazwa domyślna).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Wartości BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Przywróć proporcje obrazu",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Nadaje ramce własne proporcje obrazu, w obrębie jej obecnego rozmiaru. Przy kilku zaznaczonych obrazach — wszystkim."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Nadaje ramce własne proporcje obrazu, w obrębie jej obecnego rozmiaru. Przy kilku zaznaczonych obrazach — wszystkim.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Kółko myszy powiększa arkusz (Ctrl + kółko przewija)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "W edytorze arkuszy, tak jak w modelu. Odznacz, aby jak dotąd przewijać arkusz kółkiem i powiększać przez Ctrl + kółko."
 }

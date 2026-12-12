@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Seçili sütunun paftadaki başlığı (boş: varsayılan adı).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM değerleri: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Resmin oranlarını geri yükle",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Kutuya resmin kendi oranlarını, şu anki boyutunun içinde verir. Birden çok resim seçiliyse hepsine."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Kutuya resmin kendi oranlarını, şu anki boyutunun içinde verir. Birden çok resim seçiliyse hepsine.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Fare tekerleği paftayı yakınlaştırır (Ctrl + tekerlek kaydırır)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Pafta düzenleyicide, modeldeki gibi. Eskisi gibi paftayı tekerlekle kaydırmak ve Ctrl + tekerlekle yakınlaştırmak için işareti kaldırın."
 }

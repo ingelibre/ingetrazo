@@ -17,6 +17,10 @@ follow [SemVer](https://semver.org).
 - **Vista anterior y Vista siguiente** (Cámara, Alt+← y Alt+→): vuelven a la vista de antes de la última órbita, desplazamiento, zoom, vista estándar o escena, y avanzan de nuevo, como el «zoom previo» de los programas de CAD. Cada vista 3D guarda las suyas.
 - **Exportar IFC con cortes y escenas como dibujos.** Los planos de sección y las escenas guardadas se escriben en el IFC como cámaras de dibujo (IfcAnnotation `DRAWING` con `EPset_Drawing.TargetView`), la convención de Bonsai: al abrir el archivo en Bonsai, o en una herramienta de documentación 2D que la lea, aparecen como plantas, cortes, fachadas y vistas listas. `save_ifc(..., drawings=False)` las omite.
 
+### Cambiado
+
+- **La rueda del ratón hace zoom en las láminas, como en el modelo** (hacia el cursor), y Ctrl + rueda las desplaza; antes era al revés y, al pasar del modelo al compositor, la rueda hacía cosas opuestas. Quien prefiera lo de antes desmarca «La rueda del ratón hace zoom en la lámina» en Preferencias ▸ Navegación ▸ Ratón. «Invertir la rueda del ratón al hacer zoom» vale también para las láminas (#83, pedido de @pacaeiro y de varios usuarios).
+
 ### Corregido
 
 - **Pegar una ventana o una puerta que corta abertura la pone contra la pared:** al copiarla y pegarla (Ctrl+C, Ctrl+V) se coloca como desde la pestaña Componentes, sobre la cara que está bajo el cursor y orientada hacia fuera de ella, y abre su hueco. Antes solo se desplazaba: en una pared que mira hacia otro lado quedaba de canto y no abría nada. Pegar cualquier otra cosa sigue igual.

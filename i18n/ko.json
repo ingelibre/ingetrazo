@@ -5368,5 +5368,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "시트에서 선택한 열의 제목(비우면 기본 이름).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM 값: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "그림의 원래 비율로 되돌리기",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "상자를 그림 본래의 비율로 바꿉니다(지금 상자 안에 맞춤). 여러 이미지를 선택하면 모두에 적용합니다."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "상자를 그림 본래의 비율로 바꿉니다(지금 상자 안에 맞춤). 여러 이미지를 선택하면 모두에 적용합니다.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "마우스 휠로 시트 확대/축소 (Ctrl + 휠은 스크롤)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "시트 레이아웃에서도 모델과 같습니다. 해제하면 이전처럼 휠로 시트를 스크롤하고 Ctrl + 휠로 확대/축소합니다."
 }

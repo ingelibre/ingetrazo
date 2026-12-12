@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Насловот на избраната колона на листот (празно: стандардното име).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM вредности: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Врати ги пропорциите на сликата",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Рамката ги добива сопствените пропорции на сликата, во рамките на сегашната големина. Со повеќе избрани слики — на сите."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Рамката ги добива сопствените пропорции на сликата, во рамките на сегашната големина. Со повеќе избрани слики — на сите.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Тркалцето на глувчето го зумира листот (Ctrl + тркалце лизга)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Во композиторот на листови, како во моделот. Отштиклирајте за да го лизгате листот со тркалцето и да зумирате со Ctrl + тркалце, како порано."
 }

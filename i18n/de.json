@@ -5368,5 +5368,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Die Überschrift der gewählten Spalte auf dem Blatt (leer: ihr Standardname).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM-Werte: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Seitenverhältnis des Bildes wiederherstellen",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Gibt dem Rahmen das eigene Seitenverhältnis des Bildes, innerhalb seiner jetzigen Größe. Bei mehreren ausgewählten Bildern allen."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Gibt dem Rahmen das eigene Seitenverhältnis des Bildes, innerhalb seiner jetzigen Größe. Bei mehreren ausgewählten Bildern allen.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Mausrad zoomt das Blatt (Strg + Mausrad scrollt)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Im Layout wie im Modell. Deaktivieren, um das Blatt wie bisher mit dem Mausrad zu scrollen und mit Strg + Mausrad zu zoomen."
 }

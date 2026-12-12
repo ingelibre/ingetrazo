@@ -572,6 +572,15 @@ class PreferencesDialog(QDialog):
             str(st.value("nav/middle_drag_pans", "0")) != "0")
         form.addRow("", self._middle_pans)
 
+        self._sheet_wheel = QCheckBox(tr(
+            "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)"))
+        self._sheet_wheel.setToolTip(tr(
+            "In the Sheet Composer, as in the model. Untick it to scroll the "
+            "sheet with the wheel and zoom with Ctrl + wheel, as before."))
+        self._sheet_wheel.setChecked(
+            str(st.value("nav/sheet_wheel_zooms", "1")) != "0")
+        form.addRow("", self._sheet_wheel)
+
         # ---- Navigation ▸ First Person --------------------------------------
         form = self._section("navigation", "first_person", "First Person")
         from tools.walkthrough import look_sensitivity
@@ -1071,7 +1080,7 @@ class PreferencesDialog(QDialog):
         live("soft_shadows", self._soft_shadows, self._soft_level)
         live("rest", self._rest, self._rest_fade)
         live("nav", self._invert, self._invert_orbit, self._free_orbit,
-             self._middle_pans, self._look_sens)
+             self._middle_pans, self._sheet_wheel, self._look_sens)
         nd_widgets = [self._ndof_on, self._ndof_speed, self._ndof_lock,
                       self._ndof_preset]
         for trio in self._ndof_axes.values():
@@ -1775,6 +1784,7 @@ class PreferencesDialog(QDialog):
             self._invert.setChecked(False)
             self._invert_orbit.setChecked(False)
             self._free_orbit.setChecked(False)
+            self._sheet_wheel.setChecked(True)
             self._look_sens.setValue(DEFAULT_LOOK_SENSITIVITY)
             pick(self._cursor_style, "tool")
             from views import radial_menu as rm
@@ -2008,6 +2018,9 @@ class PreferencesDialog(QDialog):
         st.setValue("nav/middle_drag_pans",
                     "1" if self._middle_pans.isChecked() else "0")
         self._window.viewport._middle_drag_pans = self._middle_pans.isChecked()
+        # The Sheet Composer reads it on every wheel turn: nothing to push.
+        st.setValue("nav/sheet_wheel_zooms",
+                    "1" if self._sheet_wheel.isChecked() else "0")
         # First Person reads it on every look move: nothing to push.
         st.setValue("walk/look_sensitivity", int(self._look_sens.value()))
 

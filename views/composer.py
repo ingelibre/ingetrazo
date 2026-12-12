@@ -22,6 +22,7 @@ from typing import Optional
 from PySide6.QtCore import (QEvent, QLineF, QPoint, QPointF, QRectF, QSize,
                             QSizeF, Qt, QTimer)
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QKeySequence,
+                           QWheelEvent,
                            QPageLayout, QPageSize, QPainter, QPalette,
                            QPdfWriter,
                            QPen, QShortcut, QTransform, QVector3D)
@@ -5292,6 +5293,19 @@ class _CotaGhostItem(QGraphicsItem):
 SCENE_MIME = "application/x-ingetrazo-scene"
 
 
+def sheet_wheel_zooms() -> bool:
+    """Whether the wheel zooms the sheet (#83, the default since 0.6.6) or
+    scrolls it, as before (Preferences ▸ Navigation ▸ Mouse)."""
+    from PySide6.QtCore import QSettings
+    return str(QSettings().value("nav/sheet_wheel_zooms", "1")) != "0"
+
+
+def wheel_inverted() -> bool:
+    """«Invert mouse wheel zoom», the same for the sheet as for the model."""
+    from PySide6.QtCore import QSettings
+    return str(QSettings().value("nav/invert_wheel", "0")) != "0"
+
+
 class ComposerCanvasView(QGraphicsView):
     """The page view: placement clicks/drags for the left-toolbar tools,
     live mm cursor readout, Ctrl+wheel zoom (QGIS habits). A scene dragged
@@ -5624,12 +5638,32 @@ class ComposerCanvasView(QGraphicsView):
         self._wheel_page(event)
 
     def _wheel_page(self, event) -> None:
-        if event.modifiers() & Qt.ControlModifier:
-            f = 1.25 if event.angleDelta().y() > 0 else 0.8
+        """The wheel zooms the sheet toward the cursor, as in the model, and
+        Ctrl+wheel scrolls it (#83: going back and forth between the two,
+        the wheel did opposite things). Preferences ▸ Navigation ▸ Mouse
+        gives back the old way round: the wheel scrolls, Ctrl+wheel zooms.
+        Shift+wheel and a sideways scroll still move the sheet sideways."""
+        dy = event.angleDelta().y()
+        ctrl = bool(event.modifiers() & Qt.ControlModifier)
+        if (dy and not event.modifiers() & Qt.ShiftModifier
+                and ctrl != sheet_wheel_zooms()):
+            if wheel_inverted():
+                dy = -dy
+            f = 1.25 ** (dy / 120.0)
+            anchor = self.transformationAnchor()
+            self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
             self.scale(f, f)
+            self.setTransformationAnchor(anchor)
             self.composer.update_zoom_label()
             event.accept()
             return
+        if ctrl:
+            # Scrolling with Ctrl held: the view's own handler would zoom.
+            event = QWheelEvent(
+                event.position(), event.globalPosition(),
+                event.pixelDelta(), event.angleDelta(), event.buttons(),
+                event.modifiers() & ~Qt.ControlModifier, event.phase(),
+                event.inverted(), event.source())
         super().wheelEvent(event)
 
     def mousePressEvent(self, event) -> None:

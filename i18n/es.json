@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "El encabezado de la columna elegida en la lámina (vacío: su nombre por defecto).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Restaurar las proporciones de la imagen",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Da al recuadro las proporciones propias de la imagen, dentro del tamaño que tiene ahora. Con varias imágenes seleccionadas, a todas."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Da al recuadro las proporciones propias de la imagen, dentro del tamaño que tiene ahora. Con varias imágenes seleccionadas, a todas.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "La rueda del ratón hace zoom en la lámina (Ctrl + rueda la desplaza)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "En el compositor de láminas, como en el modelo. Desmárcalo para desplazar la lámina con la rueda y hacer zoom con Ctrl + rueda, como antes."
 }

@@ -5374,5 +5374,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "O cabeçalho da coluna escolhida na prancha (vazio: seu nome padrão).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valores BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Restaurar as proporções da imagem",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dá à caixa as proporções originais da imagem, dentro do tamanho que ela tem agora. Com várias imagens selecionadas, a todas."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dá à caixa as proporções originais da imagem, dentro do tamanho que ela tem agora. Com várias imagens selecionadas, a todas.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "A roda do mouse aplica zoom na prancha (Ctrl + roda rola)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "No compositor de pranchas, como no modelo. Desmarque para rolar a prancha com a roda e aplicar zoom com Ctrl + roda, como antes."
 }

@@ -5370,5 +5370,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "La capçalera de la columna triada al plànol (buit: el seu nom per defecte).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valors BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Restaura les proporcions de la imatge",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "El quadre pren les proporcions pròpies de la imatge, dins de la mida que té ara. Amb diverses imatges seleccionades, a totes."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "El quadre pren les proporcions pròpies de la imatge, dins de la mida que té ara. Amb diverses imatges seleccionades, a totes.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "La roda del ratolí fa zoom al full (Ctrl + roda el desplaça)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Al compositor de làmines, com al model. Desmarca-ho per desplaçar el full amb la roda i fer zoom amb Ctrl + roda, com abans."
 }

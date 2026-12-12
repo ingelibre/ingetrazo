@@ -5368,5 +5368,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "所选列在图纸上的标题(留空:默认名称)。",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM 值:{bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "恢复图片的原始比例",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "使框采用图片本身的比例，并保持在当前框内。选中多张图片时，全部应用。"
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "使框采用图片本身的比例，并保持在当前框内。选中多张图片时，全部应用。",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "鼠标滚轮缩放图纸（Ctrl + 滚轮滚动）",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "在图纸编排中与模型中相同。取消勾选则恢复以前的方式：滚轮滚动图纸，Ctrl + 滚轮缩放。"
 }

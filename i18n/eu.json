@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Hautatutako zutabearen goiburua orrian (hutsik: bere izen lehenetsia).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "BIM balioak: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Berreskuratu irudiaren proportzioak",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Koadroari irudiaren berezko proportzioak ematen dizkio, orain duen tamainaren barruan. Hainbat irudi hautatuta badaude, guztiei."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Koadroari irudiaren berezko proportzioak ematen dizkio, orain duen tamainaren barruan. Hainbat irudi hautatuta badaude, guztiei.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Saguaren gurpilak zooma egiten du orrian (Ctrl + gurpilak korritzen du)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "Orri-konpositorean, ereduan bezala. Desmarkatu orria gurpilarekin korritzeko eta Ctrl + gurpilarekin zooma egiteko, lehen bezala."
 }

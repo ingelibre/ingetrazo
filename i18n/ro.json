@@ -5367,5 +5367,7 @@
  "The heading of the selected column on the sheet (empty: its default name).": "Antetul coloanei alese pe planșă (gol: numele implicit).",
  "BIM values: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}": "Valori BIM: {bim:IfcWindow.count}, {bim:IfcSlab.area}, {bim:layer=Walls.IfcWall.volume}, {bim:outline:2=Ground floor.IfcWindow.count}",
  "Restore the picture's proportions": "Restabilește proporțiile imaginii",
- "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dă casetei proporțiile proprii ale imaginii, în interiorul dimensiunii actuale. Cu mai multe imagini selectate, tuturor."
+ "Give the box the picture's own proportions, inside the box it has now. With several images selected, all of them.": "Dă casetei proporțiile proprii ale imaginii, în interiorul dimensiunii actuale. Cu mai multe imagini selectate, tuturor.",
+ "Mouse wheel zooms the sheet (Ctrl + wheel scrolls)": "Rotița mouse-ului face zoom pe planșă (Ctrl + rotiță derulează)",
+ "In the Sheet Composer, as in the model. Untick it to scroll the sheet with the wheel and zoom with Ctrl + wheel, as before.": "În compozitorul de planșe, ca în model. Debifați pentru a derula planșa cu rotița și a face zoom cu Ctrl + rotiță, ca înainte."
 }
