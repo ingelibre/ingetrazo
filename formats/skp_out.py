@@ -27,10 +27,12 @@ targets — pre-2021, universally readable.
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 from PySide6.QtGui import QVector3D
 
+from core.dynamic.author import dynamic_data
 from core.materials import back_is_default
 from core.texture import face_uv_axes, projection_basis, uv_reference_points
 
@@ -410,6 +412,81 @@ def _material_info(face, key):
     """:func:`_material_info_attrs` of the face's own (front) paint."""
     return _material_info_attrs(face.attrs or {})
 
+# ---- Dynamic Components --------------------------------------------------
+# A dynamic component's attributes, formulas and options live on each part
+# (``group.ext``, see :mod:`core.dynamic.author`); they leave in the
+# dictionary .skp files keep them in, on definitions and on placements.
+
+_DC_DICT = "dynamic_attributes"
+_DC_NOMINAL = ("_lenx_nominal", "_leny_nominal", "_lenz_nominal")
+_DC_LENGTH_UNITS = ("INCHES", "FEET", "MILLIMETERS", "CENTIMETERS", "METERS")
+
+
+def _dc_attrs(group, key) -> dict:
+    attrs = dynamic_data(group).get(key)
+    if not isinstance(attrs, dict):
+        return {}
+    return {str(k): v for k, v in attrs.items()}
+
+
+def _dc_definition_attrs(group) -> dict:
+    """What goes on the definition: its own dictionary, and the nominal
+    sizes (read from there, IngeTrazo keeps them with the placement)."""
+    out = _dc_attrs(group, "definition_attributes")
+    inst = _dc_attrs(group, "instance_attributes")
+    out.update({k: inst[k] for k in _DC_NOMINAL if inst.get(k) is not None})
+    return out
+
+
+def _dc_placement_attrs(group) -> dict:
+    out = _dc_attrs(group, "instance_attributes")
+    for k in _DC_NOMINAL:
+        out.pop(k, None)
+    # A custom attribute shown in a length unit holds inches. IngeTrazo reads
+    # that off ``_units``; .skp readers also need ``_formulaunits``.
+    every = {**_dc_attrs(group, "definition_attributes"), **out}
+    for key, unit in every.items():
+        name = key[1:-len("_units")]
+        if (key.startswith("_") and key.endswith("_units")
+                and not name.endswith("_formula") and name in every
+                and str(unit).upper() in _DC_LENGTH_UNITS
+                and not every.get(f"_{name}_formulaunits")):
+            out[f"_{name}_formulaunits"] = str(unit).upper()
+    return out
+
+
+def _dc_signature(group) -> str:
+    return repr(sorted(_dc_definition_attrs(group).items(), key=repr))
+
+
+def _dc_kwargs(fn, attrs) -> dict:
+    if not attrs or "attribute_dicts" not in _supported(fn, "attribute_dicts"):
+        return {}
+    return {"attribute_dicts": [(_DC_DICT, attrs)]}
+
+
+def _dc_hidden(fn, group) -> dict:
+    """A part a formula (or the user) hid is part of its component: it is
+    written, hidden."""
+    if getattr(group, "hidden", False) and "hidden" in _supported(fn, "hidden"):
+        return {"hidden": True}
+    return {}
+
+
+def _placement_name(group):
+    """A dynamic copy is told from its original by its name."""
+    name = getattr(group, "name", None)
+    attrs = dict(_dc_attrs(group, "definition_attributes"))
+    attrs.update(_dc_attrs(group, "instance_attributes"))
+    try:
+        copy = int(float(attrs.get("copy") or 0))
+    except (TypeError, ValueError):
+        copy = 0
+    if copy > 0 and not re.search(r" copy \d+$", str(name or "")):
+        return f"{attrs.get('_name') or name or 'part'} copy {copy:03d}"
+    return name
+
+
 def _split_containers(scene):
     """The scene's exportable geometry, structured: ``(loose_faces,
     classic_groups, definitions, root_placements)``.
@@ -439,9 +516,13 @@ def _split_containers(scene):
     defs: list = []
     index_of: dict = {}
 
+    def _written(g, c):
+        return visible(c) or bool(getattr(c, "hidden", False)
+                                  and (dynamic_data(c) or dynamic_data(g)))
+
     def _kids(g):
         return [c for c in (getattr(g, "children", None) or ())
-                if visible(c) and not getattr(c, "billboard", False)
+                if _written(g, c) and not getattr(c, "billboard", False)
                 and (c.mesh.faces or c.mesh.edges
                      or getattr(c, "children", None))]
 
@@ -459,10 +540,12 @@ def _split_containers(scene):
         return idx
 
     def _key(g):
-        return (id(g.mesh),
+        return (id(g.mesh), _dc_signature(g),
                 tuple((_key(c),
                        tuple(c.xform.data()) if c.xform is not None else None,
-                       getattr(c, "layer", None)) for c in _kids(g)))
+                       getattr(c, "layer", None),
+                       repr(_dc_placement_attrs(c)),
+                       bool(getattr(c, "hidden", False))) for c in _kids(g)))
 
     def _register(g):
         """Definition index of ``g``'s content, registering its nested
@@ -476,8 +559,10 @@ def _split_containers(scene):
         children += [(_register_figure(c), c) for c in _figures(g)]
         idx = index_of[key] = len(defs)
         # The definition's own name (#199), the copy's when it has none.
-        defs.append({"name": getattr(g, "definition", None) or g.name,
-                     "mesh": g.mesh, "children": children})
+        defs.append({"name": (dynamic_data(g).get("definition")
+                              or getattr(g, "definition", None) or g.name),
+                     "mesh": g.mesh, "children": children,
+                     "dynamic": _dc_definition_attrs(g)})
         return idx
 
     classic, roots = [], []
@@ -496,8 +581,9 @@ def _split_containers(scene):
         # out too: its edges are written as the group's loose edges.
         if not g.mesh.faces and not g.mesh.edges and not kids and not figures:
             continue
+        # A dynamic component is a component, whatever else it is.
         if (getattr(g, "xform", None) is None
-                or not getattr(g, "component", True)):
+                or not (getattr(g, "component", True) or dynamic_data(g))):
             # A group of groups carries a matrix but is no component
             # (issue #90): it goes out as a .skp GROUP too.
             classic_groups.append((g, kids, figures))
@@ -1495,17 +1581,20 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
             # instances.
             as_group = (not getattr(c, "billboard", False)
                         and (getattr(c, "xform", None) is None
-                             or not getattr(c, "component", True)))
+                             or not (getattr(c, "component", True)
+                                     or dynamic_data(c))))
             place = (container.add_group_instance
                      if as_group and hasattr(container, "add_group_instance")
                      else container.add_instance)
             place(
                 handles[ci],
-                name=_short(c.name),
+                name=_short(_placement_name(c)),
                 translation=translation,
                 matrix3x3=matrix3x3,
                 layer=layer_handles.get(getattr(c, "layer", None)),
                 **_opt_material(place, _container_material(c)),
+                **_dc_kwargs(place, _dc_placement_attrs(c)),
+                **_dc_hidden(place, c),
             )
 
     # Definitions come first and in registration order — post-order, so a
@@ -1515,6 +1604,8 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
     for d in defs:
         flags = ({"always_faces_camera": True}
                  if d.get("billboard") and faceme_ok else {})
+        flags.update(_dc_kwargs(builder.add_component_definition,
+                                d.get("dynamic")))
         with builder.add_component_definition(
                 _short(d["name"]), **flags) as defn:
             per_edge = _emit_edge_flags(defn, d["mesh"].faces)
@@ -1550,8 +1641,11 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
                 _short(g.name),
                 layer=layer_handles.get(getattr(g, "layer", None)),
                 **kw,
-                **_opt_material(builder.add_group,
-                                _container_material(g))) as grp:
+                **_opt_material(builder.add_group, _container_material(g)),
+                **_dc_kwargs(builder.add_group,
+                             {**_dc_definition_attrs(g),
+                              **_dc_placement_attrs(g)}),
+                **_dc_hidden(builder.add_group, g)) as grp:
             per_edge = _emit_edge_flags(grp, faces)
             for face in faces:
                 _emit_face(grp, face, mat_handles, layer_handles,
@@ -1573,11 +1667,12 @@ def _write_skp(scene, path, openskp, SkpWriteError, stage_dir: Path) -> None:
         translation, matrix3x3 = _placement(defs[di], g)
         builder.add_instance(
             handles[di],
-            name=_short(g.name),
+            name=_short(_placement_name(g)),
             translation=translation,
             matrix3x3=matrix3x3,
             layer=layer_handles.get(getattr(g, "layer", None)),
             **_opt_material(builder.add_instance, _container_material(g)),
+            **_dc_kwargs(builder.add_instance, _dc_placement_attrs(g)),
         )
 
     _emit_annotations(scene, builder, layer_handles, annotations)
