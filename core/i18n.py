@@ -149,6 +149,31 @@ def source_of(text: str) -> str:
     return _reverse.get(text, text)
 
 
+_catalogs: list[dict] | None = None
+_translations: dict[str, frozenset] = {}
+
+
+def translations_of(text: str) -> frozenset:
+    """``text`` as every shipped catalogue spells it, English included —
+    for text the user keeps, made in one language and read in another
+    (a title block's row labels: «PROJETO» is still the project row
+    when the document is opened in English)."""
+    global _catalogs
+    got = _translations.get(text)
+    if got is None:
+        if _catalogs is None:
+            _catalogs = []
+            for path in sorted(_I18N_DIR.glob("*.json")):
+                try:
+                    _catalogs.append(json.loads(path.read_text(encoding="utf-8")))
+                except (OSError, ValueError):
+                    pass
+        got = frozenset({text} | {str(c[text]) for c in _catalogs
+                                  if c.get(text)})
+        _translations[text] = got
+    return got
+
+
 def tr(text: str, /, **kwargs) -> str:
     """Translate ``text`` into the active language; interpolate ``kwargs``.
 
