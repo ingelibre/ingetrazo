@@ -5433,5 +5433,16 @@
  "Roll clockwise": "Заврти во насока на стрелките",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Гејмпадот е поврзан ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Нема поврзан гејмпад. F710 мора да биде на X (или на D со инсталиран pygame); врската се обидува повторно автоматски."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Нема поврзан гејмпад. F710 мора да биде на X (или на D со инсталиран pygame); врската се обидува повторно автоматски.",
+ "Title source": "Извор на насловот",
+ "View name": "Име на погледот",
+ "Full path": "Целосна патека",
+ "Custom text": "Сопствен текст",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Што пишува насловот: името на погледот, неговата целосна патека низ папките на картичката Сцени или текстот внесен подолу. Секој текст на наслов може да користи и {vista}, {ruta} и {carpeta}.",
+ "What goes between the folders and the view's name.": "Што стои меѓу папките и името на погледот.",
+ "Path separator": "Разделувач на патеката",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Колку од највнатрешните папки ги задржува патеката; all = сите папки од врвот.",
+ "Folder levels": "Нивоа на папки",
+ "Strip folder numbers": "Без броеви на папките",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Изостави ги броевите што ги подредуваат папките: «01 Планови» станува «Планови»."
 }

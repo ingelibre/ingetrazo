@@ -5433,5 +5433,16 @@
  "Roll clockwise": "Περιστροφή δεξιόστροφα",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Το χειριστήριο συνδέθηκε ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Δεν υπάρχει συνδεδεμένο χειριστήριο. Το F710 πρέπει να είναι στο X (ή στο D με εγκατεστημένο το pygame)· η σύνδεση επαναλαμβάνεται αυτόματα."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Δεν υπάρχει συνδεδεμένο χειριστήριο. Το F710 πρέπει να είναι στο X (ή στο D με εγκατεστημένο το pygame)· η σύνδεση επαναλαμβάνεται αυτόματα.",
+ "Title source": "Πηγή τίτλου",
+ "View name": "Όνομα όψης",
+ "Full path": "Πλήρης διαδρομή",
+ "Custom text": "Προσαρμοσμένο κείμενο",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Τι γράφει ο τίτλος: το όνομα της όψης, την πλήρη διαδρομή της μέσα από τους φακέλους της καρτέλας Σκηνές ή το κείμενο που πληκτρολογείται παρακάτω. Κάθε κείμενο τίτλου μπορεί επίσης να χρησιμοποιεί {vista}, {ruta} και {carpeta}.",
+ "What goes between the folders and the view's name.": "Τι μπαίνει ανάμεσα στους φακέλους και στο όνομα της όψης.",
+ "Path separator": "Διαχωριστικό διαδρομής",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Πόσους από τους εσωτερικότερους φακέλους κρατά η διαδρομή· all = όλους τους φακέλους από την κορυφή.",
+ "Folder levels": "Επίπεδα φακέλων",
+ "Strip folder numbers": "Χωρίς αριθμούς φακέλων",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Παράλειψη των αριθμών που ταξινομούν τους φακέλους: το «01 Κατόψεις» γίνεται «Κατόψεις»."
 }

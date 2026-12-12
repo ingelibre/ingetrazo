@@ -5434,5 +5434,16 @@
  "Roll clockwise": "時計回りに回転",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "ゲームパッドが接続されました ({name})。",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "ゲームパッドが接続されていません。F710 を X モード (pygame 導入済みなら D モード) にしてください。接続は自動的に再試行されます。"
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "ゲームパッドが接続されていません。F710 を X モード (pygame 導入済みなら D モード) にしてください。接続は自動的に再試行されます。",
+ "Title source": "タイトルの内容",
+ "View name": "ビュー名",
+ "Full path": "フルパス",
+ "Custom text": "カスタムテキスト",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "タイトルに表示する内容: ビュー名、シーンタブのフォルダーを通したフルパス、または下に入力したテキスト。どのタイトルテキストでも {vista}、{ruta}、{carpeta} を使えます。",
+ "What goes between the folders and the view's name.": "フォルダーとビュー名の間に入る文字。",
+ "Path separator": "パス区切り",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "パスに残す最も内側のフォルダー数。すべて = 最上位からすべてのフォルダー。",
+ "Folder levels": "フォルダー階層",
+ "Strip folder numbers": "フォルダー番号を除く",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "フォルダーを並べる番号を省きます:「01 Plans」は「Plans」になります。"
 }

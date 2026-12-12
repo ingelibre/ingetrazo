@@ -5434,5 +5434,16 @@
  "Roll clockwise": "Pivoter dans le sens horaire",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Manette connectée ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Aucune manette connectée. La F710 doit être sur X (ou sur D avec pygame installé) ; la connexion est retentée automatiquement."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Aucune manette connectée. La F710 doit être sur X (ou sur D avec pygame installé) ; la connexion est retentée automatiquement.",
+ "Title source": "Source du titre",
+ "View name": "Nom de la vue",
+ "Full path": "Chemin complet",
+ "Custom text": "Texte personnalisé",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Ce que dit le titre : le nom de la vue, son chemin complet dans les dossiers de l'onglet Scènes, ou le texte saisi ci-dessous. Tout texte de titre peut aussi utiliser {vista}, {ruta} et {carpeta}.",
+ "What goes between the folders and the view's name.": "Ce qui sépare les dossiers et le nom de la vue.",
+ "Path separator": "Séparateur de chemin",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Combien de dossiers les plus internes le chemin conserve ; tous = chaque dossier depuis le haut.",
+ "Folder levels": "Niveaux de dossier",
+ "Strip folder numbers": "Retirer les numéros de dossier",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omet les numéros qui trient les dossiers : « 01 Plans » devient « Plans »."
 }

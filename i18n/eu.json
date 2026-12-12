@@ -5433,5 +5433,16 @@
  "Roll clockwise": "Biratu erlojuaren norabidean",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Gamepad-a konektatuta ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Ez dago gamepad-ik konektatuta. F710 X posizioan egon behar da (edo D posizioan pygame instalatuta); konexioa automatikoki berriro saiatzen da."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Ez dago gamepad-ik konektatuta. F710 X posizioan egon behar da (edo D posizioan pygame instalatuta); konexioa automatikoki berriro saiatzen da.",
+ "Title source": "Izenburuaren iturria",
+ "View name": "Bistaren izena",
+ "Full path": "Bide osoa",
+ "Custom text": "Testu pertsonalizatua",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Izenburuak zer dioen: bistaren izena, Eszenak fitxako karpeten bidezko bide osoa, edo behean idatzitako testua. Edozein izenburu-testuk {vista}, {ruta} eta {carpeta} ere erabil ditzake.",
+ "What goes between the folders and the view's name.": "Karpeten eta bistaren izenaren artean doana.",
+ "Path separator": "Bide-bereizlea",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Barneko zenbat karpeta gordetzen dituen bideak; all = karpeta guztiak goitik hasita.",
+ "Folder levels": "Karpeta-mailak",
+ "Strip folder numbers": "Kendu karpeten zenbakiak",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Kendu karpetak ordenatzen dituzten zenbakiak: «01 Planoak» «Planoak» bihurtzen da."
 }

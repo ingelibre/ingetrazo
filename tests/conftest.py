@@ -147,6 +147,23 @@ def _world_drawing_axes():
 
 
 @pytest.fixture(autouse=True)
+def _pipette_not_left_armed():
+    """The toolbar's pipette is class-wide (``PaintTool.sample_armed``): a
+    test that arms it and ends before the sampling click leaves every
+    later Paint click in the same process sampling instead of painting —
+    test_material_opacity_slider and test_paint_materials failed that way
+    once a new test file moved them into such a CI batch (PR #1692)."""
+    import sys as _sys
+    paint = _sys.modules.get("tools.paint")
+    if paint is not None:
+        paint.PaintTool.sample_armed = False
+    yield
+    paint = _sys.modules.get("tools.paint")
+    if paint is not None:
+        paint.PaintTool.sample_armed = False
+
+
+@pytest.fixture(autouse=True)
 def _pool_tasks_finish_under_their_stubs(monkeypatch):
     """Work a test queued on Qt's global thread pool (the extension
     manager's catalog refresh) runs to its end BEFORE the test's

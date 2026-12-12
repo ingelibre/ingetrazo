@@ -5433,5 +5433,16 @@
  "Roll clockwise": "Girar en sentido horario",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Gamepad conectado ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "No hay gamepad conectado. El F710 debe estar en X (o en D con pygame instalado); la conexión se reintenta automáticamente."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "No hay gamepad conectado. El F710 debe estar en X (o en D con pygame instalado); la conexión se reintenta automáticamente.",
+ "Title source": "Origen del título",
+ "View name": "Nombre de la vista",
+ "Full path": "Ruta completa",
+ "Custom text": "Texto propio",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Qué dice el título: el nombre de la vista, su ruta completa por las carpetas de la pestaña Escenas, o el texto escrito abajo. Cualquier texto de título puede usar también {vista}, {ruta} y {carpeta}.",
+ "What goes between the folders and the view's name.": "Lo que va entre las carpetas y el nombre de la vista.",
+ "Path separator": "Separador de ruta",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Cuántas de las carpetas más internas conserva la ruta; todas = cada carpeta desde arriba.",
+ "Folder levels": "Niveles de carpeta",
+ "Strip folder numbers": "Quitar números de carpeta",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite los números que ordenan las carpetas: «01 Planos» se lee «Planos»."
 }

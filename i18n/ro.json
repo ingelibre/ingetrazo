@@ -5433,5 +5433,16 @@
  "Roll clockwise": "Rotește în sens orar",
  "IngeTrazo:": "IngeTrazo:",
  "Gamepad connected ({name}).": "Gamepad conectat ({name}).",
- "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Niciun gamepad conectat. F710 trebuie să fie pe X (sau pe D cu pygame instalat); conexiunea este reîncercată automat."
+ "No gamepad connected. The F710 must be on X (or D with pygame installed); connection is retried automatically.": "Niciun gamepad conectat. F710 trebuie să fie pe X (sau pe D cu pygame instalat); conexiunea este reîncercată automat.",
+ "Title source": "Sursa titlului",
+ "View name": "Numele vederii",
+ "Full path": "Cale completă",
+ "Custom text": "Text personalizat",
+ "What the title says: the view's name, its full path through the folders of the Scenes tab, or the text typed below. Any title text can also use {vista}, {ruta} and {carpeta}.": "Ce spune titlul: numele vederii, calea ei completă prin dosarele filei Scene sau textul scris mai jos. Orice text de titlu poate folosi și {vista}, {ruta} și {carpeta}.",
+ "What goes between the folders and the view's name.": "Ce se pune între dosare și numele vederii.",
+ "Path separator": "Separator de cale",
+ "How many of the innermost folders the path keeps; all = every folder from the top.": "Câte dintre dosarele cele mai interioare păstrează calea; all = toate dosarele de sus.",
+ "Folder levels": "Niveluri de dosare",
+ "Strip folder numbers": "Fără numerele dosarelor",
+ "Leave out the numbers that sort the folders: «01 Plans» reads «Plans».": "Omite numerele care ordonează dosarele: «01 Planuri» devine «Planuri»."
 }
