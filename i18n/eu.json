@@ -5269,5 +5269,8 @@
  "Reference images": "Erreferentzia-irudiak",
  "No reference images in the model": "Ez dago erreferentzia-irudirik ereduan",
  "{n} reference images in the model": "{n} erreferentzia-irudi ereduan",
- "Select a closed path first": "Hautatu lehenik bide itxi bat"
+ "Select a closed path first": "Hautatu lehenik bide itxi bat",
+ "Snap to points": "Atxiki puntuetara",
+ "Snap to the points of point clouds.": "Atxiki puntu-hodeien puntuetara.",
+ "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen"
 }

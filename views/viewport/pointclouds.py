@@ -6,12 +6,24 @@ The cloud is reference content (``georef.pointcloud``), drawn with the other
 reference layers before the model, depth-tested both ways: a wall you model
 hides the scan behind it and the scan hides what is behind it. The section
 cut applies, so slicing a scanned building at 1 m shows its floor plan.
+
+A cloud the tools have placed (``PointCloud.xform``, #1920) is drawn through
+its matrix — ``mvp · xform`` — and the cut planes are taken into its own
+frame instead (``georef.pointcloud.local_planes``), so ``points.vert`` and
+the points on the GPU stay as they were. The snap and the click project
+through the same matrix and test the same planes.
+
+The click and the snap part ways at the cloud's LAYER: a click picks a
+cloud only on a layer neither hidden nor locked, the snap finds its points
+on any visible one — a scan comes in on the locked point-cloud layer, to be
+modelled on and not knocked out of place.
 """
 from __future__ import annotations
 
 import logging
 
-from PySide6.QtGui import QVector3D
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QMatrix4x4, QPen, QVector3D, QVector4D
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLVertexArrayObject
 
 from views.viewport._support import GL_CLIP_DISTANCE0, GL_FLOAT
@@ -22,6 +34,46 @@ GL_PROGRAM_POINT_SIZE = 0x8642
 
 #: Pixels around the cursor in which a cloud point is snapped to.
 SNAP_RADIUS_PX = 8.0
+
+#: The twelve sides of a box, as pairs of :data:`georef.pointcloud.
+#: _CORNER_BITS` corners one bit apart.
+_BOX_SIDES = tuple((i, i ^ bit) for bit in (4, 2, 1) for i in range(8)
+                   if not i & bit)
+
+
+def cloud_mvp(mvp, cloud):
+    """``mvp · cloud.xform`` as a ``QMatrix4x4`` — the ``u_mvp`` the cloud
+    is drawn with — or ``mvp`` itself for a cloud nobody moved (no cost,
+    and the old frame exactly)."""
+    if mvp is None or not cloud.transformed:
+        return mvp
+    m = cloud.xform
+    # QMatrix4x4's sixteen-number constructor is ROW-major, as NumPy is.
+    return mvp * QMatrix4x4(*(float(v) for v in m.reshape(16)))
+
+
+def cloud_clip_vecs(vecs, cloud) -> list:
+    """The cut planes ``vecs`` (world ``QVector4D``s, ``basic.vert``'s
+    contract) in the cloud's own frame: what ``u_clip_planes`` gets. The
+    same :func:`georef.pointcloud.local_planes` the snap's cut test
+    uses, so the drawn points and the snapped ones cannot disagree."""
+    if not vecs or not cloud.transformed:
+        return list(vecs)
+    from georef.pointcloud import local_planes
+    rows = local_planes([(v.x(), v.y(), v.z(), v.w()) for v in vecs],
+                        cloud.xform)
+    return [QVector4D(*(float(x) for x in row)) for row in rows]
+
+
+def world_cut_rows(planes):
+    """The section planes ``planes`` (``core.section.cut_planes``) as
+    ``(k, 4)`` rows ``(n, d)`` kept where ``n·p + d >= 0`` — the very
+    vectors the frame hands the shaders (``RenderMixin``'s
+    ``_clip_vecs``)."""
+    import numpy as np
+    return np.array([(-p.normal.x(), -p.normal.y(), -p.normal.z(),
+                      QVector3D.dotProduct(p.normal, p.point))
+                     for p in planes], dtype=np.float64).reshape(-1, 4)
 
 
 class PointCloudMixin:
@@ -63,7 +115,12 @@ class PointCloudMixin:
 
         if self._cloud_gpu is None:
             self._cloud_gpu = {}
-        key = (cloud.revision, cloud.effective_mode(), cloud.point_count)
+        mode = cloud.effective_mode()
+        # The placement only counts where it changes a colour: a tilt or a
+        # flip of a cloud coloured by elevation, once committed. A move, a
+        # turn about Z or a scale re-uploads nothing.
+        key = (cloud.revision, mode, cloud.point_count,
+               cloud.elevation_key() if mode == "elevation" else None)
         entry = self._cloud_gpu.get(id(cloud))
         if entry is not None and entry["cloud"] is cloud \
                 and entry["key"] == key:
@@ -172,8 +229,8 @@ class PointCloudMixin:
                 if entry is None:
                     continue
                 prog.bind()
-                prog.setUniformValue(locs["mvp"], mvp)
-                for i, v in enumerate(vecs):
+                prog.setUniformValue(locs["mvp"], cloud_mvp(mvp, cloud))
+                for i, v in enumerate(cloud_clip_vecs(vecs, cloud)):
                     prog.setUniformValue(locs["planes"][i], v)
                 prog.setUniformValue(locs["count"], len(vecs))
                 size = max(1.0, float(cloud.point_size)) * dpr
@@ -194,42 +251,107 @@ class PointCloudMixin:
         """The cloud point under the cursor as a ``QVector3D``, or ``None``.
 
         Points a section cut hides are left out, the way the cut leaves
-        hidden edges out of the snap."""
+        hidden edges out of the snap. Nothing is searched while Tools ▸
+        Inferences ▸ Point clouds is off (``core.snap``'s ``point_cloud``
+        switch, the Georef tray's «Snap to points» too) — the cloud's
+        points reach the engine as plain endpoints, so this is where the
+        switch has to act. Clouds a tool is moving (``moving_cloud_ids``)
+        are left out too: the cursor would land on the very scan it drags
+        and drag it after itself. A cloud on a LOCKED layer is searched
+        like any other (visibility only, ``_visible_point_clouds``): the
+        lock that keeps a scan from being clicked must not keep the user
+        from modelling on it."""
+        from core.snap import snap_toggle_enabled
+        if not snap_toggle_enabled("point_cloud"):
+            return None
         clouds = self._visible_point_clouds()
+        moving = getattr(getattr(self, "active_tool", None),
+                         "moving_cloud_ids", None)
+        moving = moving() if callable(moving) else ()
+        if moving:
+            clouds = [c for c in clouds if id(c) not in moving]
+        hit = self._cloud_under_cursor(clouds, px, py)
+        return None if hit is None else hit[1]
+
+    def pick_point_cloud(self, px: float, py: float):
+        """The cloud a click at ``(px, py)`` selects, or ``None``: one of
+        its points within the snap radius, the cloud visible and on a layer
+        that is neither hidden nor locked (``Scene.entity_selectable``). A
+        cloud on a LOCKED layer is never picked — how a scan comes in (the
+        point-cloud layer is made locked, #1920), so a click on it reaches
+        the model drawn over it. Its points still snap
+        (:meth:`_point_cloud_snap` asks visibility only): the lock protects
+        from editing, not from snapping, as for a locked group."""
+        scene = self.scene
+        clouds = [c for c in self._visible_point_clouds()
+                  if scene.entity_selectable(c)]
+        hit = self._cloud_under_cursor(clouds, px, py)
+        return None if hit is None else hit[0]
+
+    def _cloud_under_cursor(self, clouds, px: float, py: float):
+        """``(cloud, world QVector3D)`` of the point of ``clouds`` nearest
+        the cursor on screen within :data:`SNAP_RADIUS_PX`, or ``None``.
+
+        Each cloud is searched in its own frame — the projection through
+        ``mvp · xform``, the cut planes taken into its frame — so its snap
+        index, built over the stored points, holds wherever the cloud is
+        put; the point found is then placed in the world in double
+        precision."""
         if not clouds:
             return None
-        import numpy as np
+        from functools import partial
         from core.section import cut_planes
-        from georef.pointcloud import nearest_screen_point
+        from georef.pointcloud import (kept_by_planes, local_planes,
+                                       nearest_screen_point)
 
-        planes = cut_planes(self.scene)
-        normals = np.array([(p.normal.x(), p.normal.y(), p.normal.z())
-                            for p in planes], dtype=np.float64)
-        origins = np.array([(p.point.x(), p.point.y(), p.point.z())
-                            for p in planes], dtype=np.float64)
-
-        def kept_by_cut(pts):
-            side = ((pts[:, None, :] - origins[None]) * normals[None]
-                    ).sum(axis=2)
-            return (side <= 1e-6).all(axis=1)
-
-        keep = kept_by_cut if planes else None
-
+        rows = world_cut_rows(cut_planes(self.scene))
         mvp = self._np_mvp()
         w, h = float(self.width()), float(self.height())
         best = None
         for cloud in clouds:
-            i = nearest_screen_point(cloud.positions, mvp, w, h, px, py,
-                                     SNAP_RADIUS_PX, keep=keep,
+            keep = (partial(kept_by_planes,
+                            planes=local_planes(rows, cloud.xform))
+                    if len(rows) else None)
+            moved = cloud.transformed
+            i = nearest_screen_point(cloud.positions,
+                                     mvp @ cloud.xform if moved else mvp,
+                                     w, h, px, py, SNAP_RADIUS_PX, keep=keep,
                                      index=cloud.snap_index())
             if i is None:
                 continue
-            p = cloud.positions[i]
+            p = (cloud.to_world(cloud.positions[i])[0] if moved
+                 else cloud.positions[i])
             point = QVector3D(float(p[0]), float(p[1]), float(p[2]))
             pix = self._world_to_pixel(point)
             if pix is None:
                 continue
             d = (pix[0] - px) ** 2 + (pix[1] - py) ** 2
             if best is None or d < best[0]:
-                best = (d, point)
-        return None if best is None else best[1]
+                best = (d, cloud, point)
+        return None if best is None else best[1:]
+
+    # ---- Overlay ------------------------------------------------------------
+    def _draw_cloud_outlines(self, painter) -> None:
+        """The box of each SELECTED cloud, turned with it, in the selection
+        colour — the cue a reference image's border gives: millions of
+        points cannot all be tinted to say «this one»."""
+        scene = self.scene
+        selection = scene.selection
+        clouds = [c for c in getattr(scene, "point_clouds", None) or ()
+                  if c in selection and c.visible and c.point_count
+                  and scene.entity_visible(c)]
+        if not clouds:
+            return
+        painter.setPen(QPen(QColor.fromRgbF(
+            *self._modeling_color("selected")), 2))
+        for cloud in clouds:
+            corners = [QVector3D(*map(float, c))
+                       for c in cloud.world_corners()]
+            for i, k in _BOX_SIDES:
+                seg = self._clip_segment_front(corners[i], corners[k])
+                if seg is None:
+                    continue
+                pa = self._world_to_pixel(seg[0])
+                pb = self._world_to_pixel(seg[1])
+                if pa is not None and pb is not None:
+                    painter.drawLine(QPointF(*pa), QPointF(*pb))

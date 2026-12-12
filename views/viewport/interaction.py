@@ -366,6 +366,12 @@ class InteractionMixin:
                   or self._face_or_image_in_front(x, y)
                   or self.pick_image_plane(x, y)
                   or self.pick_locked_image_plane(x, y))
+        if picked is None:
+            # A point cloud on an unlocked layer, last, as the Select tool
+            # has it: the model drawn over a scan takes the click first
+            # (#1920).
+            pick_cloud = getattr(self, "pick_point_cloud", None)
+            picked = pick_cloud(x, y) if pick_cloud is not None else None
         if picked is not None and picked not in self.scene.selection:
             self.scene.select([picked])
             self.update()

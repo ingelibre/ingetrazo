@@ -3555,7 +3555,13 @@ class AddImagePlaneCommand(Command):
 class AddPointCloudCommand(Command):
     """Bring in an imported point cloud (``georef.pointcloud``), one undo
     step. Like a reference image it rides its own layer, which the command
-    creates when missing and takes back on undo."""
+    creates when missing and takes back on undo.
+
+    A layer the command creates is created LOCKED (#1920; the import puts
+    the cloud on ``layers.POINT_CLOUD_LAYER``): a scan comes in where its
+    survey put it, no click selects it and no tool moves it until the user
+    unlocks the layer. A layer that already exists is left as the user set
+    it — a second scan joins the first one's layer, locked or not."""
 
     keeps_paint = True
     keeps_groups = True
@@ -3569,7 +3575,7 @@ class AddPointCloudCommand(Command):
         name = getattr(self.cloud, "layer", None)
         self._made_layer = False
         if name and scene.layer(name) is None:
-            scene.layers.append(Layer(name))
+            scene.layers.append(Layer(name, locked=True))
             self._made_layer = True
         scene.point_clouds.append(self.cloud)
         scene.version += 1
@@ -3577,6 +3583,9 @@ class AddPointCloudCommand(Command):
     def undo(self, scene) -> None:
         if self.cloud in scene.point_clouds:
             scene.point_clouds.remove(self.cloud)
+        # Out of the document, out of the selection: a tool would still
+        # move it, and Delete would try to take it out a second time.
+        scene.selection.discard(self.cloud)
         if self._made_layer:
             name = getattr(self.cloud, "layer", None)
             ly = scene.layer(name) if name else None
@@ -3602,6 +3611,7 @@ class RemovePointCloudsCommand(Command):
                        for c in self.clouds if c in scene.point_clouds]
         for _i, cloud in self._slots:
             scene.point_clouds.remove(cloud)
+            scene.selection.discard(cloud)
         scene.version += 1
 
     def undo(self, scene) -> None:
@@ -3612,7 +3622,11 @@ class RemovePointCloudsCommand(Command):
 
 class SetPointCloudDisplayCommand(Command):
     """Change how the clouds are drawn — shown or not, colour mode, point
-    size — one undo step, like any other change to the document."""
+    size — one undo step, like any other change to the document.
+
+    A cloud hidden leaves the selection: a click could not pick it now, so
+    no tool may keep acting on it either. Undo puts it back. (What keeps a
+    cloud from being picked or moved is its LAYER's lock, #1920.)"""
 
     keeps_paint = True
     keeps_groups = True
@@ -3622,6 +3636,7 @@ class SetPointCloudDisplayCommand(Command):
         self.changes = {k: v for k, v in changes.items()
                         if k in ("visible", "color_mode", "point_size")}
         self._before: list = []
+        self._dropped: list = []
 
     def do(self, scene) -> None:
         self._before = [{k: getattr(c, k) for k in self.changes}
@@ -3629,13 +3644,89 @@ class SetPointCloudDisplayCommand(Command):
         for cloud in self.clouds:
             for key, value in self.changes.items():
                 setattr(cloud, key, value)
+        self._dropped = [c for c in self.clouds if c in scene.selection
+                         and not c.visible]
+        for cloud in self._dropped:
+            scene.selection.discard(cloud)
         scene.version += 1
 
     def undo(self, scene) -> None:
         for cloud, before in zip(self.clouds, self._before):
             for key, value in before.items():
                 setattr(cloud, key, value)
+        scene.selection.update(c for c in self._dropped
+                               if c in scene.point_clouds)
         scene.version += 1
+
+
+def numpy_matrix(m):
+    """A ``QMatrix4x4`` as a ``(4, 4)`` float64 NumPy matrix, row-major the
+    way NumPy indexes it (``m[:3, 3]`` the translation). ``data()`` is
+    COLUMN-major, hence the Fortran reshape — the easy place to get a
+    point cloud turned the wrong way."""
+    import numpy as np
+    return np.array(m.data(), dtype=np.float64).reshape(4, 4, order="F")
+
+
+class TransformPointCloudsCommand(Command):
+    """Move, turn or scale point clouds (the Move, Rotate and Scale tools,
+    #1920): ``delta`` — a ``(4, 4)`` NumPy matrix acting on world points —
+    is put in front of each cloud's placement, ``xform = delta @ xform``.
+
+    The points themselves are never touched (see ``georef.pointcloud``):
+    the command swaps sixteen numbers per cloud, and its bump is the
+    clouds' own (``Scene.bump_clouds``), so the model's caches — the pick
+    index of a big model takes seconds — stay. Each cloud's placement
+    BEFORE is recorded when the command runs, not when it is built: Rotate
+    and Scale retype the last operation by undoing it and running a new
+    one, and that one must start from where the undo left the cloud.
+
+    The matrices come from the tools' own helpers (:func:`rotation_matrix`,
+    :func:`scale_matrix`) through :meth:`rotation` and :meth:`scaling`, so
+    a cloud turns exactly as the groups beside it do; composition is in
+    double precision from there on."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds, delta) -> None:
+        import numpy as np
+        self.clouds = list(clouds)
+        self.delta = np.array(delta, dtype=np.float64).reshape(4, 4)
+        self._before: list = []
+
+    @staticmethod
+    def translation(delta: QVector3D):
+        """The matrix that moves by ``delta``."""
+        import numpy as np
+        m = np.eye(4)
+        m[:3, 3] = (delta.x(), delta.y(), delta.z())
+        return m
+
+    @staticmethod
+    def rotation(centre: QVector3D, axis: QVector3D, deg: float):
+        """The matrix that turns ``deg`` about ``axis`` through ``centre``
+        — :func:`rotation_matrix`'s."""
+        return numpy_matrix(rotation_matrix(centre, axis, deg))
+
+    @staticmethod
+    def scaling(anchor: QVector3D, factor, axes=None):
+        """The matrix that scales by ``factor`` (one number, or one per
+        axis; negative mirrors) about ``anchor`` — :func:`scale_matrix`'s."""
+        return numpy_matrix(scale_matrix(anchor, factor, axes))
+
+    def do(self, scene) -> None:
+        self._before = [(c, c.xform.copy()) for c in self.clouds]
+        for cloud, before in self._before:
+            cloud.xform = self.delta @ before
+            cloud.settle_colours()
+        scene.bump_clouds()
+
+    def undo(self, scene) -> None:
+        for cloud, before in self._before:
+            cloud.xform = before.copy()
+            cloud.settle_colours()
+        scene.bump_clouds()
 
 
 class MakeImageGroupCommand(Command):

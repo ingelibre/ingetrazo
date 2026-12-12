@@ -5270,5 +5270,8 @@
  "Reference images": "参考图像",
  "No reference images in the model": "模型中没有参考图像",
  "{n} reference images in the model": "模型中有 {n} 张参考图像",
- "Select a closed path first": "请先选择一条闭合路径"
+ "Select a closed path first": "请先选择一条闭合路径",
+ "Snap to points": "捕捉到点",
+ "Snap to the points of point clouds.": "捕捉到点云中的点。",
+ "Point clouds are not copied": "点云不会被复制"
 }

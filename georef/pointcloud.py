@@ -35,6 +35,17 @@ BIG CLOUDS
     most ``max_points`` of them, spread evenly over the file (a fixed seed:
     the same file always gives the same cloud), and says how many it read
     in total so the user is told the cloud was thinned.
+
+PLACING A CLOUD (#1920)
+    A cloud moves, turns and scales with the Move, Rotate and Scale tools
+    through ONE matrix, ``PointCloud.xform``, the way a component instance
+    does: the points themselves are never rewritten. Five million points
+    pushed through a matrix on every drag frame, and compressed again on
+    every save, would make a two-second wait of each nudge; the matrix is
+    sixteen numbers, the GPU applies it for free, and the snap projects
+    through it. The survey offset above is about the FILE's coordinates and
+    stays as it was read; the matrix is where the user put the cloud, and
+    the two are never mixed.
 """
 from __future__ import annotations
 
@@ -62,6 +73,14 @@ _MAX_COORD = 1e12
 #: Archive member holding a cloud's arrays (``{}`` is its index).
 ENTRY = "pointclouds/cloud-{:02d}.npz"
 
+#: The placement of a cloud nobody moved: where its file put it.
+_IDENTITY = np.eye(4)
+
+#: The eight corners of a box, as ``(lo or hi) per axis`` bits — corner
+#: ``i`` takes ``hi`` on the axes whose bit (4 x, 2 y, 1 z) is set.
+_CORNER_BITS = np.array([[(i >> 2) & 1, (i >> 1) & 1, i & 1]
+                         for i in range(8)], dtype=bool)
+
 
 class PointCloudError(ValueError):
     """A file that cannot be read as a point cloud; the message says why
@@ -83,7 +102,19 @@ class PointCloud:
     ``positions`` is ``(N, 3)`` float32 in local metres; ``colors`` is
     ``(N, 3)`` uint8 or ``None``; ``intensity`` is ``(N,)`` float32 in 0..1
     or ``None``. ``offset`` is the ``(x, y, z)`` in metres taken off the
-    file's own coordinates (``None`` when it was read as it is)."""
+    file's own coordinates (``None`` when it was read as it is).
+
+    ``xform`` places the points in the scene: a ``(4, 4)`` float64 NumPy
+    matrix, row-major as NumPy indexes it, acting on column vectors —
+    ``world = xform @ (x, y, z, 1)``, the translation in ``xform[:3, 3]``.
+    The identity until a tool moves the cloud. Everything that composes or
+    snaps with it stays in double precision; only the GPU sees it in
+    single, where the points are local metres already.
+
+    What keeps a cloud from being clicked, and so from being moved, is its
+    LAYER's lock, as for anything else in the document: the import puts a
+    scan on ``core.layers.POINT_CLOUD_LAYER``, made locked, so an aligned
+    scan does not jump because the user grabbed near it."""
 
     def __init__(self, positions, colors=None, intensity=None, *,
                  name: str = "", source=None, offset=None,
@@ -106,10 +137,19 @@ class PointCloud:
         self.color_mode = "rgb" if self.colors is not None else "elevation"
         self.point_size = 2.0           # screen pixels
         #: Bumped whatever changes what the GPU holds (points or colours).
+        #: NOT by a move: ``xform`` is not in it, so placing a cloud never
+        #: uploads, re-indexes or recompresses its points.
         self.revision = 0
+        #: Where the cloud is placed (see the class docstring).
+        self.xform = _IDENTITY.copy()
+        #: The elevation colours' "up", as of the last committed placement
+        #: (see :meth:`settle_colours`): ``None`` while world Z orders the
+        #: points the way local Z does.
+        self._shade_row = None
         #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
         self._npz = None
         self._snap_index = None
+        self._box = None
 
     @property
     def point_count(self) -> int:
@@ -119,11 +159,82 @@ class PointCloud:
     def thinned(self) -> bool:
         return self.total_points > self.point_count
 
+    @property
+    def transformed(self) -> bool:
+        """Whether a tool has moved the cloud from where its file put it."""
+        return not np.array_equal(self.xform, _IDENTITY)
+
     def bounds(self):
-        """``(lo, hi)`` as NumPy ``(3,)`` arrays, or ``(None, None)``."""
+        """``(lo, hi)`` of the points as stored — in the cloud's OWN frame,
+        before ``xform`` — as NumPy ``(3,)`` arrays, or ``(None, None)``.
+        Kept: a box of five million points is a full pass over them, and
+        the Scale tool and the selection box ask on every frame."""
         if not self.point_count:
             return None, None
-        return self.positions.min(axis=0), self.positions.max(axis=0)
+        key = (self.revision, id(self.positions))
+        if self._box is None or self._box[0] != key:
+            self._box = (key, (self.positions.min(axis=0),
+                               self.positions.max(axis=0)))
+        lo, hi = self._box[1]
+        return lo.copy(), hi.copy()
+
+    def world_corners(self) -> np.ndarray | None:
+        """The eight corners of :meth:`bounds` placed by ``xform``, as a
+        ``(8, 3)`` float64 array (corner ``i`` as :data:`_CORNER_BITS`
+        says), or ``None`` for an empty cloud: the box that turns with the
+        cloud — what the selection draws, and what the Scale tool fits its
+        own box around."""
+        lo, hi = self.bounds()
+        if lo is None:
+            return None
+        corners = np.where(_CORNER_BITS, np.asarray(hi, np.float64),
+                           np.asarray(lo, np.float64))
+        return self.to_world(corners)
+
+    def world_bounds(self):
+        """``(lo, hi)`` of the cloud where it is placed, world-aligned —
+        the box of :meth:`world_corners` — as NumPy ``(3,)`` float64
+        arrays, or ``(None, None)``. What Zoom Extents and Zoom Selection
+        frame."""
+        corners = self.world_corners()
+        if corners is None:
+            return None, None
+        return corners.min(axis=0), corners.max(axis=0)
+
+    def to_world(self, points) -> np.ndarray:
+        """``(N, 3)`` points of the cloud's own frame, placed by ``xform``
+        (float64)."""
+        pts = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+        m = np.asarray(self.xform, dtype=np.float64)
+        return pts @ m[:3, :3].T + m[:3, 3]
+
+    def elevation_key(self):
+        """What the elevation colours depend on beyond the points: ``None``
+        while the committed placement keeps world Z ordered as local Z is
+        (a move, a turn about Z, a scale up or down), else the direction
+        of world "up" in the cloud's own frame. The GPU upload keys on it,
+        so only a tilt or a flip of Z paints the cloud again."""
+        return self._shade_row
+
+    def settle_colours(self) -> None:
+        """Take the elevation colours' "up" from ``xform`` as it is now.
+
+        Called when a placement is COMMITTED (the transform command, an
+        opened document) and not on every frame of a drag: a scan tilted
+        live would otherwise rebuild its colours and upload them again on
+        each mouse move. The ramp is stretched between percentiles, so a
+        shift or a uniform scale of Z changes no colour; only a direction
+        that mixes X or Y into world Z, or turns it over, does."""
+        row = np.asarray(self.xform, dtype=np.float64)[2, :3]
+        norm = float(np.linalg.norm(row))
+        tilt = float(np.hypot(row[0], row[1]))
+        if not np.isfinite(norm) or norm <= 0.0 or (
+                tilt <= 1e-6 * abs(row[2]) and row[2] > 0.0):
+            self._shade_row = None
+            return
+        # Rounded: a turn about Z composed in single precision leaves
+        # 1e-8 crumbs in the row, which must not count as a new tilt.
+        self._shade_row = tuple(round(float(v) / norm, 6) for v in row)
 
     def snap_index(self):
         """The :class:`SnapIndex` of the points, made on first use; ``None``
@@ -158,7 +269,12 @@ class PointCloud:
             v = _stretch(self.intensity)
             g = (60 + v * 195).astype(np.uint8)
             return np.stack([g, g, g], axis=1)
-        return elevation_ramp(_stretch(self.positions[:, 2]))
+        # By WORLD elevation: a scan stood up on its side is coloured by
+        # what is up now, not by the axis the scanner called up.
+        up = self.elevation_key()
+        height = (self.positions[:, 2] if up is None
+                  else self.positions @ np.asarray(up, dtype=np.float32))
+        return elevation_ramp(_stretch(height))
 
 
 # ---- Colour helpers ---------------------------------------------------------
@@ -636,11 +752,78 @@ def nearest_screen_point(positions, mvp, width: float, height: float,
     return int(idx[int(np.argmin(d2))])
 
 
+# ---- The section cut, in the cloud's own frame -----------------------------
+
+def local_planes(planes, xform=None) -> np.ndarray:
+    """Cut planes given in the world, as the same planes in a cloud's own
+    frame: ``(k, 4)`` float64 rows ``(n, d)`` whose KEPT side is where
+    ``n·p + d >= 0`` — the contract of ``points.vert`` and ``basic.vert``.
+
+    A world plane ``P`` meets the placed point ``M·p`` where ``P·(M·p) =
+    (Mᵀ·P)·p``: the row ``P @ M`` tested against the stored point gives
+    the very same number, the signed distance in WORLD metres. So the
+    points are never moved to be cut, the shader keeps its one matrix,
+    and the drawing and the snap, which both take their planes from
+    here, cannot disagree about which points the cut hides."""
+    rows = np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+    if xform is None or not len(rows):
+        return rows
+    m = np.asarray(xform, dtype=np.float64)
+    if np.array_equal(m, _IDENTITY):
+        return rows
+    return rows @ m
+
+
+def kept_by_planes(points, planes, tol: float = 1e-6) -> np.ndarray:
+    """``(N,)`` bool: the points (rows of ``points``) on the kept side of
+    every plane of ``planes`` (:func:`local_planes` rows, in the points'
+    frame), ``tol`` metres of grace — what the section cut still shows."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    rows = np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+    if not len(rows):
+        return np.ones(len(pts), dtype=bool)
+    side = pts @ rows[:, :3].T + rows[:, 3]
+    return (side >= -tol).all(axis=1)
+
+
 # ---- Storing in the document ------------------------------------------------
 
 def _pack_key(cloud) -> tuple:
+    # Not the placement: moving a cloud must never compress its points
+    # again (seconds for a scanner station) — ``xform`` travels in the
+    # JSON metadata, beside the arrays, not in them.
     return (cloud.revision, id(cloud.positions), id(cloud.colors),
             id(cloud.intensity))
+
+
+def _stored_xform(cloud) -> list:
+    """``xform`` as the document stores it: 16 numbers in COLUMN-major
+    order — the order a group's placement is stored in (``QMatrix4x4.
+    data()``), so the two read alike in the JSON."""
+    return [float(v) for v in np.asarray(cloud.xform, np.float64).ravel(
+        order="F")]
+
+
+def _read_xform(raw):
+    """The stored placement back as a ``(4, 4)`` matrix, or the identity
+    when it is not one: 16 finite numbers, an affine bottom row
+    ``0 0 0 1`` and a determinant that is not zero (a flattened cloud has
+    no way back). A damaged placement puts the cloud where its file put
+    it, it never drops the points."""
+    try:
+        if raw is None or len(raw) != 16:
+            return _IDENTITY.copy()
+        m = np.array([float(v) for v in raw], dtype=np.float64).reshape(
+            4, 4, order="F")
+    except (TypeError, ValueError):
+        return _IDENTITY.copy()
+    if not np.isfinite(m).all() or not np.allclose(m[3], (0, 0, 0, 1)):
+        return _IDENTITY.copy()
+    det = float(np.linalg.det(m[:3, :3]))
+    if not np.isfinite(det) or abs(det) <= 1e-18:
+        return _IDENTITY.copy()
+    m[3] = (0.0, 0.0, 0.0, 1.0)
+    return m
 
 
 def _packed(cloud, arrays: dict) -> bytes:
@@ -677,6 +860,10 @@ def pack_clouds(clouds) -> tuple[list, dict]:
                  "total_points": int(cloud.total_points)}
         if cloud.offset is not None:
             entry["offset"] = list(cloud.offset)
+        # Only a placement that differs from the cloud as imported: a
+        # document whose clouds nobody moved is written as before.
+        if cloud.transformed:
+            entry["xform"] = _stored_xform(cloud)
         if cloud.source:
             # The file's name alone: where it stood on the author's disk
             # does not travel with the document.
@@ -725,6 +912,10 @@ def unpack_clouds(meta, read_blob) -> list:
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
             continue
         cloud.visible = bool(entry.get("visible", True))
+        # A document from before clouds could move has no placement: its
+        # clouds open where they were, as they always were.
+        cloud.xform = _read_xform(entry.get("xform"))
+        cloud.settle_colours()
         kept = {"positions": True, "colors": colors is not None,
                 "intensity": intensity is not None}
         if stored == {k for k, v in kept.items() if v}:

@@ -5269,5 +5269,8 @@
  "Reference images": "Εικόνες αναφοράς",
  "No reference images in the model": "Καμία εικόνα αναφοράς στο μοντέλο",
  "{n} reference images in the model": "{n} εικόνες αναφοράς στο μοντέλο",
- "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή"
+ "Select a closed path first": "Επιλέξτε πρώτα μια κλειστή διαδρομή",
+ "Snap to points": "Έλξη στα σημεία",
+ "Snap to the points of point clouds.": "Έλξη στα σημεία των νεφών σημείων.",
+ "Point clouds are not copied": "Τα νέφη σημείων δεν αντιγράφονται"
 }

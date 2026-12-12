@@ -208,6 +208,10 @@ class OverlayMixin:
 
         # Borders of the reference images, so one lying flat is still findable.
         self._draw_image_outlines(painter)
+        # The box of a selected point cloud, turned with it (#1920).
+        cloud_outlines = getattr(self, "_draw_cloud_outlines", None)
+        if cloud_outlines is not None:
+            cloud_outlines(painter)
 
         # The Scale tool's grip box (yellow box with green grips).
         self._draw_scale_box(painter)

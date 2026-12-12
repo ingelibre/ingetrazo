@@ -5270,5 +5270,8 @@
  "Reference images": "Опорные изображения",
  "No reference images in the model": "В модели нет опорных изображений",
  "{n} reference images in the model": "Опорных изображений в модели: {n}",
- "Select a closed path first": "Сначала выберите замкнутый путь"
+ "Select a closed path first": "Сначала выберите замкнутый путь",
+ "Snap to points": "Привязка к точкам",
+ "Snap to the points of point clouds.": "Привязка к точкам облаков точек.",
+ "Point clouds are not copied": "Облака точек не копируются"
 }

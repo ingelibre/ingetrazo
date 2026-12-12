@@ -5269,5 +5269,8 @@
  "Reference images": "Imágenes de referencia",
  "No reference images in the model": "Ninguna imagen de referencia en el modelo",
  "{n} reference images in the model": "{n} imágenes de referencia en el modelo",
- "Select a closed path first": "Primero selecciona un trazado cerrado"
+ "Select a closed path first": "Primero selecciona un trazado cerrado",
+ "Snap to points": "Enganchar a los puntos",
+ "Snap to the points of point clouds.": "Engancha a los puntos de las nubes de puntos.",
+ "Point clouds are not copied": "Las nubes de puntos no se copian"
 }

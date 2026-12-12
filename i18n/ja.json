@@ -5270,5 +5270,8 @@
  "Reference images": "参照画像",
  "No reference images in the model": "モデルに参照画像はありません",
  "{n} reference images in the model": "モデル内の参照画像：{n} 枚",
- "Select a closed path first": "まず閉じたパスを選択してください"
+ "Select a closed path first": "まず閉じたパスを選択してください",
+ "Snap to points": "点にスナップ",
+ "Snap to the points of point clouds.": "点群の点にスナップします。",
+ "Point clouds are not copied": "点群はコピーされません"
 }

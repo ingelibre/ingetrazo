@@ -615,6 +615,12 @@ class SiteTerrainPanel(QWidget):
         self.cloud_size.valueChanged.connect(self._on_cloud_size)
         card.add(self.cloud_size, tr("Size:"), expert=True,
                  words="point size")
+        # The Georef tray's «Snap to points» (#1920).
+        self.cloud_snap = QCheckBox(tr("Snap to points"))
+        self.cloud_snap.setToolTip(tr("Snap to the points of point clouds."))
+        self.cloud_snap.toggled.connect(self._on_cloud_snap)
+        card.add(self.cloud_snap, expert=True,
+                 words="point cloud snap inference")
         self.cloud_remove = _button(tr("Remove point clouds"))
         self.cloud_remove.clicked.connect(self._bm_call("_on_remove_clouds"))
         card.add(self.cloud_remove, expert=True,
@@ -726,7 +732,8 @@ class SiteTerrainPanel(QWidget):
                    self.utm_hemi, self.utm_e, self.utm_n, self.north,
                    self.show_map, self.opacity, self.source, self.zoom,
                    self.terrain3d, self.photo_mesh, self.photo_layer,
-                   self.clouds, self.cloud_color, self.cloud_size)
+                   self.clouds, self.cloud_color, self.cloud_size,
+                   self.cloud_snap)
         blockers = [QSignalBlocker(w) for w in widgets]
         if bm is not None:
             self.coord_mode.setCurrentIndex(bm._coord_mode.currentIndex())
@@ -758,11 +765,13 @@ class SiteTerrainPanel(QWidget):
             for mine, theirs in ((self.clouds, bm._clouds),
                                  (self.cloud_color, bm._cloud_color),
                                  (self.cloud_size, bm._cloud_size),
+                                 (self.cloud_snap, bm._cloud_snap),
                                  (self.cloud_remove, bm._cloud_remove)):
                 mine.setEnabled(theirs.isEnabled())
             self.clouds.setChecked(bm._clouds.isChecked())
             self.cloud_color.setCurrentIndex(bm._cloud_color.currentIndex())
             self.cloud_size.setValue(bm._cloud_size.value())
+            self.cloud_snap.setChecked(bm._cloud_snap.isChecked())
         scene = getattr(getattr(self._window, "viewport", None), "scene",
                         None)
         images = len(getattr(scene, "image_planes", None) or ())
@@ -887,3 +896,7 @@ class SiteTerrainPanel(QWidget):
     def _on_cloud_size(self, value: int) -> None:
         if self._bm is not None:
             self._bm._cloud_size.setValue(value)
+
+    def _on_cloud_snap(self, on: bool) -> None:
+        if self._bm is not None:
+            self._bm._cloud_snap.setChecked(on)

@@ -5273,5 +5273,8 @@
  "Reference images": "ภาพอ้างอิง",
  "No reference images in the model": "ไม่มีภาพอ้างอิงในโมเดล",
  "{n} reference images in the model": "มีภาพอ้างอิง {n} ภาพในโมเดล",
- "Select a closed path first": "เลือกเส้นทางปิดก่อน"
+ "Select a closed path first": "เลือกเส้นทางปิดก่อน",
+ "Snap to points": "สแนปที่จุด",
+ "Snap to the points of point clouds.": "สแนปที่จุดของพอยต์คลาวด์",
+ "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก"
 }

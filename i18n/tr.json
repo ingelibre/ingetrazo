@@ -5269,5 +5269,8 @@
  "Reference images": "Referans görüntüler",
  "No reference images in the model": "Modelde referans görüntü yok",
  "{n} reference images in the model": "Modelde {n} referans görüntü",
- "Select a closed path first": "Önce kapalı bir yol seçin"
+ "Select a closed path first": "Önce kapalı bir yol seçin",
+ "Snap to points": "Noktaları yakala",
+ "Snap to the points of point clouds.": "Nokta bulutlarının noktalarını yakalar.",
+ "Point clouds are not copied": "Nokta bulutları kopyalanmaz"
 }

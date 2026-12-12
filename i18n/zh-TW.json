@@ -5273,5 +5273,8 @@
  "Reference images": "參考影像",
  "No reference images in the model": "模型中沒有參考影像",
  "{n} reference images in the model": "模型中有 {n} 張參考影像",
- "Select a closed path first": "請先選取一條封閉路徑"
+ "Select a closed path first": "請先選取一條封閉路徑",
+ "Snap to points": "鎖點到點",
+ "Snap to the points of point clouds.": "鎖點到點雲中的點。",
+ "Point clouds are not copied": "點雲不會被複製"
 }

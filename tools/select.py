@@ -46,8 +46,10 @@ from core.history import (
     section_boxes_removed,
     EditTextLabelCommand,
     EraseSelectionCommand,
+    RemovePointCloudsCommand,
 )
 from georef.geopath import GeoPath
+from georef.pointcloud import PointCloud
 from tools.base import Tool, ToolContext
 
 
@@ -943,7 +945,8 @@ class SelectTool(Tool):
     def _pick(self, viewport, screen_x: float, screen_y: float):
         """A group (picked as a unit) takes priority; then the edge under the
         cursor (screen-space priority), then a dimension annotation, then the
-        front face."""
+        front face. Never a point cloud: only a click adds that last
+        candidate (:meth:`_pick_cloud`), the hover never does."""
         pick_label = getattr(viewport, "pick_text_label", None)
         if pick_label is not None:
             # The text block overdraws all geometry, so a click on the glyphs
@@ -1011,11 +1014,26 @@ class SelectTool(Tool):
             in_front = getattr(viewport, "image_in_front_of", None)
             image = in_front(face, screen_x, screen_y) if in_front else None
             return image if image is not None else face
-        # A reference image is the last candidate: it is an underlay, so
-        # anything drawn on top of it must win the click. Only bare picture
-        # selects the picture — which is how you then move or resize it.
+        # A reference image is the last candidate but one: it is an
+        # underlay, so anything drawn on top of it must win the click. Only
+        # bare picture selects the picture — which is how you then move or
+        # resize it.
         pick_image = getattr(viewport, "pick_image_plane", None)
         return pick_image(screen_x, screen_y) if pick_image else None
+
+    @staticmethod
+    def _pick_cloud(viewport, screen_x: float, screen_y: float):
+        """A point cloud under a click, on an UNLOCKED layer, or ``None`` —
+        the click's very last candidate, after everything :meth:`_pick`
+        finds (#1920): a scan fills the view, so everything else on screen
+        wins the click, and one on a locked layer (as every scan comes in,
+        on the point-cloud layer) is never picked at all. Kept out of
+        :meth:`_pick` itself: the hover is what Delete erases with nothing
+        selected, and a scan under every empty pixel would go with one key
+        — nor is it worth searching millions of points on every mouse move
+        to mark nothing."""
+        pick_cloud = getattr(viewport, "pick_point_cloud", None)
+        return pick_cloud(screen_x, screen_y) if pick_cloud else None
 
     def on_press_grab(self, ctx: ToolContext) -> bool:
         """The viewport asks before a press turns into a rubber band: a
@@ -1067,6 +1085,9 @@ class SelectTool(Tool):
         if getattr(viewport, "extension_pick", None) is not None:
             viewport.clear_extension_pick()
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
+        if entity is None:
+            entity = self._pick_cloud(viewport, ctx.screen.x(),
+                                      ctx.screen.y())
         if entity is None:
             if viewport.scene.edit_group is not None and mode == "replace" \
                     and not viewport.scene.selection:
@@ -1230,6 +1251,7 @@ class SelectTool(Tool):
             return
         if self._platform_hover_at(ctx) or self._outline_hover_at(ctx):
             return
+        # Never a point cloud (see _pick_cloud, #1920).
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         # A face under the cursor is not marked (#832:
         # «very visually distracting»); edges still light up, thin lines
@@ -1773,6 +1795,7 @@ def erase_entities(viewport, entities) -> bool:
     guides = [g for g in entities if is_guide(g)]
     splanes = [p for p in entities if isinstance(p, SectionPlane)]
     boxes = [b for b in entities if isinstance(b, SectionBox)]
+    clouds = [c for c in entities if isinstance(c, PointCloud)]
     commands = []
     if edges or faces:
         # Erasing an edge between two coplanar faces merges them back
@@ -1791,6 +1814,10 @@ def erase_entities(viewport, entities) -> bool:
         commands.append(DeleteTextLabelsCommand(labels))
     if paths:
         commands.append(DeleteGeoPathsCommand(paths))
+    if clouds:
+        # A selected point cloud goes in the same undo step (#1920); only a
+        # selected one — the hover never is a cloud (SelectTool.on_hover).
+        commands.append(RemovePointCloudsCommand(clouds))
     if not commands:
         return False
     cmd = commands[0] if len(commands) == 1 else CompoundCommand(commands)

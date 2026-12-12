@@ -5269,5 +5269,8 @@
  "Reference images": "Референтне слике",
  "No reference images in the model": "Нема референтних слика у моделу",
  "{n} reference images in the model": "Референтних слика у моделу: {n}",
- "Select a closed path first": "Прво изаберите затворену путању"
+ "Select a closed path first": "Прво изаберите затворену путању",
+ "Snap to points": "Прикачи се за тачке",
+ "Snap to the points of point clouds.": "Прикачи се за тачке облака тачака.",
+ "Point clouds are not copied": "Облаци тачака се не копирају"
 }
