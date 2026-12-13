@@ -3659,6 +3659,44 @@ class SetPointCloudDisplayCommand(Command):
         scene.version += 1
 
 
+class RelinkPointCloudCommand(Command):
+    """Point a linked point cloud (``georef.copc_cloud``) at another file:
+    Relocate…, for a file that was moved or renamed, or that is on another
+    computer and was not opened by itself. ``opened`` is the file already
+    opened off the UI thread (``georef.copc_cloud.open_file``).
+
+    One undo step. Undo puts back the link as it was — its path, its
+    status, and whatever had been read of the old file — and redo the new
+    one with what was read of it meanwhile, so neither reads a node
+    twice. The cloud's placement, survey offset, layer and colours are not
+    the link's: they stay as they are."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, cloud, opened) -> None:
+        self.cloud = cloud
+        self.opened = opened
+        self._before = None
+        self._after = None
+
+    def do(self, scene) -> None:
+        self._before = self.cloud.link_state()
+        if self._after is not None:
+            self.cloud.restore_link(self._after)
+        else:
+            self.cloud.attach(self.opened)
+        # The cloud alone changed: the model's caches stay.
+        scene.bump_clouds()
+
+    def undo(self, scene) -> None:
+        if self._before is None:
+            return
+        self._after = self.cloud.link_state()
+        self.cloud.restore_link(self._before)
+        scene.bump_clouds()
+
+
 def numpy_matrix(m):
     """A ``QMatrix4x4`` as a ``(4, 4)`` float64 NumPy matrix, row-major the
     way NumPy indexes it (``m[:3, 3]`` the translation). ``data()`` is

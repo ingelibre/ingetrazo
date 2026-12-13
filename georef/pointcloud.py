@@ -46,10 +46,22 @@ PLACING A CLOUD (#1920)
     through it. The survey offset above is about the FILE's coordinates and
     stays as it was read; the matrix is where the user put the cloud, and
     the two are never mixed.
+
+TWO KINDS OF CLOUD (#1920)
+    What every cloud of a document has — its name, survey offset, layer,
+    colour mode, point size, placement and the box that turns with it — is
+    :class:`CloudBase`. :class:`PointCloud` holds its points in the
+    document, read once from a LAS, PLY or text file. A COPC file
+    (``.copc.laz``) is LINKED instead (``georef.copc_cloud.
+    LinkedPointCloud``, ``streamed``): the document keeps where the file is,
+    and its points come node by node from the file while the program runs.
+    Such a cloud has no ``positions`` at all, so whatever reads them must
+    ask ``streamed`` first — and a path that forgot fails loudly in tests.
 """
 from __future__ import annotations
 
 import io
+import itertools
 import re
 import struct
 import threading
@@ -97,13 +109,16 @@ class PointCloudError(ValueError):
         super().__init__(template.format(**fields) if fields else template)
 
 
-class PointCloud:
-    """A point cloud placed in the scene's local frame.
+#: Numbers that name a cloud for as long as the program runs: what the
+#: loader and the GPU store key a cloud's nodes by (``id()`` is reused).
+_UIDS = itertools.count(1)
 
-    ``positions`` is ``(N, 3)`` float32 in local metres; ``colors`` is
-    ``(N, 3)`` uint8 or ``None``; ``intensity`` is ``(N,)`` float32 in 0..1
-    or ``None``. ``offset`` is the ``(x, y, z)`` in metres taken off the
-    file's own coordinates (``None`` when it was read as it is).
+
+class CloudBase:
+    """What every point cloud of a document has, wherever its points live.
+
+    ``offset`` is the ``(x, y, z)`` in metres taken off the file's own
+    coordinates (``None`` when it was read as it is).
 
     ``xform`` places the points in the scene: a ``(4, 4)`` float64 NumPy
     matrix, row-major as NumPy indexes it, acting on column vectors —
@@ -115,27 +130,27 @@ class PointCloud:
     What keeps a cloud from being clicked, and so from being moved, is its
     LAYER's lock, as for anything else in the document: the import puts a
     scan on ``core.layers.POINT_CLOUD_LAYER``, made locked, so an aligned
-    scan does not jump because the user grabbed near it."""
+    scan does not jump because the user grabbed near it.
 
-    def __init__(self, positions, colors=None, intensity=None, *,
-                 name: str = "", source=None, offset=None,
-                 total_points: int | None = None) -> None:
-        self.positions = np.ascontiguousarray(positions, dtype=np.float32)
-        self.colors = (None if colors is None
-                       else np.ascontiguousarray(colors, dtype=np.uint8))
-        self.intensity = (None if intensity is None
-                          else np.ascontiguousarray(intensity,
-                                                    dtype=np.float32))
+    The two kinds (see the module notes) share one list,
+    ``Scene.point_clouds``, and everything that only places, hides, colours,
+    removes or frames a cloud works on this class alone. What reads the
+    points asks :attr:`streamed` first."""
+
+    #: Whether the points come node by node from a linked file
+    #: (``georef.copc_cloud.LinkedPointCloud``) instead of living here.
+    streamed = False
+
+    def __init__(self, *, name: str = "", offset=None) -> None:
+        #: This cloud for as long as the program runs (see :data:`_UIDS`).
+        self.uid = next(_UIDS)
         self.name = name
-        self.source = source            # provenance only, never resolved
         self.offset = None if offset is None else tuple(map(float, offset))
-        self.total_points = int(total_points if total_points is not None
-                                else len(self.positions))
         self.visible = True
         # A layer, exactly like a Group: hiding the layer hides the cloud
         # (``core.layers.layer_of`` reads this attribute).
         self.layer: str | None = None
-        self.color_mode = "rgb" if self.colors is not None else "elevation"
+        self.color_mode = "elevation"
         self.point_size = 2.0           # screen pixels
         #: Bumped whatever changes what the GPU holds (points or colours).
         #: NOT by a move: ``xform`` is not in it, so placing a cloud never
@@ -147,24 +162,6 @@ class PointCloud:
         #: (see :meth:`settle_colours`): ``None`` while world Z orders the
         #: points the way local Z does.
         self._shade_row = None
-        #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
-        self._npz = None
-        #: ``(key, SnapIndex)``, put in place in one assignment (see
-        #: :func:`index_in_background`).
-        self._snap_index = None
-        #: The key of the index a thread is making now, and of the one that
-        #: could not be made (no thread tries those points again).
-        self._index_building = None
-        self._index_failed = None
-        self._box = None
-
-    @property
-    def point_count(self) -> int:
-        return int(len(self.positions))
-
-    @property
-    def thinned(self) -> bool:
-        return self.total_points > self.point_count
 
     @property
     def transformed(self) -> bool:
@@ -172,18 +169,9 @@ class PointCloud:
         return not np.array_equal(self.xform, _IDENTITY)
 
     def bounds(self):
-        """``(lo, hi)`` of the points as stored — in the cloud's OWN frame,
-        before ``xform`` — as NumPy ``(3,)`` arrays, or ``(None, None)``.
-        Kept: a box of five million points is a full pass over them, and
-        the Scale tool and the selection box ask on every frame."""
-        if not self.point_count:
-            return None, None
-        key = (self.revision, id(self.positions))
-        if self._box is None or self._box[0] != key:
-            self._box = (key, (self.positions.min(axis=0),
-                               self.positions.max(axis=0)))
-        lo, hi = self._box[1]
-        return lo.copy(), hi.copy()
+        """``(lo, hi)`` of the points in the cloud's OWN frame, before
+        ``xform``, as NumPy ``(3,)`` arrays, or ``(None, None)``."""
+        raise NotImplementedError
 
     def world_corners(self) -> np.ndarray | None:
         """The eight corners of :meth:`bounds` placed by ``xform``, as a
@@ -242,6 +230,62 @@ class PointCloud:
         # Rounded: a turn about Z composed in single precision leaves
         # 1e-8 crumbs in the row, which must not count as a new tilt.
         self._shade_row = tuple(round(float(v) / norm, 6) for v in row)
+
+
+class PointCloud(CloudBase):
+    """A point cloud held in the document, placed in the scene's local
+    frame (see :class:`CloudBase` for what every cloud has).
+
+    ``positions`` is ``(N, 3)`` float32 in local metres; ``colors`` is
+    ``(N, 3)`` uint8 or ``None``; ``intensity`` is ``(N,)`` float32 in 0..1
+    or ``None``."""
+
+    def __init__(self, positions, colors=None, intensity=None, *,
+                 name: str = "", source=None, offset=None,
+                 total_points: int | None = None) -> None:
+        super().__init__(name=name, offset=offset)
+        self.positions = np.ascontiguousarray(positions, dtype=np.float32)
+        self.colors = (None if colors is None
+                       else np.ascontiguousarray(colors, dtype=np.uint8))
+        self.intensity = (None if intensity is None
+                          else np.ascontiguousarray(intensity,
+                                                    dtype=np.float32))
+        self.source = source            # provenance only, never resolved
+        self.total_points = int(total_points if total_points is not None
+                                else len(self.positions))
+        self.color_mode = "rgb" if self.colors is not None else "elevation"
+        #: ``(key, bytes)`` of the last packing (see :func:`_packed`).
+        self._npz = None
+        #: ``(key, SnapIndex)``, put in place in one assignment (see
+        #: :func:`index_in_background`).
+        self._snap_index = None
+        #: The key of the index a thread is making now, and of the one that
+        #: could not be made (no thread tries those points again).
+        self._index_building = None
+        self._index_failed = None
+        self._box = None
+
+    @property
+    def point_count(self) -> int:
+        return int(len(self.positions))
+
+    @property
+    def thinned(self) -> bool:
+        return self.total_points > self.point_count
+
+    def bounds(self):
+        """``(lo, hi)`` of the points as stored — in the cloud's OWN frame,
+        before ``xform`` — as NumPy ``(3,)`` arrays, or ``(None, None)``.
+        Kept: a box of five million points is a full pass over them, and
+        the Scale tool and the selection box ask on every frame."""
+        if not self.point_count:
+            return None, None
+        key = (self.revision, id(self.positions))
+        if self._box is None or self._box[0] != key:
+            self._box = (key, (self.positions.min(axis=0),
+                               self.positions.max(axis=0)))
+        lo, hi = self._box[1]
+        return lo.copy(), hi.copy()
 
     def _index_key(self) -> tuple:
         """What a snap index is good for: these very points."""
@@ -312,15 +356,41 @@ _RAMP = np.array([(40, 60, 200), (40, 190, 230), (60, 200, 90),
                   (240, 220, 60), (220, 60, 40)], dtype=np.float32)
 
 
+def _finite(values) -> np.ndarray:
+    v = np.asarray(values, dtype=np.float32)
+    if len(v) and not np.isfinite(v).all():
+        v = np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0)
+    return v
+
+
+def ramp_range(values) -> tuple[float, float]:
+    """The 2nd and 98th percentiles of ``values``, ``(0, 0)`` for none:
+    the span a ramp is stretched over (see :func:`_stretch`)."""
+    v = _finite(values)
+    if not len(v):
+        return 0.0, 0.0
+    lo, hi = np.percentile(v, (2.0, 98.0))
+    return float(lo), float(hi)
+
+
+def stretch_between(values, lo: float, hi: float) -> np.ndarray:
+    """``values`` mapped onto 0..1 between ``lo`` and ``hi``, clipped; all
+    0 when the span is empty. A linked cloud stretches each node between
+    the percentiles of the WHOLE file (``georef.copc_cloud``), so every
+    node of it is coloured alike."""
+    v = _finite(values)
+    if not len(v) or not hi > lo:
+        return np.zeros(len(v), dtype=np.float32)
+    return np.clip((v - np.float32(lo)) / np.float32(hi - lo), 0.0, 1.0)
+
+
 def _stretch(values) -> np.ndarray:
     """``values`` mapped onto 0..1 between their 2nd and 98th percentiles —
     a few stray points (a bird, the scanner's tripod) must not squash the
     whole ramp into one colour."""
-    v = np.asarray(values, dtype=np.float32)
+    v = _finite(values)
     if not len(v):
         return v
-    if not np.isfinite(v).all():
-        v = np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0)
     lo, hi = np.percentile(v, (2.0, 98.0))
     if not hi > lo:
         return np.zeros(len(v), dtype=np.float32)
@@ -755,11 +825,14 @@ def index_in_background(clouds):
     and a cloud whose points changed meanwhile never gets one made for the
     old points. A cloud already being indexed for the same points is not
     given to a second thread; one whose index could not be made (memory)
-    is not tried again until its points change."""
+    is not tried again until its points change.
+
+    A linked cloud (``streamed``) is left out: its points come and go node
+    by node, and the snap does not search it yet (#1920, a later part)."""
     jobs = []
     with _INDEX_LOCK:
         for cloud in clouds:
-            if cloud.point_count < SNAP_INDEX_FROM:
+            if cloud.streamed or cloud.point_count < SNAP_INDEX_FROM:
                 continue
             key = cloud._index_key()
             kept = cloud._snap_index
@@ -930,10 +1003,67 @@ def _packed(cloud, arrays: dict) -> bytes:
     return raw
 
 
-def pack_clouds(clouds) -> tuple[list, dict]:
-    """``(json_metadata, blobs)`` for storing ``clouds`` in an ``.igz``."""
+def display_entry(cloud) -> dict:
+    """How ``cloud`` is shown and placed, as its document entry stores it —
+    the same keys for both kinds of cloud."""
+    entry = {"name": cloud.name, "visible": bool(cloud.visible),
+             "layer": cloud.layer, "color_mode": cloud.color_mode,
+             "point_size": float(cloud.point_size)}
+    if cloud.offset is not None:
+        entry["offset"] = list(cloud.offset)
+    # Only a placement that differs from the cloud as imported: a
+    # document whose clouds nobody moved is written as before.
+    if cloud.transformed:
+        entry["xform"] = _stored_xform(cloud)
+    return entry
+
+
+def apply_display(cloud, entry: dict) -> None:
+    """:func:`display_entry` read back onto ``cloud``; what is missing or
+    damaged keeps the cloud's default."""
+    cloud.visible = bool(entry.get("visible", True))
+    # A document from before clouds could move has no placement: its
+    # clouds open where they were, as they always were.
+    cloud.xform = _read_xform(entry.get("xform"))
+    cloud.settle_colours()
+    layer = entry.get("layer")
+    cloud.layer = layer if isinstance(layer, str) else None
+    mode = entry.get("color_mode")
+    if mode in COLOR_MODES:
+        cloud.color_mode = mode
+    try:
+        cloud.point_size = min(12.0, max(1.0, float(
+            entry.get("point_size", 2.0))))
+    except (TypeError, ValueError):
+        pass
+
+
+def read_offset(entry: dict):
+    """The entry's survey offset: ``None`` when it has none, ``False`` when
+    the one it has is damaged (the cloud cannot be placed)."""
+    offset = entry.get("offset")
+    if offset is None:
+        return None
+    try:
+        if len(offset) == 3 and np.isfinite(
+                np.asarray(offset, dtype=np.float64)).all():
+            return tuple(float(v) for v in offset)
+    except (TypeError, ValueError):
+        pass
+    return False
+
+
+def pack_clouds(clouds, doc_dir=None) -> tuple[list, dict]:
+    """``(json_metadata, blobs)`` for storing ``clouds`` in an ``.igz``.
+
+    A linked cloud is stored as its link (``georef.copc_cloud``), its
+    path relative to ``doc_dir`` — the folder of the document being
+    written, ``None`` when it has none — beside the absolute one."""
     meta, blobs = [], {}
     for i, cloud in enumerate(clouds):
+        if cloud.streamed:
+            meta.append(cloud.link_entry(doc_dir))
+            continue
         if not cloud.point_count:
             continue
         member = ENTRY.format(i)
@@ -962,12 +1092,27 @@ def pack_clouds(clouds) -> tuple[list, dict]:
     return meta, blobs
 
 
-def unpack_clouds(meta, read_blob) -> list:
+def unpack_clouds(meta, read_blob, doc_dir=None) -> list:
     """Rebuild the stored clouds from ``meta`` plus ``read_blob(member)``.
 
-    A damaged block is left out, never a reason to refuse the document."""
+    A damaged block is left out, never a reason to refuse the document.
+
+    A linked cloud (``"kind": "copc"``) comes back as its link, not yet
+    looked for: nothing here touches its file (this also runs for the
+    temporary scenes of Insert and Paste). ``doc_dir`` is the folder its
+    relative path is read against — the document's, or the one the
+    document was saved from when what is read is its auto-saved copy; the
+    window finds the files afterwards, off the UI thread
+    (``georef.copc_loader``). A build from before linked clouds finds no
+    ``data`` in such an entry and leaves it out."""
     clouds = []
     for entry in meta if isinstance(meta, list) else ():
+        if isinstance(entry, dict) and entry.get("kind") == "copc":
+            from georef.copc_cloud import from_entry
+            cloud = from_entry(entry, doc_dir)
+            if cloud is not None:
+                clouds.append(cloud)
+            continue
         try:
             raw = read_blob(entry.get("data", ""))
             if not raw:
@@ -1001,24 +1146,10 @@ def unpack_clouds(meta, read_blob) -> list:
                                total_points=entry.get("total_points"))
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
             continue
-        cloud.visible = bool(entry.get("visible", True))
-        # A document from before clouds could move has no placement: its
-        # clouds open where they were, as they always were.
-        cloud.xform = _read_xform(entry.get("xform"))
-        cloud.settle_colours()
+        apply_display(cloud, entry)
         kept = {"positions": True, "colors": colors is not None,
                 "intensity": intensity is not None}
         if stored == {k for k, v in kept.items() if v}:
             cloud._npz = (_pack_key(cloud), raw)    # saved again as it came
-        layer = entry.get("layer")
-        cloud.layer = layer if isinstance(layer, str) else None
-        mode = entry.get("color_mode")
-        if mode in COLOR_MODES:
-            cloud.color_mode = mode
-        try:
-            cloud.point_size = min(12.0, max(1.0, float(
-                entry.get("point_size", 2.0))))
-        except (TypeError, ValueError):
-            pass
         clouds.append(cloud)
     return clouds

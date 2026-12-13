@@ -5280,5 +5280,16 @@
  "Snap to points": "Encaixar nos pontos",
  "Snap to the points of point clouds.": "Encaixa nos pontos das nuvens de pontos.",
  "On the locked «{layer}» layer: unlock it to move the cloud": "Na camada bloqueada «{layer}»: desbloqueie-a para mover a nuvem",
+ "Point clouds (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;All files (*)": "Nuvens de pontos (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;Todos os arquivos (*)",
+ "Relocate…": "Relocalizar…",
+ "Find the file of a linked point cloud that was moved or renamed, or is on another computer.": "Encontre o arquivo de uma nuvem de pontos vinculada que foi movido ou renomeado, ou que está em outro computador.",
+ "Relocate «{name}»": "Relocalizar «{name}»",
+ "COPC point clouds (*.copc.laz);;All files (*)": "Nuvens de pontos COPC (*.copc.laz);;Todos os arquivos (*)",
+ "{name}: file not found": "{name}: arquivo não encontrado",
+ "{name}: the file cannot be read": "{name}: o arquivo não pode ser lido",
+ "{name}: this build cannot read COPC point clouds": "{name}: esta versão não consegue ler nuvens de pontos COPC",
+ "{name}: on another computer of the network; open it with Relocate…": "{name}: em outro computador da rede; abra-o com Relocalizar…",
+ "Linked point clouds not opened: {names}. Find them with «Relocate…» in Site and terrain.": "Nuvens de pontos vinculadas não abertas: {names}. Encontre-as com «Relocalizar…» em Local e terreno.",
+ "Linked, not copied into the document: keep the file where it is": "Vinculada, não copiada para o documento: mantenha o arquivo onde está",
  "Point clouds are not copied": "Nuvens de pontos não são copiadas"
 }

@@ -786,6 +786,9 @@ class GLSetupMixin:
                 # A cloud's VAOs (its buffers are shared, the context's
                 # group keeps them: PointCloudMixin._release_cloud_gpu).
                 "_cloud_program", "_cloud_vaos", "_cloud_failed",
+                # The one VAO the linked clouds' nodes are drawn through
+                # (StreamedCloudMixin; the nodes' buffers are the group's).
+                "_stream_vao",
                 # The figures that face the camera (#1648), and what was
                 # packed into their buffers: kept past a new context, the
                 # first frame bound a dead VAO — a model with a turning tree

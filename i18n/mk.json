@@ -5273,5 +5273,16 @@
  "Snap to points": "Прилепување на точките",
  "Snap to the points of point clouds.": "Прилепување на точките од облаците од точки.",
  "On the locked «{layer}» layer: unlock it to move the cloud": "Во заклучениот слој «{layer}»: отклучете го за да го поместите облакот",
+ "Point clouds (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;All files (*)": "Облаци од точки (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;Сите датотеки (*)",
+ "Relocate…": "Нова локација…",
+ "Find the file of a linked point cloud that was moved or renamed, or is on another computer.": "Пронајдете ја датотеката на поврзан облак од точки што е преместена или преименувана, или е на друг компјутер.",
+ "Relocate «{name}»": "Нова локација за «{name}»",
+ "COPC point clouds (*.copc.laz);;All files (*)": "Облаци од точки COPC (*.copc.laz);;Сите датотеки (*)",
+ "{name}: file not found": "{name}: датотеката не е пронајдена",
+ "{name}: the file cannot be read": "{name}: датотеката не може да се прочита",
+ "{name}: this build cannot read COPC point clouds": "{name}: оваа верзија не може да чита облаци од точки COPC",
+ "{name}: on another computer of the network; open it with Relocate…": "{name}: на друг компјутер во мрежата; отворете го со Нова локација…",
+ "Linked point clouds not opened: {names}. Find them with «Relocate…» in Site and terrain.": "Неотворени поврзани облаци од точки: {names}. Пронајдете ги со «Нова локација…» во Локација и терен.",
+ "Linked, not copied into the document: keep the file where it is": "Поврзан, не е копиран во документот: оставете ја датотеката каде што е",
  "Point clouds are not copied": "Облаците од точки не се копираат"
 }

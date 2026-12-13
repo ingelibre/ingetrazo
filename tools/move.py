@@ -315,9 +315,9 @@ def selected_clouds(scene) -> list:
     (#1920): those ``scene.entity_selectable`` still allows — not on a
     locked or hidden layer. A cloud whose layer was locked while it was
     selected is left where it is, whatever road locked it."""
-    from georef.pointcloud import PointCloud
+    from georef.pointcloud import CloudBase
     return [c for c in scene.selection
-            if isinstance(c, PointCloud) and scene.entity_selectable(c)]
+            if isinstance(c, CloudBase) and scene.entity_selectable(c)]
 
 
 def gather_clouds(ctx: ToolContext) -> list:

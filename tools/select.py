@@ -49,7 +49,7 @@ from core.history import (
     RemovePointCloudsCommand,
 )
 from georef.geopath import GeoPath
-from georef.pointcloud import PointCloud
+from georef.pointcloud import CloudBase
 from tools.base import Tool, ToolContext
 
 
@@ -1795,7 +1795,7 @@ def erase_entities(viewport, entities) -> bool:
     guides = [g for g in entities if is_guide(g)]
     splanes = [p for p in entities if isinstance(p, SectionPlane)]
     boxes = [b for b in entities if isinstance(b, SectionBox)]
-    clouds = [c for c in entities if isinstance(c, PointCloud)]
+    clouds = [c for c in entities if isinstance(c, CloudBase)]
     commands = []
     if edges or faces:
         # Erasing an edge between two coplanar faces merges them back

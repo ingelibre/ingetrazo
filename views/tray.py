@@ -1128,11 +1128,25 @@ class BaseMapPanel(QWidget):
         self._cloud_remove.setEnabled(False)
         self._cloud_remove.clicked.connect(self._on_remove_clouds)
         grid.addWidget(self._cloud_remove, 22, 0, 1, 2)
+        # A linked cloud (georef/copc_cloud.py) whose file could not be
+        # opened: what is wrong, and the way to point it at its file again.
+        # Enabled only while there is one.
+        self._cloud_links = QLabel("")
+        self._cloud_links.setWordWrap(True)
+        theme_style(self._cloud_links, "color:{muted}; font-size:11px;")
+        grid.addWidget(self._cloud_links, 23, 0, 1, 2)
+        self._cloud_relocate = QPushButton(tr("Relocate…"))
+        self._cloud_relocate.setEnabled(False)
+        self._cloud_relocate.setToolTip(tr(
+            "Find the file of a linked point cloud that was moved or "
+            "renamed, or is on another computer."))
+        self._cloud_relocate.clicked.connect(self._on_relocate_cloud)
+        grid.addWidget(self._cloud_relocate, 24, 0, 1, 2)
 
         self._attribution = QLabel("")
         self._attribution.setWordWrap(True)
         theme_style(self._attribution, "color:{muted}; font-size:10px; margin-top:4px;")
-        grid.addWidget(self._attribution, 23, 0, 1, 2)
+        grid.addWidget(self._attribution, 25, 0, 1, 2)
 
         self._restore_saved_source()
         self._sync_from_scene()
@@ -1681,6 +1695,22 @@ class BaseMapPanel(QWidget):
         vp.update()
         self.sync_point_clouds()
 
+    def _relocate_target(self):
+        """The linked cloud «Relocate…» acts on: of those whose file could
+        not be opened, a selected one first, else the first; ``None``."""
+        scene = self._window.viewport.scene
+        lost = [c for c in self._point_clouds() if c.streamed
+                and c.status not in ("ready", "pending")]
+        chosen = [c for c in lost if c in scene.selection]
+        return (chosen or lost or [None])[0]
+
+    def _on_relocate_cloud(self) -> None:
+        cloud = self._relocate_target()
+        relocate = getattr(self._window, "relocate_point_cloud", None)
+        if cloud is not None and callable(relocate):
+            relocate(cloud)
+        self.sync_point_clouds()
+
     def sync_point_clouds(self) -> None:
         """Mirror the document's point clouds into the controls (after an
         import, an undo, opening a document), signals blocked."""
@@ -1705,6 +1735,12 @@ class BaseMapPanel(QWidget):
         else:
             self._clouds.setChecked(False)
         del blockers
+        # The linked clouds whose file could not be opened, said one a line.
+        lost = [c.status_text() for c in clouds if c.streamed
+                and c.status not in ("ready", "pending")]
+        self._cloud_links.setText("\n".join(t for t in lost if t))
+        self._cloud_links.setVisible(bool(lost))
+        self._cloud_relocate.setEnabled(self._relocate_target() is not None)
         self.changed.emit()
 
     def sync_photo_mesh(self) -> None:
