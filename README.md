@@ -41,9 +41,12 @@ minor versions, and rough edges exist — please
 Grab the [latest release](https://github.com/ingelibre/ingetrazo/releases/latest):
 
 - **Windows**: the `-setup-` installer (or the portable `.zip`).
-- **Linux (x86_64)**: the **Flatpak, from our repository** — this is the one
-  that keeps itself current, because `flatpak update` has somewhere to look.
-  It lands in your applications menu with `.igz`/`.skp` associated.
+- **Linux (x86_64 and ARM64/aarch64)** (#127): the **Flatpak, from our
+  repository** — this is the one that keeps itself current, because
+  `flatpak update` has somewhere to look. It lands in your applications
+  menu with `.igz`/`.skp` associated. The AppImage, tarball and single-file
+  bundle below ship for both architectures (`-x86_64` / `-aarch64` in the
+  file name); running from source works on ARM64 too.
 
 ```bash
 flatpak remote-add --user --if-not-exists ingetrazo https://ingetrazo.com/ingetrazo.flatpakrepo
@@ -58,6 +61,7 @@ flatpak run com.ingetrazo.IngeTrazo
 
 ```bash
 chmod +x IngeTrazo-*-x86_64.AppImage && ./IngeTrazo-*-x86_64.AppImage
+# ARM64: same commands with -aarch64 in place of -x86_64.
 # or
 tar -xzf IngeTrazo-*-linux-x86_64.tar.gz && IngeTrazo-*/ingetrazo
 ```

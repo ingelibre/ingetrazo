@@ -30,6 +30,7 @@ follow [SemVer](https://semver.org).
 - **Exportar STL solo los objetos seleccionados**, para piezas de impresión 3D por separado (#1873) — gracias a @SteBuTOS.
 - **Crear grupo, Crear componente y Explotar dentro de un grupo o componente abierto:** antes no hacían nada ahí; lo hecho dentro de un componente pasa a todas sus copias al salir (#1923) — gracias a @moominot.
 - **Render Studio en vivo manda a Blender solo lo que cambió:** en un modelo de 77 MB, de ~35-40 s a ~1,6 s por cambio (#1912) — gracias a @moominot.
+- **Linux ARM64 (aarch64)** (#127): el AppImage, el tarball y el Flatpak ahora se compilan también para ARM64 en runners nativos, además del x86_64 de siempre, y el `dwg2dxf` de esos paquetes se compila desde el tarball de LibreDWG (el binario en git es x86_64 y en ARM64 no corre; `formats/dwg_bridge.py` ahora lo rechaza por arquitectura en vez de fallar al ejecutarlo). Ejecutar desde el código fuente en ARM64 ya funcionaba y ahora tiene una prueba de humo propia en CI. — gracias a @flaviomartil.
 
 ### Cambiado
 

@@ -113,6 +113,34 @@ def _is_macho(path):
                     b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
 
 
+# ELF e_machine (uint16 at offset 18) per platform.machine() spelling, the
+# same table as formats/dwg_bridge.py. The vendored Linux dwg2dxf is an
+# x86_64 ELF: on an aarch64 build (#127) bundling it would ship a dead
+# 15 MB binary that formats.dwg_bridge rightly ignores at run time.
+_ELF_EXPECTED = {
+    "x86_64": 62, "amd64": 62,
+    "aarch64": 183, "arm64": 183,
+    "i386": 3, "i686": 3,
+    "armv7l": 40, "armv6l": 40, "arm": 40,
+}
+
+
+def _elf_matches_host(path):
+    """True when *path* is an ELF naming this build machine's CPU."""
+    try:
+        head = path.read_bytes()[:20]
+    except OSError:
+        return False
+    if len(head) < 20 or not head.startswith(b"\x7fELF"):
+        return False
+    import platform as _platform
+    expected = _ELF_EXPECTED.get(_platform.machine().lower())
+    if expected is None:
+        return True
+    byteorder = "big" if head[5] == 2 else "little"
+    return int.from_bytes(head[18:20], byteorder) == expected
+
+
 _DWG_FILES = {
     "linux": ["dwg2dxf"],
     "win32": ["dwg2dxf.exe", "libredwg-0.dll", "libiconv-2.dll"],
@@ -127,6 +155,12 @@ for _plat, _names in _DWG_FILES.items():
             if _plat == "darwin" and not _is_macho(_src):
                 print('spec: dwg2dxf is not a Mach-O — not bundled (macOS '
                       'DWG needs the LibreDWG build from release-macos.yml)')
+                continue
+            if _plat == "linux" and not _elf_matches_host(_src):
+                print('spec: dwg2dxf is not an ELF for this machine — not '
+                      'bundled (the vendored binary is x86_64; an aarch64 '
+                      'build needs LibreDWG built from source, see '
+                      'vendor/libredwg/SOURCES.md)')
                 continue
             datas.append((f"vendor/libredwg/bin/{_n}", "vendor/libredwg/bin"))
         datas.append(("vendor/libredwg/SOURCES.md", "vendor/libredwg"))
