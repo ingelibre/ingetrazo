@@ -5504,5 +5504,7 @@
  "New plan set with these sheets…": "Нов комплет цртежи со овие листови…",
  "New plan set with the selected sheets": "Нов комплет цртежи со избраните листови",
  "Name of the plan set:": "Име на комплетот цртежи:",
- "New plan set": "Нов комплет цртежи"
+ "New plan set": "Нов комплет цртежи",
+ "Show the other side": "Прикажи ја другата страна",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Прикажи ја другата страна, кога моделот е свртен погрешно во однос на сликата."
 }

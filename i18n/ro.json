@@ -5504,5 +5504,7 @@
  "New plan set with these sheets…": "Set nou de planșe cu aceste foi…",
  "New plan set with the selected sheets": "Set nou de planșe cu foile selectate",
  "Name of the plan set:": "Numele setului de planșe:",
- "New plan set": "Set nou de planșe"
+ "New plan set": "Set nou de planșe",
+ "Show the other side": "Arată cealaltă parte",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Arată cealaltă parte, când modelul este orientat greșit față de imagine."
 }

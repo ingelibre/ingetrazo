@@ -5504,5 +5504,7 @@
  "New plan set with these sheets…": "Νέο σετ σχεδίων με αυτά τα φύλλα…",
  "New plan set with the selected sheets": "Νέο σετ σχεδίων με τα επιλεγμένα φύλλα",
  "Name of the plan set:": "Όνομα του σετ σχεδίων:",
- "New plan set": "Νέο σετ σχεδίων"
+ "New plan set": "Νέο σετ σχεδίων",
+ "Show the other side": "Εμφάνιση της άλλης πλευράς",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Εμφάνιση της άλλης πλευράς, όταν το μοντέλο κοιτάζει προς τη λάθος κατεύθυνση σε σχέση με την εικόνα."
 }

@@ -5504,5 +5504,7 @@
  "New plan set with these sheets…": "Plano-multzo berria orri hauekin…",
  "New plan set with the selected sheets": "Plano-multzo berria hautatutako orriekin",
  "Name of the plan set:": "Plano-multzoaren izena:",
- "New plan set": "Plano-multzo berria"
+ "New plan set": "Plano-multzo berria",
+ "Show the other side": "Erakutsi beste aldea",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Erakutsi beste aldea, eredua irudiarekiko alderantziz begira dagoenean."
 }
