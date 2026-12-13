@@ -11,8 +11,11 @@ georef/copc_loader.py, views/viewport/streamed_clouds.py.
   another computer of the network keeps its cloud, its box drawn, and is
   saved back as it was. «Relocate…» points it at its file again, one undo
   step.
-* The overview (the coarsest whole levels, up to 3 M points) is decoded on
-  the loader's thread and drawn node by node, one GPU buffer a node.
+* Nodes are decoded on the loader's thread and drawn node by node, one GPU
+  buffer a node. Which nodes each view picks for its camera is
+  tests/test_copc_stream.py's (PR 4b); a view with no camera, or a reader
+  that cannot pick (this file's fake), draws the overview — the coarsest
+  whole levels, up to 3 M points.
 
 Most tests use a FAKE engine (``_FakeMod``: a reader of small text files
 naming a data set), so they run where the Rust module is not built — as in
@@ -116,13 +119,17 @@ class _FakeReader:
         zeros = np.zeros(len(keys), dtype=np.int64)
         return keys, zeros, zeros, counts
 
-    def decode_many(self, nodes, survey_offset=None):
+    def decode_many(self, nodes, survey_offset=None, *, errors="raise"):
         out = []
         for node in nodes:
-            if node in self.data.bad:
+            if node in self.data.bad and errors == "raise":
                 raise _FakeCopcError("corrupt_chunk", f"node {node} damaged",
                                      node=node)
         for node in nodes:
+            if node in self.data.bad:
+                out.append(_FakeCopcError("corrupt_chunk",
+                                          f"node {node} damaged", node=node))
+                continue
             type(self).decoded.append((threading.current_thread(), node))
             xyz = self.data.nodes[node][1]
             if survey_offset is not None:
@@ -214,6 +221,14 @@ def _resolve(clouds, loader=None):
     return got[0]
 
 
+def _overview(cloud, loader=None, owner="overview"):
+    """Ask for ``cloud``'s overview under ``owner`` (as a view with no
+    camera does); returns the loader."""
+    loader = loader or cl.copc_loader()
+    loader.want(owner, cloud, [int(n) for n in cloud.overview])
+    return loader
+
+
 def _linked(tmp_path, name="scan", nodes=None, **kw):
     """A linked cloud, imported with ``ORIGIN`` as the survey offset (as
     when another cloud of the document set it): local = file − ORIGIN."""
@@ -303,9 +318,7 @@ def test_overview_takes_whole_levels_within_the_budget():
 
 def test_the_overview_is_decoded_off_the_ui_thread_once(fake, tmp_path):
     cloud = _linked(tmp_path)
-    loader = cl.copc_loader()
-    assert loader.load_overview(cloud)
-    assert not loader.load_overview(cloud)          # asked once
+    loader = _overview(cloud)
     _settle(loader)
     want = {int(n) for n in cloud.overview}
     assert set(cloud.resident) == want
@@ -318,8 +331,7 @@ def test_the_overview_is_decoded_off_the_ui_thread_once(fake, tmp_path):
         assert node.rgba is not None and node.paint == cloud.paint()
         assert (node.rgba[:, :3] == (255, 0, 255)).all()
     # Asked again (another frame): nothing more is decoded.
-    cloud.overview_asked = None
-    loader.load_overview(cloud)
+    _overview(cloud)
     _settle(loader)
     assert len(_FakeReader.decoded) == len(want)
 
@@ -327,13 +339,11 @@ def test_the_overview_is_decoded_off_the_ui_thread_once(fake, tmp_path):
 def test_a_damaged_node_is_set_aside_and_the_rest_come(fake, tmp_path,
                                                          caplog):
     cloud = _linked(tmp_path, bad={1})
-    loader = cl.copc_loader()
-    loader.load_overview(cloud)
+    loader = _overview(cloud)
     _settle(loader)
     assert 1 not in cloud.resident and cloud.bad_nodes == {1}
     assert set(cloud.resident) == {int(n) for n in cloud.overview} - {1}
-    cloud.overview_asked = None
-    loader.load_overview(cloud)
+    _overview(cloud)
     assert loader.pending(cloud) == 0               # never asked again
 
 
@@ -341,12 +351,11 @@ def test_nodes_of_an_older_file_are_dropped(fake, tmp_path):
     cloud = _linked(tmp_path)
     other = cc.open_file(_write(tmp_path / "other.copc.laz", "other",
                                 _octree(levels=2)))
-    loader = cl.copc_loader()
-    loader.load_overview(cloud)
+    loader = _overview(cloud)
     cloud.attach(other)                 # relocated before they came
     _settle(loader)
     assert cloud.resident == {}
-    loader.load_overview(cloud)
+    _overview(cloud)
     _settle(loader)
     assert set(cloud.resident) == {int(n) for n in other.overview}
 
@@ -371,8 +380,7 @@ def test_a_new_request_of_an_owner_replaces_its_last(fake, tmp_path):
 
 def test_colour_mode_recolours_without_decoding_again(fake, tmp_path):
     cloud = _linked(tmp_path)
-    loader = cl.copc_loader()
-    loader.load_overview(cloud)
+    loader = _overview(cloud)
     _settle(loader)
     decoded = len(_FakeReader.decoded)
     cloud.color_mode = "elevation"
@@ -675,8 +683,7 @@ def test_relocate_is_one_undo_step(fake, tmp_path):
     assert os.path.samefile(cloud.path, found)
     assert cloud.offset == offset                   # the document's still
     assert np.allclose(cloud.bounds()[0], header_box[0])
-    cl.copc_loader().load_overview(cloud)
-    _settle(cl.copc_loader())
+    _settle(_overview(cloud))
     nodes = dict(cloud.resident)
     assert nodes
     history.undo()
@@ -745,8 +752,7 @@ def test_a_click_picks_a_linked_cloud_on_its_points_not_through_a_lock(
     cloud.layer = POINT_CLOUD_LAYER
     history.execute(AddPointCloudCommand(cloud))     # made locked
     vp = _view_of(scene)
-    cl.copc_loader().load_overview(cloud)
-    _settle(cl.copc_loader())
+    _settle(_overview(cloud))
     assert vp.pick_point_cloud(100, 100) is None     # locked
     scene.layer(POINT_CLOUD_LAYER).locked = False
     assert vp.pick_point_cloud(100, 100) is cloud
@@ -979,8 +985,13 @@ def test_the_window_links_an_imported_copc_file(window, tmp_path):
     (cloud,) = window.viewport.scene.point_clouds
     assert cloud.streamed and cloud.status == cc.READY
     assert "Linked, not copied" in window.statusBar().currentMessage()
+    # Nothing decoded by the import: the views ask, at their next frame,
+    # for the nodes their cameras need (tests/test_copc_stream.py) — here,
+    # with a reader that cannot select, the overview; on a platform with
+    # no GL (offscreen) no frame is drawn, and nothing asked.
+    assert _FakeReader.decoded == []
     _settle(cl.copc_loader())
-    assert set(cloud.resident) == {int(n) for n in cloud.overview}
+    assert set(cloud.resident) in (set(), {int(n) for n in cloud.overview})
     bm = window.georef_tray.base_map
     assert not bm._cloud_relocate.isEnabled()
 
@@ -1056,8 +1067,7 @@ def test_a_real_copc_file_is_linked_and_its_overview_decoded(mod, tmp_path):
     assert cloud.streamed and cloud.status == cc.READY
     assert cloud.point_count == len(xyz) and cloud.color_mode == "rgb"
     assert cloud.offset == tuple(float(int(c)) for c in xyz.min(axis=0))
-    loader = cl.copc_loader()
-    loader.load_overview(cloud)
+    loader = _overview(cloud)
     _settle(loader)
     assert set(cloud.resident) == {int(n) for n in cloud.overview}
     got = np.concatenate([n.positions for n in cloud.resident.values()])

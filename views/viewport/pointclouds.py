@@ -25,12 +25,12 @@ on any visible one — a scan comes in on the locked point-cloud layer, to be
 modelled on and not knocked out of place.
 
 A LINKED cloud (``georef.copc_cloud``, ``streamed``) has no array of points:
-it is drawn node by node from its own store
-(``views.viewport.streamed_clouds``), clicked on the nodes it holds, and
-left out of the snap for now. Each place below that reads a cloud's points
-says so. Its box is drawn whenever its file could not be opened, with the
-reason beside it, so a document whose scans stayed on another disk shows
-where they belong.
+it is drawn node by node from its own store — the nodes each view's camera
+needs (``views.viewport.streamed_clouds``) — clicked on the nodes the view
+drew, and left out of the snap for now. Each place below that reads a
+cloud's points says so. Its box is drawn whenever its file could not be
+opened, with the reason beside it, so a document whose scans stayed on
+another disk shows where they belong.
 """
 from __future__ import annotations
 
@@ -503,6 +503,16 @@ class PointCloudMixin:
     def _render_point_clouds(self, mvp) -> None:
         clouds = self._visible_point_clouds()
         self._sweep_cloud_gpu(getattr(self.scene, "point_clouds", ()) or ())
+        # The linked clouds' nodes this view needs, picked when its camera,
+        # size or cut changed (StreamedCloudMixin) — and those it no longer
+        # draws let go of, so before the early way out.
+        select = getattr(self, "_select_streamed", None)
+        if select is not None:
+            try:
+                select(clouds, mvp)
+            except Exception:  # noqa: BLE001 — a frame must never raise
+                logging.getLogger(__name__).exception(
+                    "Linked point clouds: nodes not selected")
         if not clouds:
             return
         prog = self._ensure_cloud_program()
@@ -544,6 +554,15 @@ class PointCloudMixin:
             for i in range(len(vecs)):
                 gl.glDisable(GL_CLIP_DISTANCE0 + i)
             gl.glDisable(GL_PROGRAM_POINT_SIZE)
+            # One flush for the nodes sent, the GPU budget kept, another
+            # frame asked for while nodes wait (StreamedCloudMixin).
+            finish = getattr(self, "_finish_streamed_frame", None)
+            if finish is not None:
+                try:
+                    finish()
+                except Exception:  # noqa: BLE001 — a frame must never raise
+                    logging.getLogger(__name__).exception(
+                        "Linked point clouds: frame not finished")
             # The rest of the frame draws with the main program.
             self._program.bind()
 
@@ -634,7 +653,7 @@ class PointCloudMixin:
 
         A LINKED cloud is left out of the ``hover``: the snap does not
         search streamed points yet (#1920, a later part). A click searches
-        the nodes it holds, those whose box comes near the cursor."""
+        the nodes this view drew, those whose box comes near the cursor."""
         if not clouds:
             return None
         from functools import partial

@@ -14288,12 +14288,9 @@ class MainWindow(QMainWindow):
         # the model drawn over it, and no tool takes it until the layer is
         # unlocked (#1920). One the user already unlocked stays unlocked.
         cloud.layer = POINT_CLOUD_LAYER
+        # A linked cloud's nodes are asked for by the views at their next
+        # frame, those their cameras need (views/viewport/streamed_clouds).
         self.viewport.history.execute(AddPointCloudCommand(cloud))
-        if cloud.streamed:
-            # Its overview, decoded in the background from now on (the
-            # views would ask for it at their next frame anyway).
-            from georef.copc_loader import copc_loader
-            copc_loader().load_overview(cloud)
         self.georef_tray.base_map.sync_point_clouds()
         lo, hi = cloud.world_bounds()
         if lo is not None:

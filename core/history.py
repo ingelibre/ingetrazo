@@ -3668,8 +3668,10 @@ class RelinkPointCloudCommand(Command):
     One undo step. Undo puts back the link as it was — its path, its
     status, and whatever had been read of the old file — and redo the new
     one with what was read of it meanwhile, so neither reads a node
-    twice. The cloud's placement, survey offset, layer and colours are not
-    the link's: they stay as they are."""
+    twice (unless memory ran short meanwhile: the nodes of the link put
+    aside are the first the loader's cache lets go of). The cloud's
+    placement, survey offset, layer and colours are not the link's: they
+    stay as they are."""
 
     keeps_paint = True
     keeps_groups = True

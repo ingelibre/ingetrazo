@@ -46,11 +46,16 @@ THE POINTS
     A :class:`LinkedPointCloud` has no ``positions``. Its decoded nodes are
     :class:`CopcNode` objects in ``resident``, filled off the UI thread by
     ``georef.copc_loader`` and drawn one GL buffer a node
-    (``views.viewport.streamed_clouds``). Which nodes: for now a fixed
-    overview, the coarsest whole levels up to :data:`OVERVIEW_POINTS`
+    (``views.viewport.streamed_clouds``). Which nodes: those each view
+    needs for its camera (``CopcReader.select_nodes``), coarse ones first;
+    nodes no view needs any more are let go of when memory runs short
+    (``georef.copc_loader.NodeCache``). A view that cannot select — no
+    camera, a reader without ``select_nodes`` — draws the fixed overview,
+    the coarsest whole levels up to :data:`OVERVIEW_POINTS`
     (:func:`overview_nodes`). The colours of every node are stretched over
-    ranges of the WHOLE file, taken from its coarsest nodes (the root),
-    so that two neighbouring nodes are never coloured by different ramps.
+    ranges of the WHOLE file, taken from its coarsest nodes (the root, which
+    every selection puts first), so that two neighbouring nodes are never
+    coloured by different ramps.
 """
 from __future__ import annotations
 
@@ -208,7 +213,8 @@ def _read_header(raw) -> dict | None:
 def overview_nodes(keys, counts, budget: int = OVERVIEW_POINTS) -> np.ndarray:
     """The nodes of a file's overview, coarsest first: whole octree levels,
     in key order, while their points fit in ``budget``; the coarsest level
-    with points always.
+    with points always. What a view draws when it cannot pick the nodes
+    its camera needs (no camera, no ``select_nodes``).
 
     Whole levels, not nodes up to the budget: the next level cut part way
     would show one corner of the site denser than the rest, the corner
@@ -272,9 +278,28 @@ def open_file(path, mod=None) -> OpenedFile:
     keys, _offsets, _sizes, counts = reader.hierarchy()
     keys = np.asarray(keys, dtype=np.int32).reshape(-1, 4)
     counts = np.asarray(counts, dtype=np.int64).reshape(-1)
+    build_selection_map(reader)
     return OpenedFile(os.path.abspath(str(path)), reader,
                       header_from(info, attrs), keys, counts,
                       overview_nodes(keys, counts))
+
+
+def build_selection_map(reader) -> None:
+    """Have ``reader`` link each node of its index to its children now.
+
+    ``select_nodes`` builds those links the first time it is asked (some 4
+    ms for 100 000 nodes) and keeps them; asking once here, where the file
+    is opened — off the UI thread: the loader's, or the import's and
+    Relocate's worker — keeps that out of the first frame that shows the
+    cloud. An identity camera on a 0 × 0 view: only the root comes back.
+    A reader without ``select_nodes`` is left as it is."""
+    select = getattr(reader, "select_nodes", None)
+    if select is None:
+        return
+    try:
+        select(np.eye(4, dtype=np.float64).reshape(16), 0.0, 0.0)
+    except Exception:  # noqa: BLE001 — the views will ask again, and say so
+        log.debug("COPC node map not built ahead", exc_info=True)
 
 
 def find_link(candidates, doc_host, open_fn=open_file):
@@ -360,10 +385,13 @@ class CopcNode:
     frame (``positions`` float32 local metres, ``colors`` uint8 or
     ``None``, ``intensity`` float32 0..1 or ``None``), their RGBA for the
     ``paint`` they were coloured for, and their box (``lo``, ``hi``; ``None``
-    for a node of no points) — what the click tests before the points."""
+    for a node of no points) — what the click tests before the points.
+    ``used``: when a view last drew it (``time.monotonic()``, 0 never) —
+    the least recently used go first when memory runs short
+    (``georef.copc_loader.NodeCache``)."""
 
     __slots__ = ("index", "level", "positions", "colors", "intensity",
-                 "rgba", "paint", "lo", "hi")
+                 "rgba", "paint", "lo", "hi", "used")
 
     def __init__(self, index: int, level: int, positions, colors=None,
                  intensity=None) -> None:
@@ -377,6 +405,7 @@ class CopcNode:
                                                     dtype=np.float32))
         self.rgba = None
         self.paint = None
+        self.used = 0.0
         if len(self.positions):
             self.lo = self.positions.min(axis=0)
             self.hi = self.positions.max(axis=0)
@@ -475,8 +504,10 @@ class LinkedPointCloud(CloudBase):
         #: Bumped by every look for the file: an answer for an older one is
         #: dropped.
         self.link_serial = 0
-        #: The ``revision`` whose overview the loader was asked for.
-        self.overview_asked = None
+        #: Bumped each time the memory cache lets go of one of its
+        #: ``resident`` nodes: a view whose selection is unchanged asks for
+        #: what it lost again (``views.viewport.streamed_clouds``).
+        self.evictions = 0
         self._paint = None
 
     # ---- What it is ---------------------------------------------------------
@@ -574,9 +605,14 @@ class LinkedPointCloud(CloudBase):
 
     def link_state(self) -> dict:
         """Everything about the file, to be put back by
-        :meth:`restore_link` (Relocate's undo)."""
+        :meth:`restore_link` (Relocate's undo).
+
+        The decoded nodes go along as the very ``resident`` dict, not a
+        copy: the cloud gets a new one with the new link, and the memory
+        cache (``georef.copc_loader.NodeCache``), which knows each node by
+        the dict that holds it, can still let go of them while they wait
+        in the undo stack — first of all, as nodes of no file on show."""
         state = {k: getattr(self, k) for k in self._LINK}
-        state["resident"] = dict(self.resident)
         state["bad_nodes"] = set(self.bad_nodes)
         state["header"] = dict(self.header)
         return state
@@ -588,10 +624,9 @@ class LinkedPointCloud(CloudBase):
         for key, value in values.items():
             setattr(self, key, value)
         # Whatever the GPU and the loader hold of the old file is stale:
-        # a new revision, and the overview asked for again.
+        # a new revision, and the views select their nodes again.
         self.revision += 1
         self.link_serial += 1
-        self.overview_asked = None
         self._paint = None
 
     # ---- Stored in the document -----------------------------------------------
