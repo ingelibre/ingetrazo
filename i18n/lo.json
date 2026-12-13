@@ -5302,5 +5302,10 @@
  "1 point cloud (linked)": "1 ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ)",
  "{n} point clouds (1 linked)": "{n} ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ 1)",
  "{n} point clouds ({linked} linked)": "{n} ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ {linked})",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "ກຳລັງໂຫຼດລາຍລະອຽດຂອງກຸ່ມຈຸດສຳລັບຮູບ: {done:,} ຈາກ {total:,} ຈຸດ",
+ "Export cancelled": "ຍົກເລີກການສົ່ງອອກແລ້ວ",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "ສົ່ງອອກ {name} ແລ້ວ, ແຕ່ລາຍລະອຽດບາງສ່ວນຂອງກຸ່ມຈຸດຍັງໂຫຼດຢູ່: ສ່ວນເຫຼົ່ານັ້ນຫຍາບກວ່າ",
+ "Printing cancelled": "ຍົກເລີກການພິມແລ້ວ",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "ພິມແລ້ວ, ແຕ່ລາຍລະອຽດບາງສ່ວນຂອງກຸ່ມຈຸດຍັງໂຫຼດຢູ່: ສ່ວນເຫຼົ່ານັ້ນຫຍາບກວ່າ",
  "Point clouds are not copied": "ກຸ່ມຈຸດບໍ່ຖືກສຳເນົາ"
 }

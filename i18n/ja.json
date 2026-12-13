@@ -5299,5 +5299,10 @@
  "1 point cloud (linked)": "1 個の点群 (リンク)",
  "{n} point clouds (1 linked)": "{n} 個の点群 (うち 1 個はリンク)",
  "{n} point clouds ({linked} linked)": "{n} 個の点群 (うち {linked} 個はリンク)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "画像用の点群の詳細を読み込んでいます: {total:,} 点中 {done:,} 点",
+ "Export cancelled": "書き出しを取り消しました",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name} を書き出しましたが、点群の詳細の一部はまだ読み込み中でした: その部分は粗くなっています",
+ "Printing cancelled": "印刷を取り消しました",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "印刷しましたが、点群の詳細の一部はまだ読み込み中でした: その部分は粗くなっています",
  "Point clouds are not copied": "点群はコピーされません"
 }

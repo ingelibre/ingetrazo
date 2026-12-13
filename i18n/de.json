@@ -5299,5 +5299,10 @@
  "1 point cloud (linked)": "1 Punktwolke (verknüpft)",
  "{n} point clouds (1 linked)": "{n} Punktwolken (1 verknüpft)",
  "{n} point clouds ({linked} linked)": "{n} Punktwolken ({linked} verknüpft)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Punktwolkendetails für das Bild werden geladen: {done:,} von {total:,} Punkten",
+ "Export cancelled": "Export abgebrochen",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name} exportiert, aber einige Punktwolkendetails wurden noch geladen: Diese Bereiche sind gröber",
+ "Printing cancelled": "Drucken abgebrochen",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Gedruckt, aber einige Punktwolkendetails wurden noch geladen: Diese Bereiche sind gröber",
  "Point clouds are not copied": "Punktwolken werden nicht kopiert"
 }

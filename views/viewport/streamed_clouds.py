@@ -53,6 +53,23 @@ A node's buffer goes when its cloud's ``resident`` no longer holds that
 very node — let go of for memory, another file relocated in, the cloud's
 document closed — swept in the frame, with a context of the group current,
 as the clouds' own buffers are (``PointCloudMixin._sweep_cloud_gpu``).
+
+EXPORTS
+    A picture ``render_image`` draws (``_export_size`` set) selects for
+    ITS size, camera and cut into a selection of its own — the view's on
+    screen, its request to the loader and what its snap searches are left
+    as they were, and so is any other picture's. Whether it asks the
+    loader for the rest — under its own owner, at which priority — and
+    whether the picture waits for it, is the policy ``render_image``'s
+    ``linked`` gives (``views.viewport.export_detail``); with none it
+    draws what memory holds and asks for nothing. A picture that waits (an
+    export's) selects within ``CopcLoader.export_points`` — the same
+    budget each time it is drawn again after a wait, so its selection is
+    the same; marked ``clamped`` when what the others pin held it below
+    what its pixels want and that left nodes out — and sends every
+    selected node in memory to the GPU in that one frame: there is no next
+    frame; one on screen (a sheet's frame in the composer) within
+    ``CopcLoader.preview_budget``, sending at a view's pace.
 """
 from __future__ import annotations
 
@@ -173,12 +190,15 @@ class UploadBudget:
     first send of the frame goes whatever its size (a node bigger than the
     budget is never stuck). Once one is refused, so is every other this
     frame — the nodes go in the selection's order, parents first — and
-    ``waiting`` says another frame is wanted."""
+    ``waiting`` says another frame is wanted. ``points`` ``None``: no
+    limit — an exported picture's, which has no next frame to send the
+    rest in."""
 
     __slots__ = ("left", "sent", "waiting")
 
-    def __init__(self, points: int) -> None:
-        self.left = int(points) * _POINT_BYTES
+    def __init__(self, points) -> None:
+        self.left = (float("inf") if points is None
+                     else int(points) * _POINT_BYTES)
         self.sent = 0
         self.waiting = False
 
@@ -607,6 +627,15 @@ class StreamedCloudMixin:
     _stream_vao = None
     #: ``uid → _Selection``: what this view draws of each linked cloud.
     _stream_sel = None
+    #: The picture ``render_image`` is drawing now — its selection and
+    #: request (``export_detail._Picture``, of its ``linked``); ``None``
+    #: between pictures and for one with no policy.
+    _stream_export = None
+    #: ``uid → _Selection`` of the pictures drawn with no policy.
+    _stream_export_sel = None
+    #: ``(mvp, cut planes)`` of this view's last frame on screen: a picture
+    #: under the same camera pins its nodes again (``_as_on_screen``).
+    _stream_screen = None
     #: This frame's :class:`UploadBudget`.
     _stream_upload = None
     #: The request for the nodes under the cursor (:class:`_Cursor`).
@@ -663,21 +692,53 @@ class StreamedCloudMixin:
         except (AttributeError, RuntimeError):
             return 0, 0
 
+    def _exporting(self) -> bool:
+        """Whether this frame is a picture ``render_image`` draws."""
+        return bool(getattr(self, "_export_size", None))
+
+    def _frame_sels(self) -> dict:
+        """``uid → _Selection`` of what this frame draws: the view's own,
+        or, in a picture for an export, the picture's (see the module
+        notes) — its own, or the one kept for pictures that ask nothing."""
+        if not self._exporting():
+            sels = self._stream_sel
+            if sels is None:
+                sels = self._stream_sel = {}
+            return sels
+        picture = self._stream_export
+        if picture is not None:
+            return picture.sels
+        sels = self._stream_export_sel
+        if sels is None:
+            sels = self._stream_export_sel = {}
+        return sels
+
     def _select_streamed(self, clouds, mvp) -> None:
         """Pick the nodes this view needs of each linked cloud among
         ``clouds`` (those it draws this frame), with ``mvp`` (a
         ``QMatrix4x4``, ``None`` without a camera), and ask the loader for
         them — ``select_nodes`` only for a cloud whose key changed (see the
-        module notes). A cloud no longer drawn here is let go of."""
+        module notes). A cloud no longer drawn here is let go of.
+
+        In a picture for an export, its own selection, budget and owner
+        (see EXPORTS in the module notes); a picture with no policy asks
+        for nothing."""
         from georef.copc_loader import budget, copc_loader
         from georef.pointcloud import local_planes
         stats = self._streamed_stats()
         stats["frames"] += 1
         stats["drawn_points"] = stats["drawn_nodes"] = 0
-        sels = self._stream_sel
-        if sels is None:
-            sels = self._stream_sel = {}
-        self._stream_upload = UploadBudget(budget("UPLOAD_POINTS"))
+        export = self._exporting()
+        picture = self._stream_export if export else None
+        sels = self._frame_sels()
+        # The loader's owner of the request: the view, or the picture.
+        owner = (self if not export
+                 else picture if getattr(picture, "asks", False) else None)
+        waits = bool(getattr(picture, "waits", False))
+        # Only a picture that waits sends all it draws at once: it has no
+        # next frame. A preview goes at a view's pace.
+        self._stream_upload = UploadBudget(
+            None if waits else budget("UPLOAD_POINTS"))
         linked = [c for c in clouds
                   if getattr(c, "streamed", False) and c.ready]
         live = {c.uid for c in linked}
@@ -685,24 +746,42 @@ class StreamedCloudMixin:
         if not linked and not gone:
             return
         loader = copc_loader()
-        cursor = self._stream_cursor
+        cursor = None if export else self._stream_cursor
         for uid in gone:
             del sels[uid]
+            if owner is not None:
+                loader.release(owner, uid)
+            if export:
+                continue
             if self._stream_snap is not None:
                 self._stream_snap.pop(uid, None)
-            loader.release(self, uid)
             if cursor is not None and cursor.nodes.pop(uid, None) is not None:
                 loader.release(cursor.owner, uid)
                 cursor.version += 1
         if not linked:
             return
         loader.watch(self)
-        points = loader.view_budget(self)
-        base = None if mvp is None else _row_major(mvp)
         width, height = self._stream_frame_size()
+        base = None if mvp is None else _row_major(mvp)
         vecs = getattr(self, "_clip_vecs", None) or []
         rows = np.array([(v.x(), v.y(), v.z(), v.w()) for v in vecs],
                         dtype=np.float64).reshape(-1, 4)
+        wanted = None
+        if not export:
+            points = loader.view_budget(self)
+            self._stream_screen = (base, rows)
+        elif picture is not None and not waits:
+            points = loader.preview_budget(picture)
+        elif picture is not None and picture.budget is not None:
+            # Drawn again after its wait: the budget it waited for, so its
+            # selection is the same (export_detail.ExportDetail.shoot).
+            points, wanted = picture.budget, picture.wanted
+        else:
+            points, wanted = loader.export_points(
+                self, width, height, owner,
+                same=self._as_on_screen(base, rows))
+            if picture is not None:
+                picture.budget, picture.wanted = points, wanted
         try:
             dpr = float(self.devicePixelRatioF())
         except (AttributeError, RuntimeError):
@@ -743,32 +822,101 @@ class StreamedCloudMixin:
                 keep = share_budget(
                     [(sel.spacing, _counts(cloud, sel.nodes))
                      for cloud, sel in picked], points)
+            if picture is not None and wanted is not None:
+                from views.viewport.export_detail import CLAMP_REPORT
+                if points < CLAMP_REPORT * wanted:
+                    # Held well below what its pixels want (the others pin
+                    # the rest): incomplete if that left out a node it
+                    # needs.
+                    picture.clamped = self._clamped(
+                        picked, keep, base, rows, width, height, dpr,
+                        wanted)
             for (cloud, sel), k in zip(picked, keep):
                 order = sel.nodes[:k].tolist()
-                prio = node_priorities(sel.spacing[:k]).tolist()
+                prio = node_priorities(sel.spacing[:k])
+                if owner is not None and owner is not self:
+                    prio = picture.priorities(prio)  # an export's scale
+                prio = prio.tolist()
                 if order != sel.order or prio != sel.prio:
                     sel.order, sel.prio, sel.sent = order, prio, None
+        if owner is None:
+            return                      # a picture that asks for nothing
+        if owner is not self:
+            # Pinned from now on, before ``want`` trims memory: what it is
+            # about to draw stays.
+            picture.asking(loader)
         for cloud, sel in picked:
             # Sent again with the same nodes when the cloud's file changed
             # (the loader dropped the old one's) or memory let go of some
             # (this view hidden meanwhile: its selection was not pinned).
             if sel.sent != (cloud.revision, cloud.evictions):
-                loader.want(self, cloud, sel.order, sel.prio)
+                loader.want(owner, cloud, sel.order, sel.prio)
                 sel.sent = (cloud.revision, cloud.evictions)
+
+    def _as_on_screen(self, base, rows) -> bool:
+        """Whether a picture is drawn under the camera and cut this view
+        draws with on screen: its frustum the same within 2 % of the
+        picture (one of another shape stretches the projection a little),
+        so its nodes are the view's and finer ones (``CopcLoader.
+        export_points``' ``same``)."""
+        held = getattr(self, "_stream_screen", None)
+        if held is None or base is None or held[0] is None:
+            return False
+        screen, cut = held
+        if cut.shape != rows.shape or not np.allclose(cut, rows):
+            return False
+        ndc = np.array([(x, y, z, 1.0) for x in (-1.0, 1.0)
+                        for y in (-1.0, 1.0) for z in (-0.5, 0.5)])
+        try:
+            world = ndc @ np.linalg.inv(screen).T
+        except np.linalg.LinAlgError:
+            return False
+        clip = world @ np.asarray(base, dtype=np.float64).T
+        w = clip[:, 3]
+        if np.any(np.abs(world[:, 3]) < 1e-12) \
+                or np.any(w * world[:, 3] <= 0):
+            return False
+        return bool(np.max(np.abs(clip[:, :2] / w[:, None] - ndc[:, :2]))
+                    <= 0.02)
+
+    def _clamped(self, picked, keep, base, rows, width, height, dpr,
+                 wanted) -> bool:
+        """Whether a picture held below the ``wanted`` points of its
+        pixels left out nodes it needs: some cut away to share the budget
+        between clouds, or more of a cloud selected with ``wanted``."""
+        from georef.pointcloud import local_planes
+        if any(k < len(sel.nodes) for (_c, sel), k in zip(picked, keep)):
+            return True
+        for cloud, sel in picked:
+            m = base
+            if m is not None and cloud.transformed:
+                m = m @ np.asarray(cloud.xform, dtype=np.float64)
+            planes = local_planes(rows, cloud.xform) if len(rows) else rows
+            size = max(1.0, float(cloud.point_size)) * dpr
+            try:
+                more, _sp = select_for_view(cloud, m, width, height, planes,
+                                            size, wanted)
+            except Exception:  # noqa: BLE001 — a frame must never raise
+                continue
+            if len(more) > len(sel.nodes):
+                return True
+        return False
 
     # ---- Drawing -------------------------------------------------------------------
     def _draw_streamed_cloud(self, cloud, prog) -> None:
         """Draw ``cloud``'s selected nodes that are on the GPU, sending
         those that are not within the frame's budget, with the program
         bound and the cloud's uniforms set (see the module notes)."""
-        sel = (self._stream_sel or {}).get(cloud.uid)
+        sel = self._frame_sels().get(cloud.uid)
         if sel is None or not sel.order:
             return
         from georef.copc_loader import budget
         upload = self._stream_upload
         if upload is None:
+            waits = self._exporting() and bool(
+                getattr(self._stream_export, "waits", False))
             upload = self._stream_upload = UploadBudget(
-                budget("UPLOAD_POINTS"))
+                None if waits else budget("UPLOAD_POINTS"))
         resident = cloud.resident
         store = self._node_buffers()
         now = time.monotonic()
@@ -854,6 +1002,7 @@ class StreamedCloudMixin:
         if store is not None:
             store.leave(self)
         self._stream_snap = None
+        self._stream_export_sel = None
         if self._stream_sel:
             self._stream_sel = None
             from georef.copc_loader import copc_loader

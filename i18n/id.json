@@ -5302,5 +5302,10 @@
  "1 point cloud (linked)": "1 awan titik (tertaut)",
  "{n} point clouds (1 linked)": "{n} awan titik (1 tertaut)",
  "{n} point clouds ({linked} linked)": "{n} awan titik ({linked} tertaut)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Memuat detail awan titik untuk gambar: {done:,} dari {total:,} titik",
+ "Export cancelled": "Ekspor dibatalkan",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name} diekspor, tetapi sebagian detail awan titik masih dimuat: bagian tersebut lebih kasar",
+ "Printing cancelled": "Pencetakan dibatalkan",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Dicetak, tetapi sebagian detail awan titik masih dimuat: bagian tersebut lebih kasar",
  "Point clouds are not copied": "Awan titik tidak disalin"
 }

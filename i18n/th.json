@@ -5302,5 +5302,10 @@
  "1 point cloud (linked)": "พอยต์คลาวด์ 1 ชุด (เชื่อมโยง)",
  "{n} point clouds (1 linked)": "พอยต์คลาวด์ {n} ชุด (เชื่อมโยง 1 ชุด)",
  "{n} point clouds ({linked} linked)": "พอยต์คลาวด์ {n} ชุด (เชื่อมโยง {linked} ชุด)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "กำลังโหลดรายละเอียดพอยต์คลาวด์สำหรับภาพ: {done:,} จาก {total:,} จุด",
+ "Export cancelled": "ยกเลิกการส่งออกแล้ว",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "ส่งออก {name} แล้ว แต่รายละเอียดพอยต์คลาวด์บางส่วนยังโหลดอยู่: ส่วนเหล่านั้นจึงหยาบกว่า",
+ "Printing cancelled": "ยกเลิกการพิมพ์แล้ว",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "พิมพ์แล้ว แต่รายละเอียดพอยต์คลาวด์บางส่วนยังโหลดอยู่: ส่วนเหล่านั้นจึงหยาบกว่า",
  "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก"
 }

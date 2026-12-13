@@ -393,6 +393,14 @@ class _Bridge(BridgeTools, QObject):
         req = job["req"]
         if job["done"].is_set():
             return
+        from views.viewport import export_detail
+        if export_detail.later(lambda: self._run_on_main(job),
+                               key=("ai-bridge", id(job))):
+            # An export is under way (#1920): a call could change the
+            # document under it, or draw with the view between its
+            # pictures. It runs once the export is over — or never, its
+            # time up by then (done is set).
+            return
         tool = req.get("tool", "")
         args = req.get("args") or {}
         if self._busy:
@@ -428,7 +436,10 @@ class _Bridge(BridgeTools, QObject):
             handler = getattr(self, f"_tool_{tool}", None)
             if handler is None:
                 raise ValueError(f"unknown tool {tool!r}")
-            result = handler(**args)
+            # Its pictures wait for linked point cloud detail
+            # BRIDGE_WAIT_S at most, all of them together.
+            with export_detail.call_deadline(export_detail.BRIDGE_WAIT_S):
+                result = handler(**args)
             if guard.refused and isinstance(result, dict):
                 result["dialogs_cancelled"] = list(guard.refused)
                 result["stderr"] = (result.get("stderr") or "") + "".join(
@@ -662,7 +673,12 @@ class _Bridge(BridgeTools, QObject):
                 for c in comps for f in c.frames):
             raise RuntimeError(NO_GL)
         out.parent.mkdir(parents=True, exist_ok=True)
-        troubled = composer.export_all_pdf(str(out), comps)
+        # The frames wait for their linked point clouds' detail as the
+        # screenshots do: no dialog, nobody to answer it, and within the
+        # call's time (export_detail.call_deadline, _run_on_main).
+        from views.viewport.export_detail import BRIDGE_WAIT_S
+        with composer.linked_export(dialog=False, limit_s=BRIDGE_WAIT_S):
+            troubled = composer.export_all_pdf(str(out), comps)
         if not out.is_file():
             raise RuntimeError(f"the PDF was not written: {out}")
         return {"path": str(out), "sheets": len(comps),
@@ -691,19 +707,29 @@ class _Bridge(BridgeTools, QObject):
         was_clean = not w._is_dirty()
         before = SavedView.capture("__bridge_before__", scene, vp.camera)
         state = shown_state(scene)
-        bumped = False
-        try:
+        bumped = [False]
+
+        def put():
             target.apply(scene, vp.camera)
             if shown_state(scene) != state:
                 # What the scene shows changed: the caches keyed on the
                 # version rebuild — and again once it is put back.
                 scene.version += 1
-                bumped = True
-            image = self._render_view(width, height)
-        finally:
+                bumped[0] = True
+
+        def back():
             before.apply(scene, vp.camera)
-            if bumped:
+            if bumped[0]:
                 scene.version += 1
+                bumped[0] = False
+
+        try:
+            put()
+            # The user's scene again while the picture waits for linked
+            # point cloud detail, the scene's to draw it.
+            image = self._render_view(width, height, leave=back, enter=put)
+        finally:
+            back()
             if was_clean:
                 w._saved_version = scene.version
             vp.notify_scene_changed()

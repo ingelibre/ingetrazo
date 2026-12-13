@@ -5302,5 +5302,10 @@
  "1 point cloud (linked)": "1 облак от точки (свързан)",
  "{n} point clouds (1 linked)": "{n} облака от точки (1 свързан)",
  "{n} point clouds ({linked} linked)": "{n} облака от точки ({linked} свързани)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Зареждане на детайлите на облака от точки за изображението: {done:,} от {total:,} точки",
+ "Export cancelled": "Експортът е отменен",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Експортирано: {name}, но част от детайлите на облака от точки още се зареждаха: тези части са по-груби",
+ "Printing cancelled": "Печатът е отменен",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Отпечатано, но част от детайлите на облака от точки още се зареждаха: тези части са по-груби",
  "Point clouds are not copied": "Облаците от точки не се копират"
 }

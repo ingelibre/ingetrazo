@@ -5326,5 +5326,10 @@
  "1 point cloud (linked)": "1 đám mây điểm (liên kết)",
  "{n} point clouds (1 linked)": "{n} đám mây điểm (1 liên kết)",
  "{n} point clouds ({linked} linked)": "{n} đám mây điểm ({linked} liên kết)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Đang tải chi tiết đám mây điểm cho hình ảnh: {done:,} trên {total:,} điểm",
+ "Export cancelled": "Đã hủy xuất",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Đã xuất {name}, nhưng một phần chi tiết đám mây điểm vẫn đang tải: những phần đó thô hơn",
+ "Printing cancelled": "Đã hủy in",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Đã in, nhưng một phần chi tiết đám mây điểm vẫn đang tải: những phần đó thô hơn",
  "Point clouds are not copied": "Đám mây điểm không được sao chép"
 }

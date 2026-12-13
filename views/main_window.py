@@ -14721,6 +14721,7 @@ class MainWindow(QMainWindow):
         from core.sun import scene_sun_direction
         from views.export_svg_dialog import (SvgCancelled, ask_svg_options,
                                              faces_progress)
+        from views.viewport.export_detail import ExportCancelled, export_session
         scene = self.viewport.scene
         builder = [self.view_svg_builder()]
         views = list(getattr(scene, "saved_views", []) or [])
@@ -14748,10 +14749,18 @@ class MainWindow(QMainWindow):
                 return
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                with faces_progress(self, self.viewport):
-                    text, n = builder[0].build(opts, paper)
+                # The picture of the view, if asked, waits for the linked
+                # point clouds' detail (the dialog's previews never do).
+                with faces_progress(self, self.viewport), export_session(
+                        [self._active_view()], self,
+                        title=tr("Export current view as SVG")) as detail:
+                    self.__dict__["_svg_linked"] = detail
+                    try:
+                        text, n = builder[0].build(opts, paper)
+                    finally:
+                        self.__dict__.pop("_svg_linked", None)
                 Path(path).write_text(text, encoding="utf-8")
-            except SvgCancelled:
+            except (SvgCancelled, ExportCancelled):
                 QApplication.restoreOverrideCursor()
                 self.statusBar().showMessage(tr("SVG export cancelled"), 5000)
                 return
@@ -14763,6 +14772,11 @@ class MainWindow(QMainWindow):
         finally:
             if switch is not None:
                 switch.restore()
+        if detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=path), 10000)
+            return
         self.statusBar().showMessage(
             tr("Exported {n} lines to {name}", n=n, name=path), 5000)
 
@@ -14782,19 +14796,30 @@ class MainWindow(QMainWindow):
             # «Hide the axes»: the picture without them, the view as it was.
             shown = getattr(vp.scene, "show_axes", True)
             vp.scene.show_axes = shown and axes
+            # The export's own build waits for the linked point clouds'
+            # detail (_on_export_view_svg); the dialog's previews do not.
+            from views.viewport.export_detail import linked_kw
+            linked = linked_kw(vp, self.__dict__.get("_svg_linked"))
             try:
                 if aspect is None:
                     picture = vp.render_image(width_px, overlays=False,
-                                              sharp_shadows=True)
+                                              sharp_shadows=True, **linked)
                 else:
                     # A window of the sheet's shape (the camera is already
                     # widened to it): the picture has that shape too.
                     picture = vp.render_image(
                         width_px, max(64, round(width_px / aspect)),
-                        overlays=False, sharp_shadows=True)
+                        overlays=False, sharp_shadows=True, **linked)
             finally:
                 vp.scene.show_axes = shown
             return picture, view_rect(vp.camera)
+
+        def shoot(render):
+            # The export's picture, its window and selection applied by
+            # ``render`` and put back: it waits for the linked point
+            # clouds' detail between two of them, the view as it was.
+            from views.viewport.export_detail import shoot as export_shot
+            return export_shot(self.__dict__.get("_svg_linked"), vp, render)
 
         @contextmanager
         def picture_alone():
@@ -14823,7 +14848,8 @@ class MainWindow(QMainWindow):
                               vp.camera, vp.scene.selection_bounds()
                               if selection else
                               (self._extents_bounds() or (None, None))),
-                          isolate_picture=picture_alone)
+                          isolate_picture=picture_alone,
+                          shoot=shoot)
 
     def _export_view_lines(self, path: str, save, failed: str) -> None:
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -14898,12 +14924,28 @@ class MainWindow(QMainWindow):
         # With a camera frame (Camera Settings ▸ Frame) the picture is
         # the framed shot, ``width`` wide, not the whole view.
         # With several views, the one worked in, as Styles and Shift+P.
-        image = self._active_view().render_image(
-            width, sharp_shadows=True, transparent=transparent,
-            crop_to_frame=True, defined_shadows=defined_shadows)
+        from views.viewport.export_detail import (ExportCancelled,
+                                                  export_session, linked_kw)
+        vp = self._active_view()
+        try:
+            # The linked point clouds' detail it lacks is waited for.
+            with export_session([vp], self,
+                                title=tr("Export Image")) as detail:
+                image = vp.render_image(
+                    width, sharp_shadows=True, transparent=transparent,
+                    crop_to_frame=True, defined_shadows=defined_shadows,
+                    **linked_kw(vp, detail))
+        except ExportCancelled:
+            self.statusBar().showMessage(tr("Export cancelled"), 5000)
+            return
         if image is None or image.isNull() or not image.save(str(path)):
             QMessageBox.critical(self, tr("Export Image failed"),
                                  tr("Could not render or save the image."))
+            return
+        if detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=path.name), 10000)
             return
         self.statusBar().showMessage(
             tr("Exported image {w}×{h} → {name}",

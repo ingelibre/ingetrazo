@@ -5335,5 +5335,10 @@
  "1 point cloud (linked)": "سحابة نقاط واحدة (مرتبطة)",
  "{n} point clouds (1 linked)": "{n} من سحب النقاط (واحدة منها مرتبطة)",
  "{n} point clouds ({linked} linked)": "{n} من سحب النقاط ({linked} منها مرتبطة)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "جارٍ تحميل تفاصيل سحابة النقاط للصورة: {done:,} من {total:,} نقطة",
+ "Export cancelled": "أُلغي التصدير",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "تم التصدير {name}، لكن بعض تفاصيل سحابة النقاط كانت لا تزال قيد التحميل: تلك الأجزاء أقل دقة",
+ "Printing cancelled": "أُلغيت الطباعة",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "تمت الطباعة، لكن بعض تفاصيل سحابة النقاط كانت لا تزال قيد التحميل: تلك الأجزاء أقل دقة",
  "Point clouds are not copied": "لا يتم نسخ سحب النقاط"
 }

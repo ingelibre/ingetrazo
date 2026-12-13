@@ -5298,5 +5298,10 @@
  "1 point cloud (linked)": "1 nor de puncte (legat)",
  "{n} point clouds (1 linked)": "{n} nori de puncte (1 legat)",
  "{n} point clouds ({linked} linked)": "{n} nori de puncte ({linked} legați)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Se încarcă detaliul norului de puncte pentru imagine: {done:,} din {total:,} puncte",
+ "Export cancelled": "Exportul a fost anulat",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Exportat {name}, dar o parte din detaliul norului de puncte încă se încărca: acele părți sunt mai grosiere",
+ "Printing cancelled": "Tipărirea a fost anulată",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Tipărit, dar o parte din detaliul norului de puncte încă se încărca: acele părți sunt mai grosiere",
  "Point clouds are not copied": "Norii de puncte nu se copiază"
 }

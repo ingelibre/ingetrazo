@@ -5299,5 +5299,10 @@
  "1 point cloud (linked)": "1 个点云（链接）",
  "{n} point clouds (1 linked)": "{n} 个点云（其中 1 个为链接）",
  "{n} point clouds ({linked} linked)": "{n} 个点云（其中 {linked} 个为链接）",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "正在为图像加载点云细节：{done:,} / {total:,} 个点",
+ "Export cancelled": "已取消导出",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "已导出 {name}，但部分点云细节仍在加载：这些部分较粗糙",
+ "Printing cancelled": "已取消打印",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "已打印，但部分点云细节仍在加载：这些部分较粗糙",
  "Point clouds are not copied": "点云不会被复制"
 }

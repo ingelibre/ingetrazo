@@ -5299,5 +5299,10 @@
  "1 point cloud (linked)": "1 nuvola di punti (collegata)",
  "{n} point clouds (1 linked)": "{n} nuvole di punti (1 collegata)",
  "{n} point clouds ({linked} linked)": "{n} nuvole di punti ({linked} collegate)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Caricamento del dettaglio della nuvola di punti per l'immagine: {done:,} di {total:,} punti",
+ "Export cancelled": "Esportazione annullata",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Esportato {name}, ma parte del dettaglio della nuvola di punti era ancora in caricamento: quelle parti sono meno dettagliate",
+ "Printing cancelled": "Stampa annullata",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Stampato, ma parte del dettaglio della nuvola di punti era ancora in caricamento: quelle parti sono meno dettagliate",
  "Point clouds are not copied": "Le nuvole di punti non vengono copiate"
 }

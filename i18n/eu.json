@@ -5298,5 +5298,10 @@
  "1 point cloud (linked)": "Puntu-hodei 1 (estekatua)",
  "{n} point clouds (1 linked)": "{n} puntu-hodei (1 estekatua)",
  "{n} point clouds ({linked} linked)": "{n} puntu-hodei ({linked} estekatuak)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Irudirako puntu-hodeiaren xehetasuna kargatzen: {done:,} / {total:,} puntu",
+ "Export cancelled": "Esportazioa bertan behera utzi da",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name} esportatua, baina puntu-hodeiaren xehetasunaren zati bat oraindik kargatzen ari zen: zati horiek xehetasun gutxiago dute",
+ "Printing cancelled": "Inprimatzea bertan behera utzi da",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Inprimatuta, baina puntu-hodeiaren xehetasunaren zati bat oraindik kargatzen ari zen: zati horiek xehetasun gutxiago dute",
  "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen"
 }

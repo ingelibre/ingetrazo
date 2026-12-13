@@ -49,6 +49,15 @@ MEMORY
     frame. The GPU's own budget (:data:`GPU_BYTES`) is kept by the views,
     the same way, as they draw.
 
+    What is pinned is never let go of, so it must fit both budgets
+    itself — every view's selection, its cursor's, the composer's frames
+    on screen and an export's pictures together (:meth:`CopcLoader.
+    pin_points`): each owner selects within what the others pin
+    (:meth:`CopcLoader.room`). A selection always holds its cloud's root,
+    whatever its budget, and an export's picture a view's share
+    (:meth:`CopcLoader.export_points`): one share past the budgets at
+    most, while the export lasts.
+
 BUDGETS
     Module constants; each can be set with a QSettings key, read once a run
     (:func:`budget`):
@@ -60,11 +69,15 @@ BUDGETS
     :data:`RAM_BYTES`       ``pointcloud/stream_ram_mb``           MB (10⁶)
     :data:`GPU_BYTES`       ``pointcloud/stream_gpu_mb``           MB (10⁶)
     :data:`UPLOAD_POINTS`   ``pointcloud/stream_upload_points``    points
+    :data:`EXPORT_POINTS`   ``pointcloud/stream_export_points``    points
     ======================  =====================================  =========
 
 The answers travel as queued Qt signals to BOUND METHODS of the loader, an
 object of the UI thread: a lambda has no receiver to be queued to, and Qt
 would run it on this thread (see ``MainWindow._load_photomesh_threaded``).
+The decoded batches wait in a list the signal only points at: an export
+waiting for some takes them in itself, with no event loop
+(:meth:`CopcLoader.deliver_pending`).
 
 Nothing here holds a cloud or a view alive: a closed document's clouds go,
 and their requests, nodes and open files with them; a view that goes takes
@@ -77,8 +90,10 @@ import itertools
 import logging
 import math
 import threading
+import time
 import weakref
 
+import numpy as np
 from PySide6.QtCore import QCoreApplication, QObject, Qt, Signal
 
 log = logging.getLogger(__name__)
@@ -106,8 +121,23 @@ GPU_BYTES = 160_000_000
 #: the view asks for at once — as the base map's tiles do (``GeoMixin.
 #: _TEX_PER_FRAME``). A colour block written again counts a quarter.
 UPLOAD_POINTS = 1_000_000
+#: Points an EXPORTED picture draws at most (``render_image``: a file, a
+#: sheet, a 360° face, a video frame — :meth:`CopcLoader.export_points`).
+#: A close view of the 20 M-point sample needs 7.5–10.6 M points at 4000 ×
+#: 3000 for every level its point size can show, against some 3 M in a
+#: 1600 × 1000 window: 8 M is 2.7 times the screen's, 128 MB on the GPU
+#: (of :data:`GPU_BYTES`' 160) and some 185 MB in memory (of
+#: :data:`RAM_BYTES`' 320), read from nothing in under a second at the
+#: reader's ~10 M points a second. With the view drawing its 3 M on screen
+#: beside it the GPU's budget leaves the picture 7 M.
+EXPORT_POINTS = 8_000_000
 #: What a point takes on the GPU: 12 bytes of position, 4 of colour.
 GPU_POINT_BYTES = 16
+#: What a decoded point takes in memory at most: 12 bytes of position, 3
+#: of colour, 4 of RGBA, 4 of intensity (``CopcNode.nbytes``) — what the
+#: points memory holds are counted at until some are decoded
+#: (:meth:`CopcLoader.pin_points`).
+RAM_POINT_BYTES = 23
 
 #: The QSettings keys that set the budgets, and what one unit of each is.
 BUDGET_KEYS = {
@@ -115,6 +145,7 @@ BUDGET_KEYS = {
     "RAM_BYTES": ("pointcloud/stream_ram_mb", 1_000_000),
     "GPU_BYTES": ("pointcloud/stream_gpu_mb", 1_000_000),
     "UPLOAD_POINTS": ("pointcloud/stream_upload_points", 1),
+    "EXPORT_POINTS": ("pointcloud/stream_export_points", 1),
 }
 _OVERRIDES = None
 
@@ -157,6 +188,20 @@ def _read_overrides() -> dict:
             continue
         out[name] = max(1, int(value * unit))
     return out
+
+
+def _count(cloud, nodes) -> int:
+    """The points of ``cloud``'s ``nodes`` (by its octree index)."""
+    counts = getattr(cloud, "counts", None)
+    if counts is None or not len(nodes):
+        return 0
+    try:
+        counts = np.asarray(counts, dtype=np.int64).reshape(-1)
+        idx = np.asarray(nodes, dtype=np.int64).reshape(-1)
+        idx = idx[(idx >= 0) & (idx < len(counts))]
+        return int(counts[idx].sum())
+    except (TypeError, ValueError):
+        return 0
 
 
 # ---- What the thread is given and gives back -----------------------------------
@@ -317,8 +362,10 @@ class NodeCache:
         self._lock = threading.RLock()
         self._held: dict = {}           # uid → {id(node): (home, index, node, bytes)}
         self._clouds: dict = {}         # uid → weakref to the cloud
-        #: Bytes held, all clouds together.
+        #: Bytes held, all clouds together…
         self.bytes = 0
+        #: …and their points.
+        self.points = 0
         #: Nodes let go of since the cache was made (tests, measurements).
         self.evicted = 0
 
@@ -341,6 +388,7 @@ class NodeCache:
                 size = int(node.nbytes)
                 held[key] = (home, node.index, node, size)
                 self.bytes += size
+                self.points += int(node.count)
 
     def bytes_of(self, cloud) -> int:
         with self._lock:
@@ -360,6 +408,7 @@ class NodeCache:
             self._clouds.pop(uid, None)
             held = self._held.pop(uid, None) or {}
             self.bytes -= sum(e[3] for e in held.values())
+            self.points -= sum(int(e[2].count) for e in held.values())
 
     def evict(self, limit: int, pinned, open_uids) -> int:
         """Let go of nodes until at most ``limit`` bytes are held: first
@@ -397,6 +446,7 @@ class NodeCache:
                     continue                # purged with its cloud
                 home, index, node, size = entry
                 self.bytes -= size
+                self.points -= int(node.count)
                 if home.get(index) is node:
                     del home[index]
                     ref = self._clouds.get(uid)
@@ -414,14 +464,20 @@ class CopcLoader(QObject):
     """The reading thread and its queue (see the module notes). One for
     the application (:func:`copc_loader`), made on the UI thread."""
 
-    #: A :class:`_Delivery`, from the thread.
-    nodesReady = Signal(object)
+    #: A :class:`_Delivery` is in :attr:`_delivered`, from the thread.
+    nodesReady = Signal()
     #: An :class:`_Open` answered, from the thread.
     linkFound = Signal(object)
 
     def __init__(self, parent=None, *, open_fn=None) -> None:
         super().__init__(parent)
-        self._cv = threading.Condition()
+        lock = threading.RLock()
+        #: The thread's queue: woken for work to do.
+        self._cv = threading.Condition(lock)
+        #: The UI thread's: woken when a batch is decoded or the loader
+        #: closes (:meth:`deliver_pending`).
+        self._arrived = threading.Condition(lock)
+        self._delivered: list = []            # _Delivery, decoded, not delivered
         self._heap: list = []                 # (-prio, seq, uid, rev, node)
         self._seq = itertools.count()
         self._jobs: dict = {}                 # uid → _Job
@@ -432,6 +488,9 @@ class CopcLoader(QObject):
         #: Each owner's whole selection, ``(owner key, uid) → frozenset``:
         #: what is pinned in memory, and whom a delivery repaints.
         self._selected: dict = {}
+        #: The points of each of those selections, ``(owner key, uid) →
+        #: points``: what each owner pins (:meth:`room`).
+        self._selected_points: dict = {}
         self._owners: dict = {}               # owner key → weakref or str
         self._opens: list = []                # _Open, first in first out
         self._views = weakref.WeakSet()
@@ -448,7 +507,7 @@ class CopcLoader(QObject):
                       "bad": 0}
         #: The threads the work ran on (the tests check it is not the UI's).
         self.threads: set = set()
-        self.nodesReady.connect(self._deliver, Qt.QueuedConnection)
+        self.nodesReady.connect(self._take_delivered, Qt.QueuedConnection)
         self.linkFound.connect(self._found, Qt.QueuedConnection)
 
     # ---- Asked on the UI thread -----------------------------------------------
@@ -519,6 +578,7 @@ class CopcLoader(QObject):
             else:
                 job.refresh(cloud)
             self._selected[(okey, uid)] = frozenset(nodes)
+            self._selected_points[(okey, uid)] = _count(cloud, nodes)
             self._set_request_locked(okey, uid, job.revision, wanted,
                                      resident)
             self._cv.notify()
@@ -560,11 +620,31 @@ class CopcLoader(QObject):
         with self._cv:
             return bool(self._wanted or self._opens or self._inflight)
 
+    def deliver_pending(self, timeout: float = 0.0) -> int:
+        """Deliver here, on the UI thread, the batches the thread has
+        decoded — waiting ``timeout`` seconds at most for one while some
+        are asked for or under way — as the queued signal would from the
+        event loop: an export waits for its nodes with no event loop
+        (``views.viewport.export_detail``). Returns how many."""
+        end = time.monotonic() + max(0.0, float(timeout))
+        with self._arrived:
+            while not self._delivered and not self._closed \
+                    and (self._wanted or self._inflight):
+                left = end - time.monotonic()
+                if left <= 0:
+                    break
+                self._arrived.wait(left)
+            batch, self._delivered = self._delivered, []
+        for delivery in batch:
+            self._deliver(delivery)
+        return len(batch)
+
     def close(self, wait: float = 0.0) -> None:
         """Stop the thread (the application is closing; the tests)."""
         with self._cv:
             self._closed = True
             self._cv.notify_all()
+            self._arrived.notify_all()
         thread = self._thread
         if wait and thread is not None:
             thread.join(wait)
@@ -645,23 +725,158 @@ class CopcLoader(QObject):
                 out.append(view)
         return out
 
+    def pin_points(self) -> int:
+        """Points that may be pinned at once, every owner together: what
+        :data:`GPU_BYTES` holds, and :data:`RAM_BYTES` too — at what the
+        decoded points take in memory now (19 bytes without intensity),
+        :data:`RAM_POINT_BYTES` before any is."""
+        cache = self.cache
+        per = (cache.bytes / cache.points if cache.points > 0
+               else float(RAM_POINT_BYTES))
+        ram = int(budget("RAM_BYTES") / max(1.0, per))
+        return max(1, min(budget("GPU_BYTES") // GPU_POINT_BYTES, ram))
+
+    def room(self, owner=None, also=None) -> int:
+        """The points ``owner`` may pin beside what every other live owner
+        pins now — views, cursors, previews, an export's pictures: a node
+        two of them pin counted twice, so the sum, never more than
+        :meth:`pin_points`, is what they hold at most. ``also``: another
+        owner left out too (an export's own view, whose nodes the picture
+        pins again)."""
+        with self._cv:
+            mine = {self._owner_key(o, make=False)
+                    for o in (owner, also) if o is not None}
+            mine.discard(None)
+            items = [(okey, pts) for (okey, _uid), pts
+                     in self._selected_points.items()
+                     if pts and okey not in mine]
+        used = 0
+        live: dict = {}
+        for okey, pts in items:
+            if okey not in live:
+                live[okey] = self._owner(okey) is not None
+            if live[okey]:
+                used += pts
+        return max(0, self.pin_points() - used)
+
+    def _live_owners(self, kind) -> list:
+        """The live owners selecting nodes now whose ``pin_kind`` is
+        ``kind`` (``"preview"``: the composer's frames on screen)."""
+        with self._cv:
+            keys = {okey for (okey, _uid), nodes in self._selected.items()
+                    if nodes and not isinstance(okey, str)}
+        out = []
+        for okey in keys:
+            owner = self._owner(okey)
+            if owner is not None and getattr(owner, "pin_kind", None) == kind:
+                out.append(owner)
+        return out
+
     def view_budget(self, view) -> int:
         """The points ``view`` may draw (its selections' ``point_budget``):
         :data:`DRAW_POINTS`, or less when several views draw linked clouds
-        at once — an even share of :data:`GPU_BYTES` each, so that their
-        selections, all pinned on the GPU, fit it together. When the count
-        of views drawing changes, the others are asked for a frame to take
-        their new share."""
+        at once — an even share of :meth:`pin_points` each, the composer's
+        frames on screen sharing one more, so that their selections, all
+        pinned, fit it together; and never more than the others leave
+        (:meth:`room`). When the count of views drawing changes, the
+        others are asked for a frame to take their new share."""
         views = self.drawing_views()
         n = len(views) + (0 if any(v is view for v in views) else 1)
-        share = budget("GPU_BYTES") // GPU_POINT_BYTES // max(1, n)
+        slots = n + (1 if self._live_owners("preview") else 0)
+        share = self.pin_points() // max(1, slots)
         if n != self._drawing:
             before, self._drawing = self._drawing, n
             if before is not None:
                 for other in views:
                     if other is not view:
                         self._repaint(other)
-        return max(1, min(budget("DRAW_POINTS"), share))
+        return max(1, min(budget("DRAW_POINTS"), share, self.room(view)))
+
+    def preview_budget(self, owner) -> int:
+        """The points a picture on screen that is no view — a sheet's frame
+        in the composer, ``owner`` its request — may draw: the composer's
+        frames share one view's part between them (as if one more view
+        drew: what one frame drew before it asked for its own), evenly
+        among those that ask now, and never more than the others leave
+        (:meth:`room`)."""
+        views = self.drawing_views()
+        share = min(budget("DRAW_POINTS"),
+                    self.pin_points() // (len(views) + 1))
+        previews = self._live_owners("preview")
+        n = len(previews) + (0 if any(p is owner for p in previews) else 1)
+        return max(1, min(share // max(1, n), self.room(owner)))
+
+    def export_points(self, view, width: int, height: int, owner=None,
+                      same: bool = False) -> tuple:
+        """``(points, wanted)``: the points a picture of ``view`` rendered
+        ``width`` × ``height`` device pixels for an export may draw
+        (``render_image``; ``owner``, its request — ``None`` for one that
+        asks for nothing), and what its pixels want:
+
+        * WANTED — the view's own share — what it draws on screen,
+          :meth:`view_budget`'s — scaled by how many more pixels the
+          picture has than the view's framebuffer (a picture as wide as
+          the screen needs the screen's points; one twice as wide and tall,
+          four times as many to be as dense), at most
+          :data:`EXPORT_POINTS`, and never less than that share (a small
+          picture costs no more for it: ``select_nodes`` goes no finer
+          than its point size needs);
+        * no more than what every other owner leaves (:meth:`room`): the
+          views drawing linked clouds on screen, their cursors and the
+          composer's frames keep what they pin meanwhile — the picture's
+          own view too, under another camera (a sheet's frame, a 360°
+          face), whose nodes on screen are others; under its own
+          (``same``), the picture's nodes are the view's and finer ones,
+          and the view's are left out of what is taken;
+        * and never less than that share whatever the others pin: four
+          views drawing their 2.5 M each left a picture nothing but the
+          root (review). Pinned together they hold one share more than
+          :meth:`pin_points` at most, for as long as the export lasts.
+
+        Unlike :meth:`view_budget` it asks no view for a frame: an export
+        is no view drawing."""
+        views = self.drawing_views()
+        # The view's share as if it drew on screen, whether it does or not.
+        sharing = len(views) + (0 if any(v is view for v in views) else 1)
+        share = max(1, min(budget("DRAW_POINTS"),
+                           self.pin_points() // max(1, sharing)))
+        try:
+            vw, vh = view._fb_size()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            vw = vh = 0
+        screen = float(vw) * float(vh)
+        pixels = float(max(1, int(width))) * float(max(1, int(height)))
+        scaled = share * pixels / screen if screen > 0 else float(share)
+        wanted = int(max(share, min(budget("EXPORT_POINTS"), round(scaled))))
+        room = self.room(owner, also=view if same else None)
+        # The share's floor may pin up to one share more than pin_points
+        # while the export lasts (accepted: the views keep theirs).
+        return int(max(share, min(wanted, room))), wanted
+
+    def export_budget(self, view, width: int, height: int, owner=None,
+                      same: bool = False) -> int:
+        """The points of :meth:`export_points`."""
+        return self.export_points(view, width, height, owner, same)[0]
+
+    def coming(self, cloud, nodes) -> set:
+        """Of ``nodes`` of ``cloud``, those asked for and not delivered
+        yet — what the thread will still decode, or has decoded (a node
+        that failed included: its delivery makes it known bad): none of a
+        cloud with no file open, none never asked for or known bad before
+        (``want`` asks for neither), none once the loader is closed. An
+        export waits for these, and for no other (``views.viewport.
+        export_detail``)."""
+        if getattr(cloud, "reader", None) is None:
+            return set()
+        uid, rev = cloud.uid, cloud.revision
+        with self._cv:
+            if self._closed:
+                return set()
+            job = self._jobs.get(uid)
+            if job is None or job.revision != rev or job.reader is None:
+                return set()
+            return {int(n) for n in nodes
+                    if (uid, rev, int(n)) in self._wanted}
 
     def open_uids(self) -> set:
         """The uids of the linked clouds of the open documents: those the
@@ -731,6 +946,7 @@ class CopcLoader(QObject):
         for key in [k for k in self._selected
                     if k[0] == okey and (uid is None or k[1] == uid)]:
             del self._selected[key]
+            self._selected_points.pop(key, None)
         for key in [k for k in self._requests
                     if k[0] == okey and (uid is None or k[1] == uid)]:
             job = self._jobs.get(key[1])
@@ -744,6 +960,7 @@ class CopcLoader(QObject):
             del self._requests[key]
         for key in [k for k in self._selected if k[1] == uid]:
             del self._selected[key]
+            self._selected_points.pop(key, None)
         for key in [k for k in self._wanted if k[0] == uid]:
             del self._wanted[key]
         self._bad = {k for k in self._bad if k[0] != uid}
@@ -854,16 +1071,27 @@ class CopcLoader(QObject):
         self.stats["nodes"] += len(decoded)
         self.stats["points"] += sum(n.count for n in decoded)
         self.stats["bad"] += len(bad)
-        self._emit(self.nodesReady, _Delivery(job.uid, job.revision, decoded,
-                                              bad, sample, error))
+        with self._arrived:
+            self._delivered.append(_Delivery(job.uid, job.revision, decoded,
+                                             bad, sample, error))
+            self._arrived.notify_all()
+        self._emit(self.nodesReady)
 
-    def _emit(self, signal, value) -> None:
+    def _emit(self, signal, *value) -> None:
         try:
-            signal.emit(value)
+            signal.emit(*value)
         except RuntimeError:
             pass                    # the loader went with the application
 
     # ---- Answers, on the UI thread ---------------------------------------------------
+    def _take_delivered(self) -> None:
+        """The decoded batches waiting, delivered (the queued signal's: an
+        export's wait may have taken them in already)."""
+        with self._cv:
+            batch, self._delivered = self._delivered, []
+        for delivery in batch:
+            self._deliver(delivery)
+
     def _deliver(self, delivery: _Delivery) -> None:
         uid, rev = delivery.uid, delivery.revision
         came = {n.index for n in delivery.nodes}

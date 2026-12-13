@@ -5298,5 +5298,10 @@
  "1 point cloud (linked)": "1 облак тачака (повезан)",
  "{n} point clouds (1 linked)": "{n} облака тачака (1 повезан)",
  "{n} point clouds ({linked} linked)": "{n} облака тачака ({linked} повезана)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Учитавају се детаљи облака тачака за слику: {done:,} од {total:,} тачака",
+ "Export cancelled": "Извоз је отказан",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Извезено: {name}, али део детаља облака тачака се још учитавао: ти делови су грубљи",
+ "Printing cancelled": "Штампање је отказано",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Одштампано, али део детаља облака тачака се још учитавао: ти делови су грубљи",
  "Point clouds are not copied": "Облаци тачака се не копирају"
 }

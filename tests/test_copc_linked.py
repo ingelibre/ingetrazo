@@ -1126,8 +1126,13 @@ def test_a_linked_cloud_is_drawn_in_a_real_view(fake, tmp_path):
         vp.camera.set_view("top")
         vp.camera.fit_to(QVector3D(4.0, 4.0, -0.1), QVector3D(6.0, 6.0, 0.4))
 
+        # A picture asks for its nodes only with a policy that does
+        # (views.viewport.export_detail): the composer's, which never waits.
+        from views.viewport.export_detail import PreviewDetail
+        preview = PreviewDetail()
+
         def magenta():
-            image = vp.render_image(300, 250, overlays=False)
+            image = vp.render_image(300, 250, overlays=False, linked=preview)
             image = image.convertToFormat(QImage.Format_RGBA8888)
             px = np.frombuffer(image.constBits(), dtype=np.uint8).reshape(
                 (image.height(), image.bytesPerLine() // 4, 4))[

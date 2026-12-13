@@ -281,7 +281,7 @@ class PngSequenceWriter:
 
 def export_video(window, path, width: int, height: int, fps: int,
                  progress=None, fmt: str = MKV,
-                 transparent: bool = False) -> int:
+                 transparent: bool = False, detail=None) -> int:
     """Write the active project's scenes as a video to ``path``.
 
     ``fmt`` is :data:`MKV` (a Matroska file at ``path``) or :data:`PNG`
@@ -289,9 +289,21 @@ def export_video(window, path, width: int, height: int, fps: int,
     ``transparent`` background if asked). ``progress(done, total)`` is
     called after every frame; returning False cancels (what was written is
     removed). Returns the frames written, or 0 when cancelled. Raises
-    :class:`VideoError` when it cannot be written."""
+    :class:`VideoError` when it cannot be written.
+
+    Each frame waits for the linked point clouds' detail it lacks
+    (``views.viewport.export_detail``), under the caller's bar: no bar of
+    its own, ``progress`` asked meanwhile whether to cancel. ``detail``
+    (an ``ExportDetail``) is that wait, given to read afterwards whether
+    some frame was drawn before all its detail came; one is made when not
+    given and the project has a linked cloud. While a frame waits the
+    scene and the camera are the user's again; the frame's — all it
+    showed, what its scene does not record included — are put back to
+    draw it."""
     from core.saved_views import SavedView, shown_state
     from core.scene_animation import Pose, video_at, video_frame_count
+    from views.viewport.export_detail import (ExportCancelled, ExportDetail,
+                                              has_linked, linked_kw, shoot)
     viewport = window.viewport
     scene = viewport.scene
     views = list(getattr(scene, "saved_views", []) or [])
@@ -318,21 +330,70 @@ def export_video(window, path, width: int, height: int, fps: int,
               else MkvWriter(path, width, height, fps))
     shown = -1
     done = False
+    current = [0]
+    own = detail is None and has_linked(viewport)
+    if own:
+        # Cancelled meanwhile when ``progress`` says so for the frame at
+        # hand (it returns False once its bar was cancelled).
+        detail = ExportDetail(dialog=False, cancelled=None if progress is None
+                              else lambda: progress(current[0],
+                                                    total) is False)
+        detail.__enter__()                  # busy until closed below
+    pose = None
+    # The frame's whole state while it waits: a scene records what it
+    # changes and no more (an older file's scene, no style); the rest comes
+    # from the scenes before it, as in playback, and so after a wait too.
+    held = [None]
+
+    def put(new_state: bool) -> None:
+        # The frame's scene (when it reached another) and camera.
+        if new_state:
+            state = shown_state(scene)
+            views[shown].apply_state(scene)
+            if shown_state(scene) != state:
+                scene.version += 1
+        pose.put_on(camera)
+        camera.aspect = width / height
+
+    def leave() -> None:
+        # The user's scene and camera while a frame waits. A frame showing
+        # what the user's scene shows only changes the camera: no cache
+        # keyed on the scene's version is rebuilt, there or back.
+        held[0] = SavedView.capture("", scene, camera)
+        state = shown_state(scene)
+        before.apply(scene, camera)
+        camera.aspect = aspect
+        if shown_state(scene) != state:
+            scene.version += 1
+        viewport.update()
+
+    def enter() -> None:
+        state = shown_state(scene)
+        held[0].apply(scene, camera)
+        pose.put_on(camera)
+        camera.aspect = width / height
+        if shown_state(scene) != state:
+            scene.version += 1
+
+    def draw():
+        return viewport.render_image(
+            width, height, overlays=same_shape, annotations_only=True,
+            transparent=png and transparent, **linked_kw(viewport, detail))
+
     try:
         for i in range(total):
+            current[0] = i
             pose, reached = video_at(poses, anim.transition, anim.pause,
                                      i / fps)
-            if reached != shown:
-                shown = reached
-                state = shown_state(scene)
-                views[reached].apply_state(scene)
-                if shown_state(scene) != state:
-                    scene.version += 1
-            pose.put_on(camera)
-            camera.aspect = width / height
-            image = viewport.render_image(width, height, overlays=same_shape,
-                                          annotations_only=True,
-                                          transparent=png and transparent)
+            new_state = reached != shown
+            shown = reached
+            put(new_state)
+            try:
+                image = shoot(detail, viewport, draw, leave=leave,
+                              enter=enter)
+            except ExportCancelled:
+                writer.discard()
+                return 0
             if image is None or image.isNull():
                 raise VideoError(tr("Could not render the view."))
             writer.write(image)
@@ -343,6 +404,8 @@ def export_video(window, path, width: int, height: int, fps: int,
         done = True
         return writer.frames
     finally:
+        if own:
+            detail.close()
         if not done:                        # cancelled or failed: no half file
             writer.discard()
         state = shown_state(scene)
@@ -433,8 +496,9 @@ def run_export(window) -> None:
     """File ▸ Export ▸ Scenes as Video…: ask where, in what format and how,
     then write it with a progress dialog that can cancel. Without Qt
     Multimedia only the PNG sequence is offered."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QMessageBox, QProgressDialog
+    from PySide6.QtCore import QEventLoop, Qt
+    from PySide6.QtWidgets import (QApplication, QMessageBox,
+                                   QProgressDialog)
 
     from views.filedialogs import file_dialogs
     scene = window.viewport.scene
@@ -491,22 +555,40 @@ def run_export(window) -> None:
         tr("Rendering the frames…") if fmt == PNG
         else tr("Rendering the video…"), tr("Cancel"), 0, 100, window)
     bar.setWindowTitle(tr("Export Video"))
-    bar.setWindowModality(Qt.WindowModal)
+    # Over every window, and up before the first frame: a frame waiting
+    # for point cloud detail runs the events, and nothing but this bar may
+    # take the user's input meanwhile (views.viewport.export_detail) — the
+    # composer and the detached views included.
+    bar.setWindowModality(Qt.ApplicationModal)
     bar.setMinimumDuration(0)
+    bar.setValue(0)
+    bar.show()
+    QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
 
     def progress(done: int, total: int) -> bool:
         bar.setMaximum(total)
         bar.setValue(done)
         return not bar.wasCanceled()
+    from views.viewport.export_detail import export_session
     try:
-        frames = export_video(window, path, width, height, fps, progress,
-                              fmt, transparent)
+        # Each frame waits for the linked point clouds' detail under this
+        # bar, the only one to take the user's input meanwhile: its Cancel
+        # stops the video there too.
+        with export_session([window.viewport], dialog=False,
+                            cancelled=bar.wasCanceled, bar=bar) as detail:
+            frames = export_video(window, path, width, height, fps,
+                                  progress, fmt, transparent, detail)
     except VideoError as exc:
         bar.close()
         QMessageBox.critical(window, tr("Export Video failed"), str(exc))
         return
     bar.close()
-    if frames and fmt == PNG:
+    if frames and detail is not None and detail.incomplete:
+        window.statusBar().showMessage(tr(
+            "Exported {name}, but some point cloud detail was still "
+            "loading: those parts are coarser",
+            name=(frame_folder(path) if fmt == PNG else path).name), 10000)
+    elif frames and fmt == PNG:
         window.statusBar().showMessage(tr(
             "Exported {frames} PNG frames {w}×{h} → {name}",
             frames=frames, w=even(width), h=even(height),

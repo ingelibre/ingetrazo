@@ -5307,5 +5307,10 @@
  "1 point cloud (linked)": "1 хмара точок (пов'язана)",
  "{n} point clouds (1 linked)": "{n} хмари точок (1 пов'язана)",
  "{n} point clouds ({linked} linked)": "{n} хмари точок ({linked} пов'язані)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Завантаження деталізації хмари точок для зображення: {done:,} з {total:,} точок",
+ "Export cancelled": "Експорт скасовано",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Експортовано {name}, але частина деталізації хмари точок ще завантажувалася: ці ділянки грубіші",
+ "Printing cancelled": "Друк скасовано",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Надруковано, але частина деталізації хмари точок ще завантажувалася: ці ділянки грубіші",
  "Point clouds are not copied": "Хмари точок не копіюються"
 }

@@ -5299,5 +5299,10 @@
  "1 point cloud (linked)": "포인트 클라우드 1개 (연결됨)",
  "{n} point clouds (1 linked)": "포인트 클라우드 {n}개 (연결됨 1개)",
  "{n} point clouds ({linked} linked)": "포인트 클라우드 {n}개 (연결됨 {linked}개)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "이미지용 포인트 클라우드 세부 정보를 불러오는 중: {total:,}개 중 {done:,}개 포인트",
+ "Export cancelled": "내보내기를 취소했습니다",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name}을(를) 내보냈지만 포인트 클라우드 세부 정보 일부를 아직 불러오는 중이었습니다. 해당 부분은 덜 세밀합니다",
+ "Printing cancelled": "인쇄를 취소했습니다",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "인쇄했지만 포인트 클라우드 세부 정보 일부를 아직 불러오는 중이었습니다. 해당 부분은 덜 세밀합니다",
  "Point clouds are not copied": "포인트 클라우드는 복사되지 않습니다"
 }

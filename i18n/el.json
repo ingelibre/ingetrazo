@@ -5298,5 +5298,10 @@
  "1 point cloud (linked)": "1 νέφος σημείων (συνδεδεμένο)",
  "{n} point clouds (1 linked)": "{n} νέφη σημείων (1 συνδεδεμένο)",
  "{n} point clouds ({linked} linked)": "{n} νέφη σημείων ({linked} συνδεδεμένα)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Φόρτωση λεπτομέρειας νέφους σημείων για την εικόνα: {done:,} από {total:,} σημεία",
+ "Export cancelled": "Η εξαγωγή ακυρώθηκε",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "Εξήχθη το {name}, αλλά μέρος της λεπτομέρειας του νέφους σημείων φορτωνόταν ακόμη: αυτά τα τμήματα είναι πιο αδρά",
+ "Printing cancelled": "Η εκτύπωση ακυρώθηκε",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Εκτυπώθηκε, αλλά μέρος της λεπτομέρειας του νέφους σημείων φορτωνόταν ακόμη: αυτά τα τμήματα είναι πιο αδρά",
  "Point clouds are not copied": "Τα νέφη σημείων δεν αντιγράφονται"
 }

@@ -5298,5 +5298,10 @@
  "1 point cloud (linked)": "1 nokta bulutu (bağlı)",
  "{n} point clouds (1 linked)": "{n} nokta bulutu (1 bağlı)",
  "{n} point clouds ({linked} linked)": "{n} nokta bulutu ({linked} bağlı)",
+ "Loading point cloud detail for the picture: {done:,} of {total:,} points": "Görüntü için nokta bulutu ayrıntısı yükleniyor: {done:,} / {total:,} nokta",
+ "Export cancelled": "Dışa aktarma iptal edildi",
+ "Exported {name}, but some point cloud detail was still loading: those parts are coarser": "{name} dışa aktarıldı, ancak nokta bulutu ayrıntısının bir kısmı hâlâ yükleniyordu: bu bölümler daha kaba",
+ "Printing cancelled": "Yazdırma iptal edildi",
+ "Printed, but some point cloud detail was still loading: those parts are coarser": "Yazdırıldı, ancak nokta bulutu ayrıntısının bir kısmı hâlâ yükleniyordu: bu bölümler daha kaba",
  "Point clouds are not copied": "Nokta bulutları kopyalanmaz"
 }

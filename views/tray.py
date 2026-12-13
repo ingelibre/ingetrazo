@@ -9144,7 +9144,9 @@ class ScenesPanel(QWidget):
         if not isValid(self) or not self._thumb_queue or not self.thumbnails:
             self._thumb_queue = []
             return
-        from views.viewport import hand_rested
+        from views.viewport import export_detail, hand_rested
+        if export_detail.later(self._next_thumbnail):
+            return              # an export is under way: after it
         if not hand_rested(self.HAND_REST_S):
             from PySide6.QtCore import QTimer
             QTimer.singleShot(int(self.HAND_REST_S * 1000), self._next_thumbnail)

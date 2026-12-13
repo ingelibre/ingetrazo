@@ -81,11 +81,19 @@ def array_image(arr: np.ndarray):
     return QImage(arr.data, w, h, w * ch, fmt).copy()
 
 
-def render_faces(viewport, width: int):
+def render_faces(viewport, width: int, linked=None):
     """The six faces for a panorama ``width`` wide, rendered from the eye
     of ``viewport``'s camera: ``(basis, side, [(rotation, rgba), ...])``.
     The camera, and whatever the viewport was told for these pictures,
-    are put back whatever happens."""
+    are put back whatever happens.
+
+    ``linked`` (``views.viewport.export_detail.ExportDetail``): each face
+    waits for the linked point clouds' detail it lacks — face by face,
+    each pinning only its own nodes: the six together (up to six times
+    ``copc_loader.EXPORT_POINTS``) would not fit the memory budgets — with
+    the camera given back to the view while it waits, and pointed again
+    for the face after."""
+    from views.viewport.export_detail import linked_kw, shoot
     camera = viewport.camera
     side = panorama.face_size(panorama.panorama_size(width)[0])
     full, fov = panorama.face_render(side)
@@ -97,31 +105,43 @@ def render_faces(viewport, width: int):
         up = camera.up_vector()
         basis = panorama.heading_basis((up.x(), up.y()) if fwd.z() < 0
                                        else (-up.x(), -up.y()))
-    saved = dict(camera.__dict__)
+    saved = [dict(camera.__dict__)]
     own = viewport.__dict__
     had_watermarks = "_draw_style_watermarks" in own
-    faces = []
-    try:
+
+    def enter():
+        saved[0] = dict(camera.__dict__)
         camera.locked = False
         camera.lock_parts = frozenset()
         viewport._export_panorama = True
         if not had_watermarks:
             # Drawn on the screen's corners, they would come six times.
             viewport._draw_style_watermarks = lambda *a, **k: None
-        for direction in panorama.face_directions(basis):
-            point_camera(camera, eye, direction, fov)
-            image = viewport.render_image(full, full, overlays=False,
-                                          sharp_shadows=True)
-            if image is None or image.isNull():
-                raise PanoramaError(tr("Could not render the view."))
-            faces.append((view_rotation(camera), image_array(image)))
-    finally:
+
+    def leave():
         camera.__dict__.clear()
-        camera.__dict__.update(saved)
+        camera.__dict__.update(saved[0])
         own.pop("_export_panorama", None)
         if not had_watermarks:
             own.pop("_draw_style_watermarks", None)
         viewport.update()
+
+    faces = []
+    try:
+        enter()
+        for direction in panorama.face_directions(basis):
+            def face(direction=direction):
+                point_camera(camera, eye, direction, fov)
+                return viewport.render_image(full, full, overlays=False,
+                                             sharp_shadows=True,
+                                             **linked_kw(viewport, linked))
+
+            image = shoot(linked, viewport, face, leave=leave, enter=enter)
+            if image is None or image.isNull():
+                raise PanoramaError(tr("Could not render the view."))
+            faces.append((view_rotation(camera), image_array(image)))
+    finally:
+        leave()
     return basis, side, faces
 
 
@@ -146,12 +166,14 @@ def encode(pixels: np.ndarray, suffix: str) -> bytes:
             else panorama.png_with_xmp(raw, xmp))
 
 
-def export_panorama(viewport, path, width: int) -> tuple[int, int]:
+def export_panorama(viewport, path, width: int,
+                    linked=None) -> tuple[int, int]:
     """Write the 360° panorama of ``viewport``'s eye to ``path`` (JPEG,
-    or PNG by its suffix), ``width`` wide; returns its ``(width, height)``."""
+    or PNG by its suffix), ``width`` wide; returns its ``(width, height)``.
+    ``linked``: as :func:`render_faces` takes it."""
     path = Path(path)
     width, height = panorama.panorama_size(width)
-    basis, side, faces = render_faces(viewport, width)
+    basis, side, faces = render_faces(viewport, width, linked)
     # Opaque faces: the sky fills every pixel, alpha is not wanted.
     pixels = panorama.equirectangular(faces, width, basis, side)
     del faces
@@ -222,14 +244,28 @@ def export_panorama_from_menu(window) -> None:
     window.statusBar().showMessage(tr("Exporting {name}…", name=path.name),
                                    600_000)
     window.statusBar().repaint()
+    from views.viewport.export_detail import ExportCancelled, export_session
     QApplication.setOverrideCursor(Qt.WaitCursor)
     try:
-        w, h = export_panorama(viewport, path, width)
+        # One wait for the linked point clouds' detail, one bar, for all
+        # six faces.
+        with export_session([viewport], window,
+                            title=tr("Export 360° Image")) as detail:
+            w, h = export_panorama(viewport, path, width, detail)
+    except ExportCancelled:
+        QApplication.restoreOverrideCursor()
+        window.statusBar().showMessage(tr("Export cancelled"), 5000)
+        return
     except Exception as exc:  # noqa: BLE001 — memory, the driver, the disk
         QApplication.restoreOverrideCursor()
         window.statusBar().clearMessage()
         QMessageBox.critical(window, tr("Export 360° Image failed"), str(exc))
         return
     QApplication.restoreOverrideCursor()
+    if detail is not None and detail.incomplete:
+        window.statusBar().showMessage(tr(
+            "Exported {name}, but some point cloud detail was still "
+            "loading: those parts are coarser", name=path.name), 10000)
+        return
     window.statusBar().showMessage(
         tr("Exported image {w}×{h} → {name}", w=w, h=h, name=path.name), 4000)

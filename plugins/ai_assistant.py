@@ -930,6 +930,12 @@ class AsistentePanel(QWidget):
     def _on_reply(self, msg: dict) -> None:
         if msg.get("gen") is not None and msg["gen"] != self._gen:
             return          # a stopped turn's late reply — discard
+        from views.viewport import export_detail
+        if export_detail.later(lambda: self._on_reply(msg),
+                               key=("ai-assistant", id(msg))):
+            # An export is under way: the reply's code could change the
+            # document under it. It runs once the export is over.
+            return
         if msg.get("retry"):
             reason = str(msg.get("reason", ""))
             short = reason.split(":", 1)[0]
