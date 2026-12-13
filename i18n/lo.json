@@ -5510,5 +5510,13 @@
  "Name of the plan set:": "ຊື່ຊຸດແຜນ:",
  "New plan set": "ຊຸດແຜນໃໝ່",
  "Show the other side": "ສະແດງອີກດ້ານໜຶ່ງ",
- "Show the other side, for when the model faces the wrong way relative to the image.": "ສະແດງອີກດ້ານໜຶ່ງ, ສຳລັບເວລາທີ່ຕົວແບບຫັນໄປຜິດດ້ານທຽບກັບຮູບພາບ."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "ສະແດງອີກດ້ານໜຶ່ງ, ສຳລັບເວລາທີ່ຕົວແບບຫັນໄປຜິດດ້ານທຽບກັບຮູບພາບ.",
+ "Show selection": "ສະແດງສ່ວນທີ່ເລືອກ",
+ "Hide selection": "ເຊື່ອງສ່ວນທີ່ເລືອກ",
+ "Unlock selected objects": "ປົດລັອກວັດຖຸທີ່ເລືອກ",
+ "Lock selected objects": "ລັອກວັດຖຸທີ່ເລືອກ",
+ "Cast shadows": "ສ້າງເງົາ",
+ "Don't cast shadows": "ບໍ່ສ້າງເງົາ",
+ "Receive shadows": "ຮັບເງົາ",
+ "Don't receive shadows": "ບໍ່ຮັບເງົາ"
 }

@@ -5515,5 +5515,13 @@
  "Name of the plan set:": "Назва комплекту креслень:",
  "New plan set": "Новий комплект креслень",
  "Show the other side": "Показати інший бік",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Показує інший бік — для випадку, коли модель повернута не тим боком відносно зображення."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Показує інший бік — для випадку, коли модель повернута не тим боком відносно зображення.",
+ "Show selection": "Показати вибране",
+ "Hide selection": "Приховати вибране",
+ "Unlock selected objects": "Розблокувати вибрані об’єкти",
+ "Lock selected objects": "Заблокувати вибрані об’єкти",
+ "Cast shadows": "Відкидати тіні",
+ "Don't cast shadows": "Не відкидати тіні",
+ "Receive shadows": "Приймати тіні",
+ "Don't receive shadows": "Не приймати тіні"
 }

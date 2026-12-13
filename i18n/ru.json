@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "Название комплекта чертежей:",
  "New plan set": "Новый комплект чертежей",
  "Show the other side": "Показать другую сторону",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Показывает другой бок — для случая, когда модель повёрнута не той стороной относительно изображения."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Показывает другой бок — для случая, когда модель повёрнута не той стороной относительно изображения.",
+ "Show selection": "Показать выбранное",
+ "Hide selection": "Скрыть выбранное",
+ "Unlock selected objects": "Разблокировать выбранные объекты",
+ "Lock selected objects": "Заблокировать выбранные объекты",
+ "Cast shadows": "Отбрасывать тени",
+ "Don't cast shadows": "Не отбрасывать тени",
+ "Receive shadows": "Принимать тени",
+ "Don't receive shadows": "Не принимать тени"
 }

@@ -5510,5 +5510,13 @@
  "Name of the plan set:": "圖紙集名稱：",
  "New plan set": "新增圖紙集",
  "Show the other side": "顯示另一面",
- "Show the other side, for when the model faces the wrong way relative to the image.": "顯示另一面，適用於模型相對於圖像朝向錯誤的情況。"
+ "Show the other side, for when the model faces the wrong way relative to the image.": "顯示另一面，適用於模型相對於圖像朝向錯誤的情況。",
+ "Show selection": "顯示選取項目",
+ "Hide selection": "隱藏選取項目",
+ "Unlock selected objects": "解除鎖定選取的物件",
+ "Lock selected objects": "鎖定選取的物件",
+ "Cast shadows": "投射陰影",
+ "Don't cast shadows": "不投射陰影",
+ "Receive shadows": "接收陰影",
+ "Don't receive shadows": "不接收陰影"
 }

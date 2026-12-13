@@ -5513,5 +5513,13 @@
  "Name of the plan set:": "Nome do conjunto de pranchas:",
  "New plan set": "Novo conjunto de pranchas",
  "Show the other side": "Mostrar o outro lado",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra o outro lado, para quando o modelo está virado para o lado errado em relação à imagem."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra o outro lado, para quando o modelo está virado para o lado errado em relação à imagem.",
+ "Show selection": "Mostrar seleção",
+ "Hide selection": "Ocultar seleção",
+ "Unlock selected objects": "Desbloquear objetos selecionados",
+ "Lock selected objects": "Bloquear objetos selecionados",
+ "Cast shadows": "Projetar sombras",
+ "Don't cast shadows": "Não projetar sombras",
+ "Receive shadows": "Receber sombras",
+ "Don't receive shadows": "Não receber sombras"
 }

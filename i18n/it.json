@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "Nome del set di tavole:",
  "New plan set": "Nuovo set di tavole",
  "Show the other side": "Mostra l'altro lato",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra l'altro lato, per quando il modello è rivolto dalla parte sbagliata rispetto all'immagine."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra l'altro lato, per quando il modello è rivolto dalla parte sbagliata rispetto all'immagine.",
+ "Show selection": "Mostra selezione",
+ "Hide selection": "Nascondi selezione",
+ "Unlock selected objects": "Sblocca gli oggetti selezionati",
+ "Lock selected objects": "Blocca gli oggetti selezionati",
+ "Cast shadows": "Proietta ombre",
+ "Don't cast shadows": "Non proiettare ombre",
+ "Receive shadows": "Ricevi ombre",
+ "Don't receive shadows": "Non ricevere ombre"
 }

@@ -5506,5 +5506,13 @@
  "Name of the plan set:": "Plano-multzoaren izena:",
  "New plan set": "Plano-multzo berria",
  "Show the other side": "Erakutsi beste aldea",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Erakutsi beste aldea, eredua irudiarekiko alderantziz begira dagoenean."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Erakutsi beste aldea, eredua irudiarekiko alderantziz begira dagoenean.",
+ "Show selection": "Erakutsi hautapena",
+ "Hide selection": "Ezkutatu hautapena",
+ "Unlock selected objects": "Desblokeatu hautatutako objektuak",
+ "Lock selected objects": "Blokeatu hautatutako objektuak",
+ "Cast shadows": "Itzalak proiektatu",
+ "Don't cast shadows": "Ez proiektatu itzalik",
+ "Receive shadows": "Itzalak jaso",
+ "Don't receive shadows": "Ez jaso itzalik"
 }

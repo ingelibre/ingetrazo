@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "Nom du jeu de plans :",
  "New plan set": "Nouveau jeu de plans",
  "Show the other side": "Montrer l'autre côté",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Montre l'autre côté, lorsque le modèle est tourné du mauvais côté par rapport à l'image."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Montre l'autre côté, lorsque le modèle est tourné du mauvais côté par rapport à l'image.",
+ "Show selection": "Afficher la sélection",
+ "Hide selection": "Masquer la sélection",
+ "Unlock selected objects": "Déverrouiller les objets sélectionnés",
+ "Lock selected objects": "Verrouiller les objets sélectionnés",
+ "Cast shadows": "Projeter des ombres",
+ "Don't cast shadows": "Ne pas projeter d’ombres",
+ "Receive shadows": "Recevoir les ombres",
+ "Don't receive shadows": "Ne pas recevoir les ombres"
 }

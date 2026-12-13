@@ -5515,5 +5515,13 @@
  "Name of the plan set:": "Nazwa kompletu rysunków:",
  "New plan set": "Nowy komplet rysunków",
  "Show the other side": "Pokaż drugą stronę",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Pokazuje drugą stronę, gdy model jest odwrócony tyłem względem zdjęcia."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Pokazuje drugą stronę, gdy model jest odwrócony tyłem względem zdjęcia.",
+ "Show selection": "Pokaż zaznaczenie",
+ "Hide selection": "Ukryj zaznaczenie",
+ "Unlock selected objects": "Odblokuj zaznaczone obiekty",
+ "Lock selected objects": "Zablokuj zaznaczone obiekty",
+ "Cast shadows": "Rzucaj cienie",
+ "Don't cast shadows": "Nie rzucaj cieni",
+ "Receive shadows": "Przyjmuj cienie",
+ "Don't receive shadows": "Nie przyjmuj cieni"
 }

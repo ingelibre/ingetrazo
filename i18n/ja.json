@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "図面セットの名前:",
  "New plan set": "新しい図面セット",
  "Show the other side": "反対側を表示",
- "Show the other side, for when the model faces the wrong way relative to the image.": "モデルが画像に対して逆向きに見えるときに、反対側を表示します。"
+ "Show the other side, for when the model faces the wrong way relative to the image.": "モデルが画像に対して逆向きに見えるときに、反対側を表示します。",
+ "Show selection": "選択項目を表示",
+ "Hide selection": "選択項目を非表示",
+ "Unlock selected objects": "選択したオブジェクトのロックを解除",
+ "Lock selected objects": "選択したオブジェクトをロック",
+ "Cast shadows": "影を落とす",
+ "Don't cast shadows": "影を落とさない",
+ "Receive shadows": "影を受ける",
+ "Don't receive shadows": "影を受けない"
 }
