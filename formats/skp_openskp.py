@@ -485,6 +485,15 @@ def _texture_file_name(filename, data) -> str:
     return name
 
 
+def _holds(path, data) -> bool:
+    """Whether the file at ``path`` holds exactly ``data``; the size is
+    checked first, so a file of another size is not read."""
+    try:
+        return path.stat().st_size == len(data) and path.read_bytes() == data
+    except OSError:
+        return False
+
+
 def _material_attrs(model, skp_path):
     """Map ``material_id`` → IngeTrazo ``Face.attrs`` dict.
 
@@ -530,9 +539,13 @@ def _material_attrs(model, skp_path):
                 safe = f"{mid}_{safe or 'material.png'}"
             img = tex_dir / (safe or f"material_{mid}.png")
             try:
-                if img.exists() and img.stat().st_size != len(data):
+                # Another material's picture under the same name — two
+                # Live Components both call theirs "image?download=true" —
+                # moves this one to an id-prefixed name. Compared by
+                # content, not size: two pictures of one size are not one.
+                if img.exists() and not _holds(img, data):
                     img = tex_dir / f"{mid}_{img.name}"
-                if not img.exists() or img.stat().st_size != len(data):
+                if not _holds(img, data):
                     img.write_bytes(data)
             except OSError:
                 img = None

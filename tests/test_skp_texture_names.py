@@ -67,3 +67,37 @@ def test_live_component_textures_are_written(tmp_path, monkeypatch):
         assert written.read_bytes() == data
         assert not WINDOWS_BAD.search(written.name)
         assert written.suffix == ".png"
+
+
+def test_two_pictures_of_one_size_under_one_name_both_survive(tmp_path,
+                                                             monkeypatch):
+    """A same-sized but different picture used to be taken for the one
+    already on disk, and its material showed the other one."""
+    monkeypatch.setattr(skp, "_texture_dir", lambda _: tmp_path)
+    first, second = PNG + b"AAAA", PNG + b"BBBB"
+    materials = {
+        mid: SimpleNamespace(name=f"m{mid}", color=(1, 2, 3),
+                             colorized=False,
+                             texture=SimpleNamespace(data=data, filename=URL,
+                                                     width=1, height=1))
+        for mid, data in ((1, first), (2, second))}
+    for _ in range(2):          # and again, with the files already there
+        attrs, _ = skp._material_attrs(
+            SimpleNamespace(materials_by_id=materials), "a.skp")
+        p1 = attrs[1]["texture"]["path"]
+        p2 = attrs[2]["texture"]["path"]
+        assert p1 != p2
+        assert open(p1, "rb").read() == first
+        assert open(p2, "rb").read() == second
+
+
+def test_the_same_picture_shares_one_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(skp, "_texture_dir", lambda _: tmp_path)
+    tex = SimpleNamespace(data=PNG + b"wood", filename=URL, width=1, height=1)
+    materials = {mid: SimpleNamespace(name=f"m{mid}", color=(1, 2, 3),
+                                      colorized=False, texture=tex)
+                 for mid in (1, 2)}
+    attrs, _ = skp._material_attrs(
+        SimpleNamespace(materials_by_id=materials), "a.skp")
+    assert attrs[1]["texture"]["path"] == attrs[2]["texture"]["path"]
+    assert len(list(tmp_path.iterdir())) == 1
