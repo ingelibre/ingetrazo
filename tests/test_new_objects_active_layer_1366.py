@@ -194,4 +194,10 @@ def test_a_cut_opening_puts_its_rim_and_reveals_on_the_active_layer():
     new_faces = [f for f in wall.faces if id(f) not in before_faces]
     assert new_edges and new_faces
     assert all(layer_of(e) == ACTIVE for e in new_edges)
-    assert all(layer_of(f) == ACTIVE for f in new_faces)
+    # The wall's own faces, now holed, stay on the wall's layer; the
+    # reveals the cut drew are new, on the active one.
+    holed = [f for f in new_faces if f.hole_loops]
+    reveals = [f for f in new_faces if not f.hole_loops]
+    assert len(reveals) == 4
+    assert all(layer_of(f) == ACTIVE for f in reveals)
+    assert all(layer_of(f) != ACTIVE for f in holed)
