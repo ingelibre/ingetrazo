@@ -994,6 +994,27 @@ def test_the_window_links_an_imported_copc_file(window, tmp_path):
     assert set(cloud.resident) in (set(), {int(n) for n in cloud.overview})
     bm = window.georef_tray.base_map
     assert not bm._cloud_relocate.isEnabled()
+    # The import's bar is gone for good: its progress came after the bar
+    # was closed and showed it again, over the window (_read_off_ui).
+    assert not window._progress_dlg.isVisible()
+    assert QApplication.activeModalWidget() is None
+
+
+def test_a_read_off_the_ui_thread_reports_its_progress_before_it_returns(
+        window):
+    """(Review) the end of a read reached the window's loop from the worker
+    thread, ahead of the progress it had sent before: the progress came
+    after the caller closed its bar and showed the bar again. A link reads
+    only a header, so it nearly always did; repeated, the race shows."""
+    for _ in range(20):
+        said = []
+        value, exc = window._read_off_ui(
+            lambda: threading.get_ident(), lambda f, text: said.append(text))
+        assert exc is None and value != threading.get_ident()
+        assert said == ["Reading points…"]
+    for _ in range(3):
+        _app.processEvents()
+    assert said == ["Reading points…"]
 
 
 def test_the_window_reports_lost_links_and_relocates_them(window, tmp_path):
