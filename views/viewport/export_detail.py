@@ -792,7 +792,8 @@ class ExportDetail(_Policy):
         """Take in the loader's deliveries, the events running between them
         (:meth:`_pump`), until every node ``parts`` lacks is in memory or
         known bad (:data:`READY`), none of those left will come
-        (:data:`STUCK`), or the picture's time is up (:data:`LATE`)."""
+        (:data:`STUCK`), or the picture's time is up (:data:`LATE`) —
+        unless it is cancelled first (:class:`ExportCancelled`)."""
         from georef.copc_loader import copc_loader
         loader = shot.loader() or copc_loader()
         total = sum(_points(cloud, needed) for cloud, needed, _l in parts)
@@ -812,11 +813,14 @@ class ExportDetail(_Policy):
                         if not coming and cloud.ready \
                                 and loader.coming(cloud, rest):
                             coming = True
-                if not lacking:
-                    return READY
+                # Cancel first: one taken in the tick that brought the
+                # rest is still the user's last word, and nothing is
+                # written.
                 if self._cancel_asked():
                     self.cancelled = True
                     raise ExportCancelled()
+                if not lacking:
+                    return READY
                 if not coming:
                     return STUCK
                 now = time.monotonic()

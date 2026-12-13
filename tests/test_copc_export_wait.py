@@ -536,6 +536,38 @@ def test_the_bar_shows_only_after_a_moment_and_its_cancel_stops_it(
     assert loader.requested(cloud2) == {}
 
 
+def test_a_cancel_in_the_tick_that_brings_the_rest_still_cancels(
+        fake, tmp_path, loader, gl, monkeypatch):
+    """(Review) the wait asked whether anything was still lacking before
+    whether its bar was cancelled: a Cancel taken in the very tick that
+    brought the rest of the detail was not seen, and the picture was made
+    and written all the same. A slow tick on a busy machine (the native GL
+    run) failed the test above so."""
+    cloud, vp = _site(tmp_path, monkeypatch)
+    _slow(monkeypatch, 0.01)
+    monkeypatch.setattr(ed, "DIALOG_DELAY_MS", 0)
+    real = ExportDetail._pump
+
+    def pump(self, ldr, timeout):
+        dlg = self._dlg
+        if dlg is not None and dlg.isVisible() and not dlg.wasCanceled():
+            dlg.cancel()                    # the click, and in the same
+            end = time.monotonic() + 10     # tick the rest of the detail
+            while ldr.stats["nodes"] < 80:
+                assert time.monotonic() < end
+                time.sleep(0.005)
+        real(self, ldr, timeout)
+
+    monkeypatch.setattr(ExportDetail, "_pump", pump)
+    with pytest.raises(ExportCancelled):
+        with ExportDetail(title="Export Image") as detail:
+            vp.render_image(1600, 1200, overlays=False, linked=detail)
+    assert _done(cloud) == 8000                     # all of it had come
+    assert detail.cancelled and detail._dlg is None
+    assert len(vp.passes) == 1                      # none drawn after
+    assert loader.requested(cloud) == {}
+
+
 def test_the_time_limit_draws_what_came_and_says_so(fake, tmp_path, loader,
                                                     gl, monkeypatch):
     cloud, vp = _site(tmp_path, monkeypatch)
