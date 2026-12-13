@@ -350,7 +350,8 @@ def test_a_screenshot_of_a_scene_leaves_the_users_view_as_it_was(
     win, vp, bridge = env
     seen = {}
 
-    def render(self, width, height):
+    def render(self, width, height, **_wait):
+        # (``leave``/``enter``: around a wait for point cloud detail.)
         seen["muros"] = vp.scene.layer("Muros").visible
         seen["perspective"] = vp.camera.perspective
         image = QImage(width, height, QImage.Format_RGB32)

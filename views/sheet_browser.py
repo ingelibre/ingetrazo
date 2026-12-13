@@ -1785,8 +1785,21 @@ class SheetExplorer(QWidget):
                 "PDF (*.pdf)")
         if not path:
             return
-        troubled = self._window._ensure_composer().export_all_pdf(
-            path, sheets)
+        from views.viewport.export_detail import ExportCancelled
+        composer = self._window._ensure_composer()
+        try:
+            # The frames wait for their linked point clouds' detail.
+            with composer.linked_export(tr("Export PDF…"),
+                                        parent=self) as detail:
+                troubled = composer.export_all_pdf(path, sheets)
+        except ExportCancelled:
+            self._window.viewport.flash_status(tr("Export cancelled"), 5000)
+            return
+        if not troubled and detail is not None and detail.incomplete:
+            self._window.viewport.flash_status(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=path), 10000)
+            return
         self._window.viewport.flash_status(
             tr("Exported {n} sheets to {name}", n=len(sheets), name=path)
             if not troubled else

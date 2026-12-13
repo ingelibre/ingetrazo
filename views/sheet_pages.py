@@ -596,6 +596,9 @@ class SheetPictures(QObject):
             return
         if self.away():
             return                      # activating the composer goes on
+        from views.viewport import export_detail
+        if export_detail.later(self._fill.start, key=(id(self), "fill")):
+            return                      # an export is under way: after it
         if (QApplication.mouseButtons() != Qt.NoButton
                 or QApplication.activeModalWidget() is not None
                 or QApplication.activePopupWidget() is not None):

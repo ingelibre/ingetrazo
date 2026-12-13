@@ -609,16 +609,45 @@ class SiteTerrainPanel(QWidget):
         self.cloud_color.activated.connect(self._on_cloud_color)
         card.add(self.cloud_color, tr("Colour:"), expert=True,
                  words="point cloud colour elevation intensity")
-        self.cloud_size = QSpinBox()
+        # The old tab's slider, drag and all: the press and the release go
+        # to it, so a drag here is its one undo step too.
+        self.cloud_size = QSlider(Qt.Horizontal)
         self.cloud_size.setRange(1, 10)
-        self.cloud_size.setSuffix(" px")
+        self.cloud_size.setPageStep(2)
+        from views.tray import style_slider
+        style_slider(self.cloud_size)
+        self.cloud_size_value = QLabel("2 px")
+        self.cloud_size.sliderPressed.connect(
+            self._bm_call("_on_cloud_size_press"))
         self.cloud_size.valueChanged.connect(self._on_cloud_size)
-        card.add(self.cloud_size, tr("Size:"), expert=True,
-                 words="point size")
+        self.cloud_size.sliderReleased.connect(
+            self._bm_call("_on_cloud_size_release"))
+        card.add(_row(self.cloud_size, self.cloud_size_value, stretch=[1, 0]),
+                 tr("Size:"), expert=True, words="point size")
+        # The Georef tray's «Snap to points» (#1920).
+        self.cloud_snap = QCheckBox(tr("Snap to points"))
+        self.cloud_snap.setToolTip(tr("Snap to the points of point clouds."))
+        self.cloud_snap.toggled.connect(self._on_cloud_snap)
+        card.add(self.cloud_snap, expert=True,
+                 words="point cloud snap inference")
         self.cloud_remove = _button(tr("Remove point clouds"))
         self.cloud_remove.clicked.connect(self._bm_call("_on_remove_clouds"))
         card.add(self.cloud_remove, expert=True,
                  words="remove point clouds delete")
+        # A linked cloud whose file could not be opened (the old tab's
+        # «Relocate…», #1920): shown, outside expert mode too, only while
+        # there is one.
+        self.cloud_links = WrapLabel("")
+        theme_style(self.cloud_links, _HINT_SHEET)
+        card.add(self.cloud_links, words="linked point cloud copc missing",
+                 when=self._cloud_link_lost)
+        self.cloud_relocate = _button(tr("Relocate…"), "file_import", tr(
+            "Find the file of a linked point cloud that was moved or "
+            "renamed, or is on another computer."))
+        self.cloud_relocate.clicked.connect(self._on_cloud_relocate)
+        card.add(self.cloud_relocate,
+                 words="relocate linked point cloud copc missing file",
+                 when=self._cloud_link_lost)
 
         card.subhead(tr("Survey points"))
         survey = self._survey
@@ -642,7 +671,7 @@ class SiteTerrainPanel(QWidget):
         card.add(kml, expert=True,
                  words="kml kmz geojson alignment path import")
         narrow(self.photo_mesh, self.photo_layer, self.clouds,
-               self.cloud_color, self.cloud_size)
+               self.cloud_color)
 
     # ---- Expert mode and the search ----------------------------------------
     def set_expert(self, on: bool, remember: bool = True) -> None:
@@ -703,13 +732,15 @@ class SiteTerrainPanel(QWidget):
             pass
 
     def changeEvent(self, ev) -> None:  # noqa: N802 — Qt override
-        """A theme change: the slider's track is drawn from the palette
-        (views.tray.style_slider), so it is drawn again."""
+        """A theme change: the sliders' tracks are drawn from the palette
+        (views.tray.style_slider), so they are drawn again."""
         super().changeEvent(ev)
         from PySide6.QtCore import QEvent
         if ev.type() == QEvent.PaletteChange and hasattr(self, "opacity"):
             from views.tray import style_slider
             style_slider(self.opacity)
+            if hasattr(self, "cloud_size"):
+                style_slider(self.cloud_size)
 
     def showEvent(self, ev) -> None:    # noqa: N802 — Qt override
         super().showEvent(ev)
@@ -726,7 +757,8 @@ class SiteTerrainPanel(QWidget):
                    self.utm_hemi, self.utm_e, self.utm_n, self.north,
                    self.show_map, self.opacity, self.source, self.zoom,
                    self.terrain3d, self.photo_mesh, self.photo_layer,
-                   self.clouds, self.cloud_color, self.cloud_size)
+                   self.clouds, self.cloud_color, self.cloud_size,
+                   self.cloud_snap)
         blockers = [QSignalBlocker(w) for w in widgets]
         if bm is not None:
             self.coord_mode.setCurrentIndex(bm._coord_mode.currentIndex())
@@ -758,11 +790,16 @@ class SiteTerrainPanel(QWidget):
             for mine, theirs in ((self.clouds, bm._clouds),
                                  (self.cloud_color, bm._cloud_color),
                                  (self.cloud_size, bm._cloud_size),
+                                 (self.cloud_snap, bm._cloud_snap),
                                  (self.cloud_remove, bm._cloud_remove)):
                 mine.setEnabled(theirs.isEnabled())
             self.clouds.setChecked(bm._clouds.isChecked())
             self.cloud_color.setCurrentIndex(bm._cloud_color.currentIndex())
             self.cloud_size.setValue(bm._cloud_size.value())
+            self.cloud_size_value.setText(f"{bm._cloud_size.value()} px")
+            self.cloud_snap.setChecked(bm._cloud_snap.isChecked())
+            self.cloud_links.setText(bm._cloud_links.text())
+            self.cloud_relocate.setEnabled(bm._cloud_relocate.isEnabled())
         scene = getattr(getattr(self._window, "viewport", None), "scene",
                         None)
         images = len(getattr(scene, "image_planes", None) or ())
@@ -776,6 +813,16 @@ class SiteTerrainPanel(QWidget):
 
     def on_scene_changed(self) -> None:
         self.queue_sync()
+
+    def _cloud_link_lost(self) -> bool:
+        """Whether a linked cloud's file could not be opened."""
+        bm = self._bm
+        return bm is not None and bm._cloud_relocate.isEnabled()
+
+    def _on_cloud_relocate(self) -> None:
+        if self._bm is not None:
+            self._bm._on_relocate_cloud()
+        self.sync()
 
     # ---- hand-offs to the old tab's code -----------------------------------
     def _on_coord_mode(self, index: int) -> None:
@@ -885,5 +932,10 @@ class SiteTerrainPanel(QWidget):
             self._bm._cloud_color.setCurrentIndex(index)
 
     def _on_cloud_size(self, value: int) -> None:
+        self.cloud_size_value.setText(f"{value} px")
         if self._bm is not None:
-            self._bm._cloud_size.setValue(value)
+            self._bm._cloud_size.setValue(value)  # → _on_cloud_size_changed
+
+    def _on_cloud_snap(self, on: bool) -> None:
+        if self._bm is not None:
+            self._bm._cloud_snap.setChecked(on)

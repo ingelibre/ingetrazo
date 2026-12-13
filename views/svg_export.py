@@ -202,12 +202,16 @@ class SvgBuilder:
     it, what the screen shows cannot be reframed. ``fit(selection)`` → a
     context with the camera framing all of the model (or the selection,
     :func:`fitted`): the «Whole model» and «Selection» parts; without it,
-    they are what the camera sees now."""
+    they are what the camera sees now. ``shoot(render)`` → the picture
+    ``render()`` draws with all those contexts entered and left again
+    (an export's, ``views.viewport.export_detail.shoot``: it may draw it
+    more than once, waiting in between with the view as it was)."""
 
     def __init__(self, lines, faces, image=None, scale_n: float = 100.0,
                  pens: dict | None = None, window=None,
                  screen_mm=None, isolate=None, widen=None,
-                 frame=None, fit=None, isolate_picture=None) -> None:
+                 frame=None, fit=None, isolate_picture=None,
+                 shoot=None) -> None:
         self._lines_fn = lines
         self._faces_fn = faces
         self._image_fn = image
@@ -219,25 +223,29 @@ class SvgBuilder:
         self._frame = frame
         self._fit = fit
         self._isolate_picture = isolate_picture
+        self._shoot = shoot
         self.screen_mm = screen_mm
         self._cache: dict = {}
 
     # ---- what is worked out, once per (what, selection, shape, frame) -----
     def _once(self, key, work, selection=False, aspect=None, frame=None,
-              whole=False):
+              whole=False, shot=False):
         whole = whole and self._fit is not None
         key = key + (whole,)
         if key not in self._cache:
-            with ExitStack() as stack:
-                if selection:
-                    stack.enter_context(self._isolate())
-                if whole:
-                    stack.enter_context(self._fit(selection))
-                if aspect is not None:
-                    stack.enter_context(self._widen(aspect))
-                if frame is not None:
-                    stack.enter_context(self._frame(frame))
-                self._cache[key] = work()
+            def run():
+                with ExitStack() as stack:
+                    if selection:
+                        stack.enter_context(self._isolate())
+                    if whole:
+                        stack.enter_context(self._fit(selection))
+                    if aspect is not None:
+                        stack.enter_context(self._widen(aspect))
+                    if frame is not None:
+                        stack.enter_context(self._frame(frame))
+                    return work()
+            self._cache[key] = (self._shoot(run) if shot
+                                and self._shoot is not None else run())
         return self._cache[key]
 
     def window(self, aspect=None, frame=None):
@@ -284,7 +292,7 @@ class SvgBuilder:
                     return alone()
         return self._once(("image", preview, axes, aspect, frame, selection),
                           work, selection, aspect=aspect, frame=frame,
-                          whole=whole)
+                          whole=whole, shot=True)
 
     def can_frame(self) -> bool:
         """Whether what the screen shows can be moved and zoomed here."""

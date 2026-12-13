@@ -254,7 +254,8 @@ class GLSetupMixin:
                      sharp_shadows: bool = False,
                      transparent: bool = False,
                      crop_to_frame: bool = False,
-                     defined_shadows: bool = False) -> Optional["QImage"]:
+                     defined_shadows: bool = False,
+                     linked=None) -> Optional["QImage"]:
         """Render the current view at ``width_px`` wide (height follows the
         viewport's aspect) and return it as a ``QImage`` — the hi-res 2D
         export. Reuses the exact ``paintGL`` pipeline against a temporary
@@ -280,9 +281,25 @@ class GLSetupMixin:
         ``crop_to_frame`` (Export image): with a camera frame set (Camera
         Settings ▸ Frame) the picture is what lies inside it, ``width_px``
         wide — the view is rendered that much wider and cut to the frame,
-        so the export is exactly the shot framed on screen."""
+        so the export is exactly the shot framed on screen.
+
+        ``linked`` — what the picture does about the linked point clouds'
+        detail not in memory yet (``views.viewport.export_detail``):
+        ``None`` draws what memory holds and asks for nothing; a
+        ``PreviewDetail`` asks for the rest and never waits; an
+        ``ExportDetail`` waits for it between draws, the scene as it is on
+        screen (``ExportDetail.shoot``: this call is the picture, in the
+        state its caller left the scene in — a caller that puts the scene
+        in a picture's state gives that to ``export_detail.shoot``
+        itself) — and raises its ``ExportCancelled`` when the user
+        cancels."""
         if self._gl is None or self._program is None:
             return None
+        if linked is not None and linked.needs_shot():
+            return linked.shoot(self, lambda: self.render_image(
+                width_px, height_px, overlays, annotations_only,
+                sharp_shadows, transparent, crop_to_frame, defined_shadows,
+                linked))
         lw = max(self.width(), 1)
         lh = max(self.height(), 1)
         if crop_to_frame and height_px is None:
@@ -298,7 +315,8 @@ class GLSetupMixin:
                 full = self.render_image(
                     max(int(round(out_w * lw / fw)), 64), None, overlays,
                     annotations_only, sharp_shadows, transparent, False,
-                    defined_shadows=defined_shadows)
+                    defined_shadows=defined_shadows,
+                    **({} if linked is None else {"linked": linked}))
                 if full is None:
                     return None
                 sx = full.width() / lw
@@ -318,42 +336,27 @@ class GLSetupMixin:
         else:
             height_px = max(int(height_px), 64)
 
-        prev_fbo = self._scene_fbo
-        prev_size = self._fbo_size
-        view_shadow = None
-        self.makeCurrent()
-        from PySide6.QtGui import QOpenGLContext
-        if QOpenGLContext.currentContext() is None:
-            # The widget's context is not up yet (asked for a picture before
-            # its first frame): an FBO made with no context current crashes.
-            return None
+        # This picture's own selection of the linked clouds and request
+        # for them — none other's (views.viewport.export_detail).
+        picture = None if linked is None else linked.picture(self)
+
+        def draw():
+            return self._export_pass(width_px, height_px, sharp_shadows,
+                                     transparent, defined_shadows, picture)
+
         try:
-            self._export_size = (width_px, height_px)
-            self._export_transparent = transparent
-            self._export_defined_shadows = bool(defined_shadows)
-            if sharp_shadows and self._sun_dir_now() is not None:
-                view_shadow = (self._shadow_fbo, self._shadow_key)
-                self._shadow_fbo = self._shadow_key = None
-                self._shadow_size = self._export_shadow_size()
-            try:
-                self.paintGL()
-                image = self._scene_fbo.toImage()   # resolves MSAA itself
-            finally:
-                if view_shadow is not None:
-                    # Freed here, with the context current; the view's own
-                    # map was never touched and is reused as it was.
-                    self._shadow_fbo = None
-                    self._shadow_fbo, self._shadow_key = view_shadow
-                    self._shadow_size = self._SHADOW_MAP_SIZE
-                self._export_size = None
-                self._export_transparent = False
-                self._export_defined_shadows = False
-                # Drop the big export FBO (destroyed here, context current)
-                # and put the on-screen one back.
-                self._scene_fbo = prev_fbo
-                self._fbo_size = prev_size
+            image = draw()
+            if image is None:
+                return None
+            if picture is not None:
+                # The linked clouds' detail this picture lacks: asked for
+                # (an export's shot waits for it once this call is over).
+                image = linked.complete(self, picture, image, draw)
+                if image is None:
+                    return None
         finally:
-            self.doneCurrent()
+            if picture is not None:
+                linked.done(self, picture)
 
         if defined_shadows and not annotations_only:
             hard = self._hard_shadow_overlay(width_px, height_px)
@@ -391,6 +394,53 @@ class GLSetupMixin:
             later()
         else:
             self.update()
+        return image
+
+    def _export_pass(self, width_px: int, height_px: int,
+                     sharp_shadows: bool, transparent: bool,
+                     defined_shadows: bool, picture=None):
+        """One ``paintGL`` of ``render_image``'s picture into a temporary
+        FBO, read back — ``None`` when the widget's context is not up.
+        ``picture``: its linked clouds' selection and request
+        (``export_detail._Picture``), ``None`` for one that asks nothing."""
+        prev_fbo = self._scene_fbo
+        prev_size = self._fbo_size
+        view_shadow = None
+        self.makeCurrent()
+        from PySide6.QtGui import QOpenGLContext
+        if QOpenGLContext.currentContext() is None:
+            # The widget's context is not up yet (asked for a picture before
+            # its first frame): an FBO made with no context current crashes.
+            return None
+        try:
+            self._export_size = (width_px, height_px)
+            self._export_transparent = transparent
+            self._export_defined_shadows = bool(defined_shadows)
+            self._stream_export = picture
+            if sharp_shadows and self._sun_dir_now() is not None:
+                view_shadow = (self._shadow_fbo, self._shadow_key)
+                self._shadow_fbo = self._shadow_key = None
+                self._shadow_size = self._export_shadow_size()
+            try:
+                self.paintGL()
+                image = self._scene_fbo.toImage()   # resolves MSAA itself
+            finally:
+                if view_shadow is not None:
+                    # Freed here, with the context current; the view's own
+                    # map was never touched and is reused as it was.
+                    self._shadow_fbo = None
+                    self._shadow_fbo, self._shadow_key = view_shadow
+                    self._shadow_size = self._SHADOW_MAP_SIZE
+                self._export_size = None
+                self._export_transparent = False
+                self._export_defined_shadows = False
+                self._stream_export = None
+                # Drop the big export FBO (destroyed here, context current)
+                # and put the on-screen one back.
+                self._scene_fbo = prev_fbo
+                self._fbo_size = prev_size
+        finally:
+            self.doneCurrent()
         return image
 
     def _sync_axes(self) -> None:
@@ -783,7 +833,12 @@ class GLSetupMixin:
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
                 "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
-                "_cloud_program", "_cloud_gpu", "_cloud_failed",
+                # A cloud's VAOs (its buffers are shared, the context's
+                # group keeps them: PointCloudMixin._release_cloud_gpu).
+                "_cloud_program", "_cloud_vaos", "_cloud_failed",
+                # The one VAO the linked clouds' nodes are drawn through
+                # (StreamedCloudMixin; the nodes' buffers are the group's).
+                "_stream_vao",
                 # The figures that face the camera (#1648), and what was
                 # packed into their buffers: kept past a new context, the
                 # first frame bound a dead VAO — a model with a turning tree
@@ -881,6 +936,11 @@ class GLSetupMixin:
             if getattr(self, "_ao", None) is not None:
                 self._ao.release()
                 self._ao = None
+            # The point clouds' VAOs, and the clouds' shared buffers that
+            # no other view's document holds (views/viewport/pointclouds).
+            release_clouds = getattr(self, "_release_cloud_gpu", None)
+            if release_clouds is not None:
+                release_clouds()
         finally:
             self.doneCurrent()
 

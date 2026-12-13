@@ -106,6 +106,7 @@ from views.viewport.chunks import ChunkCacheMixin
 from views.viewport.image_planes import ImagePlaneMixin
 from views.viewport.geo import GeoMixin
 from views.viewport.pointclouds import PointCloudMixin
+from views.viewport.streamed_clouds import StreamedCloudMixin
 from views.viewport.shadows import ShadowMixin
 from views.viewport.gl_setup import GLSetupMixin
 
@@ -115,7 +116,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
                OcclusionMixin, ProjectionMixin, GroupEditMixin, ClipboardMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,
-               PointCloudMixin, ShadowMixin, GLSetupMixin, QOpenGLWidget):
+               PointCloudMixin, StreamedCloudMixin, ShadowMixin,
+               GLSetupMixin, QOpenGLWidget):
     """OpenGL viewport with orbital camera, grid, XYZ axes, tools and snapping."""
 
     valueBufferChanged = Signal(str)

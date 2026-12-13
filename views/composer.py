@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from views import prompts as _prompts
 
+import contextlib
 import datetime
 import functools
 import math
@@ -11093,6 +11094,15 @@ class ComposerWindow(QMainWindow):
             for fid in [k for k in cache if k not in live]:
                 cache.pop(fid, None)
         self._stale.intersection_update(live)
+        previews = self.__dict__.get("_linked_previews")
+        for fid in [k for k in previews or () if k not in live]:
+            previews.pop(fid)[1].close()
+        # A frame not on show lets go of the linked point cloud nodes it
+        # asked for: it asks again when it is drawn.
+        shown = {id(f) for f in self.comp.frames}
+        for fid, (_frame, detail) in list((previews or {}).items()):
+            if fid not in shown:
+                detail.release()
 
     def on_item_geometry(self, item: _SheetItem, final: bool = False) -> None:
         if isinstance(item, FrameItem) and final:
@@ -12760,6 +12770,11 @@ class ComposerWindow(QMainWindow):
         exact pass costs seconds on a real model."""
         self._auto_timer.stop()          # a pending auto pass is this one
         if not self._auto_render or not self.isVisible():
+            return
+        from views.viewport import export_detail
+        if export_detail.later(self._auto_render_stale):
+            # An export is under way: its pictures of these frames are the
+            # ones to keep until it has painted them. After it.
             return
         done = False
         for f in list(self.comp.frames):
@@ -14882,9 +14897,14 @@ class ComposerWindow(QMainWindow):
             self._rebuild_canvas()
 
     def refresh_all_frames(self) -> None:
+        from views.viewport.export_detail import ExportCancelled
         self._invalidate_geometry_caches()
-        for f in self.comp.frames:
-            self.render_frame(f)
+        try:
+            for f in self.comp.frames:
+                self.render_frame(f)
+        except ExportCancelled:
+            self._rebuild_canvas()      # what was drawn before the Cancel
+            raise
         # anchored cotas follow the refreshed drawing (rebuild reprojects)
         self._rebuild_canvas()
 
@@ -16031,10 +16051,167 @@ class ComposerWindow(QMainWindow):
         views = getattr(self._scene(), "saved_views", None) or ()
         return None if any(v.name == name for v in views) else name
 
-    def render_frame(self, frame: MarcoVista) -> Optional[QImage]:
+    # ---- Linked point clouds in the frames (#1920) ---------------------------
+    #: Milliseconds the deliveries for a frame on show gather before it is
+    #: drawn again: some three batches of the loader, so a frame filling in
+    #: is drawn a few times a second, not once per batch.
+    LINKED_REFRESH_MS = 250
+
+    @contextlib.contextmanager
+    def linked_export(self, title: str = "", *, dialog: bool = True,
+                      limit_s=None, parent=None):
+        """Within it, the frames' renders wait for their linked point
+        clouds' detail (``views.viewport.export_detail.ExportDetail``) —
+        one wait, one bar, for all of them; yields it (its ``incomplete``
+        read after). Inside another, the outer one is used. Busy from
+        here on (``export_detail.busy``): what draws the frames on screen,
+        the Sheets panel's pages, the AI bridge's calls wait for its end.
+        None for a model without linked clouds: its export is as it always
+        was (``export_detail.export_session``)."""
+        held = self.__dict__.get("_linked_session")
+        if held is not None:
+            yield held
+            return
+        from views.viewport.export_detail import (WAIT_LIMIT_S, ExportDetail,
+                                                  has_linked)
+        if not has_linked(self._window.viewport):
+            yield None
+            return
+        session = ExportDetail(
+            parent if parent is not None else self, title=title,
+            dialog=dialog,
+            limit_s=WAIT_LIMIT_S if limit_s is None else limit_s)
+        self.__dict__["_linked_session"] = session
+        try:
+            with session:
+                yield session
+        finally:
+            self.__dict__.pop("_linked_session", None)
+
+    @contextlib.contextmanager
+    def on_sheet(self, comp):
+        """``comp`` the composer's sheet within it — the PDF atlas, the AI
+        bridge's sheets rendering theirs — and the one on show again while
+        a frame's render waits for linked point cloud detail
+        (``render_frame``): a canvas rebuild queued for that sheet, run in
+        the wait, rebuilds it, not ``comp``."""
+        saved = self.comp
+        outer = self.__dict__.get("_sheet_hold")
+
+        def leave():
+            self.comp = saved
+
+        def enter():
+            self.comp = comp
+
+        self.comp = comp
+        self.__dict__["_sheet_hold"] = (leave, enter)
+        try:
+            yield
+        finally:
+            self.comp = saved
+            if outer is None:
+                self.__dict__.pop("_sheet_hold", None)
+            else:
+                self.__dict__["_sheet_hold"] = outer
+
+    def _linked_for(self, frame):
+        """What *frame*'s render does about its linked point clouds'
+        detail: nothing for a page's small picture or a frame on no sheet
+        (a scene's picture) — those draw what memory holds, even inside an
+        export, whose wait is never theirs; wait for it inside
+        :meth:`linked_export`; else — a frame on show — ask for it and
+        draw the frame again when it comes (:meth:`_linked_came`)."""
+        if self.__dict__.get("_render_dpi"):
+            return None
+        session = self.__dict__.get("_linked_session")
+        comps = getattr(self._scene(), "compositions", None) or ()
+        if not any(f is frame for c in comps for f in c.frames) \
+                and not any(f is frame for f in
+                            getattr(self.comp, "frames", ()) or ()):
+            return None
+        if session is not None:
+            return session
+        previews = self.__dict__.setdefault("_linked_previews", {})
+        held = previews.get(id(frame))
+        if held is not None and held[0] is frame:
+            return held[1]
+        if held is not None:
+            held[1].close()             # another frame at that address
+        import weakref
+        from views.viewport.export_detail import PreviewDetail
+        ref = weakref.ref(frame)
+        me = weakref.ref(self)
+
+        def came():
+            composer = me()
+            if composer is not None:
+                composer._linked_came(ref)
+
+        detail = PreviewDetail(came)
+        previews[id(frame)] = (frame, detail)
+        return detail
+
+    def _linked_came(self, ref) -> None:
+        """Linked point cloud nodes a frame on show asked for came: that
+        frame is drawn again, after :data:`LINKED_REFRESH_MS`."""
+        frame = ref()
+        if frame is None:
+            return
+        self.__dict__.setdefault("_linked_due", {})[id(frame)] = ref
+        timer = self.__dict__.get("_linked_timer")
+        if timer is None:
+            timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(self.LINKED_REFRESH_MS)
+            timer.timeout.connect(self._linked_refresh)
+            self.__dict__["_linked_timer"] = timer
+        if not timer.isActive():
+            timer.start()
+
+    def _linked_refresh(self) -> None:
+        """Draw again the frames whose linked point cloud detail came —
+        only those, their pictures in Sheets too. A frame not on show (the
+        window hidden, another sheet), or stale with Auto off, is marked
+        stale instead and lets go of its request: it asks again when it is
+        drawn. Never while an export is under way (it is busy from its
+        start, ``linked_export``): after it — so a picture an export drew
+        is never replaced before it is painted."""
+        from views.viewport import export_detail
+        if export_detail.later(self._linked_refresh):
+            return
+        due = self.__dict__.pop("_linked_due", None) or {}
+        shown = {id(f): f for f in getattr(self.comp, "frames", ()) or ()}
+        visible = self.isVisible()
+        previews = self.__dict__.get("_linked_previews") or {}
+        for fid, ref in due.items():
+            frame = ref()
+            if frame is None:
+                continue
+            if visible and shown.get(fid) is frame and (
+                    self._auto_render or fid not in self._stale):
+                self.render_frame(frame)
+            else:
+                self._stale.add(fid)
+                held = previews.get(fid)
+                if held is not None and held[0] is frame:
+                    held[1].release()
+            item = self._item_for(frame) if shown.get(fid) is frame else None
+            if item is not None:
+                item.update()
+
+    def render_frame(self, frame: MarcoVista, *,
+                     axes: bool = True) -> Optional[QImage]:
         """Fill *frame*: a GL render for the raster styles, the exact
         hidden-line pass for the vector style. Cached by frame identity;
-        the live viewport state always comes back untouched."""
+        the live viewport state always comes back untouched. ``axes``
+        off: drawn without the model's axes (the SVG's «Picture of the
+        view»).
+
+        Inside :meth:`linked_export` the frame is one picture of the
+        export (``export_detail.shoot``): drawn under its camera, then —
+        when its linked point clouds lack detail — waited for with the
+        live view as it was, and drawn under its camera again."""
         if self.missing_scene(frame) is not None:
             # Nothing to render: the frame says its scene is missing.
             for cache in (self.render_cache, self.hlr_cache):
@@ -16050,8 +16227,15 @@ class ComposerWindow(QMainWindow):
             self._touch_frame_sheet(frame)      # its picture in Sheets
             return None
 
+        vp = self._window.viewport
+        # The linked point clouds' detail it lacks: waited for in an
+        # export, asked for on screen (_linked_for).
+        from views.viewport.export_detail import has_linked, linked_kw, shoot
+        policy = getattr(self, "_linked_for", None)
+        detail = (policy(frame) if policy is not None and has_linked(vp)
+                  else None)
+
         def run():
-            vp = self._window.viewport
             # The model view's own style, put back afterwards: a frame
             # render must not clear a style the window had set.
             prev = (getattr(vp, "plano_style", None),
@@ -16093,12 +16277,28 @@ class ComposerWindow(QMainWindow):
                 vp._export_profile_px = 1 if screen else pen_px(
                     getattr(frame, "pen_profile_mm", 0.35), dpi)
                 return vp.render_image(w_px, h_px, overlays=False,
-                                       sharp_shadows=not screen)
+                                       sharp_shadows=not screen,
+                                       **linked_kw(vp, detail))
             finally:
                 (vp.plano_style, vp.style_override,
                  vp._export_edge_px, vp._export_profile_px) = prev
 
-        image = self._with_frame_camera(frame, run)
+        def picture():
+            # The frame's whole state applied around its one render, and
+            # put back: an export waits between two of these.
+            shown = getattr(vp.scene, "show_axes", True)
+            if not axes:
+                vp.scene.show_axes = False
+            try:
+                return self._with_frame_camera(frame, run)
+            finally:
+                if not axes:
+                    vp.scene.show_axes = shown
+
+        # On another sheet than the one on show (on_sheet): back on that
+        # one while the frame waits, what runs then sees it as it is.
+        sheet = self.__dict__.get("_sheet_hold") or (None, None)
+        image = shoot(detail, vp, picture, leave=sheet[0], enter=sheet[1])
         if image is not None and image.hasAlphaChannel():
             # The FBO read-back comes back labelled premultiplied while a
             # translucent face (the water, opacity 0.75) leaves alpha ≈ 0.8
@@ -16144,14 +16344,19 @@ class ComposerWindow(QMainWindow):
             "PDF (*.pdf)")
         if not path:
             return
-        troubled = self.export_all_pdf(path, sheets)
+        from views.viewport.export_detail import ExportCancelled
+        try:
+            with self.linked_export(tr("Export all sheets (PDF)…")) as detail:
+                troubled = self.export_all_pdf(path, sheets)
+        except ExportCancelled:
+            self.statusBar().showMessage(tr("Export cancelled"), 5000)
+            return
         if troubled:
             self.statusBar().showMessage(
                 tr("Exported {name} — but a view would not render on {sheets}",
                    name=path, sheets=", ".join(troubled)), 10000)
         else:
-            self.statusBar().showMessage(tr("Exported {name}", name=path),
-                                         4000)
+            self._say_exported(path, detail)
 
     def frame_line_groups(self, frame: MarcoVista) -> list:
         """The frame's hidden-line view as the line groups the DXF and SVG
@@ -16244,12 +16449,18 @@ class ComposerWindow(QMainWindow):
             hold=self._window.viewport)
         if not ok:
             return
+        from views.viewport.export_detail import ExportCancelled
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            with faces_progress(self, self._window.viewport):
+            # The frame's picture, if asked, waits for its linked point
+            # clouds' detail (the dialog's previews never do).
+            with faces_progress(self, self._window.viewport), \
+                    self.linked_export(tr("Export view as SVG…")) as detail:
                 self.export_frame_svg(frame, path, faces=opts, paper=paper,
                                       builder=builder)
-        except SvgCancelled:
+            if detail is not None and detail.incomplete:
+                self._say_exported(path, detail)
+        except (SvgCancelled, ExportCancelled):
             self.statusBar().showMessage(tr("SVG export cancelled"), 5000)
         finally:
             QApplication.restoreOverrideCursor()
@@ -16275,11 +16486,7 @@ class ComposerWindow(QMainWindow):
         if axes or not shown:
             image = self.render_frame(frame)
         else:
-            vp.scene.show_axes = False
-            try:
-                image = self.render_frame(frame)
-            finally:
-                vp.scene.show_axes = True
+            image = self.render_frame(frame, axes=False)
             self.render_frame(frame)        # the sheet's own, axes and all
         rect = self._with_frame_camera(frame, lambda: view_rect(vp.camera))
         return image, rect
@@ -16335,13 +16542,44 @@ class ComposerWindow(QMainWindow):
         return "sheets.pdf"
 
     def _on_export_pdf(self) -> None:
-        self.refresh_all_frames()
         path, _ = file_dialogs.getSaveFileName(
             self, tr("Export PDF…"), self.default_pdf_path(), "PDF (*.pdf)")
         if not path:
             return
-        self.export_pdf(path)
-        self.statusBar().showMessage(tr("Exported {name}", name=path), 4000)
+        done, detail = self._export_fresh(tr("Export PDF…"),
+                                          lambda: self.export_pdf(path))
+        if done:
+            self._say_exported(path, detail)
+
+    def _export_fresh(self, title: str, write):
+        """Every frame of the sheet drawn again for an export, waiting for
+        its linked point clouds' detail, and ``write()`` painting them — in
+        ONE :meth:`linked_export`: nothing draws a frame on screen in
+        between (:func:`~views.viewport.export_detail.later`), so what is
+        written is what the export drew. Ask for the file first: its dialog
+        runs the events. ``(True, the wait)`` — None for a model without
+        linked clouds — or ``(False, None)`` when the user cancelled it:
+        said, nothing written."""
+        from views.viewport.export_detail import ExportCancelled
+        try:
+            with self.linked_export(title) as detail:
+                self.refresh_all_frames()
+                write()
+        except ExportCancelled:
+            self.statusBar().showMessage(tr("Export cancelled"), 5000)
+            return False, None
+        return True, detail
+
+    def _say_exported(self, name, detail=None) -> None:
+        """«Exported», or that some point cloud detail was still loading
+        when a picture of the export had to be drawn (``detail``)."""
+        if detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=name), 10000)
+        else:
+            self.statusBar().showMessage(tr("Exported {name}", name=name),
+                                         4000)
 
     #: Default resolution of an image export, dots per inch.
     IMAGE_EXPORT_DPI = 200
@@ -16352,7 +16590,6 @@ class ComposerWindow(QMainWindow):
         the resolution; the page comes out at its paper size × dpi."""
         from PySide6.QtCore import QSettings
         from PySide6.QtWidgets import QInputDialog
-        self.refresh_all_frames()
         path, chosen = file_dialogs.getSaveFileName(
             self, tr("Export image…"), "lamina.png",
             "PNG (*.png);;JPEG (*.jpg *.jpeg)")
@@ -16368,8 +16605,10 @@ class ComposerWindow(QMainWindow):
         if not ok:
             return
         st.setValue("composer/image_dpi", int(dpi))
-        self.export_image(path, dpi)
-        self.statusBar().showMessage(tr("Exported {name}", name=path), 4000)
+        done, detail = self._export_fresh(
+            tr("Export image…"), lambda: self.export_image(path, dpi))
+        if done:
+            self._say_exported(path, detail)
 
     def export_image(self, path: str, dpi: float = IMAGE_EXPORT_DPI) -> None:
         """Write the current sheet to ``path`` as a raster image: white
@@ -16524,29 +16763,37 @@ class ComposerWindow(QMainWindow):
             comps = [c for c in comps if id(c) in wanted]
         writer = QPdfWriter(path)
         writer.setResolution(RENDER_DPI)
-        return self._paint_atlas(writer, comps, RENDER_DPI)
+        # The frames wait for their linked point clouds' detail; Cancel
+        # raises ExportCancelled before a page is begun: no file.
+        with self.linked_export(tr("Export all sheets (PDF)…")):
+            return self._paint_atlas(writer, comps, RENDER_DPI)
 
     def _paint_atlas(self, device, comps, dpi) -> list:
         """Paint ``comps`` on ``device`` (a PDF writer or a printer), one
         page each at its own paper size and orientation. Returns the names
-        of the sheets where a frame would not render."""
+        of the sheets where a frame would not render.
+
+        Every sheet's frames are rendered first, then the pages painted:
+        an export waits in the renders for its linked point clouds' detail
+        (:meth:`linked_export`), and its Cancel (``ExportCancelled``) stops
+        it there — before a page is begun, so no file is written and no
+        print job sent (no ``except Exception`` takes it for a frame's
+        error)."""
         painter = None
         troubled: list = []
+        for comp in comps:
+            for f in comp.frames:              # fresh renders per sheet
+                try:
+                    with self.on_sheet(comp):
+                        self.render_frame(f)
+                except Exception:  # noqa: BLE001 — one frame, not the doc
+                    import traceback
+                    traceback.print_exc()
+                    self._forget_frame(f)
+                    if comp.name not in troubled:
+                        troubled.append(comp.name)
         try:
             for i, comp in enumerate(comps):
-                for f in comp.frames:          # fresh renders per sheet
-                    saved = self.comp
-                    self.comp = comp
-                    try:
-                        self.render_frame(f)
-                    except Exception:  # noqa: BLE001 — one frame, not the doc
-                        import traceback
-                        traceback.print_exc()
-                        self._forget_frame(f)
-                        if comp.name not in troubled:
-                            troubled.append(comp.name)
-                    finally:
-                        self.comp = saved
                 device.setPageSize(sheet_page_size(comp))
                 device.setPageOrientation(
                     QPageLayout.Landscape if comp.landscape
@@ -16596,11 +16843,24 @@ class ComposerWindow(QMainWindow):
             if not dlg.exec():                   # cancelled
                 return False
         dpi = float(printer.resolution() or RENDER_DPI)
-        troubled = self._paint_atlas(printer, sheets, dpi)
+        from views.viewport.export_detail import ExportCancelled
+        try:
+            # The frames wait for their linked point clouds' detail; Cancel
+            # stops it before a page is begun: nothing goes to print.
+            with self.linked_export(tr("Print all…"),
+                                    parent=parent) as detail:
+                troubled = self._paint_atlas(printer, sheets, dpi)
+        except ExportCancelled:
+            self.statusBar().showMessage(tr("Printing cancelled"), 5000)
+            return False
         if troubled:
             self.statusBar().showMessage(
                 tr("Printed — but a view would not render on {sheets}",
                    sheets=", ".join(troubled)), 10000)
+        elif detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Printed, but some point cloud detail was still loading: "
+                "those parts are coarser"), 10000)
         return True
 
     def _set_field_context(self, comp) -> None:

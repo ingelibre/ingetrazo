@@ -146,6 +146,12 @@ class InteractionMixin:
         self.axis_lock = None
         self._hover_entity = None  # stale highlight from the previous tool
         self.inference.clear_references()
+        if tool is None or not getattr(tool, "uses_snap", False):
+            # A tool that does not snap never asks the linked clouds' snap
+            # again: the nodes asked for under the cursor go now.
+            forget = getattr(self, "_forget_cursor", None)
+            if forget is not None:
+                forget(now=True)
         if tool is not None:
             tool.on_activate(self)
         self._apply_tool_cursor()
@@ -304,6 +310,10 @@ class InteractionMixin:
         if self.active_tool is not None:
             self.active_tool.on_deactivate(self)
             self.active_tool = None
+        # No tool, no snap: the nodes asked for under the cursor go now.
+        forget = getattr(self, "_forget_cursor", None)
+        if forget is not None:
+            forget(now=True)
         self._hover_entity = None
         self.last_snap = None
         self.nav_mode = mode
@@ -321,6 +331,11 @@ class InteractionMixin:
         if self._hover_entity is not None:
             self._hover_entity = None
             self.update()
+        # The nodes a linked cloud brought for the cursor's snap are not
+        # wanted with the cursor gone (StreamedCloudMixin).
+        forget = getattr(self, "_forget_cursor", None)
+        if forget is not None:
+            forget(now=True)
         super().leaveEvent(ev)
 
     # ---- Input --------------------------------------------------------------
@@ -366,6 +381,12 @@ class InteractionMixin:
                   or self._face_or_image_in_front(x, y)
                   or self.pick_image_plane(x, y)
                   or self.pick_locked_image_plane(x, y))
+        if picked is None:
+            # A point cloud on an unlocked layer, last, as the Select tool
+            # has it: the model drawn over a scan takes the click first
+            # (#1920).
+            pick_cloud = getattr(self, "pick_point_cloud", None)
+            picked = pick_cloud(x, y) if pick_cloud is not None else None
         if picked is not None and picked not in self.scene.selection:
             self.scene.select([picked])
             self.update()

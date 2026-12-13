@@ -229,7 +229,8 @@ class BridgeTools:
         live = max(vp.width(), 1) / max(vp.height(), 1)
         overlays = view is None and not fit \
             and abs(width / height - live) < 0.01
-        try:
+
+        def aim():
             cam.aspect = width / height
             if view is not None:
                 cam.set_view(view)
@@ -240,19 +241,52 @@ class BridgeTools:
                 lo, hi = vp.scene.bounds()
                 if lo is not None:
                     cam.fit_box(lo, hi)
-            image = vp.render_image(width, height, overlays=overlays)
-        finally:
+
+        def back():
             (cam.target, cam.distance, cam.yaw, cam.pitch,
              cam.perspective, cam.two_point, cam.aspect, oblique) = saved
             cam.oblique = oblique
+
+        try:
+            aim()
+            # Given back while the picture waits for point cloud detail,
+            # aimed again to draw it.
+            image = self._render_waiting(vp, width, height,
+                                         overlays=overlays, leave=back,
+                                         enter=aim)
+        finally:
+            back()
         if image is None or image.isNull():
             raise RuntimeError("the view did not render (" + NO_GL + ")")
         return image
 
-    def _render_view(self, width: int, height: int | None):
+    @staticmethod
+    def _render_waiting(vp, width, height, leave=None, enter=None, **kw):
+        """``vp.render_image``, waiting for the linked point clouds'
+        detail the picture lacks (``views.viewport.export_detail``) —
+        with no dialog, and :data:`~views.viewport.export_detail.
+        BRIDGE_WAIT_S` at most, the call's pictures together
+        (``export_detail.call_deadline``, which the bridge's dispatcher
+        opens): the agent judges what it built by this picture, and nobody
+        is at the screen to answer one. ``leave``/``enter``: put the view
+        back while it waits, and as the picture wants it again (see
+        ``export_detail.shoot``). A model without linked clouds draws
+        once, as it always did."""
+        from views.viewport.export_detail import (BRIDGE_WAIT_S,
+                                                  export_session, linked_kw,
+                                                  shoot)
+        with export_session([vp], dialog=False,
+                            limit_s=BRIDGE_WAIT_S) as detail:
+            return shoot(detail, vp, lambda: vp.render_image(
+                width, height, **kw, **linked_kw(vp, detail)),
+                leave=leave, enter=enter)
+
+    def _render_view(self, width: int, height: int | None, leave=None,
+                     enter=None):
         if not self._has_gl():
             raise RuntimeError(NO_GL)
-        image = self._viewport.render_image(width, height)
+        image = self._render_waiting(self._viewport, width, height,
+                                     leave=leave, enter=enter)
         if image is None or image.isNull():
             raise RuntimeError("the view did not render (" + NO_GL + ")")
         return image
@@ -267,19 +301,23 @@ class BridgeTools:
                        for f in comp.frames)
         if needs_gl and not self._has_gl():
             raise RuntimeError(NO_GL)
-        saved = composer.comp
-        composer.comp = comp
         blank = []
-        try:
-            for f in comp.frames:
-                try:
-                    composer.render_frame(f)
-                except Exception:  # noqa: BLE001 — one view, not the sheet
-                    composer._forget_frame(f)
-                    blank.append(f.list_name or f.title_text or f.view_key)
+        # On the sheet it was on again while a frame waits (on_sheet).
+        with composer.on_sheet(comp):
+            # Its frames wait for the linked point clouds' detail as the
+            # screenshot does (_render_waiting): no dialog, within the
+            # call's time. A Cancel is no frame's error: no except
+            # Exception takes it (ExportCancelled).
+            from views.viewport.export_detail import BRIDGE_WAIT_S
+            with composer.linked_export(dialog=False, limit_s=BRIDGE_WAIT_S):
+                for f in comp.frames:
+                    try:
+                        composer.render_frame(f)
+                    except Exception:  # noqa: BLE001 — one view, not the sheet
+                        composer._forget_frame(f)
+                        blank.append(f.list_name or f.title_text
+                                     or f.view_key)
             return run(composer), blank
-        finally:
-            composer.comp = saved
 
     # ---- Looking ------------------------------------------------------------
     def _tool_get_scene_info(self) -> dict:

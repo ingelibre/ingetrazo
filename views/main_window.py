@@ -1454,12 +1454,16 @@ class MainWindow(QMainWindow):
                 d.untitled_no = self._free_untitled_no()
         self._doc.untitled_no = n
         try:
-            igz_format.load_into(self.viewport.scene, slot)
+            # Never saved: its linked clouds have no folder to be relative
+            # to, only their absolute paths.
+            igz_format.load_into(self.viewport.scene, slot, link_dir=None)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, tr("Open failed"), str(exc))
             return
         self.viewport.history.clear()
         self.viewport.reset_texture_cache()
+        self._index_point_clouds()
+        self._find_linked_clouds()
         self._current_path = None
         self._import_name = None
         self._saved_version = -1        # recovered ≠ saved: title shows *
@@ -4885,6 +4889,12 @@ class MainWindow(QMainWindow):
         QSettings().setValue(self._INFERENCES_OFF_KEY,
                              ",".join(sorted(disabled_snap_toggles())))
         self._sync_inference_menu()
+        # «Point clouds» has a second switch in the Georef tray («Snap to
+        # points», #1920): the two must always read alike.
+        tray = getattr(self, "georef_tray", None)
+        base_map = getattr(tray, "base_map", None)
+        if base_map is not None:
+            base_map.sync_point_clouds()
         for vp in self.all_viewports():
             vp.update()
 
@@ -7508,6 +7518,11 @@ class MainWindow(QMainWindow):
             cmds.append(DeleteTextLabelsCommand(labels))
         if paths:
             cmds.append(DeleteGeoPathsCommand(paths))
+        from georef.pointcloud import CloudBase
+        clouds = [c for c in sel if isinstance(c, CloudBase)]
+        if clouds:
+            from core.history import RemovePointCloudsCommand
+            cmds.append(RemovePointCloudsCommand(clouds))
         if cmds:
             self.viewport.history.execute(
                 cmds[0] if len(cmds) == 1 else CompoundCommand(cmds))
@@ -9233,9 +9248,11 @@ class MainWindow(QMainWindow):
         return QVector3D(*map(float, lo)), QVector3D(*map(float, hi))
 
     def _point_cloud_bounds(self):
-        """World box of the visible point clouds, or None."""
+        """World box of the visible point clouds, where they are placed
+        (#1920), or None."""
         from PySide6.QtGui import QVector3D
-        boxes = [c.bounds() for c in self.viewport._visible_point_clouds()]
+        boxes = [c.world_bounds()
+                 for c in self.viewport._visible_point_clouds()]
         boxes = [b for b in boxes if b[0] is not None]
         if not boxes:
             return None
@@ -10800,7 +10817,9 @@ class MainWindow(QMainWindow):
         geometry and the undo history are not touched — nor the document's
         bakes and the pick index: redoing them cost seconds, and the extra
         views that come next share a lazy mesh's bake only while this one
-        still holds it (#1092)."""
+        still holds it (#1092). With the contexts shared (main.py's
+        ``_share_gl_contexts``) Qt keeps the context and this costs one
+        upload; a QApplication made without it still gets a new one."""
         vp.forget_uploads()
         vp._vbo_parts.clear()
         vp._edges_version = -1
@@ -11933,9 +11952,12 @@ class MainWindow(QMainWindow):
         self.viewport.setUpdatesEnabled(False)
         try:
             try:
+                # The links of linked point clouds are relative to the
+                # DOCUMENT's folder, its auto-saved copy's too.
                 igz_format.load_into(self.viewport.scene,
                                      slot if recovered else path,
-                                     progress=guarded_cb)
+                                     progress=guarded_cb,
+                                     link_dir=Path(path).absolute().parent)
             except _OpenAborted:
                 dlg.close()
                 self._finish_aborted_open()
@@ -12005,6 +12027,8 @@ class MainWindow(QMainWindow):
         self.georef_tray.base_map.sync_from_document()
         self.georef_tray.base_map.sync_photo_mesh()
         self.georef_tray.base_map.sync_point_clouds()
+        self._index_point_clouds()
+        self._find_linked_clouds()
         repaired = getattr(self.viewport.scene, "load_repairs", 0)
         if repaired:
             # Pieces with a coordinate that is not a number (NaN / inf) were
@@ -14221,21 +14245,25 @@ class MainWindow(QMainWindow):
 
     def _on_import_point_cloud(self) -> None:
         """Import a point cloud (``georef.pointcloud``) as reference to model
-        over: display-only, one undo step, on the survey layer."""
+        over: one undo step, on the point-cloud layer (locked as it comes
+        in, so the scan is not knocked out of place)."""
         path_str, _ = file_dialogs.getOpenFileName(
             self, tr("Import point cloud"), "",
-            tr("Point clouds (*.las *.ply *.xyz *.txt *.csv *.pts);;"
+            tr("Point clouds (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;"
                "All files (*)"))
         if path_str:
             self.import_point_cloud(Path(path_str))
 
     def import_point_cloud(self, path: Path) -> bool:
         """Read ``path`` off the UI thread and add it to the document. A
-        second cloud reuses the first one's offset so the scans line up."""
+        second cloud reuses the first one's offset so the scans line up.
+        A COPC file is LINKED, not read whole (``georef.copc_cloud``):
+        here only its header and index are read; its points come in the
+        background as the views draw it."""
         from PySide6.QtGui import QVector3D
 
         from core.history import AddPointCloudCommand
-        from core.layers import SURVEY_LAYER
+        from core.layers import POINT_CLOUD_LAYER
         from georef.pointcloud import DEFAULT_MAX_POINTS
 
         scene = self.viewport.scene
@@ -14255,39 +14283,141 @@ class MainWindow(QMainWindow):
                     else str(exc))
             QMessageBox.critical(self, tr("Import failed"), text)
             return False
-        cloud.layer = SURVEY_LAYER
+        # Its own layer, made LOCKED when the import creates it, as a scan
+        # is meant to stay where its survey put it: a click on it reaches
+        # the model drawn over it, and no tool takes it until the layer is
+        # unlocked (#1920). One the user already unlocked stays unlocked.
+        cloud.layer = POINT_CLOUD_LAYER
+        # A linked cloud's nodes are asked for by the views at their next
+        # frame, those their cameras need (views/viewport/streamed_clouds).
         self.viewport.history.execute(AddPointCloudCommand(cloud))
         self.georef_tray.base_map.sync_point_clouds()
-        lo, hi = cloud.bounds()
+        lo, hi = cloud.world_bounds()
         if lo is not None:
             self.viewport.camera.fit_box(QVector3D(*map(float, lo)),
                                          QVector3D(*map(float, hi)))
         self.viewport.update()
         note = self._survey_note(cloud.offset)
-        if cloud.thinned:
+        if cloud.streamed:
+            note += "  ·  " + tr("Linked, not copied into the document: "
+                                 "keep the file where it is")
+        elif cloud.thinned:
             note += "  ·  " + tr(
                 "{kept:,} of {total:,} points kept",
                 kept=cloud.point_count, total=cloud.total_points)
+        # Why a click on the scan selects nothing and no tool moves it: say
+        # so while the layer is locked, not after the user unlocked it.
+        layer = scene.layer(POINT_CLOUD_LAYER)
+        if layer is not None and layer.locked:
+            note += "  ·  " + tr(
+                "On the locked «{layer}» layer: unlock it to move the cloud",
+                layer=POINT_CLOUD_LAYER)
         self.statusBar().showMessage(
             tr("Imported {name}", name=path.name) + note, 8000)
         return True
 
+    def _index_point_clouds(self) -> None:
+        """Make the snap index of the document's clouds on a thread
+        (``georef.pointcloud.index_in_background``). An opened scan has
+        none — the import makes it in its reading thread, a document does
+        not store it — and the first hover made it on the UI thread: the
+        cursor stood still for a second or more over five million points.
+        The snap leaves a cloud out until its index is there.
+        ``_cloud_indexing`` is the thread, or ``None``. A linked cloud has
+        no points to index (the snap leaves it out for now)."""
+        from georef.pointcloud import index_in_background
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if not c.streamed]
+        self._cloud_indexing = index_in_background(clouds) if clouds else None
+
+    def _find_linked_clouds(self) -> None:
+        """Look for the files of the document's linked point clouds — off
+        the UI thread (``georef.copc_loader``): a scan on a drive that does
+        not answer must not hold the window — and say once which could not
+        be opened (:meth:`_on_linked_clouds_found`)."""
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if c.streamed]
+        if not clouds:
+            return
+        from georef.copc_loader import copc_loader
+        copc_loader().resolve(clouds, done=self._on_linked_clouds_found)
+
+    def _on_linked_clouds_found(self, clouds) -> None:
+        """The linked clouds of an opened document have their answers: the
+        trays and views show them, and the status bar names those that
+        could not be opened (their boxes stay drawn)."""
+        lost = [c for c in clouds if c.status != "ready"]
+        tray = getattr(self, "georef_tray", None)
+        if tray is not None:
+            tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        if lost:
+            self.statusBar().showMessage(tr(
+                "Linked point clouds not opened: {names}. Find them with "
+                "«Relocate…» in Site and terrain.",
+                names=", ".join(c.name for c in lost)), 12000)
+
+    def relocate_point_cloud(self, cloud, path=None) -> bool:
+        """Point the linked ``cloud`` at its file again — asked for with a
+        file dialog unless ``path`` is given — as one undo step
+        (``RelinkPointCloudCommand``). The file is opened off the UI
+        thread; picking it is the user's say-so to open a file on another
+        computer, which the document alone never gets."""
+        import os
+        from core.history import RelinkPointCloudCommand
+        from georef.copc_cloud import NoEngine, network_host, open_file
+        if path is None:
+            start = ""
+            if network_host(cloud.path) is None:
+                start = os.path.dirname(cloud.path)
+            path_str, _ = file_dialogs.getOpenFileName(
+                self, tr("Relocate «{name}»", name=cloud.name), start,
+                tr("COPC point clouds (*.copc.laz);;All files (*)"))
+            if not path_str:
+                return False
+            path = Path(path_str)
+        path = Path(path)
+        dlg, cb = self._import_progress(tr("Opening {name}…", name=path.name))
+        opened, exc = self._read_off_ui(lambda: open_file(path), cb)
+        dlg.close()
+        if exc is not None or opened is None:
+            if isinstance(exc, NoEngine):
+                text = tr(exc.template, **exc.fields)
+            else:
+                text = (tr("{name}: the file cannot be read", name=path.name)
+                        + "\n\n" + (str(exc) or type(exc).__name__))
+            QMessageBox.warning(self, tr("Open failed"), text)
+            return False
+        self.viewport.history.execute(RelinkPointCloudCommand(cloud, opened))
+        self.georef_tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        return True
+
     def _load_point_cloud_threaded(self, path, cap, offset, cb):
         """``(cloud, exc)``: the file read off the UI thread — a scanner
-        station is hundreds of megabytes. Nothing here touches ``Scene``."""
-        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
+        station is hundreds of megabytes; a COPC file is linked, its
+        header and index read (``georef.copc_cloud.load_or_link``).
+        Nothing here touches ``Scene``."""
+        from georef.copc_cloud import load_or_link
+        return self._read_off_ui(lambda: load_or_link(path, cap, offset),
+                                 cb)
 
-        from georef.pointcloud import load_point_cloud
+    def _read_off_ui(self, work, cb):
+        """``(result, exc)`` of ``work()`` run on a thread of its own while
+        the window waits in an event loop (the import's progress bar
+        stays alive). ``work`` must not touch ``Scene``."""
+        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
 
         class _Worker(QObject):
             progressed = Signal(float, str)
-            finished = Signal(object, object)       # (cloud, exc)
+            finished = Signal(object, object)       # (result, exc)
 
             def run(self):
                 try:
                     self.progressed.emit(0.1, "Reading points…")
-                    cloud = load_point_cloud(path, cap, offset=offset)
-                    self.finished.emit(cloud, None)
+                    self.finished.emit(work(), None)
                 except Exception as exc:  # noqa: BLE001 — reported to caller
                     self.finished.emit(None, exc)
 
@@ -14295,23 +14425,35 @@ class MainWindow(QMainWindow):
         worker = _Worker()
         worker.moveToThread(thread)
         result = {}
-        # A bound method, for the reason _load_photomesh_threaded gives.
-        self._photo_progress = cb
-        worker.progressed.connect(self._on_photo_progress, Qt.QueuedConnection)
         loop = QEventLoop()
 
-        def _done(cloud, exc):
-            result.update(cloud=cloud, exc=exc)
-            loop.quit()
+        # Both answers through a QObject of the UI thread, as in
+        # _parse_skp_threaded, so they come in the order they were sent. The
+        # end went to a bare function, which a queued connection runs on
+        # the worker: its loop.quit() returned here before the progress was
+        # delivered, and that progress came after the caller had closed the
+        # bar and showed it again, window-modal with no Cancel, over the
+        # window until closed by hand. A COPC link reads only a header, so
+        # its import nearly always did.
+        class _Relay(QObject):
+            def on_progress(self, fraction, text):
+                cb(fraction, text)
 
-        worker.finished.connect(_done, Qt.QueuedConnection)
+            def on_finished(self, value, exc):
+                result.update(value=value, exc=exc)
+                loop.quit()
+
+        relay = _Relay(self)
+        worker.progressed.connect(relay.on_progress, Qt.QueuedConnection)
+        worker.finished.connect(relay.on_finished, Qt.QueuedConnection)
         thread.started.connect(worker.run)
         thread.start()
         loop.exec()
         thread.quit()
         thread.wait()
         worker.deleteLater()
-        return result.get("cloud"), result.get("exc")
+        relay.deleteLater()
+        return result.get("value"), result.get("exc")
 
     def _on_import_georef(self) -> None:
         """Import a KML/KMZ/GeoJSON alignment as georeferenced GeoPath traces —
@@ -14591,6 +14733,7 @@ class MainWindow(QMainWindow):
         from core.sun import scene_sun_direction
         from views.export_svg_dialog import (SvgCancelled, ask_svg_options,
                                              faces_progress)
+        from views.viewport.export_detail import ExportCancelled, export_session
         scene = self.viewport.scene
         builder = [self.view_svg_builder()]
         views = list(getattr(scene, "saved_views", []) or [])
@@ -14618,10 +14761,18 @@ class MainWindow(QMainWindow):
                 return
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                with faces_progress(self, self.viewport):
-                    text, n = builder[0].build(opts, paper)
+                # The picture of the view, if asked, waits for the linked
+                # point clouds' detail (the dialog's previews never do).
+                with faces_progress(self, self.viewport), export_session(
+                        [self._active_view()], self,
+                        title=tr("Export current view as SVG")) as detail:
+                    self.__dict__["_svg_linked"] = detail
+                    try:
+                        text, n = builder[0].build(opts, paper)
+                    finally:
+                        self.__dict__.pop("_svg_linked", None)
                 Path(path).write_text(text, encoding="utf-8")
-            except SvgCancelled:
+            except (SvgCancelled, ExportCancelled):
                 QApplication.restoreOverrideCursor()
                 self.statusBar().showMessage(tr("SVG export cancelled"), 5000)
                 return
@@ -14633,6 +14784,11 @@ class MainWindow(QMainWindow):
         finally:
             if switch is not None:
                 switch.restore()
+        if detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=path), 10000)
+            return
         self.statusBar().showMessage(
             tr("Exported {n} lines to {name}", n=n, name=path), 5000)
 
@@ -14652,19 +14808,30 @@ class MainWindow(QMainWindow):
             # «Hide the axes»: the picture without them, the view as it was.
             shown = getattr(vp.scene, "show_axes", True)
             vp.scene.show_axes = shown and axes
+            # The export's own build waits for the linked point clouds'
+            # detail (_on_export_view_svg); the dialog's previews do not.
+            from views.viewport.export_detail import linked_kw
+            linked = linked_kw(vp, self.__dict__.get("_svg_linked"))
             try:
                 if aspect is None:
                     picture = vp.render_image(width_px, overlays=False,
-                                              sharp_shadows=True)
+                                              sharp_shadows=True, **linked)
                 else:
                     # A window of the sheet's shape (the camera is already
                     # widened to it): the picture has that shape too.
                     picture = vp.render_image(
                         width_px, max(64, round(width_px / aspect)),
-                        overlays=False, sharp_shadows=True)
+                        overlays=False, sharp_shadows=True, **linked)
             finally:
                 vp.scene.show_axes = shown
             return picture, view_rect(vp.camera)
+
+        def shoot(render):
+            # The export's picture, its window and selection applied by
+            # ``render`` and put back: it waits for the linked point
+            # clouds' detail between two of them, the view as it was.
+            from views.viewport.export_detail import shoot as export_shot
+            return export_shot(self.__dict__.get("_svg_linked"), vp, render)
 
         @contextmanager
         def picture_alone():
@@ -14693,7 +14860,8 @@ class MainWindow(QMainWindow):
                               vp.camera, vp.scene.selection_bounds()
                               if selection else
                               (self._extents_bounds() or (None, None))),
-                          isolate_picture=picture_alone)
+                          isolate_picture=picture_alone,
+                          shoot=shoot)
 
     def _export_view_lines(self, path: str, save, failed: str) -> None:
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -14768,12 +14936,28 @@ class MainWindow(QMainWindow):
         # With a camera frame (Camera Settings ▸ Frame) the picture is
         # the framed shot, ``width`` wide, not the whole view.
         # With several views, the one worked in, as Styles and Shift+P.
-        image = self._active_view().render_image(
-            width, sharp_shadows=True, transparent=transparent,
-            crop_to_frame=True, defined_shadows=defined_shadows)
+        from views.viewport.export_detail import (ExportCancelled,
+                                                  export_session, linked_kw)
+        vp = self._active_view()
+        try:
+            # The linked point clouds' detail it lacks is waited for.
+            with export_session([vp], self,
+                                title=tr("Export Image")) as detail:
+                image = vp.render_image(
+                    width, sharp_shadows=True, transparent=transparent,
+                    crop_to_frame=True, defined_shadows=defined_shadows,
+                    **linked_kw(vp, detail))
+        except ExportCancelled:
+            self.statusBar().showMessage(tr("Export cancelled"), 5000)
+            return
         if image is None or image.isNull() or not image.save(str(path)):
             QMessageBox.critical(self, tr("Export Image failed"),
                                  tr("Could not render or save the image."))
+            return
+        if detail is not None and detail.incomplete:
+            self.statusBar().showMessage(tr(
+                "Exported {name}, but some point cloud detail was still "
+                "loading: those parts are coarser", name=path.name), 10000)
             return
         self.statusBar().showMessage(
             tr("Exported image {w}×{h} → {name}",
