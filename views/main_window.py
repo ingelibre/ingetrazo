@@ -14425,22 +14425,34 @@ class MainWindow(QMainWindow):
         worker = _Worker()
         worker.moveToThread(thread)
         result = {}
-        # A bound method, for the reason _load_photomesh_threaded gives.
-        self._photo_progress = cb
-        worker.progressed.connect(self._on_photo_progress, Qt.QueuedConnection)
         loop = QEventLoop()
 
-        def _done(value, exc):
-            result.update(value=value, exc=exc)
-            loop.quit()
+        # Both answers through a QObject of the UI thread, as in
+        # _parse_skp_threaded, so they come in the order they were sent. The
+        # end went to a bare function, which a queued connection runs on
+        # the worker: its loop.quit() returned here before the progress was
+        # delivered, and that progress came after the caller had closed the
+        # bar and showed it again, window-modal with no Cancel, over the
+        # window until closed by hand. A COPC link reads only a header, so
+        # its import nearly always did.
+        class _Relay(QObject):
+            def on_progress(self, fraction, text):
+                cb(fraction, text)
 
-        worker.finished.connect(_done, Qt.QueuedConnection)
+            def on_finished(self, value, exc):
+                result.update(value=value, exc=exc)
+                loop.quit()
+
+        relay = _Relay(self)
+        worker.progressed.connect(relay.on_progress, Qt.QueuedConnection)
+        worker.finished.connect(relay.on_finished, Qt.QueuedConnection)
         thread.started.connect(worker.run)
         thread.start()
         loop.exec()
         thread.quit()
         thread.wait()
         worker.deleteLater()
+        relay.deleteLater()
         return result.get("value"), result.get("exc")
 
     def _on_import_georef(self) -> None:
