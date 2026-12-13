@@ -6,6 +6,8 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- **Render Studio 0.31.0:** retoca la imagen final sin volver a renderizar (distancia: niebla, profundidad de campo y cielo nuevo; un material; la luz directa, rebotada y los reflejos), y exporta un **PSD de 16 bits con capas** para GIMP, Krita o Photoshop. Además: botón Auto junto a Focus en Cámara, estrellas detrás de las nubes y reflejadas en el mar, nubes más grises en días cubiertos, y el fondo panorámico 360° compartido con Estilos — gracias a @moominot.
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.

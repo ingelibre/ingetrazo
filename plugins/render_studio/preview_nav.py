@@ -88,6 +88,17 @@ class Navigator:
             _log.debug("no pivot under the pointer", exc_info=True)
         return pivot, depth
 
+    def focus_at(self, fx: float, fy: float):
+        """The distance (metres, along the view direction: what the camera focuses at) of the model under the point ``(fx, fy)`` of the
+        picture, as shares of its width and height; ``None`` on sky and ground, or in an IngeTrazo that cannot say."""
+        try:
+            with self._as_viewports_camera() as vp:
+                point = vp._model_point_at(*self._in_viewport(fx, fy))
+                return None if point is None else vp._depth_of(point)
+        except Exception:  # noqa: BLE001 - another IngeTrazo: no focus by click
+            _log.debug("no model point under the pointer", exc_info=True)
+            return None
+
     def orbit(self, dx: float, dy: float, height: float, pivot=None) -> None:
         if getattr(self._viewport(), "_invert_orbit_y", False):
             dy = -dy
@@ -122,12 +133,14 @@ class PreviewView(ZoomView):
     """The window's picture: while ``navigating()``, the mouse moves the camera. ``menu_asked`` is a right click."""
 
     menu_asked = Signal(QPointF)            # the global position of a right click
+    picked = Signal(float, float)           # a click while ``pick_mode``: where in the picture, as shares of its width and height
 
     def __init__(self, parent=None, navigator: Navigator | None = None):
         super().__init__(parent)
         self.navigator = navigator
         self.live_state = False             # the window shows the live view
         self._drag = None                   # (button, last position, pivot, depth)
+        self.pick_mode = False              # the next left click chooses a point of the picture (the focus), and nothing moves
 
     def navigating(self) -> bool:
         return bool(self.live_state and self.navigator is not None and self.navigator.available() and self.has_picture())
@@ -157,7 +170,15 @@ class PreviewView(ZoomView):
             self.viewport().setCursor(Qt.OpenHandCursor)
 
     # -- the mouse ------------------------------------------------------------------------
+    def set_pick_mode(self, on: bool) -> None:
+        self.pick_mode = bool(on)
+        self.viewport().setCursor(Qt.CrossCursor if on else Qt.ArrowCursor)
+
     def mousePressEvent(self, ev) -> None:       # noqa: N802 (Qt)
+        if self.pick_mode and ev.button() == Qt.LeftButton and self.has_picture():
+            self.picked.emit(*self._fraction(ev.position()))
+            ev.accept()
+            return
         if self.navigating() and ev.button() in (Qt.LeftButton, Qt.MiddleButton):
             if ev.modifiers() & Qt.ControlModifier:                      # the picture itself, moved about
                 self._drag = ("picture", ev.position(), None, None)

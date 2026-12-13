@@ -88,6 +88,7 @@ class Param:
     step: float = 0.0             # keeps it in "fine", only when it is not at its default. Of its slider: the step,
     fmt: str = ""                 # how the value is written
     special: str = ""             # and the word its lowest position says
+    auto_show: bool = False       # out of the simple view unless its eye is on, but it appears by itself while it applies
 
 
 def _slider(name, tab, group, key, simple=False, when=()):
@@ -108,6 +109,7 @@ def _build() -> tuple:
     picture = ("background.kind", ("picture",))
     flat = ("background.kind", ("flat",))
     ground = ("ground.on", (True,))
+    custom_ground = ("ground.type", ("custom",))       # (and the ground on: ``applies`` follows the chain)
     textured = ("finish.texture", ("paper", "rough", "canvas", "image"))
     skyline = ("skyline.type", ("mountains", "hills", "forest", "city"))
     return (
@@ -151,6 +153,7 @@ def _build() -> tuple:
               when=textured, simple=True),
         # -- Style: the picture
         _slider("exposure_bias", "style", "image", "image.exposure_bias", simple=True),
+        _slider("highlights", "style", "image", "image.highlights", simple=True),
         _slider("warmth", "style", "image", "image.warmth", simple=True),
         _slider("saturation", "style", "image", "image.saturation", simple=True),
         _slider("vignette", "style", "image", "image.vignette"),
@@ -159,7 +162,7 @@ def _build() -> tuple:
         _fine("surface.albedo_cap", "style", "surface", "Whitest material", "number", 0.8, 0.5, 1.0, 0.01, "{:.0%}",
               hint="No material reflects more than this: white walls keep their shades"),
         _fine("image.contrast", "style", "image", "Tone contrast", "choice", "", choices=tuple(CHOICE_NAMES["image.contrast"])),
-        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN,
+        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN, simple=True,
               hint="The light that comes out white, in kelvin: higher gives a warmer picture. «Warmth» still adds to it"),
         _fine("image.tint", "style", "image", "Green–magenta tint", "number", 0.0, -50.0, 50.0, 1.0, "{:+.0f}"),
         _fine("image.bloom", "style", "image", "Bloom", "number", -0.05, -0.05, 1.0, 0.05, "{:.0%}", special=OWN,
@@ -222,8 +225,8 @@ def _build() -> tuple:
         Param("ground.offset", "environment", "ground", "Height", "number", gr["offset"], -10.0, 10.0, when=ground),
         Param("ground.radius", "environment", "ground", "Size", "number", gr["ground_radius"], 0.0, 5000.0, when=ground),
         Param("ground.grass_radius", "environment", "ground", "Grass radius", "number", gr["grass_radius"], 0.0, 500.0, when=ground),
-        Param("ground.material", "environment", "ground", "Material", "text", None, when=ground, optional=True),
-        Param("ground.material_tile", "environment", "ground", "Material size", "number", 0.0, 0.0, 100.0, when=ground),
+        Param("ground.material", "environment", "ground", "Material", "text", None, when=custom_ground, optional=True, auto_show=True),
+        Param("ground.material_tile", "environment", "ground", "Material size", "number", 0.0, 0.0, 100.0, when=custom_ground, auto_show=True),
         # -- Environment: the far skyline
         Param("skyline.type", "environment", "horizon", "Skyline", "choice", sk["type"], choices=("",) + tuple(presets.SKYLINE_TYPES), simple=True),
         Param("skyline.height", "environment", "horizon", "Peak height", "number", sk["height"], 0.5, 20.0, when=skyline, simple=True),
@@ -279,7 +282,7 @@ def fine_clean(values) -> dict:
 
 
 #: The settings that are sliders of the old format: new key -> its name there.
-SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.warmth": "warmth",
+SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.highlights": "highlights", "image.warmth": "warmth",
                "image.saturation": "saturation", "image.vignette": "vignette", "image.ao": "ao", "image.ao_distance": "ao_distance",
                "sky.sun_scale": "sun_scale", "sky.clouds": "clouds", "sky.stars": "stars", "sky.moon": "moon",
                "fog.amount": "fog", "fog.start": "fog_start"}

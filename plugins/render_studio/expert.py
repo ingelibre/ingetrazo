@@ -141,11 +141,68 @@ class ExpertTab(QWidget):
         self.accordion.toggled.connect(lambda on: QSettings().setValue(_SETTINGS + "accordion", "true" if on else "false"))
         self.config.body_layout.addWidget(self.accordion)
         v.addWidget(self.config)
+        # the Blender that makes the images: where it is, and a way to change it (the same one as the «needs Blender» box)
+        self.blender_card = widgets.Card("Blender", "expert_blender", icon="blender", kind="column")
+        brow = QHBoxLayout()
+        self.blender_path = QLineEdit()
+        self.blender_path.setToolTip("The Blender program that makes the images. IngeTrazo's Render tab uses the same one. "
+                                     "Type a path and press Enter, or use the folder button.")
+        self.blender_path.returnPressed.connect(lambda: panel.set_blender_path(self.blender_path.text()))
+        self.blender_browse = QToolButton()
+        self.blender_browse.setIcon(icons.icon("folder"))
+        self.blender_browse.setFixedWidth(30)
+        self.blender_browse.setToolTip("Choose another Blender…")
+        self.blender_browse.clicked.connect(lambda: panel._browse_blender(self.blender_path.text()))
+        brow.addWidget(self.blender_path, 1)
+        brow.addWidget(self.blender_browse)
+        self.blender_card.body_layout.addLayout(brow)
+        self.blender_msg = QLabel("")
+        self.blender_msg.setWordWrap(True)
+        self.blender_msg.setStyleSheet("color: #b04020")
+        self.blender_msg.setVisible(False)
+        self.blender_card.body_layout.addWidget(self.blender_msg)
+        v.addWidget(self.blender_card)
         self.layout_box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.layout_box.setMinimumContentsLength(8)
 
-        self.rows: dict = {}
-        self.headers: list = []                      # (label, [keys])
+        # The groups and the rows (a mirror of each control: most of this page's cost) are made the first time the page is
+        # looked at or asked for (``rows``, ``headers``): with the Expert mode off, they never are.
+        self._rows: dict = {}
+        self._headers: list = []                     # (label, [keys])
+        self._rows_built = False
+        self.filter.set_shown(shown)
+        for key, control in self.controls.items():
+            for signal in bindings.change_signals(control):
+                signal.connect(self._changed)
+        self._fill_layouts()
+        self.refresh()
+
+    def show_blender(self, found, why: str = "") -> None:
+        """The Blender in use (``found`` as ``find_blender`` gives it, or None) and what went wrong choosing one."""
+        if not self.blender_path.hasFocus():
+            self.blender_path.setText(str(getattr(found, "where", "")) if found is not None else "")
+            self.blender_path.setCursorPosition(0)
+        self.blender_path.setPlaceholderText("No Blender found" if found is None else "")
+        self.blender_msg.setText(why)
+        self.blender_msg.setVisible(bool(why))
+
+    # -- the groups and rows, made when first needed -----------------------------------------
+    @property
+    def rows(self) -> dict:
+        self.ensure_rows()
+        return self._rows
+
+    @property
+    def headers(self) -> list:
+        self.ensure_rows()
+        return self._headers
+
+    def ensure_rows(self) -> None:
+        """Make the groups and their rows, once."""
+        if self._rows_built:
+            return
+        self._rows_built = True
+        v = self.layout()
         for tab_key, (tab_name, groups) in params.TABS.items():
             for group in groups:
                 keys = [p.key for p in params.PARAMS if p.tab == tab_key and p.group == group and p.key in self.controls]
@@ -154,20 +211,18 @@ class ExpertTab(QWidget):
                 header = widgets.Card(f"{tr(tab_name)} ▸ {tr(params.GROUPS[group])}", f"expert_{tab_key}_{group}",
                                       icon=GROUP_ICONS.get(group, "grp_" + group), kind="column")
                 v.addWidget(header)
-                self.headers.append((header, keys))
+                self._headers.append((header, keys))
                 for key in keys:
                     try:
-                        self.rows[key] = _Row(self, params.BY_KEY[key], self.controls[key])
+                        self._rows[key] = _Row(self, params.BY_KEY[key], self.controls[key])
                     except Exception:  # noqa: BLE001 - one control without a mirror must not take the page with it
                         _log.exception("no expert row for %s", key)
                         continue
-                    header.body_layout.addWidget(self.rows[key])
+                    header.body_layout.addWidget(self._rows[key])
         v.addStretch(1)
-        self.filter.set_shown(shown)
-        for key, control in self.controls.items():
-            for signal in bindings.change_signals(control):
-                signal.connect(self._changed)
-        self._fill_layouts()
+        late = getattr(self.panel, "polish_late", None)       # what the panel does to every widget once it is built
+        if late is not None:
+            late(self)
         self.refresh()
 
     # -- the layout ------------------------------------------------------------------------
@@ -286,9 +341,11 @@ class ExpertTab(QWidget):
             model = look_model.from_v1(self.panel.settings_dict())
         except Exception:  # noqa: BLE001 - while the panel is being built
             return
-        model.update({key: self.controls[key].currentData() for key in self.rows
+        if not self._rows_built:                    # nothing to show yet: made when the page is first looked at
+            return
+        model.update({key: self.controls[key].currentData() for key in self._rows
                       if params.BY_KEY[key].local and params.BY_KEY[key].kind == "choice"})
-        for key, row in self.rows.items():
+        for key, row in self._rows.items():
             row.mirror.pull()
             row.show_eye(key in self.filter.shown)
             applies = params.applies(row.param, model)
@@ -304,10 +361,10 @@ class ExpertTab(QWidget):
 
     def _filter_rows(self) -> None:
         words = _plain(self.search.text()).split()
-        for header, keys in self.headers:
+        for header, keys in self._headers:
             any_left = False
             for key in keys:
-                row = self.rows.get(key)
+                row = self._rows.get(key)
                 if row is None:
                     continue
                 text = _plain(f"{header.title()} {row.name.text()} {row.param.label}")
@@ -319,4 +376,6 @@ class ExpertTab(QWidget):
 
     def showEvent(self, ev):  # noqa: N802 (Qt)
         super().showEvent(ev)
+        self.show_blender(self.panel.blender_or_none())       # (it may have been set meanwhile, e.g. in the Render tab)
+        self.ensure_rows()
         self.refresh()

@@ -32,6 +32,7 @@ format is a public contract; ``version`` goes up if it ever changes::
         "ground_material": null,         # or {"name": "<model material>", "tile": metres (0 = the picture's own size)}
         "sliders": {                     # the panel's sliders
           "exposure_bias": 0.0,          # stops (EV)
+          "highlights": 0.0,             # 0..1, burnt-out light brought back
           "clouds": 0.25,                # 0..1
           "sun_scale": 1.0,              # multiple of the look's sun
           "warmth": 0.0,                 # -1..1

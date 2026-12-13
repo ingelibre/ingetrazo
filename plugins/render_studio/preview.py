@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFormLayout
                                QWidget)
 
 from . import labels_above, icons, wheel_guard
-from . import post
+from . import depth_fx, light_fx, material_fx, post
 from .output import save_name
 from .preview_nav import Navigator, PreviewView
 from .widgets import Card, ChoiceButtons, SliderRow, flat_style, slider, split_button, value, set_value
@@ -82,9 +82,18 @@ class ImageWindow(QWidget):
         self._compact, self._full_bar, self._scene_words = False, 0, ""
         self.resize(1100, 780)
         self.path = None
+        self._shrink_cache = {}
+        self._quick_used = False
         self.original = None            # H×W×3 uint8 of the final picture
         self.shown = None               # …as retouched
         self.alpha = None               # H×W uint8 when the sky was left transparent
+        self.depth = self.solid = None  # the picture's distances (metres), and with glass the ones that stop at it
+        self.sky_arr = None             # a new sky, as a picture of the same size
+        self.focus = None               # the distance in focus (metres); None = the middle of the picture
+        self._distance_pending = False  # what is shown is the quick version: the full one is made when saved or copied
+        self.light = None                       # the shares of direct, bounced and reflected light (H/2×W/2×3, uint8)
+        self.ids, self.mat_names = None, []     # which material each pixel shows (numbers), and the names of the numbers
+        self.mat_adj, self.mat_sel = {}, None   # the retouch of each material that has one, and the one the sliders show
         self.rendered_file = None       # a 16-bit or EXR file Blender wrote, saved as it is
         self.rendered_label = ""
         self.lines = None               # (LineSet, style): the outlines, still vectors, over the picture without them
@@ -218,7 +227,7 @@ class ImageWindow(QWidget):
         self.adj, self.adj_rows = {}, {}
         for key, label, lo, hi, fmt, hint in post.ADJUSTMENTS:
             s_ = slider(lo, hi, post.NEUTRAL[key])
-            s_.valueChanged.connect(self._refresh)
+            s_.valueChanged.connect(self._later)
             row = SliderRow(s_, fmt, hint)
             self.adj[key], self.adj_rows[key] = s_, row
             line = QHBoxLayout()
@@ -229,6 +238,9 @@ class ImageWindow(QWidget):
             line.addWidget(row, 1)
             form.addLayout(line)
         self.side_lay.addWidget(box)
+        self._build_light_box(self.side_lay)
+        self._build_material_box(self.side_lay)
+        self._build_distance_box(self.side_lay)
         self._build_lines_box(self.side_lay)
         self.side_lay.addStretch(1)
         self.reset_btn = QPushButton("Reset retouch")
@@ -394,6 +406,280 @@ class ImageWindow(QWidget):
         QTimer.singleShot(0, self._fit_bar)
 
     # -- the outlines: vectors until the picture is saved ----------------------------------------
+    def _pick_for(self, button, on: bool) -> None:
+        """Focus and Pick material both take the next click on the picture: one at a time."""
+        if on:
+            for other in (self.focus_btn, self.mat_pick):
+                if other is not button and other.isChecked():
+                    other.setChecked(False)
+        self.view.set_pick_mode(self.focus_btn.isChecked() or self.mat_pick.isChecked())
+
+    def _build_light_box(self, parent_layout) -> None:
+        """More or less of the picture's direct light (its shadows), bounced light and reflections. Only there when the render kept the
+        light (Output ▸ Layers ▸ Light)."""
+        self.light_box = Card(tr("Light"), "window_light", icon="grp_light", kind="column")
+        form = self.light_box.body_layout
+        self.light_sl, self.light_rows, self.light_labels = {}, {}, {}
+        for key, label, lo, hi, fmt, hint in light_fx.CONTROLS:
+            s_ = slider(lo, hi, light_fx.NEUTRAL[key])
+            s_.valueChanged.connect(self._later)
+            r_ = SliderRow(s_, fmt, hint)
+            self.light_sl[key], self.light_rows[key] = s_, r_
+            line = QHBoxLayout()
+            name = QLabel(tr(label))
+            name.setMinimumWidth(96)
+            name.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+            self.light_labels[key] = name
+            line.addWidget(name)
+            line.addWidget(r_, 1)
+            form.addLayout(line)
+        self.light_box.setVisible(False)
+        parent_layout.addWidget(self.light_box)
+
+    def _light_values(self) -> dict:
+        return {k: value(s_) for k, s_ in self.light_sl.items()}
+
+    def _light_active(self) -> bool:
+        return self.light is not None and not light_fx.is_neutral(self._light_values())
+
+    def _build_material_box(self, parent_layout) -> None:
+        """Retouch of one material of the picture (hue, saturation, exposure, warmth), chosen by clicking it. Only there when the render
+        kept which material each pixel shows (Output ▸ Keep for retouching)."""
+        self.mat_box = Card(tr("Material"), "window_material", icon="grp_corrections", kind="column")
+        form = self.mat_box.body_layout
+        row = QHBoxLayout()
+        self.mat_pick = QPushButton("Pick")
+        self.mat_pick.setCheckable(True)
+        self.mat_pick.setIcon(icons.icon("preview"))
+        self.mat_pick.setMinimumHeight(28)
+        self.mat_pick.setToolTip("Then click on the picture the material to retouch: only what shows that material changes")
+        self.mat_pick.toggled.connect(lambda on: self._pick_for(self.mat_pick, on))
+        self.view.picked.connect(self._material_picked)
+        self.mat_name = QLabel("")
+        self.mat_name.setStyleSheet("font-weight: bold")
+        row.addWidget(self.mat_pick)
+        row.addWidget(self.mat_name, 1)
+        form.addLayout(row)
+        self.mat_sl, self.mat_rows = {}, {}
+        for key, label, lo, hi, fmt, hint in material_fx.CONTROLS:
+            s_ = slider(lo, hi, material_fx.NEUTRAL[key])
+            s_.valueChanged.connect(self._material_slider)
+            r_ = SliderRow(s_, fmt, hint)
+            self.mat_sl[key], self.mat_rows[key] = s_, r_
+            line = QHBoxLayout()
+            name = QLabel(label)
+            name.setMinimumWidth(96)
+            name.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+            line.addWidget(name)
+            line.addWidget(r_, 1)
+            form.addLayout(line)
+            s_.setEnabled(False)
+        self.mat_box.setVisible(False)
+        parent_layout.addWidget(self.mat_box)
+
+    def _material_picked(self, fx: float, fy: float) -> None:
+        if not self.mat_pick.isChecked():
+            return
+        self.mat_pick.setChecked(False)
+        if self.ids is None:
+            return
+        h, w = self.ids.shape
+        n = material_fx.id_at(self.ids, fx * w, fy * h)
+        if n <= 0 or n > len(self.mat_names):
+            self.status.setText(tr("There is no material there (the sky). Click on something else."))
+            return
+        self._select_material(n)
+
+    def _select_material(self, n) -> None:
+        """The sliders show (and change) the retouch of material number ``n`` (``None``: none)."""
+        self.mat_sel = n
+        vals = self.mat_adj.get(n, material_fx.NEUTRAL) if n else material_fx.NEUTRAL
+        self.mat_name.setText(self.mat_names[n - 1] if n else "")
+        for key, s_ in self.mat_sl.items():
+            s_.blockSignals(True)
+            set_value(s_, vals.get(key, material_fx.NEUTRAL[key]))
+            s_.blockSignals(False)
+            s_.setEnabled(bool(n))
+            self.mat_rows[key].setEnabled(bool(n))
+
+    def _material_slider(self, *_a) -> None:
+        if not self.mat_sel:
+            return
+        vals = {k: value(s_) for k, s_ in self.mat_sl.items()}
+        if material_fx.is_neutral(vals):
+            self.mat_adj.pop(self.mat_sel, None)
+        else:
+            self.mat_adj[self.mat_sel] = vals
+        self._later()
+
+    def _material_active(self) -> bool:
+        return self.ids is not None and any(not material_fx.is_neutral(v) for v in self.mat_adj.values())
+
+    def _composed(self, quick: bool):
+        """The picture with the retouch of its materials, then of its distances. ``quick``: on a smaller copy of a big picture, scaled back
+        (what the sliders show; ``_distance_pending`` says so); else at its own size (what is saved)."""
+        base = self.original
+        self._quick_used = False
+        light = self._light_active()
+        if light:
+            base = light_fx.apply(base, self.light, self._light_values())
+        mat, dist = self._material_active(), self._distance_active()
+        if quick and mat and not light:   # (the light is worked on the whole picture: no quick copy then)
+            small, sd, k = self._shrunk(self.original)
+            if k > 1:
+                h, w = sd.shape
+                ids = self._shrunk_ids(h, w, k)
+                small = material_fx.apply(small, ids, self.mat_adj)
+                self._quick_used = True
+                if dist:
+                    return self._distance_small(small, sd, k, base.shape, self.alpha)
+                return self._scale_back(small, base.shape)
+        if mat:
+            base = material_fx.apply(base, self.ids, self.mat_adj)
+        if dist:
+            base = self._with_distance(base, quick=quick)
+        return base
+
+    def _shrunk_ids(self, h, w, k):
+        hit = getattr(self, "_ids_small", None)
+        if hit is None or hit[0] is not self.ids or hit[1] != (h, w, k):
+            hit = (self.ids, (h, w, k), self.ids[:h * k:k, :w * k:k])
+            self._ids_small = hit
+        return hit[2]
+
+    def _build_distance_box(self, parent_layout) -> None:
+        """Fog, depth of field and a new sky, from the picture's distances (see :mod:`depth_fx`). Only there when the render kept them
+        (Output ▸ Keep distances)."""
+        self.dist_box = Card(tr("Distance"), "window_distance", icon="grp_corrections", kind="column")
+        form = self.dist_box.body_layout
+        self.dist, self.dist_rows = {}, {}
+        for key, label, lo, hi, fmt, hint in depth_fx.CONTROLS:
+            s_ = slider(lo, hi, depth_fx.NEUTRAL[key])
+            s_.valueChanged.connect(self._later)
+            row = SliderRow(s_, fmt, hint)
+            self.dist[key], self.dist_rows[key] = s_, row
+            line = QHBoxLayout()
+            name = QLabel(label)
+            name.setMinimumWidth(96)
+            name.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+            line.addWidget(name)
+            line.addWidget(row, 1)
+            form.addLayout(line)
+        buttons = QHBoxLayout()
+        self.focus_btn = QPushButton("Focus")
+        self.focus_btn.setCheckable(True)
+        self.focus_btn.setIcon(icons.icon("preview"))
+        self.focus_btn.setToolTip("Then click the picture where it should be sharp (the middle of the picture until then)")
+        self.focus_btn.toggled.connect(lambda on: self._pick_for(self.focus_btn, on))
+        self.view.picked.connect(self._focus_picked)
+        self.sky_btn = QPushButton("New sky…")
+        self.sky_btn.setIcon(icons.icon("folder"))
+        self.sky_btn.setToolTip("Puts a picture of your own where the sky is. The light of the scene stays the one it was rendered with: "
+                                "a sky much unlike the original looks pasted on")
+        self.sky_btn.clicked.connect(self._choose_sky)
+        for b in (self.focus_btn, self.sky_btn):
+            b.setMinimumHeight(28)
+            buttons.addWidget(b)
+        form.addLayout(buttons)
+        self.dist_box.setVisible(False)
+        parent_layout.addWidget(self.dist_box)
+
+    def _focus_picked(self, fx: float, fy: float) -> None:
+        if not self.focus_btn.isChecked():              # (the panel's Focus is the one asking)
+            return
+        self.focus_btn.setChecked(False)
+        if self.depth is None:
+            return
+        h, w = self.depth.shape
+        d = depth_fx.pick(self.depth, fx * w, fy * h)
+        if d is None:
+            self.status.setText(tr("That is sky: it has no distance. Click on something else."))
+            return
+        self.focus = d
+        if value(self.dist["dof"]) <= 0.0:
+            set_value(self.dist["dof"], 1.0)
+        else:
+            self._refresh()
+
+    def _choose_sky(self) -> None:
+        if self.depth is None or self.original is None:
+            return
+        start = QSettings().value(_SETTINGS + "sky_dir", "") or ""
+        path, _f = QFileDialog.getOpenFileName(self, tr("A picture for the sky"), start,
+                                               tr("Pictures") + " (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)")
+        if not path:
+            return
+        img = QImage(path)
+        if img.isNull():
+            self.status.setText(tr("That file could not be read as a picture."))
+            return
+        QSettings().setValue(_SETTINGS + "sky_dir", str(Path(path).parent))
+        h, w = self.original.shape[:2]
+        img = img.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        img = img.copy((img.width() - w) // 2, (img.height() - h) // 2, w, h).convertToFormat(QImage.Format_RGB888)
+        import numpy as np
+        buf = np.frombuffer(img.constBits(), dtype=np.uint8, count=img.bytesPerLine() * h).reshape(h, img.bytesPerLine())
+        self.sky_arr = buf[:, : w * 3].reshape(h, w, 3).copy()
+        self.sky_btn.setText(tr("Original sky"))
+        self.sky_btn.clicked.disconnect()
+        self.sky_btn.clicked.connect(self._original_sky)
+        self._refresh()
+
+    def _original_sky(self) -> None:
+        self.sky_arr = None
+        self.sky_btn.setText(tr("New sky…"))
+        self.sky_btn.clicked.disconnect()
+        self.sky_btn.clicked.connect(self._choose_sky)
+        self._refresh()
+
+    def _distance_values(self) -> dict:
+        return {k: value(s) for k, s in self.dist.items()}
+
+    def _distance_active(self) -> bool:
+        return self.depth is not None and not depth_fx.is_neutral(self._distance_values(), self.sky_arr)
+
+    def _with_distance(self, rgb, quick: bool):
+        """``rgb`` with the distance retouches. ``quick``: on a smaller copy of the picture, scaled back (what the sliders show); else at
+        its own size (what is saved)."""
+        import numpy as np
+        small, sd, k = self._shrunk(rgb) if quick else (None, None, 1)
+        if k > 1:
+            self._quick_used = True
+            return self._distance_small(small, sd, k, rgb.shape, self.alpha)
+        alpha = None if self.alpha is None else self.alpha.astype(np.float32) / 255.0
+        return depth_fx.retouch(rgb, self.depth, self.solid, self._distance_values(), self.focus, self.sky_arr, alpha)
+
+    def _distance_small(self, small, sd, k, shape, alpha):
+        """The distance retouches on the small copy ``small`` (depth ``sd``, shrunk ``k`` times), scaled back to ``shape``."""
+        import numpy as np
+        vals = self._distance_values()
+        h, w = sd.shape
+        ss = None if self.solid is None else self.solid[:h * k:k, :w * k:k]
+        sky = None if self.sky_arr is None else self._shrunk(self.sky_arr)[0]
+        al = None if alpha is None else alpha[:h * k:k, :w * k:k].astype(np.float32) / 255.0
+        return self._scale_back(depth_fx.retouch(small, sd, ss, vals, self.focus, sky, al), shape)
+
+    def _scale_back(self, fx, shape):
+        import numpy as np
+        h, w = fx.shape[:2]
+        q = QImage(np.ascontiguousarray(fx).data, w, h, 3 * w, QImage.Format_RGB888)
+        H, W = shape[:2]
+        q = q.scaled(W, H, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGB888)
+        buf = np.frombuffer(q.constBits(), dtype=np.uint8, count=q.bytesPerLine() * H).reshape(H, q.bytesPerLine())
+        return buf[:, : W * 3].reshape(H, W, 3).copy()
+
+    def _shrunk(self, rgb):
+        """``depth_fx.shrink`` of ``rgb`` and the depth, kept for the picture itself and the sky (they do not change while a slider moves)."""
+        for key in (self.original, self.sky_arr):
+            if rgb is key:
+                hit = self._shrink_cache.get(id(key))
+                if hit is None or hit[0] is not key:
+                    hit = (key,) + depth_fx.shrink(key, self.depth, 1000)
+                    self._shrink_cache = {i: v for i, v in self._shrink_cache.items() if v[0] is self.original or v[0] is self.sky_arr}
+                    self._shrink_cache[id(key)] = hit
+                return hit[1:]
+        return depth_fx.shrink(rgb, self.depth, 1000)
+
     def _build_lines_box(self, parent_layout) -> None:
         from PySide6.QtCore import QTimer
         from .section_panel import ColourButton
@@ -738,6 +1024,7 @@ class ImageWindow(QWidget):
         """What the window shows, as a picture of its own size: the live frame, or the final picture as retouched (with
         its transparency). Null when there is nothing."""
         if self.mode == "final" and self.shown is not None:
+            self._ensure_full()
             h, w = self.shown.shape[:2]
             if self.alpha is not None and self.alpha.shape == (h, w):
                 import numpy as np
@@ -823,9 +1110,45 @@ class ImageWindow(QWidget):
         self.path = Path(path)
         self.clear_outlines()
         self._load_qimage(QImage(str(path)))
+        self._load_depth(path)
         was = self.mode
         self.set_mode("final")
         self._refresh(refit=was != "final")
+
+    def _load_depth(self, path) -> None:
+        """The picture's distances, when its render kept them: the Distance card shows then, neutral."""
+        got = depth_fx.load_all(path, self.original.shape) if self.original is not None else None
+        self.depth, self.solid = (got["depth"], got["solid"]) if got else (None, None)
+        self.ids = got["ids"] if got and got["names"] else None
+        self.mat_names = got["names"] if self.ids is not None else []
+        self.mat_adj = {}
+        self.light = got["light"] if got else None
+        self.focus = None
+        self.sky_arr = None
+        self._distance_pending = False
+        self._shrink_cache = {}
+        if hasattr(self, "dist"):
+            for key, s in self.dist.items():
+                set_value(s, depth_fx.NEUTRAL[key])
+            self.focus_btn.setChecked(False)
+            self.sky_btn.setText(tr("New sky…"))
+            try:
+                self.sky_btn.clicked.disconnect()
+            except RuntimeError:
+                pass
+            self.sky_btn.clicked.connect(self._choose_sky)
+            self.dist_box.setVisible(self.depth is not None)
+            self.mat_pick.setChecked(False)
+            self._select_material(None)
+            self.mat_box.setVisible(self.ids is not None)
+            for key, s_ in self.light_sl.items():
+                s_.blockSignals(True)
+                set_value(s_, light_fx.NEUTRAL[key])
+                s_.blockSignals(False)
+                show = self.light is not None and (key != "bounced" or light_fx.has(self.light, key))
+                self.light_rows[key].setVisible(show)
+                self.light_labels[key].setVisible(show)
+            self.light_box.setVisible(self.light is not None)
 
     def _load_qimage(self, src) -> None:
         """``original`` (and ``alpha``, when the sky is clear) from a picture."""
@@ -853,11 +1176,56 @@ class ImageWindow(QWidget):
     def _reset(self):
         for key, s in self.adj.items():
             set_value(s, post.NEUTRAL[key])
+        for key, s in getattr(self, "dist", {}).items():
+            set_value(s, depth_fx.NEUTRAL[key])
+        for key, s_ in getattr(self, "light_sl", {}).items():
+            set_value(s_, light_fx.NEUTRAL[key])
+        had = bool(self.mat_adj)
+        self.mat_adj = {}
+        if hasattr(self, "mat_box"):
+            self._select_material(None)
+        if had:
+            self._refresh()
+        self.focus = None
+        if self.sky_arr is not None:
+            self._original_sky()
+        timer = getattr(self, "_refresh_timer", None)
+        if timer is not None and timer.isActive():              # (the sliders went home: show it now)
+            self._refresh()
+
+    def _later(self, *_a) -> None:
+        """A slider moved: the picture is redone once the moves waiting in the queue have been read, so a drag that is faster than the
+        retouch skips the values in between instead of working through each one. A retouch that is quick (the last one took under 40 ms)
+        is done at once."""
+        if getattr(self, "_refresh_ms", 0.0) < 40.0:
+            return self._refresh()
+        timer = getattr(self, "_refresh_timer", None)
+        if timer is None:
+            timer = self._refresh_timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(0)
+            timer.timeout.connect(self._refresh)
+        if not timer.isActive():
+            timer.start()
 
     def _refresh(self, *_a, refit: bool = False):
+        import time
+        t0 = time.perf_counter()
+        try:
+            self._refresh_now(refit)
+        finally:
+            self._refresh_ms = (time.perf_counter() - t0) * 1000.0
+
+    def _refresh_now(self, refit: bool) -> None:
+        timer = getattr(self, "_refresh_timer", None)
+        if timer is not None:
+            timer.stop()
         if self.original is None:
             return
-        out = post.adjust(self.original, self.adjustments())
+        self._distance_pending = False
+        base = self._composed(quick=True)
+        self._distance_pending = self._quick_used
+        out = post.adjust(base, self.adjustments())
         self.shown = out
         h, w = out.shape[:2]
         if self.alpha is not None and self.alpha.shape == (h, w):
@@ -869,9 +1237,29 @@ class ImageWindow(QWidget):
             qimg = QImage(out.data, w, h, 3 * w, QImage.Format_RGB888).copy()
         self.view.set_pixmap(QPixmap.fromImage(qimg), refit=refit is True)
 
+    def _ensure_full(self) -> None:
+        """The sliders of Distance show a quick version on a smaller copy; what is saved or copied is made at the picture's own size."""
+        timer = getattr(self, "_refresh_timer", None)
+        if timer is not None and timer.isActive():              # a slider move still waiting: its picture first
+            self._refresh()
+        if self._distance_pending and (self._distance_active() or self._material_active()) and self.original is not None:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                self.shown = post.adjust(self._composed(quick=False), self.adjustments())
+            finally:
+                QApplication.restoreOverrideCursor()
+            self._distance_pending = False
+
     def save_to(self, path: str) -> bool:
+        ok = self._save_picture(path)
+        if ok and self.path:
+            depth_fx.copy_layers(self.path, path)
+        return ok
+
+    def _save_picture(self, path: str) -> bool:
         if self.shown is None:
             return False
+        self._ensure_full()
         h, w = self.shown.shape[:2]
         jpeg = Path(path).suffix.lower() in (".jpg", ".jpeg")
         if self.alpha is not None and self.alpha.shape == (h, w):

@@ -155,6 +155,7 @@ class OutputTab(QWidget):
         self.jpeg_quality.valueChanged.connect(self._emit)
         form2.addRow("JPEG quality", self.jpeg_quality)
         self.transparent = QCheckBox("Transparent sky")
+        self.transparent.setIcon(icons.icon("sky_clear"))
         self.transparent.setToolTip("The sky is left transparent (the ground and the model stay): to put another "
                                     "sky behind it. The exposure is measured with the sky, as usual.")
         self.transparent.toggled.connect(self._emit)
@@ -163,6 +164,41 @@ class OutputTab(QWidget):
         self.file_note.setWordWrap(True)
         self.file_note.setStyleSheet("color: gray; font-size: 11px")
         form2.addRow(self.file_note)
+
+        layers_box = widgets.Card("Post-processing layers", "output_layers", icon="grp_layers")
+        lay.addWidget(layers_box)
+        form_l = layers_box.form
+        self._layers_form = form_l
+        self.layers_note = QLabel(tr("Once the picture is taken, these layers allow quick retouching and adjustments in place, in the picture's window, "
+                                     "or exporting to a PSD for image editing programs. Tick what to keep from the render."))
+        self.layers_note.setWordWrap(True)
+        self.layers_note.setStyleSheet("color: gray; font-size: 11px")
+        form_l.addRow(self.layers_note)
+        self.distances = QCheckBox("Distances")
+        self.distances.setIcon(icons.icon("layer_distance"))
+        self.distances.setToolTip("Window: fog, depth of field and a new sky, without rendering again (an extra quick render). "
+                                  "PSD: a hidden layer with how far each part is (near is white).")
+        self.materials = QCheckBox("Materials")
+        self.materials.setIcon(icons.icon("layer_material"))
+        self.materials.setToolTip("Window: retouch one material (hue, saturation, exposure, warmth), without rendering again (an extra quick "
+                                  "render). PSD: a folder of hidden masks, one for each material (Alpha to Selection).")
+        self.light = QCheckBox("Light")
+        self.light.setIcon(icons.icon("grp_light"))
+        self.light.setToolTip("Window: the shadows, the bounced light and the reflections, without rendering again (an extra quick render "
+                              "at half size). PSD: the picture split into layers (sky, emission, glass, direct light, bounced light, "
+                              "reflections) that stack back into it exactly.")
+        self.occlusion = QCheckBox("Ambient occlusion")
+        self.occlusion.setIcon(icons.icon("layer_distance"))
+        self.occlusion.setToolTip("Only for the PSD (the window does not use it): a hidden layer to multiply, to darken the corners and "
+                                  "the creases by hand.")
+        self.layers_file = QCheckBox("Save a PSD with these layers")
+        self.layers_file.setIcon(icons.icon("grp_layers"))
+        self.layers_file.setToolTip("Also saves a PSD beside the picture (16 bits, for GIMP, Krita or Photoshop) with the ticked layers over "
+                                    "the picture. The light layers stack back into it exactly. The same render makes them. Ticking it with "
+                                    "nothing ticked above keeps the light, the simplest.")
+        for box in (self.distances, self.materials, self.light, self.occlusion, self.layers_file):
+            box.toggled.connect(self._layers_changed)
+            form_l.addRow("", box)
 
         what_box = widgets.Card("What to render", "output_what", icon="grp_presets", kind="column")
         lay.addWidget(what_box)
@@ -239,13 +275,26 @@ class OutputTab(QWidget):
         lay.addStretch(1)
         self._layout()
 
+    def _layers_changed(self, *_a) -> None:
+        """A PSD with nothing ticked would be empty: the light, the simplest layers, is ticked. Without a PSD the occlusion has no use."""
+        if self.layers_file.isChecked() and not (self.distances.isChecked() or self.materials.isChecked() or self.light.isChecked()
+                                                 or self.occlusion.isChecked()):
+            self.light.blockSignals(True)
+            self.light.setChecked(True)
+            self.light.blockSignals(False)
+        if not self.layers_file.isChecked() and self.occlusion.isChecked():
+            self.occlusion.blockSignals(True)
+            self.occlusion.setChecked(False)
+            self.occlusion.blockSignals(False)
+        self._emit()
+
     # ---- the values ---------------------------------------------------------------------
     def settings(self) -> dict:
         """The document's ``output`` block."""
         h = self._kept_height if self.size.currentData() == "view" else self.height.value()
         return O.clean({"size": self.size.currentData(), "height": h, "dpi": self.dpi.value(),
                         "format": self.format.currentData(), "jpeg_quality": self.jpeg_quality.value(),
-                        "transparent": self.transparent.isChecked(),
+                        "transparent": self.transparent.isChecked(), "distances": self.distances.isChecked(), "materials": self.materials.isChecked(), "light": self.light.isChecked(), "occlusion": self.occlusion.isChecked(), "layers_file": self.layers_file.isChecked(),
                         "projection": self.projection.currentData(), "angle": self.angle.value()})
 
     def apply(self, out: dict, width: int | None = None) -> None:
@@ -253,7 +302,7 @@ class OutputTab(QWidget):
         out = O.clean(out)
         self._filling = True
         widgets = (self.size, self.width, self.height, self.dpi, self.format, self.jpeg_quality, self.transparent,
-                   self.projection, self.angle)
+                   self.projection, self.angle, self.distances, self.materials, self.light, self.occlusion, self.layers_file)
         for w in widgets:
             w.blockSignals(True)
         try:
@@ -266,6 +315,11 @@ class OutputTab(QWidget):
             self.format.setCurrentIndex(max(0, self.format.findData(out["format"])))
             self.jpeg_quality.setValue(out["jpeg_quality"])
             self.transparent.setChecked(out["transparent"])
+            self.distances.setChecked(out["distances"])
+            self.materials.setChecked(out["materials"])
+            self.light.setChecked(out["light"])
+            self.occlusion.setChecked(out["occlusion"])
+            self.layers_file.setChecked(out["layers_file"])
             self.projection.setCurrentIndex(max(0, self.projection.findData(out["projection"])))
             self.angle.setValue(out["angle"])
             self._fill_preset()
@@ -429,6 +483,13 @@ class OutputTab(QWidget):
             lab.setVisible(fmt == "jpeg")
         alpha = O.FORMATS[fmt][3]
         self.transparent.setEnabled(alpha)
+        can = O.retouchable(fmt) and self.projection.currentData() == "normal"
+        normal = self.projection.currentData() == "normal"
+        use = (can or self.layers_file.isChecked()) and normal        # (a 16-bit picture has no window retouching, but its PSD has the layers)
+        for box in (self.distances, self.materials, self.light):
+            box.setEnabled(use)
+        self.occlusion.setEnabled(self.layers_file.isChecked() and normal)
+        self.layers_file.setEnabled(normal)
         if not alpha:
             self.transparent.setChecked(False)
         self.file_note.setText(

@@ -11,7 +11,7 @@ tab found.
 """
 from __future__ import annotations
 
-from .i18n import language, tr, translate_on_show  # noqa: F401
+from .i18n import language, tr, translate_on_show, translate_tree  # noqa: F401
 
 import json
 import logging
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QToolButton, QVBoxLayout, QWidget)
 
 from . import labels_above, wheel_guard
-from . import drawing_fog, lights as studio_lights, materials as mats, fast_export, output, pbr, presets, proxies, section, settings_store, studio_data, visibility, widgets
+from . import drawing_fog, style_panorama, lights as studio_lights, materials as mats, fast_export, output, pbr, presets, proxies, section, settings_store, studio_data, visibility, widgets
 from . import look_model, params, view_camera
 from .style_groups import StyleGroups
 from .toolbar import Commands
@@ -36,6 +36,8 @@ from . import preset_files
 from .ambient import AmbientBox
 from .preset_gallery import PresetGallery, presets_folder
 from . import bindings, engine_probe, icons, layouts
+from . import blender_download, depth_fx
+from .blender_download_box import BlenderDownloadBox
 from .expert import ExpertTab
 from .fine_controls import FineControls
 from .header_tools import HeaderTools
@@ -301,7 +303,7 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
                      serve: bool = False, live: bool = False, reuse_model: bool = False,
                      output: dict | None = None, doc_path=None, section_opts: dict | None = None,
                      progress=None, viewport=None, flat: dict | None = None, shadows: dict | None = None,
-                     fine: dict | None = None):
+                     fine: dict | None = None, delta: dict | None = None, model_token: int | None = None):
     """Export the model (IngeTrazo's own job writer) and add the look (and
     the 360° background, if any). ``serve``: Blender builds the scene and then
     waits for cameras on its input (the live view). ``live``: a draft scene
@@ -406,7 +408,7 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
     except Exception:  # noqa: BLE001 - never stops a render: the symbols, as drawn
         _log.exception("light symbols not read")
         symbols = []
-    shared = _shared_copies(scene)
+    shared = _shared_copies(scene, keep=live, delta=None if reuse_model else delta)
     total = 0
     if progress is not None and not reuse_model:
         try:
@@ -437,6 +439,17 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
             o["path"] = str(Path(data["output"]).with_suffix(o["extension"]).with_name(
                 Path(data["output"]).stem + "-final" + o["extension"]))
         block["output"] = o
+        block["depth"] = bool(o["depth"])
+        block["keep_materials"] = bool(o["keep_materials"])
+        block["keep_light"] = bool(o["keep_light"])
+        block["psd_layers"] = bool(o["psd_layers"])
+        block["psd_parts"] = list(o["psd_parts"])
+        if block["psd_layers"]:
+            block["layer_names"] = [tr(n) for n in ("Direct light", "Bounced light", "Reflections", "Sky", "Glass", "Emission", "Ambient occlusion", "Depth", "Materials", "Emission and sky", "Picture")]
+    if model_token is not None:
+        block["model_token"] = model_token
+        if shared.delta_out is not None:
+            block["delta"] = shared.delta_out
     data["studio"] = block
     job.write_text(json.dumps(data, indent=2), encoding="utf-8")
     # Both scripts next to the job: IngeTrazo's (the scene) and ours (the look).
@@ -472,7 +485,13 @@ class _shared_copies:
     """While IngeTrazo's job writer runs: a big model is exported with its copies shared (see
     :data:`INSTANCED_FROM_FACES`), by dropping the camera from the call to ``save_glb``."""
 
-    def __init__(self, scene):
+    keep = False
+    delta_in = None             # what the live Blender holds: {"token", "pieces"} (see gltf.last_export)
+    delta_out = None            # what to tell it to change: {"glb", "drop", "from"}, or None
+
+    def __init__(self, scene, keep: bool = False, delta: dict | None = None):
+        self.delta_in = delta
+        self.keep = keep                # the live view: meshes that did not change are not worked out again
         try:
             self.on = expanded_faces(scene) > INSTANCED_FROM_FACES
         except Exception:  # noqa: BLE001 - never stops a render: the flat export, as before
@@ -487,10 +506,51 @@ class _shared_copies:
         real = self.saved = gltf.save_glb
         _log.info("model exported with its copies shared")
 
+        keep = self.keep and hasattr(gltf, "cached_pieces")      # (an older IngeTrazo has no such cache)
+
         def save_glb(scene, path, face_me=None, only=None, **kwargs):
+            if keep:
+                import sys
+                import time
+                t0 = time.perf_counter()
+                tagged = hasattr(gltf, "last_export")             # (an older IngeTrazo cannot say which pieces changed)
+                with (gltf.cached_pieces(tag=True) if tagged else gltf.cached_pieces()):
+                    done = real(scene, path, None, only, **kwargs)
+                    if tagged and self.delta_in is not None and only is None:
+                        try:
+                            self.delta_out = self._delta(gltf, real, scene, path, kwargs)
+                        except Exception:  # noqa: BLE001 - never stops the preview: Blender reads the whole model
+                            _log.exception("changed pieces not written")
+                            self.delta_out = None
+                st = getattr(gltf, "piece_stats", {})
+                print(f"[Render Studio] model export {time.perf_counter() - t0:.1f} s "
+                      f"(meshes reused {st.get('hit', 0)}, worked out {st.get('miss', 0)})"
+                      + (f" {st['names']}" if st.get("names") else ""),
+                      file=sys.stderr, flush=True)
+                return done
             return real(scene, path, None, only, **kwargs)   # whatever else a newer IngeTrazo asks for
         gltf.save_glb = save_glb
         return self
+
+    def _delta(self, gltf, real, scene, path, kwargs):
+        """Only the pieces of the model that changed since the file the live Blender holds, as a file of their own
+        (``delta.glb`` beside ``path``), with the ids of the pieces it replaces. None when too much changed (the
+        whole model is as cheap) or nothing is known of the earlier one."""
+        now, before = gltf.last_export.get("pieces"), self.delta_in.get("pieces")
+        if not now or not before:
+            return None
+        changed = [p for p, sig in now.items() if before.get(p) != sig]
+        gone = [p for p in before if p not in now]
+        if len(changed) + len(gone) > max(3, len(now) // 2):
+            return None
+        out = {"glb": None, "drop": changed + gone, "from": self.delta_in.get("token")}
+        starts = [gltf.last_export["owners"][p] for p in changed if p in gltf.last_export["owners"]]
+        only = set(gltf.last_export.get("loose") or ()) if "loose" in changed else set()
+        if starts or only:
+            glb = Path(path).with_name("delta.glb")
+            real(scene, glb, None, only, starts=starts, **kwargs)
+            out["glb"] = str(glb)
+        return out
 
     def __exit__(self, *exc):
         if self.saved is not None:
@@ -542,6 +602,22 @@ class _ReusedProc:
 
     def state(self):
         return QProcess.Running
+
+
+class _LinkLabel(QLabel):
+    """A line of text that wraps and acts like a link: a click on it emits ``clicked``."""
+    clicked = Signal()
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setStyleSheet("color: palette(link); text-decoration: underline")
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
 
 
 class StudioPanel(QWidget):
@@ -656,6 +732,14 @@ class StudioPanel(QWidget):
         self.bg_note = self._caption("")
         self.bg_note.setStyleSheet("color: #b36b00; font-size: 11px")
         form2.addRow(self.bg_note)
+        # The drawing's style may have a 360° panorama (Styles ▸ Background ▸ Panorama): ticked, both show the same one.
+        self.sync_style_pano = QCheckBox("Same background as the style")
+        self.sync_style_pano.setToolTip("On: the 360° panorama (picture, turn and brightness) is the same here and in the drawing's "
+                                        "style (Styles ▸ Background ▸ Panorama): a change in one is seen in the other.")
+        self.sync_style_pano.setChecked(str(st.value(_SETTINGS + "sync_style_pano", "false")).lower() == "true")
+        self._pano_syncing = False
+        self._style_pano_seen = "unset"
+        form2.addRow("", self.sync_style_pano)
         self.hdri = QComboBox()
         self.hdri.setToolTip(HDRI_TIP)
         self.hdri.addItem(tr("None"), "")
@@ -736,6 +820,10 @@ class StudioPanel(QWidget):
             "flat": [self.flat_colour],
         }
         self._form_bg = form2
+        self.sync_style_pano.toggled.connect(self._sync_style_pano_toggled)
+        for sig in (self.hdri.currentIndexChanged, self.bg_mode.currentIndexChanged,
+                    self.hdri_rotation.valueChanged, self.hdri_strength.valueChanged):
+            sig.connect(self._push_style_pano)
         self.bg_mode.currentIndexChanged.connect(self._bg_enable)
         self.bg_mode.currentIndexChanged.connect(self._floor_enable)
         col.addWidget(box_bg)
@@ -899,6 +987,7 @@ class StudioPanel(QWidget):
         self._fog_timer = QTimer(self)                  # the drawing's fog is set in IngeTrazo's Styles: noticed when it changes
         self._fog_timer.setInterval(1000)
         self._fog_timer.timeout.connect(self._update_fog_note)
+        self._fog_timer.timeout.connect(self._style_pano_tick)
         self._fog_timer.start()
         col_sky.insertWidget(0, box_skyadj)          # first: the light decides the rest
         col_sky.insertWidget(1, self.shadows_box)    # and the shadows it casts
@@ -1119,12 +1208,7 @@ class StudioPanel(QWidget):
         for combo in (self.engine, self.quality):
             combo.currentIndexChanged.connect(self._update_summary)
         self.width.valueChanged.connect(self._update_summary)
-        for combo in self.findChildren(QComboBox):       # every list box, the late ones too: a long name must not widen a narrow tray
-            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            combo.setMinimumContentsLength(8)
-            combo.setSizePolicy(QSizePolicy.Ignored, combo.sizePolicy().verticalPolicy())     # may be narrower than its text
-        for box in self.findChildren(QCheckBox):           # a long label must not widen a narrow tray either
-            box.setSizePolicy(QSizePolicy.Ignored, box.sizePolicy().verticalPolicy())
+        self._shape_fields(self)
         self._init_document_settings()
         for card in self._page_cards():
             card.unfolded.connect(lambda c=card: self._accordion(c))
@@ -1133,6 +1217,23 @@ class StudioPanel(QWidget):
         self.check_blender()
         labels_above.apply(self)
         wheel_guard.watch(self)          # (the wheel scrolls; it changes only a picked field)
+
+    @staticmethod
+    def _shape_fields(root: QWidget) -> None:
+        """Every list box and tick box of ``root``: a long name must not widen a narrow tray."""
+        for combo in root.findChildren(QComboBox):
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(8)
+            combo.setSizePolicy(QSizePolicy.Ignored, combo.sizePolicy().verticalPolicy())     # may be narrower than its text
+        for box in root.findChildren(QCheckBox):
+            box.setSizePolicy(QSizePolicy.Ignored, box.sizePolicy().verticalPolicy())
+
+    def polish_late(self, root: QWidget) -> None:
+        """What is done to the panel's widgets once it is built, for those a page makes later (the Expert page's rows)."""
+        self._shape_fields(root)
+        labels_above.apply(root)
+        wheel_guard.watch(root)
+        translate_tree(root)
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -1156,6 +1257,13 @@ class StudioPanel(QWidget):
                       "choose its program; if not, download it, install it and choose it here.")
         text.setWordWrap(True)
         lay.addWidget(text)
+        # One click: IngeTrazo gets the official portable Blender (the Render tab's way is the Browse… and the link below).
+        self.blender_download = BlenderDownloadBox()
+        self.blender_download.installed.connect(self._blender_downloaded)
+        lay.addWidget(self.blender_download)
+        if not self.blender_download.isHidden():         # not on Snap or Flatpak: there is no button
+            text.setText("Blender (free) makes the images. Press Download and IngeTrazo gets it for you, "
+                         "or, if you already have Blender 4.2 or newer, choose its program.")
         row = QHBoxLayout()
         self.blender_path = QLineEdit()
         self.blender_path.setPlaceholderText({"windows": "C:\\Program Files\\Blender Foundation\\…\\blender.exe",
@@ -1193,7 +1301,17 @@ class StudioPanel(QWidget):
 
     def blender(self):
         from core import render_blender as rb
-        return rb.find_blender(str(QSettings().value(rb.SETTINGS_KEY, "") or "") or None)
+        found = rb.find_blender(str(QSettings().value(rb.SETTINGS_KEY, "") or "") or None)
+        if found is None:                                # the one this extension downloaded, if any
+            own = blender_download.installed_executable()
+            if own:
+                found = rb.BlenderFound([own], own)
+        return found
+
+    def _blender_downloaded(self, path: str) -> None:
+        """Blender has been downloaded: use it, and keep it where IngeTrazo's Render tab looks too."""
+        if not self.set_blender_path(path):
+            self.status.setText(tr("Blender was downloaded but could not be started."))
 
     def _command_button(self, action) -> QToolButton:
         """A button of the panel for one of the toolbar's commands: its icon before its name, greyed when the command is."""
@@ -1220,16 +1338,22 @@ class StudioPanel(QWidget):
         except Exception:  # noqa: BLE001 - never breaks the panel
             found = None
         self.need_box.setVisible(found is None)
+        self._show_blender_in_expert(found)
         self.commands.need_blender(found is not None)
         self.render_btn.setEnabled(found is not None)
         self.render_save_btn.setEnabled(found is not None)
         self.expert_btn.setEnabled(found is not None)
         return found
 
-    def _browse_blender(self):
+    def _show_blender_in_expert(self, found, why: str = "") -> None:
+        expert = getattr(self, "expert", None)           # (not there yet while the panel is being built)
+        if expert is not None:
+            expert.show_blender(found, why)
+
+    def _browse_blender(self, current: str = ""):
         from core import render_blender as rb
         kind = rb.package_kind()
-        start = self.blender_path.text() or {"windows": "C:/Program Files/Blender Foundation",
+        start = current or self.blender_path.text() or {"windows": "C:/Program Files/Blender Foundation",
                                              "macos": "/Applications"}.get(kind, "/usr/bin")
         filt = {"windows": "Blender (blender.exe);;Programs (*.exe)",
                 "macos": "Blender (*.app);;All files (*)"}.get(kind, "All files (*)")
@@ -1248,6 +1372,7 @@ class StudioPanel(QWidget):
         self.blender_msg.setText(why)
         self.blender_msg.setVisible(bool(why))
         if not ok:
+            self._show_blender_in_expert(self.blender_or_none(), why)
             return False
         QSettings().setValue(rb.SETTINGS_KEY, path)
         self._add_bundled_hdris()
@@ -1273,6 +1398,76 @@ class StudioPanel(QWidget):
         scene = self.app.scene
         # Lights and the sun bump the version too, but the model file does not change.
         return (id(scene), getattr(scene, "content_version", 0) - getattr(scene, "_rs_not_model", 0))
+
+    def _style_panorama(self) -> dict | None:
+        try:
+            return style_panorama.of(self.app.scene)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _style_pano_tick(self) -> None:
+        """With «Same background as the style» ticked, a panorama changed in the style (Styles ▸ Background) is taken here."""
+        pano = self._style_panorama()
+        key = json.dumps(pano, sort_keys=True)
+        if key == self._style_pano_seen:
+            return
+        self._style_pano_seen = key
+        if self.sync_style_pano.isChecked():
+            self._pull_style_pano(pano)
+
+    def _pull_style_pano(self, pano: dict | None) -> None:
+        """The style's panorama (or its absence) becomes this render's background."""
+        self._pano_syncing = True
+        try:
+            if pano is not None:
+                self.set_hdri_path(pano["path"])
+                for slider, value, lo, hi in ((self.hdri_rotation, pano["rotation"], 0.0, 360.0),
+                                              (self.hdri_strength, pano["brightness"], -3.0, 3.0)):
+                    slider.setValue(int(round((value - lo) / (hi - lo) * slider.maximum())))
+            elif self.bg_mode.currentData() == "pano":
+                self.bg_mode.setCurrentIndex(self.bg_mode.findData("sky"))
+        finally:
+            self._pano_syncing = False
+        self._schedule_save()
+
+    def _push_style_pano(self, *_a) -> None:
+        """With «Same background as the style» ticked, this render's panorama (or its absence) is written to the drawing's style."""
+        if not self.sync_style_pano.isChecked() or self._pano_syncing:
+            return
+        win = getattr(self.app, "window", None)
+        own = getattr(win, "own_style", None)
+        try:
+            style = own() if callable(own) else getattr(self.app.scene, "display_style", None)
+            if style is None or not hasattr(style, "panorama"):
+                return
+            mine = self.hdri_settings()
+            if mine:
+                style.panorama = str(mine["path"])
+                style.panorama_rotation = style_panorama.to_style(_value(self.hdri_rotation))
+                style.panorama_exposure = max(-3.0, min(3.0, float(_value(self.hdri_strength))))
+                style.sky = True
+            elif self.bg_mode.currentData() != "pano" or not self.hdri.currentData():
+                style.panorama = ""
+                style.panorama_rotation = 0.0
+                style.panorama_exposure = 0.0
+            self._style_pano_seen = json.dumps(self._style_panorama(), sort_keys=True)
+            again = getattr(win, "repaint_styled", None)
+            if callable(again):
+                again()
+        except Exception:  # noqa: BLE001  (an IngeTrazo whose styles have no panorama: nothing to share)
+            return
+
+    def _sync_style_pano_toggled(self, on: bool) -> None:
+        """Ticking takes the style's panorama when it has one; otherwise it gives the style this render's."""
+        QSettings().setValue(_SETTINGS + "sync_style_pano", "true" if on else "false")
+        if not on:
+            return
+        pano = self._style_panorama()
+        self._style_pano_seen = json.dumps(pano, sort_keys=True)
+        if pano is not None:
+            self._pull_style_pano(pano)
+        else:
+            self._push_style_pano()
 
     def _update_fog_note(self) -> None:
         """When the drawing has fog on, it is the render's fog: the sliders of this group wait (they are used again when it is off)."""
@@ -1386,7 +1581,7 @@ class StudioPanel(QWidget):
         return "eevee"
 
     def live_job(self, work: Path, width: int, height: int, reuse_model: bool = False,
-                 materials: dict | None = None):
+                 materials: dict | None = None, delta: dict | None = None, model_token: int | None = None):
         """The job of the live Blender: the current look and settings, a draft
         in serve mode — EEVEE lightened, or Cycles for the Interior look (the
         Engine and Quality chosen are for Render). ``reuse_model``: the model
@@ -1402,7 +1597,7 @@ class StudioPanel(QWidget):
             materials=self.material_specs() if materials is None else materials, serve=True,
             live=True, reuse_model=reuse_model, doc_path=self.doc_path(),
             section_opts=self.section_tab.settings(), progress=self._export_progress(),
-                viewport=getattr(self.app, "viewport", None))
+                viewport=getattr(self.app, "viewport", None), delta=delta, model_token=model_token)
 
     def window_of_the_program(self):
         """IngeTrazo's main window, or None."""
@@ -1627,6 +1822,23 @@ class StudioPanel(QWidget):
         form.addRow(self.fov_note)
         for key in ("dof", "focus"):                    # depth of field and the focal point
             form.addRow(self._cam_labels[key], self.slider_rows[key])
+        self.focus_pick = QPushButton("Focus")
+        self.focus_pick.setCheckable(True)
+        self.focus_pick.setIcon(icons.icon("preview"))
+        self.focus_pick.setMinimumHeight(28)
+        self.focus_pick.setToolTip("Then click the preview where it should be sharp: the focal point becomes the distance of what you click")
+        self.focus_pick.toggled.connect(self._focus_pick_toggled)
+        self.focus_auto = QPushButton("Auto")
+        self.focus_auto.setMinimumHeight(28)
+        self.focus_auto.setToolTip("Focus on the middle of the view again (the focal point follows the camera)")
+        self.focus_auto.clicked.connect(self._focus_auto)
+        focus_line = QHBoxLayout()
+        focus_line.addWidget(self.focus_pick)
+        focus_line.addWidget(self.focus_auto)
+        form.addRow(focus_line)
+        self._cam_form = form
+        self.sliders["focus"].valueChanged.connect(self._sync_focus_row)
+        self._sync_focus_row()
         lay.addLayout(form)
         self._cam_timer = QTimer(self)                   # the camera moves by many hands: follow it while the panel is shown
         self._cam_timer.setInterval(500)
@@ -1634,6 +1846,43 @@ class StudioPanel(QWidget):
         self._cam_timer.start()
         self.refresh_camera()
         return box
+
+    def _sync_focus_row(self, *_a) -> None:
+        """The focal point's slider only shows once there is one (0 = Auto: the middle of the view)."""
+        manual = widgets.value(self.sliders["focus"]) > 0.0
+        self._cam_form.setRowVisible(self.slider_rows["focus"], manual)
+        self.focus_auto.setEnabled(manual)
+
+    def _focus_auto(self) -> None:
+        widgets.set_value(self.sliders["focus"], 0.0)
+
+    def _focus_pick_toggled(self, on: bool) -> None:
+        """Focus: the next click on the preview sets the focal point to the distance of the model under it."""
+        win = self.preview()
+        try:
+            win.view.picked.disconnect(self._focus_clicked)
+        except (RuntimeError, TypeError):
+            pass
+        win.view.set_pick_mode(on)
+        if on:
+            win.view.picked.connect(self._focus_clicked)
+            win.show()
+            win.raise_()
+            self._set_status("Click the preview where it should be sharp.")
+
+    def _focus_clicked(self, fx: float, fy: float) -> None:
+        win = self.preview()
+        if win.mode == "final":                         # the final picture has its own Focus (its Distance card)
+            return
+        d = win.view.navigator.focus_at(fx, fy) if win.view.navigator is not None else None
+        if d is None or d <= 0.0:
+            self._set_status("There is no model there: click on something of the model.")
+            return                                      # (stays on: try again)
+        self.focus_pick.setChecked(False)
+        widgets.set_value(self.sliders["focus"], round(float(d), 1))
+        if widgets.value(self.sliders["dof"]) <= 0.0:   # a focal point does nothing without depth of field
+            widgets.set_value(self.sliders["dof"], 0.6)
+        self._set_status(tr("Focused at {d:.1f} m.", d=float(d)))
 
     def _follow_match_photo(self) -> None:
         """Coming to a Camera from Photo scene puts its photo as the Fixed picture (once per arrival: what the person
@@ -1832,6 +2081,7 @@ class StudioPanel(QWidget):
         self.ground.toggled.connect(self._schedule_save)
         self.flat_colour.changed.connect(self._schedule_save)
         self.ground_shadow.toggled.connect(self._schedule_save)
+        self.ground_material.currentIndexChanged.connect(self._ground_material_chosen)
         self.ground_material.currentIndexChanged.connect(self._schedule_save)
         self.ground_material.currentIndexChanged.connect(lambda _i: self._ground_grass_hint())
         self._ground_grass_hint()
@@ -2006,7 +2256,8 @@ class StudioPanel(QWidget):
             self.ground_shadow.setChecked(bool(data.get("ground_shadow", True)))
             self.ground_more.setEnabled(self.ground.isChecked())
             gl = data["ground_look"]
-            self.ground_type.setCurrentIndex(max(0, self.ground_type.findData(gl["type"])))
+            self.ground_type.setCurrentIndex(max(0, self.ground_type.findData(
+                "custom" if data.get("ground_material") else gl["type"])))      # (a material on it: it is Custom)
             self._ground_color = gl["color"]
             self.ground_colour.set_rgb(gl["color"] or self._ground_default_colour())
             self.ground_rough.setValue(int(round(gl["roughness"] * self.ground_rough.maximum())))
@@ -2524,8 +2775,17 @@ class StudioPanel(QWidget):
             self._ground_color = None
             self.ground_colour.set_rgb(self._ground_default_colour())
             self.ground_rough.setValue(int(round(0.9 * self.ground_rough.maximum())))
+        if key != "custom":                        # a material of the model goes over the look's ground: only a Custom one has it
+            self.ground_material.setCurrentIndex(0)
         self.ground_type.setCurrentIndex(self.ground_type.findData(key))
         self._schedule_save()
+
+    def _ground_material_chosen(self, _i):
+        """A material chosen by hand makes the ground Custom (it is not the look's any more)."""
+        if getattr(self, "_applying", False):
+            return
+        if self.ground_material.currentData() and self.ground_type.currentData() != "custom":
+            self.ground_type.setCurrentIndex(self.ground_type.findData("custom"))
 
     def _ground_custom(self):
         """A colour or a roughness changed by hand: the type is now Custom."""
@@ -2909,6 +3169,8 @@ class StudioPanel(QWidget):
             finally:
                 self._preparing = False
 
+        from . import output as out_mod
+        bs = out_mod.blender_settings(out)
         self._log_lines = []
         self._save_to, self._cancelled = save_to, False
         self.output = output_file
@@ -2917,7 +3179,7 @@ class StudioPanel(QWidget):
         self._final_lines = self.line_set(camera, width, height)
         lines = None
         sent = live.render_final(camera or self.app.viewport.camera, output_file, width, height,
-                                 rb.SAMPLES[engine][max(0, min(2, self.quality.currentIndex()))], engine, done, refused, lines=lines)
+                                 rb.SAMPLES[engine][max(0, min(2, self.quality.currentIndex()))], engine, done, refused, lines=lines, depth=bool(bs["depth"]), materials=bool(bs["keep_materials"]), light=bool(bs["keep_light"]), layers=bs["psd_parts"])
         if not sent:
             self._live_line_off()
             return False
@@ -3118,6 +3380,7 @@ class StudioPanel(QWidget):
                     img = flat
                 return img.save(path, "JPG", int(r.get("jpeg_quality", 92)))
             shutil.copyfile(r["file"], path)
+            depth_fx.copy_layers(r["file"], path)
             return True
         except OSError:
             _log.exception("could not save %s", path)
