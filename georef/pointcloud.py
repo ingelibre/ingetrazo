@@ -65,7 +65,7 @@ import itertools
 import re
 import struct
 import threading
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import numpy as np
 
@@ -1053,6 +1053,19 @@ def read_offset(entry: dict):
     return False
 
 
+def source_name(source) -> str | None:
+    """The name of the file a cloud was imported from, with no folder —
+    what a document stores and Entity Info shows: where the file stood on
+    the author's disk does not travel with the document. ``None`` when
+    there is none (a document from before it was kept, or a damaged
+    entry)."""
+    if isinstance(source, PurePath):
+        source = str(source)
+    if not isinstance(source, str) or not source:
+        return None
+    return re.split(r"[\\/]", source)[-1] or None
+
+
 def pack_clouds(clouds, doc_dir=None) -> tuple[list, dict]:
     """``(json_metadata, blobs)`` for storing ``clouds`` in an ``.igz``.
 
@@ -1084,10 +1097,10 @@ def pack_clouds(clouds, doc_dir=None) -> tuple[list, dict]:
         # document whose clouds nobody moved is written as before.
         if cloud.transformed:
             entry["xform"] = _stored_xform(cloud)
-        if cloud.source:
-            # The file's name alone: where it stood on the author's disk
-            # does not travel with the document.
-            entry["source"] = re.split(r"[\\/]", str(cloud.source))[-1]
+        # The file's name alone (see :func:`source_name`).
+        source = source_name(cloud.source)
+        if source:
+            entry["source"] = source
         meta.append(entry)
     return meta, blobs
 
@@ -1139,9 +1152,11 @@ def unpack_clouds(meta, read_blob, doc_dir=None) -> list:
             if offset is not None and not (
                     len(offset) == 3 and np.isfinite(offset).all()):
                 continue
+            # A document from before #1588 kept the whole path: its name
+            # alone from here on, as a save writes it.
             cloud = PointCloud(positions, colors, intensity,
                                name=str(entry.get("name", "")),
-                               source=entry.get("source"),
+                               source=source_name(entry.get("source")),
                                offset=offset,
                                total_points=entry.get("total_points"))
         except Exception:  # noqa: BLE001 — a broken block is not a broken document
