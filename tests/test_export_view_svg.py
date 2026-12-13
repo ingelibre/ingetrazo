@@ -128,8 +128,9 @@ def test_the_dxf_still_reads_groups_that_carry_a_pen(tmp_path):
     n = save_dxf_layers(path, [("A", [(0, 0, 1, 0)], "DASHED",
                                 (1.0, 0.0, 0.0), None, 0.5)])
     assert n == 1
-    assert "0\nLAYER\n2\nA\n70\n0\n62\n1\n6\nDASHED\n" in path.read_text(
-        encoding="ascii")
+    import ezdxf
+    lay = ezdxf.readfile(str(path)).layers.get("A")
+    assert (lay.dxf.color, lay.dxf.linetype) == (1, "DASHED")
 
 
 # ---- From the program ------------------------------------------------------
