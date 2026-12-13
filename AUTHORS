@@ -492,8 +492,8 @@ BastelBaus  (github.com/BastelBaus)
     (#1707), sheet section marks that skip planes on a hidden layer (#1690),
     the sheet index past the last page (#1792) and deterministic tests
     (#1722).
-    For 0.6.6: on the sheets, a BIM table and {bim:…} fields (#1893,
-    #1904), view titles with their folder (#1692), a PDF whose sheet index
+    For 0.6.6: on the sheets, a BIM table with pictures of the objects
+    and {bim:…} fields (#1893, #1922, #1904), view titles with their folder (#1692), a PDF whose sheet index
     links to its pages (#1720) and plan sets (#1545); sheets, scenes and
     videos over the AI bridge (#1544, #1715); layers in GLB (#1685).
 
@@ -633,7 +633,8 @@ moominot  (github.com/moominot)
     Dynamic components in the core (core/dynamic): the redraw, the options
     and the attributes editor are adapted from the «dc_tools» extension.
     For 0.6.6: Cut Opening through walls of layers, with a depth, an outline and a
-    Components toolbar (#1911); the live view of Render Studio sending
+    Components toolbar (#1911); Make Group, Make Component and Explode
+    inside an open group or component (#1923); the live view of Render Studio sending
     Blender only what changed (#1912); .skp export keeping dynamic
     components (#1897); Scale and dynamic components (#1872, #1910);
     panels kept on the screen (#1895); white clouds again (#1894).
