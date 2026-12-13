@@ -884,13 +884,50 @@ def _strip_dot_slash(path: str) -> str:
     return path
 
 
+def _texture_entry(names, xml_name, tex_elem, mat_elem, ns):
+    """The archive member holding a material's picture, or ``None``: the
+    ``textureFilename`` in the material's folder, then each ``<mat:images>
+    <mat:image path>`` (rooted at the archive or at the folder), then the
+    ``textureFilename``'s last part, and only then a sibling file — not the
+    swatch, not a file a PBR map names."""
+    filename = tex_elem.get("textureFilename", "") or ""
+    folder = xml_name.rsplit("/", 1)[0]
+    present = set(names)
+    wanted = []
+    if filename:
+        wanted.append(folder + "/" + filename)
+    for img in tex_elem.findall("mat:images/mat:image", ns):
+        path = _strip_dot_slash(
+            (img.get("path", "") or "").replace("\\", "/"))
+        if path:
+            wanted += [path, folder + "/" + path]
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    if base:
+        wanted.append(folder + "/" + base)
+    entry = next((w for w in wanted if w in present), None)
+    if entry is not None:
+        return entry
+    # The PBR maps (roughness, normal, …) name their files with a path
+    # attribute anywhere outside <mat:texture>.
+    maps = set()
+    for el in mat_elem.iter():
+        path = el.get("path")
+        if path and el.tag.rsplit("}", 1)[-1] != "image":
+            path = _strip_dot_slash(path.replace("\\", "/"))
+            maps |= {path, folder + "/" + path}
+    return next(
+        (n for n in names
+         if n.startswith(folder + "/") and n != xml_name
+         and "/" not in n[len(folder) + 1:]
+         and not n.lower().endswith(".xml")
+         and n.rsplit("/", 1)[-1].lower() not in _SWATCH_NAMES
+         and n not in maps), None)
+
+
 def _extract_texture_fixed(zf, xml_name, mat_elem, ns, validate=None):
     """``openskp._core._extract_texture`` with the picture looked up in the
-    order the material describes it: the ``textureFilename`` in the
-    material's folder, then each ``<mat:images><mat:image path>`` (rooted
-    at the archive or at the folder), then the ``textureFilename``'s last
-    part, and only then a sibling file — not the swatch, not a file a PBR
-    map names. Same return value as the original."""
+    order the material describes it (:func:`_texture_entry`). Same return
+    value as the original."""
     tex_elem = mat_elem.find("mat:texture", ns)
     if tex_elem is None:
         return None
@@ -903,39 +940,7 @@ def _extract_texture_fixed(zf, xml_name, mat_elem, ns, validate=None):
         y_scale = float(tex_elem.get("yScale", 0) or 0)
     except ValueError:
         y_scale = 0.0
-    folder = xml_name.rsplit("/", 1)[0]
-    names = zf.namelist()
-    present = set(names)
-
-    wanted = []
-    if filename:
-        wanted.append(folder + "/" + filename)
-    for img in tex_elem.findall("mat:images/mat:image", ns):
-        path = _strip_dot_slash((img.get("path", "") or "").replace("\\", "/"))
-        if path:
-            wanted += [path, folder + "/" + path]
-    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
-    if base:
-        wanted.append(folder + "/" + base)
-
-    entry = next((w for w in wanted if w in present), None)
-    if entry is None:
-        # The PBR maps (roughness, normal, …) name their files with a
-        # path attribute anywhere outside <mat:texture>.
-        maps = set()
-        for el in mat_elem.iter():
-            path = el.get("path")
-            if path and el.tag.rsplit("}", 1)[-1] != "image":
-                path = _strip_dot_slash(path.replace("\\", "/"))
-                maps |= {path, folder + "/" + path}
-        entry = next(
-            (n for n in names
-             if n.startswith(folder + "/") and n != xml_name
-             and "/" not in n[len(folder) + 1:]
-             and not n.lower().endswith(".xml")
-             and n.rsplit("/", 1)[-1].lower() not in _SWATCH_NAMES
-             and n not in maps), None)
-
+    entry = _texture_entry(zf.namelist(), xml_name, tex_elem, mat_elem, ns)
     data = None
     if entry is not None:
         if validate is not None:
@@ -945,6 +950,64 @@ def _extract_texture_fixed(zf, xml_name, mat_elem, ns, validate=None):
             filename = entry.rsplit("/", 1)[-1]
     return {"filename": filename, "x_scale": x_scale, "y_scale": y_scale,
             "data": data}
+
+
+def fix_texture_choice_in(model, path) -> int:
+    """Give the materials of a model the Rust reader read the picture
+    :func:`_texture_entry` picks; returns how many changed.
+
+    The Rust port of OpenSKP (``skp_read``) has the same lookup order as the
+    Python one, and the run-time patch of :func:`_fix_texture_choice` does
+    not reach it. Only the material XMLs are read again, and a picture only
+    when its size differs from the one the reader took."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    by_name = {}
+    for mat in getattr(model, "materials", None) or []:
+        tex = getattr(mat, "texture", None)
+        if tex is not None and getattr(mat, "name", ""):
+            by_name.setdefault(mat.name, []).append(tex)
+    if not by_name:
+        return 0
+    ns = {"mat": "http://sketchup.google.com/schemas/sketchup/1.0/material"}
+    changed = 0
+    try:
+        zf = zipfile.ZipFile(str(path))
+    except (OSError, zipfile.BadZipFile):
+        return 0                 # a classic file: no material folders
+    with zf:
+        names = zf.namelist()
+        for xml_name in names:
+            if not (xml_name.startswith("materials/")
+                    and xml_name.endswith("material.xml")):
+                continue
+            try:
+                info = zf.getinfo(xml_name)
+                if info.file_size > (8 << 20):
+                    continue
+                mat_elem = ET.fromstring(zf.read(xml_name)).find(
+                    ".//mat:material", ns)
+            except Exception:  # noqa: BLE001 — leave that one as read
+                continue
+            if mat_elem is None:
+                continue
+            texs = by_name.get(mat_elem.get("name", ""))
+            tex_elem = mat_elem.find("mat:texture", ns)
+            if not texs or tex_elem is None:
+                continue
+            entry = _texture_entry(names, xml_name, tex_elem, mat_elem, ns)
+            if entry is None:
+                continue
+            size = zf.getinfo(entry).file_size
+            for tex in texs:
+                data = getattr(tex, "data", None)
+                if data is not None and len(data) == size:
+                    continue
+                if size > (256 << 20):
+                    continue
+                tex.data = zf.read(entry)
+                changed += 1
+    return changed
 
 
 def _texture_choice_probe(extract) -> bool:

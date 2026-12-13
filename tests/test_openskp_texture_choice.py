@@ -118,3 +118,42 @@ def test_the_installed_reader_is_fixed_after_apply():
     from openskp import _core
     compat.apply()
     assert compat._texture_choice_probe(_core._extract_texture)
+
+
+def _skp(tmp_path, files):
+    path = tmp_path / "m.skp"
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return path
+
+
+def test_a_model_the_rust_reader_read_gets_the_right_picture(tmp_path):
+    """The Rust port keeps the old order and the run-time patch does not
+    reach it: the model it returns is corrected afterwards."""
+    from types import SimpleNamespace
+    path = _skp(tmp_path, {
+        "materials/a/material.xml": LIVE_DOOR.replace('name="m"',
+                                                      'name="door"'),
+        "materials/a/.png": b"roughness",
+        "materials/a/_1.png": b"normal",
+        "materials/b/image_download=true.png": b"wood",
+    })
+    door = SimpleNamespace(name="door",
+                           texture=SimpleNamespace(data=b"roughness"))
+    plain = SimpleNamespace(name="plain", texture=None)
+    model = SimpleNamespace(materials=[door, plain])
+    assert compat.fix_texture_choice_in(model, path) == 1
+    assert door.texture.data == b"wood"
+    # Already right: nothing is read or changed again.
+    assert compat.fix_texture_choice_in(model, path) == 0
+
+
+def test_a_classic_file_is_left_alone(tmp_path):
+    from types import SimpleNamespace
+    path = tmp_path / "old.skp"
+    path.write_bytes(b"\xff\xfe\xff\x0eSketchUp Model")
+    tex = SimpleNamespace(data=b"x")
+    model = SimpleNamespace(materials=[SimpleNamespace(name="m", texture=tex)])
+    assert compat.fix_texture_choice_in(model, path) == 0
+    assert tex.data == b"x"
