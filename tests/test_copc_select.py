@@ -3,8 +3,8 @@
 """Which COPC nodes a view needs (``CopcReader.select_nodes``, rust/
 ingetrazo_core/src/copc.rs, #1920), seen from Python: the conventions the
 caller must keep (a ROW-major ``mvp`` of the cloud's LOCAL frame, local =
-file coordinates − survey offset; cut planes kept where ``n·p + d >= 0``, as
-``georef.pointcloud.kept_by_planes``), every point in view in a picked node,
+file coordinates − survey offset; cut planes kept where ``n·p + d >= 0``, the
+section cut's convention), every point in view in a picked node,
 the root first and parents before their children, the point budget and the
 minimum spacing, the nodes around the eye first, NaN refused; and
 ``decode_many(errors="return")``, a damaged node's error in its own slot.
@@ -19,11 +19,28 @@ import numpy as np
 import pytest
 
 from core import _native
-from georef.pointcloud import kept_by_planes, local_planes
 
 SCALE = (0.001, 0.001, 0.001)
 SIZE = (800.0, 600.0)
 ASPECT = SIZE[0] / SIZE[1]
+
+
+# ---- The section cut's convention, as the app keeps it (#1925) ---------------
+# Here, not imported from georef.pointcloud: the module and these tests stand
+# without the cut (this PR is independent of #1925).
+
+def _local_planes(planes, xform):
+    """World cut planes ``(k, 4)`` in the cloud's own frame: the row ``P @ M``
+    tested against a stored point gives ``P`` tested against the placed one."""
+    return (np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+            @ np.asarray(xform, dtype=np.float64))
+
+
+def _kept_by_planes(points, planes, tol=1e-6):
+    """The points on the kept side (``n·p + d >= -tol``) of every plane."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    rows = np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+    return (pts @ rows[:, :3].T + rows[:, 3] >= -tol).all(axis=1)
 
 
 @pytest.fixture
@@ -128,7 +145,7 @@ def _shown(mvp, local, planes=None):
     w = clip[:, 3]
     ok = (w > 0) & (np.abs(clip[:, :3]) <= 0.999 * w[:, None]).all(axis=1)
     if planes is not None:
-        ok &= kept_by_planes(local, planes, tol=-1e-6)
+        ok &= _kept_by_planes(local, planes, tol=-1e-6)
     return ok
 
 
@@ -289,7 +306,7 @@ def test_min_spacing_stops_refining(mod, tmp_path):
 def test_placement_survey_offset_and_cut_planes(mod, tmp_path):
     # A UTM scan taken to local metres by the survey offset, then placed
     # by its xform; cut by a world plane taken into the local frame by
-    # local_planes, the points it keeps those kept_by_planes keeps.
+    # _local_planes, the points it keeps those _kept_by_planes keeps.
     origin = (512_345.0, 4_512_345.0, 812.0)
     header_offset = (500_000.0, 4_500_000.0, 0.0)
     r, cloud, rows = _scan(mod, tmp_path / "utm.copc.laz",
@@ -310,7 +327,7 @@ def test_placement_survey_offset_and_cut_planes(mod, tmp_path):
     assert r.select_nodes(m, *SIZE, min_spacing_px=0.0)[0].tolist() == [0]
 
     world = np.array([[0.0, -1.0, 0.0, target[1]]])     # kept: world y <= target's
-    planes = local_planes(world, xform)
+    planes = _local_planes(world, xform)
     cut, cut_px = r.select_nodes(m, *SIZE, planes=planes, **kw)
     _well_formed(r, cut, cut_px)
     shown = _shown(m, local, planes)
@@ -321,7 +338,7 @@ def test_placement_survey_offset_and_cut_planes(mod, tmp_path):
     keys = r.hierarchy()[0]
     for i in cut[1:]:
         corners = _cube_corners(r.info, keys[i].tolist(), origin)
-        assert kept_by_planes(corners, planes).any(), keys[i]
+        assert _kept_by_planes(corners, planes).any(), keys[i]
     # One plane as a flat 4-list, none as an empty array.
     one = r.select_nodes(m, *SIZE, planes=planes[0].tolist(), **kw)
     assert np.array_equal(one[0], cut)
