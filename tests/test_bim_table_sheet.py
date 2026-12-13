@@ -483,3 +483,35 @@ def test_the_print_paints_the_table(composer):
     blank = QImage(1000, 600, QImage.Format_ARGB32)
     blank.fill(QColor(255, 255, 255))
     assert img != blank
+
+
+def test_a_repaint_does_not_work_the_rows_out_again(qapp, monkeypatch):
+    """Every paint and every size query asked for the rows: 400 times for
+    one look at a table of 200 objects (Marco, 13-12: «es lento»). Once
+    per reading of the model and per setting of the table now."""
+    import core.bim_table as bt
+    from core.scene import Scene
+    from views.composer import ComposerWindow
+    scene = _tagged_model(Scene(), n_columns=3)
+    calls = []
+    real = bt.bim_table
+    monkeypatch.setattr(bt, "bim_table",
+                        lambda els, tb: calls.append(1) or real(els, tb))
+
+    class _Fake:
+        _scene = staticmethod(lambda: scene)
+    fake = _Fake()
+    rows = ComposerWindow.bim_table_rows
+    fake._bim_elements = lambda: ComposerWindow._bim_elements(fake)
+    tb = TablaBim(mode="list", columns=["name", "metrado"])
+    first = rows(fake, tb)
+    for _ in range(5):
+        assert rows(fake, tb) == first
+    tb.x_mm += 30                                  # moved: same rows
+    rows(fake, tb)
+    assert len(calls) == 1
+    tb.columns = ["name"]                          # set otherwise
+    assert rows(fake, tb)[0] != first[0]
+    scene.version += 1                             # the model changed
+    rows(fake, tb)
+    assert len(calls) == 3

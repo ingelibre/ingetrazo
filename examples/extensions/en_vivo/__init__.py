@@ -69,7 +69,7 @@ def make_session(app):
     """The live-sharing session object (also used by the tests)."""
     from PySide6.QtCore import QObject, QTimer, Signal
 
-    from .escena import SceneBlocks, camera_of
+    from .escena import SceneBlocks, camera_of, look_of
     from .servidor import LiveServer
 
     class Session(QObject):
@@ -125,6 +125,13 @@ def make_session(app):
             if self.server is None:
                 return
             publish = {}
+            # The author's style (background, edges, unpainted colours):
+            # a change of style repaints the guests too.
+            look = look_of(self.app.viewport, self.app.scene)
+            if look != getattr(self, "_last_look", None):
+                self._last_look = look
+                publish["look"] = look
+                self._dirty = True
             if self._dirty:
                 self._dirty = False
                 order = self.blocks.update(self.app.scene)

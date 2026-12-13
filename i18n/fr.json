@@ -5498,5 +5498,12 @@
  "Pictures from the other side": "Images de l'autre côté",
  "Pictures in colour": "Images en couleur",
  "Top above storey": "Dessus au-dessus de l'étage",
- "Width × height": "Largeur × hauteur"
+ "Width × height": "Largeur × hauteur",
+ "Opening Options": "Options de l'ouverture",
+ "Export selected objects only (select them before exporting)": "Exporter uniquement les objets sélectionnés (sélectionnez-les avant d'exporter)",
+ "Linux joystick": "Joystick Linux",
+ "New plan set with these sheets…": "Nouveau jeu de plans avec ces feuilles…",
+ "New plan set with the selected sheets": "Nouveau jeu de plans avec les feuilles sélectionnées",
+ "Name of the plan set:": "Nom du jeu de plans :",
+ "New plan set": "Nouveau jeu de plans"
 }

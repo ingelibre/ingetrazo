@@ -23,7 +23,7 @@ from PySide6.QtCore import QItemSelectionModel, QMimeData, QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QSplitter,
+    QLineEdit, QListWidget, QListWidgetItem, QSplitter, QToolButton,
     QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
     QWidget,
 )
@@ -593,6 +593,15 @@ class SheetExplorer(QWidget):
         set_label.setBuddy(self.set_combo)
         self.set_combo.currentIndexChanged.connect(self._on_set_picked)
         set_lay.addWidget(self.set_combo, 1)
+        self.new_set_btn = QToolButton()
+        self.new_set_btn.setAutoRaise(True)
+        self.new_set_btn.setText("+")
+        tip = tr("New plan set with the selected sheets")
+        self.new_set_btn.setToolTip(tip)
+        self.new_set_btn.setAccessibleName(tip)
+        self.new_set_btn.clicked.connect(
+            lambda _c=False: self.new_set(self.selected_sheets()))
+        set_lay.addWidget(self.new_set_btn)
         # The explorer sits in the composer's scrolling side panel: the
         # wheel scrolls the panel unless the box has the focus (#1163).
         from views.wheel_guard import guard_wheel
@@ -1696,6 +1705,63 @@ class SheetExplorer(QWidget):
                                     if item is not None else None)
         menu.exec(self.pages.viewport().mapToGlobal(pos))
 
+    # ---- plan sets from the explorer --------------------------------------
+    def _add_set_menu(self, menu, sheets) -> None:
+        """«Plan set ▸»: tick a set to put the picked sheets in it (or
+        take them out), or make a new set with them — what the Design
+        tab's Plan sets box does, where the sheets are (Marco, 13-12)."""
+        scene = self._scene()
+        sub = menu.addMenu(tr("Plan set"))
+        for st in ss.sets_of(scene):
+            inside = {id(c) for c in ss.members(scene, st)}
+            act = sub.addAction(st.name)
+            act.setCheckable(True)
+            act.setChecked(all(id(c) in inside for c in sheets))
+            act.triggered.connect(
+                lambda on, st=st: self.put_in_set(sheets, st, on))
+        if ss.sets_of(scene):
+            sub.addSeparator()
+        sub.addAction(tr("New plan set with these sheets…"),
+                      lambda: self.new_set(sheets))
+
+    def put_in_set(self, sheets, st, on: bool) -> None:
+        """``sheets`` into the set ``st`` (``on``) or out of it — one undo
+        step; they keep the document either way."""
+        from core.history import EditSheetSetCommand
+        scene = self._scene()
+        now = ss.members(scene, st)
+        ids = {id(c) for c in now}
+        picked = {id(c) for c in sheets}
+        if on:
+            new = now + [c for c in sheets if id(c) not in ids]
+        else:
+            new = [c for c in now if id(c) not in picked]
+        if [id(c) for c in new] == [id(c) for c in now]:
+            return
+        cover = False if not on and st.cover_uid and any(
+            getattr(c, "uid", "") == st.cover_uid for c in sheets) else None
+        self._history().execute(EditSheetSetCommand(
+            st, new, cover=cover, ordered=st.ordered))
+        self._after_tree_change()
+
+    def new_set(self, sheets, name=None):
+        """A new plan set holding ``sheets``, asked its name (``name``
+        given: no question), then picked in «Set:» so Print all and
+        Export all take it. Returns the set, or None when cancelled."""
+        from core.history import AddSheetSetCommand
+        if name is None:
+            from PySide6.QtWidgets import QInputDialog
+            name, ok = QInputDialog.getText(
+                self, tr("New plan set"), tr("Name of the plan set:"),
+                text=ss.unique_name(self._scene(), tr("Plan set")))
+            if not ok or not name.strip():
+                return None
+        st = ss.SheetSet(name.strip())
+        self._history().execute(AddSheetSetCommand(st, list(sheets)))
+        self._set_id = st.id
+        self._after_tree_change()
+        return st
+
     def build_page_menu(self, sheet):
         """The right-click menu of a page (``None``: the space below the
         pages): what its keys do, and printing."""
@@ -1732,6 +1798,7 @@ class SheetExplorer(QWidget):
                            lambda: self.print_sheets(sheets))
             menu.addAction(_icon("pdf"), tr("Export PDF…"),
                            lambda: self.export_sheets(sheets))
+            self._add_set_menu(menu, sheets)
             menu.addSeparator()
             menu.addAction(tr("Move up (Alt+↑)"),
                            lambda: (self.select_sheets(sheets),
@@ -1798,6 +1865,7 @@ class SheetExplorer(QWidget):
                            lambda: self.print_sheets(sheets))
             menu.addAction(_icon("pdf"), tr("Export PDF…"),
                            lambda: self.export_sheets(sheets))
+            self._add_set_menu(menu, sheets)
             menu.addSeparator()
             menu.addAction(tr("Move up (Alt+↑)"),
                            lambda: (self.tree.setCurrentItem(

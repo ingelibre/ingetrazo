@@ -208,3 +208,56 @@ def test_setup_adds_the_panel(win):
     en_vivo.setup(app)
     assert "extension_en_vivo" in win.extension_panels()
     app._en_vivo.stop()
+
+
+def test_the_guests_get_the_edges_colours_and_style(win):
+    """The phone sees what the laptop shows (Marco, 13-12): the edges the
+    viewport draws (not the soft ones), each face's front and back colour,
+    unpainted faces in the style's colours, and the style's background."""
+    import base64
+    import numpy as np
+    from core.orient import orient_outward
+    from views.extension_api import ExtensionApp
+    import en_vivo
+    scene = win.viewport.scene
+    p = [V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)]
+    q = [V(x.x(), x.y(), 1) for x in p]
+    faces = [scene.mesh.add_face(p), scene.mesh.add_face(q)]
+    for i in range(4):
+        j = (i + 1) % 4
+        faces.append(scene.mesh.add_face([p[i], p[j], q[j], q[i]]))
+    orient_outward(scene.mesh)
+    faces[1].attrs["color"] = (1.0, 0.0, 0.0)          # a red top
+    soft = next(e for e in scene.mesh.edges
+                if e.v0.position.z() != e.v1.position.z())
+    soft.soft = True                                   # one vertical soft
+    scene.version += 1
+    app = ExtensionApp(win, "en_vivo")
+    session = en_vivo.make_session(app)
+    server = session.start(host="127.0.0.1")
+    try:
+        session._dirty = True
+        session.tick()
+        base = f"http://127.0.0.1:{server.port}"
+        st = json.loads(_get(base + "/api/state?k=" + server.view_key)[1])
+        style = win.viewport._view_style()
+        assert st["look"]["bg"] == list(style.background)[:3]
+        assert st["look"]["edge"] == list(style.edge_color)[:3]
+        blocks = [json.loads(_get(f"{base}/api/block/{b}?k="
+                                  + server.view_key)[1]) for b in st["order"]]
+        lines = np.concatenate([np.frombuffer(base64.b64decode(b["lines"]),
+                                              np.float32) for b in blocks])
+        assert len(lines) // 6 == 11                   # 12 edges, 1 soft
+        rgb = np.concatenate([np.frombuffer(base64.b64decode(b["rgb"]),
+                                            np.uint8) for b in blocks])
+        pairs = {tuple(rgb[i:i + 6]) for i in range(0, len(rgb), 6)}
+        from core.style import DEFAULT_FACE_COLOR
+        front = tuple(int(round(d * c * 255)) for d, c in
+                      zip(DEFAULT_FACE_COLOR, style.front_color))
+        assert (255, 0, 0, 255, 0, 0) in pairs         # painted: both sides
+        from core.style import effective_back_color
+        back = tuple(int(round(c * 255))
+                     for c in effective_back_color(style, scene))
+        assert front + back in pairs                   # unpainted sides
+    finally:
+        session.stop()

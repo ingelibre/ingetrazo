@@ -5498,5 +5498,12 @@
  "Pictures from the other side": "반대쪽에서 본 그림",
  "Pictures in colour": "컬러 그림",
  "Top above storey": "층 위 상단 높이",
- "Width × height": "너비 × 높이"
+ "Width × height": "너비 × 높이",
+ "Opening Options": "개구부 옵션",
+ "Export selected objects only (select them before exporting)": "선택한 개체만 내보내기 (내보내기 전에 선택하세요)",
+ "Linux joystick": "Linux 조이스틱",
+ "New plan set with these sheets…": "이 시트로 새 도면 세트…",
+ "New plan set with the selected sheets": "선택한 시트로 새 도면 세트",
+ "Name of the plan set:": "도면 세트 이름:",
+ "New plan set": "새 도면 세트"
 }

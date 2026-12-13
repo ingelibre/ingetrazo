@@ -5501,5 +5501,12 @@
  "Pictures from the other side": "Gambar dari sisi lain",
  "Pictures in colour": "Gambar berwarna",
  "Top above storey": "Sisi atas di atas lantai",
- "Width × height": "Lebar × tinggi"
+ "Width × height": "Lebar × tinggi",
+ "Opening Options": "Opsi bukaan",
+ "Export selected objects only (select them before exporting)": "Ekspor hanya objek terpilih (pilih sebelum mengekspor)",
+ "Linux joystick": "Joystick Linux",
+ "New plan set with these sheets…": "Set gambar baru dengan lembar ini…",
+ "New plan set with the selected sheets": "Set gambar baru dengan lembar terpilih",
+ "Name of the plan set:": "Nama set gambar:",
+ "New plan set": "Set gambar baru"
 }

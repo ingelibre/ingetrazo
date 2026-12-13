@@ -32,7 +32,7 @@ from core.ndof import shape
 #: Which driver reads the pad (Preferences ▸ Gamepad):
 #: ``auto`` prefers the platform's native path (XInput on Windows), ``xinput``
 #: and ``sdl`` force one.
-BACKENDS = ("auto", "xinput", "sdl")
+BACKENDS = ("auto", "xinput", "sdl", "linux")
 
 #: The physical analog axes, in the order the settings table shows them.
 AXES = ("left_x", "left_y", "right_x", "right_y",

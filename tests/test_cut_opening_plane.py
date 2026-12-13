@@ -283,7 +283,9 @@ def test_the_cut_outline_is_chosen_in_the_right_click_menu(win, monkeypatch):
         _Menu.opened.clear()
         vp.scene.select([g])
         win.show_viewport_context_menu(QPoint(0, 0))
-        top = next(a for a in _Menu.opened[0].actions()
+        options = next(a for a in _Menu.opened[0].actions()
+                       if a.text() == "Opening Options")
+        top = next(a for a in options.menu().actions()
                    if a.text() == "Cut Outline")
         return {a.text(): a for a in top.menu().actions()}
 
@@ -335,7 +337,10 @@ def test_the_cut_plane_is_chosen_by_axis_and_flipped(win, monkeypatch):
         _Menu.opened.clear()
         vp.scene.select([g])
         win.show_viewport_context_menu(QPoint(0, 0))
-        top = {a.text(): a for a in _Menu.opened[0].actions()}
+        menu = {a.text(): a for a in _Menu.opened[0].actions()}
+        # The odd window's settings, in one submenu: the menu stays short.
+        assert "Cut Opening" in menu and "Cut Plane" not in menu
+        top = {a.text(): a for a in menu["Opening Options"].menu().actions()}
         assert "Cut Depth…" in top
         return {a.text(): a for a in top["Cut Plane"].menu().actions()}
 

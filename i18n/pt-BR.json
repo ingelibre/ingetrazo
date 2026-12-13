@@ -5504,5 +5504,12 @@
  "Pictures from the other side": "Imagens do outro lado",
  "Pictures in colour": "Imagens em cores",
  "Top above storey": "Topo acima do pavimento",
- "Width × height": "Largura × altura"
+ "Width × height": "Largura × altura",
+ "Opening Options": "Opções da abertura",
+ "Export selected objects only (select them before exporting)": "Exportar só os objetos selecionados (selecione-os antes de exportar)",
+ "Linux joystick": "Joystick do Linux",
+ "New plan set with these sheets…": "Novo conjunto de pranchas com estas folhas…",
+ "New plan set with the selected sheets": "Novo conjunto de pranchas com as folhas selecionadas",
+ "Name of the plan set:": "Nome do conjunto de pranchas:",
+ "New plan set": "Novo conjunto de pranchas"
 }

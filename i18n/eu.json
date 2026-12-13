@@ -5497,5 +5497,12 @@
  "Pictures from the other side": "Irudiak beste aldetik",
  "Pictures in colour": "Irudiak koloretan",
  "Top above storey": "Goiko aldea solairuaren gainetik",
- "Width × height": "Zabalera × altuera"
+ "Width × height": "Zabalera × altuera",
+ "Opening Options": "Irekiduraren aukerak",
+ "Export selected objects only (select them before exporting)": "Esportatu hautatutako objektuak soilik (hautatu esportatu aurretik)",
+ "Linux joystick": "Linux joystick-a",
+ "New plan set with these sheets…": "Plano-multzo berria orri hauekin…",
+ "New plan set with the selected sheets": "Plano-multzo berria hautatutako orriekin",
+ "Name of the plan set:": "Plano-multzoaren izena:",
+ "New plan set": "Plano-multzo berria"
 }

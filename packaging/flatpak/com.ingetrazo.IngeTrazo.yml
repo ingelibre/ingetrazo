@@ -32,6 +32,10 @@ finish-args:
   # The 3D mouse (issue #108): spacenavd serves it on this socket; without
   # the hole the sandbox never sees the device. Read-only, like Blender's.
   - --filesystem=/run/spnav.sock:ro
+  # The gamepad (#1913): IngeTrazo reads /dev/input/js* itself. Only
+  # «all» reaches it on every Flatpak still in use («input» needs 1.15.6),
+  # as Blender's and the game launchers' manifests do.
+  - --device=all
 
 modules:
   # PySide6's Qt links QtNetwork against GSSAPI; the Freedesktop runtime

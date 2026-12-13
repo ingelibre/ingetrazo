@@ -5534,5 +5534,12 @@
  "Pictures from the other side": "الصور من الجانب الآخر",
  "Pictures in colour": "صور ملوّنة",
  "Top above storey": "الحافة العليا فوق الطابق",
- "Width × height": "العرض × الارتفاع"
+ "Width × height": "العرض × الارتفاع",
+ "Opening Options": "خيارات الفتحة",
+ "Export selected objects only (select them before exporting)": "تصدير الكائنات المحددة فقط (حدّدها قبل التصدير)",
+ "Linux joystick": "عصا تحكم لينكس",
+ "New plan set with these sheets…": "مجموعة مخططات جديدة بهذه اللوحات…",
+ "New plan set with the selected sheets": "مجموعة مخططات جديدة باللوحات المحددة",
+ "Name of the plan set:": "اسم مجموعة المخططات:",
+ "New plan set": "مجموعة مخططات جديدة"
 }

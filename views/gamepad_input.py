@@ -2,8 +2,9 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Gamepad input — the drivers that feed :mod:`core.gamepad`.
 
-SDL2 through pygame is the default path on every platform (and the only
-one on Linux/macOS): it also reads the F710's **D** (DirectInput) mode.
+On Linux the kernel's joystick device (``/dev/input/js*``) is read
+directly, with nothing to install. SDL2 through pygame is the default path
+elsewhere (and the only one on macOS): it also reads the F710's **D** (DirectInput) mode.
 On Windows, XInput — the driver the system already ships — is the fallback
 that needs no dependency at all:
 
@@ -166,6 +167,231 @@ class XInputBackend:
     def close(self) -> None:
         self._get_state = None
         self.slot = None
+
+
+# ---- Linux: the kernel's joystick device -------------------------------------
+
+#: evdev codes (linux/input-event-codes.h) the joystick device reports
+#: each axis and button by.
+ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0x00, 0x01, 0x02, 0x03, 0x04, 0x05
+ABS_GAS, ABS_BRAKE, ABS_HAT0X, ABS_HAT0Y = 0x09, 0x0a, 0x10, 0x11
+BTN_TL2, BTN_TR2 = 0x138, 0x139
+_JS_BUTTONS = {
+    0x130: "a", 0x131: "b", 0x133: "x", 0x134: "y",
+    0x136: "lb", 0x137: "rb", 0x13a: "back", 0x13b: "start",
+    0x13d: "left_stick", 0x13e: "right_stick",
+    0x220: "dpad_up", 0x221: "dpad_down", 0x222: "dpad_left",
+    0x223: "dpad_right",
+}
+#: A pad the kernel does not know as a gamepad reports plain joystick
+#: buttons (0x120…): read in the usual order of such pads.
+_JS_PLAIN = ("a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start",
+             "left_stick", "right_stick")
+
+# ioctl numbers of linux/joystick.h (_IOR('j', nr, size)).
+_JSIOCGAXES = 0x80016a11
+_JSIOCGBUTTONS = 0x80016a12
+_JSIOCGAXMAP = 0x80406a32               # __u8[ABS_CNT = 64]
+_JSIOCGBTNMAP = 0x84006a34              # __u16[KEY_MAX - BTN_MISC + 1 = 512]
+
+
+def _jsioc_name(length: int) -> int:
+    return 0x80006a13 | (length << 16)
+
+
+def read_joydev(axmap, btnmap, axes, buttons) -> tuple[GamepadSample, dict]:
+    """The joystick device's state as a sample and the buttons held.
+
+    ``axmap`` / ``btnmap`` name each axis and button by its evdev code
+    (what the kernel says it is), ``axes`` / ``buttons`` hold the values
+    (−32767…32767, 0/1). Pure, so every layout can be pinned without a
+    pad (``tests/test_gamepad_linux.py``). Two layouts are told apart:
+
+    * a pad driven as an XInput pad has its right stick on RX/RY and the
+      triggers on Z/RZ (resting at −32767);
+    * a DirectInput / HID pad has its right stick on Z/RZ, and its
+      triggers on GAS/BRAKE or as buttons.
+    """
+    val = {}
+    for i, code in enumerate(axmap):
+        if i < len(axes):
+            val.setdefault(code, axes[i])
+
+    def stick(code) -> float:
+        return max(-1.0, min(1.0, val.get(code, 0) / 32767.0))
+
+    def pedal(code) -> float:
+        return max(0.0, min(1.0, (val[code] + 32767) / 65534.0))
+
+    held: dict = {}
+    for i, code in enumerate(btnmap):
+        if i >= len(buttons):
+            break
+        name = _JS_BUTTONS.get(code)
+        if name is None and 0x120 <= code < 0x130:
+            k = code - 0x120
+            name = _JS_PLAIN[k] if k < len(_JS_PLAIN) else None
+        elif code == BTN_TL2:
+            name = "lt"
+        elif code == BTN_TR2:
+            name = "rt"
+        if name is not None:
+            held[name] = held.get(name, False) or bool(buttons[i])
+
+    if ABS_RX in val and ABS_RY in val:
+        right_x, right_y = stick(ABS_RX), -stick(ABS_RY)
+        lt = pedal(ABS_Z) if ABS_Z in val else None
+        rt = pedal(ABS_RZ) if ABS_RZ in val else None
+    else:
+        right_x, right_y = stick(ABS_Z), -stick(ABS_RZ)
+        lt = rt = None
+    if lt is None:
+        lt = pedal(ABS_BRAKE) if ABS_BRAKE in val else \
+            (1.0 if held.get("lt") else 0.0)
+    if rt is None:
+        rt = pedal(ABS_GAS) if ABS_GAS in val else \
+            (1.0 if held.get("rt") else 0.0)
+    held.pop("lt", None)
+    held.pop("rt", None)
+    if ABS_HAT0X in val:
+        hx, hy = val[ABS_HAT0X], val.get(ABS_HAT0Y, 0)
+        held["dpad_left"] = held.get("dpad_left", False) or hx < 0
+        held["dpad_right"] = held.get("dpad_right", False) or hx > 0
+        held["dpad_up"] = held.get("dpad_up", False) or hy < 0
+        held["dpad_down"] = held.get("dpad_down", False) or hy > 0
+    sample = GamepadSample(left_x=stick(ABS_X), left_y=-stick(ABS_Y),
+                           right_x=right_x, right_y=right_y,
+                           left_trigger=lt, right_trigger=rt)
+    return sample, held
+
+
+class LinuxJoystickBackend:
+    """``/dev/input/js*``, read straight from the kernel — no pygame, which
+    no IngeTrazo package carries, so on Linux the pad was simply never
+    seen (Marco's test, 13-12). The device is readable by the user at the
+    seat; each event is 8 bytes (time, value, type, number), and the
+    first ones after opening (type | 0x80) give the state as it stands."""
+
+    name = "linux"
+    PATTERN = "/dev/input/js*"
+
+    def __init__(self, owner) -> None:
+        self.owner = owner
+        self.fd = None
+        self.axmap: list = []
+        self.btnmap: list = []
+        self.axes: list = []
+        self.buttons: list = []
+        self._held: dict = {}
+
+    @staticmethod
+    def _ioctl_bytes(fd, request: int, size: int):
+        import fcntl
+        try:
+            return fcntl.ioctl(fd, request, bytes(size))
+        except OSError:
+            return None
+
+    def _describe(self, fd):
+        """(name, axis codes, button codes) of an open device."""
+        import struct
+        raw = self._ioctl_bytes(fd, _JSIOCGAXES, 1)
+        n_axes = raw[0] if raw else 0
+        raw = self._ioctl_bytes(fd, _JSIOCGBUTTONS, 1)
+        n_buttons = raw[0] if raw else 0
+        raw = self._ioctl_bytes(fd, _jsioc_name(128), 128)
+        name = raw.split(b"\0", 1)[0].decode("utf-8", "replace") if raw else ""
+        raw = self._ioctl_bytes(fd, _JSIOCGAXMAP, 64)
+        axmap = list(raw[:n_axes]) if raw else list(range(n_axes))
+        raw = self._ioctl_bytes(fd, _JSIOCGBTNMAP, 1024)
+        if raw:
+            btnmap = list(struct.unpack(f"<{512}H", raw))[:n_buttons]
+        else:
+            btnmap = [0x130 + i for i in range(n_buttons)]
+        return name, axmap, btnmap
+
+    def open(self) -> bool:
+        if not sys.platform.startswith("linux"):
+            return False
+        import glob
+        best = None
+        for path in sorted(glob.glob(self.PATTERN)):
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                continue
+            name, axmap, btnmap = self._describe(fd)
+            # A pad: two sticks' worth of axes and a few buttons. A name
+            # that says so wins over a wheel or an accelerometer.
+            score = (len(axmap) >= 2 and len(btnmap) >= 4,
+                     any(w in name.lower() for w in
+                         ("pad", "xbox", "controller", "joystick", "f710")))
+            if best is None or score > best[0]:
+                if best is not None:
+                    os.close(best[1])
+                best = (score, fd, axmap, btnmap)
+            else:
+                os.close(fd)
+        if best is None or not best[0][0]:
+            if best is not None:
+                os.close(best[1])
+            return False
+        _score, self.fd, self.axmap, self.btnmap = best
+        self.axes = [0] * len(self.axmap)
+        self.buttons = [0] * len(self.btnmap)
+        # Neutral triggers until the device's first events say otherwise.
+        for i, code in enumerate(self.axmap):
+            if code in (ABS_GAS, ABS_BRAKE) or (
+                    code in (ABS_Z, ABS_RZ) and ABS_RX in self.axmap):
+                self.axes[i] = -32767
+        self._drain()
+        return True
+
+    def _drain(self) -> bool:
+        """Every waiting event into the state; False once the device is
+        gone (unplugged)."""
+        import struct
+        while True:
+            try:
+                data = os.read(self.fd, 8 * 64)
+            except BlockingIOError:
+                return True
+            except OSError:
+                return False
+            if not data:
+                return True
+            for off in range(0, len(data) - 7, 8):
+                _t, value, kind, number = struct.unpack_from("<IhBB", data, off)
+                kind &= ~0x80
+                if kind == 0x01 and number < len(self.buttons):
+                    self.buttons[number] = value
+                elif kind == 0x02 and number < len(self.axes):
+                    self.axes[number] = value
+
+    def poll(self) -> None:
+        if self.fd is None or not self._drain():
+            self.owner.disconnected()
+            return
+        sample, held = read_joydev(self.axmap, self.btnmap, self.axes,
+                                   self.buttons)
+        self.owner._emit_raw((sample.left_x, sample.left_y,
+                              sample.right_x, sample.right_y,
+                              sample.left_trigger, sample.right_trigger))
+        self.owner._emit_motion(sample)
+        for name in BUTTONS:
+            now = held.get(name, False)
+            if now != self._held.get(name, False):
+                self.owner._emit_button(name, now)
+        self._held = held
+
+    def close(self) -> None:
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+        self.fd = None
+        self._held = {}
 
 
 # ---- SDL2 (pygame) -----------------------------------------------------------
@@ -425,9 +651,14 @@ def _backends_for(platform: str, choice: str = "auto") -> list:
         return [XInputBackend]
     if choice == "sdl":
         return [SdlBackend]
+    if choice == "linux":
+        return [LinuxJoystickBackend]
     if platform == "win32":
         # pygame first (the standard path), XInput when it is absent.
         return [SdlBackend, XInputBackend]
+    if platform.startswith("linux"):
+        # The kernel's own device first: nothing to install.
+        return [LinuxJoystickBackend, SdlBackend]
     return [SdlBackend]
 
 

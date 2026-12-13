@@ -5501,5 +5501,12 @@
  "Pictures from the other side": "ຮູບຈາກອີກດ້ານ",
  "Pictures in colour": "ຮູບສີ",
  "Top above storey": "ຂອບເທິງເໜືອຊັ້ນ",
- "Width × height": "ກວ້າງ × ສູງ"
+ "Width × height": "ກວ້າງ × ສູງ",
+ "Opening Options": "ຕົວເລືອກຊ່ອງເປີດ",
+ "Export selected objects only (select them before exporting)": "ສົ່ງອອກສະເພາະວັດຖຸທີ່ເລືອກ (ເລືອກກ່ອນສົ່ງອອກ)",
+ "Linux joystick": "ຈອຍສະຕິກ Linux",
+ "New plan set with these sheets…": "ຊຸດແຜນໃໝ່ກັບແຜ່ນເຫຼົ່ານີ້…",
+ "New plan set with the selected sheets": "ຊຸດແຜນໃໝ່ກັບແຜ່ນທີ່ເລືອກ",
+ "Name of the plan set:": "ຊື່ຊຸດແຜນ:",
+ "New plan set": "ຊຸດແຜນໃໝ່"
 }

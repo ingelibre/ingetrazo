@@ -351,8 +351,9 @@ def test_an_unknown_step_does_nothing():
 
 
 def test_the_backend_choice_is_validated_and_selects_its_driver():
-    from views.gamepad_input import (SdlBackend, XInputBackend,
-                                     _backends_for, _read_backend)
+    from views.gamepad_input import (LinuxJoystickBackend, SdlBackend,
+                                     XInputBackend, _backends_for,
+                                     _read_backend)
 
     assert GamepadSettings().backend == "auto"
     assert _read_backend("SDL") == "sdl"
@@ -360,7 +361,9 @@ def test_the_backend_choice_is_validated_and_selects_its_driver():
     assert _backends_for("win32", "auto") == [SdlBackend, XInputBackend]
     assert _backends_for("win32", "xinput") == [XInputBackend]
     assert _backends_for("win32", "sdl") == [SdlBackend]
-    assert _backends_for("linux", "auto") == [SdlBackend]
+    # Linux reads the kernel's device first: pygame is in no package.
+    assert _backends_for("linux", "auto") == [LinuxJoystickBackend,
+                                              SdlBackend]
     assert _backends_for("darwin", "xinput") == [XInputBackend]
 
 def test_orbit_z_rolls_the_picture_without_moving_the_eye():

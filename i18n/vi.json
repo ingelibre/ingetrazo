@@ -5525,5 +5525,12 @@
  "Pictures from the other side": "Hình từ phía bên kia",
  "Pictures in colour": "Hình có màu",
  "Top above storey": "Đỉnh so với sàn tầng",
- "Width × height": "Rộng × cao"
+ "Width × height": "Rộng × cao",
+ "Opening Options": "Tùy chọn lỗ mở",
+ "Export selected objects only (select them before exporting)": "Chỉ xuất các đối tượng đã chọn (hãy chọn trước khi xuất)",
+ "Linux joystick": "Tay cầm Linux",
+ "New plan set with these sheets…": "Bộ bản vẽ mới với các tờ này…",
+ "New plan set with the selected sheets": "Bộ bản vẽ mới với các tờ đã chọn",
+ "Name of the plan set:": "Tên bộ bản vẽ:",
+ "New plan set": "Bộ bản vẽ mới"
 }

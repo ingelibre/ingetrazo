@@ -978,6 +978,13 @@ def main() -> int:
     # says so below); --python-engine does it for one run.
     from core import _native
     engine_fell_back = _native.start_guard(sys.argv[1:])
+    # The extensions that ship installed (En vivo), once per profile: an
+    # uninstall stays. Before the window, so its setup runs with the rest.
+    try:
+        from core.extension_manager import install_default_extensions
+        install_default_extensions()
+    except Exception:  # noqa: BLE001 — never stop the start
+        pass
     # The extensions' setup waits until the window is on screen (#440).
     window = MainWindow(defer_extensions=True)
     # From here on, a FileOpen Apple Event (macOS double-click / Open With,

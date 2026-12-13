@@ -5506,5 +5506,12 @@
  "Pictures from the other side": "Зображення з іншого боку",
  "Pictures in colour": "Кольорові зображення",
  "Top above storey": "Верх над поверхом",
- "Width × height": "Ширина × висота"
+ "Width × height": "Ширина × висота",
+ "Opening Options": "Параметри отвору",
+ "Export selected objects only (select them before exporting)": "Експортувати лише вибрані об’єкти (виберіть їх перед експортом)",
+ "Linux joystick": "Джойстик Linux",
+ "New plan set with these sheets…": "Новий комплект креслень із цими аркушами…",
+ "New plan set with the selected sheets": "Новий комплект креслень із вибраними аркушами",
+ "Name of the plan set:": "Назва комплекту креслень:",
+ "New plan set": "Новий комплект креслень"
 }

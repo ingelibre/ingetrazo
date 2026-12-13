@@ -5497,5 +5497,12 @@
  "Pictures from the other side": "Imagini din cealaltă parte",
  "Pictures in colour": "Imagini color",
  "Top above storey": "Partea superioară deasupra etajului",
- "Width × height": "Lățime × înălțime"
+ "Width × height": "Lățime × înălțime",
+ "Opening Options": "Opțiunile golului",
+ "Export selected objects only (select them before exporting)": "Exportă doar obiectele selectate (selectează-le înainte de export)",
+ "Linux joystick": "Joystick Linux",
+ "New plan set with these sheets…": "Set nou de planșe cu aceste foi…",
+ "New plan set with the selected sheets": "Set nou de planșe cu foile selectate",
+ "Name of the plan set:": "Numele setului de planșe:",
+ "New plan set": "Set nou de planșe"
 }

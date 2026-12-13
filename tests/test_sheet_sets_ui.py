@@ -263,3 +263,45 @@ def test_the_file_type_picked_is_the_format(doc, tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.glob("out-*.svg")) == [
         "out-01-G.svg", "out-02-A.svg"]
     win._current_path = None
+
+
+# ---- plan sets from the sheet explorer (Marco, 13-12) ---------------------------
+
+def _set_menu(menu):
+    from core.i18n import tr
+    return next(a.menu() for a in menu.actions()
+                if a.menu() is not None and a.text() == tr("Plan set"))
+
+
+def test_the_explorer_makes_a_set_with_the_picked_sheets(doc):
+    win, scene, explorer, comp = doc
+    g, d = _sheet(scene, "G"), _sheet(scene, "D")
+    # Right-click on a sheet: «Plan set ▸ New plan set with these sheets…».
+    from core.i18n import tr
+    sub = _set_menu(explorer.build_page_menu(g))
+    assert sub.actions()[-1].text() == tr("New plan set with these sheets…")
+    st = explorer.new_set([g, d], name="Estructuras")
+    assert sorted(c.name for c in ss.members(scene, st)) == ["D", "G"]
+    assert explorer._set_id == st.id                 # picked in «Set:»
+    assert explorer.set_row.isVisibleTo(explorer)
+    assert win.viewport.history.undo()
+    assert scene.sheet_sets == []
+
+
+def test_the_menu_ticks_sheets_in_and_out_of_a_set(doc):
+    win, scene, explorer, comp = doc
+    a, g = _sheet(scene, "A"), _sheet(scene, "G")
+    st = explorer.new_set([g], name="Cliente")
+    sub = _set_menu(explorer.build_page_menu(a))
+    (tick,) = [x for x in sub.actions() if x.text() == "Cliente"]
+    assert tick.isCheckable() and not tick.isChecked()
+    tick.trigger()                                   # A goes in
+    assert sorted(c.name for c in ss.members(scene, st)) == ["A", "G"]
+    sub = _set_menu(explorer.build_page_menu(a))
+    (tick,) = [x for x in sub.actions() if x.text() == "Cliente"]
+    assert tick.isChecked()
+    tick.trigger()                                   # and out again
+    assert [c.name for c in ss.members(scene, st)] == ["G"]
+    assert a in scene.compositions
+    assert win.viewport.history.undo()
+    assert sorted(c.name for c in ss.members(scene, st)) == ["A", "G"]

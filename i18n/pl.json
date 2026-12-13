@@ -5506,5 +5506,12 @@
  "Pictures from the other side": "Obrazy z drugiej strony",
  "Pictures in colour": "Obrazy w kolorze",
  "Top above storey": "Górna krawędź nad kondygnacją",
- "Width × height": "Szerokość × wysokość"
+ "Width × height": "Szerokość × wysokość",
+ "Opening Options": "Opcje otworu",
+ "Export selected objects only (select them before exporting)": "Eksportuj tylko zaznaczone obiekty (zaznacz je przed eksportem)",
+ "Linux joystick": "Joystick Linuksa",
+ "New plan set with these sheets…": "Nowy komplet rysunków z tymi arkuszami…",
+ "New plan set with the selected sheets": "Nowy komplet rysunków z zaznaczonymi arkuszami",
+ "Name of the plan set:": "Nazwa kompletu rysunków:",
+ "New plan set": "Nowy komplet rysunków"
 }

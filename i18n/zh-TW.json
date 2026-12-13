@@ -5501,5 +5501,12 @@
  "Pictures from the other side": "從另一側看的圖片",
  "Pictures in colour": "彩色圖片",
  "Top above storey": "樓層以上頂部高度",
- "Width × height": "寬 × 高"
+ "Width × height": "寬 × 高",
+ "Opening Options": "開口選項",
+ "Export selected objects only (select them before exporting)": "僅匯出所選物件（匯出前請先選取）",
+ "Linux joystick": "Linux 搖桿",
+ "New plan set with these sheets…": "以這些圖紙新增圖紙集…",
+ "New plan set with the selected sheets": "以所選圖紙新增圖紙集",
+ "Name of the plan set:": "圖紙集名稱：",
+ "New plan set": "新增圖紙集"
 }

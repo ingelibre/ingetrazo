@@ -18,6 +18,8 @@ boxes of the AI Assistant while they are being typed in.
 """
 from __future__ import annotations
 
+import sys
+
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
@@ -104,7 +106,8 @@ class _GamepadStatusLabel(QLabel):
     @Slot()
     def refresh(self):
         name = self._device.backend_name
-        shown = {"sdl": "SDL2 / pygame", "xinput": "XInput"}.get(name, name)
+        shown = {"sdl": "SDL2 / pygame", "xinput": "XInput",
+                 "linux": tr("Linux joystick")}.get(name, name)
         self.setText(tr("Gamepad connected ({name}).", name=shown) if name
                      else tr("No gamepad connected. The F710 must be on X "
                              "(or D with pygame installed); connection is "
@@ -963,6 +966,12 @@ class PreferencesDialog(QDialog):
             item.setData(Qt.UserRole, key)
             self._nav.addItem(item)
         self._page_index = page_index
+        # A wheel notch meant to scroll a page changed whatever field was
+        # under the pointer — the units' decimals, unnoticed (Marco, 13-12):
+        # the fields answer the wheel only once clicked, as in the
+        # composer's panels (#1163).
+        from views.wheel_guard import guard_wheel
+        guard_wheel(self._stack)
         fm = self._nav.fontMetrics()
         widest = max(fm.horizontalAdvance(self._nav.item(i).text())
                      for i in range(self._nav.count()))
@@ -2072,6 +2081,8 @@ class PreferencesDialog(QDialog):
         self._pad_backend.addItem(tr("Automatic (SDL2 first)"), "auto")
         self._pad_backend.addItem(tr("SDL2 / pygame"), "sdl")
         self._pad_backend.addItem(tr("XInput (Windows)"), "xinput")
+        if sys.platform.startswith("linux"):
+            self._pad_backend.addItem(tr("Linux joystick"), "linux")
         self._pad_backend.setCurrentIndex(max(0, self._pad_backend.findData(
             getattr(gp, "backend", "auto"))))
         self._pad_backend.setToolTip(tr(

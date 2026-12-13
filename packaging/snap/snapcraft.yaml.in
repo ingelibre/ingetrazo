@@ -64,6 +64,8 @@ apps:
       - home
       - network
       - removable-media
+      # The gamepad (#1913): /dev/input/js*, read by IngeTrazo itself.
+      - joystick
     environment:
       # xcb (X11/XWayland) for the first snap iteration: stable everywhere.
       # Native Wayland inside strict confinement is a later refinement.

@@ -5497,5 +5497,12 @@
  "Pictures from the other side": "Слике са друге стране",
  "Pictures in colour": "Слике у боји",
  "Top above storey": "Горња ивица изнад етаже",
- "Width × height": "Ширина × висина"
+ "Width × height": "Ширина × висина",
+ "Opening Options": "Опције отвора",
+ "Export selected objects only (select them before exporting)": "Извези само изабране објекте (изаберите их пре извоза)",
+ "Linux joystick": "Линукс џојстик",
+ "New plan set with these sheets…": "Нови комплет цртежа са овим листовима…",
+ "New plan set with the selected sheets": "Нови комплет цртежа са изабраним листовима",
+ "Name of the plan set:": "Назив комплета цртежа:",
+ "New plan set": "Нови комплет цртежа"
 }

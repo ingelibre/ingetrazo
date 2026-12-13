@@ -5501,5 +5501,12 @@
  "Pictures from the other side": "ภาพจากอีกด้าน",
  "Pictures in colour": "ภาพสี",
  "Top above storey": "ขอบบนเหนือพื้นชั้น",
- "Width × height": "กว้าง × สูง"
+ "Width × height": "กว้าง × สูง",
+ "Opening Options": "ตัวเลือกช่องเปิด",
+ "Export selected objects only (select them before exporting)": "ส่งออกเฉพาะวัตถุที่เลือก (เลือกก่อนส่งออก)",
+ "Linux joystick": "จอยสติ๊ก Linux",
+ "New plan set with these sheets…": "ชุดแบบใหม่ด้วยแผ่นเหล่านี้…",
+ "New plan set with the selected sheets": "ชุดแบบใหม่ด้วยแผ่นที่เลือก",
+ "Name of the plan set:": "ชื่อชุดแบบ:",
+ "New plan set": "ชุดแบบใหม่"
 }

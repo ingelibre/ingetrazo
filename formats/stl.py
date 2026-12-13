@@ -24,27 +24,54 @@ _MAX_FLOAT32 = 3.4028234663852886e38
 _BATCH_SIZE = 4096
 
 
+def _context_matrix(scene):
+    """World matrix of the group open for editing: the selection lives in
+    its mesh, in that placement's own coordinates (a component's prototype
+    is local). None at the top level, or when nothing open is placed by a
+    matrix."""
+    from PySide6.QtGui import QMatrix4x4
+    m = None
+    for level in getattr(scene, "_edit_stack", None) or ():
+        xf = getattr(level.get("group"), "xform", None)
+        if xf is not None:
+            m = QMatrix4x4(xf) if m is None else m * xf
+    return m
+
+
+def _selected_faces(scene):
+    """``(face, matrix or None)`` of what is selected: loose faces and every
+    face of a selected group or component, each once, with the matrix
+    that puts it in the world when it is not there already (inside an open
+    group). Hidden things and face-me cut-outs are left out, as from the
+    whole-model export."""
+    from core.group import Group, world_mesh
+    from core.mesh import Face
+    visible = getattr(scene, "entity_visible", lambda _e: True)
+    ctx = _context_matrix(scene)
+    seen = set()
+    for item in getattr(scene, "selection", ()):
+        if isinstance(item, Face):
+            if visible(item) and id(item) not in seen:
+                seen.add(id(item))
+                yield item, ctx
+        elif isinstance(item, Group):
+            if not visible(item) or getattr(item, "billboard", False):
+                continue
+            for f in world_mesh(item).faces:
+                yield f, ctx
+
+
+def has_selection(scene) -> bool:
+    """Whether «Export selected objects only» has anything to write."""
+    return next(_selected_faces(scene), None) is not None
+
+
 def _faces(scene, selection_only: bool = False):
     """Every renderable face in WORLD space: loose mesh + groups. Component
     instances share a prototype mesh in local coordinates, so their faces
     come from a transformed copy."""
     if selection_only:
-        from core.mesh import Face
-        from core.group import Group, world_mesh
-
-        sel = getattr(scene, "selection", ())
-        seen_faces = set()
-        for item in sel:
-            if isinstance(item, Face):
-                if getattr(scene, "entity_visible", lambda _: True)(item):
-                    if id(item) not in seen_faces:
-                        seen_faces.add(id(item))
-                        yield item
-            elif isinstance(item, Group):
-                if (not getattr(scene, "entity_visible", lambda _: True)(item)
-                        or getattr(item, "billboard", False)):
-                    continue
-                yield from world_mesh(item).faces
+        yield from (f for f, _m in _selected_faces(scene))
         return
 
     if hasattr(scene, "render_faces"):
@@ -69,7 +96,12 @@ def _faces(scene, selection_only: bool = False):
 def iter_triangles(scene, selection_only: bool = False):
     """Yield ``(a, b, c)`` world-space triangles for the scene or selection."""
     from .meshexport import export_triangles
-    for face in _faces(scene, selection_only=selection_only):
+    if selection_only:
+        for face, m in _selected_faces(scene):
+            for tri in export_triangles(face):
+                yield tri if m is None else tuple(m.map(p) for p in tri)
+        return
+    for face in _faces(scene):
         yield from export_triangles(face)
 
 

@@ -8380,7 +8380,10 @@ class MainWindow(QMainWindow):
                     "wall when there is one behind, and moves it with it"))
                 act.triggered.connect(
                     lambda on: self.set_cut_opening(bool(on)))
-                self._fill_cut_menu(menu, targets)
+                # The plane, depth and outline are for the odd window: one
+                # submenu, so the right-click menu stays short (Marco, 13-12).
+                self._fill_cut_menu(
+                    menu.addMenu(tr("Opening Options")), targets)
             # Always Face Camera (#1648): trees and people drawn flat turn
             # toward the camera, every copy of the component with them.
             from core.history import face_camera_targets
@@ -14812,7 +14815,6 @@ class MainWindow(QMainWindow):
             # the import does, with millimetres first and the last choice kept.
             from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog,
                                         QDialogButtonBox, QFormLayout)
-            from core.mesh import Face
 
             keys = ["mm", "cm", "m", "in", "ft"]
             labels = [tr("Millimetres"), tr("Centimetres"), tr("Metres"),
@@ -14820,9 +14822,10 @@ class MainWindow(QMainWindow):
             settings = QSettings()
             guess = str(settings.value("export/stl_unit", "mm") or "mm")
 
-            # check if exportable geometry is selected (faces oder groups)
-            sel = getattr(self.viewport.scene, "selection", ())
-            has_exportable_sel = any(isinstance(item, (Face, Group)) for item in sel)
+            # Something to write when only the selection goes: faces, or
+            # groups and components (hidden ones and face-me cut-outs
+            # left out, as from the whole model).
+            has_exportable_sel = stl_format.has_selection(self.viewport.scene)
 
             dialog = QDialog(self)
             dialog.setWindowTitle(tr("Export STL"))
@@ -14840,7 +14843,11 @@ class MainWindow(QMainWindow):
                 selection_only_cb.setChecked(
                     settings.value("export/stl_selection_only", False, type=bool))
             else:
+                # Greyed with no word why, it read as broken (Marco, 13-12).
                 selection_only_cb.setChecked(False)
+                selection_only_cb.setText(tr(
+                    "Export selected objects only (select them before "
+                    "exporting)"))
             form.addRow("", selection_only_cb)
 
             buttons = QDialogButtonBox(

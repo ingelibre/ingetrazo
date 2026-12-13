@@ -5497,5 +5497,12 @@
  "Pictures from the other side": "Εικόνες από την άλλη πλευρά",
  "Pictures in colour": "Έγχρωμες εικόνες",
  "Top above storey": "Άνω άκρο πάνω από τον όροφο",
- "Width × height": "Πλάτος × ύψος"
+ "Width × height": "Πλάτος × ύψος",
+ "Opening Options": "Επιλογές ανοίγματος",
+ "Export selected objects only (select them before exporting)": "Εξαγωγή μόνο των επιλεγμένων αντικειμένων (επιλέξτε τα πριν την εξαγωγή)",
+ "Linux joystick": "Χειριστήριο Linux",
+ "New plan set with these sheets…": "Νέο σετ σχεδίων με αυτά τα φύλλα…",
+ "New plan set with the selected sheets": "Νέο σετ σχεδίων με τα επιλεγμένα φύλλα",
+ "Name of the plan set:": "Όνομα του σετ σχεδίων:",
+ "New plan set": "Νέο σετ σχεδίων"
 }

@@ -51,6 +51,7 @@ class LiveServer:
         self.rev = 0
         self.order: list = []
         self.blocks: dict = {}
+        self.look: dict = {}
         self.camera = None
         self.comments: list = []
         self.guests: dict = {}            # address → last seen
@@ -84,8 +85,10 @@ class LiveServer:
 
     # ---- from the Qt thread ---------------------------------------------
     def publish(self, order=None, blocks=None, camera=None,
-                comments=None) -> None:
+                comments=None, look=None) -> None:
         with self._lock:
+            if look is not None:
+                self.look = dict(look)
             if order is not None:
                 self.order = list(order)
                 self.blocks = {b: blocks[b] for b in order if b in blocks}
@@ -114,7 +117,7 @@ class LiveServer:
         with self._lock:
             return {"rev": self.rev, "order": self.order,
                     "camera": self.camera, "comments": self.comments,
-                    "can_comment": role == "comment"}
+                    "look": self.look, "can_comment": role == "comment"}
 
     def _handler(self):
         server = self

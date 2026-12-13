@@ -5497,5 +5497,12 @@
  "Pictures from the other side": "Resimler diğer taraftan",
  "Pictures in colour": "Renkli resimler",
  "Top above storey": "Kat üzerindeki üst kot",
- "Width × height": "Genişlik × yükseklik"
+ "Width × height": "Genişlik × yükseklik",
+ "Opening Options": "Açıklık seçenekleri",
+ "Export selected objects only (select them before exporting)": "Yalnızca seçili nesneleri dışa aktar (dışa aktarmadan önce seçin)",
+ "Linux joystick": "Linux oyun kolu",
+ "New plan set with these sheets…": "Bu paftalarla yeni pafta seti…",
+ "New plan set with the selected sheets": "Seçili paftalarla yeni pafta seti",
+ "Name of the plan set:": "Pafta setinin adı:",
+ "New plan set": "Yeni pafta seti"
 }

@@ -5500,5 +5500,12 @@
  "Pictures from the other side": "Dibuixos des de l'altre costat",
  "Pictures in colour": "Dibuixos en color",
  "Top above storey": "Part superior sobre la planta",
- "Width × height": "Amplada × alçada"
+ "Width × height": "Amplada × alçada",
+ "Opening Options": "Opcions de l'obertura",
+ "Export selected objects only (select them before exporting)": "Exporta només els objectes seleccionats (selecciona'ls abans d'exportar)",
+ "Linux joystick": "Joystick de Linux",
+ "New plan set with these sheets…": "Joc de plànols nou amb aquests fulls…",
+ "New plan set with the selected sheets": "Joc de plànols nou amb els fulls seleccionats",
+ "Name of the plan set:": "Nom del joc de plànols:",
+ "New plan set": "Joc de plànols nou"
 }

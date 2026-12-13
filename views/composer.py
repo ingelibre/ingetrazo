@@ -1766,6 +1766,16 @@ def paint_indice_mm(painter: QPainter, ix: IndiceLaminas, rows,
         y += row_h
 
 
+def _bim_table_settings(tb: TablaBim) -> tuple:
+    """What the rows of BIM table *tb* depend on: all its settings but its
+    place and stacking on the sheet."""
+    from dataclasses import fields
+    return tuple((f.name, repr(getattr(tb, f.name)))
+                 for f in fields(tb)
+                 if f.name not in ("x_mm", "y_mm", "z", "locked",
+                                   "group_id", "hidden"))
+
+
 def bim_table_column_widths(tb: TablaBim, header, rows, total) -> list:
     """The width (mm) of each column of a BIM table: what its longest text
     needs; when they do not fit ``w_mm`` the text columns give up room
@@ -14888,20 +14898,16 @@ class ComposerWindow(QMainWindow):
         """The model's BIM objects as :func:`core.bim_table.bim_elements`
         reads them, once per model version: every table on every sheet
         (and every page of a print) shares one read."""
-        from core.bim_table import bim_elements
+        from core.bim_table import scene_elements
         scene = self._scene()
         version = getattr(scene, "version", None)
         cache = self.__dict__.get("_bim_cache")
         if cache is not None and cache[0] == version and cache[1] is scene:
             return cache[2]
-        memo = self.__dict__.setdefault("_bim_memo", {})
-        try:
-            elements = bim_elements(scene, memo)
-        except Exception:          # a table must never break the sheet
-            import logging
-            logging.getLogger(__name__).exception("BIM table: reading "
-                                                  "the model failed")
-            elements = []
+        # The same read as the {bim:…} fields' (once per model version, a
+        # failure read as no objects): a sheet with a table and fields
+        # read the model twice.
+        elements = scene_elements(scene)
         self._bim_cache = (version, scene, elements)
         self._bim_keys = {}        # pictures: is each object still the same?
         self.__dict__.setdefault("_bim_queue", {}).clear()
@@ -14912,7 +14918,22 @@ class ComposerWindow(QMainWindow):
         from the model now. A split table prints its total on its last
         page only."""
         from core.bim_table import bim_table, bim_table_slice
-        header, rows, total = bim_table(self._bim_elements(), tb)
+        elements = self._bim_elements()
+        # Every paint asks, and so does every size query of the canvas:
+        # 400 times for one look at a table of 200 objects, 17 ms each
+        # (Marco, 13-12: «es lento»). Worked out once per reading of the
+        # model and per setting of the table — its place on the sheet
+        # changes no row.
+        key = (id(elements), _bim_table_settings(tb))
+        memo = self.__dict__.setdefault("_bim_rows", {})
+        hit = memo.get(id(tb))
+        if hit is not None and hit[0] == key and hit[1] is elements:
+            header, rows, total = hit[2]
+        else:
+            header, rows, total = bim_table(elements, tb)
+            if len(memo) > 200:
+                memo.clear()
+            memo[id(tb)] = (key, elements, (header, rows, total))
         shown, page, pages = bim_table_slice(rows, tb)
         if page != pages:
             total = None
@@ -14982,17 +15003,27 @@ class ComposerWindow(QMainWindow):
         cache[key] = (pic, source)
         return pic
 
+    #: How long one turn of the loop may spend drawing queued pictures.
+    _BIM_PICTURES_TURN_S = 0.05
+
     def _draw_next_bim_picture(self) -> None:
-        """One queued picture per turn of the loop, so the window answers
-        meanwhile; the tables repaint with each."""
+        """The queued pictures, a few per turn of the loop (50 ms' worth),
+        so the window answers meanwhile; the tables repaint once a turn —
+        once per picture, a table of 200 objects repainted 200 times."""
+        import time
         self._bim_drawing = False
         queue = self.__dict__.get("_bim_queue") or {}
         if not queue:
             return
-        key = next(iter(queue))
-        source = queue.pop(key)
-        if key not in self.__dict__.setdefault("_bim_pics", {}):
-            self._draw_bim_picture(key, source)
+        pics = self.__dict__.setdefault("_bim_pics", {})
+        start = time.perf_counter()
+        while queue:
+            key = next(iter(queue))
+            source = queue.pop(key)
+            if key not in pics:
+                self._draw_bim_picture(key, source)
+            if time.perf_counter() - start > self._BIM_PICTURES_TURN_S:
+                break
         if queue:
             self._bim_drawing = True
             QTimer.singleShot(0, self._draw_next_bim_picture)

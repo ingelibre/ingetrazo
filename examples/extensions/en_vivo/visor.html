@@ -73,19 +73,68 @@ nameBox.onchange = () => localStorage.setItem("itz-name", nameBox.value);
 // ---- GL -------------------------------------------------------------------
 const canvas = document.getElementById("c");
 const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
-const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c;
-uniform mat4 mvp; varying vec3 vc;
-void main(){ float s = 0.62 + 0.38*abs(dot(normalize(n), normalize(vec3(0.35,-0.5,0.8))));
-  vc = c*s; gl_Position = mvp*vec4(p,1.0); }`;
-const FS = `precision mediump float; varying vec3 vc; void main(){ gl_FragColor = vec4(vc,1.0); }`;
+// The viewport's own matte light (Viewport._LIGHT, the baked shade):
+// 0.62..1.0 by the face's plane against a light from above, front-right.
+const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c; attribute vec3 cb;
+uniform mat4 mvp; varying vec3 vc; varying vec3 vb;
+void main(){ float s = 0.62 + 0.38*abs(dot(normalize(n), normalize(vec3(0.35,0.25,1.0))));
+  vc = c*s; vb = cb*s; gl_Position = mvp*vec4(p,1.0); }`;
+const FS = `precision mediump float; varying vec3 vc; varying vec3 vb;
+void main(){ gl_FragColor = vec4(gl_FrontFacing ? vc : vb, 1.0); }`;
+const LVS = `attribute vec3 p; uniform mat4 mvp; void main(){ gl_Position = mvp*vec4(p,1.0); }`;
+const LFS = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col,1.0); }`;
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src);
   gl.compileShader(s); return s; }
-const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
-gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
-gl.linkProgram(prog); gl.useProgram(prog);
+function program(vs, fs) { const g = gl.createProgram();
+  gl.attachShader(g, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(g, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(g); return g; }
+const prog = program(VS, FS), lprog = program(LVS, LFS);
+gl.useProgram(prog);
 const aP = gl.getAttribLocation(prog, "p"), aN = gl.getAttribLocation(prog, "n"),
-      aC = gl.getAttribLocation(prog, "c"), uM = gl.getUniformLocation(prog, "mvp");
+      aC = gl.getAttribLocation(prog, "c"), aB = gl.getAttribLocation(prog, "cb"),
+      uM = gl.getUniformLocation(prog, "mvp");
+const laP = gl.getAttribLocation(lprog, "p"), luM = gl.getUniformLocation(lprog, "mvp"),
+      luC = gl.getUniformLocation(lprog, "col");
+// The author's style: background, edge colour (sent with the state).
+let look = { bg: [0.90, 0.91, 0.92], edge: [0.13, 0.17, 0.23], edges: true };
+// The sky and ground as the laptop paints them: two gradients meeting at
+// the horizon, their colours from the author's table for that height.
+const GVS = `attribute vec2 p; attribute vec3 c; varying vec3 vc;
+void main(){ vc = c; gl_Position = vec4(p, 0.999, 1.0); }`;
+const GFS = `precision mediump float; varying vec3 vc; void main(){ gl_FragColor = vec4(vc,1.0); }`;
+const gprog = program(GVS, GFS), gaP = gl.getAttribLocation(gprog, "p"),
+      gaC = gl.getAttribLocation(gprog, "c"), gbuf = gl.createBuffer();
+function skyAt(hy) {
+  const t = look.grad; if (!t || !t.length) return null;
+  const x = Math.max(t[0][0], Math.min(t[t.length-1][0], hy));
+  let i = 0; while (i < t.length - 2 && t[i+1][0] < x) i++;
+  const a = t[i], b = t[i+1], k = (x - a[0]) / ((b[0] - a[0]) || 1);
+  return a.slice(1).map((v, j) => v + (b[j+1] - v) * k);
+}
+function drawSky(M) {
+  // Where a level look ahead lands on the screen: the horizon.
+  const lv = norm([M.f[0], M.f[1], 0]);
+  const far = [M.e[0] + lv[0]*1e6, M.e[1] + lv[1]*1e6, M.e[2]];
+  const m = M.m, y = m[1]*far[0]+m[5]*far[1]+m[9]*far[2]+m[13],
+        w = m[3]*far[0]+m[7]*far[1]+m[11]*far[2]+m[15];
+  const hyRaw = w > 0 ? y / w : (M.f[2] > 0 ? -2 : 2);
+  const c = skyAt(hyRaw); if (!c) return false;
+  const hy = Math.max(-1, Math.min(1, hyRaw));
+  const s0 = c.slice(0,3), s1 = c.slice(3,6), g0 = c.slice(6,9), g1 = c.slice(9,12);
+  const q = (y0, y1, c0, c1) => [-1,y0,...c0, 1,y0,...c0, 1,y1,...c1,
+                                 -1,y0,...c0, 1,y1,...c1, -1,y1,...c1];
+  const data = [];
+  if (hy < 1) data.push(...q(hy, 1, s0, s1));
+  if (hy > -1) data.push(...q(-1, hy, g1, g0));
+  gl.useProgram(gprog); gl.depthMask(false);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gbuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
+  gl.enableVertexAttribArray(gaP); gl.vertexAttribPointer(gaP, 2, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(gaC); gl.vertexAttribPointer(gaC, 3, gl.FLOAT, false, 20, 8);
+  gl.drawArrays(gl.TRIANGLES, 0, data.length / 5);
+  gl.disableVertexAttribArray(gaC); gl.depthMask(true);
+  return true;
+}
 gl.enable(gl.DEPTH_TEST);
 
 const blocks = new Map();      // id -> {pos Float32Array, buf, n}
@@ -94,7 +143,7 @@ function b64(s) { const b = atob(s); const u = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 function makeBlock(j) {
   const pos = new Float32Array(b64(j.pos).buffer), rgb = b64(j.rgb), n = j.n;
-  const data = new Float32Array(n * 3 * 9);
+  const data = new Float32Array(n * 3 * 12);
   for (let t = 0; t < n; t++) {
     const o = t * 9;
     const ax = pos[o], ay = pos[o+1], az = pos[o+2];
@@ -102,18 +151,24 @@ function makeBlock(j) {
     const vx = pos[o+6]-ax, vy = pos[o+7]-ay, vz = pos[o+8]-az;
     let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const c = t*6;
     for (let k = 0; k < 3; k++) {
-      const d = (t*3+k)*9;
+      const d = (t*3+k)*12;
       data.set([pos[o+k*3], pos[o+k*3+1], pos[o+k*3+2], nx, ny, nz,
-                rgb[t*3]/255, rgb[t*3+1]/255, rgb[t*3+2]/255], d);
+                rgb[c]/255, rgb[c+1]/255, rgb[c+2]/255,
+                rgb[c+3]/255, rgb[c+4]/255, rgb[c+5]/255], d);
     }
   }
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  return { pos, buf, n };
+  let lbuf = null, ln = 0;
+  if (j.lines) { const lines = new Float32Array(b64(j.lines).buffer);
+    ln = lines.length / 3;
+    if (ln) { lbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW); } }
+  return { pos, buf, n, lbuf, ln };
 }
-
 // ---- camera -------------------------------------------------------------------
 const cam = { target: [0,0,0], dist: 20, yaw: -1.2, pitch: 0.5, fov: 45 };
 function eye() { const cp = Math.cos(cam.pitch);
@@ -159,15 +214,32 @@ function render() {
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
   if (!dirty) return; dirty = false;
   gl.viewport(0, 0, W, H);
-  gl.clearColor(0.91, 0.91, 0.9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  const M = matrices();
-  gl.uniformMatrix4fv(uM, false, new Float32Array(M.m));
+  const bg = look.bg;
+  gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const M = matrices(), mvp = new Float32Array(M.m);
+  drawSky(M);
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uM, false, mvp);
+  // Faces a hair behind, so the edges on them draw whole, as in the app.
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
   for (const id of order) { const b = blocks.get(id); if (!b || !b.n) continue;
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
-    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 36, 0);
-    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 36, 12);
-    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 36, 24);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 48, 0);
+    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 48, 12);
+    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 48, 24);
+    gl.enableVertexAttribArray(aB); gl.vertexAttribPointer(aB, 3, gl.FLOAT, false, 48, 36);
     gl.drawArrays(gl.TRIANGLES, 0, b.n*3); }
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.disableVertexAttribArray(aN); gl.disableVertexAttribArray(aC); gl.disableVertexAttribArray(aB);
+  if (look.edges !== false) {
+    gl.useProgram(lprog);
+    gl.uniformMatrix4fv(luM, false, mvp);
+    gl.uniform3fv(luC, new Float32Array(look.edge));
+    for (const id of order) { const b = blocks.get(id); if (!b || !b.lbuf) continue;
+      gl.bindBuffer(gl.ARRAY_BUFFER, b.lbuf);
+      gl.enableVertexAttribArray(laP); gl.vertexAttribPointer(laP, 3, gl.FLOAT, false, 12, 0);
+      gl.drawArrays(gl.LINES, 0, b.ln); }
+  }
   drawPins(M);
 }
 let comments = [];
@@ -240,8 +312,10 @@ async function sync() {
   for (const id of s.order) if (!blocks.has(id)) {
     const r = await fetch(q("/api/block/" + id)); if (r.ok) blocks.set(id, makeBlock(await r.json())); }
   for (const id of [...blocks.keys()]) if (!s.order.includes(id)) {
-    gl.deleteBuffer(blocks.get(id).buf); blocks.delete(id); }
+    const b = blocks.get(id); gl.deleteBuffer(b.buf);
+    if (b.lbuf) gl.deleteBuffer(b.lbuf); blocks.delete(id); }
   order = s.order;
+  if (s.look && s.look.bg) look = s.look;
   if (s.camera && (followBox.checked || first)) fromOwner(s.camera);
   first = false; comments = s.comments || []; showNotes(); dirty = true;
   render();

@@ -5498,5 +5498,12 @@
  "Pictures from the other side": "从另一侧看的图片",
  "Pictures in colour": "彩色图片",
  "Top above storey": "楼层以上顶部高度",
- "Width × height": "宽 × 高"
+ "Width × height": "宽 × 高",
+ "Opening Options": "开口选项",
+ "Export selected objects only (select them before exporting)": "仅导出所选对象（导出前请先选择）",
+ "Linux joystick": "Linux 游戏杆",
+ "New plan set with these sheets…": "用这些图纸新建图纸集…",
+ "New plan set with the selected sheets": "用所选图纸新建图纸集",
+ "Name of the plan set:": "图纸集名称：",
+ "New plan set": "新建图纸集"
 }

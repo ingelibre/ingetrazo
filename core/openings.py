@@ -440,6 +440,15 @@ def _plane_frame(group, depth: Optional[float] = None):
                               0, 0, 0, 1)
 
 
+def cut_frame(group):
+    """The frame a component glues to a wall by: its cut plane's (x along
+    the wall, y up it, z out of it, origin on the plane), the base plane
+    being the component's own axes. Pasting or placing the component puts
+    this z along the face's normal, so a window that cuts along its green
+    axis stands on the wall instead of lying across it."""
+    return _plane_frame(group)
+
+
 def footprint(group, depth: Optional[float] = None) -> Optional[list]:
     """The opening's outline in world coordinates, counter-clockwise seen
     from the blue axis of its plane, or None when the component has nothing
@@ -2036,6 +2045,31 @@ def follow(scene, before: dict) -> Optional[FollowOpeningsCommand]:
     return cmd
 
 
+def _contact_depth(scene, group, side: str) -> Optional[float]:
+    """How far along ``side``'s normal the face of the wall ``group`` rests
+    on lies, in its own axes: the depth its hole is cut from, entering the
+    wall from outside. None when that side rests on no wall. ``group``'s
+    record is left as it was."""
+    n = PLANE_SIDES[side]
+    saved = group.ext
+    try:
+        first = _distance_out(group, n)
+        set_ext_entry(group, dict(_entry(group), on=True,
+                                  plane={"n": list(n), "d": first}))
+        for d in [first] + _depths(group):
+            set_ext_entry(group, dict(_entry(group), plane={
+                "n": list(n), "d": d}))
+            a = footprint(group)
+            if a is None:
+                continue
+            host, prism = _host_for(scene, group, a)
+            if host is not None and _from_outside(host, prism):
+                return d
+        return None
+    finally:
+        group.ext = saved
+
+
 class SetCutOpeningCommand(Command):
     """Mark or unmark containers «Cut opening»; the history's follow-up
     then cuts or closes their holes in the same step."""
@@ -2050,14 +2084,47 @@ class SetCutOpeningCommand(Command):
 
     def do(self, scene) -> None:
         self._before = [(g, _copy_ext(g)) for g in self.groups]
+        found = self._side_on_the_wall(scene) if self.on else None
         for g in self.groups:
             entry = dict(_entry(g))
             if self.on:
                 entry["on"] = True
+                if found is not None:
+                    side, d = found
+                    entry["plane"] = {"n": list(PLANE_SIDES[side]), "d": d}
             else:
                 entry.pop("on", None)
             set_ext_entry(g, entry)
         scene.version += 1
+
+    #: The sides tried when the base plane meets no wall, walls first.
+    _TRIED = ("back", "front", "right", "left", "bottom", "top")
+
+    def _side_on_the_wall(self, scene):
+        """``(side, depth)`` to cut from when the components are marked for
+        the first time and their base plane rests on no face: the first side
+        that does, at the depth of the wall's face. A frame drawn on a wall
+        and made a component keeps the world's axes, its blue one up the
+        wall, so its base plane cut into nothing (Marco, 13-12). None keeps
+        the base plane: it rests on a face, a side was chosen already, or no
+        side rests on one either."""
+        if any("plane" in _entry(x) for x in self.groups):
+            return None
+        g = next((x for x in self.groups if not _entry(x).get("on")), None)
+        if g is None:
+            return None
+        saved = g.ext
+        try:
+            set_ext_entry(g, dict(_entry(g), on=True))
+            if find_host(scene, g)[0] is not None:
+                return None
+        finally:
+            g.ext = saved
+        for side in self._TRIED:
+            d = _contact_depth(scene, g, side)
+            if d is not None:
+                return side, d
+        return None
 
     def undo(self, scene) -> None:
         for g, ext in self._before or ():
@@ -2090,7 +2157,11 @@ class SetCutPlaneCommand(Command):
                 if outline_mode(g) == "box":
                     entry["outline"] = "box"   # kept: it lived in the old plane
                 n = PLANE_SIDES[self.side]
-                entry["plane"] = {"n": list(n), "d": _distance_out(g, n)}
+                # At the wall's face when that side rests on one, so a copy
+                # pasted onto another wall lands on it, not 5 cm into it.
+                d = _contact_depth(scene, g, self.side)
+                entry["plane"] = {"n": list(n), "d": (
+                    _distance_out(g, n) if d is None else d)}
             made_rec = entry.get("made")
             if isinstance(made_rec, dict):
                 entry["made"] = dict(made_rec, xf=None)
