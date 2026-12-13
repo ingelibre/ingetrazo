@@ -676,6 +676,46 @@ class OrbitCamera:
             up = QQuaternion.fromAxisAndAngle(f, self.roll_deg).rotatedVector(up)
         return up
 
+    def roll_with_ref(self, angle_rad: float, pivot: QVector3D | None = None) -> None:
+        """Roll the view about the sight line through *pivot*.
+
+        :meth:`roll` turns the picture about the camera target, which is
+        the centre of the screen. Navigation anchored on a pivot (the last
+        selection or the point under the cursor) has to turn about THAT
+        point instead: the whole camera (eye and target) swings around the
+        axis through *pivot* parallel to the sight line while its up turns
+        by the same angle, so the pivot keeps the same pixel and the image
+        rolls around it. Without a usable *pivot* this is :meth:`roll`,
+        which leaves the camera pose untouched.
+        """
+        before = self.roll_deg
+        self.roll(angle_rad)
+        if self.roll_deg == before:
+            # Two-point/oblique views take no roll (and a zero angle is no
+            # move either): rotating the pose would slide the pivot.
+            return
+        if pivot is None:
+            return
+        try:
+            if not all(math.isfinite(c) for c in
+                       (pivot.x(), pivot.y(), pivot.z())):
+                return
+        except (AttributeError, TypeError, ValueError):
+            return
+        from PySide6.QtGui import QQuaternion
+
+        old_target = QVector3D(self.target)
+        # Turn the camera about the pivot around the sight line. The eye
+        # follows from yaw/pitch/distance and the direction from the target
+        # to the eye is the axis itself, so the pose angles do not change:
+        # only the target's place in the world does.
+        axis = self.forward()
+        rot = QQuaternion.fromAxisAndAngle(axis, math.degrees(angle_rad))
+        self.target = pivot + rot.rotatedVector(self.target - pivot)
+        if not self.is_finite():
+            self.target = old_target
+            self.roll_deg = before
+
     def roll(self, angle_rad: float) -> None:
         """Roll the view around its forward axis by *angle_rad* radians
         (the 3D mouse's Orbit Z, PR #1406).
