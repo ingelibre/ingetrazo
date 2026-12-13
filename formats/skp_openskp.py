@@ -34,6 +34,7 @@ later refinement). Both joins are guarded, so PyPI 0.2.0 still imports (uncolour
 from __future__ import annotations
 
 import math
+import re
 from collections import OrderedDict
 from contextvars import ContextVar
 from pathlib import Path
@@ -431,6 +432,59 @@ def _tile_size(width, height):
     return w * _INCH, h * _INCH
 
 
+#: Characters no file name may hold on Windows, the strictest system.
+_BAD_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL",
+                   *(f"COM{i}" for i in range(1, 10)),
+                   *(f"LPT{i}" for i in range(1, 10))}
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff",
+                   ".tga", ".gif", ".webp"}
+
+
+def _image_suffix(data) -> str:
+    """The file suffix the image bytes ``data`` call for, or ``""``."""
+    head = bytes(data[:12]) if data else b""
+    if head.startswith(b"\x89PNG"):
+        return ".png"
+    if head.startswith(b"\xff\xd8"):
+        return ".jpg"
+    if head.startswith(b"BM"):
+        return ".bmp"
+    if head.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tif"
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def _texture_file_name(filename, data) -> str:
+    """A file name every system accepts for a material's texture image, or
+    ``""`` when the file gives none.
+
+    The .skp keeps the name the author's image had, which may be a whole
+    path ("C:\\Users\\...\\toro.png") or, for a Live Component, a 3D
+    Warehouse URL whose last part is ``image?download=true``: Windows
+    refuses the «?», and the texture was then lost. Only the last part
+    is kept, the characters Windows forbids become «-», trailing dots and
+    spaces go, a reserved name (CON, NUL…) gets a «_», and a name with no
+    image suffix gets the one its bytes call for, so the exporters that go
+    by the suffix (glTF's MIME type) read it right."""
+    name = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = _BAD_NAME_CHARS.sub("-", name).strip().rstrip(". ")
+    if not name:
+        return ""
+    if name.split(".")[0].upper() in _RESERVED_NAMES:
+        name = "_" + name
+    if Path(name).suffix.lower() not in _IMAGE_SUFFIXES:
+        name += _image_suffix(data)
+    if len(name) > 150:             # keep the suffix when cutting it short
+        suffix = Path(name).suffix
+        name = name[:150 - len(suffix)].rstrip(". ") + suffix
+    return name
+
+
 def _material_attrs(model, skp_path):
     """Map ``material_id`` → IngeTrazo ``Face.attrs`` dict.
 
@@ -459,8 +513,8 @@ def _material_attrs(model, skp_path):
             # lands in nonexistent subdirectories (or an unwritable name on
             # Windows). On a basename collision with different bytes, prefix
             # the material id.
-            safe = (tex.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
             data = tex.data
+            safe = _texture_file_name(tex.filename, data)
             if getattr(mat, "colorized", False) and \
                     _needs_tint(data, getattr(mat, "color", None)):
                 # Colourized copy ("[Name]1"): the stored image is SHARED
