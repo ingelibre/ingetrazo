@@ -757,8 +757,11 @@ def test_a_click_picks_a_linked_cloud_on_its_points_not_through_a_lock(
     scene.layer(POINT_CLOUD_LAYER).locked = False
     assert vp.pick_point_cloud(100, 100) is cloud
     assert vp.pick_point_cloud(5, 5) is None         # nothing there
-    # The hover leaves it out: the snap does not search streamed points.
-    assert vp._point_cloud_snap(100, 100) is None
+    # The hover snaps to the same points (tests/test_copc_snap.py): here,
+    # no frame drawn, those in memory.
+    assert vp._point_cloud_snap(100, 100) is not None
+    assert vp._point_cloud_snap(5, 5) is None
+    vp._forget_cursor(now=True)
 
 
 def test_a_click_on_a_lost_clouds_box_picks_it(fake, tmp_path):

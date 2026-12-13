@@ -232,7 +232,7 @@ def _frame(view, mvp=None):
 
 def _drawn(view, cloud):
     sel = view._stream_sel[cloud.uid]
-    return [n.index for n in sel.drawn]
+    return list(sel.drawn)
 
 
 # ---- Pure helpers ---------------------------------------------------------------------

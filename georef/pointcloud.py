@@ -828,7 +828,8 @@ def index_in_background(clouds):
     is not tried again until its points change.
 
     A linked cloud (``streamed``) is left out: its points come and go node
-    by node, and the snap does not search it yet (#1920, a later part)."""
+    by node, and the snap searches the nodes in memory as they are
+    (``views.viewport.streamed_clouds``)."""
     jobs = []
     with _INDEX_LOCK:
         for cloud in clouds:
@@ -913,6 +914,88 @@ def nearest_screen_point(positions, mvp, width: float, height: float,
     front_layer = depth <= nearest * 1.03 + 0.02
     idx, d2 = idx[front_layer], d2[front_layer]
     return int(idx[int(np.argmin(d2))])
+
+
+def nearest_screen_point_in(arrays, mvp, width: float, height: float,
+                            px: float, py: float, radius: float = 8.0,
+                            planes=None):
+    """``(k, i)``: point ``i`` of ``arrays[k]`` — of the points of all the
+    ``arrays`` (``(N, 3)`` float32 each, one frame, as a linked cloud's
+    nodes) taken TOGETHER, the one under the cursor by the rule of
+    :func:`nearest_screen_point`: within ``radius`` pixels, the layer
+    nearest the eye (``w <= nearest·1.03 + 0.02``), then the closest to the
+    cursor, the first of equals in ``(k, i)`` order — or ``None``.
+
+    ``mvp`` is the ``(4, 4)`` row-major projection of the arrays' frame;
+    ``planes`` ``(k, 4)`` rows of that frame (:func:`local_planes`): a point
+    is kept where ``n·p + d >= -1e-6`` on every one, as
+    :func:`kept_by_planes` keeps it.
+
+    Worked in float64, one operation at a time in a fixed order, so that
+    the Rust kernel (``ingetrazo_core.cloud_nearest_px``, used when the
+    engine is on) gives the very same answer bit for bit — and does in a
+    few tenths of a millisecond what takes NumPy some 25 ns a point."""
+    m = np.asarray(mvp, dtype=np.float64).reshape(4, 4)
+    rows = None
+    if planes is not None:
+        rows = np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+        if not len(rows):
+            rows = None
+    r = float(radius)
+    kernel = _cloud_kernel()
+    if kernel is not None:
+        got = kernel([np.ascontiguousarray(a, dtype=np.float32)
+                      for a in arrays], m.reshape(16).tolist(), float(width),
+                     float(height), float(px), float(py), r,
+                     None if rows is None else np.ascontiguousarray(rows))
+        return None if got is None else (int(got[0]), int(got[1]))
+    depth, dist, owner, index = [], [], [], []
+    for k, pts in enumerate(arrays):
+        p = np.asarray(pts, dtype=np.float32).reshape(-1, 3)
+        if not len(p):
+            continue
+        # A point not finite (inf·0, inf/inf…) gives NaN, which every test
+        # below leaves out — as the kernel does, without a word.
+        with np.errstate(all="ignore"):
+            x = p[:, 0].astype(np.float64)
+            y = p[:, 1].astype(np.float64)
+            z = p[:, 2].astype(np.float64)
+            cw = x * m[3, 0] + y * m[3, 1] + z * m[3, 2] + m[3, 3]
+            cx = x * m[0, 0] + y * m[0, 1] + z * m[0, 2] + m[0, 3]
+            cy = x * m[1, 0] + y * m[1, 1] + z * m[1, 2] + m[1, 3]
+            dx = (cx / cw * 0.5 + 0.5) * width - px
+            dy = (1.0 - (cy / cw * 0.5 + 0.5)) * height - py
+            idx = np.flatnonzero((cw > 1e-6) & (np.abs(dx) <= r)
+                                 & (np.abs(dy) <= r))
+            if not len(idx):
+                continue
+            d2 = dx[idx] * dx[idx] + dy[idx] * dy[idx]
+            keep = d2 <= r * r
+            if rows is not None:
+                for a, b, c, d in rows:
+                    keep &= (x[idx] * a + y[idx] * b + z[idx] * c
+                             + d) >= -1e-6
+        idx, d2 = idx[keep], d2[keep]
+        if len(idx):
+            depth.append(cw[idx])
+            dist.append(d2)
+            owner.append(np.full(len(idx), k, dtype=np.int64))
+            index.append(idx)
+    if not depth:
+        return None
+    depth = np.concatenate(depth)
+    dist = np.concatenate(dist)
+    nearest = depth.min()
+    front = np.flatnonzero(depth <= nearest * 1.03 + 0.02)
+    j = front[int(np.argmin(dist[front]))]
+    return int(np.concatenate(owner)[j]), int(np.concatenate(index)[j])
+
+
+def _cloud_kernel():
+    """The Rust engine's :func:`nearest_screen_point_in`, when the engine
+    is on and has it, else ``None``."""
+    from core import _native
+    return getattr(_native.native, "cloud_nearest_px", None)
 
 
 # ---- The section cut, in the cloud's own frame -----------------------------

@@ -21,7 +21,10 @@ answered there:
   The same node wanted by several views is decoded once, at the highest
   priority any of them gave it — the priority is how far apart the node
   puts its points on screen, so what is coarsest on screen comes first,
-  whichever view it is in. Nodes are decoded a batch at a time
+  whichever view it is in. A view's cursor, once it rests over a linked
+  cloud, asks under an owner of its own for the finest nodes under it, at
+  a priority above every view's: snapped to, never drawn
+  (``streamed_clouds._CursorOwner``). Nodes are decoded a batch at a time
   (:data:`MAX_BATCH_NODES` nodes or :data:`MAX_BATCH_POINTS` points of one
   cloud, highest priority first) by ``decode_many(errors="return")``, in
   parallel inside the Rust reader: a node that cannot be read (a damaged
@@ -629,14 +632,16 @@ class CopcLoader(QObject):
         return out
 
     def drawing_views(self) -> list:
-        """The shown views that select nodes of a linked cloud now."""
+        """The shown views that select nodes of a linked cloud now — not
+        an owner that draws nothing (``draws`` false: a view's request for
+        the nodes under its cursor, which it only snaps to)."""
         with self._cv:
             keys = {okey for (okey, _uid), nodes in self._selected.items()
                     if nodes and not isinstance(okey, str)}
         out = []
         for okey in keys:
             view = self._owner(okey)
-            if view is not None:
+            if view is not None and getattr(view, "draws", True):
                 out.append(view)
         return out
 

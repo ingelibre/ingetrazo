@@ -56,6 +56,7 @@ as the clouds' own buffers are (``PointCloudMixin._sweep_cloud_gpu``).
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import time
 import weakref
@@ -374,23 +375,198 @@ def node_buffers(context=None):
     return store
 
 
-def _box_near(lo, hi, m, width, height, px, py, radius) -> bool:
-    """Whether the box ``lo``..``hi`` (projected by ``m``) comes within
-    ``radius`` pixels of the cursor; a box across the eye's plane does."""
-    corners = np.array([[x, y, z] for x in (lo[0], hi[0])
-                        for y in (lo[1], hi[1]) for z in (lo[2], hi[2])],
-                       dtype=np.float64)
-    clip = corners @ m[:, :3].T + m[:, 3]
-    w = clip[:, 3]
-    if (w <= 1e-6).all():
-        return False                    # behind the eye
-    if (w <= 1e-6).any():
-        return True
-    sx = (clip[:, 0] / w * 0.5 + 0.5) * width
-    sy = (1.0 - (clip[:, 1] / w * 0.5 + 0.5)) * height
+def boxes_near(corners, m, width, height, px, py, radius,
+               planes=None) -> np.ndarray:
+    """Indices (ascending) of the boxes ``corners`` (``(K, 8, 3)``, each
+    box's eight corners) that can hold a point the snap would take: their
+    projection by ``m`` comes within ``radius`` pixels of the cursor — a
+    box across the eye's plane does, one wholly behind it does not — and
+    no plane of ``planes`` (``(k, 4)``, kept where ``n·p + d >= 0``) has it
+    wholly on its hidden side. All boxes at once: a few hundred nodes take
+    some tens of microseconds."""
+    corners = np.asarray(corners, dtype=np.float64).reshape(-1, 8, 3)
+    if not len(corners):
+        return np.empty(0, dtype=np.int64)
+    m = np.asarray(m, dtype=np.float64)
+    x, y, w = np.moveaxis(corners @ m[(0, 1, 3), :3].T + m[(0, 1, 3), 3],
+                          -1, 0)
+    front = w > 1e-6
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        sx = (x / w * 0.5 + 0.5) * width
+        sy = (1.0 - (y / w * 0.5 + 0.5)) * height
     r = radius + 1.0
-    return bool(sx.min() <= px + r and sx.max() >= px - r
-                and sy.min() <= py + r and sy.max() >= py - r)
+    hit = ((sx.min(axis=1) <= px + r) & (sx.max(axis=1) >= px - r)
+           & (sy.min(axis=1) <= py + r) & (sy.max(axis=1) >= py - r))
+    hit = np.where(front.all(axis=1), hit, front.any(axis=1))
+    if planes is not None and len(planes):
+        rows = np.asarray(planes, dtype=np.float64).reshape(-1, 4)
+        # A plane is linear: over a box its most is at a corner. The grace
+        # beyond the points' own (1e-6) only keeps rounding on the safe side.
+        side = corners @ rows[:, :3].T + rows[:, 3]          # (K, 8, k)
+        hit &= (side.max(axis=1) >= -1e-5).all(axis=1)
+    return np.flatnonzero(hit)
+
+
+def pick_matrix(px, py, width, height, half) -> np.ndarray:
+    """``gluPickMatrix``: the ``(4, 4)`` row-major matrix that, applied
+    after a projection (``pick @ mvp``), stretches the window of ``±half``
+    pixels about the cursor ``(px, py)`` of a ``width × height`` view
+    (pixels from the top left) over the whole clip square — what a
+    selection made through it sees is what that window sees, as many
+    pixels across as it has."""
+    sx = 2.0 * half / width
+    sy = 2.0 * half / height
+    cx = 2.0 * px / width - 1.0
+    cy = 1.0 - 2.0 * py / height
+    return np.array([[1.0 / sx, 0.0, 0.0, -cx / sx],
+                     [0.0, 1.0 / sy, 0.0, -cy / sy],
+                     [0.0, 0.0, 1.0, 0.0],
+                     [0.0, 0.0, 0.0, 1.0]], dtype=np.float64)
+
+
+def select_for_cursor(cloud, m, size_px, planes):
+    """``(nodes int64, spacing_px float32)``: the nodes of ``cloud`` under
+    the cursor, down to its finest (``CopcReader.select_nodes`` through
+    ``m``, the cursor window's :func:`pick_matrix` · the cloud's own mvp,
+    ``size_px`` device pixels square), at most :data:`CURSOR_POINTS`
+    points, coarse first — or ``None`` for a reader that cannot select."""
+    select = getattr(cloud.reader, "select_nodes", None)
+    if select is None:
+        return None
+    survey = (None if cloud.offset is None
+              else tuple(float(v) for v in cloud.offset))
+    nodes, spacing = select(
+        np.ascontiguousarray(m, dtype=np.float64).reshape(16),
+        float(size_px), float(size_px), survey_offset=survey,
+        planes=planes if len(planes) else None,
+        point_budget=int(CURSOR_POINTS),
+        min_spacing_px=float(CURSOR_MIN_SPACING_PX))
+    return (np.asarray(nodes, dtype=np.int64),
+            np.asarray(spacing, dtype=np.float32))
+
+
+# ---- The nodes under the cursor ---------------------------------------------
+
+#: The window the cursor's nodes are picked for: this many (widget) pixels
+#: each way from the cursor — twice the snap's reach, so a hand that drifts
+#: by up to the other half stays inside it and asks for nothing new.
+CURSOR_WINDOW_PX = 16.0
+#: Points the cursor's nodes may hold together. Over the 20 M-point sample
+#: (``scripts``' terrain, nodes of ≤ 15 000 points) a 32-pixel window
+#: reaches the finest level with some 150 000 even in the whole-site view.
+CURSOR_POINTS = 500_000
+#: How fine the cursor's nodes go: a twentieth of a pixel — down to the
+#: file's own points wherever they are not packed twenty to a pixel.
+CURSOR_MIN_SPACING_PX = 0.05
+#: Added to the cursor's nodes' priorities (``node_priorities``, which
+#: never pass a few dozen): decoded before any view's.
+CURSOR_PRIORITY = 1e6
+#: Milliseconds the cursor must rest within one window before its nodes
+#: are asked for. A sweep across the view leaves a 32-pixel window every
+#: mouse event or two (8–16 ms) and asks for nothing; a hand settling on a
+#: target stays put far longer than this. 60 ms is well under the ~100 ms
+#: past which a wait is noticed, and over four events of a 60–125 Hz mouse
+#: — the snap reaches full resolution some 60 ms plus one decode after the
+#: hand stops.
+CURSOR_DELAY_MS = 60
+#: Metres a linked cloud's box (its file header's) is taken wider when
+#: telling whether the cursor is over it: a header rounded to the file's
+#: scale still holds every point.
+BOX_PAD_M = 0.01
+
+
+class _CursorOwner:
+    """The loader's owner of one view's cursor request (``CopcLoader.want``
+    takes it as it takes a view): shown while its view is, and told —
+    ``update`` — when nodes it asked for come, which re-runs the view's
+    snap. It draws nothing: ``draws`` keeps it out of the views sharing
+    the GPU's budget (``CopcLoader.drawing_views``)."""
+
+    draws = False
+
+    def __init__(self, view) -> None:
+        self._view = weakref.ref(view)
+
+    def view(self):
+        view = self._view()
+        if view is None or not isValid(view):
+            return None
+        return view
+
+    def isVisible(self) -> bool:  # noqa: N802 — as a view's
+        view = self.view()
+        return view is not None and _shown(view)
+
+    def update(self) -> None:
+        view = self.view()
+        if view is not None:
+            view._cursor_nodes_came()
+
+
+class _Cursor:
+    """A view's request for the nodes under its cursor.
+
+    ``pending``: what the timer will do — ``("want", key, clouds)`` (weak
+    references) or ``("release",)`` — and ``spot`` where the cursor was
+    when that began (the window it must stay in); ``last`` the cursor's
+    latest place. ``sent`` is where the request in the loader is centred,
+    ``key`` what it was picked for (camera, size, cut, the clouds and their
+    placement), ``nodes`` ``uid → [node]`` what it asked for; ``version``
+    changes whenever what the snap searches does (a request, a delivery).
+    ``resnaps`` counts the snaps a delivery re-ran (tests, measurements)."""
+
+    __slots__ = ("owner", "timer", "resnap", "pending", "spot", "last",
+                 "sent", "key", "nodes", "version", "resnaps", "sends")
+
+    def __init__(self, view) -> None:
+        from PySide6.QtCore import QObject, QTimer
+        self.owner = _CursorOwner(view)
+        parent = view if isinstance(view, QObject) else None
+        self.timer = QTimer(parent)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(view._cursor_fire)
+        self.resnap = QTimer(parent)
+        self.resnap.setSingleShot(True)
+        self.resnap.timeout.connect(view._cursor_resnap)
+        self.pending = None
+        self.spot = None
+        self.last = None
+        self.sent = None
+        self.key = None
+        self.nodes: dict = {}
+        self.version = 0
+        self.resnaps = 0
+        self.sends = 0
+
+
+#: Numbers a view's drawn list (``_Selection.drawn_gen``) each time it is
+#: another: what the snap's search set was made from, without holding it.
+_DRAWN_GEN = itertools.count(1)
+
+
+class _SnapNodes:
+    """What a view's snap searches of one linked cloud: ``index``, the
+    nodes (the drawn ones and those under the cursor, resident, with
+    points), and the corners of their boxes ``(K, 8, 3)`` — kept until what
+    they come from changes (``key``).
+
+    Node NUMBERS, never the nodes: their points are memory's to let go of
+    (``NodeCache``, within its budget) — the search takes them from
+    ``cloud.resident`` when it runs."""
+
+    __slots__ = ("key", "index", "corners")
+
+    def __init__(self, key, nodes) -> None:
+        from georef.pointcloud import _CORNER_BITS
+        self.key = key
+        self.index = [n.index for n in nodes]
+        if nodes:
+            lo = np.array([n.lo for n in nodes], dtype=np.float64)
+            hi = np.array([n.hi for n in nodes], dtype=np.float64)
+            self.corners = np.where(_CORNER_BITS[None], hi[:, None, :],
+                                    lo[:, None, :])
+        else:
+            self.corners = np.empty((0, 8, 3), dtype=np.float64)
 
 
 class _Selection:
@@ -398,10 +574,12 @@ class _Selection:
     ``select_nodes``' answer (``nodes``, ``spacing``), what of it the view
     keeps (``order``, a list, parents first; ``prio``, the loader's
     priorities), what was last sent to the loader (``sent``) and the nodes
-    drawn in the last frame (``drawn``: what a click searches)."""
+    drawn in the last frame (``drawn``, their numbers: what a click and the
+    snap search; ``drawn_rev``, the cloud's revision then; ``drawn_gen``,
+    changed with the list)."""
 
     __slots__ = ("key", "nodes", "spacing", "order", "prio", "sent",
-                 "drawn")
+                 "drawn", "drawn_rev", "drawn_gen")
 
     def __init__(self) -> None:
         self.key = None
@@ -411,6 +589,8 @@ class _Selection:
         self.prio: list = []
         self.sent = None
         self.drawn = None
+        self.drawn_rev = None
+        self.drawn_gen = 0
 
 
 def _row_major(mvp) -> np.ndarray:
@@ -429,6 +609,10 @@ class StreamedCloudMixin:
     _stream_sel = None
     #: This frame's :class:`UploadBudget`.
     _stream_upload = None
+    #: The request for the nodes under the cursor (:class:`_Cursor`).
+    _stream_cursor = None
+    #: ``uid → _SnapNodes``: what the snap searches of each linked cloud.
+    _stream_snap = None
     #: What this view did, for the tests and the measurements:
     #: ``selections`` (``select_nodes`` calls) and the seconds they took
     #: (``select_s``, ``select_max_s``); of the last frame, ``drawn_points``,
@@ -501,9 +685,15 @@ class StreamedCloudMixin:
         if not linked and not gone:
             return
         loader = copc_loader()
+        cursor = self._stream_cursor
         for uid in gone:
             del sels[uid]
+            if self._stream_snap is not None:
+                self._stream_snap.pop(uid, None)
             loader.release(self, uid)
+            if cursor is not None and cursor.nodes.pop(uid, None) is not None:
+                loader.release(cursor.owner, uid)
+                cursor.version += 1
         if not linked:
             return
         loader.watch(self)
@@ -595,7 +785,13 @@ class StreamedCloudMixin:
             entry["used"] = now
             entries.append(entry)
             points += entry["count"]
-        sel.drawn = [e["node"] for e in entries]
+        drawn = [e["node"].index for e in entries]
+        if drawn != sel.drawn or sel.drawn_rev != cloud.revision:
+            # Numbered anew only when it changed: the snap's search set is
+            # made again only then (``_streamed_search``).
+            sel.drawn = drawn
+            sel.drawn_rev = cloud.revision
+            sel.drawn_gen = next(_DRAWN_GEN)
         stats = self._streamed_stats()
         stats["drawn_points"] += points
         stats["drawn_nodes"] += len(entries)
@@ -657,56 +853,344 @@ class StreamedCloudMixin:
         store, self._stream_store = self._stream_store, None
         if store is not None:
             store.leave(self)
+        self._stream_snap = None
         if self._stream_sel:
             self._stream_sel = None
             from georef.copc_loader import copc_loader
             copc_loader().release(self)
+        self._forget_cursor(now=True)
 
     def _discard_streamed(self, cloud) -> None:
         if self._stream_store is not None:
             self._stream_store.discard(cloud)
 
-    # ---- The click ----------------------------------------------------------
+    # ---- The snap and the click ---------------------------------------------
     def _streamed_drawn(self, cloud) -> list:
         """The nodes of ``cloud`` this view drew in its last frame and
-        still holds — what a click searches — or all its resident nodes
-        when the view has drawn none of it yet."""
+        memory still holds, or all its resident nodes when the view has
+        drawn none of it yet."""
         sel = (self._stream_sel or {}).get(cloud.uid)
-        if sel is None or sel.drawn is None:
-            return list(cloud.resident.values())
         resident = cloud.resident
-        return [n for n in sel.drawn if resident.get(n.index) is n]
+        if sel is None or sel.drawn is None:
+            return list(resident.values())
+        if sel.drawn_rev != cloud.revision:
+            return []                   # another file's: none drawn yet
+        return [n for n in map(resident.get, sel.drawn) if n is not None]
+
+    def _streamed_search(self, cloud) -> _SnapNodes:
+        """What the snap and the click search of ``cloud`` here: the nodes
+        :meth:`_streamed_drawn` gives and, beside them, those the cursor's
+        request brought (:meth:`_track_cursor`) — snapped to, never drawn —
+        with their boxes, made again only when one of these changed: the
+        drawn list (its ``drawn_gen``, see :meth:`_draw_streamed_cloud`),
+        the cursor's request or deliveries (its ``version``), the cloud's
+        file, or what memory holds."""
+        sel = (self._stream_sel or {}).get(cloud.uid)
+        cursor = self._stream_cursor
+        key = (cloud.revision, cloud.evictions, len(cloud.resident),
+               None if cursor is None else cursor.version,
+               None if sel is None or sel.drawn is None else sel.drawn_gen)
+        cache = self._stream_snap
+        if cache is None:
+            cache = self._stream_snap = {}
+        held = cache.get(cloud.uid)
+        if held is not None and held.key == key:
+            return held
+        nodes = self._streamed_drawn(cloud)
+        extra = () if cursor is None else cursor.nodes.get(cloud.uid, ())
+        if extra:
+            have = {n.index for n in nodes}
+            resident = cloud.resident
+            for index in extra:
+                node = resident.get(index)
+                if node is not None and index not in have:
+                    have.add(index)
+                    nodes.append(node)
+        nodes = [n for n in nodes if n.count and n.lo is not None]
+        held = cache[cloud.uid] = _SnapNodes(key, nodes)
+        return held
 
     def _streamed_point_at(self, cloud, m, width, height, px, py, radius,
-                           keep=None):
-        """The point of ``cloud``'s drawn nodes under the cursor, in the
-        cloud's own frame (``(3,)`` float32), or ``None`` — only the nodes
-        whose box comes near the cursor are searched. ``m`` projects the
-        cloud's own frame (``mvp · xform``); of the points found, those
-        nearest the eye win, as ``georef.pointcloud.nearest_screen_point``
-        says."""
-        from georef.pointcloud import nearest_screen_point
-        found = []
-        for node in self._streamed_drawn(cloud):
-            if not node.count or node.lo is None:
-                continue
-            if not _box_near(node.lo, node.hi, m, width, height, px, py,
-                             radius):
-                continue
-            i = nearest_screen_point(node.positions, m, width, height, px,
-                                     py, radius, keep=keep)
-            if i is None:
-                continue
-            p = node.positions[i]
-            clip = m @ np.array([p[0], p[1], p[2], 1.0], dtype=np.float64)
-            sx = (clip[0] / clip[3] * 0.5 + 0.5) * width
-            sy = (1.0 - (clip[1] / clip[3] * 0.5 + 0.5)) * height
-            found.append((float(clip[3]), (sx - px) ** 2 + (sy - py) ** 2, p))
-        if not found:
+                           planes=None):
+        """The point of ``cloud`` under the cursor, in the cloud's own
+        frame (``(3,)`` float32), or ``None``: of the nodes
+        :meth:`_streamed_search` gives, those whose box comes near the
+        cursor (:func:`boxes_near`, all at once) are searched together by
+        ``georef.pointcloud.nearest_screen_point_in`` — the embedded
+        clouds' rule over all of them, the layer nearest the eye first.
+        ``m`` projects the cloud's own frame (``mvp · xform``); ``planes``
+        are the cut in that frame (``local_planes``). The hover's snap and
+        the click both come here; nothing is decoded or waited for, and a
+        node memory let go of since is simply not there."""
+        from georef.pointcloud import nearest_screen_point_in
+        search = self._streamed_search(cloud)
+        if not search.index:
             return None
-        nearest = min(f[0] for f in found)
-        front = [f for f in found if f[0] <= nearest * 1.03 + 0.02]
-        return min(front, key=lambda f: f[1])[2]
+        near = boxes_near(search.corners, m, width, height, px, py, radius,
+                          planes)
+        if not len(near):
+            return None
+        resident = cloud.resident
+        arrays = []
+        for j in near:
+            node = resident.get(search.index[j])
+            if node is not None:
+                arrays.append(node.positions)
+        if not arrays:
+            return None
+        got = nearest_screen_point_in(arrays, m, width, height, px, py,
+                                      radius, planes)
+        if got is None:
+            return None
+        k, i = got
+        return arrays[k][i]
+
+    def _streamed_box_near(self, cloud, m, width, height, px, py, radius,
+                           planes=None) -> bool:
+        """Whether ``cloud``'s box (its file's, :data:`BOX_PAD_M` wider,
+        through ``m``, kept by ``planes`` as :func:`boxes_near` keeps one)
+        comes within ``radius`` pixels of the cursor: whether a rest there
+        can bring it any point to snap to."""
+        from georef.pointcloud import _CORNER_BITS
+        lo, hi = cloud.bounds()
+        if lo is None:
+            return False
+        lo = np.asarray(lo, dtype=np.float64) - BOX_PAD_M
+        hi = np.asarray(hi, dtype=np.float64) + BOX_PAD_M
+        corners = np.where(_CORNER_BITS, hi, lo)[None]
+        return bool(len(boxes_near(corners, m, width, height, px, py,
+                                   radius, planes)))
+
+    # ---- The nodes under the cursor -----------------------------------------
+    def _cursor_state(self) -> _Cursor:
+        cursor = self._stream_cursor
+        if cursor is None:
+            cursor = self._stream_cursor = _Cursor(self)
+        return cursor
+
+    def _cursor_key(self, clouds, mvp, rows, width, height) -> tuple:
+        """What the cursor's nodes depend on besides its place: the camera,
+        the view's size, the cut, and each cloud's file and placement."""
+        return (np.asarray(mvp, dtype=np.float64).tobytes(),
+                np.asarray(rows, dtype=np.float64).tobytes(),
+                float(width), float(height),
+                tuple((c.uid, c.revision,
+                       np.asarray(c.xform, dtype=np.float64).tobytes())
+                      for c in clouds))
+
+    def _track_cursor(self, px, py, clouds, mvp, rows, width, height) -> None:
+        """The hover's snap searched the linked ``clouds`` with the cursor at
+        ``(px, py)`` (``mvp``, the cut ``rows`` and the size it used): ask,
+        once the cursor rests, for the finest nodes under it.
+
+        Nothing is asked here — this runs on every mouse move — only a
+        timer started: while the cursor stays within ``CURSOR_WINDOW_PX -
+        SNAP_RADIUS_PX`` of where the request in the loader is centred, so
+        that its snap circle stays inside the window asked for, nothing at
+        all; when it leaves, :data:`CURSOR_DELAY_MS` once it has stayed that
+        close to one spot (:meth:`_cursor_fire` then replaces the request).
+        ``clouds`` are those whose box comes within the snap's reach
+        (:meth:`_streamed_box_near`); with none, or the mouse not over the
+        view (a snap run again by a key, the cursor elsewhere), the request
+        is let go of."""
+        from views.viewport.pointclouds import SNAP_RADIUS_PX
+        linked = [c for c in clouds if c.ready
+                  and getattr(c.reader, "select_nodes", None) is not None]
+        if not linked or not _cursor_in(self):
+            self._forget_cursor()
+            return
+        cursor = self._cursor_state()
+        cursor.last = (float(px), float(py))
+        key = self._cursor_key(linked, mvp, rows, width, height)
+        slack = CURSOR_WINDOW_PX - SNAP_RADIUS_PX
+
+        def within(spot):
+            return (spot is not None and abs(px - spot[0]) <= slack
+                    and abs(py - spot[1]) <= slack)
+
+        if cursor.sent is not None and cursor.key == key \
+                and within(cursor.sent):
+            if cursor.pending is not None:
+                cursor.pending = None   # back inside what was asked for
+                cursor.timer.stop()
+            return
+        pending = cursor.pending
+        if pending is not None and pending[0] == "want" \
+                and pending[1] == key and within(cursor.spot):
+            return                      # settling: the timer runs on
+        cursor.pending = ("want", key, [weakref.ref(c) for c in linked])
+        cursor.spot = cursor.last
+        cursor.timer.start(CURSOR_DELAY_MS)
+
+    def _forget_cursor(self, now: bool = False) -> None:
+        """Let go of the cursor's request: from the hover (the snap off, no
+        linked cloud to search) on the next turn of the event loop, never
+        under the loader's lock in the mouse move itself; ``now`` when the
+        cursor leaves the view, the tool changes, or the view goes."""
+        cursor = self._stream_cursor
+        if cursor is None:
+            return
+        if cursor.sent is None and not cursor.nodes:
+            if cursor.pending is not None:
+                cursor.pending = None
+                _stop(cursor.timer)
+            return
+        if now:
+            cursor.pending = None
+            _stop(cursor.timer)
+            self._release_cursor()
+        elif cursor.pending != ("release",):
+            cursor.pending = ("release",)
+            cursor.timer.start(0)
+
+    def _release_cursor(self) -> None:
+        cursor = self._stream_cursor
+        if cursor is None or (cursor.sent is None and not cursor.nodes):
+            return
+        from georef.copc_loader import copc_loader
+        copc_loader().release(cursor.owner)
+        cursor.nodes = {}
+        cursor.sent = cursor.key = None
+        cursor.version += 1
+
+    def _cursor_fire(self) -> None:
+        """The cursor rested (or the request is to go): ask the loader for
+        the nodes under it, for each linked cloud the hover searched, under
+        this view's cursor owner — replacing what it asked before, letting
+        go of the clouds it no longer searches — at a priority above every
+        view's (:data:`CURSOR_PRIORITY`).
+
+        The nodes come through :func:`pick_matrix`: the window of
+        ``±CURSOR_WINDOW_PX`` about the cursor stretched over the clip
+        square, as many device pixels across as it has, so
+        ``select_nodes`` refines in it as the view would there — down to
+        :data:`CURSOR_MIN_SPACING_PX`, within :data:`CURSOR_POINTS`. Only
+        the nodes this view does not draw are asked for: none (a window over
+        a part with no finer node, or drawn at its finest already) is no
+        request at all."""
+        cursor = self._stream_cursor
+        if cursor is None:
+            return
+        pending, cursor.pending = cursor.pending, None
+        if pending is None:
+            return
+        if pending[0] == "release" or not _shown(self) \
+                or not _cursor_in(self):
+            self._release_cursor()
+            return
+        from core.section import cut_planes
+        from georef.copc_loader import copc_loader
+        from georef.pointcloud import local_planes
+        from views.viewport.pointclouds import world_cut_rows
+        scene_clouds = getattr(self.scene, "point_clouds", None) or ()
+        clouds = [c for c in (ref() for ref in pending[2])
+                  if c is not None and c.ready and c in scene_clouds]
+        width, height = float(self.width()), float(self.height())
+        if not clouds or width <= 0 or height <= 0 or cursor.last is None:
+            self._release_cursor()
+            return
+        px, py = cursor.last
+        mvp = self._np_mvp()
+        rows = world_cut_rows(cut_planes(self.scene))
+        try:
+            dpr = float(self.devicePixelRatioF())
+        except (AttributeError, RuntimeError):
+            dpr = 1.0
+        pick = pick_matrix(px, py, width, height, CURSOR_WINDOW_PX)
+        size = 2.0 * CURSOR_WINDOW_PX * dpr
+        loader = copc_loader()
+        asked: dict = {}
+        in_memory = False
+        for cloud in clouds:
+            m = mvp @ cloud.xform if cloud.transformed else mvp
+            planes = local_planes(rows, cloud.xform) if len(rows) else rows
+            try:
+                got = select_for_cursor(cloud, pick @ m, size, planes)
+            except Exception:  # noqa: BLE001 — the snap keeps what is drawn
+                log.debug("Point cloud «%s»: cursor nodes not selected",
+                          cloud.name, exc_info=True)
+                continue
+            if got is None:
+                continue
+            nodes, spacing = got
+            drawn = {n.index for n in self._streamed_drawn(cloud)}
+            fresh = [k for k, n in enumerate(nodes.tolist())
+                     if n not in drawn]
+            if not fresh:
+                continue                # nothing finer than what is drawn
+            nodes = nodes[fresh]
+            prio = CURSOR_PRIORITY + node_priorities(spacing[fresh])
+            loader.want(cursor.owner, cloud, nodes, prio)
+            asked[cloud.uid] = [int(n) for n in nodes]
+            if not in_memory:
+                resident = cloud.resident
+                in_memory = any(i in resident for i in asked[cloud.uid])
+        for uid in cursor.nodes:
+            if uid not in asked:
+                loader.release(cursor.owner, uid)
+        cursor.nodes = asked
+        cursor.sent = (px, py)
+        cursor.key = self._cursor_key(clouds, mvp, rows, width, height)
+        cursor.version += 1
+        cursor.sends += 1
+        if in_memory:
+            # Some were in memory already (another view's, or not let go
+            # of yet): no delivery will tell, and they are not drawn here.
+            self._cursor_nodes_came()
+
+    def _cursor_nodes_came(self) -> None:
+        """Nodes the cursor asked for came (the loader's delivery, on this
+        thread): what the snap searches changed — and, the hand resting,
+        no mouse move will come to show it, so the snap is run again with
+        the cursor where it is, once for all that came in this turn of the
+        event loop."""
+        cursor = self._stream_cursor
+        if cursor is None:
+            return
+        cursor.version += 1
+        if not cursor.resnap.isActive():
+            cursor.resnap.start(0)
+
+    def _cursor_resnap(self) -> None:
+        cursor = self._stream_cursor
+        if cursor is None or cursor.sent is None or not _shown(self):
+            return
+        if getattr(self, "_last_pos", None) is not None \
+                or getattr(self, "_box_active", False):
+            return                      # a camera drag, a box: not a hover
+        refresh = getattr(self, "_refresh_snap", None)
+        if refresh is None:
+            return
+        cursor.resnaps += 1
+        refresh()
+
+
+def _shown(view) -> bool:
+    """Whether ``view`` is shown (a stand-in without ``isVisible`` is)."""
+    visible = getattr(view, "isVisible", None)
+    try:
+        return visible is None or bool(visible())
+    except RuntimeError:
+        return False                    # deleted meanwhile
+
+
+def _cursor_in(view) -> bool:
+    """Whether the mouse is over ``view`` (``QWidget.underMouse``, which
+    its enter and leave keep; a stand-in without it says yes)."""
+    under = getattr(view, "underMouse", None)
+    try:
+        return under is None or bool(under())
+    except RuntimeError:
+        return False                    # deleted meanwhile
+
+
+def _stop(timer) -> None:
+    """Stop ``timer``, unless it went with its view already (a late
+    teardown)."""
+    try:
+        timer.stop()
+    except RuntimeError:
+        pass
 
 
 def _counts(cloud, nodes) -> np.ndarray:

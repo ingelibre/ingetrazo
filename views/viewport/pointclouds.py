@@ -26,11 +26,11 @@ modelled on and not knocked out of place.
 
 A LINKED cloud (``georef.copc_cloud``, ``streamed``) has no array of points:
 it is drawn node by node from its own store — the nodes each view's camera
-needs (``views.viewport.streamed_clouds``) — clicked on the nodes the view
-drew, and left out of the snap for now. Each place below that reads a
-cloud's points says so. Its box is drawn whenever its file could not be
-opened, with the reason beside it, so a document whose scans stayed on
-another disk shows where they belong.
+needs (``views.viewport.streamed_clouds``) — and clicked and snapped to on
+the nodes the view drew, with the finer ones its cursor brought once it
+rested there. Each place below that reads a cloud's points says so. Its box
+is drawn whenever its file could not be opened, with the reason beside it,
+so a document whose scans stayed on another disk shows where they belong.
 """
 from __future__ import annotations
 
@@ -583,6 +583,11 @@ class PointCloudMixin:
         from modelling on it."""
         from core.snap import snap_toggle_enabled
         if not snap_toggle_enabled("point_cloud"):
+            # Nothing to search: the nodes asked for under the cursor
+            # (StreamedCloudMixin) are not wanted either.
+            forget = getattr(self, "_forget_cursor", None)
+            if forget is not None:
+                forget()
             return None
         clouds = self._visible_point_clouds()
         moving = getattr(getattr(self, "active_tool", None),
@@ -651,10 +656,16 @@ class PointCloudMixin:
         ``hover`` — the snap, asked on every mouse move — until it is; a
         click, asked once, looks at all its points instead.
 
-        A LINKED cloud is left out of the ``hover``: the snap does not
-        search streamed points yet (#1920, a later part). A click searches
-        the nodes this view drew, those whose box comes near the cursor."""
+        A LINKED cloud is searched in what this view drew of it and the
+        nodes its cursor brought (``StreamedCloudMixin._streamed_point_at``:
+        the nodes are in memory already, nothing is decoded or waited for),
+        the click and the hover alike; the ``hover`` also tells the view
+        where the cursor is, over which clouds' boxes, which asks for the
+        finest nodes under it once it rests there
+        (``StreamedCloudMixin._track_cursor``)."""
+        streamed = []
         if not clouds:
+            self._track_streamed(hover, streamed, px, py, None, None, 0, 0)
             return None
         from functools import partial
         from core.section import cut_planes
@@ -666,17 +677,17 @@ class PointCloudMixin:
         w, h = float(self.width()), float(self.height())
         best = None
         for cloud in clouds:
-            if cloud.streamed and hover:
-                continue
-            keep = (partial(kept_by_planes,
-                            planes=local_planes(rows, cloud.xform))
-                    if len(rows) else None)
+            planes = local_planes(rows, cloud.xform) if len(rows) else None
             moved = cloud.transformed
             m = mvp @ cloud.xform if moved else mvp
             if cloud.streamed:
                 at = getattr(self, "_streamed_point_at", None)
-                local = (None if at is None else
-                         at(cloud, m, w, h, px, py, SNAP_RADIUS_PX, keep))
+                if at is None:
+                    continue
+                if hover and self._streamed_box_near(
+                        cloud, m, w, h, px, py, SNAP_RADIUS_PX, planes):
+                    streamed.append(cloud)
+                local = at(cloud, m, w, h, px, py, SNAP_RADIUS_PX, planes)
                 if local is None:
                     continue
                 p = cloud.to_world(local)[0] if moved else local
@@ -686,6 +697,8 @@ class PointCloudMixin:
                     index_in_background([cloud])    # nothing if under way
                     if hover:
                         continue
+                keep = (None if planes is None
+                        else partial(kept_by_planes, planes=planes))
                 i = nearest_screen_point(cloud.positions, m, w, h, px, py,
                                          SNAP_RADIUS_PX, keep=keep,
                                          index=index)
@@ -700,7 +713,21 @@ class PointCloudMixin:
             d = (pix[0] - px) ** 2 + (pix[1] - py) ** 2
             if best is None or d < best[0]:
                 best = (d, cloud, point)
+        self._track_streamed(hover, streamed, px, py, mvp, rows, w, h)
         return None if best is None else best[1:]
+
+    def _track_streamed(self, hover, clouds, px, py, mvp, rows, w, h) -> None:
+        """Tell the view where the hover's cursor is and over which linked
+        clouds (``StreamedCloudMixin._track_cursor``); a click tells
+        nothing."""
+        if not hover:
+            return
+        if not clouds:
+            forget = getattr(self, "_forget_cursor", None)
+            if forget is not None:
+                forget()
+            return
+        self._track_cursor(px, py, clouds, mvp, rows, w, h)
 
     # ---- Overlay ------------------------------------------------------------
     def _draw_cloud_outlines(self, painter) -> None:
