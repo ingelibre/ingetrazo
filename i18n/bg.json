@@ -5508,5 +5508,7 @@
  "New plan set with these sheets…": "Нов комплект чертежи с тези листове…",
  "New plan set with the selected sheets": "Нов комплект чертежи с избраните листове",
  "Name of the plan set:": "Име на комплекта чертежи:",
- "New plan set": "Нов комплект чертежи"
+ "New plan set": "Нов комплект чертежи",
+ "Show the other side": "Покажи другата страна",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Показва другата страна, когато моделът е обърнат наопаки спрямо изображението."
 }

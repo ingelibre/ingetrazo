@@ -5507,5 +5507,7 @@
  "New plan set with these sheets…": "Joc de plànols nou amb aquests fulls…",
  "New plan set with the selected sheets": "Joc de plànols nou amb els fulls seleccionats",
  "Name of the plan set:": "Nom del joc de plànols:",
- "New plan set": "Joc de plànols nou"
+ "New plan set": "Joc de plànols nou",
+ "Show the other side": "Mostra l'altra banda",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra l'altra banda, per quan el model mira al revés respecte a la imatge."
 }

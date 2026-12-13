@@ -5541,5 +5541,7 @@
  "New plan set with these sheets…": "مجموعة مخططات جديدة بهذه اللوحات…",
  "New plan set with the selected sheets": "مجموعة مخططات جديدة باللوحات المحددة",
  "Name of the plan set:": "اسم مجموعة المخططات:",
- "New plan set": "مجموعة مخططات جديدة"
+ "New plan set": "مجموعة مخططات جديدة",
+ "Show the other side": "أظهر الجانب الآخر",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "إظهار الجانب الآخر، عندما يكون النموذج مواجهًا للجهة الخاطئة بالنسبة إلى الصورة."
 }

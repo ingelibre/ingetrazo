@@ -5508,5 +5508,7 @@
  "New plan set with these sheets…": "ຊຸດແຜນໃໝ່ກັບແຜ່ນເຫຼົ່ານີ້…",
  "New plan set with the selected sheets": "ຊຸດແຜນໃໝ່ກັບແຜ່ນທີ່ເລືອກ",
  "Name of the plan set:": "ຊື່ຊຸດແຜນ:",
- "New plan set": "ຊຸດແຜນໃໝ່"
+ "New plan set": "ຊຸດແຜນໃໝ່",
+ "Show the other side": "ສະແດງອີກດ້ານໜຶ່ງ",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "ສະແດງອີກດ້ານໜຶ່ງ, ສຳລັບເວລາທີ່ຕົວແບບຫັນໄປຜິດດ້ານທຽບກັບຮູບພາບ."
 }

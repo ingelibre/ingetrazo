@@ -5505,5 +5505,7 @@
  "New plan set with these sheets…": "用这些图纸新建图纸集…",
  "New plan set with the selected sheets": "用所选图纸新建图纸集",
  "Name of the plan set:": "图纸集名称：",
- "New plan set": "新建图纸集"
+ "New plan set": "新建图纸集",
+ "Show the other side": "显示另一面",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "显示另一面，适用于模型相对于图像朝向错误的情况。"
 }

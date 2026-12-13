@@ -5532,5 +5532,7 @@
  "New plan set with these sheets…": "Bộ bản vẽ mới với các tờ này…",
  "New plan set with the selected sheets": "Bộ bản vẽ mới với các tờ đã chọn",
  "Name of the plan set:": "Tên bộ bản vẽ:",
- "New plan set": "Bộ bản vẽ mới"
+ "New plan set": "Bộ bản vẽ mới",
+ "Show the other side": "Hiển thị phía bên kia",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Hiển thị phía bên kia, cho khi mô hình quay sai hướng so với hình ảnh."
 }

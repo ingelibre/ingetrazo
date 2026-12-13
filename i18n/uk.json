@@ -5513,5 +5513,7 @@
  "New plan set with these sheets…": "Новий комплект креслень із цими аркушами…",
  "New plan set with the selected sheets": "Новий комплект креслень із вибраними аркушами",
  "Name of the plan set:": "Назва комплекту креслень:",
- "New plan set": "Новий комплект креслень"
+ "New plan set": "Новий комплект креслень",
+ "Show the other side": "Показати інший бік",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Показує інший бік — для випадку, коли модель повернута не тим боком відносно зображення."
 }

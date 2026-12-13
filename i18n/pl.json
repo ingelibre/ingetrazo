@@ -5513,5 +5513,7 @@
  "New plan set with these sheets…": "Nowy komplet rysunków z tymi arkuszami…",
  "New plan set with the selected sheets": "Nowy komplet rysunków z zaznaczonymi arkuszami",
  "Name of the plan set:": "Nazwa kompletu rysunków:",
- "New plan set": "Nowy komplet rysunków"
+ "New plan set": "Nowy komplet rysunków",
+ "Show the other side": "Pokaż drugą stronę",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Pokazuje drugą stronę, gdy model jest odwrócony tyłem względem zdjęcia."
 }

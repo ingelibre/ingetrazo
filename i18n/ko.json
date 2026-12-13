@@ -5505,5 +5505,7 @@
  "New plan set with these sheets…": "이 시트로 새 도면 세트…",
  "New plan set with the selected sheets": "선택한 시트로 새 도면 세트",
  "Name of the plan set:": "도면 세트 이름:",
- "New plan set": "새 도면 세트"
+ "New plan set": "새 도면 세트",
+ "Show the other side": "반대쪽 표시",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "모델이 이미지에 대해 잘못된 방향을 향할 때 반대쪽을 표시합니다."
 }

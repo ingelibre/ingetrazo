@@ -5504,5 +5504,7 @@
  "New plan set with these sheets…": "Bu paftalarla yeni pafta seti…",
  "New plan set with the selected sheets": "Seçili paftalarla yeni pafta seti",
  "Name of the plan set:": "Pafta setinin adı:",
- "New plan set": "Yeni pafta seti"
+ "New plan set": "Yeni pafta seti",
+ "Show the other side": "Diğer tarafı göster",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Model görüntüye göre yanlış yöne baktığında diğer tarafı gösterir."
 }

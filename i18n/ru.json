@@ -5505,5 +5505,7 @@
  "New plan set with these sheets…": "Новый комплект чертежей с этими листами…",
  "New plan set with the selected sheets": "Новый комплект чертежей с выбранными листами",
  "Name of the plan set:": "Название комплекта чертежей:",
- "New plan set": "Новый комплект чертежей"
+ "New plan set": "Новый комплект чертежей",
+ "Show the other side": "Показать другую сторону",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Показывает другой бок — для случая, когда модель повёрнута не той стороной относительно изображения."
 }

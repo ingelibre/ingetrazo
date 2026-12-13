@@ -5508,5 +5508,7 @@
  "New plan set with these sheets…": "Set gambar baru dengan lembar ini…",
  "New plan set with the selected sheets": "Set gambar baru dengan lembar terpilih",
  "Name of the plan set:": "Nama set gambar:",
- "New plan set": "Set gambar baru"
+ "New plan set": "Set gambar baru",
+ "Show the other side": "Tampilkan sisi lainnya",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Menampilkan sisi lainnya, untuk saat model menghadap ke arah yang salah relatif terhadap gambar."
 }

@@ -5511,5 +5511,7 @@
  "New plan set with these sheets…": "Novo conjunto de pranchas com estas folhas…",
  "New plan set with the selected sheets": "Novo conjunto de pranchas com as folhas selecionadas",
  "Name of the plan set:": "Nome do conjunto de pranchas:",
- "New plan set": "Novo conjunto de pranchas"
+ "New plan set": "Novo conjunto de pranchas",
+ "Show the other side": "Mostrar o outro lado",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra o outro lado, para quando o modelo está virado para o lado errado em relação à imagem."
 }

@@ -5505,5 +5505,7 @@
  "New plan set with these sheets…": "Nouveau jeu de plans avec ces feuilles…",
  "New plan set with the selected sheets": "Nouveau jeu de plans avec les feuilles sélectionnées",
  "Name of the plan set:": "Nom du jeu de plans :",
- "New plan set": "Nouveau jeu de plans"
+ "New plan set": "Nouveau jeu de plans",
+ "Show the other side": "Montrer l'autre côté",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Montre l'autre côté, lorsque le modèle est tourné du mauvais côté par rapport à l'image."
 }

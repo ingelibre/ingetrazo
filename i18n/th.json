@@ -5508,5 +5508,7 @@
  "New plan set with these sheets…": "ชุดแบบใหม่ด้วยแผ่นเหล่านี้…",
  "New plan set with the selected sheets": "ชุดแบบใหม่ด้วยแผ่นที่เลือก",
  "Name of the plan set:": "ชื่อชุดแบบ:",
- "New plan set": "ชุดแบบใหม่"
+ "New plan set": "ชุดแบบใหม่",
+ "Show the other side": "แสดงอีกด้านหนึ่ง",
+ "Show the other side, for when the model faces the wrong way relative to the image.": "แสดงอีกด้านหนึ่ง สำหรับภาพที่แบบจำลองหันไปผิดทางเมื่อเทียบกับภาพถ่าย"
 }
