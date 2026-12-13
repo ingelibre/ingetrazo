@@ -1612,6 +1612,38 @@ def _census(defn, by_id, uses, depth, stack) -> None:
         _census(child, by_id, uses, depth + 1, stack)
 
 
+#: A plan-projected drape (a terrain) may hold some steep faces — a
+#: cliff, an embankment — but a group whose textured area is mostly steep
+#: was projected along another axis.
+_DRAPE_STEEP_MAX = 0.25
+#: |normal.z| below this counts as steep: the plan projection squeezes such a
+#: face's picture to under a quarter of its height.
+_DRAPE_STEEP_NZ = 0.25
+
+
+def _steep_share(defn, faces) -> float:
+    """The share of ``faces``' area (outer rings) on steep faces, whose
+    normal is closer to horizontal than :data:`_DRAPE_STEEP_NZ`."""
+    total = steep = 0.0
+    for f in faces:
+        raw = _ring_raw(defn, f.loops[0]) if getattr(f, "loops", None) \
+            else None
+        if not raw or len(raw) < 3:
+            continue
+        nx = ny = nz = 0.0                     # Newell: 2 × the area vector
+        for (x1, y1, z1), (x2, y2, z2) in zip(raw, raw[1:] + raw[:1]):
+            nx += (y1 - y2) * (z1 + z2)
+            ny += (z1 - z2) * (x1 + x2)
+            nz += (x1 - x2) * (y1 + y2)
+        area = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if area <= 0.0:
+            continue
+        total += area
+        if abs(nz) / area < _DRAPE_STEEP_NZ:
+            steep += area
+    return steep / total if total > 0.0 else 0.0
+
+
 def _mark_projected_faces(defn, attr_map) -> None:
     """Detect PROJECTED textures (a geolocated terrain drape) and
     set ``face._projected`` on them.
@@ -1625,7 +1657,10 @@ def _mark_projected_faces(defn, attr_map) -> None:
     keeps them continuous, the group is a plan-projected drape. The test is
     conservative — a face is only marked projected when plan-XY actually
     resolves the seams, so it can never worsen a mapping it doesn't
-    understand (non-plan projection axes stay on the face-local path)."""
+    understand. Plan-XY resolves the seams of ANY shared matrix (its UVs
+    depend on the point alone), so a group whose area is mostly on steep
+    faces — a photo projected onto a wall or a TV's front — is left on the
+    face-local path first (:func:`_steep_share`)."""
     from collections import defaultdict
 
     groups: dict = defaultdict(list)
@@ -1641,6 +1676,13 @@ def _mark_projected_faces(defn, attr_map) -> None:
 
     for (mid, _key), faces in groups.items():
         if len(faces) < 8:                     # too few to judge a drape
+            continue
+        if _steep_share(defn, faces) > _DRAPE_STEEP_MAX:
+            # Not cast from above: plan-XY would smear the picture down
+            # every steep face. Any shared matrix makes the plan test pass
+            # (plan UVs depend on the point alone), so the projection axis
+            # is checked here: a photo projected onto a TV's front (#1329)
+            # was read as a terrain drape and its bezel came out as stripes.
             continue
         tex = attr_map[mid]["texture"]
         sample = faces[:80]
