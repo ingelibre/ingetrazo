@@ -73,7 +73,7 @@ def test_close_during_the_load_unwinds_it_and_closes(doc, monkeypatch):
     monkeypatch.setattr(win, "_confirm_discard",
                         lambda *a, **k: prompts.append(a) or True)
 
-    def fake_load(scene, path, progress=None):
+    def fake_load(scene, path, progress=None, **_kw):
         # Stream the document in: geometry arriving is a content change,
         # and at the second milestone the user closes the window.
         for i in range(10):
@@ -110,7 +110,7 @@ def test_closing_the_bar_during_the_load_closes_the_window(doc, monkeypatch):
     win = MainWindow(defer_extensions=True)
     milestones = []
 
-    def fake_load(scene, path, progress=None):
+    def fake_load(scene, path, progress=None, **_kw):
         for i in range(10):
             scene.version += 1
             milestones.append(i)
@@ -157,7 +157,7 @@ def test_a_failed_open_does_not_cut_the_next_one(doc, monkeypatch):
                         lambda *a, **k: None)
     real = igz.load_into
 
-    def broken(scene, path, progress=None):
+    def broken(scene, path, progress=None, **_kw):
         if progress is not None:
             progress(0.5, "Loading")
         raise ValueError("corrupt")
