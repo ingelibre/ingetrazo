@@ -13,6 +13,7 @@ use pyo3::types::PyBytes;
 
 mod arrange;
 mod boxes;
+mod cloudsnap;
 mod copc;
 mod copc_fixture;
 mod cycles;
@@ -56,6 +57,7 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(points_near_px, m)?)?;
     m.add_function(wrap_pyfunction!(segment_distances, m)?)?;
     m.add_function(wrap_pyfunction!(snap::px_near_sorted, m)?)?;
+    m.add_function(wrap_pyfunction!(cloudsnap::cloud_nearest_px, m)?)?;
     m.add_function(wrap_pyfunction!(snap::segment_hits, m)?)?;
     // Bloque 6b: the snap search's per-edge passes, batched.
     m.add_function(wrap_pyfunction!(snap::qt_px_near, m)?)?;
