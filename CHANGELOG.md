@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Trackpad (macOS):** deslizar dos dedos ya no hace zoom a medias, como una rueda: ahora desplaza la vista (pan); con Shift u Option orbita, y con Ctrl hace zoom hacia el cursor. El pellizco y la rueda del mouse siguen igual, y la inercia de macOS se aplica a la cámara (#248, #1887).
+
 ## [0.6.5.1] — 2026-12-10
 
 **Importar y exportar .skp, render, materiales y láminas.** Actualizamos a la última versión de openskp (1.8.0), así que ahora IngeTrazo vuelve a importar y exportar archivos .skp. Render Studio, de @moominot, viene incluido y es el render principal. IngeTrazo ya funciona con **pantallas táctiles**: dos dedos desplazan la vista y hacen zoom, tres la orbitan. Y las vistas admiten **varios monitores**: cualquier vista se abre en su propia ventana, para trabajar en un monitor y mirar el modelo en otro. El render con Blender gana pases para retocar la imagen, el panorama 360° como cielo y una galería de acabados listos; las láminas aceptan papeles ANSI, ARCH y a medida; llegan la cota angular y las de radio y diámetro. Gracias al concurso de interfaz en Discussions (#299) llega un **menú circular de herramientas** opcional; otros temas de iconos del concurso se irán agregando en próximas versiones.

@@ -1048,6 +1048,9 @@ class InteractionMixin:
         self._input_t = _time_mod.monotonic()   # P0: input→paint latency
         self._hand_t = self._input_t            # see view_busy
         self._input_serial = getattr(self, "_input_serial", 0) + 1
+        if self._is_trackpad_scroll(ev):
+            self._trackpad_scroll(ev)
+            return
         import time as _time
         steps = ev.angleDelta().y() / 120.0
         if self._invert_wheel:          # Preferences ▸ General (the usual
@@ -1057,6 +1060,51 @@ class InteractionMixin:
         if _PERF:
             _plog("wheel", (_time_mod.monotonic() - now) * 1000.0,
                   extra=f"reused={'proj' if reproj else reused}", floor=10.0)
+        self.update()
+
+    @staticmethod
+    def _is_trackpad_scroll(ev) -> bool:
+        """A two-finger slide on a trackpad (macOS): it carries a scroll
+        phase and a pixel delta, which a wheel notch never does. Before,
+        it went through the wheel's zoom, so sliding two fingers zoomed
+        (#248, #1887)."""
+        return (ev.phase() != Qt.NoScrollPhase
+                and not ev.pixelDelta().isNull())
+
+    def _trackpad_scroll(self, ev) -> None:
+        """Two fingers pan the view; with Shift (or Option) they orbit it
+        and with Ctrl they zoom, as in other macOS 3D apps. macOS keeps sending the scroll after the fingers
+        lift (the momentum phase), which gives the camera its inertia."""
+        ev.accept()
+        if ev.phase() == Qt.ScrollBegin or not hasattr(self, "_scroll_pivot"):
+            # The pivot and the pan depth are picked once per gesture, as
+            # on a mouse drag, not on every one of the ~60 events a second.
+            pos = ev.position()
+            self._scroll_pivot = self._orbit_pivot_at(pos.x(), pos.y())
+            self._scroll_depth = self._depth_of(self._scroll_pivot)
+        d = ev.pixelDelta()
+        dx, dy = d.x(), d.y()
+        mods = ev.modifiers()
+        # Qt swaps Ctrl and Cmd on macOS (the Ctrl key is MetaModifier):
+        # either one zooms, so it works the same on every platform.
+        if mods & (Qt.ControlModifier | Qt.MetaModifier):
+            steps = dy / 30.0               # a slide of ~30 px ≈ one notch
+            self._zoom_at(steps, ev.position(),
+                          floor_share=min(1.0, abs(steps)))
+            self.update()
+            return
+        if (not (mods & (Qt.ShiftModifier | Qt.AltModifier))
+                or self._orbit_locked()):
+            self.camera.pan(dx, dy, self.height(), depth=self._scroll_depth)
+        else:
+            ody = -dy if self._invert_orbit_y else dy
+            free = ({"free": True}
+                    if getattr(self, "_free_orbit", False) else {})
+            if self._scroll_pivot is not None:
+                self.camera.orbit_about(self._scroll_pivot, dx, ody,
+                                        self.height(), **free)
+            else:
+                self.camera.orbit(dx, ody, self.height(), **free)
         self.update()
 
     def _pinch_zoom(self, ev) -> None:

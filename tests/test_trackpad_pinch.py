@@ -191,3 +191,50 @@ def test_the_double_tap_works_in_every_project_tab():
             doc.saved_content = doc.viewport.scene.content_version
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def slide(vp, dx, dy, mods=Qt.NoModifier, phase=Qt.ScrollUpdate):
+    """Two fingers sliding on a trackpad: a pixel delta and a scroll phase."""
+    at = CENTRE
+    QApplication.sendEvent(vp, QWheelEvent(
+        at, at, QPoint(dx, dy), QPoint(dx, dy),
+        Qt.NoButton, mods, phase, False))
+
+
+def test_two_fingers_pan_instead_of_zooming(vp):
+    d0, t0, yaw0 = vp.camera.distance, vp.camera.target, vp.camera.yaw
+    slide(vp, 40, 20, phase=Qt.ScrollBegin)
+    assert vp.camera.target != t0
+    assert vp.camera.yaw == yaw0
+    assert vp.camera.distance == d0
+
+
+def test_shift_and_two_fingers_orbit(vp):
+    d0, yaw0 = vp.camera.distance, vp.camera.yaw
+    slide(vp, 40, 0, Qt.ShiftModifier, phase=Qt.ScrollBegin)
+    slide(vp, 40, 0, Qt.ShiftModifier)
+    assert vp.camera.yaw != yaw0
+    assert vp.camera.distance == d0
+
+
+def test_option_and_two_fingers_orbit_too(vp):
+    yaw0 = vp.camera.yaw
+    slide(vp, 40, 0, Qt.AltModifier, phase=Qt.ScrollBegin)
+    assert vp.camera.yaw != yaw0
+
+
+def test_ctrl_and_two_fingers_zoom(vp):
+    d0, t0, yaw0 = vp.camera.distance, vp.camera.target, vp.camera.yaw
+    slide(vp, 0, 60, Qt.ControlModifier, phase=Qt.ScrollBegin)
+    d1 = vp.camera.distance
+    assert d1 != d0
+    slide(vp, 0, -60, Qt.MetaModifier)       # the Ctrl key on a Mac
+    assert vp.camera.distance != d1
+    assert vp.camera.yaw == yaw0
+
+
+def test_a_wheel_notch_still_zooms(vp):
+    d0, yaw0 = vp.camera.distance, vp.camera.yaw
+    notch(vp, 120)
+    assert vp.camera.distance != d0
+    assert vp.camera.yaw == yaw0
