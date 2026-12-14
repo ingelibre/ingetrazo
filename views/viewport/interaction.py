@@ -21,6 +21,13 @@ from views.viewport._support import (LAST_HAND, LAST_KEY, _PERF, _plog,
 Viewport = None
 
 
+
+# Two-finger slides pan/orbit/zoom only on macOS: it is the platform whose
+# trackpad sends the full scroll phases (and the momentum that gives the
+# camera inertia). Elsewhere a phased wheel event keeps zooming. A module
+# flag so the tests can turn it on from any CI platform.
+_TRACKPAD_SLIDES = sys.platform == "darwin"
+
 class InteractionMixin:
     """Input: tools, cursors, navigation, mouse, wheel, keys and focus."""
 
@@ -1048,6 +1055,14 @@ class InteractionMixin:
         self._input_t = _time_mod.monotonic()   # P0: input→paint latency
         self._hand_t = self._input_t            # see view_busy
         self._input_serial = getattr(self, "_input_serial", 0) + 1
+        if _TRACKPAD_SLIDES and ev.phase() == Qt.ScrollBegin:
+            # The fingers touched down: a new gesture, so its first slide
+            # picks the pivot again. The real begin carries no delta (macOS
+            # sends it as the fingers land), so it ends here.
+            self._scroll_new = True
+            if ev.pixelDelta().isNull() and ev.angleDelta().isNull():
+                ev.accept()
+                return
         if self._is_trackpad_scroll(ev):
             self._trackpad_scroll(ev)
             return
@@ -1068,7 +1083,7 @@ class InteractionMixin:
         phase and a pixel delta, which a wheel notch never does. Before,
         it went through the wheel's zoom, so sliding two fingers zoomed
         (#248, #1887)."""
-        return (ev.phase() != Qt.NoScrollPhase
+        return (_TRACKPAD_SLIDES and ev.phase() != Qt.NoScrollPhase
                 and not ev.pixelDelta().isNull())
 
     def _trackpad_scroll(self, ev) -> None:
@@ -1076,7 +1091,9 @@ class InteractionMixin:
         and with Ctrl they zoom, as in other macOS 3D apps. macOS keeps sending the scroll after the fingers
         lift (the momentum phase), which gives the camera its inertia."""
         ev.accept()
-        if ev.phase() == Qt.ScrollBegin or not hasattr(self, "_scroll_pivot"):
+        if (getattr(self, "_scroll_new", True)
+                or not hasattr(self, "_scroll_pivot")):
+            self._scroll_new = False
             # The pivot and the pan depth are picked once per gesture, as
             # on a mouse drag, not on every one of the ~60 events a second.
             pos = ev.position()
@@ -1089,6 +1106,8 @@ class InteractionMixin:
         # either one zooms, so it works the same on every platform.
         if mods & (Qt.ControlModifier | Qt.MetaModifier):
             steps = dy / 30.0               # a slide of ~30 px ≈ one notch
+            if self._invert_wheel:          # as the wheel (Preferences)
+                steps = -steps
             self._zoom_at(steps, ev.position(),
                           floor_share=min(1.0, abs(steps)))
             self.update()
