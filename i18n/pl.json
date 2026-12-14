@@ -5307,5 +5307,6 @@
  "Add the selected sheets to the plan set": "Dodaj zaznaczone arkusze do zestawu",
  "Take the selected sheets out of the plan set": "Usuń zaznaczone arkusze z zestawu",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Arkusze spoza tego zestawu. Zaznacz kilka (Ctrl / Shift, aby wybrać więcej) i naciśnij ▲, aby je dodać. Kliknij dwukrotnie arkusz, aby go otworzyć.",
- "Not in «{name}»:": "Poza „{name}”:"
+ "Not in «{name}»:": "Poza „{name}”:",
+ "a view did not render": "jeden widok nie został wyrenderowany"
 }

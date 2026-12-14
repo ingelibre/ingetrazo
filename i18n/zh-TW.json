@@ -5302,5 +5302,6 @@
  "Add the selected sheets to the plan set": "將所選圖紙加入圖紙集",
  "Take the selected sheets out of the plan set": "將所選圖紙移出圖紙集",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "不在此圖紙集中的圖紙。選取若干張(多選用 Ctrl / Shift)並按 ▲ 加入。按兩下圖紙即可開啟。",
- "Not in «{name}»:": "不在「{name}」中:"
+ "Not in «{name}»:": "不在「{name}」中:",
+ "a view did not render": "有一個視圖未能算繪"
 }

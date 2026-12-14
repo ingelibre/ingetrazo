@@ -5298,5 +5298,6 @@
  "Add the selected sheets to the plan set": "Seçili paftaları pafta setine ekle",
  "Take the selected sheets out of the plan set": "Seçili paftaları pafta setinden çıkar",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Bu pafta setinde olmayan paftalar. Eklemek için bazılarını seçin (birden çok için Ctrl / Shift) ve ▲ tuşuna basın. Bir paftayı açmak için çift tıklayın.",
- "Not in «{name}»:": "«{name}» içinde olmayanlar:"
+ "Not in «{name}»:": "«{name}» içinde olmayanlar:",
+ "a view did not render": "bir görünüm işlenemedi"
 }

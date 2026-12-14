@@ -5302,5 +5302,6 @@
  "Add the selected sheets to the plan set": "Добавяне на избраните листове към комплекта",
  "Take the selected sheets out of the plan set": "Изваждане на избраните листове от комплекта",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Листовете извън този комплект. Изберете няколко (Ctrl / Shift за повече) и натиснете ▲, за да ги добавите. Щракнете двукратно върху лист, за да го отворите.",
- "Not in «{name}»:": "Извън „{name}“:"
+ "Not in «{name}»:": "Извън „{name}“:",
+ "a view did not render": "един изглед не се изобрази"
 }

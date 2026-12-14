@@ -5299,5 +5299,6 @@
  "Add the selected sheets to the plan set": "선택한 시트를 세트에 추가",
  "Take the selected sheets out of the plan set": "선택한 시트를 세트에서 빼기",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "이 세트에 없는 시트입니다. 몇 개를 선택하고(여러 개는 Ctrl / Shift) ▲를 누르면 추가됩니다. 시트를 두 번 클릭하면 열립니다.",
- "Not in «{name}»:": "«{name}»에 없음:"
+ "Not in «{name}»:": "«{name}»에 없음:",
+ "a view did not render": "렌더링되지 않은 뷰가 있습니다"
 }

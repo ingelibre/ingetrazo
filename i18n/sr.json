@@ -5298,5 +5298,6 @@
  "Add the selected sheets to the plan set": "Додај изабране листове у сет планова",
  "Take the selected sheets out of the plan set": "Извади изабране листове из сета планова",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Листови који нису у овом сету планова. Изаберите неке (Ctrl / Shift за више) и притисните ▲ да их додате. Двоструки клик на лист га отвара.",
- "Not in «{name}»:": "Нису у «{name}»:"
+ "Not in «{name}»:": "Нису у «{name}»:",
+ "a view did not render": "један приказ није исцртан"
 }

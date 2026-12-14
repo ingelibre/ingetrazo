@@ -5302,5 +5302,6 @@
  "Add the selected sheets to the plan set": "เพิ่มแผ่นงานที่เลือกเข้าชุดแบบ",
  "Take the selected sheets out of the plan set": "นำแผ่นงานที่เลือกออกจากชุดแบบ",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "แผ่นงานที่ไม่อยู่ในชุดแบบนี้ เลือกบางแผ่น (Ctrl / Shift สำหรับหลายแผ่น) แล้วกด ▲ เพื่อเพิ่ม ดับเบิลคลิกที่แผ่นงานเพื่อเปิด",
- "Not in «{name}»:": "ไม่อยู่ใน «{name}»:"
+ "Not in «{name}»:": "ไม่อยู่ใน «{name}»:",
+ "a view did not render": "มีมุมมองหนึ่งที่เรนเดอร์ไม่ได้"
 }

@@ -5298,5 +5298,6 @@
  "Add the selected sheets to the plan set": "Gehitu hautatutako laminak plano-multzora",
  "Take the selected sheets out of the plan set": "Atera hautatutako laminak plano-multzotik",
  "The sheets not in this plan set. Select some (Ctrl / Shift for several) and press ▲ to add them. Double-click a sheet to open it.": "Plano-multzo honetan ez dauden laminak. Hautatu batzuk (Ctrl / Shift hainbatentzat) eta sakatu ▲ gehitzeko. Egin klik bikoitza lamina batean irekitzeko.",
- "Not in «{name}»:": "«{name}»-n ez daudenak:"
+ "Not in «{name}»:": "«{name}»-n ez daudenak:",
+ "a view did not render": "ikuspegi bat ez da errendatu"
 }
