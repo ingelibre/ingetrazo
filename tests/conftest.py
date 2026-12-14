@@ -177,6 +177,20 @@ def _no_window_layout_left_behind():
     st.remove("ui/window_geometry")
 
 
+@pytest.fixture(autouse=True)
+def _no_eyedropper_left_armed():
+    """Every test starts with Paint's eyedropper off. It is class-wide
+    (``PaintTool.sample_armed``) and the windows outlive their tests: one
+    left on Paint hears the Alt another test taps (test_macos_option_copy)
+    and arms it, and the next test's first click sampled a face instead of
+    painting it. Which test that was moved with every file added to the
+    suite (test_material_opacity_slider, test_paint_materials)."""
+    yield
+    paint = sys.modules.get("tools.paint")
+    if paint is not None:
+        paint.PaintTool.sample_armed = False
+
+
 _exit_status = [0]
 
 
