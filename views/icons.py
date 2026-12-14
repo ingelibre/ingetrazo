@@ -91,8 +91,10 @@ def screen_dpr() -> float:
     from PySide6.QtGui import QGuiApplication
     win = QGuiApplication.focusWindow()
     if win is None:
+        # The list can still hold a window whose C++ side is already gone.
+        from shiboken6 import isValid
         win = next((w for w in QGuiApplication.topLevelWindows()
-                    if w.isVisible()), None)
+                    if isValid(w) and w.isVisible()), None)
     if win is not None:
         return max(1.0, win.devicePixelRatio())
     return max(1.0, app.devicePixelRatio())
