@@ -430,6 +430,8 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
     #: change bumps it): those keep the document dirty even when the
     #: snapshot finds nothing different.
     code_bumps = [0]
+    #: What the agent's own code raised, if it did.
+    raised: list = []
 
     def mutate(_scene) -> None:
         old_out, old_err = sys.stdout, sys.stderr
@@ -449,14 +451,15 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
                     print(repr(result))
             _tidy_groups(_scene)
             _check_scene_lists(_scene)
-        except Exception:
+        except Exception as exc:
             traceback.print_exc(file=err_buf)
+            raised.append(f"{type(exc).__name__}: {exc}")
             raise
         finally:
             sys.stdout, sys.stderr = old_out, old_err
             code_bumps[0] = _scene.version - v_in
 
-    cmd = SnapshotImport(mutate)
+    cmd = SnapshotImport(mutate, history)
     saved_redo = list(history.redo_stack)
     history.execute(cmd)
     # A refused command is rolled back but reported as last_rejected, not
@@ -465,6 +468,10 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
     committed = bool(history.undo_stack) and history.undo_stack[-1] is cmd
     error = history.last_error or (
         None if committed else history.last_rejected)
+    if history.last_error and raised:
+        # The script's own exception: ``last_error`` names the command that
+        # wrapped it, which says nothing to whoever wrote the script.
+        error = raised[0]
     changed = True
     if error is None:
         unchanged = not cmd.changed
