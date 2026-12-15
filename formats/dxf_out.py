@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Minimal DXF writer for composer view exports (C4).
 
-Writes an ASCII DXF R12 with LINE entities (and SOLID ones for filled
+Writes an ASCII DXF R12 with LINE, ARC and CIRCLE entities (and SOLID ones for filled
 areas) — the least common denominator
 every CAD opens, IngeCAD included (the bridge the ecosystem plan calls
 for: IngeTrazo produces the 2D view, IngeCAD signs and prints it).
@@ -34,8 +34,11 @@ _LTYPES = {
 
 
 def _nearest_aci(rgb) -> int:
-    """The standard palette colour (1–255, 7 excluded) closest to ``rgb``
-    (0–1 floats)."""
+    """Resolve an ACI index or the closest palette colour to RGB (0–1)."""
+    if isinstance(rgb, int):
+        if not 1 <= rgb <= 255:
+            raise ValueError("DXF layer colour index must be between 1 and 255")
+        return rgb
     try:
         from ezdxf.colors import DXF_DEFAULT_COLORS, int2rgb
     except ImportError:                       # pragma: no cover
@@ -58,11 +61,11 @@ def save_dxf_lines(path: str | Path, segments, layer: str = "VISTA") -> int:
     return save_dxf_layers(path, [(layer, segments)])
 
 
-def save_dxf_layers(path: str | Path, groups, solids=(), texts=()) -> int:
+def save_dxf_layers(path: str | Path, groups, solids=(), texts=(), arcs=(), circles=()) -> int:
     """Write several ``(layer, segments)`` groups into one DXF — the
     composer's line classes (edges / profiles / section cut) each on its
     own layer, so the CAD's pen table gives them their weights. Empty
-    groups still declare their layer. Returns the number of lines written.
+    groups still declare their layer. Returns the number of lines, arcs and circles written.
 
     R12 ASCII needs no HEADER section; readers default sensibly, and
     omitting it sidesteps every version-variable there is.
@@ -73,14 +76,21 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=()) -> int:
     so on its own. A fourth, an RGB colour (0–1), colours the layer with
     the nearest colour of the standard palette (R12 has no true colour). A
     fifth, a dash pattern in drawing units, declares a line type of its own
-    by the third's name (a document's custom line type).
+    by the third's name (a document's custom line type). The fourth element
+    may also be an explicit AutoCAD colour index (1–255).
 
     ``solids`` — ``(layer, quads, rgb)`` groups, each quad four corners
     (bottom left, bottom right, top left, top right) — go out as SOLID
     entities on their layer, first, so the lines are drawn over them: the
     filled cuts and the grounds under the hatches. ``texts`` — ``(layer, x,
     y, height, degrees, text)`` — go out as TEXT entities centred on their
-    point: the words a line type writes along its lines."""
+    point: the words a line type writes along its lines.
+
+    ``arcs`` are ``(layer, cx, cy, radius, start_deg, end_deg)`` tuples.
+    Angles are counter-clockwise in degrees, as in DXF. ``circles`` are
+    ``(layer, cx, cy, radius)`` tuples."""
+    arcs = tuple(arcs)
+    circles = tuple(circles)
     names: dict = {}
     colors: dict = {}
     own: dict = {}
@@ -100,6 +110,10 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=()) -> int:
         names.setdefault(name, ltype)
         if len(group) > 3 and group[3] is not None:
             colors.setdefault(name, _nearest_aci(group[3]))
+    for layer, _cx, _cy, _radius, _start, _end in arcs:
+        names.setdefault(_layer_name(layer), "CONTINUOUS")
+    for layer, _cx, _cy, _radius in circles:
+        names.setdefault(_layer_name(layer), "CONTINUOUS")
     table = dict(_LTYPES)
     table.update(own)
     used = [lt for lt in table if lt in names.values()]
@@ -144,8 +158,18 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=()) -> int:
             name = _layer_name(layer)
             for x0, y0, x1, y1 in segments:
                 w(f"0\nLINE\n8\n{name}\n"
-                  f"10\n{x0:.9g}\n20\n{y0:.9g}\n30\n0\n"
-                  f"11\n{x1:.9g}\n21\n{y1:.9g}\n31\n0\n")
+                  f"10\n{x0:.17g}\n20\n{y0:.17g}\n30\n0\n"
+                  f"11\n{x1:.17g}\n21\n{y1:.17g}\n31\n0\n")
                 n += 1
+        for layer, cx, cy, radius, start, end in arcs:
+            w(f"0\nARC\n8\n{_layer_name(layer)}\n"
+              f"10\n{cx:.17g}\n20\n{cy:.17g}\n30\n0\n"
+              f"40\n{radius:.17g}\n50\n{start:.17g}\n51\n{end:.17g}\n")
+            n += 1
+        for layer, cx, cy, radius in circles:
+            w(f"0\nCIRCLE\n8\n{_layer_name(layer)}\n"
+              f"10\n{cx:.17g}\n20\n{cy:.17g}\n30\n0\n"
+              f"40\n{radius:.17g}\n")
+            n += 1
         w("0\nENDSEC\n0\nEOF\n")
     return n
