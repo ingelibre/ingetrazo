@@ -208,3 +208,32 @@ def test_with_model_splits_every_wall_whatever_the_order():
             for wall in (("x", 3), ("y", 3), ("x", 2), ("y", 2),
                          ("z", 1), ("z", 2)):
                 assert planes[wall] == 2, (seed, perm, wall)
+
+
+def _xyz(v):
+    return v.x(), v.y(), v.z()
+
+
+def test_with_model_pieces_face_the_way_their_wall_did():
+    """#1867: the six pieces inside the two boxes' overlap came out facing
+    inwards: the heal's parity read the overlap as a void and turned them."""
+    import itertools
+    for seed in range(3):
+        scene = _crossing_boxes(seed)
+        wall_normal = {}
+        for f in scene.mesh.faces:
+            n = f.normal()
+            axis = max(range(3), key=lambda i: abs(_xyz(n)[i]))
+            wall_normal[("xyz"[axis], round(_xyz(f.vertices[0])[axis], 6))] = n
+        scene.selection = set(scene.mesh.faces)
+        segs = X.segments_for(scene, X.WITH_MODEL)
+        for perm in list(itertools.permutations(range(6)))[::12]:
+            scene = _crossing_boxes(seed)
+            History(scene).execute(build_add_edges(
+                scene, [segs[i] for i in perm], detect_faces=True))
+            for f in scene.mesh.faces:
+                n = f.normal()
+                axis = max(range(3), key=lambda i: abs(_xyz(n)[i]))
+                wall = ("xyz"[axis], round(_xyz(f.vertices[0])[axis], 6))
+                assert QVector3D.dotProduct(n, wall_normal[wall]) > 0, (
+                    seed, perm, wall)
