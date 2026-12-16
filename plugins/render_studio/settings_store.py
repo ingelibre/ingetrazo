@@ -78,7 +78,7 @@ def _colour(v, default):
 
 
 #: The surfaces and finishes the settings' new model knows (look_model.py).
-SURFACES = ("real", "mono", "paper", "lux")
+SURFACES = ("real", "mono", "paper", "lux", "xray")
 FINISHES = ("none", "watercolour")
 
 
@@ -132,6 +132,8 @@ def style(raw) -> dict:
     corners), the watercolour's ``wetness``, ``paper`` and ``edges``."""
     d = dict(presets.STYLE_DEFAULT)
     if not isinstance(raw, dict):
+        d.pop("xray_opacity", None)
+        d.pop("xray_edge", None)
         return d
     d["mode"] = raw.get("mode") if raw.get("mode") in presets.STYLES else "none"
     d["width"] = _num(raw.get("width"), 0.0, 4.0, 0.0)
@@ -142,10 +144,16 @@ def style(raw) -> dict:
     d["lux_max"] = _num(raw.get("lux_max"), 0.0, 1e6, 0.0)
     for key in ("noise", "extend", "wetness", "paper", "edges"):
         d[key] = _num(raw.get(key), 0.0, 1.0, presets.STYLE_DEFAULT[key])
+    d["xray_opacity"] = _num(raw.get("xray_opacity"), 0.02, 0.5, presets.STYLE_DEFAULT["xray_opacity"])
+    d["xray_edge"] = _num(raw.get("xray_edge"), 0.0, 1.0, presets.STYLE_DEFAULT["xray_edge"])
     d["base"] = bool(raw.get("base", True))
+    d["through_glass"] = bool(raw.get("through_glass", True))
     parts = style_parts(raw.get("parts"))
     if parts:
         d["parts"] = parts
+    if not (parts and parts["surface"] == "xray"):         # (only the X-ray keeps its two values: no other settings gain keys)
+        d.pop("xray_opacity", None)
+        d.pop("xray_edge", None)
     return d
 
 

@@ -63,7 +63,8 @@ PRESETS = {
                "exposure_max": 2.5, "saturation": 0.95, "bloom": 0.2, "vignette": 0.25}),
 }
 
-ORDER = ("clear", "partly_cloudy", "golden_hour", "overcast", "white_model", "interior", "night")
+# The looks the panel offers: the five light buttons of the Main page (the others stay defined for what already uses them).
+ORDER = ("clear", "overcast", "golden_hour", "night", "interior")
 
 
 def label(key: str, lang: str = "en") -> str:
@@ -120,7 +121,11 @@ STYLES = {"none": "None", "white": "White", "model": "Model", "light": "Light", 
 STYLE_DEFAULT = {"mode": "none", "width": 0.0, "color": [0.05, 0.05, 0.05], "material": "", "model_color": [0.85, 0.80, 0.70],
                  "lux_max": 0.0, "noise": 0.5, "extend": 0.4, "wetness": 0.5, "paper": 0.5, "edges": 0.4,
                  # the sketch: whether the render shows under its lines
-                 "base": True}
+                 "base": True,
+                 # the outlines also show what is behind a pane of glass (fainter)
+                 "through_glass": True,
+                 # the X-ray surface: the opacity every material keeps face-on, and how far the edges (seen at a slant) come back
+                 "xray_opacity": 0.08, "xray_edge": 0.6}
 #: How the sun's shadows are drawn, for every style: key → label. "render": as Blender makes them, nothing drawn over them.
 SHADOW_DRAWS = {"render": "From the render", "colour": "Colour", "lines": "Lines", "cross": "Cross-hatch", "dots": "Dots"}
 #: ``color`` as the screen shows it; ``spacing`` in pixels and ``angle`` in degrees (the hatchings).
@@ -198,8 +203,8 @@ def apply_sliders(block: dict, sliders: dict) -> dict:
     if sliders.get("focus") is not None:
         out["focus"] = max(0.0, float(sliders["focus"]))
     if sliders.get("stars") is not None:
-        # clouds hide the stars: fewer and dimmer as the sky closes
-        out["stars"] = out.get("stars", 1.0) * max(0.0, float(sliders["stars"])) * (1.0 - 0.85 * out.get("clouds", 0.0))
+        # (the clouds hide the stars themselves, in the sky: see add_clouds)
+        out["stars"] = out.get("stars", 1.0) * max(0.0, float(sliders["stars"]))
     if sliders.get("moon") is not None:
         out["moon_scale"] = max(0.0, float(sliders["moon"]))
     return out

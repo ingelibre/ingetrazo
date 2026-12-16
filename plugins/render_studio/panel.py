@@ -11,7 +11,7 @@ tab found.
 """
 from __future__ import annotations
 
-from .i18n import language, tr, translate_on_show  # noqa: F401
+from .i18n import language, tr, translate_on_show, translate_tree  # noqa: F401
 
 import json
 import logging
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QToolButton, QVBoxLayout, QWidget)
 
 from . import labels_above, wheel_guard
-from . import drawing_fog, lights as studio_lights, materials as mats, fast_export, output, pbr, presets, proxies, section, settings_store, studio_data, visibility, widgets
+from . import drawing_fog, style_panorama, lights as studio_lights, materials as mats, fast_export, output, pbr, presets, proxies, section, settings_store, studio_data, visibility, widgets
 from . import look_model, params, view_camera
 from .style_groups import StyleGroups
 from .toolbar import Commands
@@ -36,6 +36,8 @@ from . import preset_files
 from .ambient import AmbientBox
 from .preset_gallery import PresetGallery, presets_folder
 from . import bindings, engine_probe, icons, layouts
+from . import blender_download, depth_fx, host_api
+from .blender_download_box import BlenderDownloadBox
 from .expert import ExpertTab
 from .fine_controls import FineControls
 from .header_tools import HeaderTools
@@ -174,6 +176,7 @@ def apply_fine(block: dict, fine: dict | None) -> dict:
 #: The finer settings of the light and the picture that are values of the look's block: register key -> its name there.
 _FINE_BLOCK = {"surface.albedo_cap": "albedo_cap", "image.bloom": "bloom", "image.exposure_target": "exposure_target",
                "image.exposure_white": "exposure_white", "image.exposure_max": "exposure_max",
+               "camera.fstop": "fstop",
                "sky.cloud_brightness": "cloud_brightness", "sky.cloud_seed": "cloud_seed", "shadows.softness": "sun_angle"}
 
 
@@ -212,6 +215,8 @@ def apply_style_block(block: dict, scene, style: dict | None, lines: str | None 
             out["width"] = AUTO_WIDTH
         for key in ("noise", "extend", "lux_max", "wetness", "paper", "edges", "base"):
             out[key] = st[key]
+        if parts["surface"] == "xray":
+            out["xray_opacity"], out["xray_edge"] = st["xray_opacity"], st["xray_edge"]
     if st["mode"] == "model" or (parts and parts["surface"] == "mono"):
         out["model_color"] = st["model_color"]
         if st["material"]:
@@ -427,6 +432,12 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
         if ground_block is not None and around.get("low") is not None:
             # Under the drone photo and the base map, never through them (as write_job does).
             ground_block["z"] = min(ground_block["z"], around.get("ground_below", around["low"] - 0.002))
+    if ground and data.get("ground") is None:
+        try:
+            from . import ground as ground_mod
+            data["ground"] = ground_mod.empty_scene_ground(scene, data)       # (an empty drawing: IngeTrazo measures nothing)
+        except Exception:  # noqa: BLE001 - never stops a render: no ground, as before
+            _log.exception("ground of an empty drawing not made")
     data["camera"] = view_camera.camera_dict(camera)       # with the two-point view's level sight line and frame shift
     if output is not None and not live:
         # The final file: the PNG Blender always writes (the preview window reads it) is it
@@ -437,6 +448,13 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
             o["path"] = str(Path(data["output"]).with_suffix(o["extension"]).with_name(
                 Path(data["output"]).stem + "-final" + o["extension"]))
         block["output"] = o
+        block["depth"] = bool(o["depth"])
+        block["keep_materials"] = bool(o["keep_materials"])
+        block["keep_light"] = bool(o["keep_light"])
+        block["psd_layers"] = bool(o["psd_layers"])
+        block["psd_parts"] = list(o["psd_parts"])
+        if block["psd_layers"]:
+            block["layer_names"] = [tr(n) for n in ("Direct light", "Bounced light", "Reflections", "Sky", "Glass", "Emission", "Ambient occlusion", "Depth", "Materials", "Emission and sky", "Picture")]
     if model_token is not None:
         block["model_token"] = model_token
         if shared.delta_out is not None:
@@ -614,9 +632,14 @@ class _LinkLabel(QLabel):
 class StudioPanel(QWidget):
     finished = Signal(object)            # Path of the image, or None
 
+    #: The version of the host API this Render Studio offers (host_api.py, docs/host-api.md): 0 or missing = none. A host asks
+    #: ``getattr(panel, "host_api_version", 0) >= 1`` before passing ``host=`` to :meth:`open_preview`.
+    host_api_version = host_api.HOST_API_VERSION
+
     def __init__(self, app, commands=None):
         super().__init__()
         self.app = app
+        self._host = None                # the host_api.HostSession that has the preview window, or None
         self.proc = None
         self.work = None
         self.window = None
@@ -723,6 +746,14 @@ class StudioPanel(QWidget):
         self.bg_note = self._caption("")
         self.bg_note.setStyleSheet("color: #b36b00; font-size: 11px")
         form2.addRow(self.bg_note)
+        # The drawing's style may have a 360° panorama (Styles ▸ Background ▸ Panorama): ticked, both show the same one.
+        self.sync_style_pano = QCheckBox("Same background as the style")
+        self.sync_style_pano.setToolTip("On: the 360° panorama (picture, turn and brightness) is the same here and in the drawing's "
+                                        "style (Styles ▸ Background ▸ Panorama): a change in one is seen in the other.")
+        self.sync_style_pano.setChecked(str(st.value(_SETTINGS + "sync_style_pano", "false")).lower() == "true")
+        self._pano_syncing = False
+        self._style_pano_seen = "unset"
+        form2.addRow("", self.sync_style_pano)
         self.hdri = QComboBox()
         self.hdri.setToolTip(HDRI_TIP)
         self.hdri.addItem(tr("None"), "")
@@ -803,6 +834,10 @@ class StudioPanel(QWidget):
             "flat": [self.flat_colour],
         }
         self._form_bg = form2
+        self.sync_style_pano.toggled.connect(self._sync_style_pano_toggled)
+        for sig in (self.hdri.currentIndexChanged, self.bg_mode.currentIndexChanged,
+                    self.hdri_rotation.valueChanged, self.hdri_strength.valueChanged):
+            sig.connect(self._push_style_pano)
         self.bg_mode.currentIndexChanged.connect(self._bg_enable)
         self.bg_mode.currentIndexChanged.connect(self._floor_enable)
         col.addWidget(box_bg)
@@ -946,13 +981,6 @@ class StudioPanel(QWidget):
         form_h.addRow(self.skyline_more)
         self.skyline_note = self._caption("")
         form_h.addRow(self.skyline_note)
-        # A photo of the real place often does better than a drawn skyline: the way to it, where it is looked for.
-        # A label that wraps, not a button: the words are longer than a narrow tray is wide.
-        self.own_photo = _LinkLabel("Use a photo of mine as the background…")
-        self.own_photo.setToolTip("Shows a picture of yours flat behind the model, instead of the sky "
-                                  "(Background ▸ Show ▸ Fixed picture).")
-        self.own_photo.clicked.connect(self._use_own_photo)
-        form_h.addRow(self.own_photo)
         self.skyline_type.currentIndexChanged.connect(lambda _i: self._skyline_enable())
         self.skyline_type.currentIndexChanged.connect(self._swatches_follow)
         self.preset.currentIndexChanged.connect(self._swatches_follow)
@@ -973,6 +1001,7 @@ class StudioPanel(QWidget):
         self._fog_timer = QTimer(self)                  # the drawing's fog is set in IngeTrazo's Styles: noticed when it changes
         self._fog_timer.setInterval(1000)
         self._fog_timer.timeout.connect(self._update_fog_note)
+        self._fog_timer.timeout.connect(self._style_pano_tick)
         self._fog_timer.start()
         col_sky.insertWidget(0, box_skyadj)          # first: the light decides the rest
         col_sky.insertWidget(1, self.shadows_box)    # and the shadows it casts
@@ -1165,6 +1194,7 @@ class StudioPanel(QWidget):
         outer.addLayout(self.foot_row)
         # The finer settings' controls, each at the end of its group (found by a control of that group).
         anchors = {"surface": self.style_groups.surface, "finish": self.style_groups.finish,
+                   "camera": self.sliders["dof"],
                    "image": self.sliders["exposure_bias"], "sky": self.sliders["clouds"], "shadows": self.shadow_draw}
         self.fine = FineControls(self, {group: bindings.row_of(anchor)[0] for group, anchor in anchors.items()})
         self.fine.changed.connect(self._fine_changed)
@@ -1193,12 +1223,7 @@ class StudioPanel(QWidget):
         for combo in (self.engine, self.quality):
             combo.currentIndexChanged.connect(self._update_summary)
         self.width.valueChanged.connect(self._update_summary)
-        for combo in self.findChildren(QComboBox):       # every list box, the late ones too: a long name must not widen a narrow tray
-            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            combo.setMinimumContentsLength(8)
-            combo.setSizePolicy(QSizePolicy.Ignored, combo.sizePolicy().verticalPolicy())     # may be narrower than its text
-        for box in self.findChildren(QCheckBox):           # a long label must not widen a narrow tray either
-            box.setSizePolicy(QSizePolicy.Ignored, box.sizePolicy().verticalPolicy())
+        self._shape_fields(self)
         self._init_document_settings()
         for card in self._page_cards():
             card.unfolded.connect(lambda c=card: self._accordion(c))
@@ -1207,6 +1232,23 @@ class StudioPanel(QWidget):
         self.check_blender()
         labels_above.apply(self)
         wheel_guard.watch(self)          # (the wheel scrolls; it changes only a picked field)
+
+    @staticmethod
+    def _shape_fields(root: QWidget) -> None:
+        """Every list box and tick box of ``root``: a long name must not widen a narrow tray."""
+        for combo in root.findChildren(QComboBox):
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(8)
+            combo.setSizePolicy(QSizePolicy.Ignored, combo.sizePolicy().verticalPolicy())     # may be narrower than its text
+        for box in root.findChildren(QCheckBox):
+            box.setSizePolicy(QSizePolicy.Ignored, box.sizePolicy().verticalPolicy())
+
+    def polish_late(self, root: QWidget) -> None:
+        """What is done to the panel's widgets once it is built, for those a page makes later (the Expert page's rows)."""
+        self._shape_fields(root)
+        labels_above.apply(root)
+        wheel_guard.watch(root)
+        translate_tree(root)
 
     @staticmethod
     def _caption(text: str) -> QLabel:
@@ -1230,6 +1272,13 @@ class StudioPanel(QWidget):
                       "choose its program; if not, download it, install it and choose it here.")
         text.setWordWrap(True)
         lay.addWidget(text)
+        # One click: IngeTrazo gets the official portable Blender (the Render tab's way is the Browse… and the link below).
+        self.blender_download = BlenderDownloadBox()
+        self.blender_download.installed.connect(self._blender_downloaded)
+        lay.addWidget(self.blender_download)
+        if not self.blender_download.isHidden():         # not on Snap or Flatpak: there is no button
+            text.setText("Blender (free) makes the images. Press Download and IngeTrazo gets it for you, "
+                         "or, if you already have Blender 4.2 or newer, choose its program.")
         row = QHBoxLayout()
         self.blender_path = QLineEdit()
         self.blender_path.setPlaceholderText({"windows": "C:\\Program Files\\Blender Foundation\\…\\blender.exe",
@@ -1267,7 +1316,17 @@ class StudioPanel(QWidget):
 
     def blender(self):
         from core import render_blender as rb
-        return rb.find_blender(str(QSettings().value(rb.SETTINGS_KEY, "") or "") or None)
+        found = rb.find_blender(str(QSettings().value(rb.SETTINGS_KEY, "") or "") or None)
+        if found is None:                                # the one this extension downloaded, if any
+            own = blender_download.installed_executable()
+            if own:
+                found = rb.BlenderFound([own], own)
+        return found
+
+    def _blender_downloaded(self, path: str) -> None:
+        """Blender has been downloaded: use it, and keep it where IngeTrazo's Render tab looks too."""
+        if not self.set_blender_path(path):
+            self.status.setText(tr("Blender was downloaded but could not be started."))
 
     def _command_button(self, action) -> QToolButton:
         """A button of the panel for one of the toolbar's commands: its icon before its name, greyed when the command is."""
@@ -1294,16 +1353,22 @@ class StudioPanel(QWidget):
         except Exception:  # noqa: BLE001 - never breaks the panel
             found = None
         self.need_box.setVisible(found is None)
+        self._show_blender_in_expert(found)
         self.commands.need_blender(found is not None)
         self.render_btn.setEnabled(found is not None)
         self.render_save_btn.setEnabled(found is not None)
         self.expert_btn.setEnabled(found is not None)
         return found
 
-    def _browse_blender(self):
+    def _show_blender_in_expert(self, found, why: str = "") -> None:
+        expert = getattr(self, "expert", None)           # (not there yet while the panel is being built)
+        if expert is not None:
+            expert.show_blender(found, why)
+
+    def _browse_blender(self, current: str = ""):
         from core import render_blender as rb
         kind = rb.package_kind()
-        start = self.blender_path.text() or {"windows": "C:/Program Files/Blender Foundation",
+        start = current or self.blender_path.text() or {"windows": "C:/Program Files/Blender Foundation",
                                              "macos": "/Applications"}.get(kind, "/usr/bin")
         filt = {"windows": "Blender (blender.exe);;Programs (*.exe)",
                 "macos": "Blender (*.app);;All files (*)"}.get(kind, "All files (*)")
@@ -1322,6 +1387,7 @@ class StudioPanel(QWidget):
         self.blender_msg.setText(why)
         self.blender_msg.setVisible(bool(why))
         if not ok:
+            self._show_blender_in_expert(self.blender_or_none(), why)
             return False
         QSettings().setValue(rb.SETTINGS_KEY, path)
         self._add_bundled_hdris()
@@ -1347,6 +1413,76 @@ class StudioPanel(QWidget):
         scene = self.app.scene
         # Lights and the sun bump the version too, but the model file does not change.
         return (id(scene), getattr(scene, "content_version", 0) - getattr(scene, "_rs_not_model", 0))
+
+    def _style_panorama(self) -> dict | None:
+        try:
+            return style_panorama.of(self.app.scene)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _style_pano_tick(self) -> None:
+        """With «Same background as the style» ticked, a panorama changed in the style (Styles ▸ Background) is taken here."""
+        pano = self._style_panorama()
+        key = json.dumps(pano, sort_keys=True)
+        if key == self._style_pano_seen:
+            return
+        self._style_pano_seen = key
+        if self.sync_style_pano.isChecked():
+            self._pull_style_pano(pano)
+
+    def _pull_style_pano(self, pano: dict | None) -> None:
+        """The style's panorama (or its absence) becomes this render's background."""
+        self._pano_syncing = True
+        try:
+            if pano is not None:
+                self.set_hdri_path(pano["path"])
+                for slider, value, lo, hi in ((self.hdri_rotation, pano["rotation"], 0.0, 360.0),
+                                              (self.hdri_strength, pano["brightness"], -3.0, 3.0)):
+                    slider.setValue(int(round((value - lo) / (hi - lo) * slider.maximum())))
+            elif self.bg_mode.currentData() == "pano":
+                self.bg_mode.setCurrentIndex(self.bg_mode.findData("sky"))
+        finally:
+            self._pano_syncing = False
+        self._schedule_save()
+
+    def _push_style_pano(self, *_a) -> None:
+        """With «Same background as the style» ticked, this render's panorama (or its absence) is written to the drawing's style."""
+        if not self.sync_style_pano.isChecked() or self._pano_syncing:
+            return
+        win = getattr(self.app, "window", None)
+        own = getattr(win, "own_style", None)
+        try:
+            style = own() if callable(own) else getattr(self.app.scene, "display_style", None)
+            if style is None or not hasattr(style, "panorama"):
+                return
+            mine = self.hdri_settings()
+            if mine:
+                style.panorama = str(mine["path"])
+                style.panorama_rotation = style_panorama.to_style(_value(self.hdri_rotation))
+                style.panorama_exposure = max(-3.0, min(3.0, float(_value(self.hdri_strength))))
+                style.sky = True
+            elif self.bg_mode.currentData() != "pano" or not self.hdri.currentData():
+                style.panorama = ""
+                style.panorama_rotation = 0.0
+                style.panorama_exposure = 0.0
+            self._style_pano_seen = json.dumps(self._style_panorama(), sort_keys=True)
+            again = getattr(win, "repaint_styled", None)
+            if callable(again):
+                again()
+        except Exception:  # noqa: BLE001  (an IngeTrazo whose styles have no panorama: nothing to share)
+            return
+
+    def _sync_style_pano_toggled(self, on: bool) -> None:
+        """Ticking takes the style's panorama when it has one; otherwise it gives the style this render's."""
+        QSettings().setValue(_SETTINGS + "sync_style_pano", "true" if on else "false")
+        if not on:
+            return
+        pano = self._style_panorama()
+        self._style_pano_seen = json.dumps(pano, sort_keys=True)
+        if pano is not None:
+            self._pull_style_pano(pano)
+        else:
+            self._push_style_pano()
 
     def _update_fog_note(self) -> None:
         """When the drawing has fog on, it is the render's fog: the sliders of this group wait (they are used again when it is off)."""
@@ -1498,9 +1634,16 @@ class StudioPanel(QWidget):
             self._update_summary()
         return self.window
 
-    def open_preview(self):
+    def open_preview(self, host=None):
         """Open the preview window and start the live view in it. Returns the window,
-        or None when there is no Blender (the panel says how to choose one)."""
+        or None when there is no Blender (the panel says how to choose one).
+
+        ``host`` (host API 1, see host_api.py): another extension opens the window as its own tool: a :class:`host_api.HostSpec` or a
+        dict with the same keys (``id``, ``title``, ``actions``, ``hide``, ``settings``, ``confirm_close``, ``on_close``). Then it
+        returns the :class:`host_api.HostSession` (None when it could not open). Without ``host`` the window is Render Studio's own,
+        as ever."""
+        if host is not None:
+            return self._open_host_preview(host)
         if self.check_blender() is None:
             self.status.setText("Blender was not found: choose it above.")
             return None
@@ -1513,6 +1656,78 @@ class StudioPanel(QWidget):
         if self.proc is None and win.mode == "preview":
             self._start_live(prep=True)
         return win
+
+    # -- the window as a host's tool (host_api.py) -------------------------------------------------
+    def _open_host_preview(self, raw):
+        """``open_preview(host=…)``: the same window with the host's buttons, its settings and view remembered as they are NOW
+        (the point's): closing without saving puts them back."""
+        try:
+            spec = host_api.HostSpec.from_any(raw)
+        except ValueError as exc:
+            self._set_status(str(exc))
+            return None
+        if self.check_blender() is None:
+            self.status.setText("Blender was not found: choose it above.")
+            return None
+        if self.proc is not None:
+            self._set_status(tr("A render is under way: wait for it, then open the preview."))
+            return None
+        if self._host is not None:                         # another host (or the same, again): the window is its turn
+            self._host._end("replaced", restore=True, close_window=False)
+        win = self.preview()
+        if spec.settings:
+            self.apply_settings(spec.settings)
+        session = host_api.HostSession(self, spec)
+        session.opened_settings = session.current_settings()
+        session.opened_camera = host_api.copy_camera(self.render_camera())
+        self._host = session
+        self._save_timer.stop()                            # the point's changes are not the document's until the host saves them
+        win.set_mode("preview")
+        win.set_host(session)
+        bring_back(win)
+        win.raise_()
+        win.activateWindow()
+        if self.proc is None:
+            self._start_live(prep=True)
+        return session
+
+    def host_reset_view(self, session) -> None:
+        """The view as it was when the host opened the window (the 3D view's camera, or the one the preview keeps)."""
+        if session.opened_camera is None:
+            return
+        live = self._live
+        kept = live is not None and not live.follow_camera and live.frozen_camera is not None
+        target = live.frozen_camera if kept else self.app.viewport.camera
+        host_api.put_camera(target, session.opened_camera)
+        if kept:
+            live.camera_moved()
+        update = getattr(self.app.viewport, "update", None)
+        if callable(update):
+            update()
+
+    def _host_ended(self, session, reason: str, restore: bool, close_window: bool = True) -> None:
+        """The host's session is over (``HostSession._end``): the window is Render Studio's own again. ``restore``: the settings and
+        the view of the opening come back (a close without saving)."""
+        if self._host is session:
+            self._host = None
+        win = self.window
+        if restore:
+            try:
+                self.apply_settings(session.opened_settings)
+                self.host_reset_view(session)
+            except Exception:  # noqa: BLE001 - never leave the window half in the host's hands
+                _log.exception("the host's view was not put back")
+        if win is not None:
+            win.clear_host()
+            if close_window and not getattr(win, "_in_close", False):
+                win.close()
+
+    def _host_busy(self) -> bool:
+        """A host has the window: a render would end in a final picture it has no buttons for."""
+        if self._host is not None:
+            self._set_status(tr("This preview belongs to another extension: close it to render."))
+            return True
+        return False
 
     def back_to_preview(self):
         """From the final picture back to the live preview."""
@@ -1529,6 +1744,8 @@ class StudioPanel(QWidget):
         found = self.check_blender()
         if found is None:
             self.status.setText(tr("Blender was not found: choose it above."))
+            return None
+        if not lights and self._host_busy():
             return None
         if self._preparing or self._prep is not None:
             return None
@@ -1606,6 +1823,8 @@ class StudioPanel(QWidget):
     def preview_closed(self):
         """The window was closed: the live Blender is not needed any more. (A render under
         way goes on, and shows its picture when it is ready.)"""
+        if self._host is not None:                         # closed by some other way: what the user changed is dropped
+            self._host._end("discarded", restore=True, close_window=False)
         self._stop_live()
 
     def _start_live(self, prep: bool = False):
@@ -1701,6 +1920,23 @@ class StudioPanel(QWidget):
         form.addRow(self.fov_note)
         for key in ("dof", "focus"):                    # depth of field and the focal point
             form.addRow(self._cam_labels[key], self.slider_rows[key])
+        self.focus_pick = QPushButton("Focus")
+        self.focus_pick.setCheckable(True)
+        self.focus_pick.setIcon(icons.icon("preview"))
+        self.focus_pick.setMinimumHeight(28)
+        self.focus_pick.setToolTip("Then click the preview where it should be sharp: the focal point becomes the distance of what you click")
+        self.focus_pick.toggled.connect(self._focus_pick_toggled)
+        self.focus_auto = QPushButton("Auto")
+        self.focus_auto.setMinimumHeight(28)
+        self.focus_auto.setToolTip("Focus on the middle of the view again (the focal point follows the camera)")
+        self.focus_auto.clicked.connect(self._focus_auto)
+        focus_line = QHBoxLayout()
+        focus_line.addWidget(self.focus_pick)
+        focus_line.addWidget(self.focus_auto)
+        form.addRow(focus_line)
+        self._cam_form = form
+        self.sliders["focus"].valueChanged.connect(self._sync_focus_row)
+        self._sync_focus_row()
         lay.addLayout(form)
         self._cam_timer = QTimer(self)                   # the camera moves by many hands: follow it while the panel is shown
         self._cam_timer.setInterval(500)
@@ -1708,6 +1944,43 @@ class StudioPanel(QWidget):
         self._cam_timer.start()
         self.refresh_camera()
         return box
+
+    def _sync_focus_row(self, *_a) -> None:
+        """The focal point's slider only shows once there is one (0 = Auto: the middle of the view)."""
+        manual = widgets.value(self.sliders["focus"]) > 0.0
+        self._cam_form.setRowVisible(self.slider_rows["focus"], manual)
+        self.focus_auto.setEnabled(manual)
+
+    def _focus_auto(self) -> None:
+        widgets.set_value(self.sliders["focus"], 0.0)
+
+    def _focus_pick_toggled(self, on: bool) -> None:
+        """Focus: the next click on the preview sets the focal point to the distance of the model under it."""
+        win = self.preview()
+        try:
+            win.view.picked.disconnect(self._focus_clicked)
+        except (RuntimeError, TypeError):
+            pass
+        win.view.set_pick_mode(on)
+        if on:
+            win.view.picked.connect(self._focus_clicked)
+            win.show()
+            win.raise_()
+            self._set_status("Click the preview where it should be sharp.")
+
+    def _focus_clicked(self, fx: float, fy: float) -> None:
+        win = self.preview()
+        if win.mode == "final":                         # the final picture has its own Focus (its Distance card)
+            return
+        d = win.view.navigator.focus_at(fx, fy) if win.view.navigator is not None else None
+        if d is None or d <= 0.0:
+            self._set_status("There is no model there: click on something of the model.")
+            return                                      # (stays on: try again)
+        self.focus_pick.setChecked(False)
+        widgets.set_value(self.sliders["focus"], round(float(d), 1))
+        if widgets.value(self.sliders["dof"]) <= 0.0 and "camera.fstop" not in self.fine_settings():   # no blur, no focal point
+            widgets.set_value(self.sliders["dof"], 0.6)
+        self._set_status(tr("Focused at {d:.1f} m.", d=float(d)))
 
     def _follow_match_photo(self) -> None:
         """Coming to a Camera from Photo scene puts its photo as the Fixed picture (once per arrival: what the person
@@ -1906,6 +2179,7 @@ class StudioPanel(QWidget):
         self.ground.toggled.connect(self._schedule_save)
         self.flat_colour.changed.connect(self._schedule_save)
         self.ground_shadow.toggled.connect(self._schedule_save)
+        self.ground_material.currentIndexChanged.connect(self._ground_material_chosen)
         self.ground_material.currentIndexChanged.connect(self._schedule_save)
         self.ground_material.currentIndexChanged.connect(lambda _i: self._ground_grass_hint())
         self._ground_grass_hint()
@@ -2080,7 +2354,8 @@ class StudioPanel(QWidget):
             self.ground_shadow.setChecked(bool(data.get("ground_shadow", True)))
             self.ground_more.setEnabled(self.ground.isChecked())
             gl = data["ground_look"]
-            self.ground_type.setCurrentIndex(max(0, self.ground_type.findData(gl["type"])))
+            self.ground_type.setCurrentIndex(max(0, self.ground_type.findData(
+                "custom" if data.get("ground_material") else gl["type"])))      # (a material on it: it is Custom)
             self._ground_color = gl["color"]
             self.ground_colour.set_rgb(gl["color"] or self._ground_default_colour())
             self.ground_rough.setValue(int(round(gl["roughness"] * self.ground_rough.maximum())))
@@ -2174,10 +2449,21 @@ class StudioPanel(QWidget):
     def _schedule_save(self, *_a):
         if not self._applying:
             self._save_timer.start()
+        tab = getattr(self, "output_tab", None)
+        if tab is not None and hasattr(tab, "outlines"):
+            tab.outlines.setEnabled(tab.can_save_outlines())          # (the style may have started or stopped drawing outlines)
+
+    def outlines_drawn(self) -> bool:
+        """Whether the style draws outlines (the model's, or the rim of a cut) in a render."""
+        from . import outlines
+        try:
+            return bool(outlines.wanted(self.style_with_cut(settings_store.style(self.style_settings()))))
+        except Exception:  # noqa: BLE001 - while the panel is being built
+            return True
 
     def _save_document_settings(self):
         """One undo step per pause, and nothing when nothing changed."""
-        if self._applying:
+        if self._applying or self._host is not None:       # (a host's point: its changes are the host's to keep, not the document's)
             return
         new = settings_store.clean(self.settings_dict())
         try:
@@ -2391,12 +2677,6 @@ class StudioPanel(QWidget):
                                 "render. Untick «Transparent sky» there.") if hidden else "")
         self._form_bg.setRowVisible(self.bg_note, hidden)
 
-    def _use_own_photo(self) -> None:
-        """Horizon's «Use a photo of mine…»: the background becomes the fixed picture, and with none chosen yet, the file dialog."""
-        self.bg_mode.setCurrentIndex(max(0, self.bg_mode.findData("picture")))
-        if not self.backdrop.currentData():
-            self.backdrop.setCurrentIndex(self.backdrop.findData(_CHOOSE))
-
     def _backdrop_changed(self, i):
         if self.backdrop.itemData(i) == _CHOOSE:
             start = str(QSettings().value(_SETTINGS + "backdrop_dir", "") or "")
@@ -2604,8 +2884,17 @@ class StudioPanel(QWidget):
             self._ground_color = None
             self.ground_colour.set_rgb(self._ground_default_colour())
             self.ground_rough.setValue(int(round(0.9 * self.ground_rough.maximum())))
+        if key != "custom":                        # a material of the model goes over the look's ground: only a Custom one has it
+            self.ground_material.setCurrentIndex(0)
         self.ground_type.setCurrentIndex(self.ground_type.findData(key))
         self._schedule_save()
+
+    def _ground_material_chosen(self, _i):
+        """A material chosen by hand makes the ground Custom (it is not the look's any more)."""
+        if getattr(self, "_applying", False):
+            return
+        if self.ground_material.currentData() and self.ground_type.currentData() != "custom":
+            self.ground_type.setCurrentIndex(self.ground_type.findData("custom"))
 
     def _ground_custom(self):
         """A colour or a roughness changed by hand: the type is now Custom."""
@@ -2684,6 +2973,8 @@ class StudioPanel(QWidget):
 
     def render_main(self):
         """The Render button: the scenes ticked in the Output tab when «Scenes» is chosen there, else the current view."""
+        if self._host_busy():
+            return False
         if self.output_tab.scenes_mode():
             return self.render_scenes()
         return self.render()
@@ -2792,7 +3083,7 @@ class StudioPanel(QWidget):
         rendered (no retouching), and go back to the live preview; without it the window
         shows the picture with the retouch tools."""
         from core import render_blender as rb
-        if self.proc is not None:
+        if self.proc is not None or self._host_busy():
             return False                   # busy with another picture (a batch of scenes reads this)
         found = self.check_blender()
         if found is None:
@@ -2885,7 +3176,8 @@ class StudioPanel(QWidget):
             _log.exception("outlines' geometry not worked out")
             notes.append(f"geometry NOT worked out: {type(exc).__name__}: {exc}")
             geom = None
-        return outlines.write_layer(self.app.viewport, camera or self.app.viewport.camera, width, height, style, path, geom, notes)
+        return outlines.write_layer(self.app.viewport, camera or self.app.viewport.camera, width, height, style, path, geom, notes,
+                                    through_glass=bool(style.get("through_glass", True)))
 
     def style_with_cut(self, style: dict) -> dict:
         """The outline style with the cut's: while a section cuts the model (a plane, or IngeTrazo's section box), ``style["cut"]`` says how
@@ -2919,7 +3211,8 @@ class StudioPanel(QWidget):
             geom = None
         try:
             lines = outlines.lineset(self.app.viewport, camera or self.app.viewport.camera, int(width), int(height), geom, notes,
-                                     cut_outline=bool(cut and cut.get("on")), cap=bool(cut.get("cap", True)) if cut else True)
+                                     cut_outline=bool(cut and cut.get("on")), cap=bool(cut.get("cap", True)) if cut else True,
+                                     through_glass=bool(style.get("through_glass", True)))
         except Exception:  # noqa: BLE001 - a render is never lost over its lines
             _log.exception("outlines not drawn")
             return None
@@ -2989,6 +3282,8 @@ class StudioPanel(QWidget):
             finally:
                 self._preparing = False
 
+        from . import output as out_mod
+        bs = out_mod.blender_settings(out)
         self._log_lines = []
         self._save_to, self._cancelled = save_to, False
         self.output = output_file
@@ -2997,7 +3292,7 @@ class StudioPanel(QWidget):
         self._final_lines = self.line_set(camera, width, height)
         lines = None
         sent = live.render_final(camera or self.app.viewport.camera, output_file, width, height,
-                                 rb.SAMPLES[engine][max(0, min(2, self.quality.currentIndex()))], engine, done, refused, lines=lines)
+                                 rb.SAMPLES[engine][max(0, min(2, self.quality.currentIndex()))], engine, done, refused, lines=lines, depth=bool(bs["depth"]), materials=bool(bs["keep_materials"]), light=bool(bs["keep_light"]), layers=bs["psd_parts"])
         if not sent:
             self._live_line_off()
             return False
@@ -3135,7 +3430,7 @@ class StudioPanel(QWidget):
 
     def render_and_save(self):
         """Ask where to save, then render and save it as it comes out (no retouching)."""
-        if self.proc is not None:
+        if self.proc is not None or self._host_busy():
             return
         fmt = self.output_tab.format.currentData()
         ext = output.extension(fmt)
@@ -3198,6 +3493,7 @@ class StudioPanel(QWidget):
                     img = flat
                 return img.save(path, "JPG", int(r.get("jpeg_quality", 92)))
             shutil.copyfile(r["file"], path)
+            depth_fx.copy_layers(r["file"], path)
             return True
         except OSError:
             _log.exception("could not save %s", path)
@@ -3261,6 +3557,7 @@ class StudioPanel(QWidget):
         win.set_image(self.output)                        # the retouch tools and Save image…
         if getattr(self, "_baked", None):
             win.set_outlines(*self._baked)                # the outlines, still vectors
+            win.outline_files = bool(self.output_tab.settings().get("outlines", True))
         r = getattr(self, "rendered", None)
         win.set_rendered_file(r["file"] if r and not output.retouchable(r["format"]) else None,
                               output.FORMATS[r["format"]][0] if r else "")

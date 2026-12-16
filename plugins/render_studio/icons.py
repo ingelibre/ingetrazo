@@ -483,6 +483,46 @@ def _grp_file(p, ink):
         _path(p, (18, y), (31, y))
 
 
+def _grp_layers(p, ink):
+    # Three sheets one over another.
+    p.setBrush(Qt.NoBrush)
+    for dy, a in ((0, 255), (9, 255), (18, 255)):
+        sheet = _poly((24, 9 + dy), (40, 16 + dy), (24, 23 + dy), (8, 16 + dy))
+        if dy == 18:
+            p.drawPolygon(sheet)
+        else:
+            _fill(p, sheet, 70 if dy == 0 else 120)
+            p.drawPolygon(sheet)
+
+
+def _layer_distance(p, ink):
+    # A near and a far square, and the line between them.
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(7, 17, 22, 22))
+    p.drawRect(QRectF(20, 8, 20, 20))
+    _path(p, (7, 17), (20, 8))
+    _path(p, (29, 17), (40, 8))
+
+
+def _layer_material(p, ink):
+    # A tile split in two materials.
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(9, 9, 30, 30))
+    _fill(p, _poly((9, 9), (24, 9), (9, 24)), 220)
+    _path(p, (24, 9), (9, 24))
+    _path(p, (39, 24), (24, 39))
+    _path(p, (39, 31), (31, 39))
+
+
+def _sky_clear(p, ink):
+    # A cloud on a chequerboard: the sky left transparent.
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(8, 8, 32, 32))
+    for r, c in ((0, 1), (1, 0), (1, 2), (2, 1)):
+        _fill(p, _poly((8 + c * 10.67, 8 + r * 10.67), (8 + (c + 1) * 10.67, 8 + r * 10.67),
+                       (8 + (c + 1) * 10.67, 8 + (r + 1) * 10.67), (8 + c * 10.67, 8 + (r + 1) * 10.67)), 110)
+
+
 def _pencil(p, ink):
     p.setBrush(Qt.NoBrush)
     p.drawPolygon(QPolygonF([QPointF(9, 39), QPointF(12, 30), QPointF(31, 11), QPointF(37, 17), QPointF(18, 36)]))
@@ -994,6 +1034,62 @@ def _mat_unlock(p, ink):
     p.drawLine(QPointF(22, 29), QPointF(22, 35))
 
 
+def _nav_locked(p, ink):
+    # The navigation is locked: a closed padlock.
+    body = QPainterPath()
+    body.addRoundedRect(QRectF(9, 22, 30, 20), 3, 3)
+    _fill(p, body, 150)
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(body)
+    shackle = QPainterPath()
+    shackle.moveTo(16, 22)
+    shackle.lineTo(16, 15)
+    shackle.cubicTo(16, 3, 32, 3, 32, 15)
+    shackle.lineTo(32, 22)
+    p.drawPath(shackle)
+    p.drawLine(QPointF(24, 29), QPointF(24, 35))
+
+
+def _blender(p, ink):
+    # Blender's logo, traced from the official one (960 × 790 there, scaled into the box of 48): an orange body with its two
+    # bars, the white ring open to the page, and the blue lens. The colours are the logo's own, not the theme's.
+    from PySide6.QtGui import QColor
+    p.save()
+    p.translate(0, 4.3)
+    p.scale(0.05, 0.05)
+    p.setPen(Qt.NoPen)
+    body = QPainterPath()
+    body.addEllipse(QRectF(298, 172, 650, 596))
+    upper = QPainterPath()
+    upper.moveTo(383, 266)
+    upper.lineTo(190, 266)
+    upper.cubicTo(160, 266, 145, 245, 147, 220)
+    upper.cubicTo(150, 190, 180, 173, 210, 172)
+    upper.lineTo(585, 172)
+    upper.lineTo(465, 72)
+    upper.cubicTo(445, 55, 445, 30, 475, 12)
+    upper.cubicTo(500, 2, 525, 5, 545, 20)
+    upper.lineTo(830, 243)
+    upper.lineTo(640, 300)
+    upper.closeSubpath()
+    lower = QPainterPath()
+    lower.moveTo(383, 266)
+    lower.lineTo(45, 525)
+    lower.cubicTo(15, 548, 5, 580, 20, 610)
+    lower.cubicTo(40, 635, 85, 640, 118, 615)
+    lower.lineTo(300, 465)
+    lower.lineTo(400, 400)
+    lower.closeSubpath()
+    ring = QPainterPath()
+    ring.addEllipse(QRectF(424, 266, 398, 360))
+    shape = body.united(upper).united(lower).subtracted(ring)
+    p.setBrush(QColor("#EA7600"))
+    p.drawPath(shape)
+    p.setBrush(QColor("#265787"))
+    p.drawEllipse(QRectF(496, 321, 254, 232))
+    p.restore()
+
+
 def _mat_blender(p, ink):
     top = _poly((24, 7), (40, 16), (24, 25), (8, 16))
     _fill(p, top, 130)
@@ -1011,6 +1107,7 @@ _DRAW = {
     "preview": _preview, "materials": _materials, "lights": _lights,
     "follow_camera": _follow_camera, "follow_changes": _follow_changes, "refresh": _refresh, "capture": _capture, "light_open": _light_open, "light_blocked": _light_blocked, "plus": _plus,
     "grp_section": _grp_section, "grp_cap": _grp_cap, "grp_size": _grp_size, "grp_file": _grp_file, "pencil": _pencil,
+    "grp_layers": _grp_layers, "layer_distance": _layer_distance, "layer_material": _layer_material, "sky_clear": _sky_clear,
     "trash": _trash, "folder": _folder, "swap": _swap, "check_all": _check_all, "check_none": _check_none, "tools": _tools,
     "grp_presets": _grp_presets, "grp_camera": _grp_camera, "grp_quality": _grp_quality, "grp_surface": _grp_surface,
     "grp_outline": _grp_outline, "grp_finish": _grp_finish, "grp_corrections": _grp_corrections, "grp_effects": _grp_effects,
@@ -1043,8 +1140,8 @@ _DRAW = {
     "mat_paint": _mat_paint,
     "mat_selection": _mat_selection,
     "mat_duplicate": _mat_duplicate,
-    "mat_blender": _mat_blender,
-    "mat_unlock": _mat_unlock,
+    "mat_blender": _mat_blender, "blender": _blender,
+    "mat_unlock": _mat_unlock, "nav_locked": _nav_locked,
     "light_point": _light_point,
     "light_spot": _light_spot,
     "light_area": _light_area,

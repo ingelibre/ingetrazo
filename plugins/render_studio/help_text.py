@@ -13,10 +13,8 @@ from .i18n import language, localized_text, tr
 
 LOOKS = {
     "clear": "Physical sky, the sun coloured by its height, a few clouds. The all-round daylight look.",
-    "partly_cloudy": "More cloud and a softer sun.",
     "golden_hour": "A low, warm sun (7° above the horizon): long shadows and more contrast.",
     "overcast": "Soft light through full cloud cover: low contrast, no hard shadows.",
-    "white_model": "Every material white, a neutral finish: for studying volumes and light, as a model.",
     "interior": "Exposed for the room; the window may burn out, as in a photograph. It switches to "
                 "<b>Cycles</b>, because EEVEE cannot fill a room that is lit through a window.",
     "night": "Dark moonlight, stars and moonlit clouds. The lights of the Lights tab glow (light bloom).",
@@ -128,6 +126,7 @@ the generated ground.</td></tr>
 <b>None</b>: as it is. <b>White</b>: every material white. <b>Model</b>: a maquette, every object wearing one material (a colour, or a material of the
 drawing). <b>Light</b>: the picture shows the <b>lux</b> each surface receives, in false colour with a scale drawn at the right (round numbers chosen
 from the picture, or fixed with <i>Scale up to</i>); approximate: white matte surfaces, a clear day's sun (100 000 lx) and the lamps' lumens.
+<b>X-ray</b>: every material see-through, face-on almost clear and more solid at a slant (<i>Opacity</i>, <i>Edges</i>); only in the render, the drawing's materials are not changed; best with outlines.
 <b>Sketch</b>: pencil lines on paper, without the sky; <i>Irregular stroke</i> makes the line wobble and be gone over twice, <i>Line extension</i> lets
 the lines run past their corners. <b>Watercolour</b>: washes of colour; <i>Wetness</i> how far the colour spreads, <i>Edges</i> how dark the pigment pools
 along them, <i>Paper</i> how rough the paper is.</td></tr>

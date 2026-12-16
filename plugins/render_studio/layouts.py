@@ -16,7 +16,7 @@ from . import params, user_presets
 
 FILE_KEY = "render_studio_layout"
 #: Goes up when the simple view changes: a stored copy of the old default gives way to the new one.
-BASIC = 3
+BASIC = 4
 
 
 def default() -> set:
