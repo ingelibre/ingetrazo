@@ -82,7 +82,12 @@ def test_the_ring_meets_the_plateau_clean():
     before = _faces(m)
     _push(vp, ring, H)
     assert not vp.msgs
-    tops = [f for f in m.faces if abs(f.normal().z()) > 0.99]
+    flat = [f for f in m.faces if abs(f.normal().z()) > 0.99]
+    floor = [f for f in flat if f.centroid().z() == pytest.approx(0.0)]
+    assert len(floor) == 1                       # the ring stays as the base
+    assert floor[0].normal().z() < 0
+    assert len(floor[0].hole_loops) == 1
+    tops = [f for f in flat if f is not floor[0]]
     assert all(f.centroid().z() == pytest.approx(H) for f in tops)  # flat
     assert all(f.normal().z() > 0 for f in tops)
     cap = next(f for f in tops if f.hole_loops)

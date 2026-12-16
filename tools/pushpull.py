@@ -3757,6 +3757,9 @@ class PushPullTool(Tool):
             )
         for cmd in commands:
             cmd.do(scene)
+        if landed and QVector3D.dotProduct(face.normal(), normal * d) > 0:
+            # The base stays as the floor of what was raised, facing away.
+            turn_face_over(face)
         if (base_attrs and self._cap_cmd is not None
                 and self._cap_cmd.face in scene.mesh.faces):
             # The moved cap continues the (consumed) base: same attrs.
@@ -4120,10 +4123,8 @@ class PushPullTool(Tool):
         landed_holes = {hi for hi, _ in landed}
         for _, walls in landed:
             commands.extend(DeleteFaceCommand(w) for w in walls)
-        if attached or landed:
-            # Consumed into the solid; or, landed on a plateau's rim, the
-            # face moves up to join a shell that has no floor of its own.
-            commands.append(DeleteFaceCommand(face))
+        if attached:
+            commands.append(DeleteFaceCommand(face))  # base consumed into the solid
         for i in range(count):
             commands.append(AddEdgeCommand(top[i], top[(i + 1) % count]))
         for i in range(count):
