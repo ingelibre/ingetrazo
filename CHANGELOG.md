@@ -58,6 +58,11 @@ follow [SemVer](https://semver.org).
 - **Paneles apilados o flotantes:** sus botones de abajo ya no quedan fuera de la pantalla (#1895) — gracias a @moominot.
 - **Render Studio:** nubes blancas otra vez con el cielo de día (#1894) — gracias a @moominot; «Altas luces» se guarda con el documento.
 - **Importar .skp:** cada material toma su imagen del archivo que él mismo nombra, no de la miniatura ni de otro mapa, y la guarda con un nombre que Windows acepta (#1928, #1329) — gracias a @ultracat.
+- **Empujar/Tirar en contornos de muchos tramos** (curvas de nivel o arcos de un DWG): cada tramo conserva su pared; antes las vecinas se unían en caras planas y la curva salía facetada (#1942, gracias a @jaceguay).
+- **Empujar/Tirar en caras con puntos repetidos en el contorno:** ya no se quedan sin volumen (#1946, gracias a @j-or-ge).
+- **Empujar/Tirar:** el fondo de un pozo sube y lo rellena, y un anillo subido hasta el nivel de la meseta que rodea ya no deja una pared por dentro.
+- **Restar un sólido que toca el borde de la cara:** la tapa queda como una sola cara con su hueco, no en triángulos (#1883, #1863) — gracias a @Leeyuno0419.
+- **Intersecar caras:** los trozos de dentro del solape conservan el lado que miraban (#1877, #1867) — gracias a @Leeyuno0419.
 - **Traducciones** al búlgaro, griego, euskera, macedonio, rumano, serbio y turco pulidas (#1884) — gracias a @davidsmavrov-debug; y dos pruebas que suponían Linux pasan en macOS (#1876) — gracias a @ultracat.
 
 ## [0.6.5.1] — 2026-12-10
