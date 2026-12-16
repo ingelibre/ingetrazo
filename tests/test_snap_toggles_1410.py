@@ -47,7 +47,7 @@ def _all_on():
 def test_every_switch_starts_on_and_silences_its_kinds_when_off():
     keys = [t.key for t in SNAP_TOGGLES]
     assert keys == ["endpoint", "midpoint", "intersection", "on_edge",
-                    "face_center", "center", "origin"]
+                    "face_center", "center", "origin", "point_cloud"]
     assert disabled_snap_kinds() == frozenset()
     set_snap_toggle_enabled("midpoint", False)
     set_snap_toggle_enabled("on_edge", False)

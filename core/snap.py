@@ -126,6 +126,13 @@ SNAP_TOGGLES: list[SnapToggle] = [
     SnapToggle("origin", "Origin", frozenset({"origin", "component_origin"}),
                "Snap to the model origin and to the origin of groups and "
                "components."),
+    # A scan's points reach the engine as plain endpoints (zero-length
+    # pseudo-edges, views/viewport/snapping.py), so no kind of theirs can
+    # be filtered here: the viewport asks ``snap_toggle_enabled
+    # ("point_cloud")`` before it searches the cloud at all (#1920). Off,
+    # the cursor goes through a dense scan to the model behind it.
+    SnapToggle("point_cloud", "Point clouds", frozenset({"point_cloud"}),
+               "Snap to the points of point clouds."),
 ]
 
 #: Keys of the switches that are off. Shared by every view of the app.

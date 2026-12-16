@@ -5515,5 +5515,8 @@
  "Cast shadows": "Отбрасывать тени",
  "Don't cast shadows": "Не отбрасывать тени",
  "Receive shadows": "Принимать тени",
- "Don't receive shadows": "Не принимать тени"
+ "Don't receive shadows": "Не принимать тени",
+ "Snap to points": "Привязка к точкам",
+ "Snap to the points of point clouds.": "Привязка к точкам облаков точек.",
+ "Point clouds are not copied": "Облака точек не копируются"
 }

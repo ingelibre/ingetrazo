@@ -5523,5 +5523,8 @@
  "Cast shadows": "Відкидати тіні",
  "Don't cast shadows": "Не відкидати тіні",
  "Receive shadows": "Приймати тіні",
- "Don't receive shadows": "Не приймати тіні"
+ "Don't receive shadows": "Не приймати тіні",
+ "Snap to points": "Прив'язка до точок",
+ "Snap to the points of point clouds.": "Прив'язка до точок хмар точок.",
+ "Point clouds are not copied": "Хмари точок не копіюються"
 }

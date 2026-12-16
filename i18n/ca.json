@@ -5517,5 +5517,8 @@
  "Cast shadows": "Projecta ombres",
  "Don't cast shadows": "No projectis ombres",
  "Receive shadows": "Rep ombres",
- "Don't receive shadows": "No rebis ombres"
+ "Don't receive shadows": "No rebis ombres",
+ "Snap to points": "Enganxa als punts",
+ "Snap to the points of point clouds.": "S'enganxa als punts dels núvols de punts.",
+ "Point clouds are not copied": "Els núvols de punts no es copien"
 }

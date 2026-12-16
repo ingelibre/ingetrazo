@@ -5518,5 +5518,8 @@
  "Cast shadows": "ສ້າງເງົາ",
  "Don't cast shadows": "ບໍ່ສ້າງເງົາ",
  "Receive shadows": "ຮັບເງົາ",
- "Don't receive shadows": "ບໍ່ຮັບເງົາ"
+ "Don't receive shadows": "ບໍ່ຮັບເງົາ",
+ "Snap to points": "ສະແນັບໃສ່ຈຸດ",
+ "Snap to the points of point clouds.": "ສະແນັບໃສ່ຈຸດຂອງກຸ່ມຈຸດ.",
+ "Point clouds are not copied": "ກຸ່ມຈຸດບໍ່ຖືກສຳເນົາ"
 }

@@ -1102,15 +1102,24 @@ class BaseMapPanel(QWidget):
         self._cloud_size.valueChanged.connect(self._on_cloud_size_changed)
         grid.addWidget(QLabel(tr("Point size")), 20, 0)
         grid.addWidget(self._cloud_size, 20, 1)
+        # The same switch as Tools ▸ Inferences ▸ Point clouds, where the
+        # cloud is: the cursor stops catching on a dense scan to reach the
+        # model behind it. Remembered with the other inferences.
+        self._cloud_snap = QCheckBox(tr("Snap to points"))
+        self._cloud_snap.setEnabled(False)
+        self._cloud_snap.setChecked(True)
+        self._cloud_snap.setToolTip(tr("Snap to the points of point clouds."))
+        self._cloud_snap.toggled.connect(self._on_toggle_cloud_snap)
+        grid.addWidget(self._cloud_snap, 21, 0, 1, 2)
         self._cloud_remove = QPushButton(tr("Remove point clouds"))
         self._cloud_remove.setEnabled(False)
         self._cloud_remove.clicked.connect(self._on_remove_clouds)
-        grid.addWidget(self._cloud_remove, 21, 0, 1, 2)
+        grid.addWidget(self._cloud_remove, 22, 0, 1, 2)
 
         self._attribution = QLabel("")
         self._attribution.setWordWrap(True)
         theme_style(self._attribution, "color:{muted}; font-size:10px; margin-top:4px;")
-        grid.addWidget(self._attribution, 22, 0, 1, 2)
+        grid.addWidget(self._attribution, 23, 0, 1, 2)
 
         self._restore_saved_source()
         self._sync_from_scene()
@@ -1602,6 +1611,17 @@ class BaseMapPanel(QWidget):
     def _on_cloud_size_changed(self, value: int) -> None:
         self._set_clouds(point_size=float(value))
 
+    def _on_toggle_cloud_snap(self, on: bool) -> None:
+        """Tools ▸ Inferences ▸ Point clouds, from here: the window's own
+        handler remembers it and ticks the menu (it calls back
+        :meth:`sync_point_clouds`, which finds this box as it is)."""
+        handler = getattr(self._window, "_on_inference_toggled", None)
+        if callable(handler):
+            handler("point_cloud", bool(on))
+            return
+        from core.snap import set_snap_toggle_enabled
+        set_snap_toggle_enabled("point_cloud", bool(on))
+
     def _on_remove_clouds(self) -> None:
         clouds = self._point_clouds()
         if not clouds:
@@ -1616,13 +1636,15 @@ class BaseMapPanel(QWidget):
         """Mirror the document's point clouds into the controls (after an
         import, an undo, opening a document), signals blocked."""
         from PySide6.QtCore import QSignalBlocker
+        from core.snap import snap_toggle_enabled
         clouds = self._point_clouds()
         have = bool(clouds)
         widgets = (self._clouds, self._cloud_color, self._cloud_size,
-                   self._cloud_remove)
+                   self._cloud_snap, self._cloud_remove)
         blockers = [QSignalBlocker(w) for w in widgets]
         for w in widgets:
             w.setEnabled(have)
+        self._cloud_snap.setChecked(snap_toggle_enabled("point_cloud"))
         if have:
             first = clouds[0]
             self._clouds.setChecked(any(c.visible for c in clouds))

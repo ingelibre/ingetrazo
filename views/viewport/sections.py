@@ -482,7 +482,8 @@ class SectionPlaneMixin:
                 sc = self.scene
                 tags = self._cut_layer_tags(
                     idx, idx.tri_ent[rows],
-                    key=sc.content_version - sc.section_version)
+                    key=(sc.content_version - sc.section_version
+                         - getattr(sc, "cloud_version", 0)))
         memo[ident] = (key, segs, tags)
         return segs
 

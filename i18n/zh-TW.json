@@ -5518,5 +5518,8 @@
  "Cast shadows": "投射陰影",
  "Don't cast shadows": "不投射陰影",
  "Receive shadows": "接收陰影",
- "Don't receive shadows": "不接收陰影"
+ "Don't receive shadows": "不接收陰影",
+ "Snap to points": "鎖點到點",
+ "Snap to the points of point clouds.": "鎖點到點雲中的點。",
+ "Point clouds are not copied": "點雲不會被複製"
 }

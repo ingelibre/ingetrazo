@@ -310,6 +310,38 @@ def gather_images(ctx: ToolContext):
     return images
 
 
+def selected_clouds(scene) -> list:
+    """The point clouds of the selection a transform tool may act on
+    (#1920): those ``scene.entity_selectable`` still allows — not on a
+    locked or hidden layer. A cloud whose layer was locked while it was
+    selected is left where it is, whatever road locked it."""
+    from georef.pointcloud import PointCloud
+    return [c for c in scene.selection
+            if isinstance(c, PointCloud) and scene.entity_selectable(c)]
+
+
+def gather_clouds(ctx: ToolContext) -> list:
+    """Point clouds a transform tool acts on (#1920): the SELECTED ones,
+    and only those (:func:`selected_clouds`). Unlike a picture, a cloud is
+    never taken from under the cursor with nothing selected: a scan covers
+    the whole view, and every grab of the model on top of it would carry
+    the survey away. Selecting it first — its layer unlocked, which the
+    point-cloud layer is not as it comes in — is the deliberate step.
+    Shared by Move and Rotate; Scale asks :func:`selected_clouds`."""
+    return selected_clouds(ctx.viewport.scene)
+
+
+def place_clouds(originals, matrix) -> None:
+    """Put each cloud of ``originals`` — ``(cloud, xform at the grab)`` —
+    at ``matrix @ xform`` (a NumPy matrix), or exactly back where it was
+    for ``None``. Every preview frame is computed from the grab, never as
+    a step from the frame before: chained steps drift, and the cancel must
+    leave the cloud where it stood to the last bit. Shared by Move, Rotate
+    and Scale."""
+    for cloud, x0 in originals:
+        cloud.xform = x0.copy() if matrix is None else matrix @ x0
+
+
 #: How near (px) the cursor must come to a rotation grip to take it.
 GRIP_PX = 9.0
 #: A grip nearer than this (px) to its face's centre on screen is not
@@ -619,6 +651,8 @@ class MoveTool(Tool):
         self._groups: list[Group] = []         # whole groups being moved
         self._splanes: list = []               # section planes being moved
         self._images: list = []                # reference images being moved
+        self._clouds: list = []                # point clouds being moved
+        self._cloud_orig: list = []            # …and their xform at the grab
         # The wall grabbed windows and doors slide on (#1272), or None.
         self._glide = None
         self._labels: list[TextLabel] = []     # leader texts whose label moves
@@ -754,6 +788,7 @@ class MoveTool(Tool):
                 # A click on a guide grabs the guide, not the face behind.
                 groups, positions = [], []
             images = [] if hovered_guide else gather_images(ctx)
+            clouds = gather_clouds(ctx)
             mesh = viewport.scene.mesh
             verts = [v for v in (mesh.vertex_at(p) for p in positions)
                      if v is not None]
@@ -763,7 +798,7 @@ class MoveTool(Tool):
                 # the geometry behind it.
                 groups, positions, verts, guides = [], [], [], []
             if not (groups or positions or labels or splanes or images
-                    or dims or guides):
+                    or dims or guides or clouds):
                 return  # nothing under the cursor / selected to move
             self._last = None            # a new move ends the array window
             self.start_point = ctx.world
@@ -775,6 +810,8 @@ class MoveTool(Tool):
             self._dims = dims
             self._splanes = splanes
             self._images = images
+            self._clouds = clouds
+            self._cloud_orig = [(c, c.xform.copy()) for c in clouds]
             # The grabbed positions resolved to vertex OBJECTS once: the live
             # preview then moves these identities directly, so dragging through
             # (or onto) a coincident vertex never drags the innocent one along.
@@ -824,7 +861,7 @@ class MoveTool(Tool):
         on a wall now, all of them on parallel walls."""
         if (not self._groups or self._positions or self._labels
                 or self._moved_guides or self._dims or self._splanes
-                or self._images):
+                or self._images or self._clouds):
             return None
         from core import openings
         normal = None
@@ -1117,6 +1154,15 @@ class MoveTool(Tool):
         if self.grab is None or self._copy:
             return set()
         return {id(g) for g in self._moved_guides}
+
+    def moving_cloud_ids(self) -> set:
+        """The point clouds the drag carries (#1920): the viewport keeps
+        their points out of the snap, or the grab point — a scanned point,
+        as often as not — would stay under the cursor all the way and the
+        move would land on itself."""
+        if self.grab is None or self._copy:
+            return set()
+        return {id(c) for c in self._clouds}
 
     # ---- Rotation grips (issue #115) ----------------------------------------
     @property
@@ -1463,14 +1509,28 @@ class MoveTool(Tool):
             sp.point = sp.point + step
         for im in self._images:
             im.origin = im.origin + step
-        if self._splanes and not (self._groups or self._verts or self._labels
-                                  or self._moved_guides or self._dims
-                                  or self._images):
+        # (The point clouds are placed by _place_clouds, from the grab.)
+        model = (self._groups or self._verts or self._labels
+                 or self._moved_guides or self._dims or self._images)
+        if self._splanes and not model:
             # Only section planes ride the drag: no face moved, so nothing
             # built from the model is thrown away on each pointer move.
             viewport.scene.bump_sections()
+        elif not model and self._clouds:
+            # Only point clouds: a view bump repaints every view, and the
+            # model's caches stay (the commit is the clouds' own bump).
+            viewport.scene.bump_view()
         else:
             viewport.scene.version += 1
+
+    def _place_clouds(self, delta) -> None:
+        """The grabbed clouds at ``delta`` from the grab (``None``: back
+        exactly where they were)."""
+        if not self._cloud_orig:
+            return
+        from core.history import TransformPointCloudsCommand
+        place_clouds(self._cloud_orig, None if delta is None
+                     else TransformPointCloudsCommand.translation(delta))
 
     def _apply_preview(self, viewport, target_delta: QVector3D) -> None:
         """Live-deform the scene so the current offset is ``target_delta`` from
@@ -1492,9 +1552,11 @@ class MoveTool(Tool):
                 sp.point = sp.point + step
             for im in self._images:
                 im.origin = im.origin + step
+            self._place_clouds(target_delta)
             self._preview_delta = target_delta
             viewport.set_groups_preview_offset(target_delta)
             return
+        self._place_clouds(target_delta)
         self._shift(viewport, step)
         self._preview_delta = target_delta
 
@@ -1515,10 +1577,12 @@ class MoveTool(Tool):
                     sp.point = sp.point + step
                 for im in self._images:
                     im.origin = im.origin + step
+            self._place_clouds(None)
             self._preview_delta = QVector3D(0.0, 0.0, 0.0)
             return
         if self._preview_delta.length() < 1e-12:
             return
+        self._place_clouds(None)
         self._shift(viewport, -self._preview_delta)
         self._preview_delta = QVector3D(0.0, 0.0, 0.0)
 
@@ -1537,6 +1601,11 @@ class MoveTool(Tool):
             # Copy mode: the original never moved; stamp the copies.
             build = self._make_copy_builder(viewport.scene)
             cmd = build([delta])
+            if cmd is None and self._clouds:
+                # A Ctrl-copy of a scan alone: say why nothing happened
+                # rather than leave the click unanswered (a copy of five
+                # million points is not what a copy is for).
+                viewport.flash_status(tr("Point clouds are not copied"))
             if cmd is not None:
                 viewport.history.execute(cmd)
                 # Right after the copy, "3x" / "/3" make an array.
@@ -1572,6 +1641,11 @@ class MoveTool(Tool):
                 from core.history import MoveImagePlanesCommand
                 commands.append(
                     MoveImagePlanesCommand(self._images, delta))
+            if self._clouds:
+                from core.history import TransformPointCloudsCommand
+                commands.append(TransformPointCloudsCommand(
+                    self._clouds,
+                    TransformPointCloudsCommand.translation(delta)))
             if len(commands) == 1:
                 viewport.history.execute(commands[0])
             elif commands:
@@ -1606,6 +1680,8 @@ class MoveTool(Tool):
         self._dims = {}
         self._splanes = []
         self._images = []
+        self._clouds = []
+        self._cloud_orig = []
         self._glide = None
         self._preview_delta = QVector3D(0.0, 0.0, 0.0)
         self._sel_faces = []

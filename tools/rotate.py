@@ -51,8 +51,9 @@ from core.axes import plane_axes  # drawing axes (#44)
 from core.guide import is_guide
 from tools.base import ToolContext
 from tools.move import (
-    begin_verts_preview_for, copied_guide, faces_on_verts, gather_targets,
-    groups_ghost_segments, guide_ghost_segments)
+    begin_verts_preview_for, copied_guide, faces_on_verts, gather_clouds,
+    gather_targets, groups_ghost_segments, guide_ghost_segments,
+    place_clouds)
 from tools.protractor import ProtractorBase
 
 
@@ -124,6 +125,7 @@ class RotateTool(ProtractorBase):
         self._groups: list[Group] = []
         self._splanes: list = []               # section planes being rotated
         self._images: list = []                # reference images being rotated
+        self._clouds: list = []                # point clouds being rotated
         self._moved_guides: list = []                # selected construction guides
         self._positions: list[QVector3D] = []
         self._verts: list = []
@@ -214,15 +216,18 @@ class RotateTool(ProtractorBase):
                     groups, positions = [], []
             from tools.move import gather_images
             images = gather_images(ctx)
+            clouds = gather_clouds(ctx)
             guides = [g for g in viewport.scene.selection
                       if is_guide(g)]
-            if not (groups or positions or splanes or images or guides):
+            if not (groups or positions or splanes or images or guides
+                    or clouds):
                 viewport.flash_status(
                     tr("Select (or click) the geometry to rotate first"))
                 return
             self._groups = groups
             self._splanes = splanes
             self._images = images
+            self._clouds = clouds
             self._moved_guides = guides
             self._positions = positions
             mesh = viewport.scene.mesh
@@ -433,6 +438,12 @@ class RotateTool(ProtractorBase):
             return set()
         return {id(g) for g in self._moved_guides}
 
+    def moving_cloud_ids(self) -> set:
+        """The point clouds swinging live, kept out of the snap (#1920)."""
+        if self.ref_point is None or self._copy:
+            return set()
+        return {id(c) for c in self._clouds}
+
     # ---- Visual preview -----------------------------------------------------
     def rubber_band_lines(self):
         centre = (self.start_point if self.start_point is not None
@@ -564,7 +575,8 @@ class RotateTool(ProtractorBase):
         if snap is not None:
             return snap
         from PySide6.QtGui import QMatrix4x4
-        snap = {"xf": [], "gv": [], "v": [], "sp": [], "im": [], "gd": []}
+        snap = {"xf": [], "gv": [], "v": [], "sp": [], "im": [], "gd": [],
+                "pc": [(c, c.xform.copy()) for c in self._clouds]}
         vp_only = getattr(self, "_vp_preview", False)
         if not vp_only:
             for group in self._groups:
@@ -603,8 +615,16 @@ class RotateTool(ProtractorBase):
             im.v = m.mapVector(v) if m is not None else QVector3D(v)
         for st in snap["gd"]:
             RotateGuidesCommand.place(st, m)
+        if snap["pc"]:
+            from core.history import numpy_matrix
+            place_clouds(snap["pc"], None if m is None else numpy_matrix(m))
         if snap["xf"] or snap["gv"] or snap["v"]:
             viewport.scene.version += 1
+        elif snap["pc"] or snap["im"]:
+            # Pictures and clouds alone: nothing of the model moved, but the
+            # other views must show the turn too — a view bump repaints
+            # them all and keeps the model's caches.
+            viewport.scene.bump_view()
 
     def _apply_preview(self, viewport, target_deg: float) -> None:
         m = rotation_matrix(self.start_point, self._axis(), target_deg)
@@ -638,6 +658,7 @@ class RotateTool(ProtractorBase):
         groups = list(self._groups)
         splanes = list(self._splanes)
         images = list(self._images)
+        clouds = list(self._clouds)
         guides = list(self._moved_guides)
         positions = list(self._positions)
         faces = list(self._sel_faces)
@@ -707,6 +728,11 @@ class RotateTool(ProtractorBase):
                     from core.history import RotateImagePlanesCommand
                     cmds.append(RotateImagePlanesCommand(
                         images, start, axis, deg))
+                if clouds:
+                    from core.history import TransformPointCloudsCommand
+                    cmds.append(TransformPointCloudsCommand(
+                        clouds, TransformPointCloudsCommand.rotation(
+                            start, axis, deg)))
                 if guides:
                     cmds.append(RotateGuidesCommand(
                         guides, start, axis, deg))
@@ -723,6 +749,9 @@ class RotateTool(ProtractorBase):
             build = self._make_builder(viewport.scene)
             copy = self._copy
             cmd = build([deg])
+            if cmd is None and copy and self._clouds:
+                # As Move says it: a copy leaves the clouds out.
+                viewport.flash_status(tr("Point clouds are not copied"))
             if cmd is not None:
                 viewport.history.execute(cmd)
                 # The angle stays hot — typing a value + Enter
@@ -751,6 +780,7 @@ class RotateTool(ProtractorBase):
         self._groups = []
         self._splanes = []
         self._images = []
+        self._clouds = []
         self._moved_guides = []
         self._positions = []
         self._verts = []

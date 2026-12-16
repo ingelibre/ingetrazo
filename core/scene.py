@@ -126,6 +126,12 @@ class Scene:
     #: arrow rebuilt the pick index of the whole model, ~2 s a move on a
     #: furnished house.
     section_version: int = 0
+    #: How many of ``version``'s bumps only placed point clouds — moved,
+    #: turned or scaled one (#1920). Document edits like the section
+    #: planes' (the placement is saved), and like them they change no
+    #: face, edge or object: ``geometry_version`` leaves them out, or each
+    #: nudge of a scan rebuilt the pick index of the model under it.
+    cloud_version: int = 0
     #: How many of ``version``'s bumps showed or hid objects for a moment
     #: and put them back -- a sheet frame or a scene's picture applying the
     #: scene's hidden objects. Not a document edit, but what the model draws
@@ -1006,17 +1012,26 @@ class Scene:
         self.version += 1
         self.section_version += 1
 
+    def bump_clouds(self) -> None:
+        """A point cloud was placed and nothing else changed (see
+        ``cloud_version``): the document is edited, the model is not. The
+        clouds are drawn from their own buffers every frame and need no
+        cache of the model thrown away."""
+        self.version += 1
+        self.cloud_version += 1
+
     @property
     def geometry_version(self) -> int:
-        """``content_version`` without the section planes' own bumps, and
-        with the objects a frame showed or hid (``shown_version``): what the
-        faces, edges and objects drawn are.
+        """``content_version`` without the section planes' own bumps nor
+        the point clouds' (``cloud_version``), and with the objects a frame
+        showed or hid (``shown_version``): what the faces, edges and
+        objects drawn are.
 
         A GROUP's cut is part of that (#1776): its faces are drawn cut, so a
         plane of a group moved, turned, switched on or off changes what the
         faces are, and the caches that ride this version follow it."""
         return (self.version - self.view_version - self.section_version
-                + self._group_cut_generation())
+                - self.cloud_version + self._group_cut_generation())
 
     def _group_cut_generation(self) -> int:
         """A counter that moves each time the group cuts change (see
@@ -1180,8 +1195,8 @@ class Scene:
         """The points that place ONE entity in space, for a bounding box.
 
         Loose edges and faces, whole groups (nested placements included,
-        vectorized per mesh like bounds()), dimensions, reference images
-        and construction guides -- by their point only: a guide line is
+        vectorized per mesh like bounds()), dimensions, reference images,
+        point clouds (where they are placed) and construction guides -- by their point only: a guide line is
         infinite, and its +-10 km segment made Ctrl+A then Zoom Selection
         frame a dot (#627)."""
         from core.group import placement_points
@@ -1197,6 +1212,11 @@ class Scene:
                     add(p)
             else:
                 add(ent.point)
+        elif hasattr(ent, "world_bounds"):    # PointCloud
+            lo, hi = ent.world_bounds()
+            if lo is not None:
+                pts.append(tuple(lo))
+                pts.append(tuple(hi))
         elif hasattr(ent, "mesh"):        # Group / component instance
             arr = placement_points(ent)
             if len(arr):
@@ -1249,8 +1269,11 @@ class Scene:
         — is told apart from them. A section plane or box moved bumps
         ``version`` too, and the box of the geometry stays: dragging a
         plane over the plaza walked the whole model on every frame
-        (150 of its 190 ms, 22-11), for the plane's drawn frame."""
-        return (self.content_version - self.section_version,
+        (150 of its 190 ms, 22-11), for the plane's drawn frame. A point
+        cloud placed is the same: the box is of the model's geometry, which
+        leaves the clouds out (Zoom Extents adds them itself)."""
+        return (self.content_version - self.section_version
+                - self.cloud_version,
                 tuple(id(level["group"]) for level in self._edit_stack),
                 id(self.mesh), bool(self.hide_similar_components),
                 tuple((ly.name, bool(ly.visible)) for ly in self.layers))

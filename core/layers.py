@@ -26,6 +26,14 @@ DEFAULT_LAYER = "Layer 0"
 # and must not change with the interface language.
 SURVEY_LAYER = "Survey"
 
+# Where an imported point cloud lands (#1920), for the survey's reason and one
+# more: ``AddPointCloudCommand`` makes this layer LOCKED when it has to create
+# it, so a scan comes in where its survey put it and stays there — a click on
+# it reaches the model drawn over it, and no tool moves it until the user
+# unlocks the layer. Snapping to its points still works: a lock protects from
+# editing, not from snapping. A plain stored name, like SURVEY_LAYER.
+POINT_CLOUD_LAYER = "Point clouds"
+
 
 #: Colours a layer shows until one is picked for it (the Layers panel swatch
 #: and View ▸ Colour by layer). Mid-tone and told apart from one another, so

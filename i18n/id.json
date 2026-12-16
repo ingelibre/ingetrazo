@@ -5518,5 +5518,8 @@
  "Cast shadows": "Hasilkan bayangan",
  "Don't cast shadows": "Jangan hasilkan bayangan",
  "Receive shadows": "Terima bayangan",
- "Don't receive shadows": "Jangan terima bayangan"
+ "Don't receive shadows": "Jangan terima bayangan",
+ "Snap to points": "Menempel ke titik",
+ "Snap to the points of point clouds.": "Menempel ke titik-titik awan titik.",
+ "Point clouds are not copied": "Awan titik tidak disalin"
 }

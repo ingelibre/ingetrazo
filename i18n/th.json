@@ -5518,5 +5518,8 @@
  "Cast shadows": "ทอดเงา",
  "Don't cast shadows": "ไม่ทอดเงา",
  "Receive shadows": "รับเงา",
- "Don't receive shadows": "ไม่รับเงา"
+ "Don't receive shadows": "ไม่รับเงา",
+ "Snap to points": "สแนปที่จุด",
+ "Snap to the points of point clouds.": "สแนปที่จุดของพอยต์คลาวด์",
+ "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก"
 }

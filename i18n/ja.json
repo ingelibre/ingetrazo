@@ -5515,5 +5515,8 @@
  "Cast shadows": "影を落とす",
  "Don't cast shadows": "影を落とさない",
  "Receive shadows": "影を受ける",
- "Don't receive shadows": "影を受けない"
+ "Don't receive shadows": "影を受けない",
+ "Snap to points": "点にスナップ",
+ "Snap to the points of point clouds.": "点群の点にスナップします。",
+ "Point clouds are not copied": "点群はコピーされません"
 }

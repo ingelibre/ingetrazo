@@ -5514,5 +5514,8 @@
  "Cast shadows": "Proiectează umbre",
  "Don't cast shadows": "Nu proiecta umbre",
  "Receive shadows": "Primește umbre",
- "Don't receive shadows": "Nu primi umbre"
+ "Don't receive shadows": "Nu primi umbre",
+ "Snap to points": "Fixare la puncte",
+ "Snap to the points of point clouds.": "Fixare la punctele norilor de puncte.",
+ "Point clouds are not copied": "Norii de puncte nu se copiază"
 }

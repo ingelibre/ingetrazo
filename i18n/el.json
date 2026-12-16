@@ -5514,5 +5514,8 @@
  "Cast shadows": "Ρίψη σκιών",
  "Don't cast shadows": "Χωρίς ρίψη σκιών",
  "Receive shadows": "Λήψη σκιών",
- "Don't receive shadows": "Χωρίς λήψη σκιών"
+ "Don't receive shadows": "Χωρίς λήψη σκιών",
+ "Snap to points": "Έλξη στα σημεία",
+ "Snap to the points of point clouds.": "Έλξη στα σημεία των νεφών σημείων.",
+ "Point clouds are not copied": "Τα νέφη σημείων δεν αντιγράφονται"
 }

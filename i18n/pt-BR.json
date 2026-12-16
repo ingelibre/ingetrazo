@@ -5521,5 +5521,8 @@
  "Cast shadows": "Projetar sombras",
  "Don't cast shadows": "Não projetar sombras",
  "Receive shadows": "Receber sombras",
- "Don't receive shadows": "Não receber sombras"
+ "Don't receive shadows": "Não receber sombras",
+ "Snap to points": "Encaixar nos pontos",
+ "Snap to the points of point clouds.": "Encaixa nos pontos das nuvens de pontos.",
+ "Point clouds are not copied": "Nuvens de pontos não são copiadas"
 }

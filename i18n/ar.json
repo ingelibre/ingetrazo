@@ -5551,5 +5551,8 @@
  "Cast shadows": "إلقاء الظلال",
  "Don't cast shadows": "عدم إلقاء الظلال",
  "Receive shadows": "استقبال الظلال",
- "Don't receive shadows": "عدم استقبال الظلال"
+ "Don't receive shadows": "عدم استقبال الظلال",
+ "Snap to points": "الالتقاط عند النقاط",
+ "Snap to the points of point clouds.": "الالتقاط عند نقاط سحب النقاط.",
+ "Point clouds are not copied": "لا يتم نسخ سحب النقاط"
 }

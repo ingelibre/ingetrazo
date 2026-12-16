@@ -5097,6 +5097,12 @@ class MainWindow(QMainWindow):
         QSettings().setValue(self._INFERENCES_OFF_KEY,
                              ",".join(sorted(disabled_snap_toggles())))
         self._sync_inference_menu()
+        # «Point clouds» has a second switch in the Georef tray («Snap to
+        # points», #1920): the two must always read alike.
+        tray = getattr(self, "georef_tray", None)
+        base_map = getattr(tray, "base_map", None)
+        if base_map is not None:
+            base_map.sync_point_clouds()
         for vp in self.all_viewports():
             vp.update()
 
@@ -7864,6 +7870,11 @@ class MainWindow(QMainWindow):
             cmds.append(DeleteTextLabelsCommand(labels))
         if paths:
             cmds.append(DeleteGeoPathsCommand(paths))
+        from georef.pointcloud import PointCloud
+        clouds = [c for c in sel if isinstance(c, PointCloud)]
+        if clouds:
+            from core.history import RemovePointCloudsCommand
+            cmds.append(RemovePointCloudsCommand(clouds))
         if cmds:
             self.viewport.history.execute(
                 cmds[0] if len(cmds) == 1 else CompoundCommand(cmds))
@@ -9669,9 +9680,11 @@ class MainWindow(QMainWindow):
         return QVector3D(*map(float, lo)), QVector3D(*map(float, hi))
 
     def _point_cloud_bounds(self):
-        """World box of the visible point clouds, or None."""
+        """World box of the visible point clouds, where they are placed
+        (#1920), or None."""
         from PySide6.QtGui import QVector3D
-        boxes = [c.bounds() for c in self.viewport._visible_point_clouds()]
+        boxes = [c.world_bounds()
+                 for c in self.viewport._visible_point_clouds()]
         boxes = [b for b in boxes if b[0] is not None]
         if not boxes:
             return None
@@ -14663,7 +14676,8 @@ class MainWindow(QMainWindow):
 
     def _on_import_point_cloud(self) -> None:
         """Import a point cloud (``georef.pointcloud``) as reference to model
-        over: display-only, one undo step, on the survey layer."""
+        over: one undo step, on the point-cloud layer (locked as it comes
+        in, so the scan is not knocked out of place)."""
         path_str, _ = file_dialogs.getOpenFileName(
             self, tr("Import point cloud"), "",
             tr("Point clouds (*.las *.ply *.xyz *.txt *.csv *.pts);;"
@@ -14677,7 +14691,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtGui import QVector3D
 
         from core.history import AddPointCloudCommand
-        from core.layers import SURVEY_LAYER
+        from core.layers import POINT_CLOUD_LAYER
         from georef.pointcloud import DEFAULT_MAX_POINTS
 
         scene = self.viewport.scene
@@ -14697,10 +14711,14 @@ class MainWindow(QMainWindow):
                     else str(exc))
             QMessageBox.critical(self, tr("Import failed"), text)
             return False
-        cloud.layer = SURVEY_LAYER
+        # Its own layer, made LOCKED when the import creates it, as a scan
+        # is meant to stay where its survey put it: a click on it reaches
+        # the model drawn over it, and no tool takes it until the layer is
+        # unlocked (#1920). One the user already unlocked stays unlocked.
+        cloud.layer = POINT_CLOUD_LAYER
         self.viewport.history.execute(AddPointCloudCommand(cloud))
         self.georef_tray.base_map.sync_point_clouds()
-        lo, hi = cloud.bounds()
+        lo, hi = cloud.world_bounds()
         if lo is not None:
             self.viewport.camera.fit_box(QVector3D(*map(float, lo)),
                                          QVector3D(*map(float, hi)))
