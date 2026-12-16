@@ -5377,15 +5377,15 @@ def _coplanar_component(mesh, f0, seedkeys: set,
                     # a fragment wound the opposite way (a prism floor cap +Z vs a
                     # bump strip -Z); same surface, so it belongs to the region.
                     if (abs(QVector3D.dotProduct(n0, nrm(g))) > 0.999
-                            and _on_one_plane(f0, n0, g, nrm(g),
-                                              exact=bool(own) and f0 in own
-                                              and g in own)):
+                            and _share_a_plane(f0, n0, g, nrm(g),
+                                               exact=bool(own) and f0 in own
+                                               and g in own)):
                         comp.add(g)
                         stack.append(g)
     return comp
 
 
-def _on_one_plane(f, nf, g, ng, exact: bool = False) -> bool:
+def _share_a_plane(f, nf, g, ng, exact: bool = False) -> bool:
     """Whether two nearly parallel faces lie on one plane: every corner of
     the smaller within the weld tolerance of the larger's plane (a sliver's
     own normal is too noisy to judge by). The angle alone let 2.5° through,
