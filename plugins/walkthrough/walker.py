@@ -762,53 +762,78 @@ class Walk:
 
     # ---- doors --------------------------------------------------------------------
     def _door_ahead(self):
-        """The piece with a hinge in front of him within reach, or None."""
+        """The path of what works in front of him within reach — a door with
+        a hinge, a dynamic component with a click action, at any depth — or
+        None. What the middle of the view shows comes first: of five
+        drawers, the one looked at."""
         try:
-            from core.hinges import hinge_of
-            from core.group import placement_points
+            from core.interact import acting_paths, points_of
+            from views.interact import path_at
         except ImportError:                 # an older IngeTrazo
             return None
-        scene = self.app.scene
+        vp = self.app.viewport
+        try:
+            path = path_at(vp, vp.width() / 2.0, vp.height() / 2.0)
+            if path is not None and self._far(points_of(path)) <= DOOR_REACH:
+                return path
+        except Exception:  # noqa: BLE001 - the search below answers
+            pass
         best = None
         ahead = np.array([math.cos(self.heading), math.sin(self.heading)])
-        for g in scene.groups:
-            if hinge_of(g) is None or not scene.entity_visible(g):
-                continue
-            pts = np.asarray(placement_points(g), dtype=float)
-            if not len(pts):
-                continue
-            lo, hi = pts.min(axis=0), pts.max(axis=0)
-            if hi[2] < self.pos[2] or lo[2] > self.pos[2] + HEAD + 0.4:
-                continue
-            to = np.clip(self.pos[:2], lo[:2], hi[:2]) - self.pos[:2]
-            far = float(np.linalg.norm(to))
+        for path in acting_paths(self.app.scene):
+            pts = points_of(path)
+            far = self._far(pts)
             if far > DOOR_REACH:
                 continue
+            lo, hi = pts.min(axis=0), pts.max(axis=0)
             middle = (lo[:2] + hi[:2]) / 2.0 - self.pos[:2]
             size = float(np.linalg.norm(middle))
             if size > 0.3 and middle @ ahead < 0.25 * size:
                 continue                    # beside him or behind
-            if best is None or far < best[0]:
-                best = (far, g)
+            if best is None or far < best[0] - 1e-6:
+                best = (far, path)
         return None if best is None else best[1]
 
-    def open_door(self) -> None:
-        """F: the door, drawer or lid in front of him opens or closes. Only
-        for the walk: they all go back as they were when it ends."""
-        if self._swing is not None and not self._swing.over:
-            return
-        group = self._door_ahead()
-        if group is None:
-            return
-        from views.swing import Swing
+    def _far(self, pts) -> float:
+        """How far on the ground those points start, inf when they are
+        wholly over his head or under his feet."""
+        if not len(pts):
+            return math.inf
+        lo, hi = pts.min(axis=0), pts.max(axis=0)
+        if hi[2] < self.pos[2] or lo[2] > self.pos[2] + HEAD + 0.4:
+            return math.inf
+        to = np.clip(self.pos[:2], lo[:2], hi[:2]) - self.pos[:2]
+        return float(np.linalg.norm(to))
 
-        def commit(groups):
-            from core.hinges import toggle_command
-            command = toggle_command(groups)
+    def open_door(self) -> None:
+        """F: the door, drawer or lid in front of him opens or closes, the
+        dynamic component does its click action."""
+        self._work(self._door_ahead())
+
+    def _work(self, path) -> None:
+        """Only for the walk: all goes back as it was when it ends."""
+        if path is None or (self._swing is not None and not self._swing.over):
+            return
+        from views.interact import start
+
+        def commit(command):
             if command is not None:
                 self._look_only(command.do)
                 self._doors.append(command)
-        self._swing = Swing(self.app.viewport, group, commit)
+        self._swing, _click = start(self.app.viewport, path, commit)
+
+    #: A click (not a drag) works what is under the pointer, this near him.
+    CLICK_REACH = 4.0
+
+    def _click_at(self, x, y) -> None:
+        try:
+            from core.interact import points_of
+            from views.interact import path_at
+        except ImportError:
+            return
+        path = path_at(self.app.viewport, x, y)
+        if path is not None and self._far(points_of(path)) <= self.CLICK_REACH:
+            self._work(path)
 
     def _look_only(self, change) -> None:
         """Run ``change(scene)`` without the document counting as edited."""
@@ -1398,11 +1423,14 @@ class Walk:
 
     def on_mouse(self, kind, x, y, button, modifiers) -> bool:
         """The pointer stays free: dragging with a button held turns the
-        camera round him; a plain move does nothing."""
+        camera round him; a click on a door or a dynamic component works
+        it; a plain move does nothing."""
         if kind == "press":
-            self._drag = (x, y)
+            self._drag = self._pressed = (x, y)
         elif kind == "release":
-            self._drag = None
+            at, self._drag = getattr(self, "_pressed", None), None
+            if at is not None and math.hypot(x - at[0], y - at[1]) < 4.0:
+                self._click_at(x, y)
         elif kind == "move" and getattr(self, "_drag", None) is not None:
             lx, ly = self._drag
             self._drag = (x, y)

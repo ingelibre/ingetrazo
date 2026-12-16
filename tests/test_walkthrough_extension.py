@@ -1272,3 +1272,48 @@ def test_f_opens_the_door_and_the_model_is_left_as_it_was(win):
     assert np.allclose(placement_points(door), before, atol=1e-5)
     assert len(win.viewport.history.undo_stack) == steps
     assert scene.content_version == content
+
+
+def test_f_and_a_click_work_a_dynamic_door_inside_a_house(win):
+    """The same for a dynamic component's click action, two groups down."""
+    from core.group import Group
+    from core.interact import path_to, points_of
+    from tests.test_interact import door, moved
+    scene = win.viewport.scene
+    house = Group(name="House")
+    house.xform = moved(x=-0.5, y=2)
+    house.children = [door('ANIMATEFAST("Leaf!RotZ",0,90)')]
+    scene.groups.append(house)
+    _changed(win)
+    ext = _ext(win)
+    walk = _play_on(win, ext, at=(0, 1, 0))
+    walk.heading = np.pi / 2
+    root, content = house.children[0], scene.content_version
+
+    def deep():
+        return points_of(path_to(scene, house.children[0].children[0]))[:, 1].max()
+    shut = deep()
+    _key(win, Qt.Key_F)
+    assert walk._swing is not None or walk._doors
+    if walk._swing is not None:
+        walk._swing.finish()
+    assert deep() > shut + 0.7
+    walk._swing = None
+    path = walk._door_ahead()
+    assert path is not None and path[-1] is house.children[0]
+    x, y = 100.0, 100.0
+    import views.interact as V
+    old, V.path_at = V.path_at, lambda _vp, _x, _y: path
+    try:
+        walk.on_mouse("press", x, y, Qt.LeftButton, Qt.NoModifier)
+        walk.on_mouse("release", x + 30, y, Qt.LeftButton, Qt.NoModifier)
+        assert len(walk._doors) == 1                   # a drag turns the view
+        walk.on_mouse("press", x, y, Qt.LeftButton, Qt.NoModifier)
+        walk.on_mouse("release", x, y, Qt.LeftButton, Qt.NoModifier)
+    finally:
+        V.path_at = old
+    if walk._swing is not None:
+        walk._swing.finish()
+    assert len(walk._doors) == 2 and deep() == pytest.approx(shut, abs=1e-3)
+    ext.stop()
+    assert house.children[0] is root and scene.content_version == content

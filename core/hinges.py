@@ -44,9 +44,12 @@ def hinge_of(group) -> dict | None:
             "amount": amount, "open": bool(h.get("open"))}
 
 
-def _frame(group) -> QMatrix4x4:
+def _frame(group, parent=None) -> QMatrix4x4:
+    """The world matrix of the piece's own axes; ``parent`` is the one it is
+    placed in, for a piece inside a closed group."""
     from core.group import group_frame
-    return group_frame(group) or QMatrix4x4()
+    m = group_frame(group) or QMatrix4x4()
+    return m if parent is None else parent * m
 
 
 def make_hinge(group, kind: str, point, axis, amount: float,
@@ -61,17 +64,21 @@ def make_hinge(group, kind: str, point, axis, amount: float,
         raise ValueError("the axis of a hinge cannot be zero")
     p = back.map(QVector3D(*map(float, point)))
     d = back.mapVector(a.normalized())
+    if kind == "turn" and back.determinant() < 0:
+        amount = -amount                     # a mirrored piece turns the other way
     return {"kind": kind, "point": [p.x(), p.y(), p.z()],
             "axis": [d.x(), d.y(), d.z()], "amount": float(amount),
             "open": bool(is_open)}
 
 
-def world_hinge(group):
+def world_hinge(group, parent=None):
     """``(kind, point, unit axis, amount, open)`` in the world, or None."""
     h = hinge_of(group)
     if h is None:
         return None
-    m = _frame(group)
+    m = _frame(group, parent)
+    if h["kind"] == "turn" and m.determinant() < 0:
+        h["amount"] = -h["amount"]
     axis = m.mapVector(QVector3D(*h["axis"]))
     if axis.length() < 1e-12:
         return None
@@ -79,11 +86,11 @@ def world_hinge(group):
             h["amount"], h["open"])
 
 
-def swing_matrix(group, part: float = 1.0) -> QMatrix4x4:
+def swing_matrix(group, part: float = 1.0, parent=None) -> QMatrix4x4:
     """The world matrix that takes the piece, from where it is, ``part`` of
     the way (0–1) to its other position."""
     m = QMatrix4x4()
-    got = world_hinge(group)
+    got = world_hinge(group, parent)
     if got is None:
         return m
     kind, point, axis, amount, is_open = got

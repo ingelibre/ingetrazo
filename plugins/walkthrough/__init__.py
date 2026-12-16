@@ -38,7 +38,7 @@ TEXTS = {
                  ("Espacio", "saltar"),
                  ("C", "sentarse en lo que mira / levantarse"),
                  ("E (mantener)", "atravesar paredes y puertas"),
-                 ("F", "abrir / cerrar puertas con bisagra"),
+                 ("F", "abrir, cerrar o accionar lo que tiene delante"),
                  ("W / S", "subir / bajar una escalera de gato"),
                  ("Mando", "sticks: caminar y cámara · A saltar · B sentarse"
                            " · X atravesar · Y puertas · L3 correr · Back ayuda"),
@@ -59,7 +59,7 @@ TEXTS = {
                  ("Space", "jump"),
                  ("C", "sit on what he looks at / stand up"),
                  ("E (hold)", "go through walls and doors"),
-                 ("F", "open / close doors with a hinge"),
+                 ("F", "open, close or work what is in front"),
                  ("W / S", "up / down a cat ladder"),
                  ("Gamepad", "sticks: walk and camera · A jump · B sit"
                              " · X go through · Y doors · L3 run · Back keys"),

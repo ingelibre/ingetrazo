@@ -522,6 +522,15 @@ a drawer or a sliding panel. From code, `core.hinges`: `hinge_of(group)`,
 `set_hinge_command([(group, hinge)])` and `toggle_command([groups])`, each one
 undo step; `swing_matrix(group, 0…1)` is the way there, to animate it.
 
+**Making the model work** (since 0.6.6). A piece at any depth is named by its
+path, `[top-level object, …, piece]`: `core.interact.acting_paths(scene)`
+lists those that do something — a hinge, or a dynamic component with a click
+action (`onClick`: `ANIMATE`, `ANIMATESLOW`, `ANIMATEFAST`, `ANIMATECUSTOM`,
+`SET`, `GOTOSCENE`, `REDRAW`, several with «;») —,
+`views.interact.path_at(viewport, x, y)` says which is under a pixel, and
+`views.interact.start(viewport, path, commit)` does it on screen and hands
+`commit` the undo step.
+
 **An interactive session.** `app.start_session(handler, capture_mouse=False)`
 (since 0.6.6) gives your extension the view in front, like a game: every
 method of `handler` is optional.

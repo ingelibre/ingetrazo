@@ -102,3 +102,123 @@ def test_an_axis_of_two_clicks_and_opening_with_a_click(win, ext):  # noqa: F811
     wait(900)
     assert not hinge_of(g)["open"]
     ext.session.end()
+
+
+# ---- dynamic components and pieces inside other groups ------------------------
+def _house(win, action='ANIMATEFAST("Leaf!RotZ",0,90)'):     # noqa: F811
+    """A dynamic door two groups down, alone in the model."""
+    from core.group import Group
+    from tests.test_interact import door, moved
+    scene = win.viewport.scene
+    house, room = Group(name="House"), Group(name="Room")
+    house.xform, room.xform = moved(x=5), moved(y=3)
+    house.children, room.children = [room], [door(action)]
+    scene.groups[:] = [house]
+    _changed(win)
+    return house, room
+
+
+def _leaf_box(win, room):                                    # noqa: F811
+    from core import interact as I
+    house = win.viewport.scene.groups[0]
+    p = I.points_of([house, room, room.children[0],
+                     room.children[0].children[0]])
+    return p.min(axis=0), p.max(axis=0)
+
+
+def test_a_click_works_a_dynamic_door_inside_a_house(win, ext):  # noqa: F811
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QVector3D as V
+    from views.extension_api import ExtensionApp
+    from views.interact import ClickMotion
+    _house_, room = _house(win)
+    vp = win.viewport
+    start = len(vp.history.undo_stack)
+    ExtensionApp(win, "t").place_camera((5.45, -2, 1.2), (5.45, 3, 1.0))
+    wait(50)
+    ext.click_mode()
+    x, y = vp._world_to_pixel(V(5.45, 3.0, 1.0))[:2]
+    ext.session.handler.on_mouse("press", x, y, Qt.LeftButton, Qt.NoModifier)
+    if getattr(vp, "_gl", None) is not None:
+        assert isinstance(ext.swing, ClickMotion)
+        assert not ext.swing.objects          # one rigid way: as it is drawn
+        wait(120)
+        assert not ext.swing.over and vp._preview_groups
+        assert len(vp.history.undo_stack) == start
+    wait(900)
+    assert len(vp.history.undo_stack) == start + 1
+    assert not vp._preview_groups
+    assert _leaf_box(win, room)[1][1] == pytest.approx(3.9, abs=1e-3)
+    # Twice in a hurry: the second waits for nothing and is not lost.
+    path = [vp.scene.groups[0], room, room.children[0]]
+    ext.act(path)
+    ext.act(path)
+    wait(900)
+    assert len(vp.history.undo_stack) == start + 3
+    assert _leaf_box(win, room)[1][1] == pytest.approx(3.9, abs=1e-3)
+    ext.session.end()
+
+
+def test_two_leaves_each_their_way(win, ext):                # noqa: F811
+    from core.group import copy_group
+    _h, room = _house(win, 'ANIMATEFAST("Leaf!RotZ",0,90);'
+                           'ANIMATEFAST("Other!RotZ",0,-90)')
+    root = room.children[0]
+    other = copy_group(root.children[0])
+    other.ext["skp_dc_import"]["instance_attributes"]["_name"] = "Other"
+    from tests.test_interact import moved
+    other.xform = moved(x=2)
+    root.children.append(other)
+    _changed(win)
+    ext.act([_h, room, root])
+    vp = win.viewport
+    if getattr(vp, "_gl", None) is not None:
+        assert len(ext.swing.objects) == 2
+        wait(150)
+        assert not ext.swing.over and len(vp._ext_moving) >= 2
+    wait(900)
+    assert not vp._ext_moving and not vp._preview_groups
+    assert _leaf_box(win, room)[1][1] == pytest.approx(3.9, abs=1e-3)
+
+
+def test_a_component_with_a_click_action_offers_it(win, ext):  # noqa: F811
+    from tests.test_interact import door
+    g = door('SET("Leaf!X", 10, 20); NOTHING("a")')
+    win.viewport.scene.groups[:] = [g]
+    _changed(win)
+    menu = QMenu()
+    ext.context_menu(menu, [g])
+    act = menu.actions()[0]
+    assert act.text() == ext.t["act"]
+    act.trigger()
+    wait(60)
+    assert win.viewport.scene.groups[0] is not g
+    assert "NOTHING" in win.statusBar().currentMessage()
+
+
+def test_open_everything_reaches_inside(win, ext):           # noqa: F811
+    from core.group import Group
+    from tests.test_interact import moved
+    scene = win.viewport.scene
+    g = slab(instance=True)
+    from core.hinges import guess_hinge
+    g.ext = {"hinge": guess_hinge(g, "door_left", (0.45, -5, 1.6))}
+    house = Group(name="House")
+    house.xform, house.children = moved(x=4), [g]
+    scene.groups[:] = [house]
+    _changed(win)
+    ext.set_all(True)
+    assert hinge_of(g)["open"]
+    ext.set_all(False)
+    assert not hinge_of(g)["open"]
+
+
+def test_a_scene_is_shown_by_name_or_number(win, ext, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace as NS
+    seen = []
+    monkeypatch.setattr(win.tray.scenes, "show_view", lambda v: seen.append(v.name))
+    monkeypatch.setattr(win.viewport.scene, "saved_views",
+                        [NS(name="Front"), NS(name="Roof")])
+    for which in ("roof", 1.0, "9", "nothing"):
+        ext._show_scene(which)
+    assert seen == ["Roof", "Front"]
