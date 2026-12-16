@@ -52,6 +52,7 @@ class LiveServer:
         self.order: list = []
         self.blocks: dict = {}
         self.look: dict = {}
+        self.textures: dict = {}           # picture id → file, the shown ones
         self.camera = None
         self.comments: list = []
         self.guests: dict = {}            # address → last seen
@@ -85,8 +86,10 @@ class LiveServer:
 
     # ---- from the Qt thread ---------------------------------------------
     def publish(self, order=None, blocks=None, camera=None,
-                comments=None, look=None) -> None:
+                comments=None, look=None, textures=None) -> None:
         with self._lock:
+            if textures is not None:
+                self.textures = dict(textures)
             if look is not None:
                 self.look = dict(look)
             if order is not None:
@@ -164,10 +167,32 @@ class LiveServer:
                         self._send(404, b"{}")
                     else:
                         self._json(block)
+                elif url.path.startswith("/api/tex/"):
+                    self._texture(url.path.rsplit("/", 1)[-1])
                 elif url.path == "/api/events":
                     self._events()
                 else:
                     self._send(404, b"not found", "text/plain")
+
+            def _texture(self, tid):
+                # Only a picture a block wears: the id maps to its file.
+                path = (server.textures or {}).get(tid)
+                if not path:
+                    self._send(404, b"not found", "text/plain")
+                    return
+                try:
+                    with open(path, "rb") as fh:
+                        body = fh.read()
+                except OSError:
+                    self._send(404, b"not found", "text/plain")
+                    return
+                import mimetypes
+                ctype = mimetypes.guess_type(path)[0] or \
+                    "application/octet-stream"
+                if not ctype.startswith("image/"):
+                    self._send(404, b"not found", "text/plain")
+                    return
+                self._send(200, body, ctype)
 
             def _events(self):
                 self.send_response(200)

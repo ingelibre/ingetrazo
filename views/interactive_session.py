@@ -26,6 +26,14 @@ Every method of ``handler`` is optional:
   in pixels, while the pointer is hidden and held in the middle of the view.
 - ``on_wheel(steps, x, y)`` — notches (positive away from the user). Return
   True to keep it from the zoom.
+- ``on_gamepad(sample, dt)`` — a game pad's sticks and triggers
+  (:class:`core.gamepad.GamepadSample`, the dead zone and the curve of
+  Preferences ▸ Navigation ▸ Gamepad already applied), about 60 times a
+  second while one is connected; ``on_gamepad_button(name, down)`` — its
+  buttons by their canonical names (``"a"``, ``"b"``, ``"x"``, ``"y"``,
+  ``"lb"``, ``"rb"``, ``"start"``, ``"back"``, ``"left_stick"``…). With
+  either, the pad is the session's and no longer moves the camera; return
+  False to let one through.
 - ``on_end(reason)`` — once, when the session ends: ``"escape"``,
   ``"ended"`` (``session.end()``), ``"replaced"`` (another session started)
   or ``"closed"`` (the view went away).
@@ -128,6 +136,19 @@ class InteractiveSession(QObject):
             if end_on_error:
                 self.end("error")
             return None
+
+    # ---- the gamepad ----------------------------------------------------------
+    def gamepad(self, sample, dt) -> bool:
+        """The window hands a pad reading over: True when the handler took
+        it (the camera navigation then leaves it alone)."""
+        if not self.active or not hasattr(self.handler, "on_gamepad"):
+            return False
+        return self._call("on_gamepad", sample, dt) is not False
+
+    def gamepad_button(self, name, down) -> bool:
+        if not self.active or not hasattr(self.handler, "on_gamepad_button"):
+            return False
+        return self._call("on_gamepad_button", name, down) is not False
 
     # ---- frames ------------------------------------------------------------
     def _app_active(self) -> bool:

@@ -53,6 +53,74 @@ def _side_rgb(attrs, default):
     return tex if tex is not None else default
 
 
+#: The pictures the guests may fetch: id → file. Only what a block uses is
+#: listed, so the server never hands out any other file of the computer.
+TEXTURES: dict = {}
+
+
+def _texture_id(path: str):
+    """The id a picture is fetched by, or None when its file is not there."""
+    import os
+    if not path or not os.path.isfile(path):
+        return None
+    tid = hashlib.sha1(path.encode("utf-8", "replace")).hexdigest()[:12]
+    TEXTURES[tid] = path
+    return tid
+
+
+def _shown_attrs(face, paint=None) -> dict:
+    attrs = getattr(face, "attrs", None) or {}
+    try:
+        from core.materials import effective_attrs
+        return effective_attrs(attrs, paint) or {}
+    except Exception:  # noqa: BLE001 — outside the app (tests)
+        return attrs
+
+
+def _figure_uv(face):
+    """A face-me figure's picture spans its rectangle exactly, left to right
+    as seen from the front, foot to head — not tiled across the plane."""
+    from PySide6.QtGui import QVector3D
+    n = face.normal()
+    right = QVector3D.crossProduct(-n, QVector3D(0.0, 0.0, 1.0))
+    if right.length() < 1e-9:
+        right = QVector3D(1.0, 0.0, 0.0)
+    right = right.normalized()
+    pts = list(face.vertices)
+    us = [QVector3D.dotProduct(p, right) for p in pts]
+    zs = [p.z() for p in pts]
+    u0, w = min(us), (max(us) - min(us)) or 1.0
+    z0, h = min(zs), (max(zs) - min(zs)) or 1.0
+    return lambda tri: [((QVector3D.dotProduct(p, right) - u0) / w,
+                         (p.z() - z0) / h) for p in tri]
+
+
+def _face_texture(face, paint=None, figure=False):
+    """``(id, uv_of)`` of the picture on ``face``'s front, as the viewport
+    maps it (the face's own UVs, or the planar projection), or None."""
+    if _LOOK.get("flat"):
+        return None
+    tex = _shown_attrs(face, paint).get("texture")
+    if not isinstance(tex, dict) or not tex.get("path"):
+        return None
+    tid = _texture_id(str(tex["path"]))
+    if tid is None:
+        return None
+    if figure:
+        return tid, _figure_uv(face)
+    from core.texture import affine_uv, planar_uv
+    uvw = tex.get("uvw")
+    normal = face.normal()
+    sw = float(tex.get("sw", 1.0) or 1.0)
+    sh = float(tex.get("sh", 1.0) or 1.0)
+    rot = float(tex.get("rot", 0.0))
+
+    def uv_of(pts):
+        return (affine_uv(uvw, pts) if uvw
+                else planar_uv(normal, pts, sw, sh, rot))
+    return tid, uv_of
+
+
 def _rgb(face, paint=None):
     """(front, back) colours of ``face`` as the viewport draws them: its
     own material, a container's paint on the unpainted faces, the back's
@@ -90,7 +158,17 @@ def faces_block(faces, matrix=None, paint=None, edges=None):
     the triangles, each with its front and back colour, and the edges
     the viewport draws (not soft, not hidden) of these faces, or of
     ``edges`` when given (loose lines too)."""
-    pos, rgb, lines = [], [], []
+    data = faces_data(faces, matrix, paint, edges)
+    return data["pos"], data["rgb"], data["lines"]
+
+
+def faces_data(faces, matrix=None, paint=None, edges=None,
+               figure=False) -> dict:
+    """:func:`faces_block`'s arrays and the pictures: ``uv`` float32
+    (T*6,), ``ti`` uint16 (T,) — 0 plain, k the k-th of ``tex`` — and
+    ``tex``, the ids of the pictures the triangles wear. The colour stays
+    the picture's average, for a guest that has not loaded it yet."""
+    pos, rgb, lines, uvs, ti, texs = [], [], [], [], [], []
     for f in faces:
         try:
             tris = f.triangulate()
@@ -100,9 +178,25 @@ def faces_block(faces, matrix=None, paint=None, edges=None):
             continue
         front, back = _rgb(f, paint)
         c = tuple(int(round(x * 255)) for x in front + back)
+        pic = _face_texture(f, paint, figure)
+        k = 0
+        if pic is not None:
+            if pic[0] not in texs:
+                texs.append(pic[0])
+            k = texs.index(pic[0]) + 1
         for a, b, cc in tris:
             pos.extend(_map(matrix, a) + _map(matrix, b) + _map(matrix, cc))
             rgb.extend(c)
+            ti.append(k)
+            if k:
+                try:
+                    (u0, v0), (u1, v1), (u2, v2) = pic[1]([a, b, cc])
+                    uvs.extend((u0, v0, u1, v1, u2, v2))
+                except Exception:  # noqa: BLE001 — draw it plain
+                    ti[-1] = 0
+                    uvs.extend((0.0,) * 6)
+            else:
+                uvs.extend((0.0,) * 6)
     if edges is None:
         seen, edges = set(), []
         for f in faces:
@@ -118,9 +212,71 @@ def faces_block(faces, matrix=None, paint=None, edges=None):
         except AttributeError:
             continue
         lines.extend(_map(matrix, a) + _map(matrix, b))
-    return (np.asarray(pos, dtype=np.float32),
-            np.asarray(rgb, dtype=np.uint8),
-            np.asarray(lines, dtype=np.float32))
+    return {"pos": np.asarray(pos, dtype=np.float32),
+            "rgb": np.asarray(rgb, dtype=np.uint8),
+            "lines": np.asarray(lines, dtype=np.float32),
+            "uv": np.asarray(uvs, dtype=np.float32),
+            "ti": np.asarray(ti, dtype=np.uint16), "tex": texs}
+
+
+def images_data(images, matrix=None) -> dict:
+    """Reference pictures (:class:`core.image_plane.ImagePlane`) as
+    textured quads, in :func:`faces_data`'s form; a picture whose file is
+    missing is left out."""
+    pos, rgb, uvs, ti, texs = [], [], [], [], []
+    for img in images:
+        tid = _texture_id(str(getattr(img, "path", "") or ""))
+        if tid is None:
+            continue
+        if tid not in texs:
+            texs.append(tid)
+        k = texs.index(tid) + 1
+        p = [_map(matrix, q) for q in img.corners()]
+        quad_uv = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+        for a, b, c in ((0, 1, 2), (0, 2, 3)):
+            pos.extend(p[a] + p[b] + p[c])
+            rgb.extend((255,) * 6)
+            uvs.extend(quad_uv[a] + quad_uv[b] + quad_uv[c])
+            ti.append(k)
+    return {"pos": np.asarray(pos, dtype=np.float32),
+            "rgb": np.asarray(rgb, dtype=np.uint8),
+            "lines": np.zeros(0, dtype=np.float32),
+            "uv": np.asarray(uvs, dtype=np.float32),
+            "ti": np.asarray(ti, dtype=np.uint16), "tex": texs}
+
+
+def _figures(scene):
+    """The visible face-me figures, with their world matrix, at any depth."""
+    visible = getattr(scene, "entity_visible", lambda e: True)
+
+    def walk(groups, base):
+        for g in groups:
+            if not visible(g):
+                continue
+            m = getattr(g, "xform", None)
+            if base is not None:
+                m = base if m is None else base * m
+            if getattr(g, "billboard", False):
+                yield g, m
+            else:
+                yield from walk(getattr(g, "children", None) or (), m)
+    yield from walk(scene.groups, None)
+
+
+def _billboard(group, matrix):
+    """``[x, y, z, yaw]`` of a figure that turns to face whoever looks:
+    the foot of its middle, and the way its picture faces now. None for
+    any other object."""
+    if not getattr(group, "billboard", False) or not group.mesh.faces:
+        return None
+    pts = [_map(matrix, v.position) for v in group.mesh.vertices]
+    xs, ys, zs = zip(*pts)
+    n = group.mesh.faces[0].normal()
+    if matrix is not None:
+        n = matrix.mapVector(n)
+    import math
+    return [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, min(zs),
+            math.atan2(n.y(), n.x())]
 
 
 def _sky_table(viewport, style):
@@ -204,9 +360,27 @@ class SceneBlocks:
         loose = scene.loose_mesh
         items = [("loose", loose, None,
                   [f for f in loose.faces if scene.entity_visible(f)], None)]
+        bills = {}
+        pictures = []
         for g, m in scene.placements():
-            items.append((getattr(g, "uid", None) or id(g), g.mesh, m, None,
+            key = getattr(g, "uid", None) or id(g)
+            items.append((key, g.mesh, m, None,
                           getattr(g, "material", None)))
+            bb = _billboard(g, m)
+            if bb is not None:
+                bills[key] = bb
+            if getattr(g, "images", None):
+                pictures.append((("img", key), list(g.images), m))
+        # Face-me figures: placements() leaves them out (the viewport turns
+        # them every frame); the guest turns them toward its own camera.
+        for g, m in _figures(scene):
+            key = ("fig", getattr(g, "uid", None) or id(g))
+            items.append((key, g.mesh, m, None, getattr(g, "material", None)))
+            bills[key] = _billboard(g, m)
+        shown_planes = [im for im in getattr(scene, "image_planes", []) or []
+                        if not getattr(im, "hidden", False)]
+        if shown_planes:
+            pictures.append((("img", "scene"), shown_planes, None))
         look = (tuple(_LOOK["front"]), tuple(_LOOK["back"]),
                 bool(_LOOK.get("flat")))
         for key, mesh, m, faces, paint in items:
@@ -223,22 +397,31 @@ class SceneBlocks:
                 bid = cached[1]
             else:
                 if faces is None:
-                    pos, rgb, lines = faces_block(mesh.faces, m, paint,
-                                                  edges=list(mesh.edges))
+                    figure = isinstance(key, tuple) and key[0] == "fig"
+                    # A figure's outline is its picture's, not the
+                    # rectangle's edges.
+                    data = faces_data(mesh.faces, m, paint,
+                                      edges=[] if figure
+                                      else list(mesh.edges),
+                                      figure=figure)
                 else:
                     shown = [e for e in mesh.edges
                              if scene.entity_visible(e)] \
                         if hasattr(scene, "entity_visible") else None
-                    pos, rgb, lines = faces_block(faces, m, paint,
-                                                  edges=shown)
-                bid = hashlib.sha1(pos.tobytes() + rgb.tobytes()
-                                   + lines.tobytes()).hexdigest()[:16]
-                if bid not in self.blocks:
-                    self.blocks[bid] = {
-                        "id": bid, "n": int(len(rgb) // 6),
-                        "pos": base64.b64encode(pos.tobytes()).decode(),
-                        "rgb": base64.b64encode(rgb.tobytes()).decode(),
-                        "lines": base64.b64encode(lines.tobytes()).decode()}
+                    data = faces_data(faces, m, paint, edges=shown)
+                bid = self._store(data, bills.get(key))
+                self._cache[key] = (sig, bid)
+            seen.add(key)
+            order.append(bid)
+        for key, images, m in pictures:
+            sig = (tuple((id(im), str(im.path), tuple(
+                (q.x(), q.y(), q.z()) for q in im.corners()))
+                for im in images), _matrix_key(m))
+            cached = self._cache.get(key)
+            if cached is not None and cached[0] == sig:
+                bid = cached[1]
+            else:
+                bid = self._store(images_data(images, m), None)
                 self._cache[key] = (sig, bid)
             seen.add(key)
             order.append(bid)
@@ -249,6 +432,34 @@ class SceneBlocks:
             del self.blocks[bid]
         self.order = order
         return order
+
+
+def _b64(arr) -> str:
+    return base64.b64encode(arr.tobytes()).decode()
+
+
+def _store_block(blocks: dict, data: dict, bill) -> str:
+    """Put a block's payload in ``blocks`` (once per content); its id."""
+    h = hashlib.sha1(data["pos"].tobytes() + data["rgb"].tobytes()
+                     + data["lines"].tobytes() + data["uv"].tobytes()
+                     + data["ti"].tobytes()
+                     + repr((data["tex"], bill)).encode())
+    bid = h.hexdigest()[:16]
+    if bid not in blocks:
+        block = {"id": bid, "n": int(len(data["rgb"]) // 6),
+                 "pos": _b64(data["pos"]), "rgb": _b64(data["rgb"]),
+                 "lines": _b64(data["lines"])}
+        if data["tex"]:
+            block.update(tex=list(data["tex"]), uv=_b64(data["uv"]),
+                         ti=_b64(data["ti"]))
+        if bill is not None:
+            block["bb"] = bill
+        blocks[bid] = block
+    return bid
+
+
+SceneBlocks._store = lambda self, data, bill: _store_block(
+    self.blocks, data, bill)
 
 
 def camera_of(viewport):

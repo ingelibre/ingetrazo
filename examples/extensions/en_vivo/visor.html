@@ -75,12 +75,19 @@ const canvas = document.getElementById("c");
 const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
 // The viewport's own matte light (Viewport._LIGHT, the baked shade):
 // 0.62..1.0 by the face's plane against a light from above, front-right.
+// A face with a picture shows the picture (its clear parts cut out, as a
+// figure's outline), shaded the same; until it loads, its average colour.
 const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c; attribute vec3 cb;
-uniform mat4 mvp; varying vec3 vc; varying vec3 vb;
-void main(){ float s = 0.62 + 0.38*abs(dot(normalize(n), normalize(vec3(0.35,0.25,1.0))));
-  vc = c*s; vb = cb*s; gl_Position = mvp*vec4(p,1.0); }`;
-const FS = `precision mediump float; varying vec3 vc; varying vec3 vb;
-void main(){ gl_FragColor = vec4(gl_FrontFacing ? vc : vb, 1.0); }`;
+attribute vec2 t; uniform mat4 mvp; uniform mat3 rot; uniform float unlit;
+varying vec3 vc; varying vec3 vb;
+varying vec2 vt; varying float vs;
+void main(){ vs = mix(0.62 + 0.38*abs(dot(normalize(rot*n), normalize(vec3(0.35,0.25,1.0)))), 1.0, unlit);
+  vc = c*vs; vb = cb*vs; vt = t; gl_Position = mvp*vec4(p,1.0); }`;
+const FS = `precision mediump float; varying vec3 vc; varying vec3 vb; varying vec2 vt;
+varying float vs; uniform sampler2D img; uniform float useImg;
+void main(){ if (useImg > 0.5) { vec4 k = texture2D(img, vt); if (k.a < 0.5) discard;
+    gl_FragColor = vec4(k.rgb*vs, 1.0); return; }
+  gl_FragColor = vec4(gl_FrontFacing ? vc : vb, 1.0); }`;
 const LVS = `attribute vec3 p; uniform mat4 mvp; void main(){ gl_Position = mvp*vec4(p,1.0); }`;
 const LFS = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col,1.0); }`;
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src);
@@ -92,7 +99,9 @@ const prog = program(VS, FS), lprog = program(LVS, LFS);
 gl.useProgram(prog);
 const aP = gl.getAttribLocation(prog, "p"), aN = gl.getAttribLocation(prog, "n"),
       aC = gl.getAttribLocation(prog, "c"), aB = gl.getAttribLocation(prog, "cb"),
-      uM = gl.getUniformLocation(prog, "mvp");
+      aT = gl.getAttribLocation(prog, "t"), uM = gl.getUniformLocation(prog, "mvp"),
+      uR = gl.getUniformLocation(prog, "rot"), uImg = gl.getUniformLocation(prog, "img"),
+      uUse = gl.getUniformLocation(prog, "useImg"), uUnlit = gl.getUniformLocation(prog, "unlit");
 const laP = gl.getAttribLocation(lprog, "p"), luM = gl.getUniformLocation(lprog, "mvp"),
       luC = gl.getUniformLocation(lprog, "col");
 // The author's style: background, edge colour (sent with the state).
@@ -141,11 +150,44 @@ const blocks = new Map();      // id -> {pos Float32Array, buf, n}
 let order = [];
 function b64(s) { const b = atob(s); const u = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+// The pictures, fetched once: id -> {tex, ready}. WebGL 1 repeats only
+// power-of-two pictures, so each is redrawn to one (at most 1024 px).
+const pictures = new Map();
+function picture(id) {
+  let p = pictures.get(id); if (p) return p;
+  p = { tex: gl.createTexture(), ready: false }; pictures.set(id, p);
+  const im = new Image();
+  im.onload = () => {
+    const pot = (v) => Math.min(1024, Math.pow(2, Math.round(Math.log2(Math.max(v, 1)))));
+    const cv = document.createElement("canvas"); cv.width = pot(im.width); cv.height = pot(im.height);
+    cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+    gl.bindTexture(gl.TEXTURE_2D, p.tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    p.ready = true; dirty = true; };
+  im.src = q("/api/tex/" + id);
+  return p;
+}
 function makeBlock(j) {
   const pos = new Float32Array(b64(j.pos).buffer), rgb = b64(j.rgb), n = j.n;
-  const data = new Float32Array(n * 3 * 12);
-  for (let t = 0; t < n; t++) {
-    const o = t * 9;
+  const uv = j.uv ? new Float32Array(b64(j.uv).buffer) : null;
+  const ti = j.ti ? new Uint16Array(b64(j.ti).buffer) : null;
+  // The triangles in runs by picture (plain first), one draw per run.
+  const idx = [...Array(n).keys()];
+  if (ti) idx.sort((a, b) => ti[a] - ti[b]);
+  const runs = [];
+  for (let r = 0; r < n; r++) { const k = ti ? ti[idx[r]] : 0;
+    if (!runs.length || runs[runs.length-1].k !== k) runs.push({ k, start: r, count: 0 });
+    runs[runs.length-1].count++; }
+  for (const run of runs) run.pic = run.k ? j.tex[run.k-1] : null;
+  const data = new Float32Array(n * 3 * 14);
+  for (let r = 0; r < n; r++) {
+    const t = idx[r], o = t * 9;
     const ax = pos[o], ay = pos[o+1], az = pos[o+2];
     const ux = pos[o+3]-ax, uy = pos[o+4]-ay, uz = pos[o+5]-az;
     const vx = pos[o+6]-ax, vy = pos[o+7]-ay, vz = pos[o+8]-az;
@@ -153,10 +195,11 @@ function makeBlock(j) {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const c = t*6;
     for (let k = 0; k < 3; k++) {
-      const d = (t*3+k)*12;
+      const d = (r*3+k)*14;
       data.set([pos[o+k*3], pos[o+k*3+1], pos[o+k*3+2], nx, ny, nz,
                 rgb[c]/255, rgb[c+1]/255, rgb[c+2]/255,
-                rgb[c+3]/255, rgb[c+4]/255, rgb[c+5]/255], d);
+                rgb[c+3]/255, rgb[c+4]/255, rgb[c+5]/255,
+                uv ? uv[t*6+k*2] : 0, uv ? uv[t*6+k*2+1] : 0], d);
     }
   }
   const buf = gl.createBuffer();
@@ -167,7 +210,7 @@ function makeBlock(j) {
     ln = lines.length / 3;
     if (ln) { lbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lbuf);
       gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW); } }
-  return { pos, buf, n, lbuf, ln };
+  return { pos, buf, n, lbuf, ln, runs, bb: j.bb || null };
 }
 // ---- camera -------------------------------------------------------------------
 const cam = { target: [0,0,0], dist: 20, yaw: -1.2, pitch: 0.5, fov: 45 };
@@ -205,6 +248,19 @@ function project(p, M) {
   return [(x/w*0.5+0.5)*canvas.clientWidth, (0.5-y/w*0.5)*canvas.clientHeight];
 }
 
+// A figure that faces whoever looks turns about its foot toward this
+// camera: the model matrix of its block, and that turn for the light.
+function turned(b, M) {
+  if (!b.bb) return null;
+  const [ax, ay, az, yaw] = b.bb, e = M.e;
+  const a = Math.atan2(e[1]-ay, e[0]-ax) - yaw, c = Math.cos(a), s = Math.sin(a);
+  const model = [c,s,0,0, -s,c,0,0, 0,0,1,0, ax-c*ax+s*ay, ay-s*ax-c*ay, 0,1];
+  const m = new Array(16).fill(0);
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) for (let k=0;k<4;k++)
+    m[j*4+i] += M.m[k*4+i]*model[j*4+k];
+  return { mvp: new Float32Array(m), rot: new Float32Array([c,s,0, -s,c,0, 0,0,1]) };
+}
+const IDENT3 = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
 // ---- draw ---------------------------------------------------------------------
 let dirty = true;
 function draw() { requestAnimationFrame(draw); render(); }
@@ -222,20 +278,33 @@ function render() {
   gl.uniformMatrix4fv(uM, false, mvp);
   // Faces a hair behind, so the edges on them draw whole, as in the app.
   gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
+  gl.uniform1i(uImg, 0); gl.activeTexture(gl.TEXTURE0);
   for (const id of order) { const b = blocks.get(id); if (!b || !b.n) continue;
+    const tm = turned(b, M);
+    gl.uniformMatrix4fv(uM, false, tm ? tm.mvp : mvp);
+    gl.uniformMatrix3fv(uR, false, tm ? tm.rot : IDENT3);
+    gl.uniform1f(uUnlit, tm ? 1 : 0);       // a figure shows its picture as drawn
     gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
-    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 48, 0);
-    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 48, 12);
-    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 48, 24);
-    gl.enableVertexAttribArray(aB); gl.vertexAttribPointer(aB, 3, gl.FLOAT, false, 48, 36);
-    gl.drawArrays(gl.TRIANGLES, 0, b.n*3); }
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 56, 0);
+    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 56, 12);
+    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 56, 24);
+    gl.enableVertexAttribArray(aB); gl.vertexAttribPointer(aB, 3, gl.FLOAT, false, 56, 36);
+    gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 56, 48);
+    for (const run of b.runs) {
+      const pic = run.pic ? picture(run.pic) : null;
+      if (pic && pic.ready) { gl.bindTexture(gl.TEXTURE_2D, pic.tex); gl.uniform1f(uUse, 1); }
+      else gl.uniform1f(uUse, 0);
+      gl.drawArrays(gl.TRIANGLES, run.start*3, run.count*3); } }
+  gl.uniform1f(uUse, 0);
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.disableVertexAttribArray(aN); gl.disableVertexAttribArray(aC); gl.disableVertexAttribArray(aB);
+  gl.disableVertexAttribArray(aT);
   if (look.edges !== false) {
     gl.useProgram(lprog);
     gl.uniformMatrix4fv(luM, false, mvp);
     gl.uniform3fv(luC, new Float32Array(look.edge));
     for (const id of order) { const b = blocks.get(id); if (!b || !b.lbuf) continue;
+      const tm = turned(b, M); gl.uniformMatrix4fv(luM, false, tm ? tm.mvp : mvp);
       gl.bindBuffer(gl.ARRAY_BUFFER, b.lbuf);
       gl.enableVertexAttribArray(laP); gl.vertexAttribPointer(laP, 3, gl.FLOAT, false, 12, 0);
       gl.drawArrays(gl.LINES, 0, b.ln); }

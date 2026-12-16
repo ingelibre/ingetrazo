@@ -145,11 +145,73 @@ def test_blocks_are_cached_per_object():
     assert first[1] not in sb.blocks and len(fourth) == 2
 
 
+def _png(path, w=4, h=2):
+    from PySide6.QtGui import QColor, QImage
+    img = QImage(w, h, QImage.Format_ARGB32)
+    img.fill(QColor(200, 30, 30))
+    img.save(str(path))
+    return str(path)
+
+
+def test_pictures_figures_and_images_reach_the_guests(tmp_path):
+    """Marco, 13-12: the phone showed a car's wheels and the engineer
+    figure as flat colour. A textured face sends its picture and UVs, a
+    face-me figure its foot and facing (the guest turns it) with the
+    picture spanning it, a reference image a textured quad — and the
+    server hands out those pictures, and no other file."""
+    import base64
+    import numpy as np
+    from core.group import Group
+    from core.image_plane import ImagePlane
+    from core.mesh import Mesh
+    from core.scene import Scene
+    from en_vivo.escena import SceneBlocks, TEXTURES
+    pic = _png(tmp_path / "rueda.png")
+    s = Scene()
+    m = Mesh()
+    f = m.add_face([V(0, 0, 0), V(2, 0, 0), V(2, 1, 0), V(0, 1, 0)])
+    f.attrs["texture"] = {"path": pic, "sw": 2.0, "sh": 1.0}
+    s.groups.append(Group(mesh=m))
+    fm = Mesh()
+    ff = fm.add_face([V(5, 0, 0), V(5.7, 0, 0), V(5.7, 0, 1.7), V(5, 0, 1.7)])
+    ff.attrs["texture"] = {"path": pic, "sw": 0.7, "sh": 1.7}
+    fig = Group(mesh=fm)
+    fig.billboard = True
+    s.groups.append(fig)
+    s.image_planes.append(ImagePlane(pic, V(0, 5, 0), V(2, 0, 0), V(0, 1, 0)))
+    sb = SceneBlocks()
+    order = sb.update(s)
+    blocks = [sb.blocks[b] for b in order]
+    worn = [b for b in blocks if b.get("tex")]
+    assert len(worn) == 3                       # face, figure, image
+    tid = worn[0]["tex"][0]
+    assert TEXTURES[tid] == pic
+    figure = next(b for b in blocks if "bb" in b)
+    assert figure["bb"][:3] == pytest.approx([5.35, 0.0, 0.0], abs=1e-4)
+    assert figure["lines"] == ""                 # no rectangle round it
+    uv = np.frombuffer(base64.b64decode(figure["uv"]), dtype=np.float32)
+    assert uv.min() == pytest.approx(0.0) and uv.max() == pytest.approx(1.0)
+    srv = LiveServer(host="127.0.0.1")
+    srv.start()
+    try:
+        srv.publish(order=order, blocks=sb.blocks, textures={tid: pic})
+        base = f"http://127.0.0.1:{srv.port}"
+        k = srv.view_key
+        with urllib.request.urlopen(f"{base}/api/tex/{tid}?k={k}") as r:
+            assert r.headers["Content-Type"] == "image/png"
+            assert r.read() == Path(pic).read_bytes()
+        for bad in (f"/api/tex/{tid}?k=wrong", "/api/tex/nothere?k=" + k,
+                    "/api/tex/..%2F..%2Fetc%2Fpasswd?k=" + k):
+            with pytest.raises(urllib.error.HTTPError):
+                urllib.request.urlopen(base + bad)
+    finally:
+        srv.stop()
+
+
 @pytest.fixture
 def win(tmp_path, monkeypatch):
-    store = tmp_path / "settings"
-    store.mkdir()
-    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(store))
+    # The settings stay in the suite's own folder (conftest): pointing
+    # QSettings elsewhere here outlived the test and broke later files.
     import core.extensions as extensions
     monkeypatch.setattr(extensions, "user_plugins_dir",
                         lambda: tmp_path / "plugins")

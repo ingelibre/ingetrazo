@@ -135,8 +135,13 @@ def make_session(app):
             if self._dirty:
                 self._dirty = False
                 order = self.blocks.update(self.app.scene)
+                from .escena import TEXTURES
+                worn = {t for b in order
+                        for t in self.blocks.blocks.get(b, {}).get("tex", ())}
                 publish.update(order=order, blocks=self.blocks.blocks,
-                               comments=self.comments())
+                               comments=self.comments(),
+                               textures={t: TEXTURES[t] for t in worn
+                                         if t in TEXTURES})
             if self.follow_camera:
                 cam = camera_of(self.app.viewport)
                 if cam != self._last_cam:
@@ -245,7 +250,7 @@ def _panel(app, session, t):
 def setup(app) -> None:
     t = texts()
     session = make_session(app)
-    app.add_panel(t["panel"], _panel(app, session, t))
+    app.add_panel(t["panel"], _panel(app, session, t), icon="panel_live")
     app._en_vivo = session
     try:
         from PySide6.QtWidgets import QApplication
