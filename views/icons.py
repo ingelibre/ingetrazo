@@ -3174,6 +3174,94 @@ def _panel_render(p, ink):
                    QPointF(37 + 8.5 * dx, 11 + 8.5 * dy))
 
 
+def _panel_live(p, ink):
+    # Sharing live: a dot in the accent sending waves to both sides.
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(_accent())
+    p.drawEllipse(QPointF(24, 24), 4.5, 4.5)
+    p.restore()
+    p.setBrush(Qt.NoBrush)
+    for r in (10.5, 18.0):
+        box = QRectF(24 - r, 24 - r, 2 * r, 2 * r)
+        p.drawArc(box, -40 * 16, 80 * 16)            # to the right
+        p.drawArc(box, 140 * 16, 80 * 16)            # to the left
+
+
+def _hard_hat_head(p, ink, cx, cy):
+    """A head with a hard hat on it, for the walkthrough's figures: the
+    head a disc, the hat a dome with a brim over it."""
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(QBrush(ink))
+    p.drawPath(_disc(cx, cy, 3.4))
+    dome = QPainterPath()
+    dome.moveTo(cx - 5.0, cy - 2.2)
+    dome.arcTo(QRectF(cx - 5.0, cy - 7.6, 10.0, 10.8), 180.0, -180.0)
+    dome.closeSubpath()
+    p.drawPath(dome)
+    p.restore()
+    p.setPen(_rpen(ink, 2.2))
+    p.drawLine(QPointF(cx - 6.8, cy - 2.2), QPointF(cx + 6.8, cy - 2.2))
+
+
+def _walkthrough_play(p, ink):
+    # Walkthrough ▸ Play: our engineer in his hard hat, striding, and a play
+    # triangle in the accent — start walking through the model.
+    _hard_hat_head(p, ink, 18.0, 11.0)
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(18.0, 17.0), QPointF(16.5, 28.0))        # body
+    p.drawPolyline([QPointF(11.0, 26.0), QPointF(14.0, 20.0),
+                    QPointF(18.0, 18.5)])                       # arm back
+    p.drawPolyline([QPointF(18.0, 18.5), QPointF(22.0, 22.0),
+                    QPointF(25.0, 25.5)])                       # arm forward
+    p.drawPolyline([QPointF(16.5, 28.0), QPointF(12.0, 34.0),
+                    QPointF(9.5, 41.0)])                        # leg back
+    p.drawPolyline([QPointF(16.5, 28.0), QPointF(21.0, 34.0),
+                    QPointF(21.5, 41.0)])                       # leg forward
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(_accent())
+    p.drawPolygon(QPolygonF([QPointF(29.0, 26.0), QPointF(29.0, 42.0),
+                             QPointF(42.0, 34.0)]))
+    p.restore()
+
+
+def _walkthrough_sit(p, ink):
+    # Walkthrough ▸ Sit / stand: the engineer seated on a chair drawn in the
+    # accent.
+    _hard_hat_head(p, ink, 20.0, 10.0)
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(19.0, 16.0), QPointF(18.0, 28.0))        # back
+    p.drawPolyline([QPointF(19.0, 18.0), QPointF(24.0, 23.0),
+                    QPointF(29.0, 23.0)])                       # arm
+    p.drawPolyline([QPointF(18.0, 28.0), QPointF(29.0, 28.0),
+                    QPointF(30.0, 39.0), QPointF(33.5, 39.0)])  # leg
+    p.setPen(_rpen(_accent(), 3.0))
+    p.drawLine(QPointF(12.5, 32.0), QPointF(31.0, 32.0))        # seat
+    p.drawLine(QPointF(13.5, 32.0), QPointF(13.5, 42.0))
+    p.drawLine(QPointF(29.0, 32.0), QPointF(29.0, 42.0))
+    p.drawLine(QPointF(12.5, 32.0), QPointF(12.5, 17.0))        # chair back
+
+
+def _walkthrough_exit(p, ink):
+    # Walkthrough ▸ Leave: an open door and an accent arrow going out of it.
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawPolyline([QPointF(27.0, 15.0), QPointF(27.0, 8.0),
+                    QPointF(9.0, 8.0), QPointF(9.0, 40.0),
+                    QPointF(27.0, 40.0), QPointF(27.0, 33.0)])  # the frame
+    leaf = QPolygonF([QPointF(9.0, 8.0), QPointF(19.0, 12.0),
+                      QPointF(19.0, 44.0), QPointF(9.0, 40.0)])
+    p.drawPolygon(leaf)                                         # the door
+    p.setPen(_rpen(_accent(), 3.2))
+    p.drawLine(QPointF(23.0, 24.0), QPointF(40.0, 24.0))
+    p.drawPolyline([QPointF(34.0, 18.0), QPointF(40.5, 24.0),
+                    QPointF(34.0, 30.0)])
+
+
 def _accent_line(p, width: float = 3.0) -> None:
     pen = _Pen(_accent(), width)
     pen.setCapStyle(Qt.RoundCap)
@@ -3625,6 +3713,10 @@ _DRAW = {
     "panel_properties": _panel_properties, "panel_bim": _panel_bim,
     "panel_terrain": _panel_terrain, "panel_browser": _panel_browser,
     "panel_ai": _panel_ai, "panel_render": _panel_render,
+    "panel_live": _panel_live,
+    "walkthrough_play": _walkthrough_play,
+    "walkthrough_sit": _walkthrough_sit,
+    "walkthrough_exit": _walkthrough_exit,
     "shape_ball": _shape_ball, "shape_cube": _shape_cube,
     "shape_corner": _shape_corner, "shape_cloth": _shape_cloth,
     "shape_floor": _shape_floor, "shape_room": _shape_room,

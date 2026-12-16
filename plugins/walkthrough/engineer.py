@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
+"""The engineer who walks the model: an adult man in a white hard hat, navy
+shirt, orange safety vest with grey reflective bands, blue work trousers and
+tan boots, his hands free — the figure of the library's
+``ingeniero.png``, as a real 3D person.
+
+``engineer.npz`` holds the mesh at rest — positions, smooth normals,
+per-corner colours, four bone weights a vertex — and the 22 bones that move
+it; ``motion.npz`` the clips: standing, walking and running (one gait cycle
+each, blended by the speed at the same point of the stride), sitting down
+and getting up, sitting on a seat of any height or on the floor, the jump's
+rise and fall, and climbing. A frame blends the clips' bone rotations
+(quaternions), works out the bones and skins the mesh with them (linear
+blend skinning, numpy): under a millisecond. ``LICENSES.md`` lists where
+every part comes from, ``tools/README.md`` how it is made.
+
+Units are metres. The character's own frame: x to his right, y forward,
+z up, the soles on z = 0 when he stands.
+"""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+
+DATA = Path(__file__).with_name("engineer.npz")
+
+
+def _load():
+    with np.load(DATA) as d:
+        return {k: d[k] for k in d.files}
+
+
+_D = _load()
+BONES = tuple(str(n) for n in _D["bone_names"])
+BONE_INDEX = {name: i for i, name in enumerate(BONES)}
+PARENT = [int(p) for p in _D["bone_parents"]]
+HEAD = _D["bone_heads"].astype(np.float64)          # rest pivots
+OFFSET = np.array([HEAD[i] - (HEAD[p] if p >= 0 else 0.0)
+                   for i, p in enumerate(PARENT)])
+#: Heel and toe of each boot (character frame, at rest) and their bones:
+#: what has to touch the floor while he stands, walks or runs.
+SOLE_BONE = _D["sole_bone"].astype(int)
+SOLE_POINT = _D["sole_point"].astype(np.float64)
+
+# ---- Motion -------------------------------------------------------------------------
+# ``motion.npz`` (``tools/from_glb.py``) holds, per clip, each frame's bone
+# rotations — quaternions (x, y, z, w) in the parent's frame, from the rest
+# stance — and the hips' offset from where they rest, at FPS frames a
+# second. The walk and the run are one gait cycle each, from the left heel
+# strike, travelling in place (the walker moves him), the stance foot held
+# still on the floor; the other clips loop or are played once.
+MOTION = Path(__file__).with_name("motion.npz")
+
+
+def _load_motion():
+    clips, cycles = {}, {}
+    with np.load(MOTION) as d:
+        fps = float(d["fps"])
+        for k in d.files:
+            if k.endswith("/rot"):
+                name = k[:-4]
+                clips[name] = (d[k].astype(np.float64),
+                               d[name + "/root"].astype(np.float64))
+            elif k.endswith("/cycle"):
+                cycles[k[:-6]] = [float(v) for v in d[k]]
+    return fps, clips, cycles
+
+
+FPS, _CLIPS, _CYCLES = _load_motion()
+#: The gait cycles: ``stride`` — metres he goes forward in one cycle (two
+#: steps), ``period`` — its seconds as captured, ``stance`` — the part of
+#: the cycle a foot stands on the floor.
+WALK = dict(zip(("stride", "period", "stance", "strike"), _CYCLES["walk"]))
+RUN = dict(zip(("stride", "period", "stance", "strike"), _CYCLES["run"]))
+#: Climbing a cat ladder, when the motion has it (else None): ``rise`` —
+#: metres he goes up in one cycle, ``period`` — its seconds, ``reach`` —
+#: how far ahead of his hips his hands hold the rungs.
+CLIMB = (dict(zip(("rise", "period", "reach"), _CYCLES["climb"][:3]))
+         if "climb" in _CLIPS and "climb" in _CYCLES else None)
+
+
+def quat_matrices(q):
+    """(…, 4) quaternions (x, y, z, w), normalised here → (…, 3, 3)."""
+    q = q / np.linalg.norm(q, axis=-1, keepdims=True)
+    x, y, z, w = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    m = np.empty(q.shape[:-1] + (3, 3))
+    m[..., 0, 0] = 1 - 2 * (y * y + z * z)
+    m[..., 0, 1] = 2 * (x * y - z * w)
+    m[..., 0, 2] = 2 * (x * z + y * w)
+    m[..., 1, 0] = 2 * (x * y + z * w)
+    m[..., 1, 1] = 1 - 2 * (x * x + z * z)
+    m[..., 1, 2] = 2 * (y * z - x * w)
+    m[..., 2, 0] = 2 * (x * z - y * w)
+    m[..., 2, 1] = 2 * (y * z + x * w)
+    m[..., 2, 2] = 1 - 2 * (x * x + y * y)
+    return m
+
+
+def matrix_quat(r):
+    """A 3×3 rotation → its quaternion (x, y, z, w)."""
+    t = r[0, 0] + r[1, 1] + r[2, 2]
+    if t > 0:
+        s = math.sqrt(t + 1.0) * 2
+        return np.array([(r[2, 1] - r[1, 2]) / s, (r[0, 2] - r[2, 0]) / s,
+                         (r[1, 0] - r[0, 1]) / s, 0.25 * s])
+    if r[0, 0] > r[1, 1] and r[0, 0] > r[2, 2]:
+        s = math.sqrt(1.0 + r[0, 0] - r[1, 1] - r[2, 2]) * 2
+        return np.array([0.25 * s, (r[0, 1] + r[1, 0]) / s,
+                         (r[0, 2] + r[2, 0]) / s, (r[2, 1] - r[1, 2]) / s])
+    if r[1, 1] > r[2, 2]:
+        s = math.sqrt(1.0 + r[1, 1] - r[0, 0] - r[2, 2]) * 2
+        return np.array([(r[0, 1] + r[1, 0]) / s, 0.25 * s,
+                         (r[1, 2] + r[2, 1]) / s, (r[0, 2] - r[2, 0]) / s])
+    s = math.sqrt(1.0 + r[2, 2] - r[0, 0] - r[1, 1]) * 2
+    return np.array([(r[0, 2] + r[2, 0]) / s, (r[1, 2] + r[2, 1]) / s,
+                     0.25 * s, (r[1, 0] - r[0, 1]) / s])
+
+
+# ---- Poses --------------------------------------------------------------------------
+# A pose is a dict: "rot", every bone's quaternion in its parent's frame
+# (B, 4), and "root", the hips' offset from rest in metres (his right,
+# forward, up).
+def _same_side(q, ref):
+    """``q`` turned onto ``ref``'s hemisphere, bone by bone (q and -q are
+    the same rotation; blending needs them on the same side)."""
+    return q * np.where((q * ref).sum(axis=-1, keepdims=True) < 0.0, -1.0, 1.0)
+
+
+def _sample(name, u, cyclic=True):
+    """Clip ``name`` at frame ``u`` (fractional; wrapping round a loop)."""
+    rot, root = _CLIPS[name]
+    n = len(rot)
+    if cyclic:
+        u %= n
+        i0 = int(u)
+        i1 = (i0 + 1) % n
+    else:
+        u = min(max(u, 0.0), n - 1.0)
+        i0 = min(int(u), n - 2)
+        i1 = i0 + 1
+    w = u - i0
+    q = rot[i0] * (1.0 - w) + _same_side(rot[i1], rot[i0]) * w
+    return {"rot": q, "root": root[i0] * (1.0 - w) + root[i1] * w}
+
+
+def idle_pose(t):
+    """Standing at ease — breathing, the weight shifting from foot to foot
+    — ``t`` seconds into the loop."""
+    return _sample("idle", t * FPS)
+
+
+def gait_pose(phase, run):
+    """Walking (``run`` 0) or running (1), or between, ``phase`` radians
+    into the cycle (0: the left heel strikes)."""
+    u = (phase / (2.0 * math.pi)) % 1.0
+    poses = []
+    if run < 1.0:
+        poses.append((1.0 - run, _sample("walk", u * len(_CLIPS["walk"][0]))))
+    if run > 0.0:
+        poses.append((run, _sample("run", u * len(_CLIPS["run"][0]))))
+    return mix(poses)
+
+
+def climb_pose(phase):
+    """Up a cat ladder, ``phase`` radians into the climbing cycle (it is
+    played backwards going down)."""
+    u = (phase / (2.0 * math.pi)) % 1.0
+    return _sample("climb", u * len(_CLIPS["climb"][0]))
+
+
+def air_pose(rising):
+    """In the air, of a running jump: going up, or coming down."""
+    return _sample("air", 0.0 if rising else 1.0, cyclic=False)
+
+
+def _thighs_z(pose):
+    rots, pos = bone_matrices(pose)
+    return 0.5 * (pos[BONE_INDEX["thigh_l"]][2] + pos[BONE_INDEX["thigh_r"]][2])
+
+
+
+
+def sit_pose(seat, t=0.0, settle=1.0, rising=False):
+    """Sitting on a seat ``seat`` metres over his feet's floor — or on the
+    floor itself under ~0.2 m — ``t`` seconds into the sitting loop.
+    ``settle`` < 1: on the way down to a seat (``rising``: up from it), that
+    far through; on the floor it is a blend, done by the walker."""
+    if seat < 0.22:
+        p = _sample("sitfloor", t * FPS)
+        p["root"] = p["root"] + [0.0, 0.0, seat]
+        return p
+    if settle < 1.0:
+        name = "standup" if rising else "sitdown"
+        n = len(_CLIPS[name][0])
+        p = _sample(name, ((1.0 - settle) if rising else settle) * (n - 1),
+                    cyclic=False)
+    else:
+        p = _sample("sit", t * FPS)
+    p = _fit_seat(p, (seat - SEAT) * min(1.0, settle))
+    # Back onto the seat: the transitions start (end) standing SIT_BACK in
+    # front of the seated hips — the anchor is where he stands, so the
+    # whole sitting motion is drawn that much behind it.
+    back = SIT_BACK["up" if rising else "down"]
+    if back:
+        p = {"rot": p["rot"], "root": p["root"] - [0.0, back, 0.0]}
+    return p
+
+
+def _fit_seat(pose, dz):
+    """The hips ``dz`` higher (a higher seat) or lower, the feet left on
+    the floor where they were: each leg bent or stretched to reach them
+    (two-bone IK, the knee in the plane it already bends in)."""
+    if abs(dz) < 1e-4:
+        return pose
+    rots, pos = bone_matrices(pose)
+    goals = {s: pos[BONE_INDEX["foot_" + s]].copy() for s in ("l", "r")}
+    pose = {"rot": pose["rot"].copy(), "root": pose["root"] + [0.0, 0.0, dz]}
+    rots, pos = bone_matrices(pose)
+    for s, goal in goals.items():
+        th, ca, fo = (BONE_INDEX[b + "_" + s] for b in ("thigh", "calf", "foot"))
+        a = float(np.linalg.norm(OFFSET[ca]))
+        b = float(np.linalg.norm(OFFSET[fo]))
+        hip, knee = pos[th], pos[ca]
+        d = goal - hip
+        dist = min(float(np.linalg.norm(d)), (a + b) * 0.999)
+        dn = d / max(float(np.linalg.norm(d)), 1e-9)
+        pole = knee - hip - dn * float((knee - hip) @ dn)
+        pole /= max(float(np.linalg.norm(pole)), 1e-9)
+        ca_ = (a * a + dist * dist - b * b) / (2.0 * a * dist)
+        new_knee = hip + a * (dn * ca_ + pole * math.sqrt(max(0.0, 1.0 - ca_ * ca_)))
+        g_th = _turn(knee - hip, new_knee - hip) @ rots[th]
+        g_ca = _turn(knee - hip, new_knee - hip) @ rots[ca]
+        ankle = new_knee + g_ca @ OFFSET[fo]
+        g_ca = _turn(ankle - new_knee, hip + dn * dist - new_knee) @ g_ca
+        q = pose["rot"]
+        q[th] = matrix_quat(rots[PARENT[th]].T @ g_th)
+        q[ca] = matrix_quat(g_th.T @ g_ca)
+        q[fo] = matrix_quat(g_ca.T @ rots[fo])       # the foot keeps its turn
+    return pose
+
+
+def _turn(a, b):
+    """The smallest rotation taking direction ``a`` to ``b``."""
+    a = a / np.linalg.norm(a)
+    b = b / np.linalg.norm(b)
+    v = np.cross(a, b)
+    c = float(a @ b)
+    vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + vx + vx @ vx / max(1.0 + c, 1e-9)
+
+
+def mix(poses):
+    """The blend of ``[(weight, pose), …]`` (weights summing to 1)."""
+    rot = root = ref = None
+    for w, p in poses:
+        if w <= 0.0:
+            continue
+        q = p["rot"]
+        if ref is None:
+            ref = q
+            rot, root = w * q, w * p["root"]
+        else:
+            rot = rot + w * _same_side(q, ref)
+            root = root + w * p["root"]
+    if rot is None:
+        return {"rot": np.tile([0.0, 0.0, 0.0, 1.0], (len(BONES), 1)),
+                "root": np.zeros(3)}
+    return {"rot": rot, "root": root}
+
+
+# ---- Forward kinematics ------------------------------------------------------------
+def bone_matrices(pose):
+    """``(R (B,3,3), t (B,3))``: each bone's rotation and pivot in the
+    character's frame for ``pose``."""
+    local = quat_matrices(pose["rot"])
+    n = len(BONES)
+    rots = np.empty((n, 3, 3))
+    pos = np.empty((n, 3))
+    for i in range(n):
+        p = PARENT[i]
+        if p < 0:
+            rots[i] = local[i]
+            pos[i] = OFFSET[i] + pose["root"]
+        else:
+            rots[i] = rots[p] @ local[i]
+            pos[i] = pos[p] + rots[p] @ OFFSET[i]
+    return rots, pos
+
+
+#: How high the captured seat was: the hips' joints 0.10 m over it.
+SEAT = _thighs_z(_sample("sit", 0.0)) - 0.10 if "sit" in _CLIPS else 0.45
+
+
+def _pelvis_y(pose):
+    return float(bone_matrices(pose)[1][BONE_INDEX["pelvis"]][1])
+
+
+def _sit_back():
+    """How far in front of the seated hips the sitting-down clip starts
+    and the standing-up clip ends (his standing hips): what sit_pose takes
+    back, so he stands where the walker's anchor is and sits behind it."""
+    if not all(c in _CLIPS for c in ("sit", "sitdown", "standup")):
+        return {"down": 0.0, "up": 0.0}
+    seated = _pelvis_y(_sample("sit", 0.0))
+    up = _sample("standup", len(_CLIPS["standup"][0]) - 1, cyclic=False)
+    return {"down": _pelvis_y(_sample("sitdown", 0.0, cyclic=False)) - seated,
+            "up": _pelvis_y(up) - seated}
+
+
+#: Metres from where he stands to his hips once seated (see _sit_back).
+SIT_BACK = _sit_back()
+
+
+def sole_points(rots, pos):
+    """The heels and toes, posed: (4, 3)."""
+    b = SOLE_BONE
+    local = SOLE_POINT - HEAD[b]
+    return np.einsum("kij,kj->ki", rots[b], local) + pos[b]
+
+
+def sole_height(rots, pos):
+    """The lowest point of the two soles, in the character's frame."""
+    return float(sole_points(rots, pos)[:, 2].min())
+
+
+class Engineer:
+    """The figure: the mesh loaded once, skinned and placed each frame."""
+
+    def __init__(self) -> None:
+        self.rest = _D["co"].astype(np.float32)
+        nr = _D["nr"].astype(np.float32)
+        self.rest_normals = nr / np.maximum(
+            np.linalg.norm(nr, axis=1, keepdims=True), 1e-6)
+        self.faces = _D["tris"].astype(np.int32)
+        #: (T, 3, 3): each corner's colour, RGB 0–1.
+        self.colors = np.ascontiguousarray(_D["col"].astype(np.float32) / 255.0)
+        self.bone_of = _D["wi"].astype(np.intp)
+        w = _D["ww"].astype(np.float32)
+        self.weights = w / np.maximum(w.sum(axis=1, keepdims=True), 1e-6)
+        self.normals = None              # the last triangles' (T, 3, 3)
+        self._xyz = tuple(np.ascontiguousarray(self.rest[:, i]) for i in range(3))
+        self._nxyz = tuple(np.ascontiguousarray(self.rest_normals[:, i])
+                           for i in range(3))
+        self._verts = np.empty_like(self.rest)
+        self._flat_faces = self.faces.ravel()
+        self._wdense = np.zeros((len(self.rest), len(BONES)), np.float32)
+        np.add.at(self._wdense, (np.arange(len(self.rest))[:, None],
+                                 self.bone_of), self.weights)
+        self._nrm = np.empty_like(self.rest)
+
+    @property
+    def triangle_count(self) -> int:
+        return len(self.faces)
+
+    def pose_frame(self, pose, plant=True):
+        """``(R, t)`` for ``pose``, the hips raised or lowered so the lower
+        sole touches z = 0 when ``plant`` (walking, standing)."""
+        rots, pos = bone_matrices(pose)
+        if plant:
+            pos = pos - np.array([0.0, 0.0, sole_height(rots, pos)])
+        return rots, pos
+
+    def triangles(self, frame, position, heading):
+        """The posed figure in the world: ``frame`` from :meth:`pose_frame`,
+        his feet at ``position``, facing ``heading`` (radians from +x).
+        Its smooth normals are left in :attr:`normals`."""
+        rots, pos = frame
+        # Character → world: his forward (+y) along the heading.
+        h = heading - math.pi / 2.0
+        ch, sh = math.cos(h), math.sin(h)
+        world = np.array([[ch, -sh, 0.0], [sh, ch, 0.0], [0.0, 0.0, 1.0]])
+        r = np.einsum("ij,bjk->bik", world, rots)
+        t = ((pos - np.einsum("bij,bj->bi", rots, HEAD)) @ world.T
+             + np.asarray(position, dtype=np.float64))
+        # Linear blend skinning: each vertex's bones' 3×4 matrices, weighted
+        # and summed — one (V, B) @ (B, 12) product.
+        mats = np.concatenate([r.reshape(-1, 9), t], axis=1).astype(np.float32)
+        m = self._wdense @ mats
+        x, y, z = self._xyz
+        verts = self._verts
+        nrm = self._nrm
+        nx, ny, nz = self._nxyz
+        for i in range(3):
+            a, b, c = m[:, 3 * i], m[:, 3 * i + 1], m[:, 3 * i + 2]
+            verts[:, i] = a * x + b * y + c * z + m[:, 9 + i]
+            nrm[:, i] = a * nx + b * ny + c * nz
+        f = self._flat_faces
+        self.normals = np.take(nrm, f, axis=0).reshape(-1, 3, 3)
+        return np.take(verts, f, axis=0).reshape(-1, 3, 3)
+
+
+def head_extent():
+    """``(chin, crown)``: the heights of the bare head standing at rest — an
+    adult's is about an eighth to a seventh of his height."""
+    chin, crown = _D["head_extent"]
+    return float(chin), float(crown)

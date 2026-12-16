@@ -1726,6 +1726,40 @@ class PickingMixin:
             return None
         return float(t)
 
+    def ray_distance_past(self, origin: QVector3D, direction: QVector3D,
+                          reach: float | None, passable):
+        """:meth:`ray_distance` that goes on through the faces
+        ``passable(face, placement)`` says are not solid (water, for a
+        walk): the nearest VISIBLE face that is, or ``None``. Asks the
+        faces the ray meets only when the plain query met one, so a ray
+        that meets nothing costs what it did."""
+        t = Viewport.ray_distance(self, origin, direction, reach)
+        if t is None:
+            return None
+        import numpy as np
+        near = (("ray", origin, direction) if reach is None
+                else ("ray", origin, direction, float(reach)))
+        nat = (self._lazy_native() if hasattr(self, "_lazy_native")
+               else None)
+        idx = self._pick_index(near="skip" if nat is not None else near)
+        if idx is None:
+            return t
+        hits = Viewport._face_hits(self, idx, origin, direction, "vis")
+        if hits is None or not len(hits.t):
+            return t
+        for i in np.argsort(hits.t):
+            ti = float(hits.t[i])
+            if reach is not None and ti > reach:
+                return None
+            face, _owner = hits.ent(int(i))
+            try:
+                through = passable(face, hits.place(int(i)))
+            except Exception:  # noqa: BLE001 — an odd face is solid
+                through = False
+            if not through:
+                return ti
+        return None
+
     def _ray_hits(self, idx, origin, direction, ent_mask,
                   reduce_global: bool = False, reach: float | None = None,
                   own: bool = True):

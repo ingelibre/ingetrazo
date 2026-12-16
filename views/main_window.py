@@ -1046,6 +1046,8 @@ class MainWindow(QMainWindow):
         from views.gamepad_input import current_settings
         settings = current_settings()
         vp = self.viewport
+        if settings.enabled and self._gamepad_to_walk(vp, sample, dt, settings):
+            return
         # The point the eye turns about: the object selected last, or the
         # world point under the mouse when nothing is selected.
         pivot = vp.navigation_pivot() if settings.enabled else None
@@ -1053,8 +1055,41 @@ class MainWindow(QMainWindow):
                          pivot=pivot):
             vp.update()
 
+    def _gamepad_walkers(self, vp):
+        """Who walks with the pad instead of the camera navigation: an
+        extension's interactive session that asks for it (the
+        Walkthrough's engineer), else the active tool when it walks (Walk,
+        First Person)."""
+        session = getattr(vp, "_interactive_session", None)
+        tool = getattr(vp, "active_tool", None)
+        return session, (tool if hasattr(tool, "on_gamepad") else None)
+
+    def _gamepad_to_walk(self, vp, sample, dt, settings) -> bool:
+        """A walk takes the sticks as a game does: True when one did."""
+        session, tool = self._gamepad_walkers(vp)
+        if session is None and tool is None:
+            return False
+        from core.gamepad import shaped
+        walk = shaped(sample, settings)
+        if session is not None and session.gamepad(walk, dt):
+            return True
+        if tool is not None and tool.on_gamepad(vp, walk, dt):
+            vp.update()
+            return True
+        return False
+
     def _on_gamepad_button(self, name: str, down: bool) -> None:
         from views.gamepad_input import current_settings
+        vp = self.viewport
+        session, tool = self._gamepad_walkers(vp)
+        if (session is not None or tool is not None) and (
+                not down or (self.isActiveWindow() and current_settings().enabled)):
+            if session is not None and session.gamepad_button(name, down):
+                return
+            fn = getattr(tool, "on_gamepad_button", None)
+            if fn is not None and fn(vp, name, down):
+                vp.update()
+                return
         action = current_settings().button_actions.get(name, "none")
         if not down:
             # A release still stops a repeat, even when the window lost the

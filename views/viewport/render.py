@@ -3262,34 +3262,69 @@ class RenderMixin:
         self._set_face_lighting(False)
         self._gl.glDisable(GL_POLYGON_OFFSET_FILL)
 
+    def _mesh_overlay_light(self):
+        """``(direction, floor)`` of the light the extensions' meshes take,
+        the style's as the faces' (:meth:`_set_face_lighting`): the fixed
+        light with its 0.62 floor, the camera's with ``CAMERA_AMBIENT``
+        (basic.frag), or None for no light at all (every face its true
+        colour). The meshes are lit here, in numpy, so that smooth normals
+        given per corner shade smoothly in every look."""
+        import numpy as np
+        code = 0
+        try:
+            from core.style import base_face_mode
+            style = self._effective_style()
+            if base_face_mode(style) in ("textures", "shaded", "xray"):
+                code = self._FACE_LIGHT_CODES.get(
+                    getattr(style, "face_lighting", "default"), 0)
+        except Exception:  # noqa: BLE001 — the fixed light, as always
+            code = 0
+        if code == 2:
+            return None
+        if code == 1:
+            f = self.camera.forward()
+            return np.array([-f.x(), -f.y(), -f.z()], dtype=np.float32), 0.55
+        lt = self._LIGHT
+        return np.array([lt.x(), lt.y(), lt.z()], dtype=np.float32), 0.62
+
     def _mesh_overlay_arrays(self):
         """The extensions' meshes of this frame (``add_mesh_overlay``), as
         one float32 array of interleaved position + shaded RGB, or None.
-        Each provider returns ``(triangles, colors)`` or None: ``triangles``
-        (T, 3, 3) in metres, ``colors`` (T, 3) or (3,) RGB 0–1. The shade is
-        the faces' own (0.62–1.0 against the fixed light, as
-        :meth:`_shade_factor`), worked out for all of them at once. A
-        provider that raises is logged once and removed, as an overlay."""
+        Each provider returns None, ``(triangles, colors)`` or
+        ``(triangles, colors, normals)``: ``triangles`` (T, 3, 3) in metres;
+        ``colors`` one (3,) RGB 0–1, (T, 3) one per triangle or (T, 3, 3)
+        one per corner; ``normals`` (T, 3, 3), one per corner, for smooth
+        shading (without them each triangle takes its own plane's light).
+        The shade is the faces' own law (0.62–1.0 against the fixed light,
+        as :meth:`_shade_factor`, or the style's camera light, or none),
+        worked out for all of them at once. A provider that raises is
+        logged once and removed, as an overlay."""
         providers = getattr(self, "_ext_mesh_overlays", None)
         if not providers:
             return None
         import numpy as np
-        lt = self._LIGHT
-        light = np.array([lt.x(), lt.y(), lt.z()], dtype=np.float32)
+        light = self._mesh_overlay_light()
         parts = []
         for fn in list(providers):
             try:
                 got = fn(self)
                 if got is None:
                     continue
-                tris, colors = got
+                tris, colors = got[0], got[1]
+                normals = got[2] if len(got) > 2 else None
                 tris = np.asarray(tris, dtype=np.float32).reshape(-1, 3, 3)
                 if not len(tris):
                     continue
                 colors = np.asarray(colors, dtype=np.float32)
                 if colors.ndim == 1:
                     colors = np.broadcast_to(colors[:3], (len(tris), 3))
-                colors = colors.reshape(len(tris), 3)
+                if colors.size == len(tris) * 9:
+                    colors = colors.reshape(len(tris), 3, 3)
+                else:
+                    colors = colors.reshape(len(tris), 1, 3)
+                if normals is not None:
+                    normals = np.asarray(normals, dtype=np.float32).reshape(
+                        len(tris), 3, 3)
             except Exception:  # noqa: BLE001 — never break the frame
                 import logging
                 logging.getLogger("ingetrazo.plugins").exception(
@@ -3299,14 +3334,24 @@ class RenderMixin:
                 except ValueError:
                     pass
                 continue
-            n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-            length = np.linalg.norm(n, axis=1)
-            d = np.abs(n @ light) / np.maximum(length, 1e-12)
-            shade = np.where(length > 1e-12, 0.62 + 0.38 * d, 0.84375)
-            rgb = np.minimum(colors * shade[:, None], 1.0)
+            if light is None:
+                shade = np.ones((len(tris), 1), dtype=np.float32)
+            elif normals is None:
+                direction, floor = light
+                n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+                length = np.linalg.norm(n, axis=1)
+                d = np.abs(n @ direction) / np.maximum(length, 1e-12)
+                shade = np.where(length > 1e-12, floor + (1.0 - floor) * d,
+                                 0.84375)[:, None]
+            else:
+                direction, floor = light
+                length = np.linalg.norm(normals, axis=2)
+                d = np.abs(normals @ direction) / np.maximum(length, 1e-12)
+                shade = np.where(length > 1e-12, floor + (1.0 - floor) * d,
+                                 0.84375)
             out = np.empty((len(tris), 3, 6), dtype=np.float32)
             out[:, :, :3] = tris
-            out[:, :, 3:] = rgb[:, None, :]
+            out[:, :, 3:] = np.minimum(colors * shade[:, :, None], 1.0)
             parts.append(out.reshape(-1))
         if not parts:
             return None
@@ -3325,7 +3370,9 @@ class RenderMixin:
         raw = data.tobytes()
         self._gl.glEnable(GL_POLYGON_OFFSET_FILL)
         self._gl.glPolygonOffset(1.0, 1.0)
-        self._set_face_lighting(True, baked_color=True)
+        # Lit already (:meth:`_mesh_overlay_light`): the shader keeps the
+        # colours as they come.
+        self._set_face_lighting(False)
         self._ext_mesh_vbo.bind()
         self._ext_mesh_vbo.allocate(raw, len(raw))
         self._ext_mesh_vbo.release()

@@ -281,6 +281,17 @@ def mapped_movements(sample: GamepadSample,
             for key, value in outputs.items()}
 
 
+def shaped(sample: GamepadSample, settings: GamepadSettings) -> GamepadSample:
+    """``sample`` through the dead zone and the fine-control curve, each
+    axis as it is (no mapping, no inversion): what a walk or a game reads.
+    Stick up and right stay positive."""
+    from core.ndof import shape
+    dz = settings.deadzone
+    k = settings.sensitivity
+    return GamepadSample(**{axis: max(-1.0, min(1.0, shape(getattr(sample, axis, 0.0), dz) * k))
+                            for axis in AXES})
+
+
 def apply_gamepad(camera, sample: GamepadSample, dt: float, viewport_h: int,
                   settings: GamepadSettings | None = None, pivot=None) -> bool:
     """Move *camera* (an :class:`core.camera.OrbitCamera`) by one reading

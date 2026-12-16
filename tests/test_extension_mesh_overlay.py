@@ -76,6 +76,31 @@ def test_none_or_empty_draws_nothing_and_per_triangle_colours_work(vp):
     assert b > 200 and r < 30           # the upper one, in its own colour
 
 
+def test_per_corner_colours_and_smooth_normals(vp):
+    """Since 0.6.6 a provider may give a colour per corner, (T, 3, 3), and
+    a normal per corner, ``(triangles, colors, normals)``: the light then
+    follows the normals (smooth shading) instead of the triangle's plane."""
+    red = (1.0, 0.0, 0.0)
+    vp._ext_mesh_overlays.append(lambda view: (TRI, red))
+    flat = _pixel(vp)
+    up = np.broadcast_to(np.float32([0, 0, 1]), (1, 3, 3))
+    vp._ext_mesh_overlays[:] = [lambda view: (TRI, red, up)]
+    assert abs(int(_pixel(vp)[0]) - int(flat[0])) <= 2     # the plane's own
+    # Normals leaning away from the light: the same flat triangle darker.
+    away = np.broadcast_to(np.float32([-0.9, -0.3, 0.3]), (1, 3, 3))
+    vp._ext_mesh_overlays[:] = [lambda view: (TRI, red, away)]
+    assert _pixel(vp)[0] < flat[0] - 20
+    # A colour per corner: red at the bottom two, blue at the top one.
+    corners = np.float32([[[1, 0, 0], [1, 0, 0], [0, 0, 1]]])
+    vp._ext_mesh_overlays[:] = [lambda view: (TRI, corners, up)]
+    low = _pixel(vp, y=int(H * 0.62))
+    high = _pixel(vp, y=int(H * 0.38))
+    assert low[0] > low[2] and high[2] > low[2]
+    # Without normals per-corner colours still work (flat light).
+    vp._ext_mesh_overlays[:] = [lambda view: (TRI, corners)]
+    assert _pixel(vp, y=int(H * 0.62))[0] > 100
+
+
 def test_a_provider_that_raises_is_removed_and_the_frame_survives(vp):
     def broken(view):
         raise RuntimeError("boom")

@@ -1,0 +1,1388 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
+"""The walk itself: an interactive session over the 3D view that moves the
+engineer through the model and keeps the camera behind him.
+
+Everything here only READS the model. The figure is a mesh overlay, the
+help and the map are painter overlays and the camera is put back as it
+was when the walk ends: no undo step, nothing saved, the scene untouched.
+
+Physics are rays against the model's visible faces (``app.cast_ray``, the
+picking index — the Rust engine's when it is on), a handful a frame:
+
+- one down from a little over his knees finds the floor: a rise of up to
+  :data:`STEP_UP` (a stair) is climbed, a drop of up to :data:`STEP_DOWN`
+  is followed, anything more and he falls under gravity;
+- his body is solid: rays ahead at knee, waist, chest and head height
+  across his shoulders, rays down in front of him (a table top, a bench,
+  a low beam) and two to the sides keep him :data:`RADIUS` from things;
+  blocked, he slides along them — only E held takes him through;
+- one from his head back to the camera pulls the camera in front of a
+  wall instead of through it;
+- walking into a cat ladder (rungs ahead, thin and evenly spaced with
+  open space between, a column of rays tells) he climbs it: forward is up,
+  back is down, Space lets go; at the top he steps onto the floor there,
+  at the bottom onto the floor again;
+- C, looking at a bench (a level top at seat height ahead, open above):
+  he walks there, turns his back to it and sits on its edge;
+- E held: a wall or a door ahead no thicker than :data:`THROUGH`, with
+  floor beyond, does not stop him.
+
+The 2D engineer of the model (the scale figure) is where he starts: it is
+hidden for the walk — a passing show/hide, not an edit — and back after.
+"""
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+
+from .engineer import (CLIMB, SIT_BACK, RUN as RUN_GAIT, WALK as WALK_GAIT, Engineer,
+                       air_pose, bone_matrices, climb_pose, gait_pose,
+                       idle_pose, mix, sit_pose, sole_height)
+
+WALK = 1.3            # m/s (the captured walk: 1.2)
+RUN = 3.5             # m/s
+ACCEL = 9.0           # m/s² to reach the speed asked
+DECEL = 12.0          # m/s² to stop
+TURN = 10.0           # rad/s: how fast he turns to the way he goes
+GRAVITY = 9.81
+JUMP = 4.0            # m/s upwards: about 0.8 m high
+RADIUS = 0.30         # how close he comes to a wall
+STEP_UP = 0.35        # the highest rise he steps onto (a stair, a kerb)
+STEP_DOWN = 0.40      # the deepest drop he steps down without falling
+KNEE = STEP_UP + 0.03  # the low wall ray: what it passes over is a step
+CHEST = 1.25          # the high wall ray: a table's top, a window sill
+HEAD = 1.72           # his hard hat's top: a beam lower than this stops him
+#: Where across his shoulders the rays ahead start (metres from his middle).
+BODY_SIDES = (0.0, 0.12, -0.12, 0.22, -0.22)
+EYE = 1.55            # what the camera looks at, over his feet
+SIT_TIME = 0.9        # s to sit down or stand up
+FALL_LIMIT = 200.0    # fallen this far below where he started: back there
+#: Through: with E held he goes through walls, closed doors and furniture
+#: up to this thick, onto the floor beyond; a thicker mass stops him.
+THROUGH = 0.80
+#: A seat (C, looking at it): its top this high over his floor, within
+#: SEAT_LOOK ahead of him and SEAT_CONE either side of where he looks.
+SEAT_RANGE = (0.30, 0.68)
+SEAT_LOOK = 1.8
+SEAT_CONE = 1.05
+#: A cat ladder: rungs at most this thick, this far apart (centre to
+#: centre), at least LADDER_RUNGS of them in the column of rays ahead.
+RUNG_THICK = 0.08
+RUNG_GAP = (0.18, 0.46)
+LADDER_RUNGS = 3
+LADDER_LOOK = 0.9     # how far ahead of his feet the rays look for rungs
+LADDER_RAYS = np.arange(-0.10, 2.40, 0.02)   # their heights over his feet
+#: Climbing: as fast as the captured climb goes up; his hands on the rungs.
+CLIMB_SPEED = CLIMB["rise"] / CLIMB["period"] if CLIMB else 0.0
+CLIMB_GAP = (CLIMB["reach"] + 0.03) if CLIMB else 0.35
+#: One cycle (two steps) covers this much ground walking and running: the
+#: figure's own strides, so the feet keep up with the floor instead of
+#: skating over it.
+CYCLE_WALK = WALK_GAIT["stride"]
+CYCLE_RUN = RUN_GAIT["stride"]
+
+# Qt key codes (Qt.Key_*), kept as plain numbers so the module imports
+# without Qt for the pure tests.
+K_W, K_A, K_S, K_D = 0x57, 0x41, 0x53, 0x44
+K_UP, K_LEFT, K_DOWN, K_RIGHT = 0x01000013, 0x01000012, 0x01000015, 0x01000014
+K_SHIFT, K_SPACE, K_C, K_E, K_H = 0x01000020, 0x20, 0x43, 0x45, 0x48
+_DIRS = {K_W: "f", K_UP: "f", K_S: "b", K_DOWN: "b",
+         K_A: "l", K_LEFT: "l", K_D: "r", K_RIGHT: "r"}
+
+
+def _angle_to(a, b):
+    """The signed shortest turn from angle ``a`` to ``b``."""
+    return (b - a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+class Walk:
+    """One walk: the engineer, his physics, the camera and the overlays.
+    Also the session's handler (``on_frame``, ``on_key``…)."""
+
+    _engineer = None          # the figure's parts, built once per process
+
+    def __init__(self, app, texts, minimap=None, on_change=None) -> None:
+        self.app = app
+        self.t = texts
+        self.minimap = minimap
+        self.on_change = on_change
+        if Walk._engineer is None:
+            Walk._engineer = Engineer()
+        self.figure = Walk._engineer
+        self.session = None
+        self.keys: set = set()
+        self.pos = np.zeros(3)
+        self.start_pos = np.zeros(3)
+        self.heading = 0.0
+        self.move_dir = np.array([1.0, 0.0])
+        self.speed = 0.0           # the speed he is going at
+        self.anim_speed = 0.0      # what the legs show (0 against a wall)
+        self.vz = 0.0
+        self.on_ground = True
+        self.seated = False
+        self.seat = 0.0
+        self.sit_w = 0.0
+        self.air_w = 0.0
+        self.phase = 0.0
+        self.clock = 0.0
+        self.climb = None          # on a ladder: its direction (unit, ahead)
+        self.to_seat = None        # on the way to a seat (C): where and how
+        self._passage = None       # E: (from, direction, length) through a wall
+        self.pad_move = (0.0, 0.0)  # the left stick: (forward, right)
+        self.pad_look = (0.0, 0.0)  # the right stick: (right, up)
+        self.pad_run = False       # L3 clicked: running until the stick rests
+        self._passable = None      # the faces the rays go through (water)
+        self._hidden_figure = None # the 2D engineer hidden for the walk
+        self.help_until = 0.0      # the keys' box shows until this clock
+        self.help_pinned = False   # H: shown until H again
+        self._water_memo = {}
+        self.draw_z = 0.0          # his body's height: the feet's, eased
+        self.climb_phase = 0.0
+        self._ladder_t = -1.0      # when the rays last looked for one
+        self.cam_yaw = 0.0
+        self.cam_pitch = 0.30
+        self.cam_dist = 3.6        # what the wheel asks
+        self.cam_eff = 3.6         # what the walls allow
+        self.eye_z = 0.0           # his feet's height, eased for the camera
+        self._saved_camera = None
+        self._view = None
+        self._frame = None
+        self._tris = None
+        self.frame_ms = 0.0        # the last frame's cost (tests, tuning)
+        self.eye = None            # where the camera was put last
+        self._hold = None          # the user's own view, until he moves
+
+    # ---- start and end -------------------------------------------------------
+    @property
+    def playing(self) -> bool:
+        return self.session is not None and self.session.active
+
+    def start(self) -> bool:
+        """Put him on the floor under the middle of the view, facing away
+        from the camera, and open the session. False when there is no
+        view."""
+        vp = self.app.viewport
+        if vp is None:
+            return False
+        cam = vp.camera
+        self._view = vp                  # the camera to put back, this tab's
+        self._save_camera(cam)
+        e, tg = cam.eye(), cam.target
+        look = np.array([tg.x() - e.x(), tg.y() - e.y()])
+        if np.hypot(*look) < 1e-6:          # straight down: use the yaw
+            look = np.array([-math.cos(cam.yaw), -math.sin(cam.yaw)])
+        self.cam_yaw = math.atan2(look[1], look[0])
+        # He greets the user: facing the camera, his back to where it looks;
+        # the first step turns him round (Marco, 14-12).
+        self.heading = self.cam_yaw + math.pi
+        self.help_until = self.clock + self.HELP_SHOW
+        self.help_pinned = False
+        self._water_memo = {}
+        self._passable = self._is_water if self._water_cached() else None
+        # The scale figure (the 2D engineer of a new document) becomes him:
+        # he starts where it stands, and it is hidden until the walk ends.
+        figure = self._scale_figure(vp)
+        self.pos = None
+        if figure is not None:
+            placed, group = figure
+            feet = self._figure_feet(vp, placed)
+            if feet is not None:
+                self._hide_figure(group)     # its quad is not the floor
+                f = self._floor_under(feet[0], feet[1], feet[2] + 0.6, 2.0)
+                if f is not None:
+                    feet[2] = f
+                self.pos = feet
+        if self.pos is None:
+            self.pos = self._spawn_point(vp)
+        self.draw_z = self.pos[2]
+        self.to_seat = None
+        self.start_pos = self.pos.copy()
+        self.eye_z = self.pos[2]
+        self.vz, self.speed, self.anim_speed = 0.0, 0.0, 0.0
+        self.on_ground, self.seated, self.sit_w, self.air_w = True, False, 0.0, 0.0
+        self.climb = None
+        self.keys.clear()
+        self._frame = None
+        if getattr(cam, "perspective", True) is False:
+            cam.perspective = True           # a third-person view wants depth
+        self._frame_from_view(e, tg)
+        self.cam_eff = self.cam_dist
+        self.app.add_mesh_overlay(self.draw)
+        self.app.add_overlay(self.paint_help)
+        if self.minimap is not None:
+            self.minimap.reset()
+            self.app.add_overlay(self.paint_map)
+        self.session = self.app.start_session(self)
+        self._place_camera(0.0)
+        self._changed()
+        return True
+
+    def stop(self) -> None:
+        """End the walk from the toolbar or the menu (Esc does it too)."""
+        if self.session is not None and self.session.active:
+            self.session.end("ended")
+
+    def on_end(self, reason) -> None:
+        # The window may be closing: its view can already be gone.
+        try:
+            self.app.remove_mesh_overlay(self.draw)
+            self.app.remove_overlay(self.paint_help)
+            self.app.remove_overlay(self.paint_map)
+            self._restore_camera()
+        except RuntimeError:
+            pass
+        finally:
+            self._show_figure()
+        self.session = None
+        self.keys.clear()
+        self._changed()
+
+    def _changed(self) -> None:
+        if self.on_change is not None:
+            self.on_change()
+
+    def _save_camera(self, cam) -> None:
+        """What the camera was, to put it back when the walk ends."""
+        from PySide6.QtGui import QVector3D
+        try:
+            from core.camera import LOCKED_FIELDS
+        except ImportError:
+            LOCKED_FIELDS = ("target", "distance", "yaw", "pitch", "fov_deg",
+                             "perspective")
+        saved = {}
+        for name in LOCKED_FIELDS:
+            if hasattr(cam, name):
+                v = getattr(cam, name)
+                saved[name] = QVector3D(v) if isinstance(v, QVector3D) else v
+        self._saved_camera = saved
+
+    def _restore_camera(self) -> None:
+        saved, self._saved_camera = self._saved_camera, None
+        if not saved:
+            return
+        vp = getattr(self, "_view", None) or self.app.viewport
+        for name, v in saved.items():
+            try:
+                setattr(vp.camera, name, v)
+            except (AttributeError, TypeError, RuntimeError):
+                pass
+        try:
+            vp.update()
+        except RuntimeError:             # the tab was closed meanwhile
+            pass
+
+    def _spawn_point(self, vp):
+        """The floor under the middle of the view: where the camera's
+        central ray meets the model (pulled back a little toward the
+        camera, so a wall it meets leaves him in front of it), else the
+        ground plane, else the camera's target."""
+        app = self.app
+        ray = app.pixel_to_ray(vp.width() / 2.0, vp.height() / 2.0)
+        point = None
+        if ray is not None:
+            o, d = np.array(ray[0]), np.array(ray[1])
+            t = app.cast_ray(tuple(o), tuple(d))
+            if t is not None:
+                point = o + d * t
+                flat = np.array([d[0], d[1], 0.0])
+                if np.linalg.norm(flat) > 1e-6:
+                    point = point - flat / np.linalg.norm(flat) * (RADIUS + 0.15)
+            else:
+                hit = app.ray_plane(tuple(o), tuple(d), (0, 0, 0), (0, 0, 1))
+                if hit is not None and np.linalg.norm(np.array(hit) - o) < 500:
+                    point = np.array(hit)
+        if point is None:
+            tg = vp.camera.target
+            point = np.array([tg.x(), tg.y(), tg.z()])
+        floor = self._floor_under(point[0], point[1], point[2] + 0.6, 60.0)
+        if floor is not None:
+            point[2] = floor
+        return np.asarray(point, dtype=np.float64)
+
+    # ---- the 2D figure he takes the place of -------------------------------
+    def _scale_figure(self, vp):
+        """The scale figure to start from: the 2D person the app puts in a
+        new document (``core.insert.is_scale_figure``), shown — at any
+        depth: one inside a group or a component counts, where it stands in
+        the world. Of several, the one nearest the middle of the view among
+        those in it, else the nearest to the camera's target. ``(the
+        placement as drawn, the group to hide)``, or None."""
+        scene = getattr(self.app, "scene", None)
+        try:
+            from core.insert import is_scale_figure
+        except ImportError:          # pragma: no cover — outside the app
+            return None
+        placed = getattr(vp, "_billboard_placements", None)
+        try:
+            pool = list(placed()) if placed is not None else None
+        except Exception:  # noqa: BLE001 — read the top level below
+            pool = None
+        if pool is None:
+            pool = list(getattr(scene, "groups", None) or ())
+        real = getattr(vp, "_proxy_real", None) or {}
+        figures = []
+        for g in pool:
+            try:
+                if is_scale_figure(g) and scene.entity_visible(g):
+                    figures.append((g, real.get(id(g), g)))
+            except Exception:  # noqa: BLE001 — an odd group is not him
+                continue
+        if not figures:
+            return None
+        if len(figures) == 1:
+            return figures[0]
+        feet = [(f, self._figure_feet(vp, f[0])) for f in figures]
+        feet = [(f, p) for f, p in feet if p is not None]
+        if not feet:
+            return None
+        w, h = vp.width(), vp.height()
+        best = None
+        try:
+            px, py, front = self.app.world_to_pixels(
+                np.array([p for _f, p in feet], dtype=np.float64))
+        except Exception:  # noqa: BLE001
+            px = None
+        if px is not None:
+            for i, (f, _p) in enumerate(feet):
+                qx, qy = float(px[i]), float(py[i])
+                if not front[i] or not (0 <= qx <= w and 0 <= qy <= h):
+                    continue
+                d = math.hypot(qx - w / 2.0, qy - h / 2.0)
+                if best is None or d < best[0]:
+                    best = (d, f)
+        if best is not None:
+            return best[1]
+        tg = vp.camera.target
+        t = np.array([tg.x(), tg.y(), tg.z()])
+        return min(feet, key=lambda fp: float(np.linalg.norm(fp[1] - t)))[0]
+
+    def _figure_feet(self, vp, group):
+        """Where ``group`` (a face-me figure) stands: its feet as the view
+        places them."""
+        p = None
+        feet = getattr(vp, "_billboard_feet", None)
+        if feet is not None:
+            try:
+                q = feet(group)
+                if q is not None:
+                    p = np.array([q.x(), q.y(), q.z()], dtype=np.float64)
+            except Exception:  # noqa: BLE001 — read it off the mesh below
+                p = None
+        if p is None:
+            verts = [v.position for v in group.mesh.vertices]
+            if not verts:
+                return None
+            xf = getattr(group, "xform", None)
+            if xf is not None:
+                verts = [xf.map(v) for v in verts]
+            xs = [v.x() for v in verts]
+            ys = [v.y() for v in verts]
+            zs = [v.z() for v in verts]
+            p = np.array([(min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0,
+                          min(zs)], dtype=np.float64)
+        return p
+
+    def _hide_figure(self, group) -> None:
+        """Hide the 2D figure for the walk: not a document edit (nothing to
+        undo or save), put back by :meth:`_show_figure`."""
+        if getattr(group, "hidden", False):
+            return
+        group.hidden = True
+        self._hidden_figure = group
+        self._bump_shown()
+
+    def _show_figure(self) -> None:
+        group = getattr(self, "_hidden_figure", None)
+        self._hidden_figure = None
+        if group is None:
+            return
+        group.hidden = False
+        self._bump_shown()
+
+    def _bump_shown(self) -> None:
+        scene = getattr(self.app, "scene", None)
+        if scene is None:
+            return
+        bump = getattr(scene, "bump_shown", None) or getattr(
+            scene, "bump_view", None)
+        if bump is not None:
+            bump()
+        vp = getattr(self, "_view", None) or self.app.viewport
+        for name in ("notify_scene_changed", "update"):
+            fn = getattr(vp, name, None)
+            if fn is not None:
+                try:
+                    fn()
+                except RuntimeError:
+                    pass
+
+    # ---- rays -------------------------------------------------------------------
+    def _ray(self, origin, direction, reach):
+        o = tuple(float(v) for v in origin)
+        d = tuple(float(v) for v in direction)
+        if self._passable is not None:
+            return self.app.cast_ray(o, d, reach, passable=self._passable)
+        return self.app.cast_ray(o, d, reach)
+
+    # ---- water: he wades into it; glass stays solid --------------------------
+    #: Faces looked at for water when the walk starts; past this many the
+    #: model is taken to maybe hold some (every hit is then looked at).
+    WATER_SCAN = 400_000
+
+    def _water_cached(self) -> bool:
+        """:meth:`_find_water`, remembered while the model stays as it is:
+        a big model is looked through once, not at every Play."""
+        scene = getattr(self.app, "scene", None)
+        key = (id(scene), getattr(scene, "content_version", None),
+               len(getattr(scene, "materials", None) or ()))
+        memo = getattr(self, "_water_seen", None)
+        if memo is None or memo[0] != key:
+            memo = self._water_seen = (key, self._find_water())
+        return memo[1]
+
+    def _find_water(self):
+        """Whether the model shows any water (``app.face_finish``): only
+        then do the rays look at what they meet — a model without water
+        keeps the plain, faster query."""
+        finish = getattr(self.app, "face_finish", None)
+        scene = getattr(self.app, "scene", None)
+        if finish is None or scene is None:
+            return False
+        seen, count = set(), 0
+        stack = [(getattr(scene, "mesh", None), None)]
+        stack += [(getattr(g, "mesh", None), g) for g in getattr(scene, "groups", ())]
+        while stack:
+            mesh, group = stack.pop()
+            if group is not None:
+                stack += [(getattr(c, "mesh", None), c)
+                          for c in (getattr(group, "children", None) or ())]
+            for f in (getattr(mesh, "faces", None) or ()):
+                count += 1
+                if count > self.WATER_SCAN:
+                    return True
+                key = (self._paint_key(f, group))
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    if finish(f, group) == "water":
+                        return True
+                except Exception:  # noqa: BLE001
+                    continue
+        return False
+
+    @staticmethod
+    def _paint_key(face, group):
+        a = getattr(face, "attrs", None) or {}
+        if not (a.get("mat") or a.get("texture") or a.get("color")):
+            a = getattr(group, "material", None) or {}
+            if not a and group is not None:
+                owner = getattr(group, "owner", None)
+                a = getattr(owner, "material", None) or {}
+        tex = (a.get("texture") or {}).get("path") if isinstance(a, dict) else None
+        if not isinstance(a, dict):
+            return ("?", id(a))
+        return (a.get("mat"), tex, a.get("opacity"),
+                tuple(a.get("color") or ()) if not tex else None)
+
+    def _is_water(self, face, placement) -> bool:
+        key = self._paint_key(face, placement)
+        memo = self._water_memo
+        hit = memo.get(key)
+        if hit is None:
+            hit = memo[key] = self.app.face_finish(face, placement) == "water"
+        return hit
+
+    def _floor_under(self, x, y, top, reach):
+        """The height of the first face under ``(x, y)`` from ``top`` down
+        within ``reach``; the ground plane (z = 0) when nothing is there and
+        he is over it — the model's ground, as the view draws it."""
+        d = self._ray((x, y, top), (0.0, 0.0, -1.0), reach)
+        if d is not None:
+            return top - d
+        if top >= 0.0 and top - reach <= 0.0:
+            return 0.0
+        return None
+
+    def _blocked(self, x, y, z, dx, dy, step):
+        """Whether moving ``step`` along the unit ``(dx, dy)`` from his feet
+        at ``(x, y, z)`` would bring his body nearer than :data:`RADIUS` to a
+        face. His body is solid: only E (held) takes him through things.
+
+        - Rays straight ahead at knee, waist and chest height, from the
+          middle of him and from his shoulders' width: walls, posts, a
+          chair's back, a railing.
+        - Rays down in front of him, from over his head to a stair's
+          height: what lies across his way between the two — a table top, a
+          bench, a low beam — however thin it is.
+        - Two at ±40° at hip height: the corners of a door frame."""
+        reach = step + RADIUS
+        # On a stair the knee ray starts over the next step, not his own:
+        # a steep stair's second riser is nearer than RADIUS to his knee
+        # while his feet still stand a step below it.
+        base = z
+        for ahead in (0.10, 0.20, 0.30):
+            f = self._floor_under(x + dx * ahead, y + dy * ahead,
+                                  z + STEP_UP + 0.02, STEP_UP + 0.04)
+            if f is not None and base < f <= z + STEP_UP:
+                base = f
+        sx, sy = -dy, dx                       # his right-to-left
+        for h, z0, sides in ((KNEE, base, BODY_SIDES), (0.95, z, BODY_SIDES),
+                             (CHEST, z, BODY_SIDES), (HEAD, z, (0.0,))):
+            for off in sides:
+                if self._ray((x + sx * off, y + sy * off, z0 + h), (dx, dy, 0.0),
+                             reach - abs(off) * 0.5) is not None:
+                    return True
+        # Across his way, between a stair's rise and over his head.
+        top = z + HEAD + 0.10
+        low = base + STEP_UP + 0.02
+        if top > low:
+            ahead = min(reach, RADIUS + 0.05)
+            for off in (0.0, 0.18, -0.18):
+                px = x + dx * ahead + sx * off
+                py = y + dy * ahead + sy * off
+                if self._ray((px, py, top), (0.0, 0.0, -1.0), top - low) is not None:
+                    return True
+        c, s = math.cos(0.7), math.sin(0.7)
+        for ux, uy in ((dx * c - dy * s, dx * s + dy * c),
+                       (dx * c + dy * s, -dx * s + dy * c)):
+            if self._ray((x, y, z + 0.9), (ux, uy, 0.0),
+                         step + RADIUS * 0.85) is not None:
+                return True
+        return False
+
+    def _move(self, dx, dy, dist):
+        """Move ``dist`` along the unit ``(dx, dy)``, sliding along a wall
+        when the way is blocked. Returns the distance gone."""
+        if dist <= 1e-9:
+            return 0.0
+        x, y, z = self.pos
+        # Through (E): decided at the wall, then walked until he is out on
+        # either side, whatever the keys do meanwhile — never left inside.
+        p = self._passage
+        if p is not None:
+            gone = float(np.dot(self.pos[:2] - p[0], p[1]))
+            if gone >= p[2] or gone < 0.0:
+                p = self._passage = None
+        if p is None and K_E in self.keys and self._blocked(x, y, z, dx, dy, dist):
+            length = self._through(x, y, z, dx, dy)
+            if length is not None:
+                p = self._passage = (self.pos[:2].copy(), np.array([dx, dy]),
+                                     length)
+        if p is not None:
+            along = float(np.dot(p[1], (dx, dy)))
+            if abs(along) < 0.3:
+                return 0.0                   # sideways inside the wall: no
+            step = dist * along
+            self.pos[0] += p[1][0] * step
+            self.pos[1] += p[1][1] * step
+            return abs(step)
+        if not self._blocked(x, y, z, dx, dy, dist):
+            self.pos[0] += dx * dist
+            self.pos[1] += dy * dist
+            return dist
+        # Blocked: slide along the larger of the two world axes, then the
+        # other — a wall in a building mostly runs along one of them.
+        axes = [(abs(dx), (math.copysign(1.0, dx), 0.0)),
+                (abs(dy), (0.0, math.copysign(1.0, dy)))]
+        for part, (ux, uy) in sorted(axes, reverse=True):
+            if part < 0.2:
+                continue
+            go = dist * part
+            if not self._blocked(x, y, z, ux, uy, go):
+                self.pos[0] += ux * go
+                self.pos[1] += uy * go
+                return go
+        return 0.0
+
+    def _through(self, x, y, z, dx, dy):
+        """How far E takes him on along ``(dx, dy)``: to the first spot past
+        what stops him (a wall, a closed door, a table) where he can stand —
+        floor no further than a stair from his own, nothing over him or
+        hugging him — at most :data:`THROUGH` of solid in between. None for
+        a thick mass, a cliff, the void beyond a tower's outer wall."""
+        step = 0.05
+        far = RADIUS + 0.4 + THROUGH + RADIUS
+        # What stands in the way may be no thicker than THROUGH: from just
+        # inside its near face, its far face (a thick mass has none near).
+        for h in (0.5, 1.0, 1.5):
+            near = self._ray((x, y, z + h), (dx, dy, 0.0), far)
+            if near is None:
+                continue
+            ix, iy = x + dx * (near + 0.01), y + dy * (near + 0.01)
+            if self._ray((ix, iy, z + h), (dx, dy, 0.0), THROUGH) is None:
+                return None
+        k = 1
+        while k * step <= far:
+            d = k * step
+            k += 1
+            if d < RADIUS + 0.05:
+                continue
+            if self._spot_clear(x + dx * d, y + dy * d, z):
+                return d + 0.02
+        return None
+
+    def _spot_clear(self, px, py, z) -> bool:
+        """Whether he could stand at ``(px, py)`` with his feet near ``z``."""
+        f = self._floor_under(px, py, z + STEP_UP + 0.02, STEP_UP + 0.02 + STEP_DOWN)
+        if f is None:
+            return False
+        top = f + HEAD + 0.10
+        if self._ray((px, py, top), (0.0, 0.0, -1.0), HEAD + 0.08 - STEP_UP) is not None:
+            return False
+        if self._ray((px, py, f + 0.4), (0.0, 0.0, 1.0), HEAD) is not None:
+            return False                 # under something low
+        for h in (0.5, 1.0, 1.5):
+            for ang in range(0, 360, 45):
+                a = math.radians(ang)
+                if self._ray((px, py, f + h), (math.cos(a), math.sin(a), 0.0),
+                             RADIUS * 0.8) is not None:
+                    return False
+        return True
+
+    # ---- the frame -----------------------------------------------------------------
+    def _input(self):
+        """``(forward, right)`` asked for, each in [−1, 1]: the keys, or the
+        left stick when it is pushed further."""
+        dirs = {_DIRS[k] for k in self.keys if k in _DIRS}
+        f = float(("f" in dirs) - ("b" in dirs))
+        r = float(("r" in dirs) - ("l" in dirs))
+        pf, pr = self.pad_move
+        if math.hypot(pf, pr) > math.hypot(f, r) * 0.99:
+            return pf, pr
+        return f, r
+
+    def _pad_amount(self) -> float:
+        """How far the left stick is pushed (0…1); 1 with keys."""
+        f, r = self._input()
+        return max(0.0, min(1.0, math.hypot(f, r)))
+
+    def _running(self) -> bool:
+        return K_SHIFT in self.keys or (self.pad_run and any(self.pad_move))
+
+    def wanted_direction(self):
+        """The unit ground direction the keys ask for, relative to the
+        camera's heading; None when no key is down."""
+        f, r = self._input()
+        if not f and not r:
+            return None
+        cy, sy = math.cos(self.cam_yaw), math.sin(self.cam_yaw)
+        v = np.array([f * cy + r * sy, f * sy - r * cy])
+        return v / np.linalg.norm(v)
+
+    def on_frame(self, dt) -> None:
+        t0 = time.perf_counter()
+        self.clock += dt
+        if self.climb is not None:
+            self._climb(dt)
+        elif self.to_seat is not None and self.wanted_direction() is None:
+            self._go_to_seat(dt)
+            if self.to_seat is None or self.to_seat["stage"] == 0:
+                self._fall(dt)
+        else:
+            self.to_seat = None
+            self._walk(dt)
+            if self.climb is None:
+                self._fall(dt)
+        self._animate(dt)
+        self._place_camera(dt)
+        if self.minimap is not None:
+            self.minimap.follow(self.pos)
+        self.frame_ms = (time.perf_counter() - t0) * 1000.0
+
+    def _walk(self, dt) -> None:
+        want = self.wanted_direction()
+        if want is not None and self.seated:
+            self.set_seated(False)           # a step gets him up
+        running = self._running()
+        target = 0.0
+        if want is not None and not self.seated and self.sit_w < 0.3:
+            # A stick pushed part way walks slower, as in a game.
+            amount = self._pad_amount()
+            target = (RUN if running else WALK) * max(0.35, amount)
+            self.move_dir = want
+            turn = _angle_to(self.heading, math.atan2(want[1], want[0]))
+            self.heading += max(-TURN * dt, min(TURN * dt, turn))
+        rate = ACCEL if target > self.speed else DECEL
+        if not self.on_ground:
+            rate *= 0.25                     # little control in the air
+        delta = target - self.speed
+        self.speed += max(-rate * dt, min(rate * dt, delta))
+        gone = self._move(self.move_dir[0], self.move_dir[1], self.speed * dt)
+        actual = gone / dt if dt > 0 else 0.0
+        if (want is not None and self.on_ground and not self.seated
+                and gone < 0.5 * self.speed * dt and self._start_climb(want)):
+            return
+        if gone <= 0.0 and self.speed > 0.0 and target == 0.0:
+            self.speed = 0.0
+        # The legs show what he really covers: walking into a wall, they
+        # stop instead of marching on the spot.
+        k = min(1.0, dt * 10.0)
+        self.anim_speed += (actual - self.anim_speed) * k
+
+    def _fall(self, dt) -> None:
+        x, y, z = self.pos
+        # From just under the knee ray: what that ray passes over is a step
+        # he climbs, what it meets is a wall.
+        top = z + STEP_UP + 0.02
+        reach = STEP_UP + 0.02 + max(STEP_DOWN, -self.vz * dt) + 0.3
+        floor = self._floor_under(x, y, top, reach)
+        if self.on_ground and self.vz <= 0.0:
+            if floor is not None and z - floor <= STEP_DOWN:
+                self.pos[2] = floor          # up a stair, or down one
+                return
+            self.on_ground = False           # off an edge
+        self.vz -= GRAVITY * dt
+        if self.vz > 0.0:
+            head = self._ray((x, y, z + 1.70), (0.0, 0.0, 1.0),
+                             self.vz * dt + 0.08)
+            if head is not None:
+                self.vz = 0.0                # a ceiling
+        nz = z + self.vz * dt
+        if self.vz <= 0.0 and floor is not None and nz <= floor:
+            self.pos[2] = floor
+            self.vz = 0.0
+            self.on_ground = True
+            return
+        self.pos[2] = nz
+        if nz < self.start_pos[2] - FALL_LIMIT:
+            self.pos = self.start_pos.copy()
+            self.vz = 0.0
+            self.on_ground = True
+
+    # ---- cat ladders ------------------------------------------------------------------
+    def _ladder(self, x, y, z, dx, dy):
+        """The cat ladder straight ahead along the unit ``(dx, dy)`` from his
+        feet at ``(x, y, z)``: ``(distance to its rungs, the rungs' heights)``,
+        or None — a column of rays: rungs are what they meet nearest, thin
+        and evenly spaced with open space (or a wall further back) between;
+        a wall, a table or a stair does not look like that."""
+        d = [self._ray((x, y, z + h), (dx, dy, 0.0), LADDER_LOOK)
+             for h in LADDER_RAYS]
+        near = [v for v in d if v is not None]
+        if len(near) < LADDER_RUNGS:
+            return None
+        front = min(near)
+        on = [v is not None and v < front + 0.04 for v in d]
+        rungs, start = [], None
+        for i, hit in enumerate(on + [False]):
+            if hit and start is None:
+                start = i
+            elif not hit and start is not None:
+                lo, hi = LADDER_RAYS[start], LADDER_RAYS[i - 1]
+                if hi - lo <= RUNG_THICK:
+                    rungs.append(z + 0.5 * (lo + hi))
+                elif rungs:
+                    break                # a solid part above the rungs: the top
+                start = None
+        # the longest run of evenly spaced rungs
+        best, run = [], rungs[:1]
+        for a, b in zip(rungs, rungs[1:]):
+            if RUNG_GAP[0] <= b - a <= RUNG_GAP[1]:
+                run.append(b)
+            else:
+                best, run = max(best, run, key=len), [b]
+        best = max(best, run, key=len)
+        if len(best) < LADDER_RUNGS:
+            return None
+        return front, best
+
+    def _start_climb(self, want) -> bool:
+        """Walking into a cat ladder: onto it, facing it, his hands on its
+        rungs. Looks at most a few times a second (a column of rays)."""
+        if CLIMB is None or self.clock - self._ladder_t < 0.2:
+            return False
+        self._ladder_t = self.clock
+        x, y, z = self.pos
+        dx, dy = float(want[0]), float(want[1])
+        found = self._ladder(x, y, z, dx, dy)
+        if found is None or found[1][0] > z + 0.9:
+            return False
+        front, _rungs = found
+        go = front - CLIMB_GAP
+        self.pos[0] += dx * go
+        self.pos[1] += dy * go
+        self.climb = np.array([dx, dy])
+        self.heading = math.atan2(dy, dx)
+        self.move_dir = self.climb.copy()
+        self.speed = self.anim_speed = 0.0
+        self.vz = 0.0
+        self.on_ground = False
+        self._changed()
+        return True
+
+    def _let_go(self) -> None:
+        """Off the ladder, a hand's breadth back, falling."""
+        self.pos[0] -= self.climb[0] * 0.12
+        self.pos[1] -= self.climb[1] * 0.12
+        self.climb = None
+        self.vz = 0.0
+        self.on_ground = False
+        self._changed()
+
+    def _climb(self, dt) -> None:
+        """Up (forward keys) or down (back keys) the ladder ahead; off it
+        onto the floor at its top or its foot."""
+        f, _r = self._input()
+        way = (f > 0.3) - (f < -0.3)
+        x, y, z = self.pos
+        dx, dy = self.climb
+        found = self._ladder(x, y, z, dx, dy)
+        if found is None:                       # the ladder is gone (or ends)
+            self._let_go()
+            return
+        front, rungs = found
+        top = rungs[-1]
+        step = CLIMB_SPEED * dt * way
+        if way > 0 and z + 0.9 >= top:
+            # his hips over the top rung: onto the floor beyond it, if any
+            ax = x + dx * (front + 0.40)
+            ay = y + dy * (front + 0.40)
+            floor = self._floor_under(ax, ay, z + 2.0, 2.6)
+            head = self._ray((ax, ay, floor + 0.05), (0.0, 0.0, 1.0), 1.7) \
+                if floor is not None else 0.0
+            if floor is not None and z - 0.2 <= floor <= z + 1.3 and head is None:
+                self.pos[:] = (ax, ay, floor)
+                self.climb = None
+                self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
+                self.eye_z = min(self.eye_z, floor)
+                self._changed()
+                return
+            step = 0.0                          # the top, and nowhere to go
+        if way < 0:
+            floor = self._floor_under(x, y, z + 0.3, 0.3 - step + 0.05)
+            if floor is not None and z + step <= floor:
+                self.pos[2] = floor             # down at its foot
+                self.climb = None
+                self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
+                self._changed()
+                return
+        self.pos[2] += step
+        if CLIMB:
+            self.climb_phase = (self.climb_phase + 2.0 * math.pi * step / CLIMB["rise"]) \
+                % (2.0 * math.pi)
+
+    def jump(self) -> None:
+        self.to_seat = None
+        if self.climb is not None:
+            self._let_go()
+            return
+        if self.on_ground and not self.seated and self.sit_w < 0.05:
+            self.vz = JUMP
+            self.on_ground = False
+
+    # ---- sitting -------------------------------------------------------------------
+    def set_seated(self, on: bool) -> None:
+        """Sit down where he stands (on what is just behind him: a bench, a
+        chair, a step, else the floor) or stand up."""
+        on = bool(on)
+        if on == self.seated:
+            return
+        if on:
+            if not self.on_ground:
+                return
+            self.seat = self._seat_height()
+            self.speed = 0.0
+        self.seated = on
+        self._changed()
+
+    def toggle_sit(self) -> None:
+        """C: up when seated; else onto the seat he is looking at (a bench, a
+        chair, a low wall within reach ahead: he walks there, turns his back
+        to it and sits), else where he stands. C again on the way: he stops."""
+        if self.to_seat is not None:
+            self.to_seat = None
+            self.speed = 0.0
+            return
+        if self.seated:
+            self.set_seated(False)
+            return
+        if not self.on_ground or self.climb is not None:
+            return
+        seat = self._find_seat()
+        if seat is None:
+            self.set_seated(True)
+        else:
+            self.to_seat = seat
+            self._changed()
+
+    def _find_seat(self):
+        """The seat he is looking at: a level top :data:`SEAT_RANGE` over his
+        floor, open above (not under a table), within :data:`SEAT_LOOK`
+        ahead and :data:`SEAT_CONE` either side. Of the near ones, one with
+        a backrest wins (a bench's slats, not the concrete block it stands
+        on); else the nearest, the straight ahead first.
+        ``{"feet", "heading", "height", …}``: where his feet go and which
+        way he faces to sit on it, or None."""
+        x, y, z = self.pos
+        found = []
+        angles = [0.0]
+        for a in np.linspace(0.15, SEAT_CONE, 6):
+            angles += [a, -a]
+        for dist in np.arange(0.40, SEAT_LOOK + 1e-6, 0.10):
+            for a in angles:
+                ang = self.heading + a
+                px, py = x + math.cos(ang) * dist, y + math.sin(ang) * dist
+                top = self._floor_under(px, py, z + 1.2, 1.3)
+                if top is None or not SEAT_RANGE[0] <= top - z <= SEAT_RANGE[1]:
+                    continue
+                if self._ray((px, py, top + 0.02), (0.0, 0.0, 1.0), 0.9) is not None:
+                    continue
+                found.append((dist + 0.6 * abs(a), px, py, top))
+        found.sort()
+        best, tried = None, []
+        for score, px, py, top in found:
+            if len(tried) >= 14 or (best is not None and score > best[0] + 1.0):
+                break
+            if any(math.hypot(px - qx, py - qy) < 0.18 for qx, qy in tried):
+                continue
+            tried.append((px, py))
+            seat = self._seat_at(px, py, top)
+            if seat is None:
+                continue
+            rank = score - (0.8 if seat["backrest"] else 0.0)
+            if best is None or rank < best[0]:
+                best = (rank, seat)
+        return None if best is None else best[1]
+
+    def _seat_at(self, px, py, top):
+        """The way to sit on the level top at ``(px, py, top)``: with his
+        back to its backrest if it has one, else facing where he comes
+        from, square to its edge. None when it is too narrow or too
+        shallow for his hips, or something stands over them."""
+        x, y, z = self.pos
+        # A backrest: what a ray at the height of his lower back meets
+        # close by, on one side only.
+        back_dir, back_d = None, None
+        for k in range(12):
+            ang = k * math.pi / 6.0
+            d = self._ray((px, py, top + 0.30), (math.cos(ang), math.sin(ang), 0.0), 0.55)
+            if d is not None and (back_d is None or d < back_d):
+                back_dir, back_d = ang, d
+        u = np.array([x - px, y - py])
+        if np.linalg.norm(u) < 1e-6:
+            return None
+        u /= np.linalg.norm(u)
+        if back_dir is not None:
+            u = -np.array([math.cos(back_dir), math.sin(back_dir)])
+
+        def on_seat(qx, qy):
+            f = self._floor_under(qx, qy, top + 0.10, 0.25)
+            return f is not None and abs(f - top) <= 0.06
+
+        def edge(cx, cy, w):
+            """Marching along ``w`` from a little behind (cx, cy): the last
+            point on the seat before it ends."""
+            last = None
+            for k in range(72):
+                d = 0.025 * k - 0.30
+                qx, qy = cx + w[0] * d, cy + w[1] * d
+                if on_seat(qx, qy):
+                    last = np.array([qx, qy])
+                elif last is not None:
+                    return last
+            return None
+
+        e0 = edge(px, py, u)
+        if e0 is None:
+            return None
+        n = u.copy()
+        side = np.array([-u[1], u[0]])
+        e1 = edge(px + side[0] * 0.15, py + side[1] * 0.15, u)
+        e2 = edge(px - side[0] * 0.15, py - side[1] * 0.15, u)
+        if e1 is not None and e2 is not None and np.linalg.norm(e1 - e2) > 0.2:
+            t = (e1 - e2) / np.linalg.norm(e1 - e2)
+            m = np.array([-t[1], t[0]])
+            n = m if np.dot(m, u) > 0 else -m
+            if np.dot(n, u) < 0.5:
+                n = u.copy()
+        side = np.array([-n[1], n[0]])
+        # His hips 0.15 m in from the edge: on the seat across 0.36 m,
+        # deep enough, and nothing over them (a backrest leaning over, a
+        # table top).
+        hips = e0 - n * 0.15
+        for q in (hips, e0 - n * 0.22, hips + side * 0.18, hips - side * 0.18):
+            if not on_seat(*q):
+                return None
+        if self._ray((hips[0], hips[1], top + 0.02), (0.0, 0.0, 1.0), 0.9) is not None:
+            return None
+        # He stands where, sitting down, his hips land there.
+        back = max(SIT_BACK["down"], 0.10)
+        fx, fy = e0 + n * (back - 0.15)
+        floor = self._floor_under(fx, fy, z + STEP_UP + 0.02,
+                                  STEP_UP + 0.02 + STEP_DOWN)
+        if floor is None or not SEAT_RANGE[0] <= top - floor <= SEAT_RANGE[1]:
+            return None
+        return {"feet": np.array([fx, fy, floor]),
+                "heading": math.atan2(n[1], n[0]),
+                "height": float(top - floor), "stage": 0, "t": 0.0,
+                "stuck": 0.0, "backrest": back_dir is not None}
+
+    def _go_to_seat(self, dt) -> None:
+        """On the way to a seat: walk to a step in front of it, then turn
+        round, back onto its edge, and sit."""
+        s = self.to_seat
+        s["t"] += dt
+        feet = s["feet"]
+        n = np.array([math.cos(s["heading"]), math.sin(s["heading"])])
+        if s["stage"] == 0:
+            a = feet[:2] + n * 0.40
+            v = a - self.pos[:2]
+            d = float(np.linalg.norm(v))
+            if d < 0.08 or s["t"] > 6.0:
+                s["stage"] = 1
+            else:
+                w = v / d
+                self.move_dir = w
+                turn = _angle_to(self.heading, math.atan2(w[1], w[0]))
+                self.heading += max(-TURN * dt, min(TURN * dt, turn))
+                want = min(WALK, 2.5 * d + 0.3)
+                self.speed += max(-DECEL * dt, min(ACCEL * dt, want - self.speed))
+                gone = self._move(w[0], w[1], min(self.speed * dt, d))
+                self.anim_speed += (gone / max(dt, 1e-6) - self.anim_speed) \
+                    * min(1.0, dt * 10.0)
+                s["stuck"] = s["stuck"] + dt if gone < 0.2 * self.speed * dt else 0.0
+                if s["stuck"] > 0.4:
+                    if d > 0.9:            # something in the way: give up
+                        self.to_seat = None
+                        self.speed = 0.0
+                        self._changed()
+                        return
+                    s["stage"] = 1
+            return
+        # Stage 1: turn his back to the seat and step back onto its edge.
+        turn = _angle_to(self.heading, s["heading"])
+        self.heading += max(-TURN * 0.6 * dt, min(TURN * 0.6 * dt, turn))
+        v = feet[:2] - self.pos[:2]
+        d = float(np.linalg.norm(v))
+        step = min(d, 0.8 * dt)
+        if d > 1e-6:
+            self.pos[:2] += v / d * step
+        self.speed = 0.0
+        self.anim_speed += (step / max(dt, 1e-6) - self.anim_speed) * min(1.0, dt * 10.0)
+        if d < 0.01 and abs(turn) < 0.06:
+            self.pos = feet.copy()
+            self.heading = s["heading"]
+            self.to_seat = None
+            self.anim_speed = 0.0
+            self.on_ground = True
+            self.vz = 0.0
+            self.seat = s["height"]
+            self.seated = True
+            self._changed()
+
+    def _seat_height(self) -> float:
+        """How high over his floor is what lies under his hips once seated
+        (``SIT_BACK`` behind where he stands): 0.25–0.85 m is a seat,
+        anything else and he sits on the floor."""
+        x, y, z = self.pos
+        back = max(SIT_BACK["down"], 0.10)
+        bx = x - math.cos(self.heading) * back
+        by = y - math.sin(self.heading) * back
+        d = self._ray((bx, by, z + 1.0), (0.0, 0.0, -1.0), 1.2)
+        if d is None:
+            return 0.0
+        h = 1.0 - d
+        return h if 0.25 <= h <= 0.85 else 0.0
+
+    # ---- the figure -----------------------------------------------------------------
+    def _animate(self, dt) -> None:
+        # The body follows his feet's height eased on the ground: up a stair
+        # it rises, not jumps; in the air and on a ladder it is where he is.
+        dz = self.pos[2] - self.draw_z
+        if self.on_ground and self.climb is None and abs(dz) < 0.5 and dt > 0.0:
+            self.draw_z += dz * min(1.0, dt * 14.0)
+        else:
+            self.draw_z = self.pos[2]
+        sit_goal = 1.0 if self.seated else 0.0
+        rate = dt / SIT_TIME
+        self.sit_w += max(-rate, min(rate, sit_goal - self.sit_w))
+        air_goal = 0.0 if self.on_ground else 1.0
+        self.air_w += max(-dt * 8.0, min(dt * 5.0, air_goal - self.air_w))
+        v = max(0.0, self.anim_speed) if self.on_ground else 0.0
+        run = min(1.0, max(0.0, (v - WALK) / (RUN - WALK)))
+        cycle = CYCLE_WALK + (CYCLE_RUN - CYCLE_WALK) * run
+        self.phase = (self.phase + 2.0 * math.pi * v / cycle * dt) % (2.0 * math.pi)
+        self._pose_now(v, run)
+
+    def _pose_now(self, v, run) -> None:
+        if self.climb is not None:
+            self._frame = bone_matrices(climb_pose(self.climb_phase))
+            self._tris = None
+            return
+        gait_w = min(1.0, v / (0.6 * WALK))
+        ground = mix([(1.0 - gait_w, idle_pose(self.clock)),
+                      (gait_w, gait_pose(self.phase, run))])
+        # Sitting down on a seat (and up from it) is captured motion of its
+        # own, played as sit_w goes 0 → 1 (1 → 0), faded in from the
+        # standing pose at its start; onto the floor it is a blend.
+        if self.seat >= 0.22:
+            sit_w = min(1.0, 3.0 * self.sit_w)
+            sitting = sit_pose(self.seat, self.clock, self.sit_w,
+                               rising=not self.seated)
+        else:
+            sit_w = self.sit_w
+            sitting = sit_pose(self.seat, self.clock)
+        stand_w = (1.0 - sit_w) * (1.0 - self.air_w)
+        pose = mix([(1.0 - sit_w, mix([(1.0 - self.air_w, ground),
+                                        (self.air_w, air_pose(self.vz > 0))])),
+                    (sit_w, sitting)])
+        rots, pos = bone_matrices(pose)
+        if stand_w > 0.0:
+            # The lower sole on the floor, as much as he is standing (the
+            # gait places its feet itself: only its running flight stays
+            # off the floor).
+            h = sole_height(rots, pos)
+            if h > 0.0:
+                h *= 1.0 - gait_w
+            pos = pos - np.array([0.0, 0.0, h * stand_w])
+        self._frame = (rots, pos)
+        self._tris = None
+
+    def triangles(self):
+        """The posed figure in the world (cached until the next frame)."""
+        if getattr(self, "_frame", None) is None:
+            self._pose_now(0.0, 0.0)
+        if self._tris is None:
+            at = self.pos.copy()
+            at[2] = getattr(self, "draw_z", at[2])
+            self._tris = self.figure.triangles(self._frame, at, self.heading)
+            self._normals = self.figure.normals
+        return self._tris
+
+    def draw(self, viewport):
+        """The mesh overlay: the engineer, unless the camera is in his head."""
+        if self.cam_eff < 0.55:
+            return None
+        tris = self.triangles()
+        return tris, self.figure.colors, self._normals
+
+    # ---- the camera ------------------------------------------------------------------
+    def _camera_ray(self):
+        """``(target, d)``: the point the camera looks at (over his head)
+        and the unit direction it looks along."""
+        tz = self.eye_z + EYE - 0.55 * self.sit_w
+        target = np.array([self.pos[0], self.pos[1], tz])
+        cp, sp = math.cos(self.cam_pitch), math.sin(self.cam_pitch)
+        d = np.array([cp * math.cos(self.cam_yaw), cp * math.sin(self.cam_yaw),
+                      -sp])
+        return target, d
+
+    #: The farthest the wheel takes the camera from him (a start from a far
+    #: view may begin farther; the wheel then only brings it nearer).
+    CAM_FAR = 12.0
+    #: Seconds the view the user had glides into the one that follows him,
+    #: once he moves or the camera is turned.
+    CAM_GLIDE = 0.8
+
+    def _frame_from_view(self, e, tg) -> None:
+        """Start from the view the user had: the follow camera takes the
+        distance and angle from which the view saw him, and the view stays
+        exactly as it was until he moves (Marco, 14-12: «el ingeniero 3D
+        debería estar en esa misma vista»). Then it glides onto him."""
+        self._hold = None
+        eye0 = np.array([e.x(), e.y(), e.z()], dtype=np.float64)
+        tg0 = np.array([tg.x(), tg.y(), tg.z()], dtype=np.float64)
+        self.eye_z = self.pos[2]
+        head = np.array([self.pos[0], self.pos[1],
+                         self.pos[2] + EYE - 0.55 * self.sit_w])
+        v = head - eye0
+        dist = float(np.linalg.norm(v))
+        if dist < 1e-6 or not np.all(np.isfinite(v)):
+            return
+        flat = math.hypot(v[0], v[1])
+        if flat > 1e-6:
+            self.cam_yaw = math.atan2(v[1], v[0])
+            self.heading = self.cam_yaw + math.pi
+        self.cam_pitch = max(-0.45, min(1.25, math.atan2(-v[2], flat)))
+        self.cam_dist = max(0.6, dist)
+        self._hold = {"eye": eye0, "target": tg0, "w": 1.0, "going": False,
+                      "pose": (self.cam_yaw, self.cam_pitch, self.cam_dist),
+                      "pos": self.pos[:2].copy()}
+
+    def _hold_weight(self, dt) -> float:
+        """How much of the user's own view still shows (1 → 0)."""
+        h = getattr(self, "_hold", None)
+        if h is None:
+            return 0.0
+        if not h["going"]:
+            moved = float(np.hypot(*(self.pos[:2] - h["pos"]))) > 0.02
+            turned = (self.cam_yaw, self.cam_pitch, self.cam_dist) != h["pose"]
+            if moved or turned or self.seated or self.to_seat is not None \
+                    or not self.on_ground:
+                h["going"] = True
+        if h["going"] and dt > 0.0:
+            h["w"] -= dt / self.CAM_GLIDE
+        if h["w"] <= 0.0:
+            self._hold = None
+            return 0.0
+        t = h["w"]
+        return t * t * (3.0 - 2.0 * t)           # smoothstep
+
+    def _place_camera(self, dt) -> None:
+        # The camera follows his height eased: a stair is a step, not a jolt.
+        k = 1.0 if dt <= 0.0 else min(1.0, dt * 12.0)
+        self.eye_z += (self.pos[2] - self.eye_z) * k
+        target, d = self._camera_ray()
+        allowed = self.cam_dist
+        hit = self._ray(target, -d, self.cam_dist + 0.3)
+        if hit is not None:
+            allowed = max(0.3, min(self.cam_dist, hit - 0.25))
+        if allowed < self.cam_eff or dt <= 0.0:
+            self.cam_eff = allowed          # in front of the wall at once
+        else:
+            self.cam_eff += (allowed - self.cam_eff) * min(1.0, dt * 4.0)
+        eye = target - d * self.cam_eff
+        w = self._hold_weight(dt)
+        if w > 0.0:
+            h = self._hold
+            eye = eye + (h["eye"] - eye) * w
+            target = target + (h["target"] - target) * w
+        self.eye = eye
+        self.app.place_camera(tuple(eye), tuple(target))
+
+    # ---- the gamepad (Preferences ▸ Navigation ▸ Gamepad) ----------------------
+    #: The look stick at full tilt: radians a second.
+    PAD_TURN = 2.6
+    PAD_TILT = 1.6
+
+    def on_gamepad(self, sample, dt) -> bool:
+        """The sticks, as a game has them: the left one walks (pushed part
+        way, slower), the right one turns the camera round him. Dead zone
+        and curve already applied by the window."""
+        self.pad_move = (float(sample.left_y), float(sample.left_x))
+        self.pad_look = (float(sample.right_x), float(sample.right_y))
+        if not any(self.pad_move):
+            self.pad_run = False             # sprint lasts while he moves
+        rx, ry = self.pad_look
+        if rx or ry:
+            self.cam_yaw -= rx * self.PAD_TURN * dt
+            self.cam_pitch = max(-0.45, min(1.25,
+                                            self.cam_pitch - ry * self.PAD_TILT * dt))
+        return True
+
+    def on_gamepad_button(self, name, down) -> bool:
+        """The buttons most games use: A jumps, B sits down and gets up, X
+        held goes through (E), L3 runs, LB / RB bring the camera nearer /
+        further, Start leaves."""
+        if name == "x":
+            (self.keys.add if down else self.keys.discard)(K_E)
+            return True
+        if not down:
+            return True
+        if name == "a":
+            self.jump()
+        elif name == "b":
+            self.toggle_sit()
+        elif name == "left_stick":
+            self.pad_run = not self.pad_run
+        elif name == "lb":
+            self.on_wheel(2, 0, 0)
+        elif name == "rb":
+            self.on_wheel(-2, 0, 0)
+        elif name == "back":
+            self.toggle_help()
+        elif name == "start":
+            self.stop()
+        return True
+
+    # ---- input ----------------------------------------------------------------------
+    def on_key(self, key, pressed, modifiers, text) -> None:
+        key = int(key)
+        if pressed:
+            self.keys.add(key)
+            if key == K_SPACE:
+                self.jump()
+            elif key == K_C:
+                self.toggle_sit()
+            elif key == K_H:
+                self.toggle_help()
+        else:
+            self.keys.discard(key)
+
+    def on_look(self, dx, dy) -> None:
+        """Turn the camera round him by a mouse move of ``dx, dy`` pixels."""
+        self.cam_yaw -= dx * 0.008
+        self.cam_pitch = max(-0.45, min(1.25, self.cam_pitch + dy * 0.007))
+
+    def on_wheel(self, steps, x, y) -> bool:
+        far = max(self.CAM_FAR, self.cam_dist)   # a far start: only nearer
+        self.cam_dist = max(0.6, min(far, self.cam_dist * 0.88 ** steps))
+        return True
+
+    def on_mouse(self, kind, x, y, button, modifiers) -> bool:
+        """The pointer stays free: dragging with a button held turns the
+        camera round him; a plain move does nothing."""
+        if kind == "press":
+            self._drag = (x, y)
+        elif kind == "release":
+            self._drag = None
+        elif kind == "move" and getattr(self, "_drag", None) is not None:
+            lx, ly = self._drag
+            self._drag = (x, y)
+            self.on_look(x - lx, y - ly)
+        return True
+
+    # ---- 2D overlays -------------------------------------------------------------------
+    #: The keys show this long after Play, then fade out in HELP_FADE; H (or
+    #: the pad's Back) brings them back and hides them again.
+    HELP_SHOW = 6.0
+    HELP_FADE = 1.0
+
+    def toggle_help(self) -> None:
+        shown = self._help_alpha() > 0.5
+        self.help_pinned = not shown
+        self.help_until = self.clock if shown else float("inf")
+
+    def _help_alpha(self) -> float:
+        """How much of the keys' box shows now (0…1)."""
+        if self.help_pinned:
+            return 1.0
+        left = self.help_until - self.clock
+        return max(0.0, min(1.0, left / self.HELP_FADE))
+
+    def paint_help(self, viewport, painter) -> None:
+        """The keys, in a box in the lower left corner — for a few seconds
+        after Play, then only a small «H — keys» that brings them back."""
+        from PySide6.QtCore import QRectF, Qt
+        from PySide6.QtGui import QColor, QFont, QFontMetrics
+        alpha = self._help_alpha()
+        if alpha <= 0.0:
+            lines = [self.t.get("help_hint", ("H", "keys"))]
+            alpha = 0.55
+        else:
+            lines = self.t["help"]
+        painter.save()
+        painter.setOpacity(alpha)
+        font = QFont(painter.font())
+        font.setPointSizeF(max(8.0, font.pointSizeF() * 0.95))
+        painter.setFont(font)
+        fm = QFontMetrics(font)
+        keys_w = max(fm.horizontalAdvance(k) for k, _v in lines)
+        text_w = max(fm.horizontalAdvance(v) for _k, v in lines)
+        lh = fm.height() + 2
+        pad = 10
+        w = keys_w + text_w + 3 * pad
+        h = lh * len(lines) + 2 * pad
+        box = QRectF(12, viewport.height() - h - 12, w, h)
+        painter.setRenderHint(painter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(20, 24, 30, 175))
+        painter.drawRoundedRect(box, 8, 8)
+        for i, (k, v) in enumerate(lines):
+            y = box.top() + pad + i * lh
+            painter.setPen(QColor(255, 176, 80))
+            painter.drawText(QRectF(box.left() + pad, y, keys_w, lh),
+                             Qt.AlignLeft | Qt.AlignVCenter, k)
+            painter.setPen(QColor(235, 238, 242))
+            painter.drawText(QRectF(box.left() + 2 * pad + keys_w, y, text_w + 4, lh),
+                             Qt.AlignLeft | Qt.AlignVCenter, v)
+        painter.restore()
+
+    def paint_map(self, viewport, painter) -> None:
+        if self.minimap is not None:
+            self.minimap.paint(viewport, painter, self.pos, self.heading,
+                               self.cam_yaw)

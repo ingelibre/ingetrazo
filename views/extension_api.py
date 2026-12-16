@@ -416,8 +416,11 @@ class ExtensionApp:
         with depth and the style's light, over every tab: debris, a
         character, a vehicle — what an extension animates without touching
         the model. Return ``(triangles, colors)`` — ``triangles`` an (T, 3,
-        3) array in metres, ``colors`` (T, 3) or one (3,) RGB 0–1 — or None
-        to draw nothing. It is asked once per frame: keep it cheap (numpy),
+        3) array in metres, ``colors`` one (3,) RGB 0–1, (T, 3) one per
+        triangle or (T, 3, 3) one per corner — or ``(triangles, colors,
+        normals)`` with ``normals`` (T, 3, 3), one per corner, for smooth
+        shading (a character's skin, a car's body); or None to draw
+        nothing. It is asked once per frame: keep it cheap (numpy),
         and call ``viewport.update()`` from a timer to animate. A provider
         that raises is logged once and removed. ``remove_mesh_overlay(fn)``
         takes it away."""
@@ -506,18 +509,45 @@ class ExtensionApp:
                                        QVector3D(*point), QVector3D(*normal))
         return None if hit is None else (hit.x(), hit.y(), hit.z())
 
-    def cast_ray(self, origin, direction, reach: float | None = None):
+    def cast_ray(self, origin, direction, reach: float | None = None,
+                 passable=None):
         """Distance from ``origin`` along ``direction`` (made unit here) to
         the nearest VISIBLE face of the model, or None when the ray meets
         nothing (within ``reach``, when given). The query the walkthrough
         tools use: the floor under a character, the wall ahead. Since
-        0.6.6."""
+        0.6.6.
+
+        ``passable(face, placement)``, when given, says which faces the ray
+        goes on through — water, for a body that wades into a pond; the
+        faces it meets are then looked at one by one (slower)."""
         from PySide6.QtGui import QVector3D
         d = QVector3D(*direction)
         if d.length() < 1e-12:
             return None
-        return self.viewport.ray_distance(QVector3D(*origin), d / d.length(),
-                                          reach)
+        o, u = QVector3D(*origin), d / d.length()
+        if passable is not None:
+            return self.viewport.ray_distance_past(o, u, reach, passable)
+        return self.viewport.ray_distance(o, u, reach)
+
+    def face_finish(self, face, placement=None) -> str:
+        """What a face is made of, as the render sees it: ``"water"``,
+        ``"glass"``, ``"metal"``, ``"gloss"``, ``"satin"`` or ``"matte"`` —
+        the finish chosen for its material, else guessed from the
+        material's name and picture (``core.finish``). A face with no paint
+        of its own wears its object's. Since 0.6.6."""
+        from core.finish import resolve
+        from core.group import effective_material
+        attrs = getattr(face, "attrs", None) or {}
+        if not (attrs.get("mat") or attrs.get("texture") or attrs.get("color")):
+            attrs = effective_material(placement) or {}
+        name = attrs.get("mat")
+        registry = getattr(self.scene, "materials", None) or {}
+        mat = registry.get(name) if name else None
+        tex = attrs.get("texture") or {}
+        picture = str(tex.get("path") or "").replace("\\", "/").rsplit("/", 1)[-1] or None
+        op = attrs.get("opacity")
+        return resolve(getattr(mat, "finish", None), name, picture,
+                       None if op is None else float(op))
 
     def place_camera(self, eye, target) -> bool:
         """Put the camera of the view in front at ``eye`` looking at

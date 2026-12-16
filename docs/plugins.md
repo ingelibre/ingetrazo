@@ -450,8 +450,11 @@ versions.
 model) and the style's light, but they are not part of the document: no
 undo steps, nothing saved. `fn(viewport)` returns `(tris, colors)` — `tris`
 an `(T, 3, 3)` NumPy array of triangle corners in metres, `colors` one
-`(r, g, b)` in 0–1 or one per triangle `(T, 3)` — or `None` to draw
-nothing this frame. A function that raises is logged and taken out.
+`(r, g, b)` in 0–1, one per triangle `(T, 3)` or one per corner
+`(T, 3, 3)` — or `(tris, colors, normals)`, with `normals` an `(T, 3, 3)`
+array of one normal per corner for smooth shading (a character's skin, a
+car's body; without them each triangle takes its own plane's light) — or
+`None` to draw nothing this frame. A function that raises is logged and taken out.
 `app.remove_mesh_overlay(fn)` takes it out yourself. Debris, characters,
 machines and moving parts are drawn this way: thousands of triangles a
 frame cost a single draw call.
@@ -472,6 +475,10 @@ class Walker:
         return True                      # True keeps it from the active tool
     def on_wheel(self, steps, x, y):
         return False
+    def on_gamepad(self, sample, dt):    # a game pad's sticks (0.6.6)
+        ...
+    def on_gamepad_button(self, name, down):  # "a", "b", "x", "start"…
+        ...
     def on_end(self, reason):            # "escape", "ended", "replaced"…
         ...
 
@@ -486,6 +493,15 @@ raises ends it too, so the user is never locked in. `session.end()` closes
 it from your code; `app.session()` is the open one or `None`. The frame
 pulse pauses while IngeTrazo is not the active window.
 
+A game pad (Preferences ▸ Navigation ▸ Gamepad) goes to the session when
+its handler has `on_gamepad` / `on_gamepad_button`, instead of moving the
+camera: `sample` is a `core.gamepad.GamepadSample` (`left_x`, `left_y`,
+`right_x`, `right_y` in −1…1, right and up positive; `left_trigger`,
+`right_trigger` in 0…1) with the user's dead zone and curve already
+applied; buttons come by name (`"a"`, `"b"`, `"x"`, `"y"`, `"lb"`, `"rb"`,
+`"start"`, `"back"`, `"left_stick"`, `"right_stick"`, `"dpad_up"`…).
+Return `False` to let one through to the camera navigation. Since 0.6.6.
+
 **Rays and the camera** (all since 0.6.6, points as `(x, y, z)` tuples in
 metres):
 
@@ -496,7 +512,13 @@ metres):
 - `app.cast_ray(origin, direction, reach=None)` — distance to the nearest
   visible face of the model, or `None`: the floor under a character, the
   wall ahead, where a bullet lands. It uses the same index as picking (and
-  the Rust engine when it is on).
+  the Rust engine when it is on). With `passable=fn`, `fn(face, placement)`
+  says which faces the ray goes on through — water, for a body that wades
+  into a pond (slower: the faces met are looked at one by one).
+- `app.face_finish(face, placement=None)` — what a face is made of, as the
+  render sees it: `"water"`, `"glass"`, `"metal"`, `"gloss"`, `"satin"` or
+  `"matte"` (the finish chosen for its material, else guessed from its name
+  and picture). Glass is see-through but solid; water is not.
 - `app.replace_group_mesh(group, vertices, faces, smooth=True)` — a
   group's whole geometry from arrays (vertices `(V, 3)`, faces as vertex
   indices) in one call and one undo step, with no per-face work; `smooth`
