@@ -19,7 +19,10 @@ CENTRE = QPointF(200, 150)
 
 
 @pytest.fixture
-def vp():
+def vp(monkeypatch):
+    from views.viewport import interaction
+    # Trackpad slides are macOS-only; the tests turn them on everywhere.
+    monkeypatch.setattr(interaction, "_TRACKPAD_SLIDES", True)
     from views.viewport import Viewport
     view = Viewport(None)
     view.resize(400, 300)
@@ -221,3 +224,82 @@ def test_the_double_tap_works_in_every_project_tab():
             doc.saved_content = doc.viewport.scene.content_version
         win._saved_version = win.viewport.scene.version
         win.close()
+
+
+def slide(vp, dx, dy, mods=Qt.NoModifier, phase=Qt.ScrollUpdate):
+    """Two fingers sliding on a trackpad: a pixel delta and a scroll phase."""
+    at = CENTRE
+    QApplication.sendEvent(vp, QWheelEvent(
+        at, at, QPoint(dx, dy), QPoint(dx, dy),
+        Qt.NoButton, mods, phase, False))
+
+
+def test_two_fingers_pan_instead_of_zooming(vp):
+    d0, t0, yaw0 = vp.camera.distance, vp.camera.target, vp.camera.yaw
+    slide(vp, 40, 20, phase=Qt.ScrollBegin)
+    assert vp.camera.target != t0
+    assert vp.camera.yaw == yaw0
+    assert vp.camera.distance == d0
+
+
+def test_shift_and_two_fingers_orbit(vp):
+    d0, yaw0 = vp.camera.distance, vp.camera.yaw
+    slide(vp, 40, 0, Qt.ShiftModifier, phase=Qt.ScrollBegin)
+    slide(vp, 40, 0, Qt.ShiftModifier)
+    assert vp.camera.yaw != yaw0
+    assert vp.camera.distance == d0
+
+
+def test_option_and_two_fingers_orbit_too(vp):
+    yaw0 = vp.camera.yaw
+    slide(vp, 40, 0, Qt.AltModifier, phase=Qt.ScrollBegin)
+    assert vp.camera.yaw != yaw0
+
+
+def test_ctrl_and_two_fingers_zoom(vp):
+    d0, t0, yaw0 = vp.camera.distance, vp.camera.target, vp.camera.yaw
+    slide(vp, 0, 60, Qt.ControlModifier, phase=Qt.ScrollBegin)
+    d1 = vp.camera.distance
+    assert d1 != d0
+    slide(vp, 0, -60, Qt.MetaModifier)       # the Ctrl key on a Mac
+    assert vp.camera.distance != d1
+    assert vp.camera.yaw == yaw0
+
+
+def test_a_wheel_notch_still_zooms(vp):
+    d0, yaw0 = vp.camera.distance, vp.camera.yaw
+    notch(vp, 120)
+    assert vp.camera.distance != d0
+    assert vp.camera.yaw == yaw0
+
+
+def test_a_phased_slide_still_zooms_off_macOS(vp, monkeypatch):
+    from views.viewport import interaction
+    monkeypatch.setattr(interaction, "_TRACKPAD_SLIDES", False)
+    d0, yaw0 = vp.camera.distance, vp.camera.yaw
+    slide(vp, 0, 120, phase=Qt.ScrollUpdate)
+    assert vp.camera.distance != d0
+    assert vp.camera.yaw == yaw0
+
+
+def test_each_gesture_picks_its_pivot_on_its_first_slide(vp):
+    picks = []
+    real = vp._orbit_pivot_at
+    vp._orbit_pivot_at = lambda x, y: (picks.append(1), real(x, y))[1]
+    for _ in range(2):
+        # The real begin carries no delta, and is not a slide.
+        slide(vp, 0, 0, Qt.ShiftModifier, phase=Qt.ScrollBegin)
+        slide(vp, 20, 0, Qt.ShiftModifier)
+        slide(vp, 20, 0, Qt.ShiftModifier)
+    assert len(picks) == 2
+
+
+def test_ctrl_zoom_follows_the_invert_wheel_preference(vp):
+    vp._invert_wheel = False
+    d0 = vp.camera.distance
+    slide(vp, 0, 60, Qt.ControlModifier, phase=Qt.ScrollUpdate)
+    plain_in = vp.camera.distance < d0
+    vp.camera.distance = d0
+    vp._invert_wheel = True
+    slide(vp, 0, 60, Qt.ControlModifier, phase=Qt.ScrollUpdate)
+    assert (vp.camera.distance < d0) != plain_in

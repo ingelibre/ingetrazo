@@ -32,15 +32,19 @@ follow [SemVer](https://semver.org).
 - **Crear grupo, Crear componente y Explotar dentro de un grupo o componente abierto:** antes no hacían nada ahí; lo hecho dentro de un componente pasa a todas sus copias al salir (#1923) — gracias a @moominot.
 - **Render Studio en vivo manda a Blender solo lo que cambió:** en un modelo de 77 MB, de ~35-40 s a ~1,6 s por cambio (#1912) — gracias a @moominot.
 - **Linux ARM64 (aarch64)** (#127): el AppImage, el tarball y el Flatpak ahora se compilan también para ARM64 en runners nativos, además del x86_64 de siempre, y el `dwg2dxf` de esos paquetes se compila desde el tarball de LibreDWG (el binario en git es x86_64 y en ARM64 no corre; `formats/dwg_bridge.py` ahora lo rechaza por arquitectura en vez de fallar al ejecutarlo). Ejecutar desde el código fuente en ARM64 ya funcionaba y ahora tiene una prueba de humo propia en CI. — gracias a @flaviomartil.
+- **Información de la entidad: ocultar, bloquear y sombras:** cuatro botones para mostrar u ocultar el objeto, bloquearlo, y decidir si da y si recibe sombra (#1597) — gracias a @davidsmavrov-debug.
+- **Objetos bloqueados:** un clic los selecciona con un contorno rojo, sin poder editarlos, y su menú del clic derecho ofrece Desbloquear (#1538) — gracias a @davidsmavrov-debug.
+- **Arrastrar con el botón derecho** mueve la cámara de la forma que no hace el botón central (desplazar u orbitar); un clic derecho sin arrastrar abre el menú de siempre (#1599) — gracias a @davidsmavrov-debug.
+- **Planos de sección de un grupo o componente:** al copiar, pegar, girar o reflejar el objeto, la copia lleva sus propios cortes (#1645) — gracias a @davidsmavrov-debug.
 
 ### Cambiado
 
+- **Trackpad del Mac:** deslizar dos dedos desplaza la vista en vez de hacer zoom; con Shift u Option orbita y con Ctrl hace zoom hacia el cursor, con la inercia de macOS. El pellizco y la rueda del ratón siguen igual (#248, #1887) — gracias a @sebaapg1.
 - **La rueda del ratón hace zoom en las láminas, como en el modelo** (hacia el cursor), y Ctrl + rueda las desplaza; antes era al revés y, al pasar del modelo al compositor, la rueda hacía cosas opuestas. Quien prefiera lo de antes desmarca «La rueda del ratón hace zoom en la lámina» en Preferencias ▸ Navegación ▸ Ratón. «Invertir la rueda del ratón al hacer zoom» vale también para las láminas (#83, pedido de @pacaeiro y de varios usuarios).
 
 ### Corregido
 
 - **Guardar en Mi biblioteca ya no crea capas con un número por nombre** (#1953): en modelos importados con versiones viejas, las caras llevaban el número interno de la etiqueta; el componente guardado cerraba el programa al insertarlo. Los archivos ya guardados así se abren bien.
-
 - **Pegar una ventana o una puerta que corta abertura la pone contra la pared:** al copiarla y pegarla (Ctrl+C, Ctrl+V) se coloca como desde la pestaña Componentes, sobre la cara que está bajo el cursor y orientada hacia fuera de ella, y abre su hueco. Antes solo se desplazaba: en una pared que mira hacia otro lado quedaba de canto y no abría nada. Pegar cualquier otra cosa sigue igual.
 - **Explotar muchos grupos a la vez** ya no se vuelve cada vez más lento, con el mismo resultado: 400 cajas pasan de ~5 s a 0,15 s, 1000 de ~34 s a 0,35 s, y los 1035 grupos de un modelo de plaza de unos 14 minutos a ~14 s. Explotar una selección de varios grupos es ahora un solo paso de deshacer (antes, uno por grupo).
 - **Empujar/Tirar con aros dentro de un marco:** con el marco ya subido, los aros (un rectángulo con desfase alrededor de un panel plano) se negaban a subir con «rompería el sólido»; ahora suben. Y empujar dos aros vecinos ya no tapa los paneles con una cara a la altura de los aros: el panel se queda en el fondo de su hueco. Un aro subido hasta el nivel del marco, o más alto, llega a la altura pedida en vez de quedarse 3 mm por debajo (#1853, gracias a @jftabellano-hub).
@@ -53,6 +57,7 @@ follow [SemVer](https://semver.org).
 - **Una vista estándar de lámina** (Superior, Iso…) sin escena muestra el modelo entero aunque una caja de sección corte la vista en vivo (#1886, #1733) — gracias a @Leeyuno0419.
 - **Paneles apilados o flotantes:** sus botones de abajo ya no quedan fuera de la pantalla (#1895) — gracias a @moominot.
 - **Render Studio:** nubes blancas otra vez con el cielo de día (#1894) — gracias a @moominot; «Altas luces» se guarda con el documento.
+- **Importar .skp:** cada material toma su imagen del archivo que él mismo nombra, no de la miniatura ni de otro mapa, y la guarda con un nombre que Windows acepta (#1928, #1329) — gracias a @ultracat.
 - **Traducciones** al búlgaro, griego, euskera, macedonio, rumano, serbio y turco pulidas (#1884) — gracias a @davidsmavrov-debug; y dos pruebas que suponían Linux pasan en macOS (#1876) — gracias a @ultracat.
 
 ## [0.6.5.1] — 2026-12-10
