@@ -219,7 +219,7 @@ def plan(pos, edges, flags, curves, layers, layer_names, rings, sizes,
         if layers is not None:
             for e, l in zip(einv.tolist(), layers[idx].tolist()):
                 if l >= 0:
-                    layer[e] = layer_names[l]
+                    layer[e] = layer_names[l] or None   # "" names none
     # add_faces_welded: every ring segment, the boundary edges it lacks
     # appended in first-occurrence order and orientation.
     corners = inverse[rings] if len(rings) else np.empty(0, np.int64)

@@ -2747,9 +2747,11 @@ def _json_arrays(payload) -> dict | None:
         cid = raw.get("curve")
         curves.append(-1 if cid is None else int(cid))
         lay = raw.get("layer")
-        # A tag number (#1953) or an empty text names no layer: the walk and
-        # the bulk pass read both that way (core.layers.layer_name).
-        if not isinstance(lay, str) or not lay:
+        if not isinstance(lay, str):
+            lay = None                  # a tag number, not a name (#1953)
+        # The per-entity walk keeps a layer only when it is truthy, the
+        # bulk one whenever it is present.
+        if lay is None or (small and not lay):
             layers.append(-1)
         else:
             layers.append(names.setdefault(lay, len(names)))
