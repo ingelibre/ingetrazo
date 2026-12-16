@@ -435,6 +435,84 @@ class ExtensionApp:
             pass
         self.viewport.update()
 
+    # ---- The games engine (0.6.6): see core.game ------------------------------
+    def add_moving_object(self, shape, *, texture=None,
+                          color=(1.0, 1.0, 1.0), opacity: float = 1.0,
+                          position=(0.0, 0.0, 0.0), **turn):
+        """An object over the model that the graphics card keeps: the shape
+        is sent once, and moving it costs its placement only. ``shape`` is a
+        :class:`core.game.Shape` (``core.game.box``, ``sphere``,
+        ``capsule``, ``cylinder`` or your own triangles) or a GROUP of the
+        model, taken with its colours and pictures from where it stands (it
+        stays in the model: hide it if the object is to stand for it).
+        ``texture`` is a picture's path. Returns the object:
+        ``obj.place(position, yaw=…)``, ``obj.color``, ``obj.opacity``,
+        ``obj.visible``, ``obj.copy()``, ``obj.collide_in(world)`` and
+        ``obj.remove()``. Nothing of it is saved or undone. Since 0.6.6."""
+        from core.game import Shape, placement
+        from views.viewport.moving import MovingObject
+        vp = self.viewport
+        matrix = placement(position, **turn)
+        if hasattr(shape, "mesh"):
+            from views.game_objects import MovingSet, group_shapes
+            return MovingSet([
+                self._moving(MovingObject(vp._ext_moving, s, t, color,
+                                          opacity, matrix))
+                for s, t in group_shapes(vp, shape)])
+        if not isinstance(shape, Shape):
+            shape = Shape(shape)
+        return self._moving(MovingObject(vp._ext_moving, shape, texture,
+                                         color, opacity, matrix))
+
+    def _moving(self, obj):
+        def update():
+            self.viewport.update()
+        obj._update = update
+        self.viewport._ext_moving.append(obj)
+        update()
+        return obj
+
+    def collision_world(self, *, model: bool = True, without=()):
+        """A :class:`core.game.World` holding the visible model as it is now
+        (ask again after the model changes), for :class:`core.game.Body` to
+        move in. ``without``: groups left out — the one that becomes a
+        moving object, say. Since 0.6.6."""
+        from core.game import World
+        from views.game_objects import model_triangles
+        if not model:
+            return World()
+        vp = self.viewport
+        shown = [g for g in without if not g.hidden]
+        if not shown:
+            return World(model_triangles(vp))
+        bump = vp.scene.bump_shown
+        try:
+            for g in shown:
+                g.hidden = True
+            bump()
+            tris = model_triangles(vp)
+        finally:
+            for g in shown:
+                g.hidden = False
+            bump()
+        return World(tris)
+
+    def sound(self, path, *, volume: float = 1.0, loop: bool = False):
+        """A sound from a file (WAV starts at once; OGG, MP3… for music):
+        ``s.play()``, ``s.stop()``, ``s.volume``. Silent, never an error,
+        where there is no sound. Since 0.6.6."""
+        from views.game_objects import Sound
+        return Sound(self._window, path, volume, loop)
+
+    def tone(self, notes, *, kind: str = "sine", volume: float = 0.6):
+        """A sound made of ``notes`` — ``[(hertz, seconds), …]``, or one
+        number of hertz — without any file; ``kind`` is ``"sine"``,
+        ``"square"``, ``"saw"`` or ``"noise"``. Since 0.6.6."""
+        from views.game_objects import Sound, tone_file
+        if isinstance(notes, (int, float)):
+            notes = [(notes, 0.15)]
+        return Sound(self._window, tone_file(notes, kind, volume))
+
     # ---- Interactive sessions, rays and the camera (0.6.6) --------------------
     def start_session(self, handler, *, capture_mouse: bool = False,
                       pause_when_inactive: bool = True):

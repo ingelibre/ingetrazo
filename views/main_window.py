@@ -10733,7 +10733,8 @@ class MainWindow(QMainWindow):
                 "_ext_overlays": vp._ext_overlays,
                 "_ext_snap_providers": vp._ext_snap_providers,
                 "_ext_pickables": getattr(vp, "_ext_pickables", []),
-                "_ext_mesh_overlays": getattr(vp, "_ext_mesh_overlays", [])}
+                "_ext_mesh_overlays": getattr(vp, "_ext_mesh_overlays", []),
+                "_ext_moving": getattr(vp, "_ext_moving", [])}
         for name, value in shared.items():
             setattr(vp, name, value)
         if not self._documents or self._documents[0].viewport is None:

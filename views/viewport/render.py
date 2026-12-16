@@ -384,7 +384,8 @@ class RenderMixin:
         previews_on = (bool(getattr(self, "_preview_groups", None))
                        or getattr(self, "_verts_preview", None) is not None
                        or (callable(provider) and bool(provider()))
-                       or bool(getattr(self, "_ext_mesh_overlays", None)))
+                       or bool(getattr(self, "_ext_mesh_overlays", None))
+                       or bool(getattr(self, "_ext_moving", None)))
         # The view at rest: measure what it shows for the fitted sun map
         # (#958) — read from the depth the model just left, before the
         # rubber band and the overlay draw over it.
@@ -1036,6 +1037,7 @@ class RenderMixin:
             self._draw_preview_faces()
             self._draw_groups_preview(mvp)
             self._draw_mesh_overlays()
+            self._draw_moving_objects(mvp)
         self._draw_hidden_ghosts(mvp)
         self._draw_terrain_grids(mvp, style, mode)
 
@@ -1306,6 +1308,7 @@ class RenderMixin:
         self._draw_preview_faces()
         self._draw_groups_preview(mvp)
         self._draw_mesh_overlays()
+        self._draw_moving_objects(mvp)
         # The cut stays off: what the frame draws next (the cursor's cues,
         # the rubber band, the axes) is not model geometry (#1552).
 

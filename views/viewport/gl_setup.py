@@ -813,6 +813,8 @@ class GLSetupMixin:
                 # The one VAO the linked clouds' nodes are drawn through
                 # (StreamedCloudMixin; the nodes' buffers are the group's).
                 "_stream_vao",
+                # The extensions' moving objects (MovingObjectsMixin).
+                "_moving_program", "_moving_shapes",
                 # The figures that face the camera (#1648), and what was
                 # packed into their buffers: kept past a new context, the
                 # first frame bound a dead VAO — a model with a turning tree

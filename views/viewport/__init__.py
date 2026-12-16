@@ -109,6 +109,7 @@ from views.viewport.geo import GeoMixin
 from views.viewport.pointclouds import PointCloudMixin
 from views.viewport.streamed_clouds import StreamedCloudMixin
 from views.viewport.shadows import ShadowMixin
+from views.viewport.moving import MovingObjectsMixin
 from views.viewport.gl_setup import GLSetupMixin
 
 
@@ -118,7 +119,7 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,
                PointCloudMixin, StreamedCloudMixin, ShadowMixin,
-               GLSetupMixin, QOpenGLWidget):
+               MovingObjectsMixin, GLSetupMixin, QOpenGLWidget):
     """OpenGL viewport with orbital camera, grid, XYZ axes, tools and snapping."""
 
     valueBufferChanged = Signal(str)
@@ -254,6 +255,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         self._ext_snap_providers: list = []
         #: Extensions' 3D meshes, drawn every frame (add_mesh_overlay).
         self._ext_mesh_overlays: list = []
+        #: Extensions' objects kept on the graphics card (add_moving_object).
+        self._ext_moving: list = []
         # Copy/paste clipboard: copied geometry (faces + edges as positions,
         # groups as snapshot copies) plus a reference corner so Paste can
         # place it under the cursor.
