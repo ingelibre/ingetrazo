@@ -5154,7 +5154,8 @@ def run_stitch(mesh, seedkeys: set, new_faces: Optional[set] = None,
         for f0 in list(mesh.faces):
             if f0 in done or f0 not in alive:
                 continue
-            comp = _coplanar_component(mesh, f0, seedkeys, ncache, scache)
+            comp = _coplanar_component(mesh, f0, seedkeys, ncache, scache,
+                                       own=new_faces)
             done.add(f0)
             if len(comp) < 2:
                 continue
@@ -5184,7 +5185,8 @@ def run_stitch(mesh, seedkeys: set, new_faces: Optional[set] = None,
 
 def _coplanar_component(mesh, f0, seedkeys: set,
                         ncache: Optional[dict] = None,
-                        scache: Optional[dict] = None) -> set:
+                        scache: Optional[dict] = None,
+                        own: Optional[set] = None) -> set:
     """Maximal set of coplanar, edge-connected faces that touch the operation's
     seed. Whether the component is actually merged is gated separately on it
     containing a face the operation created (see ``run_stitch``).
@@ -5242,10 +5244,35 @@ def _coplanar_component(mesh, f0, seedkeys: set,
                     # Coplanar regardless of winding sign — a push/pull can leave
                     # a fragment wound the opposite way (a prism floor cap +Z vs a
                     # bump strip -Z); same surface, so it belongs to the region.
-                    if abs(QVector3D.dotProduct(n0, nrm(g))) > 0.999:
+                    if (abs(QVector3D.dotProduct(n0, nrm(g))) > 0.999
+                            and _on_one_plane(f0, n0, g, nrm(g),
+                                              exact=bool(own) and f0 in own
+                                              and g in own)):
                         comp.add(g)
                         stack.append(g)
     return comp
+
+
+def _on_one_plane(f, nf, g, ng, exact: bool = False) -> bool:
+    """Whether two nearly parallel faces lie on one plane: every corner of
+    the smaller within the weld tolerance of the larger's plane (a sliver's
+    own normal is too noisy to judge by). The angle alone let 2.5° through,
+    and the sides of a finely segmented outline — a contour from a DWG —
+    merged by the dozen into flat facets (#1942). ``exact``: both were just
+    swept by one push from corners that are exactly where they were drawn, so
+    only rounding is forgiven and a millimetre-sized curve keeps its sides."""
+    def size(face):
+        ps = face.vertices
+        return max((p - ps[0]).lengthSquared() for p in ps)
+
+    if size(g) > size(f):
+        f, nf, g = g, ng, f
+    o = f.vertices[0]
+    far = max(abs(o.x()), abs(o.y()), abs(o.z()))
+    # Single-precision noise grows with the distance from the origin.
+    tol = (2e-6 + 5e-7 * far) if exact else (1e-4 + 1e-6 * far)
+    return all(abs(QVector3D.dotProduct(p - o, nf)) <= tol
+               for p in g.vertices)
 
 
 class SnapshotMutation(Command):
