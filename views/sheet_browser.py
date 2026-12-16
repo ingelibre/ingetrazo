@@ -578,6 +578,7 @@ class SheetExplorer(QWidget):
         # once the document has sets — a document without stays as it was.
         # A set prints in this tree's order; the sheets outside it grey.
         self._set_id = None
+        self._set_inside = None       # ids of the chosen set's sheets
         self.set_row = QWidget()
         set_lay = QHBoxLayout(self.set_row)
         set_lay.setContentsMargins(0, 0, 0, 0)
@@ -1004,6 +1005,7 @@ class SheetExplorer(QWidget):
                     item.setToolTip(self._sheet_tip(scene, c))
         finally:
             self._updating = False
+        self._apply_set_to_pages()
         self.pages.viewport().update()
         if self.pictures is not None and self.thumbnails:
             self.pictures.wanted(comps)
@@ -1035,6 +1037,11 @@ class SheetExplorer(QWidget):
             box.refresh()
         st = ss.set_by_id(scene, self._set_id) \
             if self._set_id is not None else None
+        # Choosing a set shows only its sheets (Marco, 13-12): the others
+        # hide, in the list and in the pages, until «All sheets» again.
+        self._set_inside = (None if st is None
+                            else {id(c) for c in ss.members(scene, st)})
+        self._apply_set_to_pages()
         if st is None:
             self.print_btn.setToolTip(tr(
                 "Print all: the sheets marked for printing, each on its "
@@ -1060,6 +1067,12 @@ class SheetExplorer(QWidget):
                     "{name} — not in the plan set «{set}»", name=c.name,
                     set=st.name))
 
+    def _apply_set_to_pages(self) -> None:
+        """The pages view hides the sheets outside the chosen set."""
+        inside = getattr(self, "_set_inside", None)
+        for key, item in getattr(self, "page_items", {}).items():
+            item.setHidden(inside is not None and key not in inside)
+
     @staticmethod
     def _key(item):
         d = item.data(COL_NAME, Qt.UserRole) if item is not None else None
@@ -1076,6 +1089,7 @@ class SheetExplorer(QWidget):
         it), or when a folder around it does (all of it shows)."""
         query = self._query
         root = self.tree.invisibleRootItem()
+        inside = getattr(self, "_set_inside", None)
 
         def walk(item, inside_hit) -> bool:
             hit = bool(query) and query in item.text(COL_NAME).casefold()
@@ -1084,6 +1098,12 @@ class SheetExplorer(QWidget):
                 if walk(item.child(i), inside_hit or hit):
                     shown_child = True
             keep = not query or hit or inside_hit or shown_child
+            if inside is not None:
+                kind, obj = item.data(COL_NAME, Qt.UserRole) or (None, None)
+                if kind == _SHEET:
+                    keep = keep and id(obj) in inside
+                else:                 # a folder: only around the set's sheets
+                    keep = shown_child
             item.setHidden(not keep)
             if query and shown_child and not hit:
                 item.setExpanded(True)

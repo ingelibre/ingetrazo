@@ -305,3 +305,30 @@ def test_the_menu_ticks_sheets_in_and_out_of_a_set(doc):
     assert a in scene.compositions
     assert win.viewport.history.undo()
     assert sorted(c.name for c in ss.members(scene, st)) == ["A", "G"]
+
+
+def test_choosing_a_set_shows_only_its_sheets(doc):
+    """Marco, 13-12: with a set chosen, the explorer lists only its sheets
+    (and the folders around them), in the list and in the pages; «All
+    sheets» brings the rest back."""
+    win, scene, explorer, comp = doc
+    st = SheetSet("Roofer")
+    win.viewport.history.execute(AddSheetSetCommand(
+        st, [_sheet(scene, "D")]))
+    explorer.refresh(force=True)
+    explorer.set_combo.setCurrentIndex(1)
+    shown = {name for name in ("A", "G", "D")
+             if not explorer.items[id(_sheet(scene, name))].isHidden()}
+    assert shown == {"D"}
+    d = explorer.items[id(_sheet(scene, "D"))]
+    parent = d.parent()
+    while parent is not None:                      # its folders stay
+        assert not parent.isHidden()
+        parent = parent.parent()
+    pages = {c.name for c in scene.compositions
+             if not explorer.page_items[id(c)].isHidden()}
+    assert pages == {"D"}
+    explorer.set_combo.setCurrentIndex(0)          # All sheets
+    assert all(not explorer.items[id(_sheet(scene, n))].isHidden()
+               for n in ("A", "G", "D"))
+    assert not any(it.isHidden() for it in explorer.page_items.values())
