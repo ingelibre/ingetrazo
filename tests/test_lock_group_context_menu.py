@@ -197,7 +197,7 @@ def test_a_loose_face_in_front_hides_the_locked_group(monkeypatch):
 def test_click_locked_group_shows_red_and_right_click_unlocks(
         monkeypatch, component, line_only):
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QContextMenuEvent, QImage, QPainter
+    from PySide6.QtGui import QImage, QPainter
     from PySide6.QtTest import QTest
 
     win = _window(monkeypatch)
@@ -213,8 +213,7 @@ def test_click_locked_group_shows_red_and_right_click_unlocks(
                        vp._world_to_pixel(V(1, 0 if line_only else 1, 0))))
         QTest.mouseClick(vp, Qt.LeftButton, pos=pos)
         assert group in vp.scene.selection
-        event = QContextMenuEvent(QContextMenuEvent.Mouse, pos, vp.mapToGlobal(pos))
-        QApplication.sendEvent(vp, event)
+        QTest.mouseClick(vp, Qt.RightButton, pos=pos)
         unlocked_menu = _texts()
         _action("Lock").trigger()
         assert group.locked
@@ -236,8 +235,7 @@ def test_click_locked_group_shows_red_and_right_click_unlocks(
         color = image.pixelColor(corner)
         assert color.red() > 200 and color.green() < 80 and color.blue() < 80
 
-        event = QContextMenuEvent(QContextMenuEvent.Mouse, pos, vp.mapToGlobal(pos))
-        QApplication.sendEvent(vp, event)
+        QTest.mouseClick(vp, Qt.RightButton, pos=pos)
         assert _texts() == unlocked_menu
         assert not _action("Lock").isEnabled()
         assert _action("Unlock").isEnabled()
@@ -254,7 +252,6 @@ def test_click_locked_group_shows_red_and_right_click_unlocks(
 
 def test_locked_engineer_is_selectable_on_its_camera_facing_quad(monkeypatch):
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QContextMenuEvent
     from PySide6.QtTest import QTest
 
     win = _window(monkeypatch)
@@ -269,8 +266,7 @@ def test_locked_engineer_is_selectable_on_its_camera_facing_quad(monkeypatch):
         pos = QPoint(*(round(n) for n in vp._world_to_pixel(center)))
 
         def open_menu():
-            QApplication.sendEvent(vp, QContextMenuEvent(
-                QContextMenuEvent.Mouse, pos, vp.mapToGlobal(pos)))
+            QTest.mouseClick(vp, Qt.RightButton, pos=pos)
 
         QTest.mouseClick(vp, Qt.LeftButton, pos=pos)
         assert engineer in vp.scene.selection
