@@ -19,10 +19,10 @@ hidapi>=0.14,<1; sys_platform == "darwin"  # optional SpaceMouse fallback
 numpy>=1.26        # DEM heightfield decode + sampling (georef Track G, G2)
 # .skp import AND export (pure Python, VFF 2021+ AND classic MFC 2013-2020,
 # plus the classic 2017-format writer behind File > Export > SKP 2017).
-# The official v1.9.0 tag: its writers build the blank document in code,
+# The official v1.10.0 tag: its writers build the blank document in code,
 # with no template file in the package. Same SHA in build-windows.yml and
 # release.yml.
-openskp @ git+https://github.com/iamahsanmehmood/openskp@3fc6938584ab6dad8ac09012b6f18bc4941585c6#subdirectory=packages/python
+openskp @ git+https://github.com/iamahsanmehmood/openskp@6eb01daf391614e5bf6263aee551e6eaf6985250#subdirectory=packages/python
 # DXF import (D1; DWG arrives via the LibreDWG dwg2dxf satellite in D3).
 # Pure Python, MIT — the same parser IngeCAD reads its documents with, so
 # the two projects share one set of format scars.

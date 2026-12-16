@@ -550,28 +550,45 @@ impl<'py> Conv<'py> {
     }
 }
 
+/// Where the zip of a 2021+ (VFF) file starts: its first local header, in
+/// the first 4 KiB; `None` for a classic file.
+fn vff_start(data: &[u8]) -> Option<usize> {
+    data.windows(4).take(4096).position(|w| w == b"PK\x03\x04")
+}
+
+/// The `(offset, payload size)` of each top-level record of
+/// `d[start..end]`: a 2-byte tag, a little-endian `u32` size, the payload.
+/// `None` unless the records fill the range exactly.
+fn tlv_records(d: &[u8], start: usize, end: usize) -> Option<Vec<(usize, usize)>> {
+    let mut out = Vec::new();
+    let mut pos = start;
+    while pos < end {
+        let size = u32::from_le_bytes(d.get(pos + 2..pos + 6)?.try_into().ok()?) as usize;
+        if pos + 6 + size > end {
+            return None;
+        }
+        out.push((pos, size));
+        pos += 6 + size;
+    }
+    Some(out)
+}
+
 /// The VFF layer manager record (`F801`) of the file's `model.dat`, as
 /// `openskp_compat.resolve_layer_folders` reads it; `None` for a classic
 /// file or when it is not found.
 fn layer_manager_record(data: &[u8]) -> Option<Vec<u8>> {
-    use openskp::internal::bytes::tlv_headers_slice;
-    if openskp::internal::is_legacy(data) {
-        return None;
-    }
-    let start = data.windows(4).take(4096).position(|w| w == b"PK\x03\x04")?;
+    let start = vff_start(data)?;
     let zip = openskp::zip::ZipArchive::new(&data[start..]).ok()?;
     let idx = zip.locate(b"model.dat")?;
     let model = zip.extract(idx).ok()?;
-    let mut hs = tlv_headers_slice(&model, 0, model.len()).ok()?;
-    if hs.len() == 1 && model[hs[0].offset as usize] == 0xf4 && model[hs[0].offset as usize + 1] == 1 {
-        let off = hs[0].offset as usize;
-        let sz = hs[0].size as usize;
-        hs = tlv_headers_slice(&model, off + 6, off + 6 + sz).ok()?;
+    let mut hs = tlv_records(&model, 0, model.len())?;
+    if hs.len() == 1 && model[hs[0].0] == 0xf4 && model[hs[0].0 + 1] == 1 {
+        let (off, sz) = hs[0];
+        hs = tlv_records(&model, off + 6, off + 6 + sz)?;
     }
-    for h in hs {
-        let o = h.offset as usize;
+    for (o, size) in hs {
         if model[o] == 0xf8 && model[o + 1] == 0x01 {
-            return Some(model[o..o + 6 + h.size as usize].to_vec());
+            return Some(model[o..o + 6 + size].to_vec());
         }
     }
     None
@@ -597,14 +614,17 @@ pub fn skp_read<'py>(
         // model parses (it inflates model.dat once more: ~0.5 s on 65 MB).
         let (parsed, manager) = std::thread::scope(|s| {
             let folders = s.spawn(|| layer_manager_record(&data));
-            let parsed = openskp::internal::full_parse(&data, &o);
+            let parsed = openskp::parse_skp(&data, &o);
             (parsed, folders.join().ok().flatten())
         });
-        let raw = parsed.map_err(|e| e.to_string())?;
-        let table = raw.layer_id_to_name.clone();
-        let model = openskp::internal::build_model(raw, &o);
+        let model = parsed.map_err(|e| e.to_string())?;
+        let table: BTreeMap<i64, String> = model
+            .layers_by_id()
+            .into_iter()
+            .map(|(id, layer)| (id, layer.name.clone()))
+            .collect();
         let t_parse = t0.elapsed().as_secs_f64();
-        let legacy = openskp::internal::is_legacy(&data);
+        let legacy = vff_start(&data).is_none();
         Ok((model, table, manager, t_parse, legacy))
     });
     let (mut model, table, manager, t_parse, legacy): (SkpModel, BTreeMap<i64, String>, Option<Vec<u8>>, f64, bool) =
