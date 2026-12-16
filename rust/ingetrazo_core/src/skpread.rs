@@ -256,6 +256,10 @@ impl<'py> Conv<'py> {
         d.set_item(intern!(py, "uv_transform_back"), uv(&f.uv_transform_back)?)?;
         d.set_item(intern!(py, "uv_projected"), f.uv_projected)?;
         d.set_item(intern!(py, "uv_projected_back"), f.uv_projected_back)?;
+        // Python-only (openskp 1.10, #917): the projection vectors are not
+        // in the Rust model, and the import does not use them.
+        d.set_item(intern!(py, "uv_projection"), py.None())?;
+        d.set_item(intern!(py, "uv_projection_back"), py.None())?;
         d.set_item(intern!(py, "hidden"), f.hidden)?;
         d.set_item(intern!(py, "layer"), geometry_layer(py, f.layer_id, &self.table)?)?;
         d.set_item(intern!(py, "persistent_id"), f.persistent_id)?;
@@ -299,6 +303,7 @@ impl<'py> Conv<'py> {
         d.set_item("label", &s.label)?;
         d.set_item("hidden", s.hidden)?;
         d.set_item("layer", &s.layer)?;
+        d.set_item("id", s.id)?;
         self.c.make(&self.c.section, d)
     }
 
@@ -327,6 +332,9 @@ impl<'py> Conv<'py> {
         let d = PyDict::new(py);
         d.set_item("text", &m.text)?;
         d.set_item("hidden", m.hidden)?;
+        // Python-only (openskp 1.10, #917): the axis constraint is not in
+        // the Rust model, and the import does not use it.
+        d.set_item("axis", 0)?;
         d.set_item("a", opt_v3(py, &m.a)?)?;
         d.set_item("b", opt_v3(py, &m.b)?)?;
         d.set_item("offset", m.offset)?;
@@ -409,6 +417,10 @@ impl<'py> Conv<'py> {
             l.append(self.section(s)?)?;
         }
         d.set_item(intern!(py, "section_planes"), l)?;
+        d.set_item(intern!(py, "active_section_plane_id"), def.active_section_plane_id)?;
+        // Python-only (openskp 1.10): how many dimensions it could not
+        // place. The Rust reader doesn't count them.
+        d.set_item(intern!(py, "unresolved_dimension_count"), 0)?;
         let l = PyList::empty(py);
         for t in &def.texts {
             l.append(self.text(t)?)?;
@@ -455,6 +467,7 @@ impl<'py> Conv<'py> {
         d.set_item("color_b", l.color[2])?;
         d.set_item("hidden", l.hidden)?;
         d.set_item("line_style", &l.line_style)?;
+        d.set_item("id", l.id)?;
         d.set_item(
             "attribute_dictionaries",
             attr_dicts(py, &l.parsed_dictionaries, &l.typed_attribute_dictionaries)?,
@@ -506,6 +519,7 @@ impl<'py> Conv<'py> {
         d.set_item("hidden_entity_ids", PyList::new(py, p.hidden_entity_ids.iter())?)?;
         d.set_item("selected", p.selected)?;
         d.set_item("capture_flags", p.capture_flags)?;
+        d.set_item("active_section_plane_id", p.active_section_plane_id)?;
         self.c.make(&self.c.page, d)
     }
 
@@ -649,10 +663,22 @@ pub fn skp_read<'py>(
     m.set_item("root", conv.definition(&root)?)?;
     drop(root);
     let l = PyList::empty(py);
+    let mut layer_objs = Vec::with_capacity(model.layers.len());
     for x in &model.layers {
-        l.append(conv.layer(x)?)?;
+        let o = conv.layer(x)?;
+        l.append(&o)?;
+        layer_objs.push(o);
     }
     m.set_item("layers", l)?;
+    // Every layer id onto the same Layer objects, as the Python reader's
+    // layers_by_id (openskp 1.10).
+    let by_id = PyDict::new(py);
+    for (id, layer) in model.layers_by_id() {
+        if let Some(i) = model.layers.iter().position(|x| std::ptr::eq(x, layer)) {
+            by_id.set_item(id, &layer_objs[i])?;
+        }
+    }
+    m.set_item("layers_by_id", by_id)?;
     let l = PyList::empty(py);
     for x in &model.pages {
         l.append(conv.page(x)?)?;
