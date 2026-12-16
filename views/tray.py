@@ -1094,14 +1094,27 @@ class BaseMapPanel(QWidget):
             self._on_cloud_color_changed)
         grid.addWidget(QLabel(tr("Colour")), 19, 0)
         grid.addWidget(self._cloud_color, 19, 1)
-        self._cloud_size = QSpinBox()
+        # A slider, the size shown live in every view while it is dragged
+        # and ONE undo step when it is let go (the Explode slider's way);
+        # a click on the track or an arrow key is a step of its own.
+        self._cloud_size = QSlider(Qt.Horizontal)
+        style_slider(self._cloud_size)
         self._cloud_size.setRange(1, 10)
-        self._cloud_size.setSuffix(" px")
+        self._cloud_size.setPageStep(2)
         self._cloud_size.setValue(2)
         self._cloud_size.setEnabled(False)
+        self._cloud_size_value = QLabel("2 px")
+        self._cloud_size_value.setMinimumWidth(36)
+        self._cloud_size_drag = None    # [(cloud, size before)] mid-drag
+        self._cloud_size.sliderPressed.connect(self._on_cloud_size_press)
         self._cloud_size.valueChanged.connect(self._on_cloud_size_changed)
+        self._cloud_size.sliderReleased.connect(self._on_cloud_size_release)
+        size_row = QHBoxLayout()
+        size_row.setContentsMargins(0, 0, 0, 0)
+        size_row.addWidget(self._cloud_size, 1)
+        size_row.addWidget(self._cloud_size_value)
         grid.addWidget(QLabel(tr("Point size")), 20, 0)
-        grid.addWidget(self._cloud_size, 20, 1)
+        grid.addLayout(size_row, 20, 1)
         # The same switch as Tools ▸ Inferences ▸ Point clouds, where the
         # cloud is: the cursor stops catching on a dense scan to reach the
         # model behind it. Remembered with the other inferences.
@@ -1608,8 +1621,44 @@ class BaseMapPanel(QWidget):
         if mode:
             self._set_clouds(color_mode=mode)
 
+    def _on_cloud_size_press(self) -> None:
+        """A drag of «Point size» begins (here or on the Site and terrain
+        tab's slider, which hands its drag to this one): what each cloud
+        has, to put back before the release makes its one step."""
+        self._cloud_size_drag = [(c, c.point_size)
+                                 for c in self._point_clouds()]
+
     def _on_cloud_size_changed(self, value: int) -> None:
-        self._set_clouds(point_size=float(value))
+        self._cloud_size_value.setText(f"{value} px")
+        drag = self._cloud_size_drag
+        if drag is None:
+            # A click on the track, an arrow key, the wheel: one step each.
+            self._set_clouds(point_size=float(value))
+            return
+        # Mid-drag: every view shows the new size, nothing is a step yet.
+        for cloud, _before in drag:
+            cloud.point_size = float(value)
+        self._repaint_views()
+
+    def _on_cloud_size_release(self) -> None:
+        drag, self._cloud_size_drag = self._cloud_size_drag, None
+        if drag is None:
+            return
+        value = float(self._cloud_size.value())
+        for cloud, before in drag:
+            cloud.point_size = before       # the preview was not a step…
+        if any(before != value for _cloud, before in drag):
+            self._set_clouds(point_size=value)      # …this is
+        else:
+            self._repaint_views()
+
+    def _repaint_views(self) -> None:
+        """Draw again every view of the project in front (its four of a
+        split layout too), not only the window's own."""
+        win = self._window
+        shown = getattr(win, "shown_viewports", None)
+        for vp in shown() if callable(shown) else [win.viewport]:
+            vp.update()
 
     def _on_toggle_cloud_snap(self, on: bool) -> None:
         """Tools ▸ Inferences ▸ Point clouds, from here: the window's own
@@ -1652,6 +1701,7 @@ class BaseMapPanel(QWidget):
             if index >= 0:
                 self._cloud_color.setCurrentIndex(index)
             self._cloud_size.setValue(int(round(first.point_size)))
+            self._cloud_size_value.setText(f"{self._cloud_size.value()} px")
         else:
             self._clouds.setChecked(False)
         del blockers

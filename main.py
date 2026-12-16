@@ -231,6 +231,20 @@ def _configure_surface_format() -> None:
     QSurfaceFormat.setDefaultFormat(fmt)
 
 
+def _share_gl_contexts() -> None:
+    """Make every GL context of the application share its buffers with the
+    others. Before the QApplication exists: Qt makes the global share
+    context with it, in the default format set just before.
+
+    Without it only the views of one window shared, through that window's
+    own context, and each view sent its own copy of a point cloud — four
+    views, four copies of a scan of five million points. One copy now
+    serves them all, in whatever window (views/viewport/pointclouds.py).
+    A view taken to a window of its own also keeps its context: Qt has
+    nothing to make again."""
+    QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
+
+
 def _open_document_in(window, doc: "Path") -> None:
     """Open *doc* in *window*: .igz as the document, .skp imported through
     the native backend after the first paint (big models parse for seconds —
@@ -706,6 +720,7 @@ def _headless_app():
         # tools that render say so (n63-mcp, 19-11).
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     _configure_surface_format()
+    _share_gl_contexts()
     app = _App(sys.argv[:1])
     app.setApplicationName("IngeTrazo")
     app.setOrganizationName("IngeTrazo")
@@ -928,6 +943,7 @@ def main() -> int:
     except Exception:
         platform_forced = None
     _configure_surface_format()
+    _share_gl_contexts()
     app = _App(sys.argv)
     app.setProperty("platform_forced", platform_forced)
     app.setApplicationName("IngeTrazo")

@@ -5526,5 +5526,6 @@
  "Don't receive shadows": "Nie przyjmuj cieni",
  "Snap to points": "Przyciągaj do punktów",
  "Snap to the points of point clouds.": "Przyciąga do punktów chmur punktów.",
+ "On the locked «{layer}» layer: unlock it to move the cloud": "Na zablokowanej warstwie «{layer}»: odblokuj ją, aby przesunąć chmurę",
  "Point clouds are not copied": "Chmury punktów nie są kopiowane"
 }

@@ -51,9 +51,13 @@ if _WIN_OFFSCREEN:
     os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(
         os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 if QApplication.instance() is None:
+    # Every GL context sharing with the others, as main.py makes them
+    # (_share_gl_contexts): the views draw one copy of each point cloud.
+    QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
     QApplication(sys.argv[:1])
 
 # The app's style goes on before any window exists, as main.py does through

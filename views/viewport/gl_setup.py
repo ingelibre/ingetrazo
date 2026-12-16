@@ -807,7 +807,9 @@ class GLSetupMixin:
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
                 "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
-                "_cloud_program", "_cloud_gpu", "_cloud_failed",
+                # A cloud's VAOs (its buffers are shared, the context's
+                # group keeps them: PointCloudMixin._release_cloud_gpu).
+                "_cloud_program", "_cloud_vaos", "_cloud_failed",
                 # The figures that face the camera (#1648), and what was
                 # packed into their buffers: kept past a new context, the
                 # first frame bound a dead VAO — a model with a turning tree
@@ -905,6 +907,11 @@ class GLSetupMixin:
             if getattr(self, "_ao", None) is not None:
                 self._ao.release()
                 self._ao = None
+            # The point clouds' VAOs, and the clouds' shared buffers that
+            # no other view's document holds (views/viewport/pointclouds).
+            release_clouds = getattr(self, "_release_cloud_gpu", None)
+            if release_clouds is not None:
+                release_clouds()
         finally:
             self.doneCurrent()
 
