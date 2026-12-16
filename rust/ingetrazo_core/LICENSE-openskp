@@ -1,5 +1,5 @@
 The ingetrazo_core engine statically links OpenSKP's Rust port
-(https://github.com/iamahsanmehmood/openskp, packages/rust, tag v1.10.0),
+(https://github.com/iamahsanmehmood/openskp, packages/rust, v1.10.0 + #934, commit 372141c),
 used under the MIT License below.
 
 MIT License
