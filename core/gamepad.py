@@ -207,6 +207,15 @@ def _orbit_with_pivot(camera, dx: float, dy: float, viewport_h: int,
     else:
         camera.orbit(dx, dy, viewport_h)
 
+def _roll_with_pivot(camera, angle_rad: float, viewport_h: int, pivot) -> None:
+    """Roll the picture about the pivot, keeping it on screen."""
+    roll_with_ref = getattr(camera, "roll_with_ref", None)
+    if _pivot_ok(pivot) and callable(roll_with_ref):
+        roll_with_ref(angle_rad, pivot)
+    else:
+        roll = getattr(camera, "roll", None)
+        if roll is not None:
+            roll(angle_rad)
 
 def apply_button_step(camera, action: str, viewport_h: int,
                       pivot=None, settings: GamepadSettings | None = None) -> bool:
@@ -217,9 +226,9 @@ def apply_button_step(camera, action: str, viewport_h: int,
     without a window. *settings* carries them (Preferences ▸ Gamepad);
     without it the defaults apply. *pivot*, when given, is the world point
     the navigation is anchored on (last selection or the cursor, see
-    Viewport.navigation_pivot): orbit steps turn about it, pan steps
-    take their scale from its depth and zoom steps keep it under the same
-    pixel, so the buttons and the sticks share one point of reference.
+    Viewport.navigation_pivot): orbit and roll steps turn about it, pan
+    steps take their scale from its depth and zoom steps keep it under the
+    same pixel, so the buttons and the sticks share one point of reference.
     """
     if action not in STEP_ACTIONS:
         return False
@@ -251,10 +260,9 @@ def apply_button_step(camera, action: str, viewport_h: int,
     elif action == "tilt_down":
         _orbit_with_pivot(camera, 0.0, -step, h, pivot)
     elif action in ("roll_left", "roll_right"):
-        roll = getattr(camera, "roll", None)
-        if roll is not None:
-            sign = 1.0 if action == "roll_right" else -1.0
-            roll(sign * math.radians(st.orbit_step_deg))
+        sign = 1.0 if action == "roll_right" else -1.0
+        _roll_with_pivot(camera, sign * math.radians(st.orbit_step_deg), h,
+                         pivot)
     return True
 
 
@@ -303,9 +311,10 @@ def apply_gamepad(camera, sample: GamepadSample, dt: float, viewport_h: int,
 
     *pivot*, when given, is the world point every navigation move is
     anchored on -- the last selected object, or the point under the mouse
-    (Viewport.navigation_pivot()). Orbit turns the whole camera about it
-    and zoom keeps it fixed on screen; pan keeps the model's scale at its
-    depth. Without it the moves turn about the camera target, as before.
+    (Viewport.navigation_pivot()). Orbit and roll turn the whole camera
+    about it and zoom keeps it fixed on screen; pan keeps the model's scale
+    at its depth. Without it the moves turn about the camera target, as
+    before.
     """
     st = settings or GamepadSettings()
     if not st.enabled or not isinstance(sample, GamepadSample):
@@ -343,8 +352,7 @@ def apply_gamepad(camera, sample: GamepadSample, dt: float, viewport_h: int,
     if orbit_z:
         # Orbit Z rolls the picture about the sight line (the 3D mouse's
         # «Roll», Camera ▸ Camera Settings ▸ Roll), as an angle in radians.
-        roll = getattr(camera, "roll", None)
-        if roll is not None:
-            roll(orbit_z * ORBIT_RAD_PER_S * k)
-            moved = True
+        # With a pivot it rolls about that point, keeping it on screen.
+        _roll_with_pivot(camera, orbit_z * ORBIT_RAD_PER_S * k, h, pivot)
+        moved = True
     return moved

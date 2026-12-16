@@ -388,6 +388,24 @@ def test_orbit_z_follows_its_inversion_and_sign():
     assert a.roll_deg == pytest.approx(-b.roll_deg)
 
 
+def test_orbit_z_with_a_pivot_rolls_about_it_and_keeps_it_on_screen():
+    # The third orbit uses the pivot like the other two: the picture turns
+    # about the anchor point, which must keep the same pixel.
+    cam = _cam()
+    pivot = QVector3D(2.0, -1.0, 0.5)
+    x0, y0 = _on_screen(cam, pivot)
+    yaw, pitch, distance = cam.yaw, cam.pitch, cam.distance
+    cam, moved = _push(GamepadSample(right_x=1.0), cam=cam, pivot=pivot,
+                       axis_mapping={"right_x": "orbit_z"})
+    x1, y1 = _on_screen(cam, pivot)
+    assert moved and cam.roll_deg != pytest.approx(0.0)
+    assert x1 == pytest.approx(x0, abs=1e-4)
+    assert y1 == pytest.approx(y0, abs=1e-4)
+    # A roll turns the picture, not the eye: the pose stays put.
+    assert (cam.yaw, cam.pitch, cam.distance) == (
+        pytest.approx(yaw), pytest.approx(pitch), pytest.approx(distance))
+
+
 def test_the_roll_buttons_turn_the_view_in_steps():
     cam = _cam()
     yaw, pitch = cam.yaw, cam.pitch
@@ -397,6 +415,17 @@ def test_the_roll_buttons_turn_the_view_in_steps():
     assert cam.roll_deg == pytest.approx(0.0)
     # A roll turns the picture, not the eye: the pose angles are untouched.
     assert (cam.yaw, cam.pitch) == (pytest.approx(yaw), pytest.approx(pitch))
+
+
+def test_the_roll_button_steps_use_the_pivot_too():
+    cam = _cam()
+    pivot = QVector3D(2.0, -1.0, 0.5)
+    x0, y0 = _on_screen(cam, pivot)
+    assert apply_button_step(cam, "roll_right", 600, pivot=pivot)
+    x1, y1 = _on_screen(cam, pivot)
+    assert cam.roll_deg == pytest.approx(15.0)
+    assert x1 == pytest.approx(x0, abs=1e-4)
+    assert y1 == pytest.approx(y0, abs=1e-4)
 
 
 def test_every_action_has_one_preferences_label():
