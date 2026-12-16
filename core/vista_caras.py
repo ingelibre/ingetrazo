@@ -442,8 +442,17 @@ def view_faces(scene, camera, as_view: bool = True,
     casters = []          # world rings of every face that blocks the sun
     owners = []
     items = list(_faces_of(scene, owners))
-    for (face, m, paint, layer), geo in zip(items, _cut_face_geometry(
-            scene, items, owners, camera, proj, sp)):
+    flags_by_group = {}
+    if shadows:
+        pending = [(group, 0) for group in scene.groups]
+        while pending:
+            group, inherited = pending.pop()
+            flags = inherited | group.shadow_flags
+            flags_by_group[group] = flags
+            pending.extend((child, flags) for child in group.children)
+    geometry = _cut_face_geometry(scene, items, owners, camera, proj, sp)
+    for (face, m, paint, layer), owner, geo in zip(items, owners, geometry):
+        flags = flags_by_group.get(owner, 0)
         _progress.tick()
         if geo is None:
             continue
@@ -463,7 +472,7 @@ def view_faces(scene, camera, as_view: bool = True,
             rgb = texture_average(tex["path"]) or default_front
         factor = shade_factor(normal) if light else 1.0
         opacity = float(eff.get("opacity", 1.0) or 1.0)
-        if opacity >= SHADOW_OPACITY_MIN:
+        if opacity >= SHADOW_OPACITY_MIN and not (flags & 1):
             casters.append(world)
         if near is None:
             continue           # nothing drawn, or edge on: nothing to fill
@@ -479,7 +488,8 @@ def view_faces(scene, camera, as_view: bool = True,
             texture=texture, back=back,
             depth=float(np.concatenate(depths).mean()),
             extra={"near": near, "world": world,
-                   "seen_normal": -normal if back else normal}))
+                   "seen_normal": -normal if back else normal,
+                   "receive_shadows": not bool(flags & 2)}))
     out = _visible_parts(raw)
     sun = None
     if shadows:
@@ -908,6 +918,8 @@ def _cast_shadows(faces, casters, sun, proj, alpha):
             # Its own shade, not a cast shadow: a hatched shadow look keeps
             # it plain, as the live view does.
             f.extra["turned_from_sun"] = True
+        elif not f.extra.get("receive_shadows", True):
+            continue
         else:
             p0 = world[0][0]
             r_lo = (world[0] @ E).min(axis=0)

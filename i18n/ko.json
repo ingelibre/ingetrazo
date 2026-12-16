@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "도면 세트 이름:",
  "New plan set": "새 도면 세트",
  "Show the other side": "반대쪽 표시",
- "Show the other side, for when the model faces the wrong way relative to the image.": "모델이 이미지에 대해 잘못된 방향을 향할 때 반대쪽을 표시합니다."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "모델이 이미지에 대해 잘못된 방향을 향할 때 반대쪽을 표시합니다.",
+ "Show selection": "선택 항목 표시",
+ "Hide selection": "선택 항목 숨기기",
+ "Unlock selected objects": "선택한 객체 잠금 해제",
+ "Lock selected objects": "선택한 객체 잠그기",
+ "Cast shadows": "그림자 드리우기",
+ "Don't cast shadows": "그림자 드리우지 않기",
+ "Receive shadows": "그림자 받기",
+ "Don't receive shadows": "그림자 받지 않기"
 }

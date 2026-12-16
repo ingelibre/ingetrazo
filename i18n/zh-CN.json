@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "图纸集名称：",
  "New plan set": "新建图纸集",
  "Show the other side": "显示另一面",
- "Show the other side, for when the model faces the wrong way relative to the image.": "显示另一面，适用于模型相对于图像朝向错误的情况。"
+ "Show the other side, for when the model faces the wrong way relative to the image.": "显示另一面，适用于模型相对于图像朝向错误的情况。",
+ "Show selection": "显示选中项",
+ "Hide selection": "隐藏选中项",
+ "Unlock selected objects": "解锁选中的对象",
+ "Lock selected objects": "锁定选中的对象",
+ "Cast shadows": "投射阴影",
+ "Don't cast shadows": "不投射阴影",
+ "Receive shadows": "接收阴影",
+ "Don't receive shadows": "不接收阴影"
 }

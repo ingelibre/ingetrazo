@@ -5506,5 +5506,13 @@
  "Name of the plan set:": "Име на комплетот цртежи:",
  "New plan set": "Нов комплет цртежи",
  "Show the other side": "Прикажи ја другата страна",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Прикажи ја другата страна, кога моделот е свртен погрешно во однос на сликата."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Прикажи ја другата страна, кога моделот е свртен погрешно во однос на сликата.",
+ "Show selection": "Прикажи го изборот",
+ "Hide selection": "Сокриј го изборот",
+ "Unlock selected objects": "Отклучи ги избраните објекти",
+ "Lock selected objects": "Заклучи ги избраните објекти",
+ "Cast shadows": "Фрлај сенки",
+ "Don't cast shadows": "Не фрлај сенки",
+ "Receive shadows": "Примај сенки",
+ "Don't receive shadows": "Не примај сенки"
 }

@@ -5543,5 +5543,13 @@
  "Name of the plan set:": "اسم مجموعة المخططات:",
  "New plan set": "مجموعة مخططات جديدة",
  "Show the other side": "أظهر الجانب الآخر",
- "Show the other side, for when the model faces the wrong way relative to the image.": "إظهار الجانب الآخر، عندما يكون النموذج مواجهًا للجهة الخاطئة بالنسبة إلى الصورة."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "إظهار الجانب الآخر، عندما يكون النموذج مواجهًا للجهة الخاطئة بالنسبة إلى الصورة.",
+ "Show selection": "إظهار التحديد",
+ "Hide selection": "إخفاء التحديد",
+ "Unlock selected objects": "إلغاء قفل الكائنات المحددة",
+ "Lock selected objects": "قفل الكائنات المحددة",
+ "Cast shadows": "إلقاء الظلال",
+ "Don't cast shadows": "عدم إلقاء الظلال",
+ "Receive shadows": "استقبال الظلال",
+ "Don't receive shadows": "عدم استقبال الظلال"
 }

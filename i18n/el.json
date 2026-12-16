@@ -5506,5 +5506,13 @@
  "Name of the plan set:": "Όνομα του σετ σχεδίων:",
  "New plan set": "Νέο σετ σχεδίων",
  "Show the other side": "Εμφάνιση της άλλης πλευράς",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Εμφάνιση της άλλης πλευράς, όταν το μοντέλο κοιτάζει προς τη λάθος κατεύθυνση σε σχέση με την εικόνα."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Εμφάνιση της άλλης πλευράς, όταν το μοντέλο κοιτάζει προς τη λάθος κατεύθυνση σε σχέση με την εικόνα.",
+ "Show selection": "Εμφάνιση επιλογής",
+ "Hide selection": "Απόκρυψη επιλογής",
+ "Unlock selected objects": "Ξεκλείδωμα επιλεγμένων αντικειμένων",
+ "Lock selected objects": "Κλείδωμα επιλεγμένων αντικειμένων",
+ "Cast shadows": "Ρίψη σκιών",
+ "Don't cast shadows": "Χωρίς ρίψη σκιών",
+ "Receive shadows": "Λήψη σκιών",
+ "Don't receive shadows": "Χωρίς λήψη σκιών"
 }

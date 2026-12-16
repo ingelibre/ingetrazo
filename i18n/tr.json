@@ -5506,5 +5506,13 @@
  "Name of the plan set:": "Pafta setinin adı:",
  "New plan set": "Yeni pafta seti",
  "Show the other side": "Diğer tarafı göster",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Model görüntüye göre yanlış yöne baktığında diğer tarafı gösterir."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Model görüntüye göre yanlış yöne baktığında diğer tarafı gösterir.",
+ "Show selection": "Seçimi göster",
+ "Hide selection": "Seçimi gizle",
+ "Unlock selected objects": "Seçilen nesnelerin kilidini aç",
+ "Lock selected objects": "Seçilen nesneleri kilitle",
+ "Cast shadows": "Gölge oluştur",
+ "Don't cast shadows": "Gölge oluşturma",
+ "Receive shadows": "Gölge al",
+ "Don't receive shadows": "Gölge alma"
 }

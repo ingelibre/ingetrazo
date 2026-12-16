@@ -5507,5 +5507,13 @@
  "Name of the plan set:": "Name des Plansatzes:",
  "New plan set": "Neuer Plansatz",
  "Show the other side": "Die andere Seite zeigen",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Zeigt die andere Seite, wenn das Modell im Verhältnis zum Bild verkehrt herum steht."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Zeigt die andere Seite, wenn das Modell im Verhältnis zum Bild verkehrt herum steht.",
+ "Show selection": "Auswahl einblenden",
+ "Hide selection": "Auswahl ausblenden",
+ "Unlock selected objects": "Ausgewählte Objekte entsperren",
+ "Lock selected objects": "Ausgewählte Objekte sperren",
+ "Cast shadows": "Schatten werfen",
+ "Don't cast shadows": "Keine Schatten werfen",
+ "Receive shadows": "Schatten empfangen",
+ "Don't receive shadows": "Keine Schatten empfangen"
 }

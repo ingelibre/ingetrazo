@@ -5509,5 +5509,13 @@
  "Name of the plan set:": "Nom del joc de plànols:",
  "New plan set": "Joc de plànols nou",
  "Show the other side": "Mostra l'altra banda",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra l'altra banda, per quan el model mira al revés respecte a la imatge."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Mostra l'altra banda, per quan el model mira al revés respecte a la imatge.",
+ "Show selection": "Mostra la selecció",
+ "Hide selection": "Amaga la selecció",
+ "Unlock selected objects": "Desbloqueja els objectes seleccionats",
+ "Lock selected objects": "Bloqueja els objectes seleccionats",
+ "Cast shadows": "Projecta ombres",
+ "Don't cast shadows": "No projectis ombres",
+ "Receive shadows": "Rep ombres",
+ "Don't receive shadows": "No rebis ombres"
 }

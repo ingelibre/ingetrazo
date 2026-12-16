@@ -5506,5 +5506,13 @@
  "Name of the plan set:": "Numele setului de planșe:",
  "New plan set": "Set nou de planșe",
  "Show the other side": "Arată cealaltă parte",
- "Show the other side, for when the model faces the wrong way relative to the image.": "Arată cealaltă parte, când modelul este orientat greșit față de imagine."
+ "Show the other side, for when the model faces the wrong way relative to the image.": "Arată cealaltă parte, când modelul este orientat greșit față de imagine.",
+ "Show selection": "Afișează selecția",
+ "Hide selection": "Ascunde selecția",
+ "Unlock selected objects": "Deblochează obiectele selectate",
+ "Lock selected objects": "Blochează obiectele selectate",
+ "Cast shadows": "Proiectează umbre",
+ "Don't cast shadows": "Nu proiecta umbre",
+ "Receive shadows": "Primește umbre",
+ "Don't receive shadows": "Nu primi umbre"
 }
