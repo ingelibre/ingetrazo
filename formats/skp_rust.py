@@ -108,6 +108,13 @@ def parse_model(openskp_compat, path):
     tables.vff = None
     tables.vff_bytes = info.get("layer_manager")
     openskp_compat.resolve_layer_folders(model)   # VFF tag hierarchy
+    fix = getattr(openskp_compat, "fix_texture_choice_in", None)
+    if fix is not None:
+        try:
+            fix(model, path)   # the swatch or a PBR map for the picture
+        except Exception:  # noqa: BLE001 — keep the pictures it read
+            log.warning("could not check the pictures of %s", path,
+                        exc_info=True)
     log.debug("Rust .skp reader: %s parsed in %.2f s, converted in %.2f s",
               path, info.get("parse_s", 0.0), info.get("convert_s", 0.0))
     return model

@@ -34,6 +34,7 @@ later refinement). Both joins are guarded, so PyPI 0.2.0 still imports (uncolour
 from __future__ import annotations
 
 import math
+import re
 from collections import OrderedDict
 from contextvars import ContextVar
 from pathlib import Path
@@ -431,6 +432,68 @@ def _tile_size(width, height):
     return w * _INCH, h * _INCH
 
 
+#: Characters no file name may hold on Windows, the strictest system.
+_BAD_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL",
+                   *(f"COM{i}" for i in range(1, 10)),
+                   *(f"LPT{i}" for i in range(1, 10))}
+_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff",
+                   ".tga", ".gif", ".webp"}
+
+
+def _image_suffix(data) -> str:
+    """The file suffix the image bytes ``data`` call for, or ``""``."""
+    head = bytes(data[:12]) if data else b""
+    if head.startswith(b"\x89PNG"):
+        return ".png"
+    if head.startswith(b"\xff\xd8"):
+        return ".jpg"
+    if head.startswith(b"BM"):
+        return ".bmp"
+    if head.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tif"
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def _texture_file_name(filename, data) -> str:
+    """A file name every system accepts for a material's texture image, or
+    ``""`` when the file gives none.
+
+    The .skp keeps the name the author's image had, which may be a whole
+    path ("C:\\Users\\...\\toro.png") or, for a Live Component, a 3D
+    Warehouse URL whose last part is ``image?download=true``: Windows
+    refuses the «?», and the texture was then lost. Only the last part
+    is kept, the characters Windows forbids become «-», trailing dots and
+    spaces go, a reserved name (CON, NUL…) gets a «_», and a name with no
+    image suffix gets the one its bytes call for, so the exporters that go
+    by the suffix (glTF's MIME type) read it right."""
+    name = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = _BAD_NAME_CHARS.sub("-", name).strip().rstrip(". ")
+    if not name:
+        return ""
+    if name.split(".")[0].upper() in _RESERVED_NAMES:
+        name = "_" + name
+    if Path(name).suffix.lower() not in _IMAGE_SUFFIXES:
+        name += _image_suffix(data)
+    if len(name) > 150:             # keep the suffix when cutting it short
+        suffix = Path(name).suffix
+        name = name[:150 - len(suffix)].rstrip(". ") + suffix
+    return name
+
+
+def _holds(path, data) -> bool:
+    """Whether the file at ``path`` holds exactly ``data``; the size is
+    checked first, so a file of another size is not read."""
+    try:
+        return path.stat().st_size == len(data) and path.read_bytes() == data
+    except OSError:
+        return False
+
+
 def _material_attrs(model, skp_path):
     """Map ``material_id`` → IngeTrazo ``Face.attrs`` dict.
 
@@ -459,8 +522,8 @@ def _material_attrs(model, skp_path):
             # lands in nonexistent subdirectories (or an unwritable name on
             # Windows). On a basename collision with different bytes, prefix
             # the material id.
-            safe = (tex.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
             data = tex.data
+            safe = _texture_file_name(tex.filename, data)
             if getattr(mat, "colorized", False) and \
                     _needs_tint(data, getattr(mat, "color", None)):
                 # Colourized copy ("[Name]1"): the stored image is SHARED
@@ -476,9 +539,13 @@ def _material_attrs(model, skp_path):
                 safe = f"{mid}_{safe or 'material.png'}"
             img = tex_dir / (safe or f"material_{mid}.png")
             try:
-                if img.exists() and img.stat().st_size != len(data):
+                # Another material's picture under the same name — two
+                # Live Components both call theirs "image?download=true" —
+                # moves this one to an id-prefixed name. Compared by
+                # content, not size: two pictures of one size are not one.
+                if img.exists() and not _holds(img, data):
                     img = tex_dir / f"{mid}_{img.name}"
-                if not img.exists() or img.stat().st_size != len(data):
+                if not _holds(img, data):
                     img.write_bytes(data)
             except OSError:
                 img = None
@@ -1602,6 +1669,38 @@ def _census(defn, by_id, uses, depth, stack) -> None:
         _census(child, by_id, uses, depth + 1, stack)
 
 
+#: A plan-projected drape (a terrain) may hold some steep faces — a
+#: cliff, an embankment — but a group whose textured area is mostly steep
+#: was projected along another axis.
+_DRAPE_STEEP_MAX = 0.25
+#: |normal.z| below this counts as steep: the plan projection squeezes such a
+#: face's picture to under a quarter of its height.
+_DRAPE_STEEP_NZ = 0.25
+
+
+def _steep_share(defn, faces) -> float:
+    """The share of ``faces``' area (outer rings) on steep faces, whose
+    normal is closer to horizontal than :data:`_DRAPE_STEEP_NZ`."""
+    total = steep = 0.0
+    for f in faces:
+        raw = _ring_raw(defn, f.loops[0]) if getattr(f, "loops", None) \
+            else None
+        if not raw or len(raw) < 3:
+            continue
+        nx = ny = nz = 0.0                     # Newell: 2 × the area vector
+        for (x1, y1, z1), (x2, y2, z2) in zip(raw, raw[1:] + raw[:1]):
+            nx += (y1 - y2) * (z1 + z2)
+            ny += (z1 - z2) * (x1 + x2)
+            nz += (x1 - x2) * (y1 + y2)
+        area = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if area <= 0.0:
+            continue
+        total += area
+        if abs(nz) / area < _DRAPE_STEEP_NZ:
+            steep += area
+    return steep / total if total > 0.0 else 0.0
+
+
 def _mark_projected_faces(defn, attr_map) -> None:
     """Detect PROJECTED textures (a geolocated terrain drape) and
     set ``face._projected`` on them.
@@ -1615,7 +1714,10 @@ def _mark_projected_faces(defn, attr_map) -> None:
     keeps them continuous, the group is a plan-projected drape. The test is
     conservative — a face is only marked projected when plan-XY actually
     resolves the seams, so it can never worsen a mapping it doesn't
-    understand (non-plan projection axes stay on the face-local path)."""
+    understand. Plan-XY resolves the seams of ANY shared matrix (its UVs
+    depend on the point alone), so a group whose area is mostly on steep
+    faces — a photo projected onto a wall or a TV's front — is left on the
+    face-local path first (:func:`_steep_share`)."""
     from collections import defaultdict
 
     groups: dict = defaultdict(list)
@@ -1631,6 +1733,13 @@ def _mark_projected_faces(defn, attr_map) -> None:
 
     for (mid, _key), faces in groups.items():
         if len(faces) < 8:                     # too few to judge a drape
+            continue
+        if _steep_share(defn, faces) > _DRAPE_STEEP_MAX:
+            # Not cast from above: plan-XY would smear the picture down
+            # every steep face. Any shared matrix makes the plan test pass
+            # (plan UVs depend on the point alone), so the projection axis
+            # is checked here: a photo projected onto a TV's front (#1329)
+            # was read as a terrain drape and its bezel came out as stripes.
             continue
         tex = attr_map[mid]["texture"]
         sample = faces[:80]
