@@ -58,6 +58,37 @@ def _key(p: QVector3D) -> tuple[int, int, int]:
             round(z * _KEY_SCALE))
 
 
+def _without_repeats(loop: list) -> list:
+    """``loop`` without a corner that welds to the one before it: the two
+    were closer than the weld tolerance, the side between them has no length,
+    and Push/Pull could not sweep it (#1946). The same list when there is
+    none, or when fewer than three corners would be left."""
+    if all(v is not loop[i - 1] for i, v in enumerate(loop)):
+        return loop
+    kept = [v for i, v in enumerate(loop) if v is not loop[i - 1]]
+    return kept if len(kept) >= 3 else loop
+
+
+def rings_without_repeats(corners, sizes):
+    """:func:`_without_repeats` over many rings at once: ``corners`` are the
+    vertex indices of every ring, concatenated, ``sizes`` each ring's count.
+    Returns both, the same arrays when no ring repeats a corner."""
+    import numpy as np
+    total = len(corners)
+    if not total or sizes.min() <= 0:
+        return corners, sizes
+    ends = np.cumsum(sizes)
+    prev = np.arange(-1, total - 1, dtype=np.int64)
+    prev[ends - sizes] = ends - 1
+    same = corners == corners[prev]
+    if not same.any():
+        return corners, sizes
+    ring_of = np.repeat(np.arange(len(sizes)), sizes)
+    left = sizes - np.bincount(ring_of[same], minlength=len(sizes))
+    keep = ~(same & (left >= 3)[ring_of])
+    return corners[keep], np.bincount(ring_of[keep], minlength=len(sizes))
+
+
 def _cells_beside_held(keys, reg, offsets) -> list:
     """Indices (sorted) of the ``keys`` with a cell held in ``reg`` among
     their ``offsets`` — the only vertices the cross-cell weld may move."""
@@ -973,6 +1004,7 @@ class Mesh:
                                                 dtype=np.int64)
         if not len(face_ring_counts):
             return []
+        inverse, ring_sizes = rings_without_repeats(inverse, ring_sizes)
         ring_ends = np.cumsum(ring_sizes)
         ring_starts = ring_ends - ring_sizes
         total = int(ring_ends[-1]) if len(ring_ends) else 0
@@ -1082,6 +1114,8 @@ class Mesh:
 
             raw_holes = _maximal_holes(raw_holes)
         holes = [[self.vertex(p) for p in h] for h in raw_holes]
+        loop = _without_repeats(loop)
+        holes = [_without_repeats(h) for h in holes]
         face = Face(loop, holes)  # Face stores them as hole_loops (vertices)
         for lp in (loop, *holes):
             n = len(lp)
