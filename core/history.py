@@ -60,7 +60,8 @@ from PySide6.QtGui import QMatrix4x4, QVector3D
 from core.group import Group
 from core.materials import has_own_material
 from core.mesh import (PAINT_KEYS, Edge, Face, Mesh, Vertex, edge_flags,
-                       edge_is_plain, stamp_edge_flags)
+                       edge_is_plain, stamp_edge_flags, unwatch_mesh,
+                       watch_mesh)
 from core.topology import (
     _key,
     _loop_edges,
@@ -5688,6 +5689,146 @@ def _notify_sheets(scene, sheets: list) -> None:
         fn(scene, sheets)
 
 
+# ---- What a script changed INSIDE groups ------------------------------------
+
+#: Every field of a group but the two the viewport sets while drawing.
+_GROUP_FIELDS = tuple(n for n in Group.__slots__
+                      if n not in ("owner", "context"))
+
+
+def _keep_field(v):
+    """``v`` as a group's snapshot keeps it. The mesh, the children and the
+    images are kept by identity; a matrix is copied, it can be turned in
+    place."""
+    if v is None or type(v) in _PLAIN_TYPES or isinstance(v, Mesh):
+        return v
+    if isinstance(v, QMatrix4x4):
+        return QMatrix4x4(v)
+    if isinstance(v, list):
+        return _Seq(v, list(v))
+    return _snap_val(v)
+
+
+def _put_group_field(group, name: str, old, new) -> None:
+    """Take ``group.name`` from ``old`` (what the step left there) to
+    ``new``."""
+    now = getattr(group, name)
+    if name == "mesh" and now is not old:
+        return                  # opened since: it holds its session's copy
+    if name == "xform" and now != old:
+        # Opening a container pushes its matrix down into its parts, and an
+        # open component has none. The difference is applied on top of what
+        # is there, as undoing a Move or a Rotate does.
+        if now is None or old is None or new is None:
+            return
+        inverse, ok = old.inverted()
+        if ok:
+            group.xform = new * inverse * now
+        return
+    if isinstance(new, _Seq):
+        new.seq[:] = new.items
+        new = new.seq
+    elif isinstance(new, QMatrix4x4):
+        new = QMatrix4x4(new)
+    elif not isinstance(new, Mesh):
+        new = _build(new)
+    setattr(group, name, new)
+
+
+class _GroupWatch:
+    """The groups of the model around one run of a script: what it changed
+    in their fields (name, matrix, children…) and in their meshes.
+
+    The fields of every group are read before and after. A mesh is copied
+    when the script first touches it (:func:`core.mesh.watch_mesh`), so the
+    meshes it never looks at cost nothing."""
+
+    def __init__(self, scene) -> None:
+        self.scene = scene
+        self._context = self._open_groups()
+        self._fields: list = []      # [(group, values)]
+        self._states: list = []      # [(mesh, state)] of the touched ones
+        self._watched: list = []
+        seen, meshes = set(), {}
+        stack = list(scene.groups)
+        while stack:
+            g = stack.pop()
+            if id(g) in seen or not isinstance(g, Group):
+                continue
+            seen.add(id(g))
+            self._fields.append((g, self._read(g)))
+            meshes[id(g.mesh)] = g.mesh
+            stack.extend(g.children or ())
+        loose = getattr(scene, "_loose_mesh", None)     # a group is open
+        if loose is not None:
+            meshes[id(loose)] = loose
+        meshes.pop(id(scene.mesh), None)      # the command's own snapshot
+        for mesh in meshes.values():
+            watch_mesh(mesh, self._touched)
+            self._watched.append(mesh)
+
+    def _open_groups(self) -> list:
+        return [id(level["group"]) for level in self.scene._edit_stack]
+
+    @staticmethod
+    def _read(group) -> list:
+        return [_keep_field(getattr(group, n)) for n in _GROUP_FIELDS]
+
+    @staticmethod
+    def _capture(mesh) -> tuple:
+        # With the paint of its edges, which capture_state leaves out.
+        return (mesh.capture_state(),
+                {e: dict(e.material) for e in mesh.edges if e.material})
+
+    def _touched(self, mesh) -> None:
+        self._states.append((mesh, self._capture(mesh)))
+
+    def stop(self) -> None:
+        for mesh in self._watched:
+            unwatch_mesh(mesh)
+        self._watched = []
+
+    def edits(self) -> tuple[list, list]:
+        """``(fields, meshes)`` the run changed: ``[(group, name, before,
+        after)]`` and ``[(mesh, before, after)]``. Nothing when it opened or
+        closed a group: that rewrites matrices and meshes by itself, and it
+        is not a step of the history."""
+        if self._open_groups() != self._context:
+            return [], []
+        fields = [(g, name, old, new)
+                  for g, before in self._fields
+                  for name, old, new in zip(_GROUP_FIELDS, before,
+                                            self._read(g))
+                  if old != new]
+        meshes = []
+        for mesh, before in self._states:
+            state, paint = before
+            if (mesh.matches_state(state)
+                    and paint == {e: e.material for e in mesh.edges
+                                  if e.material}):
+                continue
+            # A repaint goes through no mesh method: say it changed, or the
+            # viewport keeps drawing the old one.
+            mesh._chunk_dirty = mesh._attrs_dirty = True
+            mesh._mut_serial += 1
+            meshes.append((mesh, before, self._capture(mesh)))
+        return fields, meshes
+
+
+def _put_group_edits(fields: list, meshes: list, undo: bool) -> None:
+    """Put back what :meth:`_GroupWatch.edits` found, or do it again."""
+    for mesh, before, after in meshes:
+        state, paint = before if undo else after
+        mesh.restore_state(state)
+        for e in mesh.edges:
+            e.material = dict(paint[e]) if e in paint else None
+    for group, name, before, after in fields:
+        if undo:
+            _put_group_field(group, name, after, before)
+        else:
+            _put_group_field(group, name, before, after)
+
+
 class SnapshotImport(Command):
     """Wrap a file import that may add loose geometry AND/OR reference groups
     (big DAE/OBJ models land as a Group). SnapshotMutation only snapshots the
@@ -5701,7 +5842,13 @@ class SnapshotImport(Command):
 
     And what the mutation removed: an extension that replaces its own
     container group, or a console line that deletes one, lost that group
-    for good on undo, which only took the new one away."""
+    for good on undo, which only took the new one away.
+
+    ``history``: given by whoever runs a script (the AI bridge, the Python
+    Console), the history it runs on. What the script changes INSIDE the
+    groups — their meshes, children, names, matrices — is then part of the
+    step too (#1943). Without it only which groups exist is tracked: a file
+    import adds groups and edits none."""
 
     # Scene list -> (what the mutation added, what it removed). The removed
     # entries are (index before the mutation, item), so undo puts each one
@@ -5722,8 +5869,11 @@ class SnapshotImport(Command):
         ("sheet_sets", "added_sheet_sets", "removed_sheet_sets"),
     )
 
-    def __init__(self, mutate) -> None:
+    def __init__(self, mutate, history=None) -> None:
         self.mutate = mutate
+        self._history = history
+        #: What the run changed inside groups: see _GroupWatch.edits.
+        self.group_edits: tuple[list, list] = ([], [])
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
         self._folder_parents_before = None
@@ -5749,6 +5899,7 @@ class SnapshotImport(Command):
         """Whether the run did anything undo would have to revert."""
         return (self.before != self.after
                 or bool(self.content_edits)
+                or any(self.group_edits)
                 or self._folder_parents_before != self._folder_parents_after
                 or any(getattr(self, added) or getattr(self, removed)
                        for _, added, removed in self._TRACKED))
@@ -5782,18 +5933,37 @@ class SnapshotImport(Command):
         _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
                                if kind == "sheet"])
 
+    def _last_step(self):
+        stack = self._history.undo_stack if self._history else None
+        return stack[-1] if stack else None
+
+    def _group_edits(self, watch, last_step) -> tuple[list, list]:
+        """What the run changed inside groups. Nothing when the script ran
+        commands of its own through the history: those are steps already,
+        and undoing both would take the same edit back twice."""
+        if watch is None:
+            return [], []
+        watch.stop()
+        if self._last_step() is not last_step:
+            return [], []
+        return watch.edits()
+
     def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
         if self.after is None:
+            last_step = self._last_step()
             lists_before = {name: list(getattr(scene, name))
                             for name, _, _ in self._TRACKED}
             content_before = self._content_before(scene)
             self._folder_parents_before = dict(scene.folder_parents)
             self.before = (m.capture_state() if _rollback_snapshot is None
                            else _rollback_snapshot)
+            watch = _GroupWatch(scene) if self._history is not None else None
             try:
                 self.mutate(scene)
             except BaseException:
+                _put_group_edits(*self._group_edits(watch, last_step),
+                                 undo=True)
                 # Restore membership and order, not only newly appended items:
                 # failed recipes may also remove or reorder existing objects.
                 # Slice assignment preserves references held by scripting scopes.
@@ -5806,6 +5976,7 @@ class SnapshotImport(Command):
                 self.content_edits = []
                 scene.folder_parents = dict(self._folder_parents_before)
                 raise
+            self.group_edits = self._group_edits(watch, last_step)
             self.after = m.capture_state()
             self._folder_parents_after = dict(scene.folder_parents)
             self.content_edits = self._content_edits(content_before)
@@ -5818,6 +5989,7 @@ class SnapshotImport(Command):
                                         if x not in now])
         else:
             m.restore_state(self.after)
+            _put_group_edits(*self.group_edits, undo=False)
             scene.folder_parents = dict(self._folder_parents_after)
             for name, added, removed in self._TRACKED:
                 items = getattr(scene, name)
@@ -5835,6 +6007,7 @@ class SnapshotImport(Command):
     def undo(self, scene) -> None:
         if self.before is not None:
             scene.mesh.restore_state(self.before)
+        _put_group_edits(*self.group_edits, undo=True)
         if self._folder_parents_before is not None:
             scene.folder_parents = dict(self._folder_parents_before)
         for name, added, removed in self._TRACKED:

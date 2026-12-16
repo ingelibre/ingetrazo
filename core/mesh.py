@@ -1302,6 +1302,27 @@ class Mesh:
         for f, interior in snap.get("finterior", {}).items():
             f.interior = interior
 
+    def matches_state(self, snap: dict) -> bool:
+        """Whether the mesh still is what :meth:`capture_state` kept —
+        walked in place, without building a second copy to compare."""
+        return (self.vertices == snap["vertices"]
+                and self.edges == snap["edges"]
+                and self.faces == snap["faces"]
+                and self._registry == snap["registry"]
+                and all(v.position == p for v, p in snap["vpos"].items())
+                and all(v.edges == es for v, es in snap["vedges"].items())
+                and all(e.faces == fs for e, fs in snap["efaces"].items())
+                and all(e.soft == x for e, x in snap["esoft"].items())
+                and all(e.hidden == x for e, x in snap["ehidden"].items())
+                and all(e.layer == x for e, x in snap["elayer"].items())
+                and all(e.curve == x for e, x in snap["ecurve"].items())
+                and all(e.polygon == x for e, x in snap["epoly"].items())
+                and all(f.loop == lp for f, lp in snap["floop"].items())
+                and all(f.hole_loops == h for f, h in snap["fholes"].items())
+                and all(f.attrs == a for f, a in snap["fattrs"].items())
+                and all(f.interior == x
+                        for f, x in snap["finterior"].items()))
+
     def note_rewound(self) -> None:
         """Say that faces may have changed winding (#197): no count,
         coordinate or paint shows it, so the drawing's chunk has to be told.
@@ -2072,13 +2093,66 @@ class DeferredMesh(Mesh):
         del self.__dict__["_deferred_nfaces"]
         del self.__dict__["_deferred_source"]
         self.__dict__.pop("_deferred_plan", None)
+        touched = self.__dict__.pop("_on_touch", None)
         self.__class__ = Mesh
         build(self)
+        if touched is not None:      # see watch_mesh: built, not yet edited
+            touched(self)
 
     def __reduce_ex__(self, protocol):
         # deepcopy / pickle copy the built mesh, never the pending build.
         self._materialize()
         return self.__reduce_ex__(protocol)
+
+
+#: What a watched mesh answers without counting as touched: the flags the
+#: render caches read and set on every mesh of the model.
+_WATCH_QUIET = frozenset((
+    "__class__", "__dict__", "_mut_serial", "_chunk_dirty", "_attrs_dirty",
+    "_flags_gen", "_winding_rev"))
+
+
+class WatchedMesh(Mesh):
+    """A mesh that reports the first touch, BEFORE it happens, and turns
+    back into a plain :class:`Mesh` — how a script's run gets the «before» of
+    the group meshes it edits without copying those it never looks at.
+
+    Any attribute counts, methods included, not only the element lists:
+    ``move_vertex`` on a vertex held from an earlier run writes the position
+    before it reads the registry."""
+
+    def _touch(self) -> None:
+        touched = self.__dict__.pop("_on_touch")
+        self.__class__ = Mesh
+        touched(self)
+
+    def __getattribute__(self, name):
+        if name not in _WATCH_QUIET:
+            WatchedMesh._touch(self)
+        return object.__getattribute__(self, name)
+
+    def __setattr__(self, name, value):
+        if name not in _WATCH_QUIET:
+            WatchedMesh._touch(self)
+        object.__setattr__(self, name, value)
+
+
+def watch_mesh(mesh, touched) -> None:
+    """Call ``touched(mesh)`` once, right before the first use of ``mesh``
+    (for a deferred mesh, right after it is built: still unedited)."""
+    if type(mesh) in (Mesh, DeferredMesh):
+        mesh.__dict__["_on_touch"] = touched
+        if type(mesh) is Mesh:
+            mesh.__class__ = WatchedMesh
+    else:
+        touched(mesh)
+
+
+def unwatch_mesh(mesh) -> None:
+    """Stop watching a mesh nothing touched."""
+    mesh.__dict__.pop("_on_touch", None)
+    if type(mesh) is WatchedMesh:
+        mesh.__class__ = Mesh
 
 
 def face_count(mesh) -> int:

@@ -421,11 +421,12 @@ def _tidy_groups(scene) -> None:
         scene.groups[:] = tidy
 
 
-def run_step(viewport, fn) -> dict:
+def run_step(viewport, fn, *, watch_groups: bool = False) -> dict:
     """``fn(scene)`` as ONE undoable step, rolled back whole on error, no
     undo entry if nothing changed: what ``run_python`` and the bridge's
     sheet tools share. Returns ``{result, error, changed}``, ``result``
-    being what ``fn`` returned."""
+    being what ``fn`` returned. ``watch_groups``: what ``fn`` changes inside
+    groups belongs to the step too (a script, #1943)."""
     history = viewport.history
     scene = viewport.scene
     version_before = scene.version
@@ -434,15 +435,20 @@ def run_step(viewport, fn) -> dict:
     #: finds nothing different.
     own_bumps = [0]
     out: dict = {}
+    #: What ``fn`` itself raised, if it did.
+    raised: list = []
 
     def mutate(_scene) -> None:
         v_in = _scene.version
         try:
             out["result"] = fn(_scene)
+        except Exception as exc:
+            raised.append(f"{type(exc).__name__}: {exc}")
+            raise
         finally:
             own_bumps[0] = _scene.version - v_in
 
-    cmd = SnapshotImport(mutate)
+    cmd = SnapshotImport(mutate, history if watch_groups else None)
     saved_redo = list(history.redo_stack)
     history.execute(cmd)
     # A refused command is rolled back but reported as last_rejected, not
@@ -451,6 +457,10 @@ def run_step(viewport, fn) -> dict:
     committed = bool(history.undo_stack) and history.undo_stack[-1] is cmd
     error = history.last_error or (
         None if committed else history.last_rejected)
+    if history.last_error and raised and watch_groups:
+        # The script's own exception: ``last_error`` names the command that
+        # wrapped it, which says nothing to whoever wrote the script.
+        error = raised[0]
     changed = True
     if error is None:
         unchanged = not cmd.changed
@@ -505,7 +515,7 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
         finally:
             sys.stdout, sys.stderr = old_out, old_err
 
-    step = run_step(viewport, run)
+    step = run_step(viewport, run, watch_groups=True)
     return {"stdout": out_buf.getvalue(), "stderr": err_buf.getvalue(),
             "error": step["error"], "changed": step["changed"]}
 
