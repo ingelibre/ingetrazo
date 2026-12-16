@@ -2821,12 +2821,22 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
         # void and turned Intersect Faces' pieces inside it inwards (#1867).
         if footprint is not None:
             owned = {id(f) for f, *_ in footprint}
+            misread = False
             for f in mesh.faces:
                 if id(f) in owned:
                     continue
                 old_n = _footprint_normal(footprint, f)
                 if old_n is not None and QVector3D.dotProduct(f.normal(), old_n) < 0:
                     turn_face_over(f)
+                    misread = True
+            if misread:
+                # The same reading turned the whole faces inside the overlap
+                # that no edge cut (a box's end sunk in the other): back too.
+                alive = {id(f) for f in mesh.faces}
+                for f, old_n, *_ in footprint:
+                    if (id(f) in alive
+                            and QVector3D.dotProduct(f.normal(), old_n) < 0):
+                        turn_face_over(f)
     return removed
 
 

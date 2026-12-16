@@ -237,3 +237,24 @@ def test_with_model_pieces_face_the_way_their_wall_did():
                 wall = ("xyz"[axis], round(_xyz(f.vertices[0])[axis], 6))
                 assert QVector3D.dotProduct(n, wall_normal[wall]) > 0, (
                     seed, perm, wall)
+
+
+def test_the_end_sunk_in_the_other_box_keeps_its_side_too():
+    """The second box enters through the first one's top: its bottom is whole
+    inside the overlap, no edge cuts it, and it was turned inwards."""
+    scene = Scene()
+    for box in (_box(0, 0, 0, 3, 3, 3, RED), _box(1, 1, 2, 2, 2, 4, BLUE)):
+        for f in box.mesh.faces:
+            scene.mesh.add_face([V(*_xyz(p)) for p in f.vertices])
+    scene.selection = set(scene.mesh.faces)
+    segs = X.segments_for(scene, X.WITH_MODEL)
+    History(scene).execute(build_add_edges(scene, segs, detect_faces=True))
+    assert len(scene.mesh.faces) == 17
+    inside = [f for f in scene.mesh.faces
+              if all(1 - 1e-4 <= p.x() <= 2 + 1e-4
+                     and 1 - 1e-4 <= p.y() <= 2 + 1e-4
+                     and 2 - 1e-4 <= p.z() <= 3 + 1e-4 for p in f.vertices)]
+    assert len(inside) == 6
+    for f in inside:
+        assert QVector3D.dotProduct(
+            f.centroid() - V(1.5, 1.5, 2.5), f.normal()) > 0
