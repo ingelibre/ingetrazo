@@ -1612,13 +1612,16 @@ class MainWindow(QMainWindow):
                 d.untitled_no = self._free_untitled_no()
         self._doc.untitled_no = n
         try:
-            igz_format.load_into(self.viewport.scene, slot)
+            # Never saved: its linked clouds have no folder to be relative
+            # to, only their absolute paths.
+            igz_format.load_into(self.viewport.scene, slot, link_dir=None)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, tr("Open failed"), str(exc))
             return
         self.viewport.history.clear()
         self.viewport.reset_texture_cache()
         self._index_point_clouds()
+        self._find_linked_clouds()
         self._current_path = None
         self._import_name = None
         self._saved_version = -1        # recovered ≠ saved: title shows *
@@ -7871,8 +7874,8 @@ class MainWindow(QMainWindow):
             cmds.append(DeleteTextLabelsCommand(labels))
         if paths:
             cmds.append(DeleteGeoPathsCommand(paths))
-        from georef.pointcloud import PointCloud
-        clouds = [c for c in sel if isinstance(c, PointCloud)]
+        from georef.pointcloud import CloudBase
+        clouds = [c for c in sel if isinstance(c, CloudBase)]
         if clouds:
             from core.history import RemovePointCloudsCommand
             cmds.append(RemovePointCloudsCommand(clouds))
@@ -12386,9 +12389,12 @@ class MainWindow(QMainWindow):
         self.viewport.setUpdatesEnabled(False)
         try:
             try:
+                # The links of linked point clouds are relative to the
+                # DOCUMENT's folder, its auto-saved copy's too.
                 igz_format.load_into(self.viewport.scene,
                                      slot if recovered else path,
-                                     progress=guarded_cb)
+                                     progress=guarded_cb,
+                                     link_dir=Path(path).absolute().parent)
             except _OpenAborted:
                 dlg.close()
                 self._finish_aborted_open()
@@ -12459,6 +12465,7 @@ class MainWindow(QMainWindow):
         self.georef_tray.base_map.sync_photo_mesh()
         self.georef_tray.base_map.sync_point_clouds()
         self._index_point_clouds()
+        self._find_linked_clouds()
         repaired = getattr(self.viewport.scene, "load_repairs", 0)
         if repaired:
             # Pieces with a coordinate that is not a number (NaN / inf) were
@@ -14684,14 +14691,17 @@ class MainWindow(QMainWindow):
         in, so the scan is not knocked out of place)."""
         path_str, _ = file_dialogs.getOpenFileName(
             self, tr("Import point cloud"), "",
-            tr("Point clouds (*.las *.ply *.xyz *.txt *.csv *.pts);;"
+            tr("Point clouds (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;"
                "All files (*)"))
         if path_str:
             self.import_point_cloud(Path(path_str))
 
     def import_point_cloud(self, path: Path) -> bool:
         """Read ``path`` off the UI thread and add it to the document. A
-        second cloud reuses the first one's offset so the scans line up."""
+        second cloud reuses the first one's offset so the scans line up.
+        A COPC file is LINKED, not read whole (``georef.copc_cloud``):
+        here only its header and index are read; its points come in the
+        background as the views draw it."""
         from PySide6.QtGui import QVector3D
 
         from core.history import AddPointCloudCommand
@@ -14720,6 +14730,8 @@ class MainWindow(QMainWindow):
         # the model drawn over it, and no tool takes it until the layer is
         # unlocked (#1920). One the user already unlocked stays unlocked.
         cloud.layer = POINT_CLOUD_LAYER
+        # A linked cloud's nodes are asked for by the views at their next
+        # frame, those their cameras need (views/viewport/streamed_clouds).
         self.viewport.history.execute(AddPointCloudCommand(cloud))
         self.georef_tray.base_map.sync_point_clouds()
         lo, hi = cloud.world_bounds()
@@ -14728,7 +14740,10 @@ class MainWindow(QMainWindow):
                                          QVector3D(*map(float, hi)))
         self.viewport.update()
         note = self._survey_note(cloud.offset)
-        if cloud.thinned:
+        if cloud.streamed:
+            note += "  ·  " + tr("Linked, not copied into the document: "
+                                 "keep the file where it is")
+        elif cloud.thinned:
             note += "  ·  " + tr(
                 "{kept:,} of {total:,} points kept",
                 kept=cloud.point_count, total=cloud.total_points)
@@ -14750,28 +14765,101 @@ class MainWindow(QMainWindow):
         not store it — and the first hover made it on the UI thread: the
         cursor stood still for a second or more over five million points.
         The snap leaves a cloud out until its index is there.
-        ``_cloud_indexing`` is the thread, or ``None``."""
+        ``_cloud_indexing`` is the thread, or ``None``. A linked cloud has
+        no points to index (the snap leaves it out for now)."""
         from georef.pointcloud import index_in_background
-        clouds = list(getattr(self.viewport.scene, "point_clouds", None)
-                      or ())
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if not c.streamed]
         self._cloud_indexing = index_in_background(clouds) if clouds else None
+
+    def _find_linked_clouds(self) -> None:
+        """Look for the files of the document's linked point clouds — off
+        the UI thread (``georef.copc_loader``): a scan on a drive that does
+        not answer must not hold the window — and say once which could not
+        be opened (:meth:`_on_linked_clouds_found`)."""
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if c.streamed]
+        if not clouds:
+            return
+        from georef.copc_loader import copc_loader
+        copc_loader().resolve(clouds, done=self._on_linked_clouds_found)
+
+    def _on_linked_clouds_found(self, clouds) -> None:
+        """The linked clouds of an opened document have their answers: the
+        trays and views show them, and the status bar names those that
+        could not be opened (their boxes stay drawn)."""
+        lost = [c for c in clouds if c.status != "ready"]
+        tray = getattr(self, "georef_tray", None)
+        if tray is not None:
+            tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        if lost:
+            self.statusBar().showMessage(tr(
+                "Linked point clouds not opened: {names}. Find them with "
+                "«Relocate…» in Site and terrain.",
+                names=", ".join(c.name for c in lost)), 12000)
+
+    def relocate_point_cloud(self, cloud, path=None) -> bool:
+        """Point the linked ``cloud`` at its file again — asked for with a
+        file dialog unless ``path`` is given — as one undo step
+        (``RelinkPointCloudCommand``). The file is opened off the UI
+        thread; picking it is the user's say-so to open a file on another
+        computer, which the document alone never gets."""
+        import os
+        from core.history import RelinkPointCloudCommand
+        from georef.copc_cloud import NoEngine, network_host, open_file
+        if path is None:
+            start = ""
+            if network_host(cloud.path) is None:
+                start = os.path.dirname(cloud.path)
+            path_str, _ = file_dialogs.getOpenFileName(
+                self, tr("Relocate «{name}»", name=cloud.name), start,
+                tr("COPC point clouds (*.copc.laz);;All files (*)"))
+            if not path_str:
+                return False
+            path = Path(path_str)
+        path = Path(path)
+        dlg, cb = self._import_progress(tr("Opening {name}…", name=path.name))
+        opened, exc = self._read_off_ui(lambda: open_file(path), cb)
+        dlg.close()
+        if exc is not None or opened is None:
+            if isinstance(exc, NoEngine):
+                text = tr(exc.template, **exc.fields)
+            else:
+                text = (tr("{name}: the file cannot be read", name=path.name)
+                        + "\n\n" + (str(exc) or type(exc).__name__))
+            QMessageBox.warning(self, tr("Open failed"), text)
+            return False
+        self.viewport.history.execute(RelinkPointCloudCommand(cloud, opened))
+        self.georef_tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        return True
 
     def _load_point_cloud_threaded(self, path, cap, offset, cb):
         """``(cloud, exc)``: the file read off the UI thread — a scanner
-        station is hundreds of megabytes. Nothing here touches ``Scene``."""
-        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
+        station is hundreds of megabytes; a COPC file is linked, its
+        header and index read (``georef.copc_cloud.load_or_link``).
+        Nothing here touches ``Scene``."""
+        from georef.copc_cloud import load_or_link
+        return self._read_off_ui(lambda: load_or_link(path, cap, offset),
+                                 cb)
 
-        from georef.pointcloud import load_point_cloud
+    def _read_off_ui(self, work, cb):
+        """``(result, exc)`` of ``work()`` run on a thread of its own while
+        the window waits in an event loop (the import's progress bar
+        stays alive). ``work`` must not touch ``Scene``."""
+        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
 
         class _Worker(QObject):
             progressed = Signal(float, str)
-            finished = Signal(object, object)       # (cloud, exc)
+            finished = Signal(object, object)       # (result, exc)
 
             def run(self):
                 try:
                     self.progressed.emit(0.1, "Reading points…")
-                    cloud = load_point_cloud(path, cap, offset=offset)
-                    self.finished.emit(cloud, None)
+                    self.finished.emit(work(), None)
                 except Exception as exc:  # noqa: BLE001 — reported to caller
                     self.finished.emit(None, exc)
 
@@ -14779,23 +14867,35 @@ class MainWindow(QMainWindow):
         worker = _Worker()
         worker.moveToThread(thread)
         result = {}
-        # A bound method, for the reason _load_photomesh_threaded gives.
-        self._photo_progress = cb
-        worker.progressed.connect(self._on_photo_progress, Qt.QueuedConnection)
         loop = QEventLoop()
 
-        def _done(cloud, exc):
-            result.update(cloud=cloud, exc=exc)
-            loop.quit()
+        # Both answers through a QObject of the UI thread, as in
+        # _parse_skp_threaded, so they come in the order they were sent. The
+        # end went to a bare function, which a queued connection runs on
+        # the worker: its loop.quit() returned here before the progress was
+        # delivered, and that progress came after the caller had closed the
+        # bar and showed it again, window-modal with no Cancel, over the
+        # window until closed by hand. A COPC link reads only a header, so
+        # its import nearly always did.
+        class _Relay(QObject):
+            def on_progress(self, fraction, text):
+                cb(fraction, text)
 
-        worker.finished.connect(_done, Qt.QueuedConnection)
+            def on_finished(self, value, exc):
+                result.update(value=value, exc=exc)
+                loop.quit()
+
+        relay = _Relay(self)
+        worker.progressed.connect(relay.on_progress, Qt.QueuedConnection)
+        worker.finished.connect(relay.on_finished, Qt.QueuedConnection)
         thread.started.connect(worker.run)
         thread.start()
         loop.exec()
         thread.quit()
         thread.wait()
         worker.deleteLater()
-        return result.get("cloud"), result.get("exc")
+        relay.deleteLater()
+        return result.get("value"), result.get("exc")
 
     def _on_import_georef(self) -> None:
         """Import a KML/KMZ/GeoJSON alignment as georeferenced GeoPath traces —

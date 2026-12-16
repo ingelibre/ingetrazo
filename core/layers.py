@@ -1339,9 +1339,10 @@ def isolate(scene, names) -> bool:
 
 def taggable(entities) -> list:
     """The entities a layer is assigned to — faces, edges, groups and
-    components, dimensions, leader texts, section planes, guides and
-    reference images. The one list Entity Info, the right-click, the
-    Layers panel and its toolbar all ask."""
+    components, dimensions, leader texts, section planes, guides,
+    reference images and point clouds (which keep their layer as a group
+    does, ``georef.pointcloud.CloudBase.layer``). The one list Entity
+    Info, the right-click, the Layers panel and its toolbar all ask."""
     from core.dimension import Dimension
     from core.group import Group
     from core.guide import Guide, GuideCircle
@@ -1349,8 +1350,9 @@ def taggable(entities) -> list:
     from core.mesh import Edge, Face
     from core.section import SectionPlane
     from core.textlabel import TextLabel
+    from georef.pointcloud import CloudBase
     kinds = (Face, Edge, Group, Dimension, TextLabel, SectionPlane, Guide,
-             GuideCircle, ImagePlane)
+             GuideCircle, ImagePlane, CloudBase)
     return [e for e in entities or () if isinstance(e, kinds)]
 
 

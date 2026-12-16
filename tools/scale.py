@@ -145,7 +145,7 @@ class ScaleTool(Tool):
         from core.group import iter_placements
         from core.image_plane import ImagePlane
         from core.mesh import Edge, Face
-        from georef.pointcloud import PointCloud
+        from georef.pointcloud import CloudBase
 
         if selection is None:
             selection = viewport.scene.selection
@@ -174,7 +174,7 @@ class ScaleTool(Tool):
             elif isinstance(ent, ImagePlane):
                 for c in ent.corners():
                     absorb(c)
-            elif isinstance(ent, PointCloud):
+            elif isinstance(ent, CloudBase):
                 if not viewport.scene.entity_selectable(ent):
                     continue
                 corners = ent.world_corners()

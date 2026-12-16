@@ -23,6 +23,14 @@ The click and the snap part ways at the cloud's LAYER: a click picks a
 cloud only on a layer neither hidden nor locked, the snap finds its points
 on any visible one — a scan comes in on the locked point-cloud layer, to be
 modelled on and not knocked out of place.
+
+A LINKED cloud (``georef.copc_cloud``, ``streamed``) has no array of points:
+it is drawn node by node from its own store — the nodes each view's camera
+needs (``views.viewport.streamed_clouds``) — clicked on the nodes the view
+drew, and left out of the snap for now. Each place below that reads a
+cloud's points says so. Its box is drawn whenever its file could not be
+opened, with the reason beside it, so a document whose scans stayed on
+another disk shows where they belong.
 """
 from __future__ import annotations
 
@@ -450,6 +458,10 @@ class PointCloudMixin:
                     self._destroy_cloud_vao(vaos.pop(key))
         if self._cloud_store is not None:
             self._cloud_store.sweep()
+        # The linked clouds' nodes too (StreamedCloudMixin).
+        sweep_nodes = getattr(self, "_sweep_streamed_gpu", None)
+        if sweep_nodes is not None:
+            sweep_nodes()
 
     def _release_cloud_gpu(self) -> None:
         """This view draws no cloud any more — its context is going, or its
@@ -461,11 +473,46 @@ class PointCloudMixin:
         store, self._cloud_store = self._cloud_store, None
         if store is not None:
             store.leave(self)
+        release_nodes = getattr(self, "_release_streamed_gpu", None)
+        if release_nodes is not None:
+            release_nodes()
+
+    def _drawable_streamed(self, cloud, prog) -> None:
+        """Draw a linked cloud's nodes (``StreamedCloudMixin``); a cloud
+        that cannot be drawn is reported once — until more of its nodes
+        come, its colours or its file change — and never left half sent."""
+        failed = self._cloud_failed
+        if failed is None:
+            failed = self._cloud_failed = {}
+        key = (cloud.revision, cloud.color_mode, len(cloud.resident))
+        if failed.get(id(cloud)) == (cloud, key):
+            return
+        try:
+            self._draw_streamed_cloud(cloud, prog)
+        except Exception:  # noqa: BLE001 — a frame must never raise
+            logging.getLogger(__name__).exception(
+                "Point cloud «%s» could not be drawn", cloud.name)
+            failed[id(cloud)] = (cloud, key)
+            discard = getattr(self, "_discard_streamed", None)
+            if discard is not None:
+                discard(cloud)
+            return
+        failed.pop(id(cloud), None)
 
     # ---- Frame --------------------------------------------------------------
     def _render_point_clouds(self, mvp) -> None:
         clouds = self._visible_point_clouds()
         self._sweep_cloud_gpu(getattr(self.scene, "point_clouds", ()) or ())
+        # The linked clouds' nodes this view needs, picked when its camera,
+        # size or cut changed (StreamedCloudMixin) — and those it no longer
+        # draws let go of, so before the early way out.
+        select = getattr(self, "_select_streamed", None)
+        if select is not None:
+            try:
+                select(clouds, mvp)
+            except Exception:  # noqa: BLE001 — a frame must never raise
+                logging.getLogger(__name__).exception(
+                    "Linked point clouds: nodes not selected")
         if not clouds:
             return
         prog = self._ensure_cloud_program()
@@ -483,8 +530,11 @@ class PointCloudMixin:
             gl.glEnable(GL_CLIP_DISTANCE0 + i)
         try:
             for cloud in clouds:
-                entry = self._drawable_cloud_entry(cloud)
-                if entry is None:
+                # A linked cloud has no points of its own to send: its
+                # nodes are drawn below, from their own buffers.
+                entry = (None if cloud.streamed
+                         else self._drawable_cloud_entry(cloud))
+                if entry is None and not cloud.streamed:
                     continue
                 prog.bind()
                 prog.setUniformValue(locs["mvp"], cloud_mvp(mvp, cloud))
@@ -494,6 +544,9 @@ class PointCloudMixin:
                 size = max(1.0, float(cloud.point_size)) * dpr
                 prog.setUniformValue1f(locs["size"], size)
                 prog.setUniformValue(locs["round"], 1 if size >= 3.0 else 0)
+                if cloud.streamed:
+                    self._drawable_streamed(cloud, prog)
+                    continue
                 entry["vao"].bind()
                 gl.glDrawArrays(GL_POINTS, 0, entry["count"])
                 entry["vao"].release()
@@ -501,6 +554,15 @@ class PointCloudMixin:
             for i in range(len(vecs)):
                 gl.glDisable(GL_CLIP_DISTANCE0 + i)
             gl.glDisable(GL_PROGRAM_POINT_SIZE)
+            # One flush for the nodes sent, the GPU budget kept, another
+            # frame asked for while nodes wait (StreamedCloudMixin).
+            finish = getattr(self, "_finish_streamed_frame", None)
+            if finish is not None:
+                try:
+                    finish()
+                except Exception:  # noqa: BLE001 — a frame must never raise
+                    logging.getLogger(__name__).exception(
+                        "Linked point clouds: frame not finished")
             # The rest of the frame draws with the main program.
             self._program.bind()
 
@@ -544,7 +606,33 @@ class PointCloudMixin:
         clouds = [c for c in self._visible_point_clouds()
                   if scene.entity_selectable(c)]
         hit = self._cloud_under_cursor(clouds, px, py)
-        return None if hit is None else hit[0]
+        if hit is not None:
+            return hit[0]
+        # A linked cloud with no points to click — its file not found,
+        # say — is picked on the box drawn for it: the one way to select
+        # it alone, to remove or relocate it.
+        return self._cloud_box_under_cursor(
+            [c for c in clouds if c.streamed and not c.resident], px, py)
+
+    def _cloud_box_under_cursor(self, clouds, px: float, py: float):
+        """The first of ``clouds`` whose box, as drawn, passes within
+        :data:`SNAP_RADIUS_PX` of the cursor, or ``None``."""
+        for cloud in clouds:
+            corners = cloud.world_corners()
+            if corners is None:
+                continue
+            pts = [QVector3D(*map(float, c)) for c in corners]
+            for i, k in _BOX_SIDES:
+                seg = self._clip_segment_front(pts[i], pts[k])
+                if seg is None:
+                    continue
+                pa = self._world_to_pixel(seg[0])
+                pb = self._world_to_pixel(seg[1])
+                if pa is None or pb is None:
+                    continue
+                if _segment_distance(px, py, pa, pb) <= SNAP_RADIUS_PX:
+                    return cloud
+        return None
 
     def _cloud_under_cursor(self, clouds, px: float, py: float,
                             hover: bool = False):
@@ -561,7 +649,11 @@ class PointCloudMixin:
         index is not ready (a document just opened) has it made on a thread
         (``georef.pointcloud.index_in_background``) and is left out of the
         ``hover`` — the snap, asked on every mouse move — until it is; a
-        click, asked once, looks at all its points instead."""
+        click, asked once, looks at all its points instead.
+
+        A LINKED cloud is left out of the ``hover``: the snap does not
+        search streamed points yet (#1920, a later part). A click searches
+        the nodes this view drew, those whose box comes near the cursor."""
         if not clouds:
             return None
         from functools import partial
@@ -574,23 +666,33 @@ class PointCloudMixin:
         w, h = float(self.width()), float(self.height())
         best = None
         for cloud in clouds:
-            ready, index = cloud.ready_snap_index()
-            if not ready:
-                index_in_background([cloud])    # nothing if under way
-                if hover:
-                    continue
+            if cloud.streamed and hover:
+                continue
             keep = (partial(kept_by_planes,
                             planes=local_planes(rows, cloud.xform))
                     if len(rows) else None)
             moved = cloud.transformed
-            i = nearest_screen_point(cloud.positions,
-                                     mvp @ cloud.xform if moved else mvp,
-                                     w, h, px, py, SNAP_RADIUS_PX, keep=keep,
-                                     index=index)
-            if i is None:
-                continue
-            p = (cloud.to_world(cloud.positions[i])[0] if moved
-                 else cloud.positions[i])
+            m = mvp @ cloud.xform if moved else mvp
+            if cloud.streamed:
+                at = getattr(self, "_streamed_point_at", None)
+                local = (None if at is None else
+                         at(cloud, m, w, h, px, py, SNAP_RADIUS_PX, keep))
+                if local is None:
+                    continue
+                p = cloud.to_world(local)[0] if moved else local
+            else:
+                ready, index = cloud.ready_snap_index()
+                if not ready:
+                    index_in_background([cloud])    # nothing if under way
+                    if hover:
+                        continue
+                i = nearest_screen_point(cloud.positions, m, w, h, px, py,
+                                         SNAP_RADIUS_PX, keep=keep,
+                                         index=index)
+                if i is None:
+                    continue
+                p = (cloud.to_world(cloud.positions[i])[0] if moved
+                     else cloud.positions[i])
             point = QVector3D(float(p[0]), float(p[1]), float(p[2]))
             pix = self._world_to_pixel(point)
             if pix is None:
@@ -604,19 +706,29 @@ class PointCloudMixin:
     def _draw_cloud_outlines(self, painter) -> None:
         """The box of each SELECTED cloud, turned with it, in the selection
         colour — the cue a reference image's border gives: millions of
-        points cannot all be tinted to say «this one»."""
+        points cannot all be tinted to say «this one».
+
+        A linked cloud whose file could not be opened has its box drawn
+        ALWAYS, dashed, with the reason beside it: it has no point to show
+        where it is, and the user has to know it is there to relocate it."""
+        from PySide6.QtCore import Qt
         scene = self.scene
         selection = scene.selection
         clouds = [c for c in getattr(scene, "point_clouds", None) or ()
-                  if c in selection and c.visible and c.point_count
-                  and scene.entity_visible(c)]
+                  if (c in selection or _broken_link(c)) and c.visible
+                  and c.point_count and scene.entity_visible(c)]
         if not clouds:
             return
-        painter.setPen(QPen(QColor.fromRgbF(
-            *self._modeling_color("selected")), 2))
         for cloud in clouds:
+            broken = _broken_link(cloud)
+            key = "selected" if cloud in selection else "locked"
+            pen = QPen(QColor.fromRgbF(*self._modeling_color(key)), 2)
+            if broken:
+                pen.setStyle(Qt.DashLine)
+            painter.setPen(pen)
             corners = [QVector3D(*map(float, c))
                        for c in cloud.world_corners()]
+            top = None
             for i, k in _BOX_SIDES:
                 seg = self._clip_segment_front(corners[i], corners[k])
                 if seg is None:
@@ -625,3 +737,29 @@ class PointCloudMixin:
                 pb = self._world_to_pixel(seg[1])
                 if pa is not None and pb is not None:
                     painter.drawLine(QPointF(*pa), QPointF(*pb))
+                    for p in (pa, pb):
+                        if top is None or p[1] < top[1]:
+                            top = p
+            if broken and top is not None:
+                text = cloud.status_text()
+                if text:
+                    painter.drawText(QPointF(top[0] + 4, top[1] - 6), text)
+
+
+def _broken_link(cloud) -> bool:
+    """A linked cloud whose file could not be opened (not while it is
+    being looked for, nor once it is open)."""
+    return bool(getattr(cloud, "streamed", False)) and cloud.status not in (
+        "ready", "pending")
+
+
+def _segment_distance(px: float, py: float, a, b) -> float:
+    """Pixels from ``(px, py)`` to the segment ``a``–``b``."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    span = dx * dx + dy * dy
+    t = 0.0 if span <= 0 else max(0.0, min(1.0, ((px - ax) * dx
+                                                 + (py - ay) * dy) / span))
+    cx, cy = ax + t * dx, ay + t * dy
+    return ((px - cx) ** 2 + (py - cy) ** 2) ** 0.5

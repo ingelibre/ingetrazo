@@ -634,6 +634,20 @@ class SiteTerrainPanel(QWidget):
         self.cloud_remove.clicked.connect(self._bm_call("_on_remove_clouds"))
         card.add(self.cloud_remove, expert=True,
                  words="remove point clouds delete")
+        # A linked cloud whose file could not be opened (the old tab's
+        # «Relocate…», #1920): shown, outside expert mode too, only while
+        # there is one.
+        self.cloud_links = WrapLabel("")
+        theme_style(self.cloud_links, _HINT_SHEET)
+        card.add(self.cloud_links, words="linked point cloud copc missing",
+                 when=self._cloud_link_lost)
+        self.cloud_relocate = _button(tr("Relocate…"), "file_import", tr(
+            "Find the file of a linked point cloud that was moved or "
+            "renamed, or is on another computer."))
+        self.cloud_relocate.clicked.connect(self._on_cloud_relocate)
+        card.add(self.cloud_relocate,
+                 words="relocate linked point cloud copc missing file",
+                 when=self._cloud_link_lost)
 
         card.subhead(tr("Survey points"))
         survey = self._survey
@@ -784,6 +798,8 @@ class SiteTerrainPanel(QWidget):
             self.cloud_size.setValue(bm._cloud_size.value())
             self.cloud_size_value.setText(f"{bm._cloud_size.value()} px")
             self.cloud_snap.setChecked(bm._cloud_snap.isChecked())
+            self.cloud_links.setText(bm._cloud_links.text())
+            self.cloud_relocate.setEnabled(bm._cloud_relocate.isEnabled())
         scene = getattr(getattr(self._window, "viewport", None), "scene",
                         None)
         images = len(getattr(scene, "image_planes", None) or ())
@@ -797,6 +813,16 @@ class SiteTerrainPanel(QWidget):
 
     def on_scene_changed(self) -> None:
         self.queue_sync()
+
+    def _cloud_link_lost(self) -> bool:
+        """Whether a linked cloud's file could not be opened."""
+        bm = self._bm
+        return bm is not None and bm._cloud_relocate.isEnabled()
+
+    def _on_cloud_relocate(self) -> None:
+        if self._bm is not None:
+            self._bm._on_relocate_cloud()
+        self.sync()
 
     # ---- hand-offs to the old tab's code -----------------------------------
     def _on_coord_mode(self, index: int) -> None:
