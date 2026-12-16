@@ -70,9 +70,9 @@ jobs:
           # openskp NATIVO: UPSTREAM main — todos nuestros parches están
           # mergeados allá (corpus legacy 186/186 PRs #194/#199, cotas y
           # textos guía PR #203). Pineado por SHA para builds
-          # reproducibles (= tag v1.8.0, el mismo de requirements.txt);
+          # reproducibles (= tag v1.9.0, el mismo de requirements.txt);
           # avanzar el SHA cuando upstream traiga algo que necesitemos.
-          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@fe47a09662e7847621a5752e514fe03f1b692d8a#subdirectory=packages/python"
+          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@3fc6938584ab6dad8ac09012b6f18bc4941585c6#subdirectory=packages/python"
           python -c "import openskp, openskp.legacy; print('openskp OK:', openskp.__name__)" 
 
       # El motor Rust (rust/ingetrazo_core, Preferencias ▸

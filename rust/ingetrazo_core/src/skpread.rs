@@ -195,6 +195,17 @@ fn geometry_layer<'py>(
     Ok(name.into_pyobject(py)?.into_any())
 }
 
+/// openskp 1.9's `Edge.layer_name` / `Face.layer_name`, by the Python
+/// reader's rule: `""` for no layer (or classic id 0), the tag's name, or the
+/// raw id as text when it names no tag. Not the Rust model's own `layer`
+/// string: openskp 1.9's Rust reader leaves it empty for classic faces.
+fn layer_name(id: Option<i64>, table: &BTreeMap<i64, String>) -> String {
+    match id {
+        None | Some(0) => String::new(),
+        Some(id) => table.get(&id).cloned().unwrap_or_else(|| id.to_string()),
+    }
+}
+
 struct Conv<'py> {
     py: Python<'py>,
     c: Classes<'py>,
@@ -211,9 +222,11 @@ impl<'py> Conv<'py> {
         d.set_item(intern!(py, "soft"), e.soft)?;
         d.set_item(intern!(py, "smooth"), e.smooth)?;
         d.set_item(intern!(py, "hidden"), e.hidden)?;
+        d.set_item(intern!(py, "casts_shadows"), e.casts_shadows)?;
         d.set_item(intern!(py, "layer"), geometry_layer(py, e.layer_id, &self.table)?)?;
         d.set_item(intern!(py, "curve_id"), e.curve_id)?;
         d.set_item(intern!(py, "persistent_id"), e.persistent_id)?;
+        d.set_item(intern!(py, "layer_name"), layer_name(e.layer_id, &self.table))?;
         self.c.make(&self.c.edge, d)
     }
 
@@ -250,6 +263,7 @@ impl<'py> Conv<'py> {
             intern!(py, "attribute_dictionaries"),
             attr_dicts(py, &f.attribute_dictionaries, &f.typed_attribute_dictionaries)?,
         )?;
+        d.set_item(intern!(py, "layer_name"), layer_name(f.layer_id, &self.table))?;
         self.c.make(&self.c.face, d)
     }
 

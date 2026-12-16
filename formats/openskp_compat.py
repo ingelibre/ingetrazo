@@ -90,8 +90,9 @@ swatch and the files the PBR maps name.
 
 **Tag folders in VFF files.** The reader returns the flat layer list but
 drops the layer manager's 9B3A folder tree. :func:`resolve_layer_folders`
-recovers it from the parse's retained input, including nested and empty
-folders, tag assignments and inherited hidden state.
+recovers it from the parse's retained input (the whole ``model.dat``, or
+only its ``F801`` record where the reader streams the file), including
+nested and empty folders, tag assignments and inherited hidden state.
 
 All patches are detected by BEHAVIOUR, not by version: once the upstream
 reader carries ``_connection_paths`` the first is left alone, the second
@@ -122,7 +123,8 @@ def apply() -> bool:
     _applied = True
     layers = _keep_layer_table()
     ann = _keep_vff_annotation_inputs()
-    folders = _keep_vff_model_bytes()
+    # Both, not either: a streaming reader still falls back to the buffer.
+    folders = _keep_vff_model_bytes() | _keep_streamed_layer_manager()
     texts = _fix_anchored_texts(L)
     lists = _fix_definition_list_end(L)
     groups = _note_legacy_groups(L)
@@ -433,6 +435,34 @@ def _keep_vff_model_bytes() -> bool:
 
     _assign_vff_annotations._keeps_bytes = True
     _core._assign_vff_annotations = _assign_vff_annotations
+    return True
+
+
+def _keep_streamed_layer_manager() -> bool:
+    """Keep the ``F801`` layer-manager record for :func:`resolve_layer_folders`
+    on readers that stream ``model.dat`` record by record (openskp 1.9,
+    #876). They never hold the whole of it, so ``_assign_vff_annotations``
+    is not called and :func:`_keep_vff_model_bytes` gets nothing: the tag
+    folders of an imported ``.skp`` came out empty. Only that one small
+    record is kept (the Rust reader hands over the same record); the
+    buffer fallback for damaged or huge files still goes through
+    ``_assign_vff_annotations``."""
+    try:
+        from openskp import _core
+    except Exception:  # noqa: BLE001
+        return False
+    original = getattr(_core, "_iter_vff_model_dat_records", None)
+    if original is None or getattr(original, "_keeps_layer_manager", False):
+        return False
+
+    def _iter_vff_model_dat_records(*args, **kwargs):
+        for record in original(*args, **kwargs):
+            if record[0] == "F801":
+                _parse_tables.vff_bytes = record[2]
+            yield record
+
+    _iter_vff_model_dat_records._keeps_layer_manager = True
+    _core._iter_vff_model_dat_records = _iter_vff_model_dat_records
     return True
 
 
