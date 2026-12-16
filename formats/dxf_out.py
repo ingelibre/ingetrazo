@@ -50,7 +50,11 @@ def _layer_name(name: str) -> str:
 
 def _nearest_aci(rgb) -> int:
     """The standard palette colour (1–255, 7 excluded) closest to ``rgb``
-    (0–1 floats)."""
+    (0–1 floats). An ``int`` is already a colour index."""
+    if isinstance(rgb, int):
+        if not 1 <= rgb <= 255:
+            raise ValueError("a DXF colour index goes from 1 to 255")
+        return rgb
     from ezdxf.colors import DXF_DEFAULT_COLORS, int2rgb
     r, g, b = (float(c) * 255.0 for c in rgb[:3])
     best, best_d = 7, float("inf")
@@ -80,11 +84,12 @@ def save_dxf_lines(path: str | Path, segments, layer: str = "VISTA",
 
 
 def save_dxf_layers(path: str | Path, groups, solids=(), texts=(),
-                    units: str | None = None) -> int:
+                    units: str | None = None, arcs=(), circles=()) -> int:
     """Write several ``(layer, segments)`` groups into one DXF — the
     composer's line classes (edges / profiles / section cut) each on its
     own layer, so the CAD's pen table gives them their weights. Empty
-    groups still declare their layer. Returns the number of lines written.
+    groups still declare their layer. Returns the number of lines, arcs and
+    circles written.
 
     Everything comes in metres and goes out in ``units`` (a length code of
     ``core.units``; by default the document's), declared in ``$INSUNITS``.
@@ -93,7 +98,8 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=(),
     hidden lines (issue #81), ``"DASHDOT"`` or ``"DOT"`` for a model layer
     inked that way — declared in the LTYPE table so any CAD draws that
     layer so on its own. A fourth, an RGB colour (0–1), colours the layer
-    with the nearest colour of the standard palette. A fifth, a dash
+    with the nearest colour of the standard palette, or is that palette's
+    index itself (1–255). A fifth, a dash
     pattern in metres, declares a line type of its own by the third's name
     (a document's custom line type).
 
@@ -103,7 +109,9 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=(),
     are drawn over them: the filled cuts and the grounds under the
     hatches. ``texts`` — ``(layer, x, y, height, degrees, text)`` — go out
     as TEXT entities centred on their point: the words a line type writes
-    along its lines."""
+    along its lines. ``arcs`` — ``(layer, cx, cy, radius, start, end)``,
+    counter-clockwise degrees — and ``circles`` — ``(layer, cx, cy,
+    radius)`` — go out as true ARC and CIRCLE entities (#1950)."""
     import ezdxf
     from ezdxf.enums import TextEntityAlignment
 
@@ -167,5 +175,13 @@ def save_dxf_layers(path: str | Path, groups, solids=(), texts=(),
         for x0, y0, x1, y1 in group[1]:
             msp.add_line(pt(x0, y0), pt(x1, y1), dxfattribs={"layer": name})
             n += 1
+    for raw, cx, cy, radius, start, end in arcs:
+        msp.add_arc(pt(cx, cy), radius * scale, start, end,
+                    dxfattribs={"layer": layer(raw)})
+        n += 1
+    for raw, cx, cy, radius in circles:
+        msp.add_circle(pt(cx, cy), radius * scale,
+                       dxfattribs={"layer": layer(raw)})
+        n += 1
     doc.saveas(str(path))
     return n
