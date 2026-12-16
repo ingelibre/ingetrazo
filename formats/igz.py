@@ -76,6 +76,7 @@ import math
 from pathlib import Path
 from uuid import uuid4
 
+from core.layers import edge_layer_names, layer_name
 from core.version import __version__
 
 from PySide6.QtGui import QVector3D
@@ -2147,7 +2148,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     raw_layers = payload.get("layers")
     if raw_layers:
         from core.layers import DEFAULT_LAYER, Layer
-        scene.layers = [Layer.from_dict(r) for r in raw_layers]
+        scene.layers = [Layer.from_dict(r) for r in raw_layers
+                        if isinstance(r.get("name", ""), str)]
         if not any(ly.name == DEFAULT_LAYER for ly in scene.layers):
             scene.layers.insert(0, Layer(DEFAULT_LAYER))
     active = payload.get("active_layer")
@@ -2272,7 +2274,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
                                       for col in range(4)])
         if raw.get("definition"):
             group.definition = str(raw["definition"])
-        if raw.get("layer"):
+        if layer_name(raw.get("layer")):
             group.layer = raw["layer"]
         if raw.get("ifc"):
             group.ifc = dict(raw["ifc"])
@@ -2580,7 +2582,7 @@ def _face_attrs_from_json(raw) -> dict | None:
     texture = raw.get("texture")
     if texture is not None:
         attrs["texture"] = dict(texture)
-    if raw.get("layer"):
+    if layer_name(raw.get("layer")):
         attrs["layer"] = raw["layer"]
     if raw.get("ifc"):
         attrs["ifc"] = dict(raw["ifc"])
@@ -2613,7 +2615,7 @@ def _load_mesh_small(mesh, payload) -> None:
             edge.hidden = True
         if raw.get("polygon"):
             edge.polygon = True
-        if raw.get("layer"):
+        if layer_name(raw.get("layer")):
             edge.layer = raw["layer"]
         if isinstance(raw.get("material"), dict):
             edge.material = _face_attrs_from_json(raw["material"])
@@ -2703,6 +2705,8 @@ def _json_arrays(payload) -> dict | None:
         cid = raw.get("curve")
         curves.append(-1 if cid is None else int(cid))
         lay = raw.get("layer")
+        if not isinstance(lay, str):
+            lay = None                  # a tag number, not a name (#1953)
         # The per-entity walk keeps a layer only when it is truthy, the
         # bulk one whenever it is present.
         if lay is None or (small and not lay):
@@ -2771,7 +2775,7 @@ def _payload_from_arrays(src) -> dict:
     (nested holes already dropped — dropping again keeps them) and face
     attributes, for :func:`_load_mesh_json`."""
     pos = src["pos"].tolist()
-    names = src["meta"].get("edge_layers") or []
+    names = edge_layer_names(src["meta"])
     flags = src["flags"].tolist()
     curves = src["curves"].tolist() if src["curves"] is not None else None
     layers = src["layers"].tolist() if src["layers"] is not None else None
@@ -2858,7 +2862,7 @@ def _load_mesh_json(mesh, payload) -> None:
             cid = raw.get("curve")
             if cid is not None and (max_curve is None or cid > max_curve):
                 max_curve = cid
-            flags.append((bool(raw.get("soft")), cid, raw.get("layer"),
+            flags.append((bool(raw.get("soft")), cid, layer_name(raw.get("layer")),
                           bool(raw.get("hidden")),
                           _face_attrs_from_json(raw["material"])
                           if isinstance(raw.get("material"), dict) else None,
@@ -3032,7 +3036,7 @@ def _build_geometry(mesh, meta, pos, edges, flags, curves, layers, rings,
     if len(edges):
         eflags = None
         if flags.any() or curves is not None or layers is not None:
-            names = meta.get("edge_layers") or []
+            names = edge_layer_names(meta)
             soft = (flags & 1).astype(bool).tolist()
             hidden = (flags & 2).astype(bool).tolist()
             poly = (flags & 4).astype(bool).tolist()

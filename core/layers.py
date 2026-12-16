@@ -1906,6 +1906,19 @@ def tag_new_objects(scene, before: set) -> int:
     return n + _tag_loose(scene, before, name)
 
 
+def layer_name(value) -> str | None:
+    """A layer as a document names it, or ``None``. Documents imported by
+    old versions hold tag *numbers* on faces and edges (#1953): they name no
+    layer, and one taken for a name crashed the Layers panel."""
+    return value if isinstance(value, str) and value else None
+
+
+def edge_layer_names(meta) -> list:
+    """The edge layer table of a bulk mesh; what is not a name reads as
+    «no layer» (see :func:`layer_name`), keeping every index in place."""
+    return [layer_name(n) or "" for n in meta.get("edge_layers") or ()]
+
+
 def layer_of(entity) -> str:
     """The layer name an entity carries (default when unlabelled)."""
     attrs = getattr(entity, "attrs", None)

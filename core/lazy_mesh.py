@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from core import mesh as _mesh
+from core.layers import edge_layer_names
 
 
 @dataclass
@@ -289,7 +290,7 @@ def plan_of(mesh) -> Plan | None:
         s = d["_deferred_source"]
         hit = d["_deferred_plan"] = plan(
             s["pos"], s["edges"], s["flags"], s["curves"], s["layers"],
-            s["meta"].get("edge_layers") or [], s["rings"], s["sizes"],
+            edge_layer_names(s["meta"]), s["rings"], s["sizes"],
             s["counts"], s.get("sequential", False))
     return hit
 
