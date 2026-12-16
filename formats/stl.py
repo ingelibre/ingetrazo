@@ -38,13 +38,24 @@ def _context_matrix(scene):
     return m
 
 
+def _visible_faces(scene, group):
+    """The world-space faces of a visible ``group``, without the groups
+    inside it that are hidden or on a hidden tag: they were printed along
+    with the rest, though the view does not show them."""
+    from core.group import visible_placements, world_mesh
+    if not getattr(group, "children", None) or not hasattr(scene, "layer"):
+        return world_mesh(group).faces
+    shown = list(visible_placements(scene, group))
+    return world_mesh(group, shown).faces if shown else ()
+
+
 def _selected_faces(scene):
     """``(face, matrix or None)`` of what is selected: loose faces and every
     face of a selected group or component, each once, with the matrix
     that puts it in the world when it is not there already (inside an open
     group). Hidden things and face-me cut-outs are left out, as from the
     whole-model export."""
-    from core.group import Group, world_mesh
+    from core.group import Group
     from core.mesh import Face
     visible = getattr(scene, "entity_visible", lambda _e: True)
     ctx = _context_matrix(scene)
@@ -57,7 +68,7 @@ def _selected_faces(scene):
         elif isinstance(item, Group):
             if not visible(item) or getattr(item, "billboard", False):
                 continue
-            for f in world_mesh(item).faces:
+            for f in _visible_faces(scene, item):
                 yield f, ctx
 
 
@@ -79,14 +90,13 @@ def _faces(scene, selection_only: bool = False):
         if not any(getattr(g, "xform", None) is not None for g in groups):
             yield from scene.render_faces()
             return
-        from core.group import world_mesh
         for f in scene.loose_mesh.faces:
             if scene.entity_visible(f):
                 yield f
         for g in groups:
             if not scene.entity_visible(g) or getattr(g, "billboard", False):
                 continue
-            yield from world_mesh(g).faces
+            yield from _visible_faces(scene, g)
     elif hasattr(scene, "mesh"):
         yield from scene.mesh.faces
     else:

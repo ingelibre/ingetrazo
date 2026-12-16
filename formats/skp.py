@@ -427,6 +427,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
     from PySide6.QtGui import QVector3D
     from core.group import Group
     from core.i18n import tr
+    from core import openings
     from core.mesh import PAINT_KEYS, Mesh
     from formats import skp_enscape
     from formats.dae import _add_fused
@@ -749,6 +750,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         skp_enscape.mark_group(
             g, {**(pr.get("enscape") or {}), **(own or {})}, light_names)
 
+    root_group = None
     for gp in groups:
         _tick(1)
         mesh = _build_mesh(gp["faces"], gp.get("soft_edges"),
@@ -775,6 +777,8 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
                 # face-me import.
                 g.billboard = "mesh"
             scene.groups.append(g)
+            if gp.get("root"):
+                root_group = g
     # Shared components: ONE prototype mesh (local coordinates), one Group per
     # placement with only a local->world matrix (Components v1 instances). A
     # prototype may PLACE other prototypes — the sharing a component already
@@ -808,6 +812,8 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         _mark(g, ids, hidden)
         _dynamic_ext(g, pr, ids)
         _enscape_ext(g, pr, ids)
+        if pr.get("cuts_opening"):
+            openings.mark_imported(g)
         if depth < 32:      # a malformed file must not spin
             g.adopt(_place(kid["proto"], kid["xform"], kid.get("layer"),
                            depth + 1, kid.get("name"),
@@ -833,6 +839,9 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
                        ids=_nth(skp_ids, i) or (),
                        hidden=bool(_nth(hides, i)))
             scene.groups.append(g)
+
+    if any(pr.get("cuts_opening") for pr in protos):
+        openings.cut_imported(scene.groups[first_group:], root_group)
 
     model_da = dynamic.get("model")
     if model_da and len(scene.groups) > first_group:

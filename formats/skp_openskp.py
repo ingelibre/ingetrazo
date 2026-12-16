@@ -1846,7 +1846,8 @@ def _merge_equal_protos(protos):
                 e = protos[i]
                 sig = repr((e["faces"], e["soft_edges"], e["children"],
                             e.get("loose_edges"), e.get("component", True),
-                            e.get("dynamic"), e.get("enscape")))
+                            e.get("dynamic"), e.get("enscape"),
+                            e.get("cuts_opening")))
                 first = seen.setdefault(sig, i)
                 if first != i:
                     remap[i] = first
@@ -2207,7 +2208,12 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
     # too: those parts stay placements the same way.
     from formats import skp_enscape
     ens_defs, ens_instances = skp_enscape.collect(by_id, roots)
-    _dynamic_prototypes(roots, by_id, {**dyn_defs, **ens_defs},
+    # A window or a door that cuts the wall it is placed on (#722) has to be
+    # an object of its own, beside the wall it cuts.
+    from formats.skp_cuts import cutting_definitions
+    cut_defs = {did: True for did in cutting_definitions(model, skp_path)
+                if uses.get(did)}
+    _dynamic_prototypes(roots, by_id, {**dyn_defs, **ens_defs, **cut_defs},
                         {**dyn_instances, **ens_instances}, proto_ids, uses)
     # Which definitions the file places as GROUPS, not components (see
     # openskp_compat): they import as groups.
@@ -2372,7 +2378,7 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         if loose or lines:
             loose_edges = SoftSegments()
             _soft_edge_segments(r, ident, loose_edges)
-            groups.append({"name": name, "faces": loose,
+            groups.append({"name": name, "faces": loose, "root": True,
                            "soft_edges": loose_edges, "loose_edges": lines})
         # Each top-level instance → its own group (or a shared-proto use).
         # The instance's layer (tag) rides on the whole group; nested tagged
@@ -2531,6 +2537,8 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
             protos[idx]["dynamic"] = dyn_defs[did]
         if did in ens_defs:
             protos[idx]["enscape"] = ens_defs[did]
+        if did in cut_defs:
+            protos[idx]["cuts_opening"] = True
         return idx
 
     for (did, inh), uses in list(proto_uses.items()):

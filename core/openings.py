@@ -385,6 +385,12 @@ def side_of(group) -> Optional[str]:
 
 #: The ways the outline of the hole is taken (:func:`outline_mode`).
 OUTLINE_MODES = ("auto", "box")
+#: The outline of an imported component: what its OWN lines draw on the base
+#: plane, which is what the program it comes from cuts by. A sill or a trim
+#: that sticks out past the wall does not widen the hole, as it would in the
+#: rectangle «auto» falls back to. Not a choice of the menu: choosing one
+#: there replaces it.
+LINES = "lines"
 
 
 def outline_mode(group) -> str:
@@ -398,6 +404,87 @@ def outline_mode(group) -> str:
             or (isinstance(plane, dict) and plane.get("outline") == "box")):
         return "box"
     return "auto"
+
+
+def _lines_outline(group) -> Optional[list]:
+    """The outline the component's own lines draw on its base plane, in its
+    own axes (``z = 0``), or None when they go round nothing there. Lines
+    inside it (a frame's bars) and loose ends are left out."""
+    import math
+    axes = getattr(group, "axes", None)
+    inv = None
+    if axes is not None:
+        inv, ok = axes.inverted()
+        if not ok:
+            return None
+    at: dict = {}
+    ways: dict = {}
+    for e in group.mesh.edges:
+        ends = []
+        for p in (e.a, e.b):
+            q = inv.map(p) if inv is not None else p
+            if abs(q.z()) >= _PLANE_EPS:
+                break
+            k = (round(q.x(), 4), round(q.y(), 4))
+            at.setdefault(k, (q.x(), q.y()))
+            ends.append(k)
+        if len(ends) == 2 and ends[0] != ends[1]:
+            ways.setdefault(ends[0], set()).add(ends[1])
+            ways.setdefault(ends[1], set()).add(ends[0])
+    loose = [k for k, to in ways.items() if len(to) < 2]
+    while loose:                                    # lines that end nowhere
+        k = loose.pop()
+        for other in ways.pop(k, ()):
+            to = ways.get(other)
+            if to is not None:
+                to.discard(k)
+                if len(to) < 2:
+                    loose.append(other)
+    best, best_area = None, 1e-8
+    left = set(ways)
+    while left:
+        # One connected drawing at a time, walked round the outside from its
+        # leftmost corner, always taking the rightmost turn.
+        start = min(left)
+        part, stack = {start}, [start]
+        while stack:
+            for other in ways[stack.pop()]:
+                if other not in part:
+                    part.add(other)
+                    stack.append(other)
+        left -= part
+        ring, prev, here = [start], None, start
+        back = math.pi                              # arriving from the left
+        for _ in range(2 * sum(len(ways[k]) for k in part)):
+            hx, hy = at[here]
+            def turn(k, hx=hx, hy=hy, back=back):
+                a = math.atan2(at[k][1] - hy, at[k][0] - hx)
+                return (a - back) % (2 * math.pi) or 2 * math.pi
+            nxt = min(ways[here], key=turn)
+            if here == start and len(ring) > 1 and nxt == ring[1]:
+                break
+            ring.append(nxt)
+            prev, here = here, nxt
+            back = math.atan2(at[prev][1] - at[here][1],
+                              at[prev][0] - at[here][0])
+        if ring[-1] == start:
+            ring.pop()
+        if len(ring) < 3 or len(set(ring)) != len(ring):
+            continue                                # two parts by a corner
+        area = _area2d([at[k] for k in ring])
+        if abs(area) > best_area:
+            best, best_area = (ring if area > 0 else ring[::-1]), abs(area)
+    if best is None:
+        return None
+    pts = [at[k] for k in best]
+    out = []
+    for i, (x, y) in enumerate(pts):                # corners only
+        (ax, ay), (bx, by) = pts[i - 1], pts[(i + 1) % len(pts)]
+        ux, uy, vx, vy = x - ax, y - ay, bx - x, by - y
+        if abs(ux * vy - uy * vx) > 1e-9 * max(
+                math.hypot(ux, uy) * math.hypot(vx, vy), 1e-9):
+            out.append(QVector3D(x, y, 0.0))
+    return out if len(out) >= 3 else None
 
 
 def _distance_out(group, n) -> float:
@@ -470,6 +557,11 @@ def footprint(group, depth: Optional[float] = None) -> Optional[list]:
     inv, ok = frame.inverted()
     if not ok:
         return None
+    if (_entry(group).get("outline") == LINES and depth is None
+            and side_of(group) is None):
+        lines = _lines_outline(group)
+        if lines:
+            return [frame.map(p) for p in lines]
     use_faces = outline_mode(group) != "box"
     best, best_area = None, 0.0
     lo = [float("inf")] * 2
@@ -1715,8 +1807,141 @@ def _marked(scene) -> list:
     one quick pass: on a model of 21 000 groups, nearly all with no
     ``ext`` at all, every command pays only this."""
     key = EXT_KEY
-    return [g for g in context_groups(scene)
-            if g.ext and key in g.ext]
+    out = [g for g in context_groups(scene)
+           if g.ext and key in g.ext]
+    for g in out:
+        if "ctx" in (g.ext[key].get("made") or ()):
+            _settle_in(scene, g)
+    return out
+
+
+# ---- Components of an imported file ------------------------------------------
+def _settle_in(scene, group) -> None:
+    """Bring the record of a cut made inside a closed container (``ctx``,
+    the frame it was written in) to the coordinates the container has now
+    that it is open: wherever it was moved meanwhile, the hole went along."""
+    from PySide6.QtGui import QMatrix4x4
+    rec = made(group)
+    if rec is None or "ctx" not in rec:
+        return
+    frame = getattr(scene, "drawing_frame", None)
+    now = QMatrix4x4(frame) if frame is not None else QMatrix4x4()
+    was = _matrix_of(rec["ctx"])
+    listed = [round(x, 7) for x in now.data()]
+    if listed == rec["ctx"]:
+        return
+    inv, ok = was.inverted()
+    if not ok:
+        return
+    m = now * inv
+
+    def moved(points):
+        return [list(m.map(QVector3D(*p)).toTuple()) for p in points]
+
+    rec = dict(rec, ctx=listed, xf=_frame_list(group))
+    if rec.get("a") and rec.get("host") is None:
+        rec["a"] = moved(rec["a"])
+        if rec.get("b"):
+            rec["b"] = moved(rec["b"])
+        if rec.get("was"):
+            rec["was"] = _map_was(rec["was"], moved)
+    set_ext_entry(group, dict(_entry(group), made=rec))
+
+
+#: ``data()`` of the identity, the frame of a context with no axes.
+_IDENTITY = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+             0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+
+def _matrix_of(data):
+    """The matrix whose ``data()`` (by columns) is the list ``data``."""
+    from PySide6.QtGui import QMatrix4x4
+    return QMatrix4x4(*[float(data[c * 4 + r]) for r in range(4)
+                        for c in range(4)])
+
+
+def mark_imported(group) -> None:
+    """Mark ``group``, a component the file it comes from has as cutting."""
+    set_ext_entry(group, {"on": True, "outline": LINES})
+
+
+class _Bench:
+    """What :func:`cut` needs of a scene, for a mesh in none."""
+
+    def __init__(self, mesh) -> None:
+        self.mesh = mesh
+        self.version = 0
+
+
+def cut_imported(groups, root=None) -> int:
+    """Open the holes of the marked components among ``groups`` (the objects
+    of an imported file) and of those inside them, as the file shows them:
+    each cuts the one face it lies on, among the faces drawn beside it —
+    ``root`` holds those of the file itself, a container its own. How many
+    were cut.
+
+    The file keeps the whole wall, with the hole only shown; and it cuts a
+    face, not a wall: the inner face of a thick one has its own hole or
+    none. So this first cut stays in that face, and from then on they are
+    cutting components like any other, through the wall when moved."""
+    count = 0
+    kids = [g for g in groups if wants_opening(g)]
+    if kids:
+        count += _cut_beside(kids, root.mesh if root is not None else None,
+                             root, None)
+    done: dict = {}
+    stack = list(groups)
+    while stack:
+        g = stack.pop()
+        stack.extend(g.children or ())
+        kids = [c for c in g.children or () if wants_opening(c)]
+        if not kids:
+            continue
+        first = done.get(id(g.mesh))
+        if first is None:
+            # In the container's own coordinates: where its copies stand
+            # is each one's, and the mesh is the same in all of them.
+            count += _cut_beside(kids, g.mesh, None, _IDENTITY)
+            done[id(g.mesh)] = kids
+            continue
+        for c, like in zip(kids, first):
+            rec = made(like)
+            if rec is not None and like.mesh is c.mesh:
+                set_ext_entry(c, dict(_entry(c), made=dict(
+                    copy.deepcopy(rec), uid=c.uid)))
+    return count
+
+
+def _cut_beside(kids, mesh, root, ctx) -> int:
+    """Cut ``mesh`` with each of ``kids``, and write their records."""
+    count = 0
+    host = _Host(None, root) if root is not None else None
+    bench = _Bench(mesh) if mesh is not None else None
+    for g in kids:
+        lines = _lines_outline(g) if bench is not None else None
+        prism = None
+        if lines and _near(_bbox(mesh), a := [_frame(g).map(p) for p in lines],
+                           pad=10 * _PLANE_EPS):
+            face = _host_face(mesh, a)
+            if face is not None and _covered(mesh, face, a):
+                prism = {"a": a, "b": None}
+                cut(bench, prism)
+                count += 1
+        rec = _record(g, None, None)
+        if prism is not None:
+            if host is not None:
+                rec.update(_cut_part(host, prism))
+            else:
+                rec["a"] = [list(p.toTuple()) for p in prism["a"]]
+                if prism.get("keep"):
+                    rec["keep"] = list(prism["keep"])
+                if prism.get("was"):
+                    rec["was"] = _map_was(prism["was"], lambda pts: [
+                        list(p.toTuple()) for p in pts])
+        if ctx is not None:
+            rec["ctx"] = list(ctx)
+        set_ext_entry(g, dict(_entry(g), made=rec))
+    return count
 
 
 def records(scene) -> dict:
@@ -1955,6 +2180,13 @@ def bring_up_to_date(scene, before: dict, edits: _Edits) -> tuple:
                 if host is not None:
                     more = _through_layers(scene, g, host, prism, edits, refused)
             entry["made"] = _record(g, host, prism)
+            if getattr(scene, "edit_group", None) is not None:
+                # Inside a container: its place now, so the hole is found
+                # again when the container is moved and opened another day.
+                frame = getattr(scene, "drawing_frame", None)
+                entry["made"]["ctx"] = (
+                    [round(x, 7) for x in frame.data()] if frame is not None
+                    else _IDENTITY)
             if more:
                 entry["made"]["more"] = more
         set_ext_entry(g, entry)
