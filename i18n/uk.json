@@ -5552,5 +5552,6 @@
  "1 point cloud (linked)": "1 хмара точок (пов'язана)",
  "{n} point clouds (1 linked)": "{n} хмари точок (1 пов'язана)",
  "{n} point clouds ({linked} linked)": "{n} хмари точок ({linked} пов'язані)",
- "Point clouds are not copied": "Хмари точок не копіюються"
+ "Point clouds are not copied": "Хмари точок не копіюються",
+ "While a component is edited, its other copies are not drawn.": "Поки компонент редагується, інші його копії не малюються."
 }

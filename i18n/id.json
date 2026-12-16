@@ -5547,5 +5547,6 @@
  "1 point cloud (linked)": "1 awan titik (tertaut)",
  "{n} point clouds (1 linked)": "{n} awan titik (1 tertaut)",
  "{n} point clouds ({linked} linked)": "{n} awan titik ({linked} tertaut)",
- "Point clouds are not copied": "Awan titik tidak disalin"
+ "Point clouds are not copied": "Awan titik tidak disalin",
+ "While a component is edited, its other copies are not drawn.": "Saat sebuah komponen diedit, salinan lainnya tidak digambar."
 }

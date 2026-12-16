@@ -697,6 +697,7 @@ class SheetExplorer(QWidget):
         self.list_action = menu.addAction(tool_icon("scenes_list"), tr("List"))
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))
@@ -2151,6 +2152,7 @@ class SceneList(QWidget):
                                             tr("Thumbnails"))
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))

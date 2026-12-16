@@ -9063,6 +9063,7 @@ class ScenesPanel(QWidget):
         self.thumbs_action.setProperty("icon_key", "scenes_thumbs")
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(self.view_btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))

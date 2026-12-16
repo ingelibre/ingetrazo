@@ -8,7 +8,8 @@ he stands — or he appears on the floor in the middle of the view when the
 model has none — and the camera stands behind him. W A S D walk, Shift runs, dragging the mouse turns the camera
 round him, the wheel brings the camera nearer or further, Space jumps, C
 sits on the bench he looks at (or where he stands) and gets up, holding E
-goes through walls and doors, Esc leaves. He climbs stairs and ramps and cat
+goes through walls and doors, F opens the door in front of him when it has
+a hinge, Esc leaves. He climbs stairs and ramps and cat
 ladders, stops at walls and
 falls off edges; a little plan in the corner shows where he is. The model is only looked at: no undo
 step, nothing saved, and the camera goes back where it was.
@@ -37,9 +38,10 @@ TEXTS = {
                  ("Espacio", "saltar"),
                  ("C", "sentarse en lo que mira / levantarse"),
                  ("E (mantener)", "atravesar paredes y puertas"),
+                 ("F", "abrir / cerrar puertas con bisagra"),
                  ("W / S", "subir / bajar una escalera de gato"),
                  ("Mando", "sticks: caminar y cámara · A saltar · B sentarse"
-                           " · X atravesar · L3 correr · Back ayuda"),
+                           " · X atravesar · Y puertas · L3 correr · Back ayuda"),
                  ("H", "ocultar / mostrar esta ayuda"),
                  ("Esc", "salir")],
         "help_hint": ("H", "atajos"),
@@ -57,9 +59,10 @@ TEXTS = {
                  ("Space", "jump"),
                  ("C", "sit on what he looks at / stand up"),
                  ("E (hold)", "go through walls and doors"),
+                 ("F", "open / close doors with a hinge"),
                  ("W / S", "up / down a cat ladder"),
                  ("Gamepad", "sticks: walk and camera · A jump · B sit"
-                             " · X go through · L3 run · Back keys"),
+                             " · X go through · Y doors · L3 run · Back keys"),
                  ("H", "hide / show these keys"),
                  ("Esc", "leave")],
         "help_hint": ("H", "keys"),

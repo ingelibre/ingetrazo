@@ -2827,11 +2827,16 @@ class MainWindow(QMainWindow):
         # being edited.
         comp_menu = camera_menu.addMenu(tr("Component Edit"))
         self._act_hide_rest = QAction(tr("Hide Rest of Model"), self)
+        self._act_hide_rest.setStatusTip(tr(
+            "While a group is edited, the rest of the model is not drawn — "
+            "the quickest on a heavy model."))
         self._act_hide_rest.setCheckable(True)
         self._act_hide_rest.setShortcut(QKeySequence("Alt+Q"))
         self._act_hide_rest.triggered.connect(self._on_toggle_hide_rest)
         comp_menu.addAction(self._act_hide_rest)
         self._act_hide_similar = QAction(tr("Hide Similar Components"), self)
+        self._act_hide_similar.setStatusTip(tr(
+            "While a component is edited, its other copies are not drawn."))
         self._act_hide_similar.setCheckable(True)
         self._act_hide_similar.setShortcut(QKeySequence("Alt+W"))
         self._act_hide_similar.triggered.connect(self._on_toggle_hide_similar)

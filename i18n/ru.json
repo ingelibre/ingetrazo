@@ -5544,5 +5544,6 @@
  "1 point cloud (linked)": "1 облако точек (связанное)",
  "{n} point clouds (1 linked)": "{n} облака точек (1 связанное)",
  "{n} point clouds ({linked} linked)": "{n} облака точек ({linked} связанных)",
- "Point clouds are not copied": "Облака точек не копируются"
+ "Point clouds are not copied": "Облака точек не копируются",
+ "While a component is edited, its other copies are not drawn.": "Пока компонент редактируется, другие его копии не рисуются."
 }

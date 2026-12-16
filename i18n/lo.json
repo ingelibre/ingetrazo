@@ -5547,5 +5547,6 @@
  "1 point cloud (linked)": "1 ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ)",
  "{n} point clouds (1 linked)": "{n} ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ 1)",
  "{n} point clouds ({linked} linked)": "{n} ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ {linked})",
- "Point clouds are not copied": "ກຸ່ມຈຸດບໍ່ຖືກສຳເນົາ"
+ "Point clouds are not copied": "ກຸ່ມຈຸດບໍ່ຖືກສຳເນົາ",
+ "While a component is edited, its other copies are not drawn.": "ໃນຂະນະທີ່ແກ້ໄຂອົງປະກອບ, ສຳເນົາອື່ນຂອງມັນຈະບໍ່ຖືກແຕ້ມ."
 }

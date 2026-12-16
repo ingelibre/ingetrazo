@@ -40,6 +40,9 @@ class WorkspaceProfiles:
         for key, label in PROFILES.items():
             action = menu.addAction(tr(label))
             action.setObjectName("workspace_profile_" + key)
+            action.setStatusTip(tr(
+                "Switch workspaces from Window at any time. Your original "
+                "layout stays available."))
             action.setCheckable(True)
             action.setChecked(key == self.current)
             action.triggered.connect(lambda _on=False, k=key: self.apply(k))
@@ -48,6 +51,7 @@ class WorkspaceProfiles:
         menu.addSeparator()
         intro = menu.addAction(tr("Getting started"))
         intro.setObjectName("workspace_getting_started")
+        intro.setStatusTip(tr("Choose a workspace"))
         intro.triggered.connect(lambda: show_intro(window))
 
     def save(self) -> None:

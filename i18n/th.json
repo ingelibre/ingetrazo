@@ -5547,5 +5547,6 @@
  "1 point cloud (linked)": "พอยต์คลาวด์ 1 ชุด (เชื่อมโยง)",
  "{n} point clouds (1 linked)": "พอยต์คลาวด์ {n} ชุด (เชื่อมโยง 1 ชุด)",
  "{n} point clouds ({linked} linked)": "พอยต์คลาวด์ {n} ชุด (เชื่อมโยง {linked} ชุด)",
- "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก"
+ "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก",
+ "While a component is edited, its other copies are not drawn.": "ขณะแก้ไขคอมโพเนนต์ สำเนาอื่นของคอมโพเนนต์นั้นจะไม่ถูกวาด"
 }

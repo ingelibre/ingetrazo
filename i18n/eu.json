@@ -5543,5 +5543,6 @@
  "1 point cloud (linked)": "Puntu-hodei 1 (estekatua)",
  "{n} point clouds (1 linked)": "{n} puntu-hodei (1 estekatua)",
  "{n} point clouds ({linked} linked)": "{n} puntu-hodei ({linked} estekatuak)",
- "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen"
+ "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen",
+ "While a component is edited, its other copies are not drawn.": "Osagai bat editatzen den bitartean, haren beste kopiak ez dira marrazten."
 }

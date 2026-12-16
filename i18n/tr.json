@@ -5543,5 +5543,6 @@
  "1 point cloud (linked)": "1 nokta bulutu (bağlı)",
  "{n} point clouds (1 linked)": "{n} nokta bulutu (1 bağlı)",
  "{n} point clouds ({linked} linked)": "{n} nokta bulutu ({linked} bağlı)",
- "Point clouds are not copied": "Nokta bulutları kopyalanmaz"
+ "Point clouds are not copied": "Nokta bulutları kopyalanmaz",
+ "While a component is edited, its other copies are not drawn.": "Bir bileşen düzenlenirken diğer kopyaları çizilmez."
 }

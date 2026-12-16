@@ -5543,5 +5543,6 @@
  "1 point cloud (linked)": "1 nor de puncte (legat)",
  "{n} point clouds (1 linked)": "{n} nori de puncte (1 legat)",
  "{n} point clouds ({linked} linked)": "{n} nori de puncte ({linked} legați)",
- "Point clouds are not copied": "Norii de puncte nu se copiază"
+ "Point clouds are not copied": "Norii de puncte nu se copiază",
+ "While a component is edited, its other copies are not drawn.": "Cât timp se editează o componentă, celelalte copii ale ei nu sunt desenate."
 }

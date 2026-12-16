@@ -459,6 +459,69 @@ car's body; without them each triangle takes its own plane's light) — or
 machines and moving parts are drawn this way: thousands of triangles a
 frame cost a single draw call.
 
+**Objects that move** (since 0.6.6). When the shape stays the same and only
+moves, let the graphics card keep it: `app.add_moving_object(shape)` sends it
+once, and each frame says only where it is. 2 000 balls (1.9 million
+triangles) take about 11 ms a frame this way, 450 ms through
+`add_mesh_overlay` (which is still right for what changes shape).
+
+```python
+from core.game import box, sphere, cylinder, capsule, placement, Shape
+
+ball = app.add_moving_object(sphere(0.3), texture="/path/ball.png")
+ball.place((x, y, z), yaw=angle)          # every frame; or matrix=4×4
+ball.color = (1, 0.5, 0.2)                # tints its picture too
+ball.opacity, ball.visible
+twin = ball.copy()                        # shares the shape on the card
+ball.remove()
+
+door = app.add_moving_object(group)       # a group of the model, with its
+group.hidden = True; app.scene.bump_shown()   # paint: hide the real one
+```
+
+`Shape(triangles, normals, uvs, colors)` takes your own arrays (normals,
+`uvs` and colours per corner, all optional); `Shape.join(a, b)` and
+`shape.moved(matrix)` build one out of several.
+
+**Collisions of whole bodies** (since 0.6.6). A ray says what a line meets; a
+`Body` is a ball or a person-sized capsule that stops at walls, slides along
+them, climbs stairs no higher than `step`, stands on slopes up to 50° and
+does not go through anything however fast it is.
+
+```python
+from core.game import Body
+
+world = app.collision_world()             # the visible model, as it is now
+world.ground_plane(0.0)                   # when it has no floor of its own
+solid = crate.collide_in(world)           # a moving object: it goes with it
+me = Body(world, (0, 0, 1), radius=0.3, height=1.7, step=0.35)
+
+def on_frame(self, dt):
+    me.walk(vx, vy)                       # metres a second
+    me.update(dt)                         # weight, walls, stairs
+    me.position, me.on_ground, me.touched # `solid in me.touched`
+```
+
+`Body(…, bounce=0.7)` is a ball; `me.jump(5)`; `ignore=[solid]` leaves
+something out; `world.touching(centre, radius)` and `world.move(position,
+step, radius, height)` ask one question. It costs about a millisecond a
+frame, also in a model of a million triangles. `core.game` uses neither Qt
+nor OpenGL, so a game's rules can be tested without a window.
+
+**Sounds** (since 0.6.6): `app.sound("music.ogg", loop=True).play()` and, with
+no file at all, `app.tone([(880, 0.06), (1320, 0.14)])`. Where there is no
+sound they are silent, never an error.
+
+**A template.** `examples/extensions/juego_monedas.py` («Coin hunt» in the
+Extension manager) is a complete small game in 300 lines — a ball, coins, a
+crate to push, a clock, sounds, a pad — written to be copied.
+
+**Hinges** (since 0.6.6). Right-click a group ▸ Hinge makes it a door, a lid,
+a drawer or a sliding panel. From code, `core.hinges`: `hinge_of(group)`,
+`make_hinge(group, "turn" or "slide", point, axis, amount)`,
+`set_hinge_command([(group, hinge)])` and `toggle_command([groups])`, each one
+undo step; `swing_matrix(group, 0…1)` is the way there, to animate it.
+
 **An interactive session.** `app.start_session(handler, capture_mouse=False)`
 (since 0.6.6) gives your extension the view in front, like a game: every
 method of `handler` is optional.

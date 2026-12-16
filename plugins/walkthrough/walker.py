@@ -88,7 +88,10 @@ CYCLE_RUN = RUN_GAIT["stride"]
 # without Qt for the pure tests.
 K_W, K_A, K_S, K_D = 0x57, 0x41, 0x53, 0x44
 K_UP, K_LEFT, K_DOWN, K_RIGHT = 0x01000013, 0x01000012, 0x01000015, 0x01000014
-K_SHIFT, K_SPACE, K_C, K_E, K_H = 0x01000020, 0x20, 0x43, 0x45, 0x48
+K_SHIFT, K_SPACE, K_C, K_E, K_F, K_H = (0x01000020, 0x20, 0x43, 0x45, 0x46,
+                                         0x48)
+#: How far in front of him a door with a hinge may be to open it (F).
+DOOR_REACH = 1.6
 _DIRS = {K_W: "f", K_UP: "f", K_S: "b", K_DOWN: "b",
          K_A: "l", K_LEFT: "l", K_D: "r", K_RIGHT: "r"}
 
@@ -129,6 +132,9 @@ class Walk:
         self.phase = 0.0
         self.clock = 0.0
         self.climb = None          # on a ladder: its direction (unit, ahead)
+        self._doors = []           # the doors opened (F), to shut at the end
+        self._doors_scene = None
+        self._swing = None
         self.to_seat = None        # on the way to a seat (C): where and how
         self._passage = None       # E: (from, direction, length) through a wall
         self.pad_move = (0.0, 0.0)  # the left stick: (forward, right)
@@ -235,6 +241,7 @@ class Walk:
         except RuntimeError:
             pass
         finally:
+            self._shut_doors()
             self._show_figure()
         self.session = None
         self.keys.clear()
@@ -752,6 +759,78 @@ class Walk:
             self.pos = self.start_pos.copy()
             self.vz = 0.0
             self.on_ground = True
+
+    # ---- doors --------------------------------------------------------------------
+    def _door_ahead(self):
+        """The piece with a hinge in front of him within reach, or None."""
+        try:
+            from core.hinges import hinge_of
+            from core.group import placement_points
+        except ImportError:                 # an older IngeTrazo
+            return None
+        scene = self.app.scene
+        best = None
+        ahead = np.array([math.cos(self.heading), math.sin(self.heading)])
+        for g in scene.groups:
+            if hinge_of(g) is None or not scene.entity_visible(g):
+                continue
+            pts = np.asarray(placement_points(g), dtype=float)
+            if not len(pts):
+                continue
+            lo, hi = pts.min(axis=0), pts.max(axis=0)
+            if hi[2] < self.pos[2] or lo[2] > self.pos[2] + HEAD + 0.4:
+                continue
+            to = np.clip(self.pos[:2], lo[:2], hi[:2]) - self.pos[:2]
+            far = float(np.linalg.norm(to))
+            if far > DOOR_REACH:
+                continue
+            middle = (lo[:2] + hi[:2]) / 2.0 - self.pos[:2]
+            size = float(np.linalg.norm(middle))
+            if size > 0.3 and middle @ ahead < 0.25 * size:
+                continue                    # beside him or behind
+            if best is None or far < best[0]:
+                best = (far, g)
+        return None if best is None else best[1]
+
+    def open_door(self) -> None:
+        """F: the door, drawer or lid in front of him opens or closes. Only
+        for the walk: they all go back as they were when it ends."""
+        if self._swing is not None and not self._swing.over:
+            return
+        group = self._door_ahead()
+        if group is None:
+            return
+        from views.swing import Swing
+
+        def commit(groups):
+            from core.hinges import toggle_command
+            command = toggle_command(groups)
+            if command is not None:
+                self._look_only(command.do)
+                self._doors.append(command)
+        self._swing = Swing(self.app.viewport, group, commit)
+
+    def _look_only(self, change) -> None:
+        """Run ``change(scene)`` without the document counting as edited."""
+        scene = self._doors_scene = self.app.scene
+        before = scene.version
+        change(scene)
+        scene.shown_version += scene.version - before
+        self._bump_shown()
+
+    def _shut_doors(self) -> None:
+        if self._swing is not None:
+            self._swing.finish(False)
+            self._swing = None
+        doors, self._doors = self._doors, []
+        if not doors:
+            return
+        scene = self._doors_scene
+        before = scene.version
+        for command in reversed(doors):
+            command.undo(scene)
+        scene.shown_version += scene.version - before
+        self._bump_shown()
 
     # ---- cat ladders ------------------------------------------------------------------
     def _ladder(self, x, y, z, dx, dy):
@@ -1285,6 +1364,8 @@ class Walk:
             self.on_wheel(-2, 0, 0)
         elif name == "back":
             self.toggle_help()
+        elif name == "y":
+            self.open_door()
         elif name == "start":
             self.stop()
         return True
@@ -1300,6 +1381,8 @@ class Walk:
                 self.toggle_sit()
             elif key == K_H:
                 self.toggle_help()
+            elif key == K_F:
+                self.open_door()
         else:
             self.keys.discard(key)
 

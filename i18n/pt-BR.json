@@ -5550,5 +5550,6 @@
  "1 point cloud (linked)": "1 nuvem de pontos (vinculada)",
  "{n} point clouds (1 linked)": "{n} nuvens de pontos (1 vinculada)",
  "{n} point clouds ({linked} linked)": "{n} nuvens de pontos ({linked} vinculadas)",
- "Point clouds are not copied": "Nuvens de pontos não são copiadas"
+ "Point clouds are not copied": "Nuvens de pontos não são copiadas",
+ "While a component is edited, its other copies are not drawn.": "Enquanto um componente é editado, suas outras cópias não são desenhadas."
 }

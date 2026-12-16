@@ -8719,6 +8719,35 @@ class RebuildPlaneFacesCommand(Command):
             scene.version += 1
 
 
+class SetGroupExtCommand(Command):
+    """Write ``value`` (JSON-safe; None removes it) under ``key`` in a
+    group's extension data (``group.ext``). Nothing drawn changes."""
+
+    keeps_paint = True
+
+    def __init__(self, group, key: str, value) -> None:
+        self.group = group
+        self.key = str(key)
+        self.value = copy.deepcopy(value)
+        self._before = None
+
+    def _put(self, scene, ext) -> None:
+        self.group.ext = ext
+        scene.version += 1
+
+    def do(self, scene) -> None:
+        self._before = self.group.ext
+        ext = dict(self._before or {})
+        if self.value is None:
+            ext.pop(self.key, None)
+        else:
+            ext[self.key] = copy.deepcopy(self.value)
+        self._put(scene, ext or None)
+
+    def undo(self, scene) -> None:
+        self._put(scene, self._before)
+
+
 class CompoundCommand(Command):
     """A list of commands executed and reverted as one atomic step."""
 

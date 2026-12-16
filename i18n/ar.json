@@ -5580,5 +5580,6 @@
  "1 point cloud (linked)": "سحابة نقاط واحدة (مرتبطة)",
  "{n} point clouds (1 linked)": "{n} من سحب النقاط (واحدة منها مرتبطة)",
  "{n} point clouds ({linked} linked)": "{n} من سحب النقاط ({linked} منها مرتبطة)",
- "Point clouds are not copied": "لا يتم نسخ سحب النقاط"
+ "Point clouds are not copied": "لا يتم نسخ سحب النقاط",
+ "While a component is edited, its other copies are not drawn.": "أثناء تحرير مكوّن، لا تُرسم نسخه الأخرى."
 }

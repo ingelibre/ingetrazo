@@ -1238,3 +1238,37 @@ def test_he_appears_in_the_very_view_the_user_had(win, back, up):
     _key(win, Qt.Key_W, False)
     assert walk._hold is None                           # following him now
     ext.stop()
+
+
+def test_f_opens_the_door_and_the_model_is_left_as_it_was(win):
+    """A door with a hinge (core.hinges): F opens it, he walks through, and
+    it is shut again when the walk ends — no undo step, nothing unsaved."""
+    from core.group import Group, placement_points
+    from core.hinges import guess_hinge, hinge_of
+    from core.mesh import Mesh
+    scene = win.viewport.scene
+    wall, door = Group(Mesh()), Group(Mesh())
+    for lo, hi in (((-5, 2, 0), (-0.5, 2.1, 2.5)), ((0.5, 2, 0), (5, 2.1, 2.5))):
+        _box(wall.mesh, lo, hi)
+    _box(door.mesh, (-0.5, 2, 0.01), (0.5, 2.05, 2.1))
+    door.ext = {"hinge": guess_hinge(door, "door_left", (0, 9, 1))}
+    scene.groups += [wall, door]
+    _changed(win)
+    ext = _ext(win)
+    walk = _play_on(win, ext, at=(0, -1, 0))
+    before = np.array(placement_points(door))
+    steps, content = len(win.viewport.history.undo_stack), scene.content_version
+    _key(win, Qt.Key_W)
+    _frames(walk, 120)
+    assert walk.pos[1] < 2.0
+    _key(win, Qt.Key_F)
+    assert walk._swing is not None
+    walk._swing.finish()
+    assert hinge_of(door)["open"]
+    _frames(walk, 90)
+    assert walk.pos[1] > 3.0
+    ext.stop()
+    assert not hinge_of(door)["open"]
+    assert np.allclose(placement_points(door), before, atol=1e-5)
+    assert len(win.viewport.history.undo_stack) == steps
+    assert scene.content_version == content

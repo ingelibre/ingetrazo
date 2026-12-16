@@ -5544,5 +5544,6 @@
  "1 point cloud (linked)": "포인트 클라우드 1개 (연결됨)",
  "{n} point clouds (1 linked)": "포인트 클라우드 {n}개 (연결됨 1개)",
  "{n} point clouds ({linked} linked)": "포인트 클라우드 {n}개 (연결됨 {linked}개)",
- "Point clouds are not copied": "포인트 클라우드는 복사되지 않습니다"
+ "Point clouds are not copied": "포인트 클라우드는 복사되지 않습니다",
+ "While a component is edited, its other copies are not drawn.": "구성 요소를 편집하는 동안 다른 복사본은 그려지지 않습니다."
 }

@@ -5543,5 +5543,6 @@
  "1 point cloud (linked)": "1 облак тачака (повезан)",
  "{n} point clouds (1 linked)": "{n} облака тачака (1 повезан)",
  "{n} point clouds ({linked} linked)": "{n} облака тачака ({linked} повезана)",
- "Point clouds are not copied": "Облаци тачака се не копирају"
+ "Point clouds are not copied": "Облаци тачака се не копирају",
+ "While a component is edited, its other copies are not drawn.": "Док се компонента уређује, њене друге копије се не исцртавају."
 }

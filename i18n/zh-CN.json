@@ -5544,5 +5544,6 @@
  "1 point cloud (linked)": "1 个点云（链接）",
  "{n} point clouds (1 linked)": "{n} 个点云（其中 1 个为链接）",
  "{n} point clouds ({linked} linked)": "{n} 个点云（其中 {linked} 个为链接）",
- "Point clouds are not copied": "点云不会被复制"
+ "Point clouds are not copied": "点云不会被复制",
+ "While a component is edited, its other copies are not drawn.": "编辑组件时，不绘制它的其他副本。"
 }
