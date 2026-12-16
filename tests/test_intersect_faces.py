@@ -208,3 +208,53 @@ def test_with_model_splits_every_wall_whatever_the_order():
             for wall in (("x", 3), ("y", 3), ("x", 2), ("y", 2),
                          ("z", 1), ("z", 2)):
                 assert planes[wall] == 2, (seed, perm, wall)
+
+
+def _xyz(v):
+    return v.x(), v.y(), v.z()
+
+
+def test_with_model_pieces_face_the_way_their_wall_did():
+    """#1867: the six pieces inside the two boxes' overlap came out facing
+    inwards: the heal's parity read the overlap as a void and turned them."""
+    import itertools
+    for seed in range(3):
+        scene = _crossing_boxes(seed)
+        wall_normal = {}
+        for f in scene.mesh.faces:
+            n = f.normal()
+            axis = max(range(3), key=lambda i: abs(_xyz(n)[i]))
+            wall_normal[("xyz"[axis], round(_xyz(f.vertices[0])[axis], 6))] = n
+        scene.selection = set(scene.mesh.faces)
+        segs = X.segments_for(scene, X.WITH_MODEL)
+        for perm in list(itertools.permutations(range(6)))[::12]:
+            scene = _crossing_boxes(seed)
+            History(scene).execute(build_add_edges(
+                scene, [segs[i] for i in perm], detect_faces=True))
+            for f in scene.mesh.faces:
+                n = f.normal()
+                axis = max(range(3), key=lambda i: abs(_xyz(n)[i]))
+                wall = ("xyz"[axis], round(_xyz(f.vertices[0])[axis], 6))
+                assert QVector3D.dotProduct(n, wall_normal[wall]) > 0, (
+                    seed, perm, wall)
+
+
+def test_the_end_sunk_in_the_other_box_keeps_its_side_too():
+    """The second box enters through the first one's top: its bottom is whole
+    inside the overlap, no edge cuts it, and it was turned inwards."""
+    scene = Scene()
+    for box in (_box(0, 0, 0, 3, 3, 3, RED), _box(1, 1, 2, 2, 2, 4, BLUE)):
+        for f in box.mesh.faces:
+            scene.mesh.add_face([V(*_xyz(p)) for p in f.vertices])
+    scene.selection = set(scene.mesh.faces)
+    segs = X.segments_for(scene, X.WITH_MODEL)
+    History(scene).execute(build_add_edges(scene, segs, detect_faces=True))
+    assert len(scene.mesh.faces) == 17
+    inside = [f for f in scene.mesh.faces
+              if all(1 - 1e-4 <= p.x() <= 2 + 1e-4
+                     and 1 - 1e-4 <= p.y() <= 2 + 1e-4
+                     and 2 - 1e-4 <= p.z() <= 3 + 1e-4 for p in f.vertices)]
+    assert len(inside) == 6
+    for f in inside:
+        assert QVector3D.dotProduct(
+            f.centroid() - V(1.5, 1.5, 2.5), f.normal()) > 0

@@ -164,6 +164,45 @@ def _boundary_cracks(mesh) -> int:
                if sum(1 for f in e.faces if not f.interior) % 2)
 
 
+def _position_keys(points) -> frozenset:
+    """The positions of ``points`` as rounded tuples, to match loops made of
+    different vertex objects."""
+    return frozenset((round(p.x(), 4), round(p.y(), 4), round(p.z(), 4))
+                     for p in points)
+
+
+def _close_uncovered_hole(mesh, rim: frozenset) -> bool:
+    """Fill the hole a pulled base leaves uncovered.
+
+    A pit pushed down to the solid's bottom plane is left as a flat floor
+    lying over a hole of the same shape in the bottom face: the floor faces
+    up, the bottom around it faces down, and the outside is on both sides
+    of the floor. Pulling the floor back up takes it away, and the hole in
+    the bottom face is left open on every edge, so the push was refused,
+    at any distance. The material now stands on that plane, so the hole is
+    filled: the bottom face loses it. Only a hole with exactly the pulled
+    base's rim and nothing else on its edges is filled. Returns whether one
+    was."""
+    filled = False
+    for f in list(mesh.faces):
+        for loop in list(f.hole_loops):
+            if _position_keys(v.position for v in loop) != rim:
+                continue
+            n = len(loop)
+            edges = [mesh.find_edge(loop[i], loop[(i + 1) % n])
+                     for i in range(n)]
+            if not all(e is not None and e.faces == [f] for e in edges):
+                continue
+            mesh.remove_hole(f, loop)
+            for e in edges:
+                if not e.faces:
+                    mesh.remove_edge(e)
+            filled = True
+    if filled:
+        mesh.prune_orphan_vertices()
+    return filled
+
+
 def _drop_stranded_partitions(mesh) -> bool:
     """Remove the partitions a push left with nothing around them.
 
@@ -3322,12 +3361,16 @@ class PushPullTool(Tool):
         # A polygon's prism keeps hard sides (#1547): the positions of the
         # base's polygon runs, and where the push takes them.
         poly_keys = self._polygon_keys(curve_runs)
+        base_rim = (_position_keys(self.base_face.vertices)
+                    if self.base_face is not None else None)
         loan = self._take_guard_loan(mesh)
         guard = ((loan if loan is not None else mesh.capture_state())
                  if is_closed(mesh) and not _mesh_is_flat(mesh) else None)
         fp_before = self._mesh_fingerprint(mesh) if guard is not None else None
         self._cracks_before = None
         self._mutate_inner(scene, preview)
+        if guard is not None and not is_closed(mesh) and base_rim:
+            _close_uncovered_hole(mesh, base_rim)
         if guard is not None and not is_closed(mesh):
             _drop_stranded_partitions(mesh)
         if guard is not None and not (is_closed(mesh) or _mesh_is_flat(mesh)):
@@ -3683,6 +3726,7 @@ class PushPullTool(Tool):
 
         before = set(scene.mesh.faces)
         self._cap_cmd = None
+        landed: list = []
         base_attrs = dict(face.attrs)
         if through is None and not attached_any and self._sweeps_a_free_sheet(
                 face, base, base_holes, faces):
@@ -3699,15 +3743,23 @@ class PushPullTool(Tool):
                 top.reverse()
                 for lp in (*base_holes, *top_holes):
                     lp.reverse()
+        landed = ([] if (through is not None or attached_any
+                         or self._keep_base)
+                  else self._landing_hole_walls(scene.mesh, face, base_holes,
+                                                normal * d))
         if through is not None:
             commands = self._through_commands(face, base, through,
                                               base_holes, faces)
         else:
             commands = self._extrude_commands(
-                face, base, top, base_holes, top_holes, count, attached
+                face, base, top, base_holes, top_holes, count, attached,
+                landed=landed
             )
         for cmd in commands:
             cmd.do(scene)
+        if landed and QVector3D.dotProduct(face.normal(), normal * d) > 0:
+            # The base stays as the floor of what was raised, facing away.
+            turn_face_over(face)
         if (base_attrs and self._cap_cmd is not None
                 and self._cap_cmd.face in scene.mesh.faces):
             # The moved cap continues the (consumed) base: same attrs.
@@ -3740,8 +3792,11 @@ class PushPullTool(Tool):
         # collapse's sweep quad lands identical to the face it annihilates
         # with, and only the volumetric classification can tell "keep one"
         # (shared wall) from "drop both" (emptied region).
+        # A cap landed on a plateau's rim stays a face of its own: merging
+        # it with the plateau's top dropped every hole of the union.
         run_stitch(scene.mesh, seedkeys, new_faces,
-                   coplanar_merge=not solid and not self._keep_base,
+                   coplanar_merge=(not solid and not self._keep_base
+                                   and not landed),
                    dedupe=not solid)
         if solid:
             self._rebuild_planes_fixpoint(scene.mesh, set(new_faces), seedkeys,
@@ -4012,8 +4067,46 @@ class PushPullTool(Tool):
         # connectivity pass collapses them. No merge — rebuild already did.
         run_stitch(mesh, seedkeys, None, coplanar_merge=False)
 
+    @staticmethod
+    def _landing_hole_walls(mesh, face, base_holes, shift) -> list:
+        """For each hole of a free ``face``, the walls standing on its rim
+        that rise exactly ``shift`` (as ``(hole index, walls)``), when every
+        edge of the rim has one.
+
+        A ground ring around a raised plateau, pulled up to the plateau's
+        height: its hole's rim already carries the plateau's walls, and they
+        end where the ring's cap lands. The sweep would raise a second wall
+        on each, coincident with the first, and the stitch then tore the
+        cap into three holes and left both walls standing. Those walls are
+        what the pull takes away instead: the cap meets the plateau's rim."""
+        out = []
+        for hi, (loop, hole) in enumerate(zip(face.hole_loops, base_holes)):
+            n = len(loop)
+            if n != len(hole) or n < 3:
+                continue          # refined with extra points: not this case
+            walls = []
+            for i in range(n):
+                va, vb = loop[i], loop[(i + 1) % n]
+                e = mesh.find_edge(va, vb)
+                want = {_key(va.position), _key(vb.position),
+                        _key(va.position + shift), _key(vb.position + shift)}
+                found = None
+                for f in (e.faces if e is not None else ()):
+                    if (f is not face and not f.hole_loops
+                            and len(f.loop) == 4
+                            and {_key(v.position) for v in f.loop} == want):
+                        found = f
+                        break
+                if found is None:
+                    walls = None
+                    break
+                walls.append(found)
+            if walls:
+                out.append((hi, walls))
+        return out
+
     def _extrude_commands(self, face, base, top, base_holes, top_holes,
-                          count, attached) -> list:
+                          count, attached, landed=()) -> list:
         """Build the naive extrusion of ``face`` to ``top``: a consumed/kept
         base, the moved cap (carrying any holes), one wall quad per boundary
         edge, and an inner wall per hole edge — no special cases. Where a quad
@@ -4027,14 +4120,19 @@ class PushPullTool(Tool):
         winding (+n faces out of an added box and out of a carved pocket
         alike). That is what lets the rebuild trust fresh faces' normals."""
         commands: list = []
+        landed_holes = {hi for hi, _ in landed}
+        for _, walls in landed:
+            commands.extend(DeleteFaceCommand(w) for w in walls)
         if attached:
             commands.append(DeleteFaceCommand(face))  # base consumed into the solid
         for i in range(count):
             commands.append(AddEdgeCommand(top[i], top[(i + 1) % count]))
         for i in range(count):
             commands.append(AddEdgeCommand(base[i], top[i]))
+        # A cap on a plateau's rim keeps exactly its own holes: looking for
+        # more took the plateau's inner rims as holes too.
         cap_cmd = AddFaceCommand(
-            list(top), auto=not attached,
+            list(top), auto=not attached and not landed,
             holes=[list(th) for th in top_holes] or None)
         commands.append(cap_cmd)
         # The moved cap is the base's continuation: it inherits its attrs
@@ -4043,8 +4141,12 @@ class PushPullTool(Tool):
         self._cap_cmd = cap_cmd
 
         # Inner walls: each hole edge raises a wall to the moved cap's opening.
-        for hb, ht in zip(base_holes, top_holes):
+        for k, (hb, ht) in enumerate(zip(base_holes, top_holes)):
             hn = len(hb)
+            if k in landed_holes:
+                # Its walls are gone; their upright edges go with them.
+                commands.append(PruneOrphanEdgesCommand(list(hb) + list(ht)))
+                continue
             for i in range(hn):
                 commands.append(AddEdgeCommand(ht[i], ht[(i + 1) % hn]))
             for i in range(hn):
