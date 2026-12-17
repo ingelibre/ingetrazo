@@ -35,7 +35,7 @@ def _script(bpy=None):
     """The compositor's part of the Blender script (which needs bpy to be imported whole)."""
     path = STUDIO / "blender" / "studio_scene.py"
     names = {"render_pass", "_Sockets4", "_Mix4", "_Tree4", "has_compositor", "compositor_of", "use_compositor", "new_compositor",
-             "remove_compositor", "write_sockets", "PASS_NAMES_4"}
+             "remove_compositor", "write_sockets", "PASS_NAMES_4", "vignette_sizes"}
     keep = [n for n in ast.parse(path.read_text(encoding="utf-8")).body
             if getattr(n, "name", "") in names or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names)]
     mod = types.ModuleType("compositor_under_test")
@@ -161,6 +161,29 @@ def test_the_passes_are_found_by_either_name():
     assert s.render_pass(old, "Material Index") is None
 
 
+def test_the_passes_are_on_before_the_node_that_gives_them():
+    """Blender 5.0's Render Layers node only has the passes that were on when it was made: no occlusion and no fog otherwise."""
+    tree = ast.parse((STUDIO / "blender" / "studio_scene.py").read_text(encoding="utf-8"))
+    build = next(n for n in tree.body if getattr(n, "name", "") == "build_compositor")
+    on = [n.lineno for n in ast.walk(build) if isinstance(n, ast.Attribute) and n.attr.startswith("use_pass_")]
+    made = [n.lineno for n in ast.walk(build) if isinstance(n, ast.Constant) and n.value == "CompositorNodeRLayers"]
+    assert len(made) == 1 and on and max(on) < made[0]
+
+
+@pytest.mark.parametrize("width, height", [(1920, 1080), (480, 300), (1000, 1000), (3000, 1000)])
+def test_the_vignette_darkens_the_corners_only(width, height):
+    (w, h), blur = _script().vignette_sizes(width, height)
+    half_w, half_h = w * width / 2, h * width / 2                # both are in picture widths
+    assert (width / 2 / half_w) ** 2 + (height / 2 / half_h) ** 2 > 1.2     # the corner is out of the ellipse…
+    assert half_w > width / 2 and half_h > height / 2                       # …and the middle of each side in it
+    assert blur == (pytest.approx(0.45 * width), pytest.approx(0.45 * height))
+
+
+def test_the_vignette_of_portraits_and_panoramas_is_the_one_they_had():
+    s = _script()
+    assert s.vignette_sizes(300, 600) == s.vignette_sizes(2000, 1000, panorama=True) == ((1.35, 1.35), (300.0, 300.0))
+
+
 def test_what_could_not_be_made_is_read_from_blenders_words(tmp_path):
     panel = _studio("panel")
     lines = ["INGETRAZO not made psd no layers", "Fra:1 whatever", "INGETRAZO not made bloom", "INGETRAZO not made bloom",
@@ -202,7 +225,9 @@ def test_the_panel_ends_saying_it(tmp_path, monkeypatch):
     assert fake.last_lost == [] and "PSD" not in said[-1]
 
 
-WORDS = ("Download Blender (about {mb} MB)", "Download Blender from blender.org", "Downloading Blender…", "Search a setting…",
+WORDS = ("Download Blender (about {mb} MB)", "Download Blender from blender.org", "Downloading Blender…", "Search a setting…", "No Blender found",
+         "The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the "
+         "folder button.",
          "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, "
          "choose its program.", "Without: {what}. Blender could not make it (details in the log).")
 

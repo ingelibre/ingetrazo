@@ -3134,13 +3134,14 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
         return
     ng, out = new_compositor(scene, "IngeTrazo studio")
     nodes, links = ng.nodes, ng.links
+    vl = bpy.context.view_layer                           # the passes first: Blender 5.0's node only has those on when it is made
+    if ao > 0.0:
+        vl.use_pass_ambient_occlusion = vl.use_pass_normal = True
+    if fog > 0.0 or fog_drawing:
+        vl.use_pass_mist = True
     rl = nodes.new("CompositorNodeRLayers")
     cur = rl.outputs["Image"]
     if ao > 0.0:                                          # the ambient occlusion pass darkens the picture where it is 0
-        vl = bpy.context.view_layer
-        vl.use_pass_ambient_occlusion = True
-        if not hasattr(scene, "compositing_node_group"):
-            vl.use_pass_normal = True
         w = scene.world
         if w is not None and hasattr(w, "light_settings"):
             w.light_settings.distance = max(0.05, float(ao_distance))
@@ -3152,38 +3153,41 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             mx.inputs["Factor"].default_value = max(0.0, min(1.0, float(ao)))
             links.new(cur, mx.inputs["A"])
             links.new(aop, mx.inputs["B"])
-            if not hasattr(scene, "compositing_node_group"):      # 4.x: the pass is 0 in the sky, which would come out black
-                parts = nodes.new("CompositorNodeSeparateColor")       # (nor has the sky a normal: the sum of its sides is 0)
-                links.new(rl.outputs["Normal"], parts.inputs[0])
-                solid = None
-                for side in parts.outputs[:3]:
-                    size = nodes.new("ShaderNodeMath")
-                    size.operation = "ABSOLUTE"
-                    links.new(side, size.inputs[0])
-                    if solid is None:
-                        solid = size
-                        continue
-                    both = nodes.new("ShaderNodeMath")
-                    both.operation = "ADD"
-                    links.new(solid.outputs[0], both.inputs[0])
-                    links.new(size.outputs[0], both.inputs[1])
-                    solid = both
-                seen = nodes.new("ShaderNodeMath")
-                seen.operation = "GREATER_THAN"
-                seen.inputs[1].default_value = 0.1
-                links.new(solid.outputs[0], seen.inputs[0])
-                amount = nodes.new("ShaderNodeMath")
-                amount.operation = "MULTIPLY"
-                amount.inputs[1].default_value = max(0.0, min(1.0, float(ao)))
-                links.new(seen.outputs[0], amount.inputs[0])
-                links.new(amount.outputs[0], mx.inputs["Factor"])
+            parts = nodes.new("CompositorNodeSeparateColor")          # the pass is 0 in the sky, which would come out black (nor has the
+            links.new(rl.outputs["Normal"], parts.inputs[0])          # sky a normal: the sum of its sides is 0)
+            solid = None
+            for side in parts.outputs[:3]:
+                size = nodes.new("ShaderNodeMath")
+                size.operation = "ABSOLUTE"
+                links.new(side, size.inputs[0])
+                if solid is None:
+                    solid = size
+                    continue
+                both = nodes.new("ShaderNodeMath")
+                both.operation = "ADD"
+                links.new(solid.outputs[0], both.inputs[0])
+                links.new(size.outputs[0], both.inputs[1])
+                solid = both
+            seen = nodes.new("ShaderNodeMath")
+            seen.operation = "GREATER_THAN"
+            seen.inputs[1].default_value = 0.1
+            links.new(solid.outputs[0], seen.inputs[0])
+            inner = nodes.new("CompositorNodeDilateErode")            # nor where a pixel is part sky: a dark line round the model
+            if inner.inputs.get("Size") is not None:
+                inner.inputs["Size"].default_value = -2
+            else:                                                     # before 4.5: a setting, not a socket
+                inner.distance = -2
+            links.new(seen.outputs[0], inner.inputs[0])
+            amount = nodes.new("ShaderNodeMath")
+            amount.operation = "MULTIPLY"
+            amount.inputs[1].default_value = max(0.0, min(1.0, float(ao)))
+            links.new(inner.outputs[0], amount.inputs[0])
+            links.new(amount.outputs[0], mx.inputs["Factor"])
             cur = mx.outputs["Result"]
         else:
             say("occlusion", "unavailable (no AO pass)")
             _EFFECTS_LOST.append(("occlusion", "no AO pass"))
     if fog > 0.0:
-        vl = bpy.context.view_layer
-        vl.use_pass_mist = True
         w = scene.world
         if w is not None:
             w.mist_settings.start = max(0.0, float(fog_start))
@@ -3208,8 +3212,6 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
         # The drawing's fog (IngeTrazo's Styles): the same axial fade as its 3D view, smoothstep(start, start + thickness, depth) towards the fog's
         # colour (or the sky's light near the horizon when it is the background's). The mist pass is the depth along the camera's axis, 0 at
         # ``start``, 1 a ``thickness`` further on.
-        vl = bpy.context.view_layer
-        vl.use_pass_mist = True
         w = scene.world
         if w is not None:
             w.mist_settings.start = max(0.0, float(fog_drawing.get("start", 10.0)))
@@ -3272,26 +3274,8 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             cur = gl.outputs["Image"]
     if vignette > 0.0:
         el = nodes.new("CompositorNodeEllipseMask")
-        for name, value in (("Size", (1.35, 1.35)), ("Width", 1.35), ("Height", 1.35)):
-            sock = el.inputs.get(name)
-            if sock is not None:
-                try:
-                    sock.default_value = value
-                except (TypeError, ValueError):
-                    pass
-        if el.inputs.get("Size") is None and hasattr(el, "mask_width"):        # before 4.5: settings, not sockets
-            el.mask_width = el.mask_height = 1.35
         bl = nodes.new("CompositorNodeBlur")
-        for name, value in (("Size", (300.0, 300.0)), ("Size X", 300), ("Size Y", 300)):
-            sock = bl.inputs.get(name)
-            if sock is not None:
-                try:
-                    sock.default_value = value
-                except (TypeError, ValueError):
-                    pass
-        if getattr(bl.inputs.get("Size"), "type", "") == "VALUE" and hasattr(bl, "size_x"):     # before 4.5: there it is a factor
-            bl.inputs["Size"].default_value = 1.0
-            bl.size_x = bl.size_y = 300
+        el["rs_vignette"] = bl["rs_vignette"] = True      # (sized for the picture's shape by fit_vignette)
         links.new(el.outputs[0], bl.inputs["Image"])
         # Image × blurred ellipse, by ``vignette``: darker towards the corners.
         mix = nodes.new("ShaderNodeMix")
@@ -3306,6 +3290,39 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
     if hasattr(scene.render, "use_compositing"):
         scene.render.use_compositing = True
     say("compositor", f"saturation {saturation} bloom {bloom} vignette {vignette} highlights {highlights:g}", f"fog {fog:g} from {fog_start:g} m" if fog > 0 else "", f"occlusion {ao:g} reach {ao_distance:g} m" if ao > 0 else "")
+
+
+def vignette_sizes(width, height, panorama=False):
+    """The vignette's ellipse (both sides in picture widths) and its blur (pixels) for a picture: ``((w, h), (x, y))``. Lying or square
+    it follows the picture's shape, so only the corners darken and the middle stays as it is. A panorama has no corners to darken."""
+    if height > width or panorama:
+        return (1.35, 1.35), (300.0, 300.0)
+    return (1.25, 1.25 * height / width), (0.45 * width, 0.45 * height)
+
+
+def fit_vignette(scene):
+    """The vignette of the compositor in use made to fit the picture about to be rendered (the live view changes its shape)."""
+    tree = compositor_of(scene)
+    mine = [n for n in tree.nodes if n.get("rs_vignette")] if tree is not None else []
+    if not mine:
+        return
+    r = scene.render
+    k = r.resolution_percentage / 100.0
+    cam = scene.camera
+    (ew, eh), (bx, by) = vignette_sizes(max(1.0, r.resolution_x * k), max(1.0, r.resolution_y * k),
+                                        cam is not None and cam.type == "CAMERA" and cam.data.type == "PANO")
+    for n in mine:
+        mask = n.bl_idname == "CompositorNodeEllipseMask"
+        x, y = (ew, eh) if mask else (bx, by)
+        size = n.inputs.get("Size")
+        if size is not None and size.type == "VECTOR":
+            size.default_value = (x, y)
+        elif mask:                                       # before 4.5: settings, not sockets
+            n.mask_width, n.mask_height = x, y
+        else:                                            # before 4.5 the blur's «Size» socket is a factor
+            if size is not None:
+                size.default_value = 1.0
+            n.size_x, n.size_y = int(x), int(y)
 
 
 def _glare_4(gl, threshold, strength):
@@ -5566,6 +5583,7 @@ def render_styled(scene, style, path, lines=None):
     """Render the scene to ``path`` (a PNG) and make the style's picture of it: the lux colours, the paper behind, the
     watercolour, the shadows painted. ``lines``: the line layer to lay over it (see overlay_lines). With none of these it is the
     plain render."""
+    fit_vignette(scene)
     parts = style_parts(style)
     lux = parts["surface"] == "lux"
     paper = parts["paper_sky"] and not lux
@@ -5673,6 +5691,7 @@ def expert_open(scene, job):
     """Expert mode: the scene is built and left open for the person to work in (Blender runs with its window):
     the model, materials, sky, lights, camera and engine of the final render, no picture made. Its pictures are
     packed in the file, which is saved first (job «blend») so it can be opened again."""
+    fit_vignette(scene)
     try:
         bpy.ops.file.pack_all()
     except Exception as exc:  # noqa: BLE001 - a picture that cannot be packed stays a link

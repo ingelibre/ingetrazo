@@ -1269,5 +1269,7 @@
 "Blender is ready.": "El Blender és a punt.",
 "Download cancelled.": "Baixada cancel·lada.",
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "El Blender (gratuït) fa les imatges. Prem Baixa i IngeTrazo l'aconsegueix per tu o, si ja tens el Blender 4.2 o posterior, tria'n el programa.",
-"Download Blender from blender.org": "Baixa el Blender de blender.org"
+"Download Blender from blender.org": "Baixa el Blender de blender.org",
+"No Blender found": "No s'ha trobat el Blender",
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "El programa Blender que fa les imatges. La pestanya Render d'IngeTrazo fa servir el mateix. Escriu un camí i prem Retorn, o fes servir el botó de la carpeta."
 }

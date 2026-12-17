@@ -1269,5 +1269,7 @@
 "Blender is ready.": "Blender está listo.",
 "Download cancelled.": "Descarga cancelada.",
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (gratuito) hace las imágenes. Pulsa Descargar e IngeTrazo lo consigue por ti o, si ya tienes Blender 4.2 o posterior, elige su programa.",
-"Download Blender from blender.org": "Descargar Blender desde blender.org"
+"Download Blender from blender.org": "Descargar Blender desde blender.org",
+"No Blender found": "No se encontró Blender",
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "El programa Blender que hace las imágenes. La pestaña Render de IngeTrazo usa el mismo. Escribe una ruta y pulsa Intro, o usa el botón de la carpeta."
 }

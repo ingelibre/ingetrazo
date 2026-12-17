@@ -182,7 +182,7 @@ class ExpertTab(QWidget):
         if not self.blender_path.hasFocus():
             self.blender_path.setText(str(getattr(found, "where", "")) if found is not None else "")
             self.blender_path.setCursorPosition(0)
-        self.blender_path.setPlaceholderText("No Blender found" if found is None else "")
+        self.blender_path.setPlaceholderText(tr("No Blender found") if found is None else "")
         self.blender_msg.setText(why)
         self.blender_msg.setVisible(bool(why))
 
