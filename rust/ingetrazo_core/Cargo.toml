@@ -17,7 +17,7 @@ rayon = "1.12.0"
 i_overlay = "9.1"
 # .skp reading (formats/skp_rust.py): the Rust port of OpenSKP, MIT,
 # not on crates.io, pinned to the same release as the Python package.
-openskp = { git = "https://github.com/iamahsanmehmood/openskp", rev = "372141cda6b77bd074f7be3954ce050acddba12d" }
+openskp = { git = "https://github.com/iamahsanmehmood/openskp", tag = "v1.11.0" }
 
 [profile.release]
 opt-level = 3
