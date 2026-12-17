@@ -297,6 +297,32 @@ def apply_hdri(block: dict, hdri: dict | None) -> dict:
     return block
 
 
+#: What Blender's script says of each thing asked for that a picture came out without (``studio_scene.lost``)…
+NOT_MADE = "INGETRAZO not made "
+#: …and how the panel calls it.
+EXTRAS = {"psd": "PSD", "distances": "Distances", "materials": "Materials", "light": "Light", "occlusion": "Ambient occlusion",
+          "bloom": "Bloom", "vignette": "Vignette", "saturation": "Saturation", "fog": "Fog", "highlights": "Highlights",
+          "panorama": "360° panorama"}
+
+
+def lost_extras(lines, psd_of=None) -> list:
+    """What was asked for and could not be made (keys of :data:`EXTRAS`), from what Blender printed. ``psd_of``: the picture whose
+    PSD was asked for; not being there counts, whatever Blender said."""
+    lost = []
+    for line in lines:
+        if line.startswith(NOT_MADE):
+            key = line[len(NOT_MADE):].split(" ", 1)[0].strip()
+            if key in EXTRAS and key not in lost:
+                lost.append(key)
+    if psd_of is not None and "psd" not in lost and not Path(depth_fx.layers_file(psd_of)).is_file():
+        lost.insert(0, "psd")
+    return lost
+
+
+def lost_text(lost) -> str:
+    return tr("Without: {what}. Blender could not make it (details in the log).", what=", ".join(tr(EXTRAS[k]) for k in lost))
+
+
 def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, *,
                      engine: str, quality: int, width: int, height: int, ground: bool = True,
                      ground_shadow: bool = False,
@@ -1211,6 +1237,7 @@ class StudioPanel(QWidget):
         top.addWidget(self.expert.search)
         page.addLayout(top)
         page.addWidget(self.expert_scroll, 1)
+        translate_tree(self.expert_page)             # (until its tab is shown it is not the panel's, whose words are translated later)
         self.expert_mode.setChecked(str(QSettings().value(_SETTINGS + "expert_mode", "false")).lower() == "true")
         self.expert_page.setStyleSheet(flat)
         for button in (self.materials_btn, self.lights_btn, self.preview_btn, self.expert_mode, self.help_btn):
@@ -1291,7 +1318,7 @@ class StudioPanel(QWidget):
         row.addWidget(self.blender_path, 1)
         row.addWidget(browse)
         lay.addLayout(row)
-        link = QLabel(f'<a href="{rb.DOWNLOAD_URL}">Download Blender from blender.org</a>')
+        link = QLabel(f'<a href="{rb.DOWNLOAD_URL}">{tr("Download Blender from blender.org")}</a>')
         link.setOpenExternalLinks(True)
         link.setTextInteractionFlags(Qt.TextBrowserInteraction)
         lay.addWidget(link)
@@ -1302,7 +1329,7 @@ class StudioPanel(QWidget):
             pass
         if rb.package_kind() not in ("windows", "macos"):     # Linux packages: the exact command
             for line, cmd in steps:
-                note = QLabel(line + (f"<br><code>{cmd}</code>" if cmd else ""))
+                note = QLabel(tr(line) + (f"<br><code>{cmd}</code>" if cmd else ""))
                 note.setWordWrap(True)
                 note.setTextInteractionFlags(Qt.TextSelectableByMouse)
                 lay.addWidget(note)
@@ -3287,6 +3314,7 @@ class StudioPanel(QWidget):
         self._log_lines = []
         self._save_to, self._cancelled = save_to, False
         self.output = output_file
+        self._asked_psd = bool(bs["psd_layers"])
         self.rendered = {"format": out["format"], "file": output_file, "jpeg_quality": out["jpeg_quality"]}
         live.line.connect(self._live_line)
         self._final_lines = self.line_set(camera, width, height)
@@ -3416,6 +3444,7 @@ class StudioPanel(QWidget):
         self._save_to, self._cancelled = save_to, False
         data = json.loads(job.read_text(encoding="utf-8"))
         self.output = Path(data["output"])
+        self._asked_psd = bool((data.get("studio") or {}).get("psd_layers"))
         missing = (data.get("studio") or {}).get("proxies_missing") or []
         extra = (data.get("studio") or {}).get("output", {}).get("path")
         self.rendered = {"format": out["format"], "file": Path(extra) if extra else self.output,
@@ -3539,6 +3568,11 @@ class StudioPanel(QWidget):
             self._back_to_preview_if_open()
             self.finished.emit(None)
             return
+        self.last_lost = lost_extras(self._log_lines, self.output if getattr(self, "_asked_psd", False) else None)
+        if self.last_lost:
+            _log.warning("not made, though asked for: %s", "; ".join(
+                l for l in self._log_lines if l.startswith(NOT_MADE) or " failed" in l or "Error" in l) or self.last_lost)
+            stamp = (stamp + chr(10) if stamp else "") + lost_text(self.last_lost)
         self._bake_lines()
         kept = self._autosave()
         if save_to:

@@ -1260,5 +1260,6 @@
 "Save and close": "Зберегти й закрити",
 "Discard": "Відхилити",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Навігацію ввімкнено: перетягування, колесо та клавіші рухають вигляд. Натисніть, щоб заблокувати.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Навігацію заблоковано: вигляд лишається на місці. Натисніть, щоб рухати вигляд."
+"Navigation locked: the view stays where it is. Click to move the view.": "Навігацію заблоковано: вигляд лишається на місці. Натисніть, щоб рухати вигляд.",
+"Without: {what}. Blender could not make it (details in the log).": "Без: {what}. Blender не зміг це зробити (подробиці в журналі)."
 }

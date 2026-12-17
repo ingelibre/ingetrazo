@@ -1260,5 +1260,6 @@
 "Save and close": "Zapisz i zamknij",
 "Discard": "Odrzuć",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Nawigacja włączona: przeciąganie, kółko i klawisze przesuwają widok. Kliknij, aby ją zablokować.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Nawigacja zablokowana: widok zostaje tam, gdzie jest. Kliknij, aby przesuwać widok."
+"Navigation locked: the view stays where it is. Click to move the view.": "Nawigacja zablokowana: widok zostaje tam, gdzie jest. Kliknij, aby przesuwać widok.",
+"Without: {what}. Blender could not make it (details in the log).": "Bez: {what}. Blender nie mógł tego wykonać (szczegóły w dzienniku)."
 }

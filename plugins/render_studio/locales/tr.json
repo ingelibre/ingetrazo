@@ -1260,5 +1260,6 @@
 "Save and close": "Kaydet ve kapat",
 "Discard": "Vazgeç",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Gezinme açık: sürükleme, tekerlek ve tuşlar görünümü hareket ettirir. Kilitlemek için tıklayın.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Gezinme kilitli: görünüm olduğu yerde kalır. Görünümü hareket ettirmek için tıklayın."
+"Navigation locked: the view stays where it is. Click to move the view.": "Gezinme kilitli: görünüm olduğu yerde kalır. Görünümü hareket ettirmek için tıklayın.",
+"Without: {what}. Blender could not make it (details in the log).": "Şunlar olmadan: {what}. Blender bunu yapamadı (ayrıntılar günlükte)."
 }

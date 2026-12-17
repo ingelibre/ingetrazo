@@ -1260,5 +1260,6 @@
 "Save and close": "Сохранить и закрыть",
 "Discard": "Отменить",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Навигация включена: перетаскивание, колесо и клавиши двигают вид. Нажмите, чтобы заблокировать.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Навигация заблокирована: вид остаётся на месте. Нажмите, чтобы двигать вид."
+"Navigation locked: the view stays where it is. Click to move the view.": "Навигация заблокирована: вид остаётся на месте. Нажмите, чтобы двигать вид.",
+"Without: {what}. Blender could not make it (details in the log).": "Без: {what}. Blender не смог это сделать (подробности в журнале)."
 }

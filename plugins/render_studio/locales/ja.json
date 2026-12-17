@@ -1260,5 +1260,6 @@
 "Save and close": "保存して閉じる",
 "Discard": "破棄",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "ナビゲーションオン：ドラッグ、ホイール、キーで視点を動かします。クリックでロックします。",
-"Navigation locked: the view stays where it is. Click to move the view.": "ナビゲーションロック中：視点はそのままです。クリックで視点を動かせます。"
+"Navigation locked: the view stays where it is. Click to move the view.": "ナビゲーションロック中：視点はそのままです。クリックで視点を動かせます。",
+"Without: {what}. Blender could not make it (details in the log).": "次のものはありません: {what}。Blender で作成できませんでした(詳細はログ)。"
 }

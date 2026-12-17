@@ -1260,5 +1260,6 @@
 "Save and close": "บันทึกและปิด",
 "Discard": "ละทิ้ง",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "เปิดการนำทาง: การลาก ล้อเมาส์ และแป้นพิมพ์จะเลื่อนมุมมอง คลิกเพื่อล็อก",
-"Navigation locked: the view stays where it is. Click to move the view.": "ล็อกการนำทาง: มุมมองอยู่ที่เดิม คลิกเพื่อเลื่อนมุมมอง"
+"Navigation locked: the view stays where it is. Click to move the view.": "ล็อกการนำทาง: มุมมองอยู่ที่เดิม คลิกเพื่อเลื่อนมุมมอง",
+"Without: {what}. Blender could not make it (details in the log).": "ไม่มี: {what} Blender สร้างไม่ได้ (รายละเอียดในบันทึก)"
 }

@@ -1260,5 +1260,6 @@
 "Save and close": "حفظ وإغلاق",
 "Discard": "تجاهل",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "التنقل مفعّل: السحب والعجلة والمفاتيح تحرّك العرض. انقر لقفله.",
-"Navigation locked: the view stays where it is. Click to move the view.": "التنقل مقفل: يبقى العرض كما هو. انقر لتحريك العرض."
+"Navigation locked: the view stays where it is. Click to move the view.": "التنقل مقفل: يبقى العرض كما هو. انقر لتحريك العرض.",
+"Without: {what}. Blender could not make it (details in the log).": "بدون: {what}. لم يتمكن Blender من إنشائه (التفاصيل في السجل)."
 }

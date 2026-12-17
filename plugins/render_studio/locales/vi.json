@@ -1260,5 +1260,6 @@
 "Save and close": "Lưu và đóng",
 "Discard": "Bỏ",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Điều hướng bật: kéo, con lăn và phím di chuyển khung nhìn. Nhấp để khóa.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Điều hướng bị khóa: khung nhìn giữ nguyên. Nhấp để di chuyển khung nhìn."
+"Navigation locked: the view stays where it is. Click to move the view.": "Điều hướng bị khóa: khung nhìn giữ nguyên. Nhấp để di chuyển khung nhìn.",
+"Without: {what}. Blender could not make it (details in the log).": "Không có: {what}. Blender không tạo được (chi tiết trong nhật ký)."
 }

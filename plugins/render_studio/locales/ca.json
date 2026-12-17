@@ -1259,5 +1259,15 @@
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Navegació activada: arrossegar, la roda i el teclat mouen la vista. Cliqueu per bloquejar-la.",
 "Navigation locked: the view stays where it is. Click to move the view.": "Navegació bloquejada: la vista es queda on és. Cliqueu per moure-la.",
 "Aperture (f-stop)": "Obertura (f-stop)",
-"The lens's f-number: the smaller, the stronger the blur. Automatic follows «Depth of field»; a number sets the aperture itself, also with depth of field at 0. At the distances of a building a real lens (f/1.4 and up) blurs very little": "El número f de l'objectiu: com més petit, més fort el desenfocament. Automàtic segueix «Profunditat de camp»; un número fixa l'obertura, també amb la profunditat de camp a 0. A les distàncies d'un edifici, un objectiu real (f/1.4 o més) desenfoca molt poc"
+"The lens's f-number: the smaller, the stronger the blur. Automatic follows «Depth of field»; a number sets the aperture itself, also with depth of field at 0. At the distances of a building a real lens (f/1.4 and up) blurs very little": "El número f de l'objectiu: com més petit, més fort el desenfocament. Automàtic segueix «Profunditat de camp»; un número fixa l'obertura, també amb la profunditat de camp a 0. A les distàncies d'un edifici, un objectiu real (f/1.4 o més) desenfoca molt poc",
+"Without: {what}. Blender could not make it (details in the log).": "Sense: {what}. El Blender no ho ha pogut fer (detalls al registre).",
+"Download Blender (about {mb} MB)": "Baixa el Blender (uns {mb} MB)",
+"Downloads the official Blender from blender.org into IngeTrazo's own folder. Nothing is installed on your system.": "Baixa el Blender oficial de blender.org a la carpeta pròpia d'IngeTrazo. No s'instal·la res al sistema.",
+"Connecting to blender.org…": "S'està connectant a blender.org…",
+"Unpacking Blender…": "S'està descomprimint el Blender…",
+"Downloading Blender…": "S'està baixant el Blender…",
+"Blender is ready.": "El Blender és a punt.",
+"Download cancelled.": "Baixada cancel·lada.",
+"Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "El Blender (gratuït) fa les imatges. Prem Baixa i IngeTrazo l'aconsegueix per tu o, si ja tens el Blender 4.2 o posterior, tria'n el programa.",
+"Download Blender from blender.org": "Baixa el Blender de blender.org"
 }

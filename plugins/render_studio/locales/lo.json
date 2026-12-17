@@ -1260,5 +1260,6 @@
 "Save and close": "ບັນທຶກ ແລະ ປິດ",
 "Discard": "ຖິ້ມ",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "ເປີດການນຳທາງ: ການລາກ, ລໍ້ເມົ້າ ແລະ ແປ້ນພິມເລື່ອນມຸມເບິ່ງ. ກົດເພື່ອລັອກ.",
-"Navigation locked: the view stays where it is. Click to move the view.": "ລັອກການນຳທາງ: ມຸມເບິ່ງຢູ່ບ່ອນເດີມ. ກົດເພື່ອເລື່ອນມຸມເບິ່ງ."
+"Navigation locked: the view stays where it is. Click to move the view.": "ລັອກການນຳທາງ: ມຸມເບິ່ງຢູ່ບ່ອນເດີມ. ກົດເພື່ອເລື່ອນມຸມເບິ່ງ.",
+"Without: {what}. Blender could not make it (details in the log).": "ບໍ່ມີ: {what}. Blender ສ້າງບໍ່ໄດ້ (ລາຍລະອຽດໃນບັນທຶກ)."
 }

@@ -1260,5 +1260,6 @@
 "Save and close": "Simpan dan tutup",
 "Discard": "Buang",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Navigasi aktif: seret, roda mouse, dan keyboard menggerakkan tampilan. Klik untuk menguncinya.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Navigasi terkunci: tampilan tetap di tempatnya. Klik untuk menggerakkan tampilan."
+"Navigation locked: the view stays where it is. Click to move the view.": "Navigasi terkunci: tampilan tetap di tempatnya. Klik untuk menggerakkan tampilan.",
+"Without: {what}. Blender could not make it (details in the log).": "Tanpa: {what}. Blender tidak dapat membuatnya (rincian di log)."
 }

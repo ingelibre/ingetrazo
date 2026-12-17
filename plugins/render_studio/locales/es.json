@@ -1259,5 +1259,15 @@
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Navegación activada: arrastrar, la rueda y el teclado mueven la vista. Haga clic para bloquearla.",
 "Navigation locked: the view stays where it is. Click to move the view.": "Navegación bloqueada: la vista se queda donde está. Haga clic para moverla.",
 "Aperture (f-stop)": "Apertura (f-stop)",
-"The lens's f-number: the smaller, the stronger the blur. Automatic follows «Depth of field»; a number sets the aperture itself, also with depth of field at 0. At the distances of a building a real lens (f/1.4 and up) blurs very little": "El número f del objetivo: cuanto más pequeño, más fuerte el desenfoque. Automático sigue «Profundidad de campo»; un número fija la apertura, también con la profundidad de campo a 0. A las distancias de un edificio, un objetivo real (f/1.4 o más) desenfoca muy poco"
+"The lens's f-number: the smaller, the stronger the blur. Automatic follows «Depth of field»; a number sets the aperture itself, also with depth of field at 0. At the distances of a building a real lens (f/1.4 and up) blurs very little": "El número f del objetivo: cuanto más pequeño, más fuerte el desenfoque. Automático sigue «Profundidad de campo»; un número fija la apertura, también con la profundidad de campo a 0. A las distancias de un edificio, un objetivo real (f/1.4 o más) desenfoca muy poco",
+"Without: {what}. Blender could not make it (details in the log).": "Sin: {what}. Blender no pudo hacerlo (detalles en el registro).",
+"Download Blender (about {mb} MB)": "Descargar Blender (unos {mb} MB)",
+"Downloads the official Blender from blender.org into IngeTrazo's own folder. Nothing is installed on your system.": "Descarga el Blender oficial de blender.org en la carpeta propia de IngeTrazo. No se instala nada en el sistema.",
+"Connecting to blender.org…": "Conectando con blender.org…",
+"Unpacking Blender…": "Descomprimiendo Blender…",
+"Downloading Blender…": "Descargando Blender…",
+"Blender is ready.": "Blender está listo.",
+"Download cancelled.": "Descarga cancelada.",
+"Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (gratuito) hace las imágenes. Pulsa Descargar e IngeTrazo lo consigue por ti o, si ya tienes Blender 4.2 o posterior, elige su programa.",
+"Download Blender from blender.org": "Descargar Blender desde blender.org"
 }

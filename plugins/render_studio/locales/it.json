@@ -1260,5 +1260,15 @@
 "Save and close": "Salva e chiudi",
 "Discard": "Scarta",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Navigazione attiva: trascinare, la rotellina e la tastiera spostano la vista. Fate clic per bloccarla.",
-"Navigation locked: the view stays where it is. Click to move the view.": "Navigazione bloccata: la vista resta dov'è. Fate clic per muovere la vista."
+"Navigation locked: the view stays where it is. Click to move the view.": "Navigazione bloccata: la vista resta dov'è. Fate clic per muovere la vista.",
+"Without: {what}. Blender could not make it (details in the log).": "Senza: {what}. Blender non è riuscito a farlo (dettagli nel registro).",
+"Download Blender (about {mb} MB)": "Scarica Blender (circa {mb} MB)",
+"Downloads the official Blender from blender.org into IngeTrazo's own folder. Nothing is installed on your system.": "Scarica il Blender ufficiale da blender.org nella cartella di IngeTrazo. Non viene installato nulla nel sistema.",
+"Connecting to blender.org…": "Connessione a blender.org…",
+"Unpacking Blender…": "Estrazione di Blender…",
+"Downloading Blender…": "Scaricamento di Blender…",
+"Blender is ready.": "Blender è pronto.",
+"Download cancelled.": "Scaricamento annullato.",
+"Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (gratuito) crea le immagini. Premi Scarica e IngeTrazo lo procura per te oppure, se hai già Blender 4.2 o successivo, scegli il suo programma.",
+"Download Blender from blender.org": "Scarica Blender da blender.org"
 }

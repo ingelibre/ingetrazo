@@ -1260,5 +1260,6 @@
 "Save and close": "儲存並關閉",
 "Discard": "捨棄",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "導覽已開啟：拖曳、滾輪和按鍵移動視圖。按一下以鎖定。",
-"Navigation locked: the view stays where it is. Click to move the view.": "導覽已鎖定：視圖保持原位。按一下以移動視圖。"
+"Navigation locked: the view stays where it is. Click to move the view.": "導覽已鎖定：視圖保持原位。按一下以移動視圖。",
+"Without: {what}. Blender could not make it (details in the log).": "缺少:{what}。Blender 無法產生(詳情見記錄)。"
 }
