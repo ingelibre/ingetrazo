@@ -137,6 +137,59 @@ def test_capture_mouse_hides_and_restores_cursor(win):
     assert win.viewport.cursor().shape() != Qt.BlankCursor
 
 
+@pytest.mark.parametrize("obeys", [True, False])
+def test_a_held_pointer_turns_by_what_the_hand_moved(win, monkeypatch, obeys):
+    """The moves already on their way when the pointer is put back in the
+    middle are told from its old place; and a desktop may not let it be
+    moved. Each counted from the middle: 60 px of hand were hundreds."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    vp = win.viewport
+    looks = []
+
+    class Look(_Rec):
+        def on_look(self, dx, dy):
+            looks.append((dx, dy))
+    s = _app(win).start_session(Look(), capture_mouse=True)
+    puts = []
+
+    def put_back():
+        puts.append(1)
+        s._warping = obeys
+    monkeypatch.setattr(s, "_centre_pointer", put_back)
+    s._warping = obeys
+    cx, cy = s._centre().x(), s._centre().y()
+
+    def move(x, y):
+        e = QMouseEvent(QEvent.MouseMove, QPointF(x, y), QPointF(x, y),
+                        Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+        s.eventFilter(vp, e)
+    # From the menu where the game was chosen: that is no move of the hand.
+    move(20, 5)
+    assert not looks
+    if obeys:
+        move(cx, cy)
+        assert sum(abs(a) + abs(b) for a, b in looks) == 0
+    x = cx if obeys else 20
+    y = cy if obeys else 5
+    far = vp.width() // 4 + 10
+    for _ in range(far // 5):
+        x += 5
+        move(x, y)
+    assert sum(a for a, _b in looks) == far // 5 * 5
+    if obeys:
+        assert puts
+        looks.clear()
+        move(x + 5, y)              # still on its way from the old place
+        move(cx + 5, cy)            # and the first one from the middle
+        assert looks == [(5, 0), (5, 0)]
+    s.eventFilter(vp, QEvent(QEvent.Leave))
+    looks.clear()
+    move(3, 3)                      # comes back somewhere else
+    assert not looks
+    s.end()
+
+
 def test_public_rays(win):
     app = _app(win)
     vp = win.viewport

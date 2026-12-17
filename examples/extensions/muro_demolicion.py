@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 import random
 import tempfile
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +49,7 @@ LENGTH = COLUMNS * (BLOCK[0] + JOINT) - JOINT
 JIB, CABLE = 5.7, 4.65          # height of the crane's arm; its cable
 IN_FRONT = 1.3                  # from the wall to the hanging ball
 EYE = (2.6, -11.5, 2.6)         # where the player stands, seen from the wall
+MOUSE, ASIDE = 0.0015, 0.9      # radians: for each pixel; at most, to a side
 
 W, A, S, D, B, SPACE = 0x57, 0x41, 0x53, 0x44, 0x42, 0x20
 ENTER, RETURN = 0x01000005, 0x01000004
@@ -106,6 +108,55 @@ def block_picture() -> str:
     return str(path)
 
 
+def sound_file(name: str, samples) -> str:
+    """Numbers from -1 to 1, 44 100 a second, as a WAV; written once."""
+    path = Path(tempfile.gettempdir()) / f"ingetrazo-demolition-{name}.wav"
+    data = samples / np.abs(samples).max() * 0.85
+    data[-400:] *= np.linspace(1, 0, 400)        # cut short, it would click
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(44100)
+        f.writeframes((data * 32767).astype("<i2").tobytes())
+    return str(path)
+
+
+def dull(noise, hertz: float):
+    """``noise`` without what is higher than ``hertz``: far from a hiss."""
+    way = np.fft.rfft(noise)
+    way /= 1.0 + (np.fft.rfftfreq(len(noise), 1 / 44100) / hertz) ** 4
+    out = np.fft.irfft(way, len(noise))
+    return out / np.abs(out).max()
+
+
+def knock(i: int) -> str:
+    """One block against another: a dry knock, no two alike."""
+    rng = np.random.default_rng(i)
+    t = np.arange(int(44100 * 0.16)) / 44100
+    low = rng.uniform(240, 420)                  # the clay rings, very briefly
+    out = sum(a * np.sin(2 * np.pi * low * k * t) * np.exp(-t * d)
+              for k, a, d in ((1, 1.0, 45), (2.3, 0.5, 70), (4.1, 0.25, 110)))
+    out += 0.8 * dull(rng.normal(size=len(t)), 1800) * np.exp(-t * 60)
+    return sound_file(f"knock{i}", out * np.minimum(1, t / 0.0015))
+
+
+def thump(i: int, seconds: float = 0.9) -> str:
+    """The heavy ball, and longer an explosion: a deep blow that falls in
+    tone, and rubble after it."""
+    rng = np.random.default_rng(100 + i)
+    t = np.arange(int(44100 * seconds)) / 44100
+    deep = np.sin(2 * np.pi * (48 * t + 5 * (1 - np.exp(-t * 14))))
+    out = 1.2 * deep * np.exp(-t * 7 / seconds)
+    out += 0.9 * dull(rng.normal(size=len(t)), 420) * np.exp(-t * 5 / seconds)
+    for at in rng.uniform(0.05, seconds * 0.7, int(14 * seconds)):   # pieces
+        n = int(at * 44100)
+        s = t[:len(t) - n]
+        out[n:] += (rng.uniform(0.1, 0.3) * (1 - at / seconds)
+                    * np.sin(2 * np.pi * rng.uniform(200, 600) * s)
+                    * np.exp(-s * 55) * np.minimum(1, s / 0.002))
+    return sound_file(f"thump{i}", out * np.minimum(1, t / 0.003))
+
+
 def lattice(length: float, side: float = 0.4) -> Shape:
     """A crane's mast, standing on the origin: four bars and their braces."""
     h = side / 2
@@ -143,8 +194,10 @@ class Demolition:
         self.half = self.mould(box(*half), texture=block_picture())
         self.shot = self.mould(sphere(SHOT, 12), color=(0.16, 0.17, 0.2))
         # A sound plays once at a time: a few of each, taken in turns.
-        self.thuds = [app.tone([(0, 0.09)], kind="noise") for _ in range(6)]
-        self.booms = [app.tone([(95, 0.10), (62, 0.25)]) for _ in range(3)]
+        self.thuds = [app.sound(knock(i)) for i in range(8)]
+        self.booms = [app.sound(thump(i)) for i in range(3)]
+        self.blasts = [app.sound(thump(9, 1.8)) for _ in range(2)]
+        self.quiet = 0.0                         # until the next blow is heard
         self.whoosh = app.tone([(220, 0.05), (160, 0.06)], volume=0.3)
         self.tune = app.tone([(523, .12), (659, .12), (784, .12), (1047, .3)])
         self.keys: set = set()
@@ -199,7 +252,7 @@ class Demolition:
     def begin(self) -> None:
         """A new wall, and the crane's ball at rest in front of it."""
         self.clear()
-        self.yaw = math.atan2(-EYE[1], -0.8 - EYE[0])    # wall and crane
+        self.yaw = self.facing = math.atan2(-EYE[1], -0.8 - EYE[0])
         self.pitch = 0.0
         self.thrown = self.down = 0
         self.won = False
@@ -282,14 +335,17 @@ class Demolition:
         """The two hardest blows of the frame, as loud as they were; hundreds
         of small ones would only be noise."""
         blows = sorted(self.world.contacts(), key=lambda c: -c[2])[:2]
+        if self.clock < self.quiet:              # a rattle, not a hiss
+            return
         for a, b, impulse in blows:
             heavy = self.ball in (a, b)
-            loud = min(1.0, math.sqrt(impulse / (2500.0 if heavy else 150.0)))
-            if loud < 0.12:
+            loud = min(1.0, math.sqrt(impulse / (2500.0 if heavy else 250.0)))
+            if loud < 0.15:
                 continue
+            self.quiet = self.clock + random.uniform(0.03, 0.08)
             voices = self.booms if heavy else self.thuds
             voices.append(voices.pop(0))         # the one quiet the longest
-            voices[-1].volume = loud
+            voices[-1].volume = loud if heavy else 0.6 * loud
             voices[-1].play()
 
     def count(self, dt) -> None:
@@ -306,7 +362,9 @@ class Demolition:
 
     # ---- what the player does ---------------------------------------------------
     def turn(self, right, up) -> None:
-        self.yaw += right
+        # Never with the back to the wall: it would be lost from sight.
+        self.yaw = min(self.facing + ASIDE,
+                       max(self.facing - ASIDE, self.yaw + right))
         self.pitch = min(1.0, max(-0.8, self.pitch + up))
 
     def aim(self):
@@ -337,8 +395,8 @@ class Demolition:
         hit = self.world.ray(self.eye, tuple(self.aim()), reach=40.0)
         if hit is not None:
             self.world.blast(hit.point, *CHARGE)
-            self.booms[0].volume = 1.0
-            self.booms[0].play()
+            self.blasts.append(self.blasts.pop(0))
+            self.blasts[-1].play()
 
     def on_key(self, key, pressed, _modifiers, _text) -> None:
         key = int(key)
@@ -358,7 +416,7 @@ class Demolition:
         return True
 
     def on_look(self, dx, dy) -> None:
-        self.turn(-dx * 0.003, -dy * 0.003)
+        self.turn(-dx * MOUSE, -dy * MOUSE)
 
     def on_gamepad(self, sample, _dt) -> bool:
         self.pad = (sample.left_x, sample.left_y)
@@ -403,7 +461,8 @@ class Demolition:
         self.world.clear()
         for obj in self.drawn:
             obj.remove()
-        for sound in (*self.thuds, *self.booms, self.whoosh, self.tune):
+        for sound in (*self.thuds, *self.booms, *self.blasts, self.whoosh,
+                      self.tune):
             sound.stop()
         self.app.remove_overlay(self.paint)
         show(self.app, self.figures, True)

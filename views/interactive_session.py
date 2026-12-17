@@ -82,7 +82,8 @@ class InteractiveSession(QObject):
         self.pause_when_inactive = bool(pause_when_inactive)
         self.active = True
         self._last = None
-        self._warp_to = None
+        self._at = None             # the pointer, at its last event
+        self._warping = False
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
         self._timer.setInterval(FRAME_MS)
@@ -187,12 +188,38 @@ class InteractiveSession(QObject):
         return QPoint(vp.width() // 2, vp.height() // 2)
 
     def _centre_pointer(self) -> None:
-        centre = self._centre()
-        self._warp_to = centre
+        self._warping = False
         try:
-            QCursor.setPos(self.viewport.mapToGlobal(centre))
+            if not self.viewport._can_warp_pointer():
+                return
+            to = self.viewport.mapToGlobal(self._centre())
+            QCursor.setPos(to)
+            # A desktop may refuse: then there is no arrival to wait for.
+            self._warping = (QCursor.pos() - to).manhattanLength() < 8
         except RuntimeError:
             pass
+
+    def _look(self, x, y) -> None:
+        """A move of the held pointer, told from where it was: never from
+        the middle of the view. The moves already on their way when it is put
+        back there still come from its old place, and where a window may not
+        move the pointer (Wayland) all of them do; taken from the middle,
+        each would count the whole way again and the view would fly off."""
+        vp, centre = self.viewport, self._centre()
+        cx, cy = centre.x(), centre.y()
+        was, self._at = self._at, (x, y)
+        if was is None:
+            return                  # the first one only says where it is
+        if self._warping and (abs(x - cx) + abs(y - cy)
+                              < abs(x - was[0]) + abs(y - was[1])):
+            was, self._warping = (cx, cy), False        # it has arrived
+        dx, dy = x - was[0], y - was[1]
+        if dx or dy:
+            self._call("on_look", dx, dy)
+        if (self.active and not self._warping
+                and (abs(x - cx) > vp.width() / 4
+                     or abs(y - cy) > vp.height() / 4)):
+            self._centre_pointer()
 
     # ---- events -------------------------------------------------------------
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 — Qt API
@@ -219,17 +246,7 @@ class InteractiveSession(QObject):
             pos = event.position()
             x, y = pos.x(), pos.y()
             if self.capture_mouse and kind == QEvent.MouseMove:
-                centre = self._centre()
-                if (self._warp_to is not None
-                        and abs(x - self._warp_to.x()) < 1
-                        and abs(y - self._warp_to.y()) < 1):
-                    self._warp_to = None        # our own warp, not a move
-                    return True
-                dx, dy = x - centre.x(), y - centre.y()
-                if dx or dy:
-                    self._call("on_look", dx, dy)
-                    if self.active:
-                        self._centre_pointer()
+                self._look(x, y)
                 return True
             got = self._call("on_mouse", _MOUSE_KINDS[kind], x, y,
                              event.button(), event.modifiers())
@@ -239,6 +256,8 @@ class InteractiveSession(QObject):
             steps = event.angleDelta().y() / 120.0
             got = self._call("on_wheel", steps, pos.x(), pos.y())
             return bool(got)
+        if kind == QEvent.Leave:
+            self._at, self._warping = None, False   # where it comes back is no move
         if kind == QEvent.ContextMenu and self.capture_mouse:
             return True
         return False
