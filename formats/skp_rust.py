@@ -69,6 +69,13 @@ def _as_python_reader(model, info) -> None:
                 ins.properties = {k: text(v) for k, v in da.items()}
 
 
+def _has_root(model) -> bool:
+    """Whether the model's root holds anything to draw."""
+    root = model.root
+    return any(len(getattr(root, what, None) or ())
+               for what in ("instances", "faces", "edges"))
+
+
 def parse_model(openskp_compat, path):
     """The model of ``path`` read by the Rust port, ready for ``_adapt``
     (the same state :func:`formats.skp_openskp._parse_raw` leaves the Python
@@ -98,6 +105,13 @@ def parse_model(openskp_compat, path):
         # reads the file — this partial model only stands in when it fails.
         log.info("Rust .skp reader left %d root entities of %s unread; "
                  "using the Python reader", model.unread_root_entities, path)
+        model._ingetrazo_partial = True
+    elif info.get("legacy") and model.definitions and not _has_root(model):
+        # Definitions and nothing placed: how a classic file looks when the
+        # list of definitions was cut short (openskp_compat's
+        # _fix_definition_filler, which only the Python reader has).
+        log.info("Rust .skp reader found nothing in the root of %s; using "
+                 "the Python reader", path)
         model._ingetrazo_partial = True
     _as_python_reader(model, info)
     model._ingetrazo_source = str(path)

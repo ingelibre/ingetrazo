@@ -126,7 +126,7 @@ def apply() -> bool:
     # Both, not either: a streaming reader still falls back to the buffer.
     folders = _keep_vff_model_bytes() | _keep_streamed_layer_manager()
     texts = _fix_anchored_texts(L)
-    lists = _fix_definition_list_end(L)
+    lists = _fix_definition_list_end(L) | _fix_definition_filler(L)
     groups = _note_legacy_groups(L)
     kinds = _note_definition_kinds()
     tails = _fix_layer_tail_2019(L)
@@ -878,6 +878,34 @@ def _fix_definition_list_end(L) -> bool:
 
     _read_entity_list_inner._ends_at_tail = True
     L._read_entity_list_inner = _read_entity_list_inner
+    return True
+
+
+def _fix_definition_filler(L) -> bool:
+    """Between two definitions a 2020 file may carry four bytes that are no
+    record. openskp 1.8 read over them; 1.9 stops the list at the first place
+    that does not start a definition (its #853) and took them for the root's
+    count: the rest of the definitions were read as the root's entities and
+    the model came back with nothing in it, without a word. The step over
+    them, where a definition starts right behind."""
+    original = getattr(L, "_definition_starts_at", None)
+    if original is None or getattr(original, "_steps_over", False):
+        return False
+
+    def _definition_starts_at(ar, at):
+        if original(ar, at):
+            return True
+        # Only where the walker itself stands: elsewhere it is a question.
+        if at != ar.r.pos:
+            return False
+        for skip in (2, 4):
+            if original(ar, at + skip):
+                ar.r.pos = at + skip
+                return True
+        return False
+
+    _definition_starts_at._steps_over = True
+    L._definition_starts_at = _definition_starts_at
     return True
 
 
