@@ -19,10 +19,10 @@ picking index — the Rust engine's when it is on), a handful a frame:
   blocked, he slides along them — only E held takes him through;
 - one from his head back to the camera pulls the camera in front of a
   wall instead of through it;
-- walking into a cat ladder (rungs ahead, thin and evenly spaced with
-  open space between, a column of rays tells) he climbs it: forward is up,
-  back is down, Space lets go; at the top he steps onto the floor there,
-  at the bottom onto the floor again;
+- walking into a ladder, plumb or leaning away from him (rungs ahead, thin
+  and evenly spaced with open space between, a column of rays tells) he
+  climbs it: forward is up, back is down, Space lets go; at the top he
+  steps onto the floor there, at the bottom onto the floor again;
 - pushing for a moment against a pole (a flagpole, a lamp post: thin, free
   all round, taller than him, plumb) he climbs it: forward is up, back is
   down, left and right go round it, Space lets go;
@@ -43,7 +43,8 @@ import numpy as np
 
 from .engineer import (CLIMB, POLE, SIT_BACK, RUN as RUN_GAIT, WALK as WALK_GAIT, Engineer,
                        air_pose, bone_matrices, climb_pose, gait_pose,
-                       idle_pose, mix, pole_pose, sit_pose, sole_height)
+                       idle_pose, mix, pole_pose, sit_pose,
+                       PLAN_SHEET, gesture_length, gesture_pose, sole_height)
 
 WALK = 1.3            # m/s (the captured walk: 1.2)
 RUN = 3.5             # m/s
@@ -54,6 +55,7 @@ GRAVITY = 9.81
 JUMP = 4.0            # m/s upwards: about 0.8 m high
 RADIUS = 0.30         # how close he comes to a wall
 STEP_UP = 0.35        # the highest rise he steps onto (a stair, a kerb)
+STEPS_UP = 0.50       # two of them, within a stride
 STEP_DOWN = 0.40      # the deepest drop he steps down without falling
 KNEE = STEP_UP + 0.03  # the low wall ray: what it passes over is a step
 CHEST = 1.25          # the high wall ray: a table's top, a window sill
@@ -79,6 +81,10 @@ RUNG_THICK = 0.08
 RUNG_GAP = (0.18, 0.46)
 LADDER_RUNGS = 3
 LADDER_LOOK = 0.9     # how far ahead of his feet the rays look for rungs
+LADDER_LEAN = 0.42    # metres it may lean away per metre up
+#: Its rungs may be this much to a side of him: he moves over to its middle.
+LADDER_ASIDE = (0.0, 0.10, -0.10, 0.20, -0.20, 0.30, -0.30)
+MOUNT_TIME = 0.45     # s from its top onto the floor there
 LADDER_RAYS = np.arange(-0.10, 2.40, 0.02)   # their heights over his feet
 #: Climbing: as fast as the captured climb goes up; his hands on the rungs.
 CLIMB_SPEED = CLIMB["rise"] / CLIMB["period"] if CLIMB else 0.0
@@ -101,6 +107,10 @@ CYCLE_RUN = RUN_GAIT["stride"]
 # without Qt for the pure tests.
 K_W, K_A, K_S, K_D = 0x57, 0x41, 0x53, 0x44
 K_UP, K_LEFT, K_DOWN, K_RIGHT = 0x01000013, 0x01000012, 0x01000015, 0x01000014
+#: His gestures, by key: greeting, and looking at a drawing and pointing.
+K_G, K_P = 0x47, 0x50
+GESTURES = {K_G: "greet", K_P: "plan"}
+GESTURE_FADE = 0.35   # s into a gesture and out of it
 K_SHIFT, K_SPACE, K_C, K_E, K_F, K_H = (0x01000020, 0x20, 0x43, 0x45, 0x46,
                                          0x48)
 #: How far in front of him a door with a hinge may be to open it (F).
@@ -162,7 +172,15 @@ class Walk:
         self.climb_phase = 0.0
         self._ladder_t = -1.0      # when the rays last looked for one
         self.pole = None           # on a pole: {"axis", "radius"}
-        self.pole_w = 0.0          # how much of him is on it, eased
+        self.pole_w = 0.0          # how much of him is on it (or on a
+        #                            ladder), eased
+        self._holding = None       # how he holds it: the pose to ease out of
+        self.gesture = None        # (which, seconds into it), standing still
+        self._next_gesture = None
+        self.gesture_w = 0.0       # how much of him is in it, eased
+        self._steep = False        # steeper ahead than a common stair
+        self.lean = 0.0            # the ladder's, metres per metre up
+        self._mount = None         # from its top to the floor: from, to, how far
         self._pole_t = -1.0        # when the rays last looked for one
         self._pole_seen = None     # the one he pushes against: (pole, since)
         self.cam_yaw = 0.0
@@ -226,7 +244,9 @@ class Walk:
         self.eye_z = self.pos[2]
         self.vz, self.speed, self.anim_speed = 0.0, 0.0, 0.0
         self.on_ground, self.seated, self.sit_w, self.air_w = True, False, 0.0, 0.0
-        self.climb = self.pole = self._pole_seen = None
+        self.climb = self.pole = self._pole_seen = self._mount = None
+        self.gesture = self._next_gesture = None
+        self.gesture_w = 0.0
         self.pole_w, self._pole_t = 0.0, -1.0
         self.keys.clear()
         self._frame = None
@@ -548,12 +568,20 @@ class Walk:
         # On a stair the knee ray starts over the next step, not his own:
         # a steep stair's second riser is nearer than RADIUS to his knee
         # while his feet still stand a step below it.
+        # A spiral stair has two in that reach, each on from the last.
         base = z
         for ahead in (0.10, 0.20, 0.30):
             f = self._floor_under(x + dx * ahead, y + dy * ahead,
-                                  z + STEP_UP + 0.02, STEP_UP + 0.04)
-            if f is not None and base < f <= z + STEP_UP:
-                base = f
+                                  base + STEP_UP + 0.02, STEP_UP + 0.04)
+            if f is None or not base < f <= min(base + STEP_UP, z + STEPS_UP):
+                continue
+            if f > z + STEP_UP:              # the second one: a tread, no slope
+                near = [self._floor_under(x + dx * q, y + dy * q, f + 0.1, 0.2)
+                        for q in (ahead - 0.03, ahead + 0.03)]
+                if not any(g is not None and abs(g - f) < 0.005 for g in near):
+                    continue
+            base = f
+        self._steep = base - z > STEP_UP + 0.02
         sx, sy = -dy, dx                       # his right-to-left
         for h, z0, sides in ((KNEE, base, BODY_SIDES), (0.95, z, BODY_SIDES),
                              (CHEST, z, BODY_SIDES), (HEAD, z, (0.0,))):
@@ -734,6 +762,8 @@ class Walk:
             amount = self._pad_amount()
             target = (RUN if running else WALK) * max(0.35, amount)
             self.move_dir = want
+            if self._steep and self.on_ground:
+                target *= 0.55               # two steps in a stride
             turn = _angle_to(self.heading, math.atan2(want[1], want[0]))
             self.heading += max(-TURN * dt, min(TURN * dt, turn))
             if at_pole:                      # it stops him, thin as it is
@@ -884,57 +914,123 @@ class Walk:
 
     # ---- cat ladders ------------------------------------------------------------------
     def _ladder(self, x, y, z, dx, dy):
-        """The cat ladder straight ahead along the unit ``(dx, dy)`` from his
-        feet at ``(x, y, z)``: ``(distance to its rungs, the rungs' heights)``,
-        or None — a column of rays: rungs are what they meet nearest, thin
-        and evenly spaced with open space (or a wall further back) between;
-        a wall, a table or a stair does not look like that."""
-        d = [self._ray((x, y, z + h), (dx, dy, 0.0), LADDER_LOOK)
-             for h in LADDER_RAYS]
-        near = [v for v in d if v is not None]
-        if len(near) < LADDER_RUNGS:
+        """The ladder straight ahead along the unit ``(dx, dy)`` from his
+        feet at ``(x, y, z)``: ``(its distance at his feet's height, the
+        rungs' heights, how far it leans away a metre)``, or None — a column
+        of rays: rungs are what they meet thin and evenly spaced, in one
+        line, with open space (or a wall further back) between; a wall, a
+        table or a stair does not look like that."""
+        bits, last = [], None
+        for h in LADDER_RAYS:
+            d = self._ray((x, y, z + h), (dx, dy, 0.0),
+                          LADDER_LOOK + LADDER_LEAN * max(0.0, h))
+            if d is not None and last is not None and abs(d - last) < 0.04:
+                bits[-1][1] = h
+                bits[-1][2] = min(bits[-1][2], d)
+            elif d is not None:
+                bits.append([h, h, d])
+            last = d
+        rungs = [(0.5 * (lo + hi), d) for lo, hi, d in bits
+                 if hi - lo <= RUNG_THICK]
+        # the longest run of them in one line, evenly spaced; the nearest
+        best, key = None, None
+        for i, (h0, d0) in enumerate(rungs):
+            for h1, d1 in rungs[i + 1:]:
+                gap = h1 - h0
+                if not RUNG_GAP[0] <= gap <= RUNG_GAP[1]:
+                    continue
+                lean = (d1 - d0) / gap
+                if not -0.10 <= lean <= LADDER_LEAN:
+                    continue
+                line = [(h0, d0), (h1, d1)]
+                for h, d in rungs:
+                    up = h - line[-1][0]
+                    if abs(up - gap) <= 0.04 \
+                            and abs(d - line[-1][1] - lean * up) <= 0.03:
+                        line.append((h, d))
+                if len(line) < LADDER_RUNGS:
+                    continue
+                k = (len(line), -d0)
+                if key is None or k > key:
+                    best, key = line, k
+        if best is None:
             return None
-        front = min(near)
-        on = [v is not None and v < front + 0.04 for v in d]
-        rungs, start = [], None
-        for i, hit in enumerate(on + [False]):
-            if hit and start is None:
-                start = i
-            elif not hit and start is not None:
-                lo, hi = LADDER_RAYS[start], LADDER_RAYS[i - 1]
-                if hi - lo <= RUNG_THICK:
-                    rungs.append(z + 0.5 * (lo + hi))
-                elif rungs:
-                    break                # a solid part above the rungs: the top
-                start = None
-        # the longest run of evenly spaced rungs
-        best, run = [], rungs[:1]
-        for a, b in zip(rungs, rungs[1:]):
-            if RUNG_GAP[0] <= b - a <= RUNG_GAP[1]:
-                run.append(b)
-            else:
-                best, run = max(best, run, key=len), [b]
-        best = max(best, run, key=len)
-        if len(best) < LADDER_RUNGS:
+        (h0, d0), (h1, d1) = best[0], best[-1]
+        lean = (d1 - d0) / (h1 - h0)
+        if abs(lean) < 0.03:
+            lean = 0.0
+        return d0 - lean * h0, [z + h for h, _d in best], lean
+
+    def _face_ladder(self, x, y, z, dx, dy):
+        """The ladder ahead, a little to a side or askew as it may be:
+        ``(where to stand, which way to face, its distance, rungs, lean)`` —
+        on its middle, square to it — or None."""
+        for off in LADDER_ASIDE:
+            px, py = x - dy * off, y + dx * off
+            found = self._ladder(px, py, z, dx, dy)
+            if found is not None:
+                break
+        else:
             return None
-        return front, best
+        front, rungs, lean = found
+        seen = (px, py), (dx, dy), *found
+        h = rungs[0] - z
+        there = front + lean * h + 0.25
+        between = 0.5 * (rungs[0] + rungs[1]) - z
+
+        def rung(o, up=h, far=there):
+            return self._ray((px - dy * o, py + dx * o, z + up), (dx, dy, 0.0), far)
+
+        # Its middle: to either side until the rail (or the rung's end).
+        ends = []
+        for way in (1.0, -1.0):
+            o = 0.0
+            while o < 0.80:
+                q = o + 0.03
+                if rung(way * q) is None or rung(
+                        way * q, between, front + lean * between + 0.10) is not None:
+                    break
+                o = q
+            ends.append(o)
+        if max(ends) < 0.80:
+            o = 0.5 * (ends[0] - ends[1])
+            px, py = px - dy * o, py + dx * o
+        # Square to it: a rung's distance either side of there.
+        a, b = rung(0.05), rung(-0.05)
+        if a is not None and b is not None and abs(a - b) <= 0.10:
+            t = math.atan2(a - b, 0.10)
+            c, s = math.cos(t), math.sin(t)
+            # turned on the rung he looks at, not on himself
+            far = 0.5 * (a + b)
+            rx, ry = px + dx * far, py + dy * far
+            dx, dy = dx * c + dy * s, -dx * s + dy * c
+            px, py = rx - dx * far, ry - dy * far
+        square = self._ladder(px, py, z, dx, dy)
+        # (a brace in its middle, say: as he found it)
+        seen = seen if square is None else ((px, py), (dx, dy), *square)
+        # Its rungs all face the same way: a spiral stair's steps do not.
+        (px, py), (dx, dy), front, rungs, lean = seen
+        for up in (rungs[0] - z, rungs[2] - z):
+            a, b = (rung(o, up, front + lean * up + 0.25) for o in (0.08, -0.08))
+            if a is not None and b is not None and abs(a - b) > 0.05:
+                return None
+        return seen
 
     def _start_climb(self, want) -> bool:
-        """Walking into a cat ladder: onto it, facing it, his hands on its
-        rungs. Looks at most a few times a second (a column of rays)."""
+        """Walking into a ladder: onto it, facing it, his hands on its
+        rungs. Looks at most a few times a second (columns of rays)."""
         if CLIMB is None or self.clock - self._ladder_t < 0.2:
             return False
         self._ladder_t = self.clock
-        x, y, z = self.pos
-        dx, dy = float(want[0]), float(want[1])
-        found = self._ladder(x, y, z, dx, dy)
-        if found is None or found[1][0] > z + 0.9:
+        found = self._face_ladder(*self.pos, float(want[0]), float(want[1]))
+        if found is None or found[3][0] > self.pos[2] + 0.9:
             return False
-        front, _rungs = found
-        go = front - CLIMB_GAP
-        self.pos[0] += dx * go
-        self.pos[1] += dy * go
+        (px, py), (dx, dy), front, _rungs, lean = found
+        go = front - CLIMB_GAP * math.hypot(1.0, lean)
+        self.pos[0], self.pos[1] = px + dx * go, py + dy * go
         self.climb = np.array([dx, dy])
+        self.lean = lean
+        self._mount = None
         self.heading = math.atan2(dy, dx)
         self.move_dir = self.climb.copy()
         self.speed = self.anim_speed = 0.0
@@ -947,7 +1043,7 @@ class Walk:
         """Off the ladder, a hand's breadth back, falling."""
         self.pos[0] -= self.climb[0] * 0.12
         self.pos[1] -= self.climb[1] * 0.12
-        self.climb = self.pole = None
+        self.climb = self.pole = self._mount = None
         self.vz = 0.0
         self.on_ground = False
         self._changed()
@@ -1121,6 +1217,9 @@ class Walk:
     def _climb(self, dt) -> None:
         """Up (forward keys) or down (back keys) the ladder ahead; off it
         onto the floor at its top or its foot."""
+        if self._mount is not None:
+            self._mounting(dt)
+            return
         f, _r = self._input()
         way = (f > 0.3) - (f < -0.3)
         x, y, z = self.pos
@@ -1129,36 +1228,69 @@ class Walk:
         if found is None:                       # the ladder is gone (or ends)
             self._let_go()
             return
-        front, rungs = found
+        front, rungs, lean = found
         top = rungs[-1]
-        step = CLIMB_SPEED * dt * way
-        if way > 0 and z + 0.9 >= top:
-            # his hips over the top rung: onto the floor beyond it, if any
-            ax = x + dx * (front + 0.40)
-            ay = y + dy * (front + 0.40)
-            floor = self._floor_under(ax, ay, z + 2.0, 2.6)
-            head = self._ray((ax, ay, floor + 0.05), (0.0, 0.0, 1.0), 1.7) \
-                if floor is not None else 0.0
-            if floor is not None and z - 0.2 <= floor <= z + 1.3 and head is None:
-                self.pos[:] = (ax, ay, floor)
-                self.climb = None
-                self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
-                self.eye_z = min(self.eye_z, floor)
-                self._changed()
+        along = math.hypot(1.0, self.lean)      # its length, a metre up
+        step = CLIMB_SPEED / along * dt * way
+        if way > 0 and z + self.TOP_HOLD >= top:
+            # near its top: to the floor there is beyond it, if any
+            floor = self._landing(front + lean * (top - z), top)
+            if floor is None:
+                step = 0.0
+            elif z + 0.9 >= top:                # his hips over the top rung
+                self._mount = [self.pos.copy(), floor, 0.0]
                 return
-            step = 0.0                          # the top, and nowhere to go
         if way < 0:
             floor = self._floor_under(x, y, z + 0.3, 0.3 - step + 0.05)
             if floor is not None and z + step <= floor:
                 self.pos[2] = floor             # down at its foot
-                self.climb = None
-                self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
-                self._changed()
+                self._off_ladder()
                 return
-        self.pos[2] += step
-        if CLIMB:
-            self.climb_phase = (self.climb_phase + 2.0 * math.pi * step / CLIMB["rise"]) \
-                % (2.0 * math.pi)
+        # Up along it, kept at arm's length.
+        self.lean += (lean - self.lean) * min(1.0, dt * 6.0)
+        near = front - CLIMB_GAP * along
+        go = self.lean * step + max(-0.3 * dt, min(0.3 * dt, near))
+        self.pos += [dx * go, dy * go, step]
+        self.climb_phase = (self.climb_phase + 2.0 * math.pi * step * along
+                            / CLIMB["rise"]) % (2.0 * math.pi)
+
+    #: Nowhere to go at its top, he stops with the last rung this high over
+    #: his feet: his hands on it still.
+    TOP_HOLD = 1.15
+
+    def _landing(self, front, top):
+        """Where he steps off at the top of the ladder ``front`` ahead, its
+        last rung at ``top``: a floor beyond it with room over it, or None."""
+        x, y, _z = self.pos
+        dx, dy = self.climb
+        for beyond in (0.40, 0.22):
+            ax, ay = x + dx * (front + beyond), y + dy * (front + beyond)
+            floor = self._floor_under(ax, ay, top + 1.1, 2.2)
+            if floor is None or not top - 1.1 <= floor <= top + 0.4:
+                continue
+            if floor > self.pos[2] + 0.05 and self._ray(
+                    (ax, ay, floor + 0.05), (0.0, 0.0, 1.0), 1.7) is None:
+                return np.array([ax, ay, floor])
+        return None
+
+    def _mounting(self, dt) -> None:
+        """From the ladder onto the floor at its top: up, then over."""
+        start, floor, u = self._mount
+        u = self._mount[2] = min(1.0, u + dt / MOUNT_TIME)
+        over = u * u * (3.0 - 2.0 * u)
+        up = 1.0 - (1.0 - u) ** 2
+        self.pos[:2] = start[:2] + (floor[:2] - start[:2]) * over
+        self.pos[2] = start[2] + (floor[2] - start[2]) * up
+        self.climb_phase = (self.climb_phase + 2.0 * math.pi * dt
+                            / CLIMB["period"]) % (2.0 * math.pi)
+        if u >= 1.0:
+            self.pos[:] = floor
+            self._off_ladder()
+
+    def _off_ladder(self) -> None:
+        self.climb = self._mount = None
+        self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
+        self._changed()
 
     def jump(self) -> None:
         self.to_seat = None
@@ -1170,6 +1302,42 @@ class Walk:
             self.on_ground = False
 
     # ---- sitting -------------------------------------------------------------------
+    def do_gesture(self, name) -> None:
+        """Greet, or look at the drawing and point: once, standing where he
+        is; the same key again, or a step, ends it; the other's, once this
+        one is over."""
+        if self.gesture is not None:
+            now, t = self.gesture
+            self.gesture = (now, max(t, gesture_length(now) - GESTURE_FADE))
+            self._next_gesture = None if now == name else name
+            return
+        if (self.on_ground and self.climb is None and not self.seated
+                and self.to_seat is None and self.sit_w < 0.05
+                and self.gesture_w < 0.05 and self.wanted_direction() is None):
+            self.gesture = (name, 0.0)
+
+    def _gesturing(self, dt) -> None:
+        if self.gesture is None:
+            self.gesture_w = 0.0
+            return
+        name, t = self.gesture
+        if (not self.on_ground or self.climb is not None or self.seated
+                or self.to_seat is not None
+                or self.wanted_direction() is not None):
+            t = max(t, gesture_length(name) - GESTURE_FADE)      # cut short
+        t += dt
+        left = gesture_length(name) - t
+        if left <= 0.0:
+            self.gesture, self.gesture_w = None, 0.0
+            after, self._next_gesture = self._next_gesture, None
+            if after is not None:
+                self.do_gesture(after)
+            return
+        self.gesture = (name, t)
+        goal = min(1.0, t / GESTURE_FADE, left / GESTURE_FADE)
+        step = dt / GESTURE_FADE
+        self.gesture_w += max(-step, min(step, goal - self.gesture_w))
+
     def set_seated(self, on: bool) -> None:
         """Sit down where he stands (on what is just behind him: a bench, a
         chair, a step, else the floor) or stand up."""
@@ -1400,11 +1568,17 @@ class Walk:
         self.sit_w += max(-rate, min(rate, sit_goal - self.sit_w))
         air_goal = 0.0 if self.on_ground else 1.0
         self.air_w += max(-dt * 8.0, min(dt * 5.0, air_goal - self.air_w))
-        pole_goal = 0.0 if self.pole is None else 1.0
-        self.pole_w += max(-dt * 4.0, min(dt * 4.0, pole_goal - self.pole_w))
-        if self.pole is not None:
+        self._gesturing(dt)
+        on = self.climb is not None and self._mount is None
+        self.pole_w += max(-dt * 4.0, min(dt * 4.0, float(on) - self.pole_w))
+        if self.climb is not None:
             self.air_w = 0.0
-            self._pole_radius = self.pole["radius"], self.pole["foot"]
+            if self.pole is not None:
+                self.lean = 0.0
+                self._holding = pole_pose(self.climb_phase, self.pole["radius"],
+                                          self.pole["foot"])
+            else:
+                self._holding = climb_pose(self.climb_phase)
         v = max(0.0, self.anim_speed) if self.on_ground else 0.0
         run = min(1.0, max(0.0, (v - WALK) / (RUN - WALK)))
         cycle = CYCLE_WALK + (CYCLE_RUN - CYCLE_WALK) * run
@@ -1412,13 +1586,12 @@ class Walk:
         self._pose_now(v, run)
 
     def _pose_now(self, v, run) -> None:
-        if self.climb is not None and self.pole is None:
-            self._frame = bone_matrices(climb_pose(self.climb_phase))
-            self._tris = None
-            return
         gait_w = min(1.0, v / (0.6 * WALK))
         ground = mix([(1.0 - gait_w, idle_pose(self.clock)),
                       (gait_w, gait_pose(self.phase, run))])
+        if self.gesture is not None and self.gesture_w > 0.0:
+            w = self.gesture_w * self.gesture_w * (3.0 - 2.0 * self.gesture_w)
+            ground = mix([(1.0 - w, ground), (w, gesture_pose(*self.gesture))])
         # Sitting down on a seat (and up from it) is captured motion of its
         # own, played as sit_w goes 0 → 1 (1 → 0), faded in from the
         # standing pose at its start; onto the floor it is a blend.
@@ -1442,11 +1615,16 @@ class Walk:
             if h > 0.0:
                 h *= 1.0 - gait_w
             pos = pos - np.array([0.0, 0.0, h * stand_w])
-        if self.pole_w > 0.0:
-            # Onto the pole, and off it: from how he stands to how he climbs.
-            climbing = pole_pose(self.climb_phase, *self._pole_radius)
+        if self.pole_w > 0.0 and self._holding is not None:
+            # Onto the pole or the ladder, and off it: from how he stands to
+            # how he climbs, leaning as it leans.
             w = self.pole_w * self.pole_w * (3.0 - 2.0 * self.pole_w)
-            rots, pos = bone_matrices(mix([(1.0 - w, pose), (w, climbing)]))
+            rots, pos = bone_matrices(mix([(1.0 - w, pose), (w, self._holding)]))
+            if self.lean:
+                a = math.atan(self.lean) * w
+                c, s = math.cos(a), math.sin(a)
+                tilt = np.array([[1.0, 0.0, 0.0], [0.0, c, s], [0.0, -s, c]])
+                rots, pos = tilt @ rots, pos @ tilt.T
         self._frame = (rots, pos)
         self._tris = None
 
@@ -1459,14 +1637,30 @@ class Walk:
             at[2] = getattr(self, "draw_z", at[2])
             self._tris = self.figure.triangles(self._frame, at, self.heading)
             self._normals = self.figure.normals
+            self._colors = self.figure.colors
+            if self.gesture is not None and self.gesture[0] == "plan":
+                self._hold_sheet(at)
         return self._tris
+
+    def _hold_sheet(self, at) -> None:
+        """The drawing he looks at, in his hand: unfolded as he takes it."""
+        tris, normals, colors = PLAN_SHEET.held(self._frame, self.gesture_w)
+        h = self.heading - math.pi / 2.0
+        c, s = math.cos(h), math.sin(h)
+        world = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+        self._tris = np.concatenate([self._tris, (tris @ world.T + at).astype(
+            self._tris.dtype)])
+        self._normals = np.concatenate([self._normals, (normals @ world.T).astype(
+            self._normals.dtype)])
+        self._colors = np.concatenate([self._colors, colors.astype(
+            self._colors.dtype)])
 
     def draw(self, viewport):
         """The mesh overlay: the engineer, unless the camera is in his head."""
         if self.cam_eff < 0.55:
             return None
         tris = self.triangles()
-        return tris, self.figure.colors, self._normals
+        return tris, self._colors, self._normals
 
     # ---- the camera ------------------------------------------------------------------
     def _camera_ray(self):
@@ -1612,6 +1806,8 @@ class Walk:
                 self.toggle_help()
             elif key == K_F:
                 self.open_door()
+            elif key in GESTURES:
+                self.do_gesture(GESTURES[key])
         else:
             self.keys.discard(key)
 

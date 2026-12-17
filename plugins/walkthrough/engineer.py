@@ -250,6 +250,70 @@ def _limb(pose, rots, pos, bones, goal, pole, end):
     q[tip] = matrix_quat(g_lo.T @ end)
 
 
+def gesture_length(name) -> float:
+    """The seconds the gesture ``name`` takes."""
+    return (len(_CLIPS[name][0]) - 1) / FPS
+
+
+def gesture_pose(name, t):
+    """``t`` seconds into the gesture ``name``: ``greet`` (a raised hand) or
+    ``plan`` (looking at a drawing, pointing ahead)."""
+    return _sample(name, t * FPS, cyclic=False)
+
+
+class _Sheet:
+    """The drawing in his left hand: a sheet of paper with a floor plan, two
+    triangles a bar, seen from both sides."""
+
+    WIDE, HIGH = 0.42, 0.297
+    #: From his left wrist to its middle (his right, forward, up), and how
+    #: far it is tipped back from lying flat.
+    AT, TIP = (0.17, 0.15, 0.09), math.radians(35.0)
+
+    def __init__(self) -> None:
+        w, h = self.WIDE / 2.0, self.HIGH / 2.0
+        bars = [(-w, -h, w, h, 0.0, (0.96, 0.96, 0.93))]
+        ink = (0.16, 0.28, 0.50)
+        t = 0.004
+
+        def line(x0, y0, x1, y1):
+            bars.append((min(x0, x1) - t, min(y0, y1) - t,
+                         max(x0, x1) + t, max(y0, y1) + t, 0.0015, ink))
+        a, b = -w + 0.04, w - 0.12
+        c, d = -h + 0.04, h - 0.04
+        for seg in ((a, c, b, c), (a, d, b, d), (a, c, a, d), (b, c, b, d),
+                    (a + 0.11, c, a + 0.11, 0.02), (a, 0.02, a + 0.07, 0.02),
+                    (a + 0.11, 0.02, b - 0.05, 0.02), (b - 0.09, 0.02, b - 0.09, d),
+                    (w - 0.09, c, w - 0.02, c), (w - 0.09, c + 0.025, w - 0.02, c + 0.025),
+                    (w - 0.09, c, w - 0.09, c + 0.05), (w - 0.02, c, w - 0.02, c + 0.05),
+                    (w - 0.09, c + 0.05, w - 0.02, c + 0.05)):
+            line(*seg)
+        tris, cols, nrm = [], [], []
+        for x0, y0, x1, y1, z, colour in bars:
+            for side in ((1.0, -1.0) if z == 0.0 else (1.0,)):
+                q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+                if side < 0:
+                    q.reverse()
+                tris += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+                cols += [[colour] * 3] * 2
+                nrm += [[(0.0, 0.0, side)] * 3] * 2
+        self.tris = np.array(tris)
+        self.cols = np.array(cols)
+        self.nrm = np.array(nrm)
+
+    def held(self, frame, opened):
+        """``(triangles, normals, colours)`` in the character's frame, the
+        sheet ``opened`` (0–1) in the hand of the pose ``frame``."""
+        c, s = math.cos(self.TIP), math.sin(self.TIP)
+        tip = np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+        at = frame[1][BONE_INDEX["hand_l"]] + np.array(self.AT) * opened
+        return (self.tris * max(opened, 0.01)) @ tip.T + at, self.nrm @ tip.T, \
+            self.cols
+
+
+PLAN_SHEET = _Sheet()
+
+
 def air_pose(rising):
     """In the air, of a running jump: going up, or coming down."""
     return _sample("air", 0.0 if rising else 1.0, cyclic=False)

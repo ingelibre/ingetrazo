@@ -590,6 +590,121 @@ def test_he_climbs_down_and_lets_go(win):
 
 # ---- the 2D engineer becomes him ---------------------------------------------------
 
+def test_he_greets_and_looks_at_the_plan(win):
+    """G and P (Marco's clips, 17-12): once, standing; a step ends them."""
+    from walkthrough import engineer as E
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    hand = E.BONE_INDEX["hand_r"]
+    _key(win, Qt.Key_G)
+    _key(win, Qt.Key_G, False)
+    highs = []
+    for _ in range(60):
+        _frames(walk, 1)
+        highs.append(walk._frame[1][hand][2])
+    assert max(highs) > 1.5                              # a hand up
+    assert len(walk.draw(None)[0]) == len(walk.figure.colors)
+    _key(win, Qt.Key_P)                                  # then the plan
+    _key(win, Qt.Key_P, False)
+    _frames(walk, 60)
+    assert walk.gesture[0] == "plan"
+    tris, colors, normals = walk.draw(None)
+    assert len(tris) == len(colors) == len(normals) > len(walk.figure.colors)
+    sheet = tris[len(walk.figure.colors):].reshape(-1, 3) - walk.pos
+    assert 0.8 < sheet[:, 2].min() and sheet[:, 2].max() < 1.3
+    at = walk.pos.copy()
+    _key(win, Qt.Key_W)                                  # a step: away with it
+    _frames(walk, 20)
+    _key(win, Qt.Key_W, False)
+    assert walk.gesture is None and walk.pos[1] > at[1] + 0.2
+    assert len(walk.draw(None)[0]) == len(walk.figure.colors)
+    _key(win, Qt.Key_C)                                  # seated: not now
+    _key(win, Qt.Key_C, False)
+    _frames(walk, 60)
+    _key(win, Qt.Key_G)
+    assert walk.seated and walk.gesture is None
+
+
+def _leaning_ladder(mesh, lean=0.27, rungs=11, gap=0.24, width=0.44, y=2.0):
+    """A hand ladder leaning away (+y), on two rails."""
+    for i in range(1, rungs + 1):
+        z = gap * i
+        _box(mesh, (-width / 2, y + lean * z, z - 0.01),
+             (width / 2, y + lean * z + 0.03, z + 0.015))
+    top = gap * rungs + 0.15
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * width / 2, sx * (width / 2 + 0.06)))
+        a = [V(x, y - 0.02, 0.0) for x in (x0, x1)]
+        b = [V(x, y - 0.02 + lean * top, top) for x in (x1, x0)]
+        mesh.add_face(a + b)
+        mesh.add_face([v + V(0, 0.06, 0) for v in a + b])
+
+
+@pytest.mark.parametrize("aside, askew", [(0.0, 0.0), (0.24, 0.0), (-0.24, 0.0),
+                                          (0.0, 0.3)])
+def test_he_climbs_a_leaning_ladder_along_it(win, aside, askew):
+    """Marco's hand ladders (17-12): they lean, and he came at a rail."""
+    from walkthrough.walker import CLIMB_GAP
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _leaning_ladder(m)
+    _changed(win)
+    walk = _play_on(win, _ext(win), toward=(math.sin(askew), math.cos(askew)),
+                    at=(aside - math.sin(askew), 1.0, 0.0))
+    walk.pos[:2] = (aside - math.sin(askew) * 1.2, 0.9)
+    _key(win, Qt.Key_W)
+    _frames(walk, 45)
+    assert walk.climb is not None and walk.pole is None
+    _frames(walk, 30 * 5)
+    assert walk.lean == pytest.approx(0.27, abs=0.03)
+    assert abs(walk.pos[0]) < 0.06                       # on its middle
+    assert math.sin(walk.heading) > 0.99                 # square to it
+    x, y, z = walk.pos
+    assert 1.2 < z < 2.0                                 # his hands on its last rung
+    away = 2.0 + 0.27 * z - y                            # at arm's length of it
+    assert away == pytest.approx(CLIMB_GAP * math.hypot(1, 0.27), abs=0.04)
+    _key(win, Qt.Key_W, False)
+    _key(win, Qt.Key_S)
+    _frames(walk, 30 * 6)
+    _key(win, Qt.Key_S, False)
+    assert walk.climb is None and walk.on_ground
+    assert walk.pos[2] == pytest.approx(0.0, abs=1e-3)
+
+
+def test_he_goes_up_a_spiral_stair(win):
+    """Twenty degrees and 22 cm a step, 75 cm long: his legs met the second
+    step on, and from under it looks like a ladder's rungs."""
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    step = math.radians(20.0)
+    for i in range(12):
+        a, z = step * i, 0.217 * (i + 1)
+        ring = [(r * math.cos(b), r * math.sin(b))
+                for r, b in ((0.1, a), (0.78, a), (0.78, a + step + 0.02),
+                             (0.1, a + step + 0.02))]
+        m.add_face([V(x, y, z) for x, y in ring])
+        m.add_face([V(x, y, z - 0.035) for x, y in reversed(ring)])
+        for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+            m.add_face([V(ax, ay, z - 0.035), V(bx, by, z - 0.035), V(bx, by, z),
+                        V(ax, ay, z)])
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    walk.pos[:] = (0.52, -0.35, 0.0)
+    _key(win, Qt.Key_W)
+    for _ in range(30 * 8):
+        t = math.atan2(walk.pos[1], walk.pos[0]) + 0.45
+        to = np.array([0.53 * math.cos(t), 0.53 * math.sin(t)]) - walk.pos[:2]
+        walk.cam_yaw = math.atan2(to[1], to[0])
+        _frames(walk, 1)
+        assert walk.climb is None
+        if walk.pos[2] > 2.5:
+            break
+    _key(win, Qt.Key_W, False)
+    assert walk.pos[2] == pytest.approx(0.217 * 12, abs=0.01)
+
+
 def _flagpole(mesh, x=0.0, y=2.0, top=5.6, r=0.025, sides=16, base=0.0):
     ring = [(x + r * math.cos(2 * math.pi * i / sides),
              y + r * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
