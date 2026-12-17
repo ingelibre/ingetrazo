@@ -225,3 +225,30 @@ def test_custom_cancelled_changes_nothing(win, monkeypatch):
                         lambda dlg: QDialog.Rejected)
     assert start.offer_at_start(win) is None
     assert win.viewport.scene.units == {"length": "m", "precision": 2}
+
+
+def test_never_in_the_middle_of_a_file_coming_in(win, monkeypatch):
+    """IngeTrazo started with a .skp: the question waits for it, and then
+    there is nothing to ask (the 0.6.6 round on Windows)."""
+    from pathlib import Path
+
+    from PySide6.QtCore import QEventLoop, QTimer
+
+    def wait(ms):
+        loop = QEventLoop()
+        QTimer.singleShot(ms, loop.quit)
+        loop.exec()
+    seen = _answer(monkeypatch, "metric")
+    during = []
+
+    def slow(path):
+        wait(300)                       # the worker's local event loop
+        during.append(dict(seen))
+        win.viewport.scene.version += 1
+        return True
+    monkeypatch.setattr(win, "import_skp_path", slow)
+    monkeypatch.setattr("views.file_wait.file_arrived", lambda *_a: True)
+    QTimer.singleShot(0, lambda: win.open_path(Path("house.skp")))
+    QTimer.singleShot(0, win.offer_units_at_start)
+    wait(900)
+    assert during == [{}] and not seen

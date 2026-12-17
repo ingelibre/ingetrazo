@@ -905,6 +905,7 @@ class MainWindow(QMainWindow):
         # An .igz open in flight, a close that lands during it, and a
         # close that has been accepted for good (#1269).
         self._open_in_progress = False
+        self._bringing_in = False       # open_path is reading, any format
         self._open_aborted = False
         self._closed = False
 
@@ -4984,6 +4985,14 @@ class MainWindow(QMainWindow):
         """The units question at startup, while the document is still the
         new, untouched one (a file opened from the command line has its
         own units and is never asked about)."""
+        if self._bringing_in:
+            # A .skp named on the command line: its import lets events
+            # through, and the question came up in the middle of it, under
+            # its bar — neither could be answered.
+            QTimer.singleShot(200, self.offer_units_at_start)
+            return
+        if getattr(self, "_closed", False):
+            return
         if (self._current_path is not None
                 or self.viewport.scene.version != self._saved_version):
             return
@@ -12340,7 +12349,11 @@ class MainWindow(QMainWindow):
         previous, created = self._doc, None
         if not self._doc_is_blank():
             created = self._new_document()
-        ok = self._open_path_here(path, suffix)
+        self._bringing_in = True
+        try:
+            ok = self._open_path_here(path, suffix)
+        finally:
+            self._bringing_in = False
         if not ok and created is not None and created in self._documents \
                 and self._doc_is_blank(created):
             # Nothing came in: the tab goes, the user is back where he was.

@@ -103,6 +103,7 @@ Además, esta versión permite compartir el modelo en vivo en tu red con un enla
 - **Exportar STL ya no incluye lo oculto que está dentro de un grupo:** una pieza oculta, o en una capa apagada, dentro de otro grupo o componente salía en el archivo y se imprimía; ahora el STL lleva lo que se ve, también con «solo los objetos seleccionados».
 
 #### Vista, paneles y render
+- **Abrir un .skp con doble clic la primera vez ya no se queda parado:** la pregunta de unidades salía en mitad de la carga y no respondía; ahora espera.
 - **La coma y el punto valen como decimal en los campos numéricos:** donde el sistema usa punto (como en Perú), escribir «0,25» se leía como 25, y donde usa coma pasaba lo mismo con «0.25».
 - **Pasar a otra pestaña termina el Recorrido o el juego en marcha:** el ingeniero 3D aparecía también en el otro proyecto y seguía caminando allí; ahora el proyecto que se deja queda como estaba, con su vista de antes.
 - **Zoom con el trackpad del Mac:** alejar con dos dedos iba mucho más rápido que acercar y lanzaba la vista lejos; ahora aleja al mismo ritmo con el que acerca. Una muesca de la rueda del ratón aleja igual que antes (#1887, gracias a @diimdeep).
