@@ -6,11 +6,13 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
-**Abre la puerta de tu modelo y entra.** En la 0.6.6, las puertas, tapas y cajones se abren con un clic, y un ingeniero 3D recorre el proyecto contigo: camina, sube gradas y se sienta, con el teclado o con un mando de juegos. Detrás hay un motor de juegos que cualquier extensión puede usar. También puedes compartir el modelo en vivo en tu red con un enlace, y sacar mejores planos con las láminas híbridas, la tabla BIM y los juegos de planos.
+**IngeTrazo ahora tiene un motor de juegos integrado.** El ingeniero 2D de tu modelo se vuelve 3D y lo recorre: camina, sube gradas, se sienta y abre puertas y cajones, con el teclado o con un mando de juegos. Y las posibilidades para las extensiones son enormes: visitas guiadas por una casa antes de construirla, vehículos que maniobran en un estacionamiento, simulacros de evacuación, grúas y máquinas en movimiento, prácticas de seguridad en obra o juegos dentro de tu propio proyecto. El motor pone los objetos con textura, los choques, el sonido y el mando; la idea la pones tú, y hay una plantilla de juego para empezar.
+
+Además, esta versión permite compartir el modelo en vivo en tu red con un enlace, y trae láminas híbridas, tabla BIM, juegos de planos y Preferencias nuevas.
 
 ### Lo más importante
 
-- **Motor de juegos para extensiones:** objetos con textura, choques, sonidos y una plantilla de juego.
+- **Motor de juegos integrado**, abierto a las extensiones: objetos con textura, choques, sonidos y una plantilla de juego.
 - **Bisagras e Interactuar:** puertas, tapas y cajones que se abren con un clic, también los de un .skp con componentes dinámicos.
 - **Recorrido con el ingeniero 3D**, con teclado o mando de juegos.
 - **En vivo:** el modelo compartido en tu red con un enlace, con comentarios.
