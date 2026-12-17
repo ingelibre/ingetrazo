@@ -69,7 +69,10 @@ def test_a_change_meanwhile_stops_the_swing(win, ext):        # noqa: F811
     ext.give([g], "drawer")
     assert ext.swing is not None and not ext.swing.over
     _changed(win)
-    wait(60)
+    for _ in range(20):         # a real window's first frame can take a while
+        wait(20)
+        if ext.swing.over:
+            break
     assert ext.swing.over and not hinge_of(g)["open"]
     assert not getattr(win.viewport, "_preview_groups", None)
 
