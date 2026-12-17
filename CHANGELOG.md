@@ -6,7 +6,7 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
-**Motor de juegos, puertas que se abren, un ingeniero que recorre el modelo y láminas más completas.** Los modelos de IngeTrazo ya no solo se miran: se abren, se recorren y se juegan, y se comparten en vivo con un enlace. También llegan Preferencias nuevas, láminas híbridas, la tabla BIM y los juegos de planos.
+**Abre la puerta de tu modelo y entra.** En la 0.6.6, las puertas, tapas y cajones se abren con un clic, y un ingeniero 3D recorre el proyecto contigo: camina, sube gradas y se sienta, con el teclado o con un mando de juegos. Detrás hay un motor de juegos que cualquier extensión puede usar. También puedes compartir el modelo en vivo en tu red con un enlace, y sacar mejores planos con las láminas híbridas, la tabla BIM y los juegos de planos.
 
 ### Lo más importante
 
