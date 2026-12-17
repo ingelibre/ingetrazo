@@ -75,6 +75,22 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.6" date="2026-12-22">
+      <description>
+        <p>A built-in games engine. The engineer of your model walks through it
+        in 3D, with the keyboard or a game pad, and opens doors and drawers;
+        extensions get textured objects, physics, sounds and two examples to
+        start from. New: hinges and clickable dynamic components, the model
+        shared live on your network, Preferences by category with a search
+        box, previous and next view, hybrid sheets with exact vector lines,
+        the BIM table, plan sets, PDFs with links, and Render Studio 0.35.0
+        with retouching and a layered PSD. Windows and doors of a .skp cut
+        their opening on import, point clouds link .copc.laz files, and there
+        are packages for Linux ARM64. Fixes for Push/Pull on rings and fine
+        outlines, exploding many groups, decimal commas and network
+        folders.</p>
+      </description>
+    </release>
     <release version="0.6.5.1" date="2026-12-10">
       <description>
         <p>Everything in 0.6.5, plus a faster BIM panel: picking a part nested
