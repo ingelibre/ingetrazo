@@ -51,6 +51,7 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Pasar a otra pestaña termina el Recorrido o el juego en marcha:** el ingeniero 3D aparecía también en el otro proyecto y seguía caminando allí; ahora el proyecto que se deja queda como estaba, con su vista de antes.
 - **Círculos, polígonos y arcos de más de 32 lados junto a otro dibujo:** un círculo de 96 lados trazado alrededor de otro quedaba en el aro de sus aristas, sin cara; ahora cada aro tiene la suya, como con 24 lados.
 - **Abrir un archivo de una carpeta en la nube o de red que no responde** ya no congela IngeTrazo: pasado un segundo avisa de que está esperando el archivo, con un botón para cancelar.
 - **Exportar STL ya no incluye lo oculto que está dentro de un grupo:** una pieza oculta, o en una capa apagada, dentro de otro grupo o componente salía en el archivo y se imprimía; ahora el STL lleva lo que se ve, también con «solo los objetos seleccionados».

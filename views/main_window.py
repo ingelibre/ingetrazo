@@ -10920,6 +10920,13 @@ class MainWindow(QMainWindow):
         vp = doc.viewport
         if vp is None:
             return
+        # A walk or a game ends here, while its project is still the one in
+        # front: what it draws is on lists every tab shares, and the engineer
+        # went on walking in the next one (16-12).
+        for view in self.shown_viewports():
+            session = getattr(view, "_interactive_session", None)
+            if session is not None:
+                session.end("left")
         try:
             if doc.front_view is not None:
                 doc.front_view.set_active_tool(None)

@@ -50,6 +50,8 @@ def win(tmp_path, monkeypatch):
     s = getattr(w.viewport, "_interactive_session", None)
     if s is not None:
         s.end("closed")
+    for d in w.documents():             # nothing to ask on closing
+        d.saved_content = d.viewport.scene.content_version
     w._saved_version = w.viewport.scene.version
     w.close()
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, shared)
@@ -622,6 +624,32 @@ def test_the_2d_engineer_becomes_him_and_comes_back_after(win):
     assert not g.hidden and vp.scene.entity_visible(g)
     assert vp.scene.content_version == saved      # nothing to save
     assert g in vp.scene.groups
+
+
+def test_going_to_another_tab_ends_the_walk(win):
+    """He went along to the next project, and walked there too (16-12)."""
+    vp, first = win.viewport, win._doc
+    _box(vp.scene.mesh, (-10, -10, -0.2), (10, 10, 0.0))
+    g = _figure(win, (4.0, 4.0, 0.0))
+    _changed(win)
+    saved = vp.scene.content_version
+    ext = _ext(win)
+    yaw, distance = vp.camera.yaw, vp.camera.distance
+    assert ext.play()
+    _frames(ext.walk, 5)
+    assert g.hidden and vp._ext_mesh_overlays
+    win._on_new_tab()
+    other = win.viewport
+    assert other is not vp
+    assert not ext.playing
+    assert ext.walk.draw not in other._ext_mesh_overlays
+    assert ext.walk.paint_help not in other._ext_overlays
+    assert not g.hidden and vp.scene.content_version == saved
+    assert (vp.camera.yaw, vp.camera.distance) == (yaw, distance)
+    win.activate_document(first)
+    assert win.viewport is vp and not ext.playing
+    assert ext.play()                             # and it can start again
+    ext.stop()
 
 
 def test_of_two_figures_he_takes_the_one_in_the_middle_of_the_view(win):

@@ -35,8 +35,9 @@ Every method of ``handler`` is optional:
   either, the pad is the session's and no longer moves the camera; return
   False to let one through.
 - ``on_end(reason)`` — once, when the session ends: ``"escape"``,
-  ``"ended"`` (``session.end()``), ``"replaced"`` (another session started)
-  or ``"closed"`` (the view went away).
+  ``"ended"`` (``session.end()``), ``"replaced"`` (another session started),
+  ``"left"`` (another project tab comes to the front) or ``"closed"`` (the
+  view went away).
 
 **Esc always ends the session**, whatever the handler does with it: a game
 can never lock the user in. A handler that raises is logged and the session
