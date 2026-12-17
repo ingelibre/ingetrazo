@@ -51,6 +51,8 @@ follow [SemVer](https://semver.org).
 
 ### Corregido
 
+- **Círculos, polígonos y arcos de más de 32 lados junto a otro dibujo:** un círculo de 96 lados trazado alrededor de otro quedaba en el aro de sus aristas, sin cara; ahora cada aro tiene la suya, como con 24 lados.
+- **Abrir un archivo de una carpeta en la nube o de red que no responde** ya no congela IngeTrazo: pasado un segundo avisa de que está esperando el archivo, con un botón para cancelar.
 - **Exportar STL ya no incluye lo oculto que está dentro de un grupo:** una pieza oculta, o en una capa apagada, dentro de otro grupo o componente salía en el archivo y se imprimía; ahora el STL lleva lo que se ve, también con «solo los objetos seleccionados».
 - **Guardar en Mi biblioteca ya no crea capas con un número por nombre** (#1953): en modelos importados con versiones viejas, las caras llevaban el número interno de la etiqueta; el componente guardado cerraba el programa al insertarlo. Los archivos ya guardados así se abren bien.
 - **Pegar una ventana o una puerta que corta abertura la pone contra la pared:** al copiarla y pegarla (Ctrl+C, Ctrl+V) se coloca como desde la pestaña Componentes, sobre la cara que está bajo el cursor y orientada hacia fuera de ella, y abre su hueco. Antes solo se desplazaba: en una pared que mira hacia otro lado quedaba de canto y no abría nada. Pegar cualquier otra cosa sigue igual.

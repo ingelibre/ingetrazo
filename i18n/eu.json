@@ -5544,5 +5544,6 @@
  "{n} point clouds (1 linked)": "{n} puntu-hodei (1 estekatua)",
  "{n} point clouds ({linked} linked)": "{n} puntu-hodei ({linked} estekatuak)",
  "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen",
- "While a component is edited, its other copies are not drawn.": "Osagai bat editatzen den bitartean, haren beste kopiak ez dira marrazten."
+ "While a component is edited, its other copies are not drawn.": "Osagai bat editatzen den bitartean, haren beste kopiak ez dira marrazten.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} fitxategiaren zain…\nUnitateak edo hodeiko karpetak ez du oraindik eman."
 }

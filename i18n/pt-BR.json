@@ -5551,5 +5551,6 @@
  "{n} point clouds (1 linked)": "{n} nuvens de pontos (1 vinculada)",
  "{n} point clouds ({linked} linked)": "{n} nuvens de pontos ({linked} vinculadas)",
  "Point clouds are not copied": "Nuvens de pontos não são copiadas",
- "While a component is edited, its other copies are not drawn.": "Enquanto um componente é editado, suas outras cópias não são desenhadas."
+ "While a component is edited, its other copies are not drawn.": "Enquanto um componente é editado, suas outras cópias não são desenhadas.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Aguardando {name}…\nA unidade ou pasta na nuvem ainda não o entregou."
 }

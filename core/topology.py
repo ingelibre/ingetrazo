@@ -1559,7 +1559,7 @@ def _same_cycle(c1: list[QVector3D], c2: list[QVector3D]) -> bool:
 
 def find_cycles_through(
     edges: Iterable[Edge], a: QVector3D, b: QVector3D, max_results: int = 2,
-    key=None, graph: Optional["CycleGraph"] = None,
+    key=None, graph: Optional["CycleGraph"] = None, max_len: int = 32,
 ) -> list[list[QVector3D]]:
     """Up to ``max_results`` distinct minimal cycles through segment ``a``–``b``.
 
@@ -1568,6 +1568,8 @@ def find_cycles_through(
     cycle is the smallest; the second is the smallest found after removing the
     first's interior nodes, which routes the search to the other side. This is
     what stops auto-facing from creating only one of the two triangles.
+
+    A cycle of more than ``max_len`` corners is not an answer.
     """
     # One adjacency for both searches: the second one (the other side)
     # skips the first cycle's interior nodes instead of rebuilding the graph
@@ -1582,14 +1584,14 @@ def find_cycles_through(
     # one segment after another over the same list.
     direct = graph is not None
     adj = graph.adj if direct else _cycle_adjacency(edges, ka, kb, key)
-    first = _smallest_cycle(adj, a, b, ka, kb, direct=direct)
+    first = _smallest_cycle(adj, a, b, ka, kb, max_len, direct=direct)
     if first is None:
         return []
     cycles = [first]
     if max_results >= 2:
         interior = {_key(v) for v in first} - {ka, kb}
         if interior:
-            second = _smallest_cycle(adj, a, b, ka, kb, skip=interior,
+            second = _smallest_cycle(adj, a, b, ka, kb, max_len, skip=interior,
                                      direct=direct)
             if second is not None and not _same_cycle(second, first):
                 cycles.append(second)

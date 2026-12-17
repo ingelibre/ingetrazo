@@ -5545,5 +5545,6 @@
  "{n} point clouds (1 linked)": "{n} облака точек (1 связанное)",
  "{n} point clouds ({linked} linked)": "{n} облака точек ({linked} связанных)",
  "Point clouds are not copied": "Облака точек не копируются",
- "While a component is edited, its other copies are not drawn.": "Пока компонент редактируется, другие его копии не рисуются."
+ "While a component is edited, its other copies are not drawn.": "Пока компонент редактируется, другие его копии не рисуются.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Ожидание {name}…\nДиск или облачная папка ещё не передали файл."
 }

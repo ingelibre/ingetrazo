@@ -5545,5 +5545,6 @@
  "{n} point clouds (1 linked)": "{n} 個の点群 (うち 1 個はリンク)",
  "{n} point clouds ({linked} linked)": "{n} 個の点群 (うち {linked} 個はリンク)",
  "Point clouds are not copied": "点群はコピーされません",
- "While a component is edited, its other copies are not drawn.": "コンポーネントの編集中は、ほかのコピーを表示しません。"
+ "While a component is edited, its other copies are not drawn.": "コンポーネントの編集中は、ほかのコピーを表示しません。",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} を待っています…\nドライブまたはクラウドフォルダーからまだ届いていません。"
 }

@@ -5548,5 +5548,6 @@
  "{n} point clouds (1 linked)": "{n} облака от точки (1 свързан)",
  "{n} point clouds ({linked} linked)": "{n} облака от точки ({linked} свързани)",
  "Point clouds are not copied": "Облаците от точки не се копират",
- "While a component is edited, its other copies are not drawn.": "Докато се редактира компонент, другите му копия не се изчертават."
+ "While a component is edited, its other copies are not drawn.": "Докато се редактира компонент, другите му копия не се изчертават.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Изчакване на {name}…\nДискът или облачната папка още не са го предоставили."
 }

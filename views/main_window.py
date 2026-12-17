@@ -12342,6 +12342,9 @@ class MainWindow(QMainWindow):
         """Read ``path`` into the project in front (see :meth:`open_path`).
         ``as_template``: an .igz template — a new, untitled document from
         it, never the file itself (#221)."""
+        from views.file_wait import file_arrived
+        if not file_arrived(self, path):
+            return False        # a drive that does not answer; the user left
         if suffix == ".dae":
             return self._import_dae_path(path)
         if suffix == ".skp":

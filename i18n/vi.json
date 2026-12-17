@@ -5572,5 +5572,6 @@
  "{n} point clouds (1 linked)": "{n} đám mây điểm (1 liên kết)",
  "{n} point clouds ({linked} linked)": "{n} đám mây điểm ({linked} liên kết)",
  "Point clouds are not copied": "Đám mây điểm không được sao chép",
- "While a component is edited, its other copies are not drawn.": "Khi đang chỉnh sửa một thành phần, các bản sao khác của nó không được vẽ."
+ "While a component is edited, its other copies are not drawn.": "Khi đang chỉnh sửa một thành phần, các bản sao khác của nó không được vẽ.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Đang chờ {name}…\nỔ đĩa hoặc thư mục đám mây chưa chuyển tệp đến."
 }

@@ -5544,5 +5544,6 @@
  "{n} point clouds (1 linked)": "{n} νέφη σημείων (1 συνδεδεμένο)",
  "{n} point clouds ({linked} linked)": "{n} νέφη σημείων ({linked} συνδεδεμένα)",
  "Point clouds are not copied": "Τα νέφη σημείων δεν αντιγράφονται",
- "While a component is edited, its other copies are not drawn.": "Όσο επεξεργάζεστε ένα στοιχείο, τα άλλα αντίγραφά του δεν σχεδιάζονται."
+ "While a component is edited, its other copies are not drawn.": "Όσο επεξεργάζεστε ένα στοιχείο, τα άλλα αντίγραφά του δεν σχεδιάζονται.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Αναμονή για {name}…\nΗ μονάδα ή ο φάκελος στο cloud δεν το έχει παραδώσει ακόμη."
 }

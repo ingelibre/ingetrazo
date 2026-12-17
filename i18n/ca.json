@@ -5547,5 +5547,6 @@
  "{n} point clouds (1 linked)": "{n} núvols de punts (1 enllaçat)",
  "{n} point clouds ({linked} linked)": "{n} núvols de punts ({linked} enllaçats)",
  "Point clouds are not copied": "Els núvols de punts no es copien",
- "While a component is edited, its other copies are not drawn.": "Mentre s'edita un component, les altres còpies no es dibuixen."
+ "While a component is edited, its other copies are not drawn.": "Mentre s'edita un component, les altres còpies no es dibuixen.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "S'està esperant {name}…\nLa unitat o la carpeta al núvol encara no l'ha lliurat."
 }

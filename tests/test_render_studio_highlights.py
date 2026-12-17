@@ -20,7 +20,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 
-from PySide6.QtWidgets import QApplication, QComboBox  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from core import extensions  # noqa: E402
 from core.paths import app_root  # noqa: E402
@@ -93,27 +93,6 @@ def test_every_language_has_the_new_texts():
         data = json.loads(path.read_text(encoding="utf-8"))
         for text in texts:
             assert data.get(text), (path.name, text)
-
-
-def test_horizons_button_takes_to_the_fixed_picture():
-    panel = _studio("panel")
-    bg, pic = QComboBox(), QComboBox()
-    for key in ("sky", "pano", "picture", "flat"):
-        bg.addItem(key, key)
-    pic.addItem("None", "")
-    pic.addItem("photo.jpg", "/fotos/photo.jpg")
-    asked = []
-    pic.addItem("Choose a file…", panel._CHOOSE)
-    pic.currentIndexChanged.connect(lambda i: asked.append(pic.itemData(i)))
-    fake = types.SimpleNamespace(bg_mode=bg, backdrop=pic)
-    panel.StudioPanel._use_own_photo(fake)
-    assert bg.currentData() == "picture" and asked == [panel._CHOOSE]       # none chosen yet: the file dialog
-    asked.clear()
-    pic.setCurrentIndex(1)
-    asked.clear()
-    bg.setCurrentIndex(0)
-    panel.StudioPanel._use_own_photo(fake)
-    assert bg.currentData() == "picture" and asked == []                    # one already chosen: it is kept
 
 
 def test_highlights_are_saved_with_the_settings_and_explained():

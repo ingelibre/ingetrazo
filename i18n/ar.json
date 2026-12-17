@@ -5581,5 +5581,6 @@
  "{n} point clouds (1 linked)": "{n} من سحب النقاط (واحدة منها مرتبطة)",
  "{n} point clouds ({linked} linked)": "{n} من سحب النقاط ({linked} منها مرتبطة)",
  "Point clouds are not copied": "لا يتم نسخ سحب النقاط",
- "While a component is edited, its other copies are not drawn.": "أثناء تحرير مكوّن، لا تُرسم نسخه الأخرى."
+ "While a component is edited, its other copies are not drawn.": "أثناء تحرير مكوّن، لا تُرسم نسخه الأخرى.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "في انتظار {name}…\nلم يسلّمه القرص أو المجلد السحابي بعد."
 }

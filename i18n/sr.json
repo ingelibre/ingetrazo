@@ -5544,5 +5544,6 @@
  "{n} point clouds (1 linked)": "{n} облака тачака (1 повезан)",
  "{n} point clouds ({linked} linked)": "{n} облака тачака ({linked} повезана)",
  "Point clouds are not copied": "Облаци тачака се не копирају",
- "While a component is edited, its other copies are not drawn.": "Док се компонента уређује, њене друге копије се не исцртавају."
+ "While a component is edited, its other copies are not drawn.": "Док се компонента уређује, њене друге копије се не исцртавају.",
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Чека се {name}…\nДиск или фасцикла у облаку још га нису испоручили."
 }
