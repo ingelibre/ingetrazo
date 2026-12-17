@@ -15564,6 +15564,14 @@ class MainWindow(QMainWindow):
                 and not self._confirm_quit()):
             event.ignore()
             return
+        # A game or a walk ends with its window, also when the program goes on
+        # in another one.
+        for view in {id(v): v for v in (
+                *self.shown_viewports(),
+                *(d.viewport for d in self._documents))}.values():
+            session = getattr(view, "_interactive_session", None)
+            if session is not None:
+                session.end("closed")
         bridge = getattr(self, "_ai_bridge", None)
         if bridge is not None:
             bridge.stop()

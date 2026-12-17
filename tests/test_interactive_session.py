@@ -162,3 +162,20 @@ def test_public_rays(win):
     assert app.cast_ray((0, 0, 5), (0, 0, 1)) is None
     assert app.cast_ray((0, 0, 5), (0, 0, -1), reach=2.0) is None
     assert app.place_camera((1, 1, 1), (1, 1, 1)) is False
+
+
+def test_an_ended_session_lets_go_of_its_handler(win):
+    import gc
+    import weakref
+
+    class Game:
+        pass
+    app = _app(win)
+    game = Game()
+    gone = weakref.ref(game)
+    session = app.start_session(game)
+    session.end()
+    del game
+    gc.collect()
+    assert gone() is None
+    assert not session.gamepad(None, 0.1) and not session.active

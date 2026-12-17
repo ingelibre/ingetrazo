@@ -461,6 +461,8 @@ def play(app):
     if not getattr(app, "physics_available", False):
         QMessageBox.information(app.window, t["play"], t["engine"])
         return None
+    if app.session() is not None:
+        app.session().end()
     # The flat figure of a new document would stand in the middle of the wall.
     from core.insert import is_scale_figure
     figures = [g for g in app.scene.groups

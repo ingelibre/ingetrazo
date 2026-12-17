@@ -552,8 +552,11 @@ A body has `position`, `matrix`, `velocity` and `spin` (read or set), `mass`,
 `sleeping`, `push(impulse, at=point)` in newton-seconds — the mass times the
 change of speed you want —, `place(…)`, `wake()`, `data` for whatever you
 want to keep with it, and `remove(shown=True)`, which takes the drawn object
-away too. What comes to rest falls asleep and costs almost nothing until
-something touches it.
+away too. What comes to rest — slower than 0.2 m/s for a second — falls
+asleep and costs little until something touches it (with `gravity=0` nothing
+falls asleep). Think in hundreds of pieces: a thousand falling at once is
+near what a frame allows, and a dense heap costs the most.
+`world.clear()` in your `on_end` lets go of everything at once.
 
 - **Joints**: `world.hinge(a, b, point, axis, limits=None, motor=None)`,
   `world.ball_joint(a, b, point)` and `world.weld(a, b)`; one of the two may
@@ -566,7 +569,9 @@ something touches it.
 - **Rays**: `world.ray(origin, direction, reach)` gives `distance`, `body`,
   `normal` and `point` of the first thing met, model or body, or `None`.
 
-Its limits: the model is solid and fixed, and **a wall of the model does not
+Its limits: making the world takes a moment on a very big model (about two
+seconds for a million triangles), so do it once, at the start. The model is
+solid and fixed, and **a wall of the model does not
 break into pieces by itself** — the extension hides it or leaves it out and
 makes the pieces, as many as it wants to see fall. Pieces laid inside
 something solid, or inside each other, are thrown out at once: leave a gap.

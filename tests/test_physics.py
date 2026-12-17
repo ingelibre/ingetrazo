@@ -698,3 +698,76 @@ def test_a_body_takes_the_matrix_of_another():
         b = p.add_capsule(0.2, 1, matrix=a.matrix)
         assert b.matrix == pytest.approx(a.matrix, abs=1e-5)
         b.remove()
+
+
+@engine
+def test_a_site_in_map_coordinates_with_something_left_at_zero():
+    """The world reckons from where most of the model is: half way to a
+    stray piece at zero the floor was too fine to be told apart."""
+    site = np.array((500000.0, 8000000.0, 3800.0))
+    cells = [(i * 0.5, j * 0.5) for i in range(-8, 8) for j in range(-8, 8)]
+    floor = np.array([t for x, y in cells for t in (
+        [(x, y, 0), (x + .5, y, 0), (x + .5, y + .5, 0)],
+        [(x, y, 0), (x + .5, y + .5, 0), (x, y + .5, 0)])]) + site
+    stray = np.array([[(0, 0, 0), (1, 0, 0), (1, 1, 0)]], dtype=float)
+    p = Physics(np.concatenate([stray, floor]))
+    b = p.add_box((0.4, 0.4, 0.4), tuple(site + (1.3, 1.7, 1.0)))
+    run(p, 2)
+    at = np.array(b.position) - site
+    assert at[:2] == pytest.approx((1.3, 1.7), abs=0.05)
+    assert at[2] == pytest.approx(0.2, abs=0.005)
+
+
+@engine
+def test_a_ground_put_first_goes_where_the_first_thing_is():
+    p = Physics()
+    ground = p.ground_plane(3800)
+    b = p.add_box((0.4, 0.4, 0.4), (500001.3, 8000001.7, 3801))
+    run(p, 2)
+    assert b.position == pytest.approx((500001.3, 8000001.7, 3800.2), abs=0.05)
+    assert p.bodies == [ground, b] and ground.alive
+    assert ground.position[2] == pytest.approx(3800)
+    ground.remove()
+    run(p, 1)
+    assert b.position[2] < 3799
+
+
+@engine
+def test_turning_what_is_placed_does_not_move_it():
+    p = Physics()
+    k = p.add_box((1, 1, 1), (0, 0, 0), kind="kinematic")
+    k.place((1, 0, 0))
+    k.spin = (0, 0, 1)
+    run(p, 1)
+    assert k.position == pytest.approx((1, 0, 0), abs=1e-3)
+    assert math.atan2(k.matrix[1, 0], k.matrix[0, 0]) == pytest.approx(1, abs=.05)
+    k.place((1.05, 0, 0))
+    p.step(DT)
+    k.spin = (0, 0, 1)                   # what took it there is spent
+    run(p, 1)
+    assert k.position == pytest.approx((1.05, 0, 0), abs=1e-3)
+    k.velocity = (1, 0, 0)
+    k.spin = (0, 0, 0)                   # and a speed given is kept
+    run(p, 1)
+    assert k.position[0] == pytest.approx(2.05, abs=0.05)
+
+
+@engine
+def test_what_is_left_of_a_motor_sleeps():
+    p = grounded()
+    a = p.add_box((1, 1, 1), (0, 0, 0.5))
+    b = p.add_box((1, 1, 1), (1.1, 0, 0.5))
+    p.hinge(a, b, (0.55, 0, 0.5), (0, 0, 1), motor=(0.1, 1))
+    run(p, 0.5)
+    a.remove()
+    run(p, 4)
+    assert b.sleeping
+
+
+@engine
+def test_without_gravity_what_is_slow_goes_on():
+    p = Physics(gravity=0)
+    b = p.add_ball(0.2, (0, 0, 0))
+    b.velocity = (0.05, 0, 0)
+    run(p, 10)
+    assert b.position[0] == pytest.approx(0.5, abs=0.02)

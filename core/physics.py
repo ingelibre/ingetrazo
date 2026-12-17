@@ -189,8 +189,7 @@ class Rigid:
 
     @spin.setter
     def spin(self, value) -> None:
-        value = _three(value, "a spin")
-        self._live().set_velocity(self._id, self.velocity, value)
+        self._live().set_velocity(self._id, None, _three(value, "a spin"))
 
     @property
     def mass(self) -> float:
@@ -311,6 +310,7 @@ class Physics:
         self._bodies: dict = {}
         self._joints: dict = {}
         self._shown = None              # the moving ones drawn, or None: look
+        self._ground = None             # one put before anything said where
 
     # ---- what is in it --------------------------------------------------------
     @property
@@ -321,6 +321,8 @@ class Physics:
 
     def _put(self, make, at, kind, lift=0.0, matrix=None) -> Rigid:
         """A body that ``make(world)`` adds; the first gives the origin."""
+        if self._ground is not None:
+            self._settle(at)
         world = self._world
         origin = self._origin
         if world is None:
@@ -332,6 +334,22 @@ class Physics:
                                             matrix)
         return body
 
+    def _settle(self, at) -> None:
+        """A ground given before anything said where goes under the first
+        thing that does, when that is far from zero."""
+        (body, z, sizes, look), self._ground = self._ground, None
+        x, y = float(at[0]), float(at[1])
+        if not body.alive or math.hypot(x, y) < 1000.0:
+            return
+        origin = (x, y, z)
+        world = _engine()(origin, (0.0, 0.0, -self.gravity))
+        m = np.eye(4)
+        m[:3, 3] = x, y, z - GROUND_DEPTH / 2.0
+        number = world.add_box(sizes, matrix=m, kind="fixed", **look)
+        self._world, self._origin = world, origin
+        self._bodies = {number: body}
+        body._world, body._id = world, number
+
     def add_static(self, shape, matrix=None, friction: float = 0.6,
                    bounce: float = 0.0) -> Rigid:
         """A fixed :class:`core.game.Shape`, or (T, 3, 3) triangles, hollow
@@ -341,12 +359,13 @@ class Physics:
         if matrix is not None:
             t = np.ascontiguousarray(t @ m[:3, :3].T + m[:3, 3])
         flat = t.reshape(-1, 3)
-        with np.errstate(invalid="ignore"):
-            middle = ((flat.min(axis=0) + flat.max(axis=0)) / 2.0 if len(flat)
-                      else np.zeros(3))
-        if not np.isfinite(middle).all():
-            good = flat[np.isfinite(flat).all(axis=1)]
-            middle = np.median(good, axis=0) if len(good) else np.zeros(3)
+        # Where most of it is, from a sample: the middle of its box would be
+        # half way to anything left at zero by a site in map coordinates.
+        some = flat[::max(1, len(flat) // 100_000)]
+        some = some[np.isfinite(some).all(axis=1)]
+        if not len(some):
+            some = flat[np.isfinite(flat).all(axis=1)]
+        middle = np.median(some, axis=0) if len(some) else np.zeros(3)
         return self._put(
             lambda w: w.add_static(t, friction=float(friction),
                                    bounce=float(bounce)),
@@ -357,15 +376,21 @@ class Physics:
                      bounce: float = 0.0) -> Rigid:
         """A level ground with its top at ``z``, reaching ``half`` metres
         each way from ``centre`` (x, y) — by default the middle of the model,
-        or of what was added first."""
+        or of what is added first."""
         z, half = float(z), float(half)
+        first = centre is None and self._world is None
         if centre is None:
             centre = (self._origin or (0.0, 0.0))[:2]
         x, y = centre
-        return self._solid(
-            "add_box", ((2 * half, 2 * half, GROUND_DEPTH),),
-            (x, y, z), None, {}, lift=-GROUND_DEPTH / 2.0, kind="fixed",
+        sizes = (2 * half, 2 * half, GROUND_DEPTH)
+        body = self._solid(
+            "add_box", (sizes,), (x, y, z), None, {},
+            lift=-GROUND_DEPTH / 2.0, kind="fixed",
             friction=friction, bounce=bounce)
+        if first:
+            self._ground = (body, z, sizes, {"friction": float(friction),
+                                             "bounce": float(bounce)})
+        return body
 
     def _solid(self, name, sizes, position, matrix, turn, *, lift=0.0,
                density=1000.0, friction=0.6, bounce=0.0, kind="dynamic",
@@ -391,7 +416,8 @@ class Physics:
 
         ``density`` is kg/m³ (wood 600, water 1000, brick 1800, steel
         7850); ``friction`` 0 is ice, 1 rubber; ``bounce`` 0–1 is the speed
-        given back; of two that touch, the mean of theirs counts. ``fast``
+        given back; of two that touch, the mean friction and the higher
+        bounce count. ``fast``
         is for a small quick body (a bullet) among thin things that MOVE, a
         loose pane: without it, it can pass from one side to the other
         between two steps. What is fixed, the model too, stops any body
@@ -553,10 +579,10 @@ class Physics:
     # ---- time ------------------------------------------------------------------------
     def step(self, dt: float) -> int:
         """``dt`` seconds later (the one ``on_frame`` gets): everything has
-        moved, and what is shown with it. Time is taken in sixtieths of a
-        second, at most four a call — a slow frame slows the world instead of
-        blowing it up — and what is left over waits for the next. Returns
-        how many it took."""
+        moved, and what is shown with it. It goes in one to four equal
+        parts of 1/48 s at most; time beyond that is dropped — a slow frame
+        slows the world instead of blowing it up — and less than 1/240 s
+        waits for the next call. Returns how many parts it took."""
         dt = float(dt)
         if not math.isfinite(dt):
             raise ValueError("a step takes a finite number of seconds")

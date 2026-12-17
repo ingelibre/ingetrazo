@@ -61,8 +61,8 @@ const CYLINDER_SIDES: usize = 24;
 /// 1 mm into the one below; with these, an eighth of that.
 const ITERATIONS: usize = 8;
 const STIFFNESS: f32 = 90.0;
-/// Speed (m/s, spin included) and seconds under it after which a body falls
-/// asleep. With Rapier's 0.05 a stone creeping somewhere in a heap keeps all
+/// Half the speed (m/s, spin included: Rapier halves what it measures) and
+/// the seconds under it after which a body falls asleep. With Rapier's 0.05 a stone creeping somewhere in a heap keeps all
 /// of it awake for minutes; with its half second, a post leaning just past
 /// its balance would stop there.
 const CALM: f32 = 0.1;
@@ -518,6 +518,7 @@ impl World {
 
     fn add(&mut self, shape: rp::SharedShape, spec: &Spec, pivot: DVec3, round: bool)
         -> Result<i64> {
+        let calm = self.calm();
         if !(spec.friction.is_finite() && spec.friction >= 0.0) {
             return bad("friction must be a finite number, zero or more");
         }
@@ -553,7 +554,7 @@ impl World {
             // Else the body has no mass until the next step, and a push
             // before it would be lost.
             let rest = w.sim.bodies[b].activation_mut();
-            rest.normalized_linear_threshold = CALM;
+            rest.normalized_linear_threshold = calm;
             rest.time_until_sleep = CALM_FOR;
             w.sim.bodies[b].recompute_mass_properties_from_colliders(&w.sim.colliders);
             (b, c, w.sim.bodies[b].mass())
@@ -651,9 +652,24 @@ impl World {
             return Ok(());
         }
         let handle = self.slot(id)?.body;
-        self.run(|w| w.sim.remove_body(handle))?;
+        self.run(|w| w.take_out(handle))?;
         self.forget(id);
         Ok(())
+    }
+
+    /// Removes a body from Rapier; those its joints held rest as if it had
+    /// never been there.
+    fn take_out(&mut self, handle: rp::RigidBodyHandle) {
+        let held: Vec<_> = self.sim.impulse_joints_with(handle)
+            .map(|(a, b, ..)| if a == handle { b } else { a }).collect();
+        self.sim.remove_body(handle);
+        self.set_rest(&held);
+    }
+
+    /// The threshold of a body no motor turns. Where nothing weighs nothing
+    /// comes to rest: what floats slowly goes on.
+    fn calm(&self) -> f32 {
+        if self.sim.gravity == rp::Vector::ZERO { -1.0 } else { CALM }
     }
 
     /// Drops a body Rapier no longer has, and its joints.
@@ -690,21 +706,32 @@ impl World {
         Ok([v.x as f64, v.y as f64, v.z as f64, w.x as f64, w.y as f64, w.z as f64])
     }
 
-    pub fn set_velocity(&mut self, id: i64, linear: [f64; 3], angular: Option<[f64; 3]>)
-        -> Result<()> {
-        let v = vec3(finite3(linear, "linear")?);
+    /// A None keeps what it has.
+    pub fn set_velocity(&mut self, id: i64, linear: Option<[f64; 3]>,
+                        angular: Option<[f64; 3]>) -> Result<()> {
+        let v = linear.map(|a| finite3(a, "linear")).transpose()?.map(vec3);
         let w = angular.map(|a| finite3(a, "angular")).transpose()?.map(vec3);
         let s = self.slot_mut(id)?;
         s.touched = true;
-        s.target = None;
+        let target = s.target.take();
         let (h, kind) = (s.body, s.kind);
         self.run(|me| {
             let b = &mut me.sim.bodies[h];
             if kind == Kind::Kinematic {
-                // Carried by its speed until it is placed again.
-                b.set_body_type(rp::RigidBodyType::KinematicVelocityBased, true);
+                // Carried by its speed until it is placed again, from where
+                // it was last placed; the speed that took it there is spent.
+                if b.body_type() != rp::RigidBodyType::KinematicVelocityBased {
+                    if let Some(pose) = target {
+                        b.set_position(pose, true);
+                    }
+                    b.set_body_type(rp::RigidBodyType::KinematicVelocityBased, true);
+                    b.set_linvel(rp::Vector::ZERO, true);
+                    b.set_angvel(rp::Vector::ZERO, true);
+                }
             }
-            b.set_linvel(v, true);
+            if let Some(v) = v {
+                b.set_linvel(v, true);
+            }
             if let Some(w) = w {
                 b.set_angvel(w, true);
             }
@@ -898,13 +925,14 @@ impl World {
     /// Lets these bodies fall asleep unless a motor is turning them: a slow
     /// one would stop for good.
     fn set_rest(&mut self, bodies: &[rp::RigidBodyHandle]) {
+        let calm = self.calm();
         for &h in bodies {
             let driven = self.sim.impulse_joints_with(h).any(|(_, _, _, j)| {
                 j.data.motor(rp::JointAxis::AngX)
                     .is_some_and(|m| m.target_vel != 0.0 && m.max_force > 0.0)
             });
             if let Some(b) = self.sim.bodies.get_mut(h) {
-                b.activation_mut().normalized_linear_threshold = if driven { -1.0 } else { CALM };
+                b.activation_mut().normalized_linear_threshold = if driven { -1.0 } else { calm };
             }
         }
     }
@@ -1096,7 +1124,7 @@ impl World {
             let pose = *b.position();
             let Some(pivot) = self.slots.get(&id).map(|s| s.pivot) else { continue };
             let m = self.pose_out(&pose, pivot);
-            self.sim.remove_body(h);
+            self.take_out(h);
             self.forget(id);
             self.lost.insert(id, m);
         }
@@ -1318,13 +1346,14 @@ impl PhysicsWorld {
         Ok(PyArray1::from_slice(py, &self.inner.velocity(id)?))
     }
 
-    /// ``angular`` None keeps the spin. A kinematic body goes on at this
+    /// None keeps what it has of either. A kinematic body goes on at this
     /// speed until placed again; a fixed one ignores it.
-    #[pyo3(signature = (id, linear, angular=None))]
-    fn set_velocity(&mut self, id: i64, linear: Doubles<'_>, angular: Option<Doubles<'_>>)
-        -> PyResult<()> {
+    #[pyo3(signature = (id, linear=None, angular=None))]
+    fn set_velocity(&mut self, id: i64, linear: Option<Doubles<'_>>,
+                    angular: Option<Doubles<'_>>) -> PyResult<()> {
+        let v = linear.as_ref().map(|v| three(v, "linear")).transpose()?;
         let w = angular.as_ref().map(|v| three(v, "angular")).transpose()?;
-        Ok(self.inner.set_velocity(id, three(&linear, "linear")?, w)?)
+        Ok(self.inner.set_velocity(id, v, w)?)
     }
 
     /// An ``impulse`` (N·s) at a world point, or at the centre of mass.
@@ -1538,7 +1567,7 @@ mod tests {
                         let mut s = turned(at(side * (1.0 + f), f * 2.0, -f * 1.7), f * 3.0);
                         s.ccd = k % 3 == 0;
                         let id = shape(&mut w, what, [0.05, 0.3][k / 2 % 2], &s);
-                        w.set_velocity(id, [-side * speed, speed * 0.1 * f, 0.0],
+                        w.set_velocity(id, Some([-side * speed, speed * 0.1 * f, 0.0]),
                                        Some([f * 20.0, 5.0, 0.0])).unwrap();
                         for i in 0..90 {
                             w.step(frames(kind, i)).unwrap();
@@ -1670,7 +1699,7 @@ mod tests {
             let log = w.add_cylinder(0.3, 1.0, &s).unwrap();
             assert!((w.mass(log).unwrap() / (std::f64::consts::PI * 90.0) - 1.0).abs() < 1e-3);
             let drum = w.add_cylinder(0.5, 0.8, &at(5.0, 0.0, 2.0)).unwrap();
-            w.set_velocity(log, [0.0, 1.0, 0.0], None).unwrap();
+            w.set_velocity(log, Some([0.0, 1.0, 0.0]), None).unwrap();
             run(&mut w, 600);
             assert!(w.asleep(&[log, drum]) && (0.5..4.0).contains(&place(&w, log).y));
             assert!(place(&w, drum).distance(DVec3::new(5.0, 0.0, 0.4)) < 0.05,
@@ -1718,7 +1747,7 @@ mod tests {
             }))
         };
         assert!(spot(&w).distance(O + DVec3::ONE) < 1e-6);
-        w.set_velocity(id, [0.0; 3], Some([0.0, 0.0, std::f64::consts::FRAC_PI_2])).unwrap();
+        w.set_velocity(id, Some([0.0; 3]), Some([0.0, 0.0, std::f64::consts::FRAC_PI_2])).unwrap();
         run(&mut w, 60);
         assert!(spot(&w).distance(O + DVec3::new(0.0, 1.0, 1.0)) < 2e-2, "{}", spot(&w) - O);
     }
@@ -1845,7 +1874,7 @@ mod tests {
                 let mut s = at(0.1, 0.2, 0.45);
                 s.bounce = bounce;
                 let ball = w.add_ball(0.15, &s).unwrap();
-                w.set_velocity(ball, [0.0, 0.0, -v], None).unwrap();
+                w.set_velocity(ball, Some([0.0, 0.0, -v]), None).unwrap();
                 let mut all = Vec::new();
                 for i in 0..60 {
                     w.step(frames(kind, i)).unwrap();
@@ -1863,7 +1892,7 @@ mod tests {
         let mut w = world();
         let id = w.add_ball(0.1, &at(0.0, 0.0, 0.0)).unwrap();
         w.sim.gravity = rp::Vector::ZERO;
-        w.set_velocity(id, [1.0, 0.0, 0.0], None).unwrap();
+        w.set_velocity(id, Some([1.0, 0.0, 0.0]), None).unwrap();
         for (dt, n) in [(0.0, 0), (-1.0, 0), (0.003, 0), (0.003, 1), (0.010, 1), (STEP, 1),
                         (0.0208, 1), (0.022, 2), (0.034, 2), (0.05, 3), (1.0, 4), (1e300, 4)] {
             assert_eq!(w.step(dt).unwrap(), n, "{dt}");
@@ -1900,7 +1929,7 @@ mod tests {
             run(&mut w, 120);
             assert!((place(&w, ram).x - t + 1.0).abs() < 1e-5 && w.sleeping(ram).unwrap());
             // By speed, too, however slow.
-            w.set_velocity(ram, [-0.02, 0.0, 0.0], None).unwrap();
+            w.set_velocity(ram, Some([-0.02, 0.0, 0.0]), None).unwrap();
             run(&mut w, 300);
             assert!((place(&w, ram).x - t + 1.1).abs() < 1e-3, "{}", place(&w, ram));
         }
@@ -1947,7 +1976,7 @@ mod tests {
         let v = w.velocity(b).unwrap();
         assert!((v[1] - 1.0).abs() < 1e-4 && (v[5] - 30.0).abs() < 0.1, "{v:?}");
         let c = w.add_ball(0.1, &at(0.0, 3.0, 5.0)).unwrap();
-        w.set_velocity(b, [0.0; 3], Some([0.0; 3])).unwrap();
+        w.set_velocity(b, Some([0.0; 3]), Some([0.0; 3])).unwrap();
         assert_eq!(w.blast([0.0, -1.0, 5.0], 2.0, 10.0).unwrap(), 1);
         assert!((w.velocity(b).unwrap()[1] - 5.0).abs() < 1e-4);
         assert_eq!(w.velocity(c).unwrap(), [0.0; 6]);

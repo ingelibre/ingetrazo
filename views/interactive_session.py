@@ -117,8 +117,11 @@ class InteractiveSession(QObject):
         if owner is self:
             vp._interactive_session = None
         self._call("on_end", reason, end_on_error=False)
+        # The view lives on: let go of the game and all it holds.
+        self.handler = None
         try:
             vp.update()
+            self.deleteLater()
         except RuntimeError:
             pass
 

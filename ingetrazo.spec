@@ -27,6 +27,8 @@ ROOT = Path(SPECPATH).resolve()
 
 # ── Bundled assets — destinations MIRROR the repo layout ─────────────────────
 datas = [
+    # The notices of what the Rust engine links in.
+    ('rust/ingetrazo_core/LICENSE-*', 'licenses'),
     ('resources/shaders/*.vert',   'resources/shaders'),
     ('resources/shaders/*.frag',   'resources/shaders'),
     # edges.geom: missing from 0.6.3, the view went blank with line types (#1541).
