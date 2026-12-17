@@ -199,10 +199,11 @@ Reglas comunes:
 **`simulate_physics` sirve para acomodar objetos y dar un vistazo, no es un
 cálculo estructural.** Nada se dobla, se agrieta ni está atornillado.
 
-- Cada objeto es un solo cuerpo rígido: su envolvente convexa. Los huecos y
-  voladizos cuentan como macizos, así que una mesa o una L son solo
-  aproximadas, y una silla metida bajo la mesa se solapa con ella. `notes`
-  nombra esos objetos.
+- Cada objeto es un solo cuerpo rígido, hecho con la envolvente convexa de
+  cada una de sus partes sueltas: una mesa de tablero y cuatro patas deja
+  sitio debajo para una silla. Una parte con huecos o voladizos propios, como
+  una L dibujada de una pieza, cuenta ahí como maciza; `notes` nombra esos
+  objetos.
 - Lo que se solapa al empezar se separa a empujones, y `notes` lo dice: el
   resultado ya no es solo obra del peso.
 - `ground` es la altura de un suelo horizontal (0 por defecto), `null` para

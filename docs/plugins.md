@@ -538,7 +538,9 @@ def on_frame(self, dt):
 ```
 
 Bodies are `add_box`, `add_ball`, `add_capsule`, `add_cylinder` and
-`add_hull` (the convex wrapping of a shape or of points), each with its
+`add_hull` (the convex wrapping of a shape or of points), and
+`add_compound([part, part…])`, one body of several such parts: a table with
+room under it. Each has its
 origin where the shape of the same name in `core.game` has it, so one
 placement serves both. `kind="fixed"` never moves; `kind="kinematic"` goes
 where you `place()` it and pushes what it meets (a lift, a crane's trolley);

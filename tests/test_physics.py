@@ -668,6 +668,7 @@ def test_one_whose_numbers_go_wild_is_let_go():
     lambda p: p.add_ball(1, matrix=np.eye(3)),
     lambda p: p.add_ball(1, kind="solid"),
     lambda p: p.add_cylinder(0.5, 0), lambda p: p.add_hull(np.zeros((0, 3))),
+    lambda p: p.add_compound([]), lambda p: p.add_compound([np.zeros((3, 3))]),
     lambda p: p.add_static(np.zeros((1, 3, 3))), lambda p: p.step(float("nan")),
     lambda p: p.blast((0, 0), 1, 1)])
 def test_nonsense_is_refused_and_leaves_nothing(call):
@@ -771,3 +772,20 @@ def test_without_gravity_what_is_slow_goes_on():
     b.velocity = (0.05, 0, 0)
     run(p, 10)
     assert b.position[0] == pytest.approx(0.5, abs=0.02)
+
+
+@engine
+def test_several_parts_are_one_body_with_room_between():
+    top = box(1.6, 0.9, 0.05).moved(placement((0, 0, 0.725)))
+    legs = [box(0.06, 0.06, 0.7).moved(placement((x, y, 0.35)))
+            for x in (-0.7, 0.7) for y in (-0.4, 0.4)]
+    p = grounded()
+    stool = p.add_box((0.4, 0.4, 0.4), (0, 0, 0.2))
+    table = p.add_compound([top, *legs], (0, 0, 0.2), density=600)
+    assert table.mass == pytest.approx(
+        600 * (1.6 * 0.9 * 0.05 + 4 * 0.06 * 0.06 * 0.7), rel=1e-3)
+    run(p, 2)
+    assert table.position[2] == pytest.approx(0, abs=0.005)
+    assert stool.position == pytest.approx((0, 0, 0.2), abs=0.005)
+    with pytest.raises(TypeError):
+        p.add_compound(top)

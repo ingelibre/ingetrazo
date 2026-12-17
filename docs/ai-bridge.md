@@ -203,9 +203,10 @@ Common rules:
 **`simulate_physics` is for staging and a quick look, not a structural
 calculation.** Nothing in it bends, cracks or is held by a screw.
 
-- Each object is one rigid body: its convex wrapping. Hollows and overhangs
-  count as solid, so a table or an L shape is only approximate, and a chair
-  pushed under a table overlaps it. The reply's `notes` name those objects.
+- Each object is one rigid body, made of the convex wrapping of each of its
+  loose parts: a table built of a top and four legs has room for a chair
+  under it. A part with hollows or overhangs of its own, like an L drawn in
+  one piece, counts as solid there; the reply's `notes` name those objects.
 - Objects that overlap something at the start are pushed apart; `notes` says
   so. What ends is then not what weight alone would do.
 - `ground` is the height of a level ground (0 by default), `null` for none.

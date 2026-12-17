@@ -854,8 +854,9 @@ TOOLS += [
             "Changes NOTHING unless apply is true: then they stay where "
             "they came to rest (drop furniture on a floor, pile a heap), "
             "in one undo step. For staging and a quick look, NOT a "
-            "structural calculation: each object is one rigid body, its "
-            "convex wrapping (a table or an L is only rough), and objects "
+            "structural calculation: each object is one rigid body, the "
+            "convex wrapping of each loose part (an L drawn in one piece is "
+            "only rough), and objects "
             "that overlap at the start are pushed apart. Read notes. Needs "
             "the Rust engine."),
         "inputSchema": {

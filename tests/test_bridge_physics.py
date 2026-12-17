@@ -264,8 +264,15 @@ def test_the_notes_name_what_is_rough(env):
     rug = Group(name="Rug")
     rug.mesh.add_face([V(5, 0, 1), V(6, 0, 1), V(6, 1, 1), V(5, 1, 1)])
     a, b = block("A", (9, 0, 0), (1, 1, 1)), block("B", (9.9, 0, 0), (1, 1, 1))
-    put(vp, top, rug, a, b)
-    out = _ok(bridge, "simulate_physics", {"names": ["Table", "Rug", "A", "B"]})
+    ell = Group(name="Ell")
+    side = [(0, 0), (1, 0), (1, 0.3), (0.3, 0.3), (0.3, 1), (0, 1)]
+    for y in (-3, -2):
+        ell.mesh.add_face([V(x, y, z) for x, z in side[::1 if y == -3 else -1]])
+    for (x, z), (u, w) in zip(side, side[1:] + side[:1]):
+        ell.mesh.add_face([V(x, -2, z), V(u, -2, w), V(u, -3, w), V(x, -3, z)])
+    put(vp, top, rug, a, b, ell)
+    out = _ok(bridge, "simulate_physics",
+              {"names": ["Table", "Rug", "A", "B", "Ell"]})
     got = by_name(out)
     assert got["Table"]["standing"]
     assert got["Rug"]["position"][2] == pytest.approx(0, abs=0.01)
@@ -273,9 +280,40 @@ def test_the_notes_name_what_is_rough(env):
         1, abs=0.02)
     rough, flat, apart = (next(n for n in out["notes"] if w in n)
                           for w in ("wrapping", "flat", "overlapped"))
-    assert "'Table'" in rough and "'A'" not in rough
+    assert "'Ell'" in rough and "'A'" not in rough and "'Table'" not in rough
     assert "'Rug'" in flat
     assert "'A'" in apart and "'B'" in apart and "'Table'" not in apart
+
+
+@engine
+@pytest.mark.parametrize("one_mesh", [False, True])
+def test_there_is_room_under_a_table(env, one_mesh):
+    """Dropped over a stool it clears it, whether its legs are groups of
+    their own or loose solids of one mesh."""
+    _win, vp, bridge = env
+    up = 0.3
+    pieces = [((0, 0, 0.7 + up), (1.6, 0.9, 0.05))] + [
+        ((x, y, up), (0.06, 0.06, 0.699)) for x in (0.1, 1.4)
+        for y in (0.1, 0.7)]
+    if one_mesh:
+        table = Group(name="Table")
+        for lo, size in pieces:
+            for f in box_mesh(lo, size).faces:
+                table.mesh.add_face(list(f.vertices))
+    else:
+        table = Group(box_mesh(*pieces[0]), name="Table")
+        table.adopt([Group(box_mesh(*p)) for p in pieces[1:]])
+        for leg in table.children:
+            leg.xform = QMatrix4x4()
+    stool = block("Stool", (0.6, 0.3, 0), (0.35, 0.35, 0.45))
+    put(vp, table, stool)
+    out = _ok(bridge, "simulate_physics", {"names": ["Table", "Stool"]})
+    got = by_name(out)
+    assert got["Stool"]["standing"]
+    assert got["Table"]["at_rest"]
+    assert got["Table"]["moved"] == pytest.approx(up, abs=0.01)
+    assert got["Table"]["turned"] < 0.5
+    assert not any("wrapping" in n or "overlapped" in n for n in out["notes"])
 
 
 @engine

@@ -473,6 +473,24 @@ class Physics:
                            density=density, friction=friction, bounce=bounce,
                            kind=kind, fast=fast)
 
+    def add_compound(self, parts, position=(0.0, 0.0, 0.0), *,
+                     density: float = 1000.0, friction: float = 0.6,
+                     bounce: float = 0.0, kind: str = "dynamic",
+                     fast: bool = False, matrix=None, **turn) -> Rigid:
+        """One body of several convex ``parts`` (1 to 256), each a
+        :class:`core.game.Shape` or (N, 3) points as for :meth:`add_hull`,
+        all from one origin, which goes to ``position``: a table is its top
+        and its legs, with room under it. Where two parts overlap, the mass
+        counts twice."""
+        if hasattr(parts, "triangles"):
+            raise TypeError("parts is a list of shapes or of (N, 3) points")
+        clouds = [np.ascontiguousarray(np.unique(np.asarray(
+            getattr(part, "triangles", part),
+            dtype=np.float64).reshape(-1, 3), axis=0)) for part in parts]
+        return self._solid("add_compound", (clouds,), position, matrix, turn,
+                           density=density, friction=friction, bounce=bounce,
+                           kind=kind, fast=fast)
+
     def clear(self) -> None:
         """Empty the world, the model too, to start again. What was drawn
         stays: it is the extension's to remove."""

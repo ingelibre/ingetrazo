@@ -3,11 +3,11 @@
 """Objects of the model let go under their own weight (0.6.6): what the AI
 bridge's ``simulate_physics`` answers «would it stand?» with.
 
-Each object is ONE rigid body, the skin stretched over it (a convex hull, or
-a box when that is what it comes to): its hollows count as solid, so a table or an L is only roughly itself, and
-the answer says which objects that is true of. Its parts welded together
-would be closer to it, but joints give: a table of welded boards dropped from
-a metre ended on its back. For staging and a quick look, never a structural
+Each object is ONE rigid body: a box when that is what it comes to, or the
+skin stretched over it (a convex hull), one for each of its loose parts, so a
+table made of a top and four legs has room under it. A part with hollows of
+its own (an L drawn in one piece) counts as solid, and the answer says which
+objects that is true of. For staging and a quick look, never a structural
 calculation: nothing here bends, cracks or holds by a screw.
 
 :func:`settle` only reads the document; :class:`PlaceGroupsCommand` is how
@@ -25,6 +25,8 @@ from core.history import Command
 #: More objects than this are not let go; the rest stay fixed.
 MAX_OBJECTS = 300
 MAX_SECONDS = 30.0
+#: Loose parts of one object, as the engine takes them.
+MAX_PARTS = 256
 #: Nobody can work while it runs: how long that may be, in real seconds.
 MAX_WALL = 20.0
 #: What still counts as standing: metres and degrees.
@@ -183,6 +185,61 @@ def _skin(points):
     if flat:
         p = np.concatenate([p - axes[2] * SHEET / 2, p + axes[2] * SHEET / 2])
     return p, middle, flat
+
+
+def _islands(tris) -> list:
+    """The triangles (T, 3, 3) of one piece, sorted into what hangs together
+    by its corners. Two of them are one when only the view's single
+    precision tells them apart."""
+    p = tris.reshape(-1, 3)
+    slack = 1e-6 + 4e-7 * float(np.abs(p).max())
+    rank = np.empty(p.shape, dtype=np.int64)
+    for k in range(3):
+        order = np.argsort(p[:, k], kind="stable")
+        rank[order, k] = np.concatenate(
+            [[0], np.cumsum(np.diff(p[order, k]) > slack)])
+    _p, at = np.unique(rank, axis=0, return_inverse=True)
+    at = at.reshape(-1, 3)
+    label = np.arange(int(at.max()) + 1)
+    while True:
+        low = label[at].min(axis=1)
+        new = label.copy()
+        for k in range(3):
+            np.minimum.at(new, at[:, k], low)
+        new = new[new]
+        if (new == label).all():
+            break
+        label = new
+    mine = label[at[:, 0]]
+    order = np.argsort(mine, kind="stable")
+    cuts = np.flatnonzero(np.diff(mine[order])) + 1
+    return [tris[i] for i in np.split(order, cuts)]
+
+
+def _volume(tris) -> float:
+    return abs(float(np.einsum("ij,ij->i", tris[:, 0], np.cross(
+        tris[:, 1], tris[:, 2])).sum())) / 6.0
+
+
+def _parts(tris, middle):
+    """``(points of each part, volume)`` about ``middle`` of an object of
+    several loose parts, or None: it is one, or too many, or nothing but
+    loose faces, which are better taken as the walls of one solid."""
+    out, solid, bodies = [], 0.0, 0
+    for piece in tris:
+        for island in _islands(piece):
+            island = island - middle
+            skin = _skin(island.reshape(-1, 3))
+            if skin is None:
+                continue
+            points, centre, flat = skin
+            out.append(points + centre)
+            if len(out) > MAX_PARTS:
+                return None
+            if not flat:
+                solid += _volume(island - centre)
+                bodies += 1
+    return (out, solid) if bodies and len(out) > 1 else None
 
 
 def _as_box(points, tris, middle):
@@ -350,10 +407,20 @@ def settle(viewport, groups, *, seconds: float = 5.0, ground=0.0,
         start = np.eye(4)
         start[:3, 3] = middle
         box = _as_box(points, np.concatenate(tris) - middle, middle)
+        parts = None if flat else _parts(tris, middle)
+        if box is not None and parts is not None:
+            # A table with its legs at the corners is wrapped by a box too.
+            if parts[1] < 0.95 * float(np.prod(box[0])):
+                box = None
+            else:
+                parts = None
         try:
             if box is not None:
                 start[:3, :3] = box[1]
                 body = world.add_box(box[0], matrix=start, density=density)
+            elif parts is not None:
+                body = world.add_compound(parts[0], tuple(middle),
+                                          density=density)
             else:
                 body = world.add_hull(points, tuple(middle), density=density)
         except ValueError:
@@ -364,11 +431,8 @@ def settle(viewport, groups, *, seconds: float = 5.0, ground=0.0,
         if flat:
             sheets.append(g)
             continue
-        solid = 0.0
-        for t in tris:
-            t = t - middle
-            solid += abs(float(np.einsum(
-                "ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum())) / 6.0
+        solid = (parts[1] if parts is not None
+                 else sum(_volume(t - middle) for t in tris))
         if solid < 0.95 * body.mass / density:
             hollow.append(g)
     if not things:
@@ -416,8 +480,8 @@ def settle(viewport, groups, *, seconds: float = 5.0, ground=0.0,
                      "of it, which is not falling: "
                      + _names([t.group for t in inside]))
     if hollow:
-        notes.append("taken as their convex wrapping, hollows and overhangs "
-                     "filled in, so only roughly: " + _names(hollow))
+        notes.append("taken as the convex wrapping of each part, hollows "
+                     "and overhangs filled in, so only roughly: " + _names(hollow))
     if sheets:
         notes.append(f"flat, given {SHEET * 1000:g} mm of thickness: "
                      + _names(sheets))
