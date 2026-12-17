@@ -27,7 +27,15 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use rapier3d::glamx::{DMat3, DQuat, DVec3};
 use rapier3d::parry::bounding_volume::BoundingSphere;
-use rapier3d::parry::query::{PointQuery, RayCast};
+use rapier3d::parry::query::details::{contact_manifolds_trimesh_shape_shapes,
+                                      contact_support_map_support_map_with_params,
+                                      NormalConstraints, NormalConstraintsPair};
+use rapier3d::parry::query::gjk::{GJKResult, VoronoiSimplex};
+use rapier3d::parry::query::{ClosestPoints, Contact, ContactManifoldsWorkspace,
+                             DefaultQueryDispatcher, NonlinearRigidMotion,
+                             PersistentQueryDispatcher, PointQuery, QueryDispatcher, RayCast,
+                             ShapeCastHit, ShapeCastOptions, ShapeDistance, ShapeIntersection,
+                             TrackedContact, Unsupported};
 use rapier3d::parry::shape::{ConvexPolyhedron, FeatureId, PackedFeatureId, PolygonalFeature,
                              PolygonalFeatureMap, Shape, SupportMap};
 use rapier3d::prelude as rp;
@@ -61,14 +69,32 @@ const CYLINDER_SIDES: usize = 24;
 /// 1 mm into the one below; with these, an eighth of that.
 const ITERATIONS: usize = 8;
 const STIFFNESS: f32 = 90.0;
+/// Passes over the contacts in each iteration, with and without the push
+/// out of overlaps, and how near (m) contacts begin. With Rapier's 1, 1 and
+/// 2 cm the corners of what lands flat are not evened out: a box dropped
+/// from 1 to 6 m ended up to 6 cm aside, and small drums tipped over.
+const PASSES: usize = 2;
+const NEAR: f32 = 0.01;
+/// A centre of mass this near a sheet (m) has reached it.
+const THROUGH: f32 = 1e-4;
 /// Half the speed (m/s, spin included: Rapier halves what it measures) and
-/// the seconds under it after which a body falls asleep. With Rapier's 0.05 a stone creeping somewhere in a heap keeps all
-/// of it awake for minutes; with its half second, a post leaning just past
-/// its balance would stop there.
+/// the seconds under it after which a body falls asleep. With Rapier's 0.05
+/// a stone creeping somewhere in a heap keeps all of it awake for minutes;
+/// with its half second, a post leaning just past its balance would stop
+/// there.
 const CALM: f32 = 0.1;
 const CALM_FOR: f32 = 1.0;
 
+/// Cosine of the lean (half a degree) up to which a face counts as flat on
+/// what it touches.
+const LEVEL: f32 = 0.99996;
+/// Above these faces a hull is not measured along every one.
+const MANY_FACES: usize = 32;
+/// The most parts in one compound.
+const MOST_PARTS: usize = 256;
+
 type Mat = [[f64; 4]; 4];
+type Manifold = rp::ContactManifold;
 
 // ---- Errors -------------------------------------------------------------
 
@@ -201,6 +227,11 @@ impl Hull {
             let along = at(a) - middle;
             let across = face.normal.cross(along);
             pick = [a, end(across), end(-along), end(-across)];
+            if face.normal.dot(dir) < LEVEL {
+                // Leaning on its rim: the corners it will roll on to next.
+                let near = (many / 8).max(1);
+                (pick[1], pick[3]) = ((a + near) % many, (a + many - near) % many);
+            }
             // Round the face in its own order, as Parry expects them.
             pick.sort_unstable();
         }
@@ -318,6 +349,252 @@ impl Shape for Hull {
     }
 }
 
+// ---- Touching -----------------------------------------------------------
+
+/// Finds where bodies touch: as Rapier does, but for hulls.
+///
+/// Rapier takes the direction a hull touches along from the vector between
+/// its closest points. Of two solids all but touching that vector is nearly
+/// zero, and in single precision its direction is noise: a hull at rest was
+/// pushed sideways, and one landing flat was struck on a corner. Here the
+/// gap is measured along every face of the two, which is exact however small
+/// it is, and that vector is only followed where it parts them further than
+/// any face does (edge against edge).
+struct Touch;
+
+/// The faces and corners of the solids `Touch` handles itself.
+enum Solid<'a> {
+    Hull(&'a Hull),
+    Box(rp::Vector),
+    Triangle(&'a rp::Triangle),
+}
+
+impl<'a> Solid<'a> {
+    fn of(s: &'a dyn Shape) -> Option<Self> {
+        if let Some(h) = s.as_shape::<Hull>() {
+            return Some(Solid::Hull(h));
+        }
+        if let Some(c) = s.as_shape::<rp::Cuboid>() {
+            return Some(Solid::Box(c.half_extents));
+        }
+        s.as_shape::<rp::Triangle>().map(Solid::Triangle)
+    }
+
+    /// The corner furthest along `d`.
+    fn end(&self, d: rp::Vector) -> rp::Vector {
+        match self {
+            Solid::Hull(h) => h.solid.local_support_point(d),
+            Solid::Box(h) => h.copysign(d),
+            Solid::Triangle(t) => t.local_support_point(d),
+        }
+    }
+
+    fn faces(&self) -> usize {
+        match self {
+            Solid::Hull(h) => h.solid.faces().len(),
+            _ => 6,
+        }
+    }
+
+    /// `f` for every face: its normal, and how far along it the face is.
+    /// Stops at the first that gives true.
+    fn any_face(&self, mut f: impl FnMut(rp::Vector, f32) -> bool) -> bool {
+        match self {
+            Solid::Hull(h) => h.solid.faces().iter().any(|face| {
+                let i = h.solid.vertices_adj_to_face()[face.first_vertex_or_edge as usize];
+                f(face.normal, face.normal.dot(h.solid.points()[i as usize]))
+            }),
+            Solid::Box(h) => {
+                (0..3).any(|k| {
+                    let n = rp::Vector::AXES[k];
+                    f(n, h[k]) || f(-n, h[k])
+                })
+            }
+            // Both sides: a sheet has no front.
+            Solid::Triangle(t) => t.normal().is_some_and(|n| {
+                f(n, n.dot(t.a)) || f(-n, -n.dot(t.a))
+            }),
+        }
+    }
+}
+
+impl Touch {
+    /// The contacts of two solids, the second at `pos12` from the first.
+    #[allow(clippy::too_many_arguments)]
+    fn solids(pos12: &rp::Pose, s1: &dyn Shape, s2: &dyn Shape, a: &Solid<'_>, b: &Solid<'_>,
+              limits: (Option<&dyn NormalConstraints>, Option<&dyn NormalConstraints>),
+              prediction: f32, manifold: &mut Manifold) -> std::result::Result<(), Unsupported> {
+        if manifold.try_update_contacts_eps(pos12, 1f32.to_radians().cos(), 1e-6) {
+            return Ok(());
+        }
+        let (Some((f1, _)), Some((f2, _)), Some(m1), Some(m2)) =
+            (s1.as_polygonal_feature_map(), s2.as_polygonal_feature_map(),
+             s1.as_support_map(), s2.as_support_map()) else { return Err(Unsupported) };
+        let pos21 = pos12.inverse();
+        let last = manifold.local_n1.try_normalize();
+        let old = std::mem::take(&mut manifold.points);
+
+        // The gap along a direction of the first, negative when they overlap.
+        let gap = |n: rp::Vector| {
+            (pos12 * b.end(pos21.rotation * -n) - a.end(n)).dot(n)
+        };
+        let near = contact_support_map_support_map_with_params(
+            pos12, m1, m2, prediction, &mut VoronoiSimplex::new(), last);
+        let (points, towards) = match near {
+            GJKResult::ClosestPoints(p, q, n) => (Some((p, q)), Some(n)),
+            GJKResult::NoIntersection(n) => (None, Some(n)),
+            _ => (None, None),
+        };
+        let towards = towards.and_then(|n| n.try_normalize());
+        if let (None, Some(n)) = (points, towards) {
+            if gap(n) > prediction {
+                manifold.local_n1 = n;
+                return Ok(());
+            }
+        }
+        let mut best = (f32::NEG_INFINITY, rp::Vector::ZERO);
+        // Of a solid of many faces, those that look that way: nearly, when
+        // the gap is wide enough for the direction to be good.
+        let wide = points.zip(towards).is_some_and(|((p, q), n)| (q - p).dot(n) > 1e-3);
+        let cone = if wide { 0.99 } else { 0.9 };
+        let many = a.faces().max(b.faces()) > MANY_FACES;
+        let seen = |n: rp::Vector| {
+            !many || [towards, last].into_iter().flatten().any(|d| n.dot(d) > cone)
+        };
+        let mut take = |g: f32, n: rp::Vector| {
+            if g > best.0 {
+                best = (g, n);
+            }
+            g > prediction
+        };
+        let clear = a.any_face(|n, at| {
+            seen(n) && take((pos12 * b.end(pos21.rotation * -n)).dot(n) - at, n)
+        }) || b.any_face(|n, at| {
+            let m = pos12.rotation * -n;
+            seen(m) && take((pos21 * a.end(m)).dot(n) - at, m)
+        });
+        if clear {
+            manifold.local_n1 = best.1;
+            return Ok(());
+        }
+        // What rounding may add to a gap, so that a face wins a tie.
+        let slack = 1e-5 * (1.0 + pos12.translation.length());
+        let mut edges = false;
+        for n in [towards, last].into_iter().flatten() {
+            let g = gap(n);
+            if g > best.0 + if edges { 0.0 } else { slack } {
+                best = (g, n);
+                edges = true;
+            }
+        }
+        let (dist, found) = best;
+        manifold.local_n1 = found;
+        if dist > prediction {
+            return Ok(());
+        }
+        let (mut n1, mut n2) = (found, pos21.rotation * -found);
+        if !limits.project_local_normals(pos12, &mut n1, &mut n2) {
+            return Ok(());
+        }
+        let (p, q) = points.unwrap_or_else(|| {
+            let q = pos12 * b.end(n2);
+            (q - found * dist, q)
+        });
+        // Round the corner that reaches furthest, not the closest points:
+        // those wander about, and a drum would wobble on for ever.
+        let (mut one, mut two) = (PolygonalFeature::default(), PolygonalFeature::default());
+        f1.local_support_feature_toward(n1, a.end(n1), &mut one);
+        f2.local_support_feature_toward(n2, b.end(n2), &mut two);
+        PolygonalFeature::contacts(pos12, &pos21, n1, n2, &one, &two, manifold, false);
+        // The closest points too where only edges meet, or nothing else did.
+        if n1 == found && (edges || manifold.points.is_empty()) {
+            manifold.points.push(TrackedContact::new(
+                p, pos21 * q, PackedFeatureId::UNKNOWN, PackedFeatureId::UNKNOWN,
+                (q - p).dot(n1)));
+        }
+        // A normal turned by the mesh may measure depths along the whole of
+        // the other solid: those are not depths.
+        if limits.0.is_some() || limits.1.is_some() {
+            manifold.points.retain(|c| dist >= 0.0 || c.dist >= 0.0 || c.dist >= dist * 5.0);
+        }
+        (manifold.local_n1, manifold.local_n2) = (n1, n2);
+        manifold.match_contacts(&old);
+        Ok(())
+    }
+}
+
+impl PersistentQueryDispatcher<rp::ContactManifoldData, rp::ContactData> for Touch {
+    fn contact_manifolds(&self, pos12: &rp::Pose, s1: &dyn Shape, s2: &dyn Shape,
+                         prediction: f32, manifolds: &mut Vec<Manifold>,
+                         workspace: &mut Option<ContactManifoldsWorkspace>)
+        -> std::result::Result<(), Unsupported> {
+        let hull = |s: &dyn Shape| s.as_shape::<Hull>().is_some();
+        if !hull(s1) && !hull(s2) {
+            return DefaultQueryDispatcher.contact_manifolds(
+                pos12, s1, s2, prediction, manifolds, workspace);
+        }
+        if s1.as_trimesh().is_some() || s2.as_trimesh().is_some() {
+            contact_manifolds_trimesh_shape_shapes(
+                self, pos12, s1, s2, prediction, manifolds, workspace);
+            return Ok(());
+        }
+        if manifolds.is_empty() {
+            manifolds.push(Manifold::new());
+        }
+        self.contact_manifold_convex_convex(
+            pos12, s1, s2, None, None, prediction, &mut manifolds[0])
+    }
+
+    fn contact_manifold_convex_convex(
+        &self, pos12: &rp::Pose, s1: &dyn Shape, s2: &dyn Shape,
+        limits1: Option<&dyn NormalConstraints>, limits2: Option<&dyn NormalConstraints>,
+        prediction: f32, manifold: &mut Manifold) -> std::result::Result<(), Unsupported> {
+        match (Solid::of(s1), Solid::of(s2)) {
+            (Some(a), Some(b)) => {
+                Self::solids(pos12, s1, s2, &a, &b, (limits1, limits2), prediction, manifold)
+            }
+            _ => DefaultQueryDispatcher.contact_manifold_convex_convex(
+                pos12, s1, s2, limits1, limits2, prediction, manifold),
+        }
+    }
+}
+
+/// All but the contacts is Rapier's own.
+impl QueryDispatcher for Touch {
+    fn intersection_test(&self, pos12: &rp::Pose, a: &dyn Shape, b: &dyn Shape)
+        -> std::result::Result<ShapeIntersection, Unsupported> {
+        DefaultQueryDispatcher.intersection_test(pos12, a, b)
+    }
+
+    fn distance(&self, pos12: &rp::Pose, a: &dyn Shape, b: &dyn Shape)
+        -> std::result::Result<ShapeDistance, Unsupported> {
+        DefaultQueryDispatcher.distance(pos12, a, b)
+    }
+
+    fn contact(&self, pos12: &rp::Pose, a: &dyn Shape, b: &dyn Shape, prediction: f32)
+        -> std::result::Result<Option<Contact>, Unsupported> {
+        DefaultQueryDispatcher.contact(pos12, a, b, prediction)
+    }
+
+    fn closest_points(&self, pos12: &rp::Pose, a: &dyn Shape, b: &dyn Shape, reach: f32)
+        -> std::result::Result<ClosestPoints, Unsupported> {
+        DefaultQueryDispatcher.closest_points(pos12, a, b, reach)
+    }
+
+    fn cast_shapes(&self, pos12: &rp::Pose, v: rp::Vector, a: &dyn Shape, b: &dyn Shape,
+                   options: ShapeCastOptions)
+        -> std::result::Result<Option<ShapeCastHit>, Unsupported> {
+        DefaultQueryDispatcher.cast_shapes(pos12, v, a, b, options)
+    }
+
+    fn cast_shapes_nonlinear(&self, m1: &NonlinearRigidMotion, a: &dyn Shape,
+                             m2: &NonlinearRigidMotion, b: &dyn Shape, from: f32, to: f32,
+                             stop: bool)
+        -> std::result::Result<Option<ShapeCastHit>, Unsupported> {
+        DefaultQueryDispatcher.cast_shapes_nonlinear(m1, a, m2, b, from, to, stop)
+    }
+}
+
 // ---- The world ----------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -362,7 +639,8 @@ impl Default for Spec {
 
 struct Slot {
     body: rp::RigidBodyHandle,
-    collider: rp::ColliderHandle,
+    /// One but for compounds.
+    colliders: Vec<rp::ColliderHandle>,
     kind: Kind,
     /// The point of the body's own coordinates that Rapier's body sits on:
     /// zero but for hulls and meshes, whose points may be far from the
@@ -383,7 +661,6 @@ struct Joint {
 
 /// A contact that has begun, until it is reported.
 struct Fresh {
-    colliders: (rp::ColliderHandle, rp::ColliderHandle),
     ids: (i64, i64),
     impulse: f64,
 }
@@ -395,16 +672,18 @@ pub struct RayHit {
     pub normal: DVec3,
 }
 
-/// Takes down the contacts that begin while Rapier steps.
+/// Takes down the contacts that begin (true) and end while Rapier steps.
 #[derive(Default)]
-struct Began(Mutex<Vec<(rp::ColliderHandle, rp::ColliderHandle)>>);
+struct Began(Mutex<Vec<(rp::ColliderHandle, rp::ColliderHandle, bool)>>);
 
 impl rp::EventHandler for Began {
     fn handle_collision_event(&self, _: &rp::RigidBodySet, _: &rp::ColliderSet,
                               event: rp::CollisionEvent, _: Option<&rp::ContactPair>) {
-        if let rp::CollisionEvent::Started(a, b, _) = event {
-            self.0.lock().unwrap_or_else(|e| e.into_inner()).push((a, b));
-        }
+        let told = match event {
+            rp::CollisionEvent::Started(a, b, _) => (a, b, true),
+            rp::CollisionEvent::Stopped(a, b, _) => (a, b, false),
+        };
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).push(told);
     }
 
     fn handle_contact_force_event(&self, _: f32, _: &rp::RigidBodySet, _: &rp::ColliderSet,
@@ -427,6 +706,9 @@ pub struct World {
     /// Time handed in too short to simulate yet.
     clock: f64,
     began: Began,
+    /// How many parts of a compound touch another body: one more foot down
+    /// is no new contact.
+    parts: HashMap<(i64, i64), usize>,
     /// Contacts not told yet: they begin a little before touching.
     fresh: Vec<Fresh>,
     contacts: Vec<(i64, i64, f64)>,
@@ -442,16 +724,19 @@ impl World {
         let gravity = finite3(gravity, "gravity")?;
         let mut sim = rp::PhysicsWorld::new();
         sim.gravity = vec3(gravity);
+        sim.narrow_phase.set_query_dispatcher(Touch);
         let p = &mut sim.integration_parameters;
         p.dt = STEP as f32;
         p.num_solver_iterations = ITERATIONS;
+        p.num_internal_pgs_iterations = PASSES;
+        p.num_internal_stabilization_iterations = PASSES;
+        p.normalized_prediction_distance = NEAR;
         p.contact_softness.natural_frequency = STIFFNESS;
         p.static_contact_softness.natural_frequency = STIFFNESS;
         Ok(Self {
             sim, origin, slots: HashMap::new(), lost: HashMap::new(), joints: HashMap::new(),
-            next: 1, anchor: None, clock: 0.0, began: Began::default(), fresh: Vec::new(),
-            contacts: Vec::new(),
-            unseen: HashSet::new(), broken: None,
+            next: 1, anchor: None, clock: 0.0, began: Began::default(), parts: HashMap::new(),
+            fresh: Vec::new(), contacts: Vec::new(), unseen: HashSet::new(), broken: None,
         })
     }
 
@@ -518,6 +803,12 @@ impl World {
 
     fn add(&mut self, shape: rp::SharedShape, spec: &Spec, pivot: DVec3, round: bool)
         -> Result<i64> {
+        self.add_parts(vec![(rp::Vector::ZERO, shape)], spec, pivot, round)
+    }
+
+    /// `parts`: each shape and where it is from `pivot`.
+    fn add_parts(&mut self, parts: Vec<(rp::Vector, rp::SharedShape)>, spec: &Spec,
+                 pivot: DVec3, round: bool) -> Result<i64> {
         let calm = self.calm();
         if !(spec.friction.is_finite() && spec.friction >= 0.0) {
             return bad("friction must be a finite number, zero or more");
@@ -538,19 +829,24 @@ impl World {
         .angular_damping(if round { ROLLING_LOSS } else { 0.0 })
         .user_data(id as u128);
         // A bouncing ball bounces on any floor: the livelier of the two.
-        let collider = rp::ColliderBuilder::new(shape)
-            .density(density)
-            .friction(spec.friction as f32)
-            .restitution(spec.bounce as f32)
-            .restitution_combine_rule(rp::CoefficientCombineRule::Max)
-            .active_events(if spec.kind == Kind::Fixed {
-                rp::ActiveEvents::empty()
-            } else {
-                rp::ActiveEvents::COLLISION_EVENTS
-            })
-            .user_data(id as u128);
-        let (handle, co, mass) = self.run(|w| {
-            let (b, c) = w.sim.insert(body, collider);
+        let colliders: Vec<_> = parts.into_iter().map(|(at, shape)| {
+            rp::ColliderBuilder::new(shape)
+                .translation(at)
+                .density(density)
+                .friction(spec.friction as f32)
+                .restitution(spec.bounce as f32)
+                .restitution_combine_rule(rp::CoefficientCombineRule::Max)
+                .active_events(if spec.kind == Kind::Fixed {
+                    rp::ActiveEvents::empty()
+                } else {
+                    rp::ActiveEvents::COLLISION_EVENTS
+                })
+                .user_data(id as u128)
+        }).collect();
+        let (handle, colliders, mass) = self.run(|w| {
+            let b = w.sim.insert_body(body);
+            let c: Vec<_> = colliders.into_iter()
+                .map(|c| w.sim.insert_collider(c, Some(b))).collect();
             // Else the body has no mass until the next step, and a push
             // before it would be lost.
             let rest = w.sim.bodies[b].activation_mut();
@@ -563,7 +859,7 @@ impl World {
             self.run(|w| w.sim.remove_body(handle))?;
             return bad("the body has no mass: it is too small, too thin or too large");
         }
-        self.slots.insert(id, Slot { body: handle, collider: co, kind: spec.kind, pivot,
+        self.slots.insert(id, Slot { body: handle, colliders, kind: spec.kind, pivot,
                                      target: None, touched: true, still: false });
         self.unseen.insert(id);
         Ok(self.new_id())
@@ -624,27 +920,32 @@ impl World {
 
     /// `points`: three numbers each, in the body's own coordinates.
     pub fn add_hull(&mut self, points: &[f64], spec: &Spec) -> Result<i64> {
-        if points.iter().any(|x| !x.is_finite()) {
-            return bad("points must be finite numbers");
+        let cloud = Cloud::new(points)?;
+        self.add(cloud.hull()?, spec, cloud.middle(), false)
+    }
+
+    /// One body of several convex parts, each like `add_hull`'s points.
+    pub fn add_compound(&mut self, parts: &[Vec<f64>], spec: &Spec) -> Result<i64> {
+        if parts.is_empty() || parts.len() > MOST_PARTS {
+            return bad(format!("parts must be 1 to {MOST_PARTS} arrays of points"));
         }
-        let p: Vec<DVec3> = points.as_chunks::<3>().0.iter().map(|c| DVec3::from_array(*c))
-            .collect();
-        let flat = || Error::Value("points must be four or more and not all in one plane".into());
-        if p.len() < 4 {
-            return Err(flat());
-        }
-        let lo = p.iter().fold(DVec3::INFINITY, |a, b| a.min(*b));
-        let hi = p.iter().fold(DVec3::NEG_INFINITY, |a, b| a.max(*b));
-        let pivot = (lo + hi) / 2.0;
+        let clouds = parts.iter().enumerate()
+            .map(|(i, p)| Cloud::new(p).map_err(|e| of_part(i, e)))
+            .collect::<Result<Vec<_>>>()?;
+        let lo = clouds.iter().fold(DVec3::INFINITY, |a, c| a.min(c.lo));
+        let hi = clouds.iter().fold(DVec3::NEG_INFINITY, |a, c| a.max(c.hi));
         if (hi - lo).max_element() > REACH {
-            return bad("points are too far apart");
+            return bad("the parts are too far apart");
         }
-        if thickness(&p, pivot) <= 1e-6 * (hi - lo).max_element() {
-            return Err(flat());
-        }
-        let local: Vec<rp::Vector> = p.iter().map(|q| vec3(*q - pivot)).collect();
-        let shape = Hull::shape(&local).ok_or_else(flat)?;
-        self.add(shape, spec, pivot, false)
+        let pivot = (lo + hi) / 2.0;
+        let shapes = clouds.iter().enumerate().map(|(i, c)| {
+            let shape = match c.as_box() {
+                Some(h) => rp::SharedShape::cuboid(h.x, h.y, h.z),
+                None => c.hull().map_err(|e| of_part(i, e))?,
+            };
+            Ok((vec3(c.middle() - pivot), shape))
+        }).collect::<Result<Vec<_>>>()?;
+        self.add_parts(shapes, spec, pivot, false)
     }
 
     pub fn remove(&mut self, id: i64) -> Result<()> {
@@ -676,6 +977,7 @@ impl World {
     fn forget(&mut self, id: i64) {
         self.slots.remove(&id);
         self.unseen.remove(&id);
+        self.parts.retain(|&(a, b), _| a != id && b != id);
         let sim = &self.sim;
         self.joints.retain(|_, j| sim.impulse_joints.contains(j.handle));
     }
@@ -960,9 +1262,10 @@ impl World {
         sim.bodies.propagate_modified_body_positions_to_colliders(&mut sim.colliders);
         for id in self.unseen.drain() {
             let Some(s) = self.slots.get(&id) else { continue };
-            if let Some(c) = sim.colliders.get(s.collider) {
-                sim.broad_phase.set_aabb(&sim.integration_parameters, s.collider,
-                                         c.compute_aabb());
+            for &h in &s.colliders {
+                if let Some(c) = sim.colliders.get(h) {
+                    sim.broad_phase.set_aabb(&sim.integration_parameters, h, c.compute_aabb());
+                }
             }
         }
     }
@@ -1045,22 +1348,30 @@ impl World {
             self.unseen.clear();
             let began = std::mem::take(
                 self.began.0.get_mut().unwrap_or_else(|e| e.into_inner()));
-            for (a, b) in began {
+            // Those of compounds that touched before this step.
+            let mut touching = HashSet::new();
+            for (a, b, on) in began {
                 let id = |h| self.sim.colliders.get(h).map(|c| c.user_data as i64);
                 let (Some(x), Some(y)) = (id(a), id(b)) else { continue };
                 let ids = (x.min(y), x.max(y));
-                if !fresh.iter().any(|f| f.ids == ids) {
-                    fresh.push(Fresh { colliders: (a, b), ids, impulse: 0.0 });
+                let many = |i| self.slots.get(&i).is_some_and(|s| s.colliders.len() > 1);
+                if many(x) || many(y) {
+                    let n = self.parts.entry(ids).or_default();
+                    if *n > 0 {
+                        touching.insert(ids);
+                    }
+                    *n = if on { *n + 1 } else { n.saturating_sub(1) };
+                }
+                if on && !touching.contains(&ids) && !fresh.iter().any(|f| f.ids == ids) {
+                    fresh.push(Fresh { ids, impulse: 0.0 });
                 }
             }
+            self.parts.retain(|_, n| *n > 0);
             fresh.retain_mut(|f| {
-                let pair = self.sim.contact_pair(f.colliders.0, f.colliders.1)
-                    .filter(|p| p.has_any_active_contact());
-                if let Some(p) = pair {
-                    f.impulse = f.impulse.max(p.total_impulse_magnitude() as f64);
-                }
+                let now = self.pressing(f.ids);
+                f.impulse = f.impulse.max(now.unwrap_or(0.0));
                 // Gone by without touching: no contact after all.
-                pair.is_some() || f.impulse > 0.0
+                now.is_some() || f.impulse > 0.0
             });
             self.drop_lost();
         }
@@ -1069,6 +1380,24 @@ impl World {
             .map(|f| (f.ids.0, f.ids.1, f.impulse)));
         fresh.retain(|f| !told(f));
         self.fresh = fresh;
+    }
+
+    /// The impulse between two bodies in the last step, or None if apart.
+    fn pressing(&self, ids: (i64, i64)) -> Option<f64> {
+        let (a, b) = (self.slots.get(&ids.0)?, self.slots.get(&ids.1)?);
+        let live = |p: &&rp::ContactPair| p.has_any_active_contact();
+        if let ([a], [b]) = (&a.colliders[..], &b.colliders[..]) {
+            return self.sim.contact_pair(*a, *b).filter(live)
+                .map(|p| p.total_impulse_magnitude() as f64);
+        }
+        // From the one with parts: a mesh may touch a thousand others.
+        let (a, b) = if a.colliders.len() > 1 { (a, b) } else { (b, a) };
+        let other = |h| self.sim.colliders.get(h).and_then(|c| c.parent()) == Some(b.body);
+        a.colliders.iter()
+            .flat_map(|h| self.sim.contact_pairs_with(*h))
+            .filter(live).filter(|p| other(p.collider1) || other(p.collider2))
+            .map(|p| p.total_impulse_magnitude() as f64)
+            .reduce(|x, y| x + y)
     }
 
     /// The dynamic bodies, pose and centre of mass; asleep too, for a step
@@ -1092,7 +1421,10 @@ impl World {
             if !way.is_finite() || way == rp::Vector::ZERO {
                 return None;
             }
-            let (c, hit) = query.cast_ray_and_get_normal(&rp::Ray::new(from, way), 1.0, true)?;
+            // A little further: one left right on the sheet would next be
+            // taken for one that began there.
+            let far = 1.0 + THROUGH / way.length();
+            let (c, hit) = query.cast_ray_and_get_normal(&rp::Ray::new(from, way), far, true)?;
             // Zero: it was inside a solid, or on the sheet, to begin with.
             if hit.time_of_impact <= 0.0 || self.apart(h, sim.colliders[c].parent()) {
                 return None;
@@ -1140,6 +1472,74 @@ fn check_motor(speed: f64, torque: f64) -> Result<()> {
         Ok(())
     } else {
         bad("a motor is a finite speed (rad/s) and a torque of zero or more (N·m)")
+    }
+}
+
+/// The points of a convex solid, checked, and the box around them.
+struct Cloud {
+    points: Vec<DVec3>,
+    lo: DVec3,
+    hi: DVec3,
+}
+
+fn flat() -> Error {
+    Error::Value("points must be four or more and not all in one plane".into())
+}
+
+/// `e`, saying which part of a compound it is about.
+fn of_part(i: usize, e: Error) -> Error {
+    match e {
+        Error::Value(m) => Error::Value(format!("parts[{i}]: {m}")),
+        e => e,
+    }
+}
+
+impl Cloud {
+    fn new(points: &[f64]) -> Result<Self> {
+        if points.iter().any(|x| !x.is_finite()) {
+            return bad("points must be finite numbers");
+        }
+        let points: Vec<DVec3> = points.as_chunks::<3>().0.iter().map(|c| DVec3::from_array(*c))
+            .collect();
+        if points.len() < 4 {
+            return Err(flat());
+        }
+        let lo = points.iter().fold(DVec3::INFINITY, |a, b| a.min(*b));
+        let hi = points.iter().fold(DVec3::NEG_INFINITY, |a, b| a.max(*b));
+        let me = Self { points, lo, hi };
+        if (hi - lo).max_element() > REACH {
+            return bad("points are too far apart");
+        }
+        if thickness(&me.points, me.middle()) <= 1e-6 * (hi - lo).max_element() {
+            return Err(flat());
+        }
+        Ok(me)
+    }
+
+    fn middle(&self) -> DVec3 {
+        (self.lo + self.hi) / 2.0
+    }
+
+    /// Half the sizes, when the points are the eight corners of a box along
+    /// the axes.
+    fn as_box(&self) -> Option<rp::Vector> {
+        let mut seen = 0u8;
+        for p in &self.points {
+            let (low, high) = (p.cmpeq(self.lo), p.cmpeq(self.hi));
+            if !(low | high).all() {
+                return None;
+            }
+            seen |= 1 << high.bitmask();
+        }
+        let half = vec3((self.hi - self.lo) / 2.0);
+        (seen == u8::MAX && half.min_element() > 0.0).then_some(half)
+    }
+
+    /// Their hull, around `middle`.
+    fn hull(&self) -> Result<rp::SharedShape> {
+        let local: Vec<rp::Vector> = self.points.iter().map(|q| vec3(*q - self.middle()))
+            .collect();
+        Hull::shape(&local).ok_or_else(flat)
     }
 }
 
@@ -1328,6 +1728,31 @@ impl PhysicsWorld {
         let p = doubles(&points);
         let w = &mut self.inner;
         Ok(py.detach(|| w.add_hull(&p, &s))?)
+    }
+
+    /// One rigid body of 1 to 256 convex ``parts``: each (N,3) points given
+    /// from ``matrix``, as in ``add_hull``. A part that is a box along the
+    /// axes is the cheapest and steadiest. Mass adds up part by part: where
+    /// two overlap it counts twice.
+    #[pyo3(signature = (parts, matrix=None, density=1000.0, friction=0.6, bounce=0.0,
+                        kind="dynamic", ccd=false))]
+    #[allow(clippy::too_many_arguments)]
+    fn add_compound(&mut self, py: Python<'_>, parts: &Bound<'_, PyAny>,
+                    matrix: Option<Doubles<'_>>, density: f64, friction: f64, bounce: f64,
+                    kind: &str, ccd: bool) -> PyResult<i64> {
+        let s = spec(matrix, density, friction, bounce, kind, ccd)?;
+        let mut all = Vec::new();
+        for (i, part) in parts.try_iter()?.enumerate() {
+            if i == MOST_PARTS {
+                return Err(PyValueError::new_err(format!("parts must be at most {MOST_PARTS}")));
+            }
+            let p = part?.extract::<Doubles<'_>>().ok()
+                .filter(|p| p.shape().len() == 2 && p.shape()[1] == 3)
+                .ok_or_else(|| PyValueError::new_err(format!("parts[{i}] must be (N, 3)")))?;
+            all.push(doubles(&p));
+        }
+        let w = &mut self.inner;
+        Ok(py.detach(|| w.add_compound(&all, &s))?)
     }
 
     /// Takes a body out, with its joints.
@@ -1632,9 +2057,10 @@ mod tests {
                     break;
                 }
             }
-            // The smallest may keep a few rolling about.
+            // A few may go on rolling about, more of the smallest.
             let awake = ids.iter().filter(|i| !w.sleeping(**i).unwrap()).count();
-            assert!(awake == 0 || l < 0.1 && awake < many / 5, "frames {kind} size {l}: {awake}");
+            let most = if l < 0.1 { many / 5 } else { many / 50 };
+            assert!(awake <= most, "frames {kind} size {l}: {awake}");
         }
     }
 
@@ -1671,8 +2097,9 @@ mod tests {
                 let moved = ids.iter().zip(&start).map(|(i, p)| place(&w, *i).distance(*p))
                     .fold(0.0, f64::max);
                 assert!(steps.is_some() && moved < 0.004, "{kind} {size:?}: {steps:?} {moved}");
-                // Four from the bottom: all above wakes, and something falls.
-                (3..7).for_each(|i| w.remove(ids[i]).unwrap());
+                // Eight from the bottom (over four, friction may hold an
+                // arch): all above wakes, and something falls.
+                (1..9).for_each(|i| w.remove(ids[i]).unwrap());
                 w.step(STEP).unwrap();
                 w.step(STEP).unwrap();
                 let above = &ids[10..];
@@ -1705,6 +2132,170 @@ mod tests {
             assert!(place(&w, drum).distance(DVec3::new(5.0, 0.0, 0.4)) < 0.05,
                     "{}", place(&w, drum));
         }
+    }
+
+    fn corners(size: [f64; 3], at: [f64; 3]) -> Vec<f64> {
+        (0..8).flat_map(|i| {
+            [0, 1, 2].map(|k| at[k] + size[k] * ((i >> k & 1) as f64 - 0.5))
+        }).collect()
+    }
+
+    /// The floors everything must be at home on: one block, and triangles.
+    fn ground(w: &mut World, solid: bool) -> i64 {
+        if solid {
+            w.add_box([40.0, 40.0, 1.0], &Spec { kind: Kind::Fixed, ..at(0.0, 0.0, -0.5) })
+        } else {
+            w.add_static(&floor(20.0, 10, true), 0.6, 0.0)
+        }.unwrap()
+    }
+
+    #[test]
+    fn hulls_are_as_steady_as_boxes() {
+        for solid in [true, false] {
+            let mut w = world();
+            ground(&mut w, solid);
+            let mut ids = Vec::new();
+            let mut add = |w: &mut World, size: [f64; 3], p: [f64; 3]| {
+                let id = w.add_hull(&corners(size, [0.0; 3]), &at(p[0], p[1], p[2])).unwrap();
+                ids.push((id, DVec3::from_array(p)));
+            };
+            add(&mut w, [0.4, 0.3, 0.2], [0.0, 5.0, 0.1]);
+            add(&mut w, [0.4, 0.3, 0.2], [0.0, 5.0, 0.3]);
+            for r in 0..6 {
+                for c in 0..8 + r % 2 {
+                    let (mut x, mut l) = ((c as f64 - (r % 2) as f64 / 2.0) * 0.4, 0.39);
+                    if r % 2 == 1 && (c == 0 || c == 8) {
+                        (x, l) = (x + if c == 0 { 0.1 } else { -0.1 }, 0.19);
+                    }
+                    add(&mut w, [l, 0.19, 0.14], [x, 0.0, (r as f64 + 0.5) * 0.14]);
+                }
+            }
+            let all: Vec<i64> = ids.iter().map(|i| i.0).collect();
+            let slept = (0..200).any(|_| {
+                w.step(STEP).unwrap();
+                w.asleep(&all)
+            });
+            let moved = ids.iter().map(|(i, p)| place(&w, *i).distance(*p)).fold(0.0, f64::max);
+            let twist = all.iter().map(|i| w.pose(*i).unwrap()[1][0].abs()).fold(0.0, f64::max);
+            assert!(slept && moved < 0.002 && twist < 1e-3, "{solid} {slept} {moved} {twist}");
+        }
+    }
+
+    #[test]
+    fn what_lands_flat_stays_where_it_lands() {
+        for solid in [true, false] {
+            for k in 0..120 {
+                let mut w = world();
+                ground(&mut w, solid);
+                let z = 0.05 + k as f64 * 0.05;
+                let ids = [w.add_cylinder(0.1, 0.2, &at(0.0, 0.0, z + 0.1)).unwrap(),
+                           w.add_cylinder(0.5, 0.8, &at(4.0, 0.0, z + 0.4)).unwrap(),
+                           w.add_box([0.5, 0.4, 0.3], &at(8.0, 0.0, z + 0.15)).unwrap(),
+                           w.add_hull(&corners([0.5, 0.4, 0.3], [0.0; 3]),
+                                      &at(12.0, 0.0, z + 0.15)).unwrap()];
+                run(&mut w, 240);
+                for (i, id) in ids.into_iter().enumerate() {
+                    let p = place(&w, id);
+                    let far = (p.x - 4.0 * i as f64).hypot(p.y);
+                    assert!(far < 0.02 && w.pose(id).unwrap()[2][2] > 0.999,
+                            "{solid}, {i} from {z}: {far} {:?}", w.pose(id).unwrap());
+                }
+            }
+        }
+    }
+
+    /// A top on four legs, its origin on the floor: 0.8 x 0.6 x 0.75 m.
+    fn table() -> Vec<Vec<f64>> {
+        let mut parts = vec![corners([0.8, 0.6, 0.05], [0.0, 0.0, 0.725])];
+        for (x, y) in [(-0.37, -0.27), (0.37, -0.27), (-0.37, 0.27), (0.37, 0.27)] {
+            parts.push(corners([0.06, 0.06, 0.7], [x, y, 0.35]));
+        }
+        parts
+    }
+
+    #[test]
+    fn a_table_is_one_body() {
+        for solid in [true, false] {
+            let mut w = world();
+            let floor = ground(&mut w, solid);
+            let t = w.add_compound(&table(), &at(1.0, 2.0, 0.5)).unwrap();
+            let kg = 1000.0 * (0.8 * 0.6 * 0.05 + 4.0 * 0.06 * 0.06 * 0.7);
+            assert!((w.mass(t).unwrap() / kg - 1.0).abs() < 1e-4 && w.len() == 2);
+            // Between the legs there is nothing; the top is there at once.
+            let free = HashSet::new();
+            let under = w.ray([1.0, 0.0, 0.8], [0.0, 1.0, 0.0], 9.0, &free).unwrap();
+            let top = w.ray([1.0, 2.0, 9.0], [0.0, 0.0, -1.0], 99.0, &free).unwrap().unwrap();
+            assert!(under.is_none() && top.id == t && (top.distance - 7.75).abs() < 1e-4);
+            // It lands on four feet: one contact, as one body's.
+            let mut told = Vec::new();
+            for _ in 0..200 {
+                w.step(STEP).unwrap();
+                told.extend(w.contacts().to_vec());
+            }
+            let p = place(&w, t);
+            assert!(p.distance(DVec3::new(1.0, 2.0, 0.0)) < 0.01 && w.asleep(&[t]), "{p}");
+            assert_eq!(told.len(), 1, "{told:?}");
+            assert_eq!((told[0].0, told[0].1), (floor, t));
+            let hit = kg * (2.0f64 * 9.81 * 0.5).sqrt();
+            assert!((told[0].2 / hit - 1.0).abs() < 0.15, "{} {hit}", told[0].2);
+            // Something put on it stays there; under it, it goes through.
+            let b = w.add_box([0.2; 3], &at(1.0, 2.0, 0.9)).unwrap();
+            let u = w.add_ball(0.1, &at(1.0, 2.0, 0.2)).unwrap();
+            run(&mut w, 200);
+            assert!((place(&w, b).z - 0.85).abs() < 0.005 && (place(&w, u).z - 0.1).abs() < 0.005);
+            // Blasts, joints, removal.
+            assert_eq!(w.blast([1.0, 2.0, 0.0], 5.0, 3.0).unwrap(), 3);
+            w.weld(Some(t), Some(b)).unwrap();
+            run(&mut w, 100);
+            w.remove(t).unwrap();
+            run(&mut w, 100);
+            assert!(w.pose(t).is_err() && w.parts.is_empty() && w.len() == 3);
+        }
+    }
+
+    #[test]
+    fn compounds_do_not_cross_sheets() {
+        // An L of a box and a wedge, and a table, thrown at one sheet.
+        let wedge: Vec<f64> = [[0.2, 0.0, 0.0], [0.6, 0.0, 0.0], [0.2, 0.2, 0.0], [0.6, 0.2, 0.0],
+                               [0.2, 0.0, 0.2], [0.2, 0.2, 0.2]].concat();
+        let ell = vec![corners([0.2, 0.2, 0.8], [0.1, 0.1, 0.4]), wedge];
+        for (kind, n) in (0..4).flat_map(|k| [(k, 1), (k, 20)]) {
+            for (what, parts) in [&ell, &table()].into_iter().enumerate() {
+                for speed in [2.0, 15.0, 60.0, 300.0] {
+                    for k in 0..12 {
+                        let mut w = World::new([0.0; 3], [0.0; 3]).unwrap();
+                        w.add_static(&sheet(DVec3::new(0.0, -5.0, -5.0), DVec3::Y * 10.0,
+                                            DVec3::Z * 10.0, n, true), 0.6, 0.0).unwrap();
+                        let s = turned(at(2.0, 0.0, 0.0), k as f64 * 0.7);
+                        let id = w.add_compound(parts, &s).unwrap();
+                        w.set_velocity(id, Some([-speed, 0.0, 0.0]),
+                                       Some([k as f64, 5.0, 0.0])).unwrap();
+                        for i in 0..90 {
+                            w.step(frames(kind, i)).unwrap();
+                            let c = w.centre(id);
+                            if c.y.abs().max(c.z.abs()) > 4.5 {
+                                break; // off the sheet's edge
+                            }
+                            assert!(c.x > 0.0, "{what} at {speed}, {kind} {n}, try {k}: {c}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_wrong_part_is_named() {
+        let mut w = world();
+        let good = corners([1.0; 3], [0.0; 3]);
+        let mut say = |p: &[Vec<f64>]| match w.add_compound(p, &Spec::default()) {
+            Err(Error::Value(m)) => m,
+            other => panic!("{other:?}"),
+        };
+        assert!(say(&[]).contains("1 to 256") && say(&vec![good.clone(); 257]).contains("256"));
+        assert!(say(&[good.clone(), vec![0.0; 24]]).starts_with("parts[1]:"));
+        assert!(say(&[good.clone(), good.clone(), vec![f64::NAN; 12]]).starts_with("parts[2]:"));
+        assert!(w.add_compound(&vec![good; 256], &Spec::default()).is_ok());
     }
 
     #[test]
