@@ -119,10 +119,11 @@ class Hinges:
         from views.interact import start
         if self.swing is not None and not self.swing.over:
             self.swing.finish()
-            # A dynamic component is another object once it has worked.
-            path = path_again(self.app.scene, path)
-            if path is None:
-                return
+        # A dynamic component is another object once it has worked, shown
+        # moving or not.
+        path = path_again(self.app.scene, path)
+        if path is None:
+            return
         self.swing, click = start(self.app.viewport, path, self._run,
                                   animate=animate)
         if click is None:

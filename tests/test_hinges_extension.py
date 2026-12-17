@@ -161,6 +161,18 @@ def test_a_click_works_a_dynamic_door_inside_a_house(win, ext):  # noqa: F811
     ext.session.end()
 
 
+def test_twice_in_a_hurry_counts_twice_with_nothing_shown_moving(win, ext):  # noqa: F811
+    """The first click redraws the component as another object at once: the
+    second, on the piece as it was, did nothing (Windows, no 3D view)."""
+    _h, room = _house(win)
+    path = [_h, room, room.children[0]]
+    start = len(win.viewport.history.undo_stack)
+    ext.act(path, animate=False)
+    ext.act(path, animate=False)
+    assert len(win.viewport.history.undo_stack) == start + 2
+    assert _leaf_box(win, room)[1][1] < 3.5            # open, and shut again
+
+
 def test_two_leaves_each_their_way(win, ext):                # noqa: F811
     from core.group import copy_group
     _h, room = _house(win, 'ANIMATEFAST("Leaf!RotZ",0,90);'

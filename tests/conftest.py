@@ -95,6 +95,9 @@ _settings_dir = tempfile.mkdtemp(prefix="ingetrazo-tests-settings-")
 QSettings.setDefaultFormat(QSettings.IniFormat)
 for scope in (QSettings.UserScope, QSettings.SystemScope):
     QSettings.setPath(QSettings.IniFormat, scope, _settings_dir)
+# And for the whole IngeTrazos some tests start (main.py reads it): they
+# wrote into the developer's own recent files (the 0.6.6 round on Windows).
+os.environ["INGETRAZO_SETTINGS_DIR"] = _settings_dir
 
 # The Components tray keeps the user's categories in a file of its own; the
 # suite gets one that is thrown away with it, never the developer's real one.

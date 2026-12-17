@@ -901,7 +901,22 @@ def _run_headless(argv: list[str]) -> int:
     return EXIT_ENDED if code == 0 else code
 
 
+def _settings_elsewhere() -> None:
+    """``INGETRAZO_SETTINGS_DIR``: this run keeps its settings in that
+    folder, not with the user's (the registry on Windows). The test suite
+    starts whole IngeTrazos of its own, and they left their files among the
+    developer's recent ones."""
+    folder = os.environ.get("INGETRAZO_SETTINGS_DIR")
+    if not folder:
+        return
+    from PySide6.QtCore import QSettings
+    QSettings.setDefaultFormat(QSettings.IniFormat)
+    for scope in (QSettings.UserScope, QSettings.SystemScope):
+        QSettings.setPath(QSettings.IniFormat, scope, folder)
+
+
 def main() -> int:
+    _settings_elsewhere()
     # HTTPS from Python (the AI assistant) must find a CA bundle: the macOS
     # package asked for one where only the build machine had it (#198).
     from core.tls import ensure_once
