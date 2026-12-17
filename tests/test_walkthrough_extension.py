@@ -1290,8 +1290,9 @@ def test_f_opens_the_door_and_the_model_is_left_as_it_was(win):
     _frames(walk, 120)
     assert walk.pos[1] < 2.0
     _key(win, Qt.Key_F)
-    assert walk._swing is not None
-    walk._swing.finish()
+    if getattr(win.viewport, "_gl", None) is not None:
+        assert walk._swing is not None
+        walk._swing.finish()            # with no 3D view it opens at once
     assert hinge_of(door)["open"]
     _frames(walk, 90)
     assert walk.pos[1] > 3.0

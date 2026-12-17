@@ -373,6 +373,21 @@ def test_a_closed_project_lets_its_memory_go(win, tmp_path, monkeypatch):
     assert scene() is None, "the closed scene is still alive"
 
 
+def test_the_view_read_for_previous_view_does_not_keep_a_closed_project(
+        win, tmp_path):
+    win.open_path(_igz(tmp_path, "read.igz"))
+    win._note_view_at_rest()
+    vp = weakref.ref(win.viewport)
+    assert win._view_rest[0] is vp()
+    win._view_rest_timer.stop()         # no later reading takes its place
+    win.close_document(ask=False)
+    _settle()
+    gc.collect()
+    _settle()
+    gc.collect()
+    assert vp() is None
+
+
 def test_closing_the_first_tab_lets_it_go_too(win, tmp_path):
     """The bundled panels were built with the first tab's viewport: they
     must not keep it (and its whole project) alive once it is closed."""

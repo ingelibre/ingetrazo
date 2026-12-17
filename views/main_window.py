@@ -11784,6 +11784,10 @@ class MainWindow(QMainWindow):
         self._documents.remove(doc)
         self._project_tabs.remove(doc)
         doc.front_view = None
+        # The view read last for Previous View may be one of its own: kept
+        # here it held the whole project past the moment its memory is
+        # handed back (the 0.6.6 round on Windows).
+        self._view_rest = None
         for fn in list(self.__dict__.get("_doc_close_hooks", ())):
             try:
                 fn(doc.viewport.scene)
