@@ -1950,6 +1950,23 @@ class InstancingMixin:
             self._program.setUniformValue(self._loc_color_baked, 0)
             self._set_back_face_color()
 
+    def _split_receivers(self, by_proto, overrides) -> tuple:
+        """``(regular, rest)``: the pools the lean pass draws, and those with
+        an object that takes no shadow (#1597) while shadows are on. The same
+        dicts for the same frame's batches: the lean pass replays its last
+        recording only for the very dict it was made from, and a new one each
+        frame had it record every draw again."""
+        if not overrides or not any(row[2].no_receive
+                                    for row in by_proto.values()):
+            return by_proto, {}
+        last = getattr(self, "_receivers_split", None)
+        if last is None or last[0] is not by_proto:
+            regular = {k: r for k, r in by_proto.items()
+                       if not r[2].no_receive}
+            rest = {k: r for k, r in by_proto.items() if k not in regular}
+            last = self._receivers_split = (by_proto, regular, rest)
+        return last[1], last[2]
+
     def _draw_instanced_faces(self, mode, style) -> None:
         by_proto = self._gather_instanced()
         if not by_proto or mode == "wireframe":
@@ -1964,10 +1981,9 @@ class InstancingMixin:
         self._program.setUniformValue(self._loc_reshade, 1)
         receiving_overrides = getattr(self, "_frame_shadow", None) is not None
         if mode in ("shaded", "textures") and _lean_instanced() and not xray:
-            regular = {key: row for key, row in by_proto.items()
-                       if not receiving_overrides or not row[2].no_receive}
+            regular, by_proto = self._split_receivers(by_proto,
+                                                      receiving_overrides)
             self._draw_instanced_faces_lean(regular, mode, extra)
-            by_proto = {key: row for key, row in by_proto.items() if key not in regular}
         for mesh, paint, groups, mirrored in by_proto.values():
             entry = self._proto_view(self._ensure_proto_draw(mesh, paint),
                                      mirrored)
