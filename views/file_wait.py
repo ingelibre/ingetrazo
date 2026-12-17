@@ -15,10 +15,9 @@ system's cache: the loader that follows does not wait again.
 from __future__ import annotations
 
 import threading
-import time
 
-from PySide6.QtCore import QEventLoop, Qt
-from PySide6.QtWidgets import QApplication, QProgressDialog
+from PySide6.QtCore import QEventLoop, Qt, QTimer
+from PySide6.QtWidgets import QProgressDialog
 
 from core.i18n import tr
 
@@ -27,30 +26,47 @@ PATIENCE = 1.0
 _PIECE = 1 << 23
 
 
-def _read_through(path, arrived: threading.Event, stop: threading.Event):
+def _read_through(path, arrived: threading.Event, stop: threading.Event,
+                  problem: list):
     try:
         with open(path, "rb", buffering=0) as f:
             piece = bytearray(_PIECE)
             while not stop.is_set() and f.readinto(piece):
                 pass
-    except OSError:
-        pass            # the loader meets the same error and tells the user
+    except OSError as exc:
+        problem.append(exc)
     finally:
         arrived.set()
 
 
-def file_arrived(parent, path, patience: float = PATIENCE) -> bool:
-    """True when ``path`` is at hand (or its error is, which the loader
-    reports); False when the user stopped waiting for it."""
+def _until(done, flags, seconds: float | None = None) -> None:
+    """Let the window live until ``done()``, or for ``seconds``. A loop of
+    its own and not ``processEvents`` over and over: on Windows that let the
+    keyboard through but no click, and Cancel could not be pressed."""
+    loop = QEventLoop()
+    look = QTimer()
+    look.timeout.connect(lambda: done() and loop.quit())
+    look.start(20)
+    if seconds is not None:
+        QTimer.singleShot(int(seconds * 1000), loop, loop.quit)
+    if not done():
+        loop.exec(flags)
+    look.stop()
+
+
+def file_arrived(parent, path, patience: float = PATIENCE,
+                 problem: list | None = None) -> bool:
+    """True when ``path`` is at hand, or its error is, which is added to
+    ``problem``; False when the user stopped waiting for it."""
     arrived, stop = threading.Event(), threading.Event()
     # A daemon: one stuck in the drive must not hold the program's exit.
-    threading.Thread(target=_read_through, args=(path, arrived, stop),
+    threading.Thread(target=_read_through,
+                     args=(path, arrived, stop,
+                           [] if problem is None else problem),
                      name="file-wait", daemon=True).start()
-    start = time.monotonic()
-    while not arrived.wait(0.02):
-        if time.monotonic() - start >= patience:
-            break
-        QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+    if arrived.wait(0.05):
+        return True
+    _until(arrived.is_set, QEventLoop.ExcludeUserInputEvents, patience)
     if arrived.is_set():
         return True
     dlg = QProgressDialog(
@@ -60,13 +76,15 @@ def file_arrived(parent, path, patience: float = PATIENCE) -> bool:
     dlg.setWindowModality(Qt.WindowModal)
     dlg.setMinimumDuration(0)
     dlg.show()
+
+    def left() -> bool:
+        return dlg.wasCanceled() or bool(getattr(parent, "_closed", False))
     try:
-        while not arrived.wait(0.02):
-            QApplication.processEvents()
-            if dlg.wasCanceled() or getattr(parent, "_closed", False):
-                stop.set()
-                return False
-        return True
+        _until(lambda: arrived.is_set() or left(), QEventLoop.AllEvents)
+        if arrived.is_set():
+            return True
+        stop.set()
+        return False
     finally:
         dlg.close()
         dlg.deleteLater()

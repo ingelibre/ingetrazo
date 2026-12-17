@@ -1142,9 +1142,10 @@ def main() -> int:
             # Preferences name one (#221); a file opened takes its place.
             window.start_from_default_template()
         if arg:
-            doc = Path(arg)
-            if doc.exists():
-                _open_document_in(window, doc)
+            # Not asked here whether it exists: on a network drive that does
+            # not answer, that froze the window for 20 s and said nothing.
+            # Opening waits for it aside, and tells what is wrong.
+            _open_document_in(window, Path(arg))
         if getattr(window, "_closed", False):
             # Closed while the document was coming in: no units question
             # or update check on a window that is going away (#1269).

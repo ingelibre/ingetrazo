@@ -62,3 +62,43 @@ def test_a_late_file_is_opened_when_it_comes(window, tmp_path):
             out.write(b"here")
     QTimer.singleShot(400, deliver)
     assert file_wait.file_arrived(window, f, patience=0.1)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a named pipe")
+def test_cancel_is_pressed_with_the_mouse(window, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QPushButton
+    f = tmp_path / "cloud.igz"
+    os.mkfifo(f)
+
+    def press():
+        for d in window.findChildren(QProgressDialog):
+            QTest.mouseClick(d.findChild(QPushButton), Qt.LeftButton)
+    QTimer.singleShot(500, press)
+    assert not file_wait.file_arrived(window, f, patience=0.1)
+    with open(f, "wb"):
+        pass
+
+
+@pytest.mark.parametrize("name", ["no.igz", "no.skp", "no.dae", "no.dxf"])
+def test_a_missing_file_is_said_the_same_for_every_format(
+        name, tmp_path, monkeypatch):
+    """Named on the command line it was passed over in silence."""
+    from PySide6.QtWidgets import QMessageBox
+    from main import _open_document_in
+    from views.main_window import MainWindow
+    QApplication.instance() or QApplication([])
+    said = []
+    monkeypatch.setattr(QMessageBox, "critical",
+                        staticmethod(lambda _w, _t, text: said.append(text)))
+    win = MainWindow()
+    try:
+        _open_document_in(win, tmp_path / name)
+        for _ in range(5):
+            QApplication.processEvents()
+        assert len(said) == 1 and name in said[0]
+        assert len(win.documents()) == 1 and win._doc_is_blank()
+    finally:
+        win._saved_version = win.viewport.scene.version
+        win.close()

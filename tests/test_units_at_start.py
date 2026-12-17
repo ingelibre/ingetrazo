@@ -247,7 +247,7 @@ def test_never_in_the_middle_of_a_file_coming_in(win, monkeypatch):
         win.viewport.scene.version += 1
         return True
     monkeypatch.setattr(win, "import_skp_path", slow)
-    monkeypatch.setattr("views.file_wait.file_arrived", lambda *_a: True)
+    monkeypatch.setattr("views.file_wait.file_arrived", lambda *_a, **_k: True)
     QTimer.singleShot(0, lambda: win.open_path(Path("house.skp")))
     QTimer.singleShot(0, win.offer_units_at_start)
     wait(900)
