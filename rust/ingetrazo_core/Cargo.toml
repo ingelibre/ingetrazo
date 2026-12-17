@@ -22,6 +22,9 @@ openskp = { git = "https://github.com/iamahsanmehmood/openskp", tag = "v1.9.0" }
 # Apache-2.0 (notice in LICENSE-laz). Only its layered chunk decoder is
 # used; the LAS/COPC framing is read in copc.rs.
 laz = "0.14"
+# Rigid bodies for the games engine (physics.rs): Rapier, Apache-2.0
+# (notice in LICENSE-rapier).
+rapier3d = "0.36.1"
 
 [profile.release]
 opt-level = 3

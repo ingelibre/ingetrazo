@@ -30,6 +30,7 @@ mod occlusion;
 mod orient;
 mod outline;
 mod parity;
+mod physics;
 mod pick;
 mod plane2d;
 mod preview;
@@ -99,6 +100,8 @@ fn ingetrazo_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     meshmirror::register(m)?;
     // #1920: COPC point clouds, read node by node.
     copc::register(m)?;
+    // 0.6.6: rigid bodies for the games engine.
+    physics::register(m)?;
     Ok(())
 }
 
