@@ -14,7 +14,7 @@ from xml.etree import ElementTree as ET
 from formats import openskp_compat as compat
 
 NS = {"mat": "http://sketchup.google.com/schemas/sketchup/1.0/material"}
-URL = ("https://3dwarehouse.sketchup.com/warehouse/v1.0/entities/x/"
+URL = ("https://models.example.com/warehouse/v1.0/entities/x/"
        "binaries/image?download=true")
 
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""SketchUp tag colours survive adaptation, import and native saving."""
+"""Tag colours of a .skp survive adaptation, import and native saving."""
 from types import SimpleNamespace as NS
 
 import pytest

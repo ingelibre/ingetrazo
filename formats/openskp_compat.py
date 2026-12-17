@@ -309,7 +309,7 @@ def resolve_layer_folders(model) -> int:
     The layer manager's 9B3A record holds an unnamed root folder (803E).
     Each folder has a UTF-8 name (813E), child folders (833E), length-prefixed
     tag ids (843E), and its hidden byte (823E). These fields were checked
-    against nested, empty, duplicate-named and hidden folders saved by SketchUp.
+    against nested, empty, duplicate-named and hidden folders saved by the original program.
     Only the small F801 layer-manager block is read, without rebuilding the
     model's geometry tree. Call before resolve_vff_annotations frees its input.
     """

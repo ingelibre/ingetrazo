@@ -725,7 +725,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
     dyn_instances = dynamic.get("instances") or {}
 
     def _dynamic_ext(g, pr, ids):
-        """SketchUp's Dynamic Components data of a placement, where the
+        """The Dynamic Components data of a placement, where the
         dynamic-components engine reads it (``core.dynamic``)."""
         part = pr.get("dynamic")
         own = dyn_instances.get(ids[0]) if ids else None
@@ -846,7 +846,7 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
     model_da = dynamic.get("model")
     if model_da and len(scene.groups) > first_group:
         # A dynamic component saved as its own file: the file IS the
-        # component. SketchUp keeps its top-level attributes, formulas and
+        # component. The file keeps its top-level attributes, formulas and
         # options on the MODEL, and importing the file inserts ONE component
         # whose definition takes them. Left loose, the parts would have no
         # parent, and every formula that refers to it would break.

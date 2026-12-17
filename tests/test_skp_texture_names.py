@@ -16,7 +16,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 24
 WINDOWS_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
-URL = ("https://3dwarehouse.sketchup.com/warehouse/v1.0/entities/"
+URL = ("https://models.example.com/warehouse/v1.0/entities/"
        "02e776dd-5f9b-41a5-98a9-76748e6e2c92/binaries/image?download=true")
 
 

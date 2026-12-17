@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 moominot and IngeTrazo contributors.
-"""The .skp import keeps SketchUp's Dynamic Components data.
+"""The .skp import keeps the file's Dynamic Components data.
 
 ``tests/data/test_export.skp`` nests «geometries» ▸ «closed» ▸ circle and
 rectangle. The file has no dynamic attributes of its own, so they are put on

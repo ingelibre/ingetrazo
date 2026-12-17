@@ -1333,7 +1333,7 @@ def _dynamic_attrs(entity) -> dict:
 
 
 def _dynamic_components(model, by_id, roots):
-    """What the file keeps of SketchUp's Dynamic Components, for the
+    """What the file keeps of its Dynamic Components, for the
     prototypes and placements that carry them.
 
     Returns ``(definitions, instances, model_da)``: ``definitions`` maps a
@@ -2747,7 +2747,7 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
 
     payload = {"backend": "openskp", "groups": groups, "protos": protos}
     if dyn_instances or dyn_defs or dyn_model:
-        # What SketchUp's Dynamic Components keep, by the placement's entity
+        # What its Dynamic Components keep, by the placement's entity
         # id (its first ``skp_ids``); the definitions' own are on the protos.
         payload["dynamic"] = {
             "instances": dyn_instances, "model": dyn_model,
