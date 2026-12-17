@@ -439,18 +439,24 @@ def find_room(app):
         if floor - low > 1.5:                # an edge: not on it
             continue
         base = (*(float(v) for v in middle[:2]), floor + 0.08)
-        # Along the wall, and from in front of the ball to behind the wall.
-        rays = [(-reach, y, side, 2 * reach) for y in (-IN_FRONT - 0.4, 0.0)]
-        rays += [(x, -IN_FRONT - 0.5, away, IN_FRONT + 0.8)
-                 for x in np.linspace(-reach, reach, 9)]
+        roof = app.cast_ray(base, (0, 0, 1), reach=JIB)
+        rows = ROWS if roof is None else min(
+            ROWS, int((roof - 0.1) / BLOCK[2]))
+        if rows < 6:
+            continue
+        # Along the wall, its ball and both of its faces, and from in front
+        # of the ball to behind the wall. A row of rays each course of blocks:
+        # what they go between, the wall would be laid into.
+        rays = [(-reach, y, side, 2 * reach)
+                for y in (-IN_FRONT - 0.4, -IN_FRONT, -0.067, 0.004, 0.073)]
+        rays += [(x + 0.013, -IN_FRONT - 0.5, away, IN_FRONT + 0.8)
+                 for x in np.linspace(-reach, reach, 23)]
+        levels = 0.05 + BLOCK[2] * np.arange(rows)
         if any(app.cast_ray(tuple(np.array(base) + side * x + away * y
                                   + (0, 0, z)), tuple(way), reach=far)
-               is not None for x, y, way, far in rays for z in (0.3, 1.4, 2.7)):
+               is not None for z in levels for x, y, way, far in rays):
             continue
-        roof = app.cast_ray(base, (0, 0, 1), reach=JIB)
-        rows = ROWS if roof is None else int((roof - 0.1) / BLOCK[2])
-        if rows >= 6:
-            return placement(base, yaw=yaw), min(rows, ROWS), floor + 0.08 - low
+        return placement(base, yaw=yaw), rows, floor + 0.08 - low
     return None
 
 

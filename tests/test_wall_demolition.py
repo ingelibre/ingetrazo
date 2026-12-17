@@ -172,6 +172,19 @@ def test_it_comes_nearer_than_what_is_in_the_way(win, mod, notices):  # noqa: F8
 
 
 @needs_engine
+@pytest.mark.parametrize("low, high", [
+    ((0.2, -0.5, 0), (0.6, 0.5, 0.26)),     # a step, between the rays down
+    ((0.0, 0.0, 0), (0.15, 1.6, 2.7))])     # a pillar, a face on the wall's line
+def test_it_is_not_laid_into_a_step_or_a_pillar(win, mod, notices, low, high):  # noqa: F811
+    _box(win.viewport.scene.mesh, low, high)
+    _changed(win)
+    game = mod.play(_app(win, eye=(0, -12, 4), target=(0, 0, 1)))
+    assert not notices and game.blocks[0].data[1] < -0.07
+    _steps(game, 1.0)
+    assert _stands(game)
+
+
+@needs_engine
 def test_no_room_is_said_and_nothing_is_left(win, mod, notices):  # noqa: F811
     mesh = win.viewport.scene.mesh
     for i in range(16):                     # rows of walls, a metre apart
