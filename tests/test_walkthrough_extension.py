@@ -568,7 +568,7 @@ def test_he_climbs_down_and_lets_go(win):
     _key(win, Qt.Key_W)
     _frames(walk, 30 * 3)
     _key(win, Qt.Key_W, False)
-    assert walk.climb is not None and walk.pos[2] > 0.5
+    assert walk.climb is not None and walk.pos[2] > 0.4
     _key(win, Qt.Key_S)
     for _ in range(30 * 8):
         _frames(walk, 1)
@@ -662,15 +662,75 @@ def test_he_climbs_a_leaning_ladder_along_it(win, aside, askew):
     assert abs(walk.pos[0]) < 0.06                       # on its middle
     assert math.sin(walk.heading) > 0.99                 # square to it
     x, y, z = walk.pos
-    assert 1.2 < z < 2.0                                 # his hands on its last rung
+    assert z == pytest.approx(0.24 * 11 - 0.80, abs=0.06)   # it is at his waist
+    from walkthrough import engineer as E
+    for b in ("hand_l", "hand_r"):                       # his hands on it
+        assert walk._frame[1][E.BONE_INDEX[b]][2] < 1.0
     away = 2.0 + 0.27 * z - y                            # at arm's length of it
     assert away == pytest.approx(CLIMB_GAP * math.hypot(1, 0.27), abs=0.04)
     _key(win, Qt.Key_W, False)
     _key(win, Qt.Key_S)
     _frames(walk, 30 * 6)
-    _key(win, Qt.Key_S, False)
     assert walk.climb is None and walk.on_ground
     assert walk.pos[2] == pytest.approx(0.0, abs=1e-3)
+    at = walk.pos.copy()                                 # S held still: he waits
+    _frames(walk, 10)
+    assert np.allclose(walk.pos, at, atol=1e-4)
+    _key(win, Qt.Key_S, False)
+    _key(win, Qt.Key_W)                                  # and up again at once
+    _frames(walk, 8)
+    assert walk.climb is not None
+    _key(win, Qt.Key_W, False)
+    _key(win, Qt.Key_Space)
+    _key(win, Qt.Key_Space, False)
+    _frames(walk, 30)
+    _key(win, Qt.Key_S)                                  # away from it
+    _frames(walk, 20)
+    _key(win, Qt.Key_S, False)
+    assert walk.climb is None and walk.pos[1] < at[1] - 0.2
+
+
+def test_taking_hold_of_a_ladder_he_does_not_jump(win):
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _leaning_ladder(m)
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    walk.pos[:2] = (0.15, 1.0)
+    _key(win, Qt.Key_W)
+    last = walk.pos.copy()
+    for _ in range(60):
+        _frames(walk, 1)
+        assert np.linalg.norm(walk.pos - last) < 0.06
+        last = walk.pos.copy()
+    assert walk.climb is not None and walk.pos[2] > 0.2
+
+
+def test_onto_a_step_stool_he_climbs(win):
+    """It carried him up standing (Marco, 17-12): his legs climb now."""
+    from walkthrough import engineer as E
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _leaning_ladder(m, lean=0.15, rungs=3, gap=0.21)
+    _box(m, (-0.25, 2.12, 0.80), (0.25, 2.55, 0.83))
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    walk.pos[:2] = (0.0, 1.2)
+    _key(win, Qt.Key_W)
+    knees, frames = [], 0
+    for _ in range(120):
+        _frames(walk, 1)
+        if walk._mount is not None:
+            frames += 1
+            bones = walk._frame[1]
+            knees.append(abs(bones[E.BONE_INDEX["foot_l"]][2]
+                             - bones[E.BONE_INDEX["foot_r"]][2]))
+        elif frames:
+            break
+    _key(win, Qt.Key_W, False)
+    assert walk.on_ground and walk.pos[2] == pytest.approx(0.83, abs=1e-3)
+    assert frames > 30                                   # over a second
+    assert max(knees) > 0.15                             # one foot, then the other
 
 
 def test_he_goes_up_a_spiral_stair(win):

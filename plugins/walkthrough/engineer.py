@@ -171,6 +171,28 @@ def climb_pose(phase):
     return _sample("climb", u * len(_CLIPS["climb"][0]))
 
 
+def hands_held(pose, top, reach):
+    """The climbing ``pose`` near a ladder's end: hands that would go over
+    its last rung, ``top`` above his feet and ``reach`` ahead, hold it."""
+    rots, pos = bone_matrices(pose)
+    hold = max(0.80, top + 0.02)
+    ends = {s: pos[BONE_INDEX["hand_" + s]].copy() for s in ("l", "r")}
+    if all(p[2] <= hold for p in ends.values()):
+        return pose
+    pose = {"rot": pose["rot"].copy(), "root": pose["root"]}
+    for s, out in (("l", -1.0), ("r", 1.0)):
+        at = ends[s]
+        if at[2] <= hold:
+            continue
+        # From its own place to the rung, sooner the farther over it.
+        w = _ease((at[2] - hold) / 0.10)
+        goal = at + (np.array([out * 0.17, reach - 0.07, hold]) - at) * w
+        goal[2] = min(goal[2], hold + 0.10)
+        _limb(pose, rots, pos, ("upperarm_" + s, "lowerarm_" + s, "hand_" + s),
+              goal, np.array([out * 0.8, -0.8, -0.4]), rots[BONE_INDEX["hand_" + s]])
+    return pose
+
+
 #: Climbing a pole, a cycle: ``rise`` metres in ``period`` seconds. His hands
 #: hold while his legs come up, then his feet clamp while he stretches and
 #: reaches, one hand after the other. ``gap``: his middle to the pole's face.
