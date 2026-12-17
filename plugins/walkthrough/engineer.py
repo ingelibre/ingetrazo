@@ -171,6 +171,85 @@ def climb_pose(phase):
     return _sample("climb", u * len(_CLIPS["climb"][0]))
 
 
+#: Climbing a pole, a cycle: ``rise`` metres in ``period`` seconds. His hands
+#: hold while his legs come up, then his feet clamp while he stretches and
+#: reaches, one hand after the other. ``gap``: his middle to the pole's face.
+#: ``hands``: how high over his feet's anchor the upper hand gets.
+POLE = dict(rise=0.50, period=1.15, gap=0.20, hands=1.75)
+
+
+def _go(u, a, b):
+    """0 before ``a``, 1 after ``b``, eased between."""
+    return _ease((u - a) / (b - a))
+
+
+def pole_pose(phase, radius, foot=None):
+    """Up a pole ``radius`` thick (half its width), ``phase`` radians into
+    the cycle (played backwards going down); the pole stands ``POLE["gap"]``
+    + ``radius`` ahead of his anchor, ``foot`` thick where his feet hold it.
+    The trunk is the captured climb's; the hands and the feet are put on the
+    pole, where they do not slide."""
+    u = (phase / (2.0 * math.pi)) % 1.0
+    rise = POLE["rise"]
+    pose = _sample("pole", u * len(_CLIPS["pole"][0]))
+    up = -rise * u                           # the anchor climbs evenly
+    feet = 0.13 + up + rise * _go(u, 0.0, 0.5)
+    hips = 0.80 + up + rise * (0.3 * _go(u, 0.0, 0.5) + 0.7 * _go(u, 0.45, 1.0))
+    hand = {"l": 1.66 + up + rise * _go(u, 0.48, 0.74),
+            "r": 1.53 + up + rise * _go(u, 0.74, 1.0)}
+    pose = {"rot": pose["rot"].copy(),
+            "root": np.array([0.0, 0.0, hips - float(HEAD[0][2])])}
+    axis = POLE["gap"] + radius
+    foot = radius if foot is None else max(radius, foot)
+    rots, pos = bone_matrices(pose)
+    for s, out in (("l", -1.0), ("r", 1.0)):
+        fingers = np.array([-0.35 * out, 1.0, 0.25])
+        fingers /= np.linalg.norm(fingers)
+        palm = np.array([-out, 0.0, 0.0])
+        palm -= fingers * float(palm @ fingers)
+        palm /= np.linalg.norm(palm)
+        g_ha = np.column_stack([-out * palm, out * np.cross(fingers, palm),
+                                -fingers])
+        _limb(pose, rots, pos, ("upperarm_" + s, "lowerarm_" + s, "hand_" + s),
+              np.array([out * (radius + 0.035), axis - 0.07, hand[s]]),
+              np.array([out * 0.9, -0.3, -0.8]), g_ha)
+        toes = math.radians(12.0) * -out
+        c, n = math.cos(toes), math.sin(toes)
+        turn = np.array([[c, -n, 0.0], [n, c, 0.0], [0.0, 0.0, 1.0]])
+        tip = math.radians(-25.0)            # the toes a little down
+        c, n = math.cos(tip), math.sin(tip)
+        g_fo = turn @ np.array([[1.0, 0.0, 0.0], [0.0, c, -n], [0.0, n, c]])
+        _limb(pose, rots, pos, ("thigh_" + s, "calf_" + s, "foot_" + s),
+              np.array([out * (foot + 0.05), axis - 0.09,
+                        feet + (0.05 if s == "r" else 0.0)]),
+              np.array([out * 0.9, 0.8, 0.3]), g_fo)
+    return pose
+
+
+def _limb(pose, rots, pos, bones, goal, pole, end):
+    """Bend the limb ``bones`` (upper, lower, end) of ``pose`` so its end is
+    at ``goal``, turned ``end``, its middle joint towards ``pole`` (``rots``
+    and ``pos``: the pose's own, the trunk's being what counts)."""
+    up, lo, tip = (BONE_INDEX[b] for b in bones)
+    a = float(np.linalg.norm(OFFSET[lo]))
+    b = float(np.linalg.norm(OFFSET[tip]))
+    d = goal - pos[up]
+    dist = float(np.linalg.norm(d))
+    dn = d / max(dist, 1e-9)
+    dist = min(max(dist, abs(a - b) + 0.02), (a + b) * 0.995)
+    pole = pole - dn * float(pole @ dn)
+    pole = pole / max(float(np.linalg.norm(pole)), 1e-9)
+    c = (a * a + dist * dist - b * b) / (2.0 * a * dist)
+    joint = dn * (a * c) + pole * (a * math.sqrt(max(0.0, 1.0 - c * c)))
+    base = rots[PARENT[up]]
+    g_up = _turn(base @ OFFSET[lo], joint) @ base
+    g_lo = _turn(g_up @ OFFSET[tip], dn * dist - joint) @ g_up
+    q = pose["rot"]
+    q[up] = matrix_quat(base.T @ g_up)
+    q[lo] = matrix_quat(g_up.T @ g_lo)
+    q[tip] = matrix_quat(g_lo.T @ end)
+
+
 def air_pose(rising):
     """In the air, of a running jump: going up, or coming down."""
     return _sample("air", 0.0 if rising else 1.0, cyclic=False)

@@ -590,6 +590,121 @@ def test_he_climbs_down_and_lets_go(win):
 
 # ---- the 2D engineer becomes him ---------------------------------------------------
 
+def _flagpole(mesh, x=0.0, y=2.0, top=5.6, r=0.025, sides=16, base=0.0):
+    ring = [(x + r * math.cos(2 * math.pi * i / sides),
+             y + r * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        mesh.add_face([V(ax, ay, base), V(bx, by, base), V(bx, by, top), V(ax, ay, top)])
+    mesh.add_face([V(px, py, top) for px, py in ring])
+
+
+@pytest.mark.parametrize("r, aside", [(0.025, 0.0), (0.025, 0.07), (0.06, -0.05),
+                                      (0.11, 0.0)])
+def test_he_climbs_a_pole_he_pushes_against_and_comes_back_down(win, r, aside):
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _flagpole(m, r=r)
+    _changed(win)
+    ext = _ext(win)
+    walk = _play_on(win, ext)
+    walk.pos[0] = aside
+    _key(win, Qt.Key_W)
+    _frames(walk, 75)
+    assert walk.pole is not None
+    assert walk.pole["radius"] == pytest.approx(r, abs=0.006)
+    assert np.allclose(walk.pole["axis"], (0.0, 2.0), atol=0.01)
+    z = []
+    for _ in range(30 * 16):
+        _frames(walk, 1)
+        z.append(walk.pos[2])
+    assert min(np.diff(z)) >= 0.0 and walk.pole is not None
+    assert 3.4 < z[-1] < 5.6 - 1.75 and z[-1] == z[-30]      # his hands under its top
+    assert np.allclose(np.hypot(*(walk.pos[:2] - (0.0, 2.0))), 0.20 + r, atol=0.01)
+    _key(win, Qt.Key_W, False)
+    _key(win, Qt.Key_S)
+    for _ in range(30 * 14):
+        _frames(walk, 1)
+        if walk.pole is None:
+            break
+    _key(win, Qt.Key_S, False)
+    assert walk.pole is None and walk.climb is None and walk.on_ground
+    assert walk.pos[2] == pytest.approx(0.0, abs=1e-3)
+
+
+def test_he_goes_round_a_pole_and_lets_go(win):
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    _flagpole(m)
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    _key(win, Qt.Key_W)
+    _frames(walk, 30 * 5)
+    _key(win, Qt.Key_W, False)
+    up = walk.pos[2]
+    assert up > 0.5
+    was = walk.heading
+    _key(win, Qt.Key_D)
+    _frames(walk, 30)
+    _key(win, Qt.Key_D, False)
+    turned = (walk.heading - was + math.pi) % (2 * math.pi) - math.pi
+    assert turned == pytest.approx(1.6, abs=0.06)
+    assert walk.pos[2] == up
+    _frames(walk, 30)
+    assert walk.pos[2] == up                              # he holds on
+    _key(win, Qt.Key_Space)
+    _key(win, Qt.Key_Space, False)
+    _frames(walk, 60)
+    assert walk.pole is None and walk.on_ground
+    assert walk.pos[2] == pytest.approx(0.0, abs=1e-3)
+
+
+@pytest.mark.parametrize("what", ["wall", "wall end", "door frame", "fence",
+                                  "thick column", "low post", "door leaf"])
+def test_what_is_not_a_pole_is_not_climbed(win, what):
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    if what == "wall":
+        _box(m, (-2.0, 2.0, 0.0), (2.0, 2.2, 3.0))
+    elif what == "wall end":
+        _box(m, (-0.075, 2.0, 0.0), (0.075, 5.0, 3.0))
+    elif what == "door frame":
+        _box(m, (-0.05, 2.0, 0.0), (0.05, 2.1, 3.0))
+        _box(m, (0.05, 2.03, 0.0), (2.0, 2.08, 3.0))
+    elif what == "fence":
+        for i in range(-12, 13):
+            _box(m, (i * 0.12 - 0.01, 2.0, 0.0), (i * 0.12 + 0.01, 2.02, 3.0))
+    elif what == "thick column":
+        _box(m, (-0.15, 2.0, 0.0), (0.15, 2.3, 3.0))
+    elif what == "low post":
+        _box(m, (-0.05, 2.0, 0.0), (0.05, 2.1, 1.6))
+    else:
+        _box(m, (-0.02, 2.0, 0.0), (0.02, 2.9, 3.0))
+    _changed(win)
+    walk = _play_on(win, _ext(win))
+    _key(win, Qt.Key_W)
+    for _ in range(120):
+        _frames(walk, 1)
+        assert walk.climb is None
+    assert walk.pos[2] == pytest.approx(0.0, abs=1e-3)
+
+
+def test_on_a_pole_his_hands_and_feet_stay_put_while_they_hold():
+    """The pole goes by under him as he rises: what holds it does not slide."""
+    from walkthrough import engineer as E
+    at = {b: [] for b in ("hand_l", "hand_r", "foot_l", "foot_r")}
+    us = np.linspace(0.0, 1.0, 41)
+    for u in us:
+        rots, pos = E.bone_matrices(E.pole_pose(2 * math.pi * min(u, 0.9999), 0.03))
+        for b in at:
+            at[b].append(pos[E.BONE_INDEX[b]] + [0.0, 0.0, E.POLE["rise"] * u])
+    for b, (a, z) in {"hand_l": (0.0, 0.47), "hand_r": (0.0, 0.73),
+                      "foot_l": (0.51, 1.0), "foot_r": (0.51, 1.0)}.items():
+        held = np.array(at[b])[(us >= a) & (us <= z)]
+        assert np.ptp(held, axis=0).max() < 0.02, b
+        moved = np.array(at[b])
+        assert moved[-1][2] - moved[0][2] == pytest.approx(E.POLE["rise"], abs=0.02)
+
+
 def _figure(win, at):
     """The 2D engineer a new document carries, standing at ``at``."""
     from core import scale_figure

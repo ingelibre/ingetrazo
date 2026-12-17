@@ -10,7 +10,7 @@ round him, the wheel brings the camera nearer or further, Space jumps, C
 sits on the bench he looks at (or where he stands) and gets up, holding E
 goes through walls and doors, F opens the door in front of him when it has
 a hinge, Esc leaves. He climbs stairs and ramps and cat
-ladders, stops at walls and
+ladders and poles, stops at walls and
 falls off edges; a little plan in the corner shows where he is. The model is only looked at: no undo
 step, nothing saved, and the camera goes back where it was.
 """
@@ -39,7 +39,7 @@ TEXTS = {
                  ("C", "sentarse en lo que mira / levantarse"),
                  ("E (mantener)", "atravesar paredes y puertas"),
                  ("F", "abrir, cerrar o accionar lo que tiene delante"),
-                 ("W / S", "subir / bajar una escalera de gato"),
+                 ("W / S", "subir / bajar una escalera de gato o un poste"),
                  ("Mando", "sticks: caminar y cámara · A saltar · B sentarse"
                            " · X atravesar · Y puertas · L3 correr · Back ayuda"),
                  ("H", "ocultar / mostrar esta ayuda"),
@@ -60,7 +60,7 @@ TEXTS = {
                  ("C", "sit on what he looks at / stand up"),
                  ("E (hold)", "go through walls and doors"),
                  ("F", "open, close or work what is in front"),
-                 ("W / S", "up / down a cat ladder"),
+                 ("W / S", "up / down a cat ladder or a pole"),
                  ("Gamepad", "sticks: walk and camera · A jump · B sit"
                              " · X go through · Y doors · L3 run · Back keys"),
                  ("H", "hide / show these keys"),

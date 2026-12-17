@@ -23,6 +23,9 @@ picking index — the Rust engine's when it is on), a handful a frame:
   open space between, a column of rays tells) he climbs it: forward is up,
   back is down, Space lets go; at the top he steps onto the floor there,
   at the bottom onto the floor again;
+- pushing for a moment against a pole (a flagpole, a lamp post: thin, free
+  all round, taller than him, plumb) he climbs it: forward is up, back is
+  down, left and right go round it, Space lets go;
 - C, looking at a bench (a level top at seat height ahead, open above):
   he walks there, turns his back to it and sits on its edge;
 - E held: a wall or a door ahead no thicker than :data:`THROUGH`, with
@@ -38,9 +41,9 @@ import time
 
 import numpy as np
 
-from .engineer import (CLIMB, SIT_BACK, RUN as RUN_GAIT, WALK as WALK_GAIT, Engineer,
+from .engineer import (CLIMB, POLE, SIT_BACK, RUN as RUN_GAIT, WALK as WALK_GAIT, Engineer,
                        air_pose, bone_matrices, climb_pose, gait_pose,
-                       idle_pose, mix, sit_pose, sole_height)
+                       idle_pose, mix, pole_pose, sit_pose, sole_height)
 
 WALK = 1.3            # m/s (the captured walk: 1.2)
 RUN = 3.5             # m/s
@@ -80,6 +83,14 @@ LADDER_RAYS = np.arange(-0.10, 2.40, 0.02)   # their heights over his feet
 #: Climbing: as fast as the captured climb goes up; his hands on the rungs.
 CLIMB_SPEED = CLIMB["rise"] / CLIMB["period"] if CLIMB else 0.0
 CLIMB_GAP = (CLIMB["reach"] + 0.03) if CLIMB else 0.35
+#: A pole: half as wide as this, met this near ahead of him and this much to
+#: a side, with nothing beside it; pushed against for POLE_PUSH seconds.
+POLE_RADIUS = (0.012, 0.12)
+POLE_LOOK = 0.70      # a lamp post's wide foot keeps him from its shaft
+POLE_ASIDE = 0.13
+POLE_PUSH = 0.45
+POLE_TURN = 1.6       # rad/s round it
+POLE_SPEED = POLE["rise"] / POLE["period"]
 #: One cycle (two steps) covers this much ground walking and running: the
 #: figure's own strides, so the feet keep up with the floor instead of
 #: skating over it.
@@ -150,6 +161,10 @@ class Walk:
         self.draw_z = 0.0          # his body's height: the feet's, eased
         self.climb_phase = 0.0
         self._ladder_t = -1.0      # when the rays last looked for one
+        self.pole = None           # on a pole: {"axis", "radius"}
+        self.pole_w = 0.0          # how much of him is on it, eased
+        self._pole_t = -1.0        # when the rays last looked for one
+        self._pole_seen = None     # the one he pushes against: (pole, since)
         self.cam_yaw = 0.0
         self.cam_pitch = 0.30
         self.cam_dist = 3.6        # what the wheel asks
@@ -211,7 +226,8 @@ class Walk:
         self.eye_z = self.pos[2]
         self.vz, self.speed, self.anim_speed = 0.0, 0.0, 0.0
         self.on_ground, self.seated, self.sit_w, self.air_w = True, False, 0.0, 0.0
-        self.climb = None
+        self.climb = self.pole = self._pole_seen = None
+        self.pole_w, self._pole_t = 0.0, -1.0
         self.keys.clear()
         self._frame = None
         if getattr(cam, "perspective", True) is False:
@@ -685,7 +701,9 @@ class Walk:
     def on_frame(self, dt) -> None:
         t0 = time.perf_counter()
         self.clock += dt
-        if self.climb is not None:
+        if self.pole is not None:
+            self._climb_pole(dt)
+        elif self.climb is not None:
             self._climb(dt)
         elif self.to_seat is not None and self.wanted_direction() is None:
             self._go_to_seat(dt)
@@ -708,6 +726,9 @@ class Walk:
             self.set_seated(False)           # a step gets him up
         running = self._running()
         target = 0.0
+        at_pole = self._pushing_a_pole(want)
+        if self.climb is not None:
+            return
         if want is not None and not self.seated and self.sit_w < 0.3:
             # A stick pushed part way walks slower, as in a game.
             amount = self._pad_amount()
@@ -715,6 +736,8 @@ class Walk:
             self.move_dir = want
             turn = _angle_to(self.heading, math.atan2(want[1], want[0]))
             self.heading += max(-TURN * dt, min(TURN * dt, turn))
+            if at_pole:                      # it stops him, thin as it is
+                target = self.speed = 0.0
         rate = ACCEL if target > self.speed else DECEL
         if not self.on_ground:
             rate *= 0.25                     # little control in the air
@@ -924,10 +947,176 @@ class Walk:
         """Off the ladder, a hand's breadth back, falling."""
         self.pos[0] -= self.climb[0] * 0.12
         self.pos[1] -= self.climb[1] * 0.12
-        self.climb = None
+        self.climb = self.pole = None
         self.vz = 0.0
         self.on_ground = False
         self._changed()
+
+    # ---- poles ------------------------------------------------------------------------
+    def _pole(self, x, y, z, dx, dy):
+        """The pole he is about to walk into going along the unit ``(dx, dy)``
+        from his feet at ``(x, y, z)``: ``{"axis": (x, y), "radius", "foot",
+        "near"}`` (how thick where his feet are; how far its face), or None. Found with a few rays across his chest; only when they meet
+        something are the rest cast, that tell a pole from a wall's end, a
+        door frame, a fence's bar, a bench's leg."""
+        ahead = (dx, dy, 0.0)
+
+        def meets(off, h, reach=POLE_LOOK):
+            return self._ray((x - dy * off, y + dx * off, z + h), ahead, reach)
+
+        offs = (0.0, 0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.16, -0.16)
+        hits = [(d, off) for off in offs
+                if (d := meets(off, 1.15)) is not None]
+        if not hits:
+            return None
+        front, middle = min(hits)
+        near = front + 0.10
+        # Its two edges: outwards until past it, then halved to a millimetre.
+        edges = []
+        for way in (1.0, -1.0):
+            on, out = middle, None
+            for _ in range(8):
+                d = meets(on + way * 0.04, 1.15, near)
+                if d is None:
+                    out = on + way * 0.04
+                    break
+                on += way * 0.04
+            if out is None:
+                return None                  # a wall
+            for _ in range(6):
+                half = 0.5 * (on + out)
+                if meets(half, 1.15, near) is None:
+                    out = half
+                else:
+                    on = half
+            edges.append(on)
+        radius = 0.5 * (edges[0] - edges[1])
+        middle = 0.5 * (edges[0] + edges[1])
+        if not POLE_RADIUS[0] <= radius <= POLE_RADIUS[1] \
+                or abs(middle) > POLE_ASIDE:
+            return None
+        front = meets(middle, 1.15)
+        if front is None:
+            return None
+        for h in (0.95, 1.5, 1.85, 2.2):     # plumb, and taller than him
+            d = meets(middle, h)
+            if d is None or abs(d - front) > 0.04:
+                return None
+        behind = front + 2.0 * radius
+        for h in (1.15, 1.7):                # nothing beside it
+            for off in (radius + 0.05, radius + 0.15):
+                if meets(middle + off, h, behind + 0.15) is not None \
+                        or meets(middle - off, h, behind + 0.15) is not None:
+                    return None
+        # From behind: about as deep as it is wide, not the end of a wall.
+        back = behind + 0.20
+        d = self._ray((x + dx * back - dy * middle, y + dy * back + dx * middle,
+                       z + 1.15), (-dx, -dy, 0.0), back)
+        if d is None or not radius <= back - front - d <= 4.0 * radius + 0.01:
+            return None
+        deep = front + 0.5 * (back - front - d)
+        return {"axis": np.array([x + dx * deep - dy * middle,
+                                  y + dy * deep + dx * middle]),
+                "radius": radius, "foot": radius, "near": front}
+
+    def _pushing_a_pole(self, want) -> bool:
+        """Whether a pole stands in his way as he walks along ``want``; kept
+        at it for :data:`POLE_PUSH` seconds, he is on it. Walking past one,
+        or with E held, nothing happens."""
+        if (want is None or self.seated or not self.on_ground
+                or K_E in self.keys or self._passage is not None):
+            self._pole_seen = None
+            return False
+        if self.clock - self._pole_t >= 0.10:
+            self._pole_t = self.clock
+            x, y, z = self.pos
+            found = self._pole(x, y, z, float(want[0]), float(want[1]))
+            if found is None:
+                self._pole_seen = None
+            elif self._pole_seen is None:
+                self._pole_seen = (found, self.clock)
+            else:
+                self._pole_seen = (found, self._pole_seen[1])
+        if self._pole_seen is None:
+            return False
+        found, since = self._pole_seen
+        if found["near"] > RADIUS + 0.08 and not self._blocked(
+                *self.pos, float(want[0]), float(want[1]), 0.05):
+            self._pole_seen = (found, self.clock)    # not there yet
+            return False
+        if self.clock - since >= POLE_PUSH:
+            self._pole_seen = None
+            self.pole = found
+            way = found["axis"] - self.pos[:2]
+            self.climb = way / max(float(np.linalg.norm(way)), 1e-9)
+            self.heading = math.atan2(self.climb[1], self.climb[0])
+            self.move_dir = self.climb.copy()
+            self.speed = self.anim_speed = self.vz = 0.0
+            self.climb_phase = 0.0
+            self.on_ground = False
+            self._changed()
+        return True
+
+    def _climb_pole(self, dt) -> None:
+        """Up (forward keys) or down (back keys) the pole, round it with the
+        side keys; off it at its foot."""
+        f, r = self._input()
+        way = (f > 0.3) - (f < -0.3)
+        if abs(r) > 0.3 and not way:         # his right: the pole's other side
+            a = r * POLE_TURN * dt
+            c, s = math.cos(a), math.sin(a)
+            turned = np.array([self.climb[0] * c - self.climb[1] * s,
+                               self.climb[0] * s + self.climb[1] * c])
+            foot = self.pole["axis"] - turned * (self.pole["radius"] + 0.05)
+            if self._ray((foot[0], foot[1], self.pos[2] + 1.0),
+                         (-turned[0], -turned[1], 0.0), 0.45) is None:
+                self.climb = turned
+                self.heading = math.atan2(turned[1], turned[0])
+                self.move_dir = turned.copy()
+        dx, dy = self.climb
+        ax, ay = self.pole["axis"]
+        z = self.pos[2]
+        out = 0.45                           # outside the pole, facing it
+
+        def face(h):
+            d = self._ray((ax - dx * out, ay - dy * out, z + h), (dx, dy, 0.0),
+                          out + 0.02)
+            return None if d is None else out - d
+
+        here = face(1.2)
+        if here is None:                     # it is gone (or ends)
+            self._let_go()
+            return
+        # A pole that narrows (or thickens) on the way up.
+        k = min(1.0, dt * 8.0)
+        wide = min(max(here, POLE_RADIUS[0]), POLE_RADIUS[1] + 0.04)
+        self.pole["radius"] += (wide - self.pole["radius"]) * k
+        # Its foot, wider than the rest: his own go round it.
+        low = max((d for h in (0.1, 0.3, 0.5) if (d := face(h)) is not None),
+                  default=wide)
+        low = min(max(low, self.pole["radius"]), 0.15)
+        self.pole["foot"] += (low - self.pole["foot"]) * k
+        goal = self.pole["axis"] - self.climb * (POLE["gap"] + self.pole["radius"])
+        self.pos[:2] += (goal - self.pos[:2]) * k
+        step = POLE_SPEED * (1.5 if self._running() else 1.0) * dt * way
+        if way > 0:
+            x, y = self.pos[:2]
+            if (face(POLE["hands"] + 0.12 + step) is None
+                    or self._ray((x, y, z + 1.0), (0.0, 0.0, 1.0),
+                                 HEAD - 1.0 + 0.10 + step) is not None):
+                step = 0.0                   # its top, or something over him
+        if way < 0:
+            x, y = self.pos[:2]
+            floor = self._floor_under(x, y, z + 0.3, 0.3 - step + 0.05)
+            if floor is not None and z + step <= floor:
+                self.pos[2] = floor          # down at its foot
+                self.climb = self.pole = None
+                self.on_ground, self.vz, self.air_w = True, 0.0, 0.0
+                self._changed()
+                return
+        self.pos[2] += step
+        self.climb_phase = (self.climb_phase + 2.0 * math.pi * step / POLE["rise"]) \
+            % (2.0 * math.pi)
 
     def _climb(self, dt) -> None:
         """Up (forward keys) or down (back keys) the ladder ahead; off it
@@ -1211,6 +1400,11 @@ class Walk:
         self.sit_w += max(-rate, min(rate, sit_goal - self.sit_w))
         air_goal = 0.0 if self.on_ground else 1.0
         self.air_w += max(-dt * 8.0, min(dt * 5.0, air_goal - self.air_w))
+        pole_goal = 0.0 if self.pole is None else 1.0
+        self.pole_w += max(-dt * 4.0, min(dt * 4.0, pole_goal - self.pole_w))
+        if self.pole is not None:
+            self.air_w = 0.0
+            self._pole_radius = self.pole["radius"], self.pole["foot"]
         v = max(0.0, self.anim_speed) if self.on_ground else 0.0
         run = min(1.0, max(0.0, (v - WALK) / (RUN - WALK)))
         cycle = CYCLE_WALK + (CYCLE_RUN - CYCLE_WALK) * run
@@ -1218,7 +1412,7 @@ class Walk:
         self._pose_now(v, run)
 
     def _pose_now(self, v, run) -> None:
-        if self.climb is not None:
+        if self.climb is not None and self.pole is None:
             self._frame = bone_matrices(climb_pose(self.climb_phase))
             self._tris = None
             return
@@ -1248,6 +1442,11 @@ class Walk:
             if h > 0.0:
                 h *= 1.0 - gait_w
             pos = pos - np.array([0.0, 0.0, h * stand_w])
+        if self.pole_w > 0.0:
+            # Onto the pole, and off it: from how he stands to how he climbs.
+            climbing = pole_pose(self.climb_phase, *self._pole_radius)
+            w = self.pole_w * self.pole_w * (3.0 - 2.0 * self.pole_w)
+            rots, pos = bone_matrices(mix([(1.0 - w, pose), (w, climbing)]))
         self._frame = (rots, pos)
         self._tris = None
 
