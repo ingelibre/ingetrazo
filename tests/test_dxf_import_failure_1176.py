@@ -192,10 +192,10 @@ def test_a_dwg_with_nothing_to_import_goes_the_same_way(win, errors, tmp_path,
         return temp
     monkeypatch.setattr(dwg_bridge, "have_dwg_support", lambda: True)
     monkeypatch.setattr(dwg_bridge.DwgConverter, "convert", convert)
+    (tmp_path / "furniture.dwg").write_bytes(b"AC1032")
     assert win.open_path(tmp_path / "furniture.dwg") is False
     assert win.documents() == [mine]
     assert not temp.exists()
-    (tmp_path / "furniture.dwg").write_bytes(b"AC1032")
     title, text = errors[0]
     assert title == "Import DWG failed"
     assert "furniture.dwg" in text and "intermediate" not in text
