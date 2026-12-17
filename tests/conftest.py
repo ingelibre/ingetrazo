@@ -26,6 +26,10 @@ os.environ["XDG_DATA_HOME"] = _data_dir
 # sweeps the dead records there — the folder a live IngeTrazo and its MCP
 # client share. Tests that need their own folder still set it themselves.
 os.environ["INGETRAZO_AI_REGISTRY"] = os.path.join(_data_dir, "ai-bridges")
+# The pictures a .skp, .glb or .igz brings: Qt finds Windows' real folder
+# whatever the environment says.
+os.environ["INGETRAZO_TEXTURE_CACHE"] = os.path.join(
+    _data_dir, "IngeTrazo", "textures")
 if sys.platform == "win32":
     os.environ["APPDATA"] = _data_dir
     # core.paths.user_log_dir reads it: without this every test that rolls
