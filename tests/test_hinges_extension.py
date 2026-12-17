@@ -237,3 +237,29 @@ def test_a_scene_is_shown_by_name_or_number(win, ext, monkeypatch):  # noqa: F81
     for which in ("roof", 1.0, "9", "nothing"):
         ext._show_scene(which)
     assert seen == ["Roof", "Front"]
+
+
+def test_a_second_click_while_it_moves_counts(win, ext):       # noqa: F811
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QVector3D as V
+    from views.extension_api import ExtensionApp
+    if getattr(win.viewport, "_gl", None) is None:
+        pytest.skip("no 3D view here (offscreen on Windows): nothing swings")
+    vp = win.viewport
+    g = vp.scene.groups[-1]
+    ext.give([g], "door_left")
+    wait(900)
+    ext.toggle([g], animate=False)
+    assert not hinge_of(g)["open"]
+    ExtensionApp(win, "t").place_camera((0.45, -4, 1.2), (0.45, 0, 1.0))
+    wait(50)
+    ext.click_mode()
+    steps = len(vp.history.undo_stack)
+    x, y = vp._world_to_pixel(V(0.45, 0, 1.0))[:2]
+    for _ in range(2):
+        ext.session.handler.on_mouse("press", x, y, Qt.LeftButton, Qt.NoModifier)
+        wait(60)
+    wait(900)
+    assert len(vp.history.undo_stack) == steps + 2
+    assert not hinge_of(g)["open"]
+    ext.session.end()

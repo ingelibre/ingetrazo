@@ -146,3 +146,14 @@ def test_a_damaged_hinge_is_none():
         assert hinge_of(g) is None and toggle_command([g]) is None
     with pytest.raises(ValueError):
         guess_hinge(Group(), "lid", EYE)
+
+
+def test_a_wide_drawer_comes_out_of_its_front_seen_from_a_corner():
+    """1.08 m wide and half a metre deep, seen from the right more than from
+    the front (the 0.6.6 round on Windows): it went through the side."""
+    g = slab((1.08, 0.5, 0.2))
+    h = guess_hinge(g, "drawer", (0.54 + 0.78, 0.25 - 0.64, 1.6))
+    assert tuple(round(v, 6) for v in h["axis"]) == (0, -1, 0)
+    assert h["amount"] == pytest.approx(0.4)
+    h = guess_hinge(g, "drawer", (6.0, 0.0, 1.6))       # plainly from a side
+    assert tuple(round(v, 6) for v in h["axis"]) == (1, 0, 0)

@@ -152,9 +152,10 @@ def guess_hinge(group, what: str, eye) -> dict:
     look = np.asarray(eye, dtype=np.float64) - middle
     look[2] = 0.0
     if what == "drawer":
-        # Out of the side that faces them most.
-        d, n = max(((w, s) for w, s in ((u, size[0]), (v, size[1]))),
-                   key=lambda t: abs(float(t[0] @ look)))
+        # Out of the side they see most of: from a corner, a wide drawer
+        # still shows its front.
+        d, n, _seen = max(((u, size[0], size[1]), (v, size[1], size[0])),
+                          key=lambda t: abs(float(t[0] @ look)) * t[2])
         d = d if d @ look >= 0 else -d
         far = float(n) * 0.8 if n > 0.1 else 0.4
         return make_hinge(group, "slide", middle, d, far)

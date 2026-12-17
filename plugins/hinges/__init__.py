@@ -287,6 +287,7 @@ class ClickToOpen:
 
     def __init__(self, hinges) -> None:
         self.h = hinges
+        self.last = None                # (x, y, path) of the last click
 
     def on_mouse(self, kind, x, y, button, _modifiers) -> bool:
         from PySide6.QtCore import Qt
@@ -294,6 +295,13 @@ class ClickToOpen:
             return kind != "move" and button == Qt.LeftButton
         from views.interact import path_at
         path = path_at(self.h.app.viewport, x, y)
+        moving = self.h.swing is not None and not self.h.swing.over
+        if path is None and moving and self.last is not None \
+                and abs(x - self.last[0]) + abs(y - self.last[1]) < 8:
+            # Clicked again while it moves: it is out of the model, so
+            # nothing is found where it was.
+            path = self.last[2]
+        self.last = None if path is None else (x, y, path)
         if path is not None:
             self.h.act(path)
         return True

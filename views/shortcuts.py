@@ -650,9 +650,30 @@ def _clash_winner(window, seq, focus):
     return best
 
 
+def _decimal_key(obj, event) -> bool:
+    """A «,» or «.» typed in a decimal field is its decimal mark, whichever
+    the system writes: where that is the point, «0,25» was read as 25 (the
+    comma only groups thousands), and the other way round."""
+    from PySide6.QtWidgets import QDoubleSpinBox
+    box = obj if isinstance(obj, QDoubleSpinBox) else obj.parent()
+    if not isinstance(box, QDoubleSpinBox):
+        return False
+    from views.length_field import LengthSpinBox
+    if isinstance(box, LengthSpinBox) or box.isReadOnly():
+        return False                        # it reads both by itself
+    mark = box.locale().decimalPoint()
+    if mark == event.text() or mark not in ".,":
+        return False
+    box.lineEdit().insert(mark)
+    return True
+
+
 class _ClashResolver(QObject):
     def eventFilter(self, obj, event):  # noqa: N802 — Qt override
-        if event.type() != QEvent.Shortcut or not event.isAmbiguous():
+        kind = event.type()
+        if kind == QEvent.KeyPress:
+            return event.text() in (",", ".") and _decimal_key(obj, event)
+        if kind != QEvent.Shortcut or not event.isAmbiguous():
             return False
         from PySide6.QtWidgets import QApplication
         focus = QApplication.focusWidget()
