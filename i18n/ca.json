@@ -5548,5 +5548,9 @@
  "{n} point clouds ({linked} linked)": "{n} núvols de punts ({linked} enllaçats)",
  "Point clouds are not copied": "Els núvols de punts no es copien",
  "While a component is edited, its other copies are not drawn.": "Mentre s'edita un component, les altres còpies no es dibuixen.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "S'està esperant {name}…\nLa unitat o la carpeta al núvol encara no l'ha lliurat."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "S'està esperant {name}…\nLa unitat o la carpeta al núvol encara no l'ha lliurat.",
+ "The Linux ARM64 packages (#1918).": "Els paquets per a Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Dos dits al trackpad del Mac desplacen la vista (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "L'avís que Empènyer/Estirar aplanava els contorns de molts trams (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "L'avís que Empènyer/Estirar deixava algunes cares sense volum (#1946)."
 }

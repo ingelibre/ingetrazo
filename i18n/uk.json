@@ -5554,5 +5554,9 @@
  "{n} point clouds ({linked} linked)": "{n} хмари точок ({linked} пов'язані)",
  "Point clouds are not copied": "Хмари точок не копіюються",
  "While a component is edited, its other copies are not drawn.": "Поки компонент редагується, інші його копії не малюються.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Очікування {name}…\nДиск або хмарна папка ще не передали файл."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Очікування {name}…\nДиск або хмарна папка ще не передали файл.",
+ "The Linux ARM64 packages (#1918).": "Пакети для Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Два пальці на трекпаді Mac переміщують вигляд (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Повідомлення про те, що «Тягни/Штовхай» згладжував контури з багатьох сегментів (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Повідомлення про те, що «Тягни/Штовхай» залишав деякі грані без об'єму (#1946)."
 }

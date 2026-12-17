@@ -5549,5 +5549,9 @@
  "{n} point clouds ({linked} linked)": "{n} awan titik ({linked} tertaut)",
  "Point clouds are not copied": "Awan titik tidak disalin",
  "While a component is edited, its other copies are not drawn.": "Saat sebuah komponen diedit, salinan lainnya tidak digambar.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Menunggu {name}…\nDrive atau folder cloud belum mengirimkannya."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Menunggu {name}…\nDrive atau folder cloud belum mengirimkannya.",
+ "The Linux ARM64 packages (#1918).": "Paket untuk Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Dua jari di trackpad Mac menggeser tampilan (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Laporan bahwa Dorong/Tarik meratakan garis tepi dengan banyak segmen (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Laporan bahwa Dorong/Tarik membiarkan beberapa muka tanpa volume (#1946)."
 }

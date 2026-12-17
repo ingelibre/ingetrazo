@@ -5545,5 +5545,9 @@
  "{n} point clouds ({linked} linked)": "{n} nubes de puntos ({linked} vinculadas)",
  "Point clouds are not copied": "Las nubes de puntos no se copian",
  "While a component is edited, its other copies are not drawn.": "Mientras se edita un componente, sus otras copias no se dibujan.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Esperando {name}…\nSu unidad o carpeta en la nube todavía no lo ha entregado."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Esperando {name}…\nSu unidad o carpeta en la nube todavía no lo ha entregado.",
+ "The Linux ARM64 packages (#1918).": "Los paquetes para Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Dos dedos en el trackpad del Mac desplazan la vista (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "El aviso de que Empujar/Tirar aplanaba los contornos de muchos tramos (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "El aviso de que Empujar/Tirar dejaba algunas caras sin volumen (#1946)."
 }

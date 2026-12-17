@@ -5545,5 +5545,9 @@
  "{n} point clouds ({linked} linked)": "{n} nori de puncte ({linked} legați)",
  "Point clouds are not copied": "Norii de puncte nu se copiază",
  "While a component is edited, its other copies are not drawn.": "Cât timp se editează o componentă, celelalte copii ale ei nu sunt desenate.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Se așteaptă {name}…\nUnitatea sau dosarul din cloud nu l-a livrat încă."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Se așteaptă {name}…\nUnitatea sau dosarul din cloud nu l-a livrat încă.",
+ "The Linux ARM64 packages (#1918).": "Pachetele pentru Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Două degete pe trackpadul Mac deplasează vederea (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Semnalarea că Împinge/Trage aplatiza contururile cu multe segmente (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Semnalarea că Împinge/Trage lăsa unele fețe fără volum (#1946)."
 }

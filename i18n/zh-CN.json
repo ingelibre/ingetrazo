@@ -5546,5 +5546,9 @@
  "{n} point clouds ({linked} linked)": "{n} 个点云（其中 {linked} 个为链接）",
  "Point clouds are not copied": "点云不会被复制",
  "While a component is edited, its other copies are not drawn.": "编辑组件时，不绘制它的其他副本。",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "正在等待 {name}…\n其驱动器或云文件夹尚未提供该文件。"
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "正在等待 {name}…\n其驱动器或云文件夹尚未提供该文件。",
+ "The Linux ARM64 packages (#1918).": "Linux ARM64 软件包（#1918）。",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "在 Mac 触控板上用双指平移视图（#1938）。",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "报告推/拉会把分段很细的轮廓压平（#1942）。",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "报告推/拉会使某些面没有体积（#1946）。"
 }

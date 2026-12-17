@@ -5545,5 +5545,9 @@
  "{n} point clouds ({linked} linked)": "{n} νέφη σημείων ({linked} συνδεδεμένα)",
  "Point clouds are not copied": "Τα νέφη σημείων δεν αντιγράφονται",
  "While a component is edited, its other copies are not drawn.": "Όσο επεξεργάζεστε ένα στοιχείο, τα άλλα αντίγραφά του δεν σχεδιάζονται.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Αναμονή για {name}…\nΗ μονάδα ή ο φάκελος στο cloud δεν το έχει παραδώσει ακόμη."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Αναμονή για {name}…\nΗ μονάδα ή ο φάκελος στο cloud δεν το έχει παραδώσει ακόμη.",
+ "The Linux ARM64 packages (#1918).": "Τα πακέτα για Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Δύο δάχτυλα στο trackpad του Mac μετακινούν την προβολή (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Η αναφορά ότι η Ώθηση/Έλξη ισοπέδωνε περιγράμματα με πολλά τμήματα (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Η αναφορά ότι η Ώθηση/Έλξη άφηνε κάποιες έδρες χωρίς όγκο (#1946)."
 }

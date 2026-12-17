@@ -741,3 +741,18 @@ Dmitry Wolf (diimdeep)  (github.com/diimdeep)
 jftabellano-hub  (github.com/jftabellano-hub)
     For 0.6.6: the report of rings inside a raised frame that would not
     push up (#1853).
+
+Flávio Martil  (github.com/flaviomartil)
+    For 0.6.6: the Linux ARM64 packages and their check in CI (#1918).
+
+Sebastian (sebaapg1)  (github.com/sebaapg1)
+    For 0.6.6: two fingers on the Mac trackpad pan the view, with Shift or
+    Option to orbit and Ctrl to zoom (#1938).
+
+Jaceguay Zukoski  (github.com/jaceguay)
+    For 0.6.6: the report of Push/Pull flattening the sides of finely
+    segmented outlines (#1942).
+
+j-or-ge  (github.com/j-or-ge)
+    For 0.6.6: the report of Push/Pull leaving some faces without volume
+    (#1946).

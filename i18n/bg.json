@@ -5549,5 +5549,9 @@
  "{n} point clouds ({linked} linked)": "{n} облака от точки ({linked} свързани)",
  "Point clouds are not copied": "Облаците от точки не се копират",
  "While a component is edited, its other copies are not drawn.": "Докато се редактира компонент, другите му копия не се изчертават.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Изчакване на {name}…\nДискът или облачната папка още не са го предоставили."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Изчакване на {name}…\nДискът или облачната папка още не са го предоставили.",
+ "The Linux ARM64 packages (#1918).": "Пакетите за Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Два пръста върху тракпада на Mac преместват изгледа (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Сигналът, че Бутни/Дърпай изравнява контури с много сегменти (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Сигналът, че Бутни/Дърпай оставя някои лица без обем (#1946)."
 }

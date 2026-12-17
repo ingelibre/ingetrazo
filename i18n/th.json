@@ -5549,5 +5549,9 @@
  "{n} point clouds ({linked} linked)": "พอยต์คลาวด์ {n} ชุด (เชื่อมโยง {linked} ชุด)",
  "Point clouds are not copied": "พอยต์คลาวด์จะไม่ถูกคัดลอก",
  "While a component is edited, its other copies are not drawn.": "ขณะแก้ไขคอมโพเนนต์ สำเนาอื่นของคอมโพเนนต์นั้นจะไม่ถูกวาด",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "กำลังรอ {name}…\nไดรฟ์หรือโฟลเดอร์คลาวด์ยังไม่ได้ส่งไฟล์มา"
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "กำลังรอ {name}…\nไดรฟ์หรือโฟลเดอร์คลาวด์ยังไม่ได้ส่งไฟล์มา",
+ "The Linux ARM64 packages (#1918).": "แพ็กเกจสำหรับ Linux ARM64 (#1918)",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "ใช้สองนิ้วบนแทร็กแพดของ Mac เพื่อเลื่อนมุมมอง (#1938)",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "รายงานว่าดัน/ดึงทำให้เส้นขอบที่มีหลายส่วนแบนราบ (#1942)",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "รายงานว่าดัน/ดึงทำให้บางหน้าไม่มีปริมาตร (#1946)"
 }

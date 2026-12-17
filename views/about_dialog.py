@@ -414,6 +414,18 @@ CONTRIBUTORS = [
     ("jftabellano-hub",
      "The report of rings inside a raised frame that would not push up (#1853).",
      "https://github.com/jftabellano-hub"),
+    ("Flávio Martil",
+     "The Linux ARM64 packages (#1918).",
+     "https://github.com/flaviomartil"),
+    ("sebaapg1",
+     "Two fingers on the Mac trackpad pan the view (#1938).",
+     "https://github.com/sebaapg1"),
+    ("Jaceguay Zukoski",
+     "The report of Push/Pull flattening finely segmented outlines (#1942).",
+     "https://github.com/jaceguay"),
+    ("j-or-ge",
+     "The report of Push/Pull leaving some faces without volume (#1946).",
+     "https://github.com/j-or-ge"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

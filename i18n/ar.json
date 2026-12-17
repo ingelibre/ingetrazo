@@ -5582,5 +5582,9 @@
  "{n} point clouds ({linked} linked)": "{n} من سحب النقاط ({linked} منها مرتبطة)",
  "Point clouds are not copied": "لا يتم نسخ سحب النقاط",
  "While a component is edited, its other copies are not drawn.": "أثناء تحرير مكوّن، لا تُرسم نسخه الأخرى.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "في انتظار {name}…\nلم يسلّمه القرص أو المجلد السحابي بعد."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "في انتظار {name}…\nلم يسلّمه القرص أو المجلد السحابي بعد.",
+ "The Linux ARM64 packages (#1918).": "حزم لينكس ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "إصبعان على لوحة تتبع الماك يحركان المنظر (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "الإبلاغ عن أن الدفع/السحب كان يسطّح الحدود ذات المقاطع الدقيقة (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "الإبلاغ عن أن الدفع/السحب كان يترك بعض الوجوه بلا حجم (#1946)."
 }

@@ -5546,5 +5546,9 @@
  "{n} point clouds ({linked} linked)": "{n} 個の点群 (うち {linked} 個はリンク)",
  "Point clouds are not copied": "点群はコピーされません",
  "While a component is edited, its other copies are not drawn.": "コンポーネントの編集中は、ほかのコピーを表示しません。",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} を待っています…\nドライブまたはクラウドフォルダーからまだ届いていません。"
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} を待っています…\nドライブまたはクラウドフォルダーからまだ届いていません。",
+ "The Linux ARM64 packages (#1918).": "Linux ARM64 用パッケージ（#1918）。",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Mac のトラックパッドで2本指によるビューの移動（#1938）。",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "プッシュ/プルが細かく分割された輪郭を平らにしてしまう問題の報告（#1942）。",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "プッシュ/プルで一部の面に体積ができない問題の報告（#1946）。"
 }

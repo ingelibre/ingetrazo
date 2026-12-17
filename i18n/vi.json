@@ -5573,5 +5573,9 @@
  "{n} point clouds ({linked} linked)": "{n} đám mây điểm ({linked} liên kết)",
  "Point clouds are not copied": "Đám mây điểm không được sao chép",
  "While a component is edited, its other copies are not drawn.": "Khi đang chỉnh sửa một thành phần, các bản sao khác của nó không được vẽ.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Đang chờ {name}…\nỔ đĩa hoặc thư mục đám mây chưa chuyển tệp đến."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "Đang chờ {name}…\nỔ đĩa hoặc thư mục đám mây chưa chuyển tệp đến.",
+ "The Linux ARM64 packages (#1918).": "Các gói cho Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Hai ngón tay trên trackpad của Mac di chuyển khung nhìn (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Báo cáo rằng Đẩy/Kéo làm phẳng các đường viền nhiều đoạn (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Báo cáo rằng Đẩy/Kéo để lại một số mặt không có thể tích (#1946)."
 }

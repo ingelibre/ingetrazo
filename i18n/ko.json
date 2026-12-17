@@ -5546,5 +5546,9 @@
  "{n} point clouds ({linked} linked)": "포인트 클라우드 {n}개 (연결됨 {linked}개)",
  "Point clouds are not copied": "포인트 클라우드는 복사되지 않습니다",
  "While a component is edited, its other copies are not drawn.": "구성 요소를 편집하는 동안 다른 복사본은 그려지지 않습니다.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} 기다리는 중…\n드라이브 또는 클라우드 폴더에서 아직 전달되지 않았습니다."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} 기다리는 중…\n드라이브 또는 클라우드 폴더에서 아직 전달되지 않았습니다.",
+ "The Linux ARM64 packages (#1918).": "Linux ARM64 패키지(#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Mac 트랙패드에서 두 손가락으로 뷰 이동(#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "밀기/당기기가 잘게 나뉜 윤곽을 평평하게 만드는 문제 제보(#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "밀기/당기기가 일부 면을 부피 없이 남기는 문제 제보(#1946)."
 }

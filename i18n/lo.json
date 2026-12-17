@@ -5549,5 +5549,9 @@
  "{n} point clouds ({linked} linked)": "{n} ກຸ່ມຈຸດ (ເຊື່ອມໂຍງ {linked})",
  "Point clouds are not copied": "ກຸ່ມຈຸດບໍ່ຖືກສຳເນົາ",
  "While a component is edited, its other copies are not drawn.": "ໃນຂະນະທີ່ແກ້ໄຂອົງປະກອບ, ສຳເນົາອື່ນຂອງມັນຈະບໍ່ຖືກແຕ້ມ.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "ກຳລັງລໍຖ້າ {name}…\nໄດຣຟ໌ ຫຼື ໂຟນເດີຄລາວຍັງບໍ່ທັນສົ່ງໄຟລ໌ມາ."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "ກຳລັງລໍຖ້າ {name}…\nໄດຣຟ໌ ຫຼື ໂຟນເດີຄລາວຍັງບໍ່ທັນສົ່ງໄຟລ໌ມາ.",
+ "The Linux ARM64 packages (#1918).": "ແພັກເກັດສຳລັບ Linux ARM64 (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "ສອງນິ້ວເທິງແທຣັກແພັດຂອງ Mac ເລື່ອນມຸມມອງ (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "ລາຍງານວ່າ ດັນ/ດຶງ ເຮັດໃຫ້ເສັ້ນຂອບທີ່ມີຫຼາຍທ່ອນແປພຽງ (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "ລາຍງານວ່າ ດັນ/ດຶງ ປະບາງໜ້າໄວ້ໂດຍບໍ່ມີບໍລິມາດ (#1946)."
 }

@@ -5545,5 +5545,9 @@
  "{n} point clouds ({linked} linked)": "{n} puntu-hodei ({linked} estekatuak)",
  "Point clouds are not copied": "Puntu-hodeiak ez dira kopiatzen",
  "While a component is edited, its other copies are not drawn.": "Osagai bat editatzen den bitartean, haren beste kopiak ez dira marrazten.",
- "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} fitxategiaren zain…\nUnitateak edo hodeiko karpetak ez du oraindik eman."
+ "Waiting for {name}…\nIts drive or cloud folder has not delivered it yet.": "{name} fitxategiaren zain…\nUnitateak edo hodeiko karpetak ez du oraindik eman.",
+ "The Linux ARM64 packages (#1918).": "Linux ARM64rako paketeak (#1918).",
+ "Two fingers on the Mac trackpad pan the view (#1938).": "Bi hatzek Mac-eko trackpadean ikuspegia mugitzen dute (#1938).",
+ "The report of Push/Pull flattening finely segmented outlines (#1942).": "Bultzatu/Tiratu tresnak segmentu askoko ingeradak lautzen zituela jakinaraztea (#1942).",
+ "The report of Push/Pull leaving some faces without volume (#1946).": "Bultzatu/Tiratu tresnak aurpegi batzuk bolumenik gabe uzten zituela jakinaraztea (#1946)."
 }
