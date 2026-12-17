@@ -6,7 +6,7 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
-**IngeTrazo ahora tiene un motor de juegos integrado.** El ingeniero 2D de tu modelo se vuelve 3D y lo recorre: camina, sube gradas, se sienta y abre puertas y cajones, con el teclado o con un mando de juegos. Y las posibilidades para las extensiones son enormes: visitas guiadas por una casa antes de construirla, vehículos que maniobran en un estacionamiento, simulacros de evacuación, grúas y máquinas en movimiento, prácticas de seguridad en obra o juegos dentro de tu propio proyecto. El motor pone los objetos con textura, los choques, el sonido y el mando; la idea la pones tú, y hay una plantilla de juego para empezar.
+**IngeTrazo ahora tiene un motor de juegos integrado.** El ingeniero 2D de tu modelo se vuelve 3D y lo recorre: camina, sube gradas, se sienta y abre puertas y cajones, con el teclado o con un mando de juegos. Y las posibilidades para las extensiones son enormes: demoler un muro y ver caer los escombros, visitas guiadas por una casa antes de construirla, vehículos que maniobran en un estacionamiento, simulacros de evacuación, grúas y máquinas en movimiento, prácticas de seguridad en obra o juegos dentro de tu propio proyecto. El motor pone los objetos con textura, la física básica (gravedad, choques y rebotes), el sonido y el mando; la idea la pones tú, y hay una plantilla de juego para empezar.
 
 Además, esta versión permite compartir el modelo en vivo en tu red con un enlace, y trae láminas híbridas, tabla BIM, juegos de planos y Preferencias nuevas.
 
