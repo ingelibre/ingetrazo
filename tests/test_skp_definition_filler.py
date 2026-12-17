@@ -42,8 +42,13 @@ def test_it_is_put_on_once():
     assert not openskp_compat._fix_definition_filler(lib)
 
 
-def test_a_root_with_nothing_in_it_is_told():
-    root = SimpleNamespace(instances=[], faces=[], edges=[])
-    assert not skp_rust._has_root(SimpleNamespace(root=root))
-    root.edges = [1]
-    assert skp_rust._has_root(SimpleNamespace(root=root))
+def test_a_file_with_the_filler_goes_to_the_python_reader(tmp_path):
+    """Not by what came out: a file with one loose face in its root came
+    back as that face alone, 87 101 of them gone."""
+    path = tmp_path / "a.skp"
+    path.write_bytes(b"x" * 50 + bytes.fromhex("46000000d7810580000000078000"))
+    assert skp_rust._has_definition_filler(path)
+    path.write_bytes(b"x" * 50 + bytes.fromhex("46000000010205800000"))
+    assert not skp_rust._has_definition_filler(path)
+    path.write_bytes(b"")
+    assert not skp_rust._has_definition_filler(path)
