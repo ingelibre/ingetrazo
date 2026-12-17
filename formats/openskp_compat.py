@@ -81,7 +81,7 @@ keeps its label position but no anchor.
 Warehouse URL, the author's full path — the reader took the folder's first
 non-XML file, and only then looked at the ``<mat:images>`` entry that says
 where the picture is. That first file can be the material's
-``thumbnail.jpg`` (SketchUp's swatch: a 60 % opaque grass came in as the
+``thumbnail.jpg`` (the program's own swatch: a 60 % opaque grass came in as the
 swatch's two triangles) or a PBR map: a Live Component's door keeps its
 wood in another material's folder and its own folder holds the roughness
 map ``.png``, so the door came in grey. :func:`_fix_texture_choice` looks at
@@ -902,7 +902,7 @@ def _fix_layer_tail_2019(L) -> bool:
     return True
 
 
-# The swatch SketchUp writes beside every material: never the picture.
+# The swatch the program writes beside every material: never the picture.
 _SWATCH_NAMES = frozenset({"thumbnail.jpg", "thumbnail.png"})
 
 

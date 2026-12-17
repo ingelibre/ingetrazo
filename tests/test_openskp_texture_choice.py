@@ -3,7 +3,7 @@
 """A 2021+ material's picture comes from the file its ``<mat:images>``
 entry names, not from the first file in its folder (#1329).
 
-The first file there could be SketchUp's swatch (``thumbnail.jpg``: a
+The first file there could be the program's own swatch (``thumbnail.jpg``: a
 60 % opaque grass came in as the swatch's two triangles) or a PBR map (a
 Live Component door came in as its grey roughness map, its wood being in
 another material's folder)."""
