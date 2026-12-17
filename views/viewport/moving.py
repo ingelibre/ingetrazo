@@ -42,6 +42,7 @@ class MovingObject:
         self._row = np.zeros(_PLACE, dtype=np.float32)
         self._visible = True
         self.solid = None
+        self.removed = False
         self._color, self._opacity = (1.0, 1.0, 1.0), 1.0
         self.color = color
         self.opacity = opacity
@@ -67,6 +68,32 @@ class MovingObject:
         if self.solid is not None:
             self.solid.place(m)
         self._touch()
+
+    @staticmethod
+    def place_many(objects, matrices) -> bool:
+        """Place each of ``objects`` (moving objects or sets) by its row of
+        ``matrices`` (N, 4, 4), asking the view for one frame and not one
+        each: what moves hundreds (:mod:`core.physics`) uses it. Returns
+        whether any had been removed; those are left alone."""
+        m = np.asarray(matrices, dtype=np.float64).reshape(len(objects), 4, 4)
+        if not np.isfinite(m).all():
+            raise ValueError("an object's placement must be finite numbers")
+        rows = m.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32)
+        lost, views = False, {}
+        for obj, at, row in zip(objects, m, rows):
+            if obj.removed:
+                lost = True
+                continue
+            for o in getattr(obj, "parts", None) or (obj,):
+                # Its own copy: a row of ``m`` would keep all of it alive.
+                o._matrix = at.copy()
+                o._row[:16] = row
+                if o.solid is not None:
+                    o.solid.place(o._matrix)
+                views[id(o._owner)] = o
+        for o in views.values():               # one of each window
+            o._touch()
+        return lost
 
     @property
     def matrix(self):
@@ -125,6 +152,7 @@ class MovingObject:
 
     def remove(self) -> None:
         self._owner[:] = [o for o in self._owner if o is not self]
+        self.removed = True
         self._touch()
 
 

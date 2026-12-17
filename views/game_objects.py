@@ -89,6 +89,16 @@ class MovingSet:
         for p in self.parts:
             p.place(matrix=matrix)
 
+    @staticmethod
+    def place_many(objects, matrices) -> bool:
+        """See :meth:`views.viewport.moving.MovingObject.place_many`."""
+        from views.viewport.moving import MovingObject
+        return MovingObject.place_many(objects, matrices)
+
+    @property
+    def removed(self) -> bool:
+        return all(p.removed for p in self.parts)
+
     @property
     def matrix(self):
         return self.parts[0].matrix if self.parts else np.eye(4)
@@ -120,23 +130,69 @@ class MovingSet:
             p.remove()
 
 
-def model_triangles(viewport):
+def model_triangles(viewport, without=()):
     """The visible model's triangles in the world, (T, 3, 3) metres, from
-    the index clicks and rays use."""
-    idx = viewport._pick_index()
+    the index clicks and rays use, less those of the groups ``without``
+    and of all that is inside them. The document is only read: nothing is
+    hidden for it, and no version moves."""
+    idx = viewport._pick_index(near="skip")
     if idx is None:
         return np.zeros((0, 3, 3))
+    out, left = set(), list(without)
+    while left:
+        g = left.pop()
+        if id(g) not in out:
+            out.add(id(g))
+            left.extend(getattr(g, "children", None) or ())
+    # A nested group is drawn through a stand-in: the real one behind it.
+    real = getattr(viewport, "_proxy_real", None) or {}
+
+    def stays(place) -> bool:
+        return id(real.get(id(place), place)) not in out
+    scene = viewport.scene
     flat = type(viewport)._pick_flat(idx)
+    parts = []
     v0 = getattr(flat, "tri_v0", None)
-    if v0 is None or not len(v0):
-        return np.zeros((0, 3, 3))
-    e1, e2 = flat.tri_e1, flat.tri_e2
-    shown, owner = getattr(flat, "ent_vis", None), getattr(flat, "tri_ent", None)
-    if shown is not None and owner is not None:
-        keep = np.asarray(shown, dtype=bool)[np.asarray(owner)]
-        v0, e1, e2 = v0[keep], e1[keep], e2[keep]
-    v0 = np.asarray(v0, dtype=np.float64)
-    return np.stack([v0, v0 + e1, v0 + e2], axis=1)
+    if v0 is not None and len(v0):
+        e1, e2, owner = flat.tri_e1, flat.tri_e2, np.asarray(flat.tri_ent)
+        shown = np.array(flat.ent_vis, dtype=bool)
+        if out:
+            place = np.asarray(flat.ent_place_idx)
+            stay = np.array([stays(p) for p in flat.ent_placements]
+                            + [True], dtype=bool)         # -1: loose
+            shown &= stay[place]
+            if id(scene.edit_group) in out:
+                # Open, its own faces are the loose ones; those of the model
+                # round it ride with a wrapper.
+                for i in np.flatnonzero(place < 0).tolist():
+                    if flat.entities[i][1] is None:
+                        shown[i] = False
+        keep = shown[owner]
+        parts.append((v0[keep], e1[keep], e2[keep]))
+    # On a model of a million faces and more, the index holds only the
+    # components the pointer went near: the others, baked one by one and let
+    # go (all at once is what such a model cannot afford).
+    if viewport._pick_lazy_table() is not None:
+        live = getattr(viewport, "_pick_live", None) or {}
+        baked = getattr(viewport, "_inst_chunks", None) or {}
+        for key, (_pos, g) in viewport._pick_cands_memo[3].items():
+            if key in live or not (scene.entity_visible(g) and stays(g)):
+                continue
+            had = key in baked
+            chunk = viewport._group_chunk(g)
+            if chunk["v0"] is not None:
+                parts.append((chunk["v0"], chunk["e1"], chunk["e2"]))
+            if not had and viewport._instanced_eligible(g):
+                getattr(viewport, "_inst_chunks", {}).pop(key, None)
+    tris = np.empty((sum(len(p[0]) for p in parts), 3, 3))
+    at = 0
+    for v0, e1, e2 in parts:
+        part = tris[at:at + len(v0)]
+        part[:] = np.asarray(v0)[:, None]
+        part[:, 1] += e1
+        part[:, 2] += e2
+        at += len(v0)
+    return tris
 
 
 # ---- sound ------------------------------------------------------------------------

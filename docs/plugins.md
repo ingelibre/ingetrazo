@@ -508,6 +508,74 @@ step, radius, height)` ask one question. It costs about a millisecond a
 frame, also in a model of a million triangles. `core.game` uses neither Qt
 nor OpenGL, so a game's rules can be tested without a window.
 
+**Rigid bodies** (since 0.6.6). For things that fall, tumble, pile up and
+knock each other over, `app.physics_world()` puts real weight in the model.
+Which of the two:
+
+- **`Body`** (above) for what somebody steers: a person, a ball, a vehicle
+  that must climb stairs, stop where it is told and never topple. It goes
+  where you say and works with or without the Rust engine.
+- **Physics** for what nobody steers: crates, blocks, debris, dominoes, a
+  wrecking ball, a chain, a door that swings. You give it a push and it goes
+  where its weight takes it. It needs the Rust engine, so ask first:
+
+```python
+from core.game import box
+
+if not app.physics_available:             # tell the user, do not fail
+    ...
+world = app.physics_world()               # the visible model, as it is now
+world.ground_plane(0.0)                   # when it has no floor of its own
+
+size = (0.39, 0.14, 0.19)
+brick = world.add_box(size, (0, 0, 2), yaw=0.3, density=1200, friction=0.7)
+brick.show(app.add_moving_object(box(*size)))   # drawn, and it follows
+
+def on_frame(self, dt):
+    world.step(dt)                        # moves every object that is shown
+    for a, b, impulse in world.contacts():      # what began to touch
+        ...                               # a sound as loud as the impulse
+```
+
+Bodies are `add_box`, `add_ball`, `add_capsule`, `add_cylinder` and
+`add_hull` (the convex wrapping of a shape or of points), each with its
+origin where the shape of the same name in `core.game` has it, so one
+placement serves both. `kind="fixed"` never moves; `kind="kinematic"` goes
+where you `place()` it and pushes what it meets (a lift, a crane's trolley);
+`fast=True` is for a small quick thing (a bullet), which could otherwise jump
+through another moving body between two frames; the model and what is fixed
+stop it anyway. `add_static(shape)` adds fixed triangles of any
+form. `app.physics_world(without=[group])` leaves out the group that is to
+become a body, and `model=False` starts with nothing.
+
+A body has `position`, `matrix`, `velocity` and `spin` (read or set), `mass`,
+`sleeping`, `push(impulse, at=point)` in newton-seconds — the mass times the
+change of speed you want —, `place(…)`, `wake()`, `data` for whatever you
+want to keep with it, and `remove(shown=True)`, which takes the drawn object
+away too. What comes to rest falls asleep and costs almost nothing until
+something touches it.
+
+- **Joints**: `world.hinge(a, b, point, axis, limits=None, motor=None)`,
+  `world.ball_joint(a, b, point)` and `world.weld(a, b)`; one of the two may
+  be `None`, the world itself. `joint.motor(speed, torque)`,
+  `joint.remove()`. Two bodies joined do not collide with each other. Do not
+  hang something very heavy from a chain of very light links: the joints
+  stretch. One joint, with the cable drawn, holds better.
+- **Explosions**: `world.blast(centre, radius, speed)` throws away from
+  `centre` everything within `radius`, less the farther it is.
+- **Rays**: `world.ray(origin, direction, reach)` gives `distance`, `body`,
+  `normal` and `point` of the first thing met, model or body, or `None`.
+
+Its limits: the model is solid and fixed, and **a wall of the model does not
+break into pieces by itself** — the extension hides it or leaves it out and
+makes the pieces, as many as it wants to see fall. Pieces laid inside
+something solid, or inside each other, are thrown out at once: leave a gap.
+And nothing of it is saved or undone: it all goes with the session, like any
+moving object. `examples/extensions/muro_demolicion.py` («Wall demolition» in
+the Extension manager) is the template: 247 loose blocks, a tower crane
+with its ball on a cable, balls to throw, a charge, and sounds as loud as the
+blows.
+
 **Sounds** (since 0.6.6): `app.sound("music.ogg", loop=True).play()` and, with
 no file at all, `app.tone([(880, 0.06), (1320, 0.14)])`. Where there is no
 sound they are silent, never an error.

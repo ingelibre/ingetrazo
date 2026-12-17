@@ -478,24 +478,37 @@ class ExtensionApp:
         move in. ``without``: groups left out — the one that becomes a
         moving object, say. Since 0.6.6."""
         from core.game import World
-        from views.game_objects import model_triangles
+        return World(self._model_triangles(model, without))
+
+    def _model_triangles(self, model, without):
+        """What ``collision_world`` and ``physics_world`` take from the
+        model; None for nothing of it."""
         if not model:
-            return World()
-        vp = self.viewport
-        shown = [g for g in without if not g.hidden]
-        if not shown:
-            return World(model_triangles(vp))
-        bump = vp.scene.bump_shown
-        try:
-            for g in shown:
-                g.hidden = True
-            bump()
-            tris = model_triangles(vp)
-        finally:
-            for g in shown:
-                g.hidden = False
-            bump()
-        return World(tris)
+            return None
+        from views.game_objects import model_triangles
+        return model_triangles(self.viewport, without)
+
+    @property
+    def physics_available(self) -> bool:
+        """Whether :meth:`physics_world` works here: rigid bodies are the
+        Rust engine's, which can be off or missing. Since 0.6.6."""
+        from core.physics import available
+        return available()
+
+    def physics_world(self, *, model: bool = True, without=(),
+                      gravity: float = 9.81):
+        """A :class:`core.physics.Physics` with the visible model in it as
+        it is now, fixed: add boxes, balls, capsules, cylinders and hulls
+        that fall, pile up and push each other, join them with hinges, and
+        call ``physics.step(dt)`` every frame. ``body.show(obj)`` has an
+        object of :meth:`add_moving_object` follow a body. ``without`` as in
+        :meth:`collision_world`: the groups that become bodies. Nothing
+        touches the document. RuntimeError where there is no Rust engine:
+        ask :attr:`physics_available` first. Since 0.6.6."""
+        from core.physics import Physics
+        if not self.physics_available:
+            return Physics()                    # says why there is none
+        return Physics(self._model_triangles(model, without), gravity=gravity)
 
     def sound(self, path, *, volume: float = 1.0, loop: bool = False):
         """A sound from a file (WAV starts at once; OGG, MP3… for music):
