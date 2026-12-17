@@ -62,6 +62,12 @@ FRAME_MS = 16
 #: The longest ``dt`` handed to ``on_frame``.
 MAX_DT = 0.1
 
+_MODIFIER_KEYS = {
+    Qt.Key_Shift: Qt.ShiftModifier,
+    Qt.Key_Control: Qt.ControlModifier,
+    Qt.Key_Alt: Qt.AltModifier,
+}
+
 _MOUSE_KINDS = {
     QEvent.MouseButtonPress: "press",
     QEvent.MouseButtonRelease: "release",
@@ -82,6 +88,7 @@ class InteractiveSession(QObject):
         self.pause_when_inactive = bool(pause_when_inactive)
         self.active = True
         self._last = None
+        self._down: dict = {}       # the keys held: key -> its text
         self._at = None             # the pointer, at its last event
         self._warping = False
         self._timer = QTimer(self)
@@ -221,6 +228,29 @@ class InteractiveSession(QObject):
                      or abs(y - cy) > vp.height() / 4)):
             self._centre_pointer()
 
+    # ---- the keys held ------------------------------------------------------
+    def _key(self, key, pressed, modifiers, text) -> None:
+        key = Qt.Key(key)
+        if pressed:
+            self._down[key] = text
+        else:
+            self._down.pop(key, None)
+        self._call("on_key", key, pressed, modifiers, text)
+
+    def _let_go(self, keys) -> None:
+        """Tell the handler that ``keys`` are up: their release went
+        elsewhere."""
+        for key in [k for k in keys if k in self._down]:
+            self._key(key, False, Qt.NoModifier, self._down[key])
+
+    def _check_modifiers(self, key, modifiers) -> None:
+        """Let go of the Shift, Ctrl or Alt that ``modifiers``, of another
+        key's event, no longer has. A shortcut of the desktop (the screen
+        recorder's Ctrl+Shift+Alt+R) keeps their release for itself: the
+        walker ran without Shift until it was pressed again."""
+        self._let_go([k for k, flag in _MODIFIER_KEYS.items()
+                      if k != key and not modifiers & flag])
+
     # ---- events -------------------------------------------------------------
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 — Qt API
         if not self.active or obj is not self.viewport:
@@ -237,11 +267,15 @@ class InteractiveSession(QObject):
                 if pressed:
                     self.end("escape")
                 return True
-            if event.isAutoRepeat():
+            if key not in _MODIFIER_KEYS:
+                self._check_modifiers(key, event.modifiers())
+            if event.isAutoRepeat() or not self.active:
                 return True
-            self._call("on_key", key, pressed, event.modifiers(),
-                       event.text())
+            self._key(key, pressed, event.modifiers(), event.text())
             return True
+        if kind == QEvent.FocusOut:
+            self._let_go(list(self._down))      # they are let go elsewhere
+            return False
         if kind in _MOUSE_KINDS:
             pos = event.position()
             x, y = pos.x(), pos.y()

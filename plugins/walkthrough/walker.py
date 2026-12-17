@@ -68,6 +68,8 @@ THROUGH = 0.80
 SEAT_RANGE = (0.30, 0.68)
 SEAT_LOOK = 1.8
 SEAT_CONE = 1.05
+#: Between the slats of a seat: a gap up to this wide does not end it.
+SLAT_GAP = 0.08
 #: A cat ladder: rungs at most this thick, this far apart (centre to
 #: centre), at least LADDER_RUNGS of them in the column of rays ahead.
 RUNG_THICK = 0.08
@@ -1079,14 +1081,16 @@ class Walk:
 
         def edge(cx, cy, w):
             """Marching along ``w`` from a little behind (cx, cy): the last
-            point on the seat before it ends."""
-            last = None
+            point on the seat before it ends (the gap between two slats
+            does not end it: taken for the edge, he sat too far back, his
+            calves through the front slat)."""
+            last, seen = None, 0.0
             for k in range(72):
                 d = 0.025 * k - 0.30
                 qx, qy = cx + w[0] * d, cy + w[1] * d
                 if on_seat(qx, qy):
-                    last = np.array([qx, qy])
-                elif last is not None:
+                    last, seen = np.array([qx, qy]), d
+                elif last is not None and d - seen > SLAT_GAP:
                     return last
             return None
 
@@ -1109,7 +1113,8 @@ class Walk:
         # table top).
         hips = e0 - n * 0.15
         for q in (hips, e0 - n * 0.22, hips + side * 0.18, hips - side * 0.18):
-            if not on_seat(*q):
+            if not any(on_seat(*(q + n * o))        # on it, or over a gap
+                       for o in (0.0, 0.04, -0.04)):
                 return None
         if self._ray((hips[0], hips[1], top + 0.02), (0.0, 0.0, 1.0), 0.9) is not None:
             return None

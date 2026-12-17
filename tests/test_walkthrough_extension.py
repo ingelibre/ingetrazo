@@ -724,6 +724,25 @@ def test_c_turns_him_round_and_sits_him_on_the_bench_he_looks_at(win, askew):
     assert not walk.seated and walk.sit_w == pytest.approx(0.0)
 
 
+def test_on_a_slatted_bench_his_calves_stay_in_front_of_it(win):
+    """The gaps between its slats are not its edge: he sat 12 cm too far
+    back, a calf through the front slat (the benches of a real square)."""
+    m = win.viewport.scene.mesh
+    _box(m, (-10, -10, -0.2), (10, 10, 0.0))
+    for y in (1.60, 1.72, 1.82, 1.92):             # the front one 4 cm apart
+        _box(m, (-0.9, y, 0.42), (0.9, y + 0.08, 0.46))
+    _box(m, (-0.9, 2.06, 0.55), (0.9, 2.10, 0.90))    # its backrest
+    _changed(win)
+    ext = _ext(win)
+    walk = _play_on(win, ext)
+    walk.pos[:] = (0.0, 0.7, 0.0)
+    seat = walk._find_seat()
+    assert seat is not None and seat["backrest"]
+    from walkthrough.engineer import SIT_BACK
+    hips = seat["feet"][1] + SIT_BACK["down"]         # facing −y
+    assert hips == pytest.approx(1.60 + 0.15, abs=0.03)
+
+
 def test_c_with_no_seat_in_sight_sits_him_where_he_stands(win):
     m = win.viewport.scene.mesh
     _box(m, (-10, -10, -0.2), (10, 10, 0.0))

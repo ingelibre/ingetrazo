@@ -232,3 +232,37 @@ def test_an_ended_session_lets_go_of_its_handler(win):
     gc.collect()
     assert gone() is None
     assert not session.gamepad(None, 0.1) and not session.active
+
+
+def test_a_key_released_elsewhere_is_let_go(win):
+    """The desktop's own shortcut (a screen recording: Ctrl+Shift+Alt+R)
+    takes the release of Shift: the next key without it says it is up. And
+    what is held when the view loses the keyboard is let go."""
+    from PySide6.QtGui import QFocusEvent
+
+    class Keys:
+        def __init__(self):
+            self.said = []
+
+        def on_key(self, key, pressed, mods, text):
+            self.said.append((key, pressed))
+
+    def send(key, mods, kind=QEvent.KeyPress, repeat=False):
+        QApplication.sendEvent(win.viewport,
+                               QKeyEvent(kind, key, mods, "", repeat))
+
+    from views.interactive_session import start_session
+    game = Keys()
+    session = start_session(win.viewport, game)
+    try:
+        send(Qt.Key_Shift, Qt.ShiftModifier)
+        send(Qt.Key_W, Qt.ShiftModifier)                # running: still held
+        assert game.said == [(Qt.Key_Shift, True), (Qt.Key_W, True)]
+        send(Qt.Key_W, Qt.NoModifier, repeat=True)      # Shift went up unseen
+        assert game.said[2:] == [(Qt.Key_Shift, False)]
+        QApplication.sendEvent(win.viewport, QFocusEvent(QEvent.FocusOut))
+        assert game.said[3:] == [(Qt.Key_W, False)]
+        send(Qt.Key_W, Qt.NoModifier, QEvent.KeyRelease)
+        assert session.active
+    finally:
+        session.end()
