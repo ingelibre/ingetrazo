@@ -743,6 +743,33 @@ def test_on_a_slatted_bench_his_calves_stay_in_front_of_it(win):
     assert hips == pytest.approx(1.60 + 0.15, abs=0.03)
 
 
+def test_seated_his_hands_rest_on_his_thighs_and_nothing_jumps():
+    """The captured loop is someone talking, a hand in the air: at rest both
+    lie on his thighs. And sitting down runs into that loop, and out of it,
+    without a cut (his trunk jumped 18 cm in one frame)."""
+    from walkthrough import engineer as E
+    at = E.BONE_INDEX
+    for seat in (0.40, 0.46, 0.55):
+        for t in (0.0, 2.0, 5.0, 8.0):
+            _r, pos = E.bone_matrices(E.sit_pose(seat, t))
+            for s in "lr":
+                hip, knee = pos[at["thigh_" + s]], pos[at["calf_" + s]]
+                hand = pos[at["hand_" + s]]
+                axis = (knee - hip) / np.linalg.norm(knee - hip)
+                along = float((hand - hip) @ axis)
+                off = np.linalg.norm(hand - hip - axis * along)
+                assert 0.08 < along < 0.3 and off < 0.17
+    n = 54                                            # 0.9 s at 60 a second
+    for rising in (False, True):
+        steps = [(3.0 + i / 60, i / n) for i in range(n + 1)]
+        if rising:
+            steps = [(3.0 + i / 60, 1.0 - i / n) for i in range(n + 1)]
+        joints = np.array([E.bone_matrices(E.sit_pose(
+            0.46, t, settle, rising=rising))[1] for t, settle in steps])
+        moved = np.linalg.norm(np.diff(joints, axis=0), axis=2)
+        assert moved.max() < 0.09
+
+
 def test_c_with_no_seat_in_sight_sits_him_where_he_stands(win):
     m = win.viewport.scene.mesh
     _box(m, (-10, -10, -0.2), (10, 10, 0.0))

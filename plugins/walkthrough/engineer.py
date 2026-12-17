@@ -197,16 +197,97 @@ def sit_pose(seat, t=0.0, settle=1.0, rising=False):
         n = len(_CLIPS[name][0])
         p = _sample(name, ((1.0 - settle) if rising else settle) * (n - 1),
                     cyclic=False)
+        # Into the loop (and out of it) wherever it is by now: cut from one
+        # to the other, his trunk jumped 18 cm in a frame.
+        seated = _ease((settle - 0.6) / 0.4)
+        p = mix([(1.0 - seated, p), (seated, _sample("sit", t * FPS))])
     else:
+        seated = 1.0
         p = _sample("sit", t * FPS)
     p = _fit_seat(p, (seat - SEAT) * min(1.0, settle))
     # Back onto the seat: the transitions start (end) standing SIT_BACK in
     # front of the seated hips — the anchor is where he stands, so the
     # whole sitting motion is drawn that much behind it.
-    back = SIT_BACK["up" if rising else "down"]
+    back = (SIT_BACK["up" if rising else "down"] * (1.0 - seated)
+            + SIT_BACK["down"] * seated)
     if back:
         p = {"rot": p["rot"], "root": p["root"] - [0.0, back, 0.0]}
-    return p
+    return _hands_on_thighs(p, _ease((settle - 0.5) / 0.5))
+
+
+def _ease(u):
+    """0 → 1 with a soft start and end, ``u`` outside 0–1 held."""
+    u = min(1.0, max(0.0, u))
+    return u * u * (3.0 - 2.0 * u)
+
+
+#: His hands at rest once seated: the wrist this far along the thigh (0 the
+#: hip, 1 the knee), this high over the thigh's bone.
+HANDS_ALONG, HANDS_OVER = 0.50, 0.125
+
+
+def _hands_on_thighs(pose, w):
+    """``pose`` with each hand lying on its thigh, as much as ``w`` (0–1):
+    the captured loop is someone talking, a hand up in the air all along.
+    The trunk keeps its motion; the arms reach the thighs wherever it takes
+    the shoulders (two-bone IK, the elbows out and back)."""
+    if w <= 0.0:
+        return pose
+    rots, pos = bone_matrices(pose)
+    rot = pose["rot"].copy()
+    for s, out in (("l", -1.0), ("r", 1.0)):
+        up, lo, ha, hip, knee = (BONE_INDEX[b + "_" + s] for b in (
+            "upperarm", "lowerarm", "hand", "thigh", "calf"))
+        along = pos[knee] - pos[hip]
+        far = float(np.linalg.norm(along)) * HANDS_ALONG
+        along = along / np.linalg.norm(along)
+        over = np.array([0.0, 0.0, 1.0]) - along * along[2]
+        over /= np.linalg.norm(over)
+        a = float(np.linalg.norm(OFFSET[lo]))
+        b = float(np.linalg.norm(OFFSET[ha]))
+        # As far along as the arm reaches: from a high seat the thigh is
+        # lower, and the hand comes nearer his hip rather than hang over it.
+        at, reach = far, (a + b) * 0.99
+        for _ in range(3):
+            # The thigh is thicker towards the hip.
+            high = HANDS_OVER + 0.25 * max(0.0, far - at)
+            d = pos[hip] + over * high - pos[up]
+            near = -float(d @ along)
+            room = near * near - float(d @ d) + reach * reach
+            at = min(far, near + math.sqrt(max(0.0, room)))
+        d = d + along * at
+        dist = float(np.linalg.norm(d))
+        dn = d / dist
+        dist = min(dist, (a + b) * 0.995)
+        pole = np.array([out * 0.8, -1.0, 0.0])
+        pole -= dn * float(pole @ dn)
+        pole /= np.linalg.norm(pole)
+        c = (a * a + dist * dist - b * b) / (2.0 * a * dist)
+        elbow = dn * (a * c) + pole * (a * math.sqrt(max(0.0, 1.0 - c * c)))
+        base = rots[PARENT[up]]
+        g_up = _turn(base @ OFFSET[lo], elbow) @ base
+        fore = dn * dist - elbow
+        g_lo = _turn(g_up @ OFFSET[ha], fore) @ g_up
+        # The hand: at rest its fingers hang down, its palm to his side;
+        # here they lie along the thigh, a little inwards, the palm on it.
+        fingers = along + np.cross(over, along) * (0.25 * out)
+        fingers /= np.linalg.norm(fingers)
+        palm = -over + fingers * float(over @ fingers)
+        palm /= np.linalg.norm(palm)
+        g_ha = np.column_stack([-out * palm, out * np.cross(fingers, palm),
+                                -fingers])
+        # Half of the wrist's twist goes to the forearm, as in a real one.
+        axis = fore / np.linalg.norm(fore)
+        rel = matrix_quat(g_ha @ g_lo.T)
+        twist = 2.0 * math.atan2(float(rel[:3] @ axis), float(rel[3]))
+        twist = (twist + math.pi) % (2.0 * math.pi) - math.pi
+        half = np.append(axis * math.sin(twist / 4.0), math.cos(twist / 4.0))
+        g_lo = quat_matrices(half) @ g_lo
+        for i, q in ((up, matrix_quat(base.T @ g_up)),
+                     (lo, matrix_quat(g_up.T @ g_lo)),
+                     (ha, matrix_quat(g_lo.T @ g_ha))):
+            rot[i] = rot[i] * (1.0 - w) + _same_side(q, rot[i]) * w
+    return {"rot": rot, "root": pose["root"]}
 
 
 def _fit_seat(pose, dz):
