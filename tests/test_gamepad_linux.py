@@ -99,6 +99,33 @@ def test_the_events_of_a_device_move_the_view(tmp_path, monkeypatch):
     os.close(writer)
 
 
+def test_a_virtual_machines_mouse_is_not_a_pad():
+    """Its js device has two axes and five buttons, a mouse's: it turned the
+    view on its own."""
+    assert not gi.is_pad([ABS_X, ABS_Y], [0x110, 0x111, 0x112, 0x113, 0x114])
+    assert not gi.is_pad([ABS_X, ABS_Y, ABS_Z], [0x140, 0x14a, 0x14b, 0x14c])
+    assert not gi.is_pad([ABS_X, ABS_Y, ABS_Z], [])          # an accelerometer
+    assert gi.is_pad(XPAD_AXES, XPAD_BTNS)
+    assert gi.is_pad([ABS_X, ABS_Y, ABS_Z, ABS_RZ], [0x120 + i for i in range(12)])
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux")
+def test_the_mouse_is_left_alone_and_the_pad_beside_it_read(tmp_path, monkeypatch):
+    what = {"js0": ("Virtual Mouse", [ABS_X, ABS_Y], [0x110 + i for i in range(5)]),
+            "js1": ("F710", XPAD_AXES, XPAD_BTNS)}
+    for name in what:
+        (tmp_path / name).write_bytes(b"")
+    monkeypatch.setattr(gi.LinuxJoystickBackend, "PATTERN", str(tmp_path / "js*"))
+    monkeypatch.setattr(
+        gi.LinuxJoystickBackend, "_describe",
+        lambda self, fd: what[os.path.basename(os.readlink(f"/proc/self/fd/{fd}"))])
+    b = gi.LinuxJoystickBackend(_Owner())
+    assert b.open() and b.btnmap == XPAD_BTNS
+    b.close()
+    (tmp_path / "js1").unlink()
+    assert not gi.LinuxJoystickBackend(_Owner()).open()
+
+
 def test_linux_reads_the_kernel_device_first():
     assert gi._backends_for("linux", "auto")[0] is gi.LinuxJoystickBackend
     assert gi._backends_for("linux", "linux") == [gi.LinuxJoystickBackend]

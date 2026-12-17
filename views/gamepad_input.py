@@ -195,6 +195,16 @@ _JSIOCGAXMAP = 0x80406a32               # __u8[ABS_CNT = 64]
 _JSIOCGBTNMAP = 0x84006a34              # __u16[KEY_MAX - BTN_MISC + 1 = 512]
 
 
+def is_pad(axmap, btnmap) -> bool:
+    """Whether a joystick device is a pad, by its evdev codes: a stick and
+    four buttons of a gamepad or a joystick, none of a mouse or a stylus.
+    The kernel makes one of a virtual machine's mouse too (two absolute axes,
+    left, right, middle…): taken for a pad, its pointer turned the view."""
+    ours = sum(0x120 <= b <= 0x13f for b in btnmap)
+    pointer = any(0x110 <= b <= 0x11f or 0x140 <= b <= 0x14f for b in btnmap)
+    return len(axmap) >= 2 and ours >= 4 and not pointer
+
+
 def _jsioc_name(length: int) -> int:
     return 0x80006a13 | (length << 16)
 
@@ -321,9 +331,8 @@ class LinuxJoystickBackend:
             except OSError:
                 continue
             name, axmap, btnmap = self._describe(fd)
-            # A pad: two sticks' worth of axes and a few buttons. A name
-            # that says so wins over a wheel or an accelerometer.
-            score = (len(axmap) >= 2 and len(btnmap) >= 4,
+            # A name that says so wins over a wheel or an accelerometer.
+            score = (is_pad(axmap, btnmap),
                      any(w in name.lower() for w in
                          ("pad", "xbox", "controller", "joystick", "f710")))
             if best is None or score > best[0]:
