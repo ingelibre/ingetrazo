@@ -195,3 +195,18 @@ def test_it_is_offered_by_the_extension_manager():
     from core.extension_manager import example_extension_files
     got = {p.name: title for p, title, _b in example_extension_files()}
     assert got["muro_demolicion.py"] == "Wall demolition"
+
+
+@needs_engine
+def test_the_figure_of_a_new_document_steps_aside(win, mod, notices):  # noqa: F811
+    from core.insert import is_scale_figure
+    win._on_new_tab()
+    vp, app = win.viewport, _app(win)
+    figure = next(g for g in vp.scene.groups if is_scale_figure(g))
+    content = vp.scene.content_version
+    game = mod.play(app)
+    assert figure.hidden
+    _steps(game, 1.0)
+    assert _stands(game)
+    app.session().end("escape")
+    assert not figure.hidden and vp.scene.content_version == content

@@ -406,7 +406,16 @@ class Demolition:
         for sound in (*self.thuds, *self.booms, self.whoosh, self.tune):
             sound.stop()
         self.app.remove_overlay(self.paint)
+        show(self.app, self.figures, True)
         self.app.place_camera(*self.camera_was)
+
+
+def show(app, groups, shown: bool) -> None:
+    """Hide some of the model for a while, or show it again: not an edit."""
+    for g in groups:
+        g.hidden = not shown
+    if groups:
+        app.scene.bump_shown()
 
 
 def find_room(app):
@@ -452,15 +461,21 @@ def play(app):
     if not getattr(app, "physics_available", False):
         QMessageBox.information(app.window, t["play"], t["engine"])
         return None
+    # The flat figure of a new document would stand in the middle of the wall.
+    from core.insert import is_scale_figure
+    figures = [g for g in app.scene.groups
+               if is_scale_figure(g) and not g.hidden]
+    show(app, figures, False)
     place = find_room(app)
     if place is None:
+        show(app, figures, True)
         QMessageBox.information(app.window, t["play"], t["room"])
         return None
     cam = app.viewport.camera
     eye, to = cam.eye(), cam.target
     was = ((eye.x(), eye.y(), eye.z()), (to.x(), to.y(), to.z()))
     game = Demolition(app, *place)
-    game.camera_was = was
+    game.camera_was, game.figures = was, figures
     # The player stands back from the wall, never behind another one.
     middle = np.array(game.point(0, -IN_FRONT - 0.5, 1.5))
     back = np.array(game.point(*EYE)) - middle
