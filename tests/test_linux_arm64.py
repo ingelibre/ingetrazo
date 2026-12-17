@@ -32,6 +32,8 @@ def _elf(e_machine: int, *, big_endian: bool = False) -> bytes:
 
 
 def _host_is(monkeypatch, machine: str) -> None:
+    """A Linux host of this CPU, whatever the tests run on."""
+    monkeypatch.setattr(dwg_bridge.sys, "platform", "linux")
     monkeypatch.setattr(dwg_bridge.platform, "machine", lambda: machine)
 
 

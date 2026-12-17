@@ -63,13 +63,15 @@ def test_give_open_flip_and_remove(win, ext):                # noqa: F811
 
 
 def test_a_change_meanwhile_stops_the_swing(win, ext):        # noqa: F811
+    if getattr(win.viewport, "_gl", None) is None:
+        pytest.skip("no 3D view here (offscreen on Windows): nothing swings")
     g = win.viewport.scene.groups[-1]
     ext.give([g], "drawer")
     assert ext.swing is not None and not ext.swing.over
     _changed(win)
     wait(60)
     assert ext.swing.over and not hinge_of(g)["open"]
-    assert not win.viewport._preview_groups
+    assert not getattr(win.viewport, "_preview_groups", None)
 
 
 def test_a_locked_piece_has_no_entries(win, ext):              # noqa: F811
@@ -147,7 +149,7 @@ def test_a_click_works_a_dynamic_door_inside_a_house(win, ext):  # noqa: F811
         assert len(vp.history.undo_stack) == start
     wait(900)
     assert len(vp.history.undo_stack) == start + 1
-    assert not vp._preview_groups
+    assert not getattr(vp, "_preview_groups", None)
     assert _leaf_box(win, room)[1][1] == pytest.approx(3.9, abs=1e-3)
     # Twice in a hurry: the second waits for nothing and is not lost.
     path = [vp.scene.groups[0], room, room.children[0]]
@@ -177,7 +179,8 @@ def test_two_leaves_each_their_way(win, ext):                # noqa: F811
         wait(150)
         assert not ext.swing.over and len(vp._ext_moving) >= 2
     wait(900)
-    assert not vp._ext_moving and not vp._preview_groups
+    assert not vp._ext_moving
+    assert not getattr(vp, "_preview_groups", None)
     assert _leaf_box(win, room)[1][1] == pytest.approx(3.9, abs=1e-3)
 
 
