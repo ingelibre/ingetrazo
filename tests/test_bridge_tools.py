@@ -173,7 +173,8 @@ NAMED = ("get_scene_info", "get_object_info", "get_takeoff", "list_layers",
          "export_pdf", "document_info", "open_document", "save_document",
          "shutdown", "import_file", "export_file", "list_materials",
          "apply_material", "export_video", "video_status",
-         "video_keyframe", "video_download", "cancel_video")
+         "video_keyframe", "video_download", "cancel_video",
+         "simulate_physics")
 #: One tool per job (PR #1494 reconciled with n63-mcp, 19-11): the names
 #: the PR gave to the same job are the ones left.
 RETIRED = ("open_file", "save_file")

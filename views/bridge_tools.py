@@ -613,6 +613,41 @@ class BridgeTools:
         return {"material": mat.name, "objects": len(groups),
                 "faces": len(faces)}
 
+    def _tool_simulate_physics(self, names=None, ids=None,
+                               seconds: float = 5.0, ground=0.0,
+                               density: float = 1000.0,
+                               apply: bool = False) -> dict:
+        """Would it stand? The top-level objects named, or else selected,
+        let go under their own weight over the rest of the model
+        (:func:`views.settle.settle`). Nothing changes unless ``apply``,
+        which leaves them where they ended in one undo step."""
+        from views.settle import PlaceGroupsCommand, settle
+        vp = self._viewport
+        scene = vp.scene
+        groups = (self._groups(names, ids) if names or ids else
+                  [e for e in scene.selection if hasattr(e, "children")])
+        if not groups:
+            raise ValueError("nothing to simulate: give names or ids of "
+                             "groups or components, or select some first")
+        top = {id(g) for g in scene.groups}
+        inner = [g.name for g in groups if id(g) not in top]
+        if inner:
+            raise ValueError(
+                "only whole top-level objects can fall; inside another one: "
+                + ", ".join(repr(n) for n in inner[:8]))
+        if apply and scene.edit_group is not None:
+            vp.end_group_edit()             # the objects, not what is open
+        report, moves = settle(vp, groups, seconds=seconds, ground=ground,
+                               density=density)
+        if apply and moves:
+            history = vp.history
+            if not history.execute(PlaceGroupsCommand(moves)):
+                raise RuntimeError(str(history.last_error
+                                       or history.last_rejected))
+            vp.notify_scene_changed()
+        report["applied"] = len(moves) if apply else 0
+        return report
+
     def _tool_import_file(self, path: str, unit: str | None = None,
                           make_faces: bool = False) -> dict:
         """File ▸ Import, by the file's suffix, as one undo step. ``unit``

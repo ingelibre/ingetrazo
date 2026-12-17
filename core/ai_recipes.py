@@ -93,6 +93,10 @@ list_scenes), "std:top"/"std:front"/… con una vista estándar y \
 además f.perspective = True (si no, sale en paralela y recortada).
 - CAPA / ETIQUETA: ly = Layer("Muros"); layers.append(ly); g.layer = \
 "Muros". En layers solo van objetos Layer, nunca textos.
+- FÍSICA (cuerpos rígidos, si app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — el modelo \
+fijo; b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position.
 - print(...) para reportar datos (breve: el resultado viaja cada turno)."""
 
 #: What the engine guarantees, and what the model should not waste turns on.
@@ -192,6 +196,10 @@ live camera. A scene in perspective also needs f.perspective = True \
 (otherwise it comes out parallel and cropped).
 - LAYER / TAG: ly = Layer("Walls"); layers.append(ly); g.layer = \
 "Walls". Only Layer objects go into layers, never strings.
+- PHYSICS (rigid bodies, if app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — the model, \
+fixed; b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position.
 - print(...) to report data (keep it short: the result travels every \
 turn)."""
 

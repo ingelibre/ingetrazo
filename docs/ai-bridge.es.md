@@ -192,8 +192,30 @@ Reglas comunes:
 | `export_file` | Exporta el modelo según la extensión: `.ifc` (los objetos etiquetados en BIM), `.glb`, `.usdz`, `.usda`, `.dae`, `.stl` (`unit`, por defecto mm), `.obj` y `.dxf` (las líneas de la vista). `selection_only` para GLB y USD. Las láminas van con `export_pdf` y las imágenes con `screenshot`, `export_view` y `render_sheet`. | `{"path": "/home/ana/obra/plaza.ifc"}` |
 | `list_materials` | Los materiales del documento: nombre, color, textura, opacidad. | `{}` |
 | `apply_material` | Pinta con un material del documento los objetos nombrados (`names`/`ids`) como un todo, o si no, la selección. Un paso de deshacer. | `{"material": "Ladrillo", "names": ["Muro norte"]}` |
+| `simulate_physics` | ¿Se sostiene? Los objetos de primer nivel nombrados (o la selección) caen por su peso sobre el resto del modelo visible y unos sobre otros. No cambia nada salvo con `apply`, que los deja donde quedaron en reposo, en un paso de deshacer. Ver abajo. | `{"names": ["Estante"], "seconds": 5}` o `{"names": ["Silla"], "apply": true}` |
 | `undo` / `redo` | La historia de siempre. | `{}` |
 | `shutdown` | Cierra un IngeTrazo sin ventana arrancado con `--allow-shutdown`. Con cambios sin guardar se niega, salvo con `discard_changes`. | `{}` |
+
+**`simulate_physics` sirve para acomodar objetos y dar un vistazo, no es un
+cálculo estructural.** Nada se dobla, se agrieta ni está atornillado.
+
+- Cada objeto es un solo cuerpo rígido: su envolvente convexa. Los huecos y
+  voladizos cuentan como macizos, así que una mesa o una L son solo
+  aproximadas, y una silla metida bajo la mesa se solapa con ella. `notes`
+  nombra esos objetos.
+- Lo que se solapa al empezar se separa a empujones, y `notes` lo dice: el
+  resultado ya no es solo obra del peso.
+- `ground` es la altura de un suelo horizontal (0 por defecto), `null` para
+  ninguno. `seconds` (5 por defecto, de 0,5 a 30) es tiempo simulado;
+  termina antes si todo queda en reposo. `density` va en kg/m³.
+- Por objeto: `moved` (m), `turned` (grados), `standing` (en reposo, a menos
+  de 2 cm y 2°), `at_rest` y `position`, el centro de su caja al final. En
+  total: `at_rest`, `stable` (todos en pie), `seconds`, `applied`.
+- Los objetos bloqueados quedan fijos y sostienen a los demás; los ocultos y
+  la figura de escala no entran. Como máximo 300 objetos y 20 segundos de
+  trabajo por llamada.
+- Necesita el motor Rust (Preferencias ▸ General); sin él, la respuesta es
+  un error que lo dice.
 
 Salvo `list_documents`, todas requieren `document_id`. Sin puentes activos,
 la lista está vacía y las operaciones indican cómo encender el puente y

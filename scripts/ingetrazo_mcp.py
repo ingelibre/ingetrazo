@@ -19,8 +19,8 @@ get_scene_info, get_object_info, get_takeoff, list_layers,
 set_layer_visibility, list_scenes, show_scene, set_camera, select,
 render_sheet, export_view, export_video (in the background:
 video_status, video_keyframe, video_download, cancel_video),
-list_materials, apply_material, import_file, export_file; and for
-automation document_info, open_document, save_document, export_pdf and
+list_materials, apply_material, simulate_physics, import_file,
+export_file; and for automation document_info, open_document, save_document, export_pdf and
 shutdown. Every mutation goes through IngeTrazo's command engine — the
 hermeticity guard validates the agent's recipes, and Ctrl+Z always works.
 
@@ -841,6 +841,40 @@ TOOLS += [
             "type": "object",
             "properties": {"material": _STR, "names": _NAMES, "ids": _IDS},
             "required": ["material"],
+        },
+    },
+    {
+        "name": "simulate_physics",
+        "description": (
+            "Would it stand? Lets whole top-level objects (names / ids, or "
+            "else the selection) go under gravity, onto the rest of the "
+            "visible model and each other, and says per object how far it "
+            "moved (m) and turned (degrees), whether it is standing and at "
+            "rest, and its centre at the end; overall at_rest and stable. "
+            "Changes NOTHING unless apply is true: then they stay where "
+            "they came to rest (drop furniture on a floor, pile a heap), "
+            "in one undo step. For staging and a quick look, NOT a "
+            "structural calculation: each object is one rigid body, its "
+            "convex wrapping (a table or an L is only rough), and objects "
+            "that overlap at the start are pushed apart. Read notes. Needs "
+            "the Rust engine."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "names": _NAMES, "ids": _IDS,
+                "seconds": {"type": "number", "exclusiveMinimum": 0,
+                            "maximum": 30,
+                            "description": "simulated time (default 5); it "
+                                           "ends sooner once all rest"},
+                "ground": {"type": ["number", "null"],
+                           "description": "height of a level ground under "
+                                          "it all (default 0), null for "
+                                          "none"},
+                "density": {"type": "number", "exclusiveMinimum": 0,
+                            "description": "kg/m3 (default 1000)"},
+                "apply": {"type": "boolean",
+                          "description": "leave them where they ended "
+                                         "(default false)"}},
         },
     },
 ]

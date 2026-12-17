@@ -196,8 +196,28 @@ Common rules:
 | `export_file` | Exports the model by the file's extension: `.ifc` (the objects tagged in BIM), `.glb`, `.usdz`, `.usda`, `.dae`, `.stl` (`unit`, mm by default), `.obj` and `.dxf` (the view's lines). `selection_only` for GLB and USD. Sheets go through `export_pdf`, pictures through `screenshot`, `export_view` and `render_sheet`. | `{"path": "/home/ana/site/plaza.ifc"}` |
 | `list_materials` | The document's materials: name, colour, texture, opacity. | `{}` |
 | `apply_material` | Paints the named objects (`names`/`ids`) as a whole with one of the document's materials, or else the selection. One undo step. | `{"material": "Brick", "names": ["North wall"]}` |
+| `simulate_physics` | Would it stand? The named top-level objects (or the selection) fall under their own weight onto the rest of the visible model and each other. Changes nothing unless `apply` is given, which leaves them where they came to rest, in one undo step. See below. | `{"names": ["Shelf"], "seconds": 5}` or `{"names": ["Chair"], "apply": true}` |
 | `undo` / `redo` | The usual history. | `{}` |
 | `shutdown` | Ends a window-less IngeTrazo started with `--allow-shutdown`. Refused with unsaved changes unless `discard_changes` is given. | `{}` |
+
+**`simulate_physics` is for staging and a quick look, not a structural
+calculation.** Nothing in it bends, cracks or is held by a screw.
+
+- Each object is one rigid body: its convex wrapping. Hollows and overhangs
+  count as solid, so a table or an L shape is only approximate, and a chair
+  pushed under a table overlaps it. The reply's `notes` name those objects.
+- Objects that overlap something at the start are pushed apart; `notes` says
+  so. What ends is then not what weight alone would do.
+- `ground` is the height of a level ground (0 by default), `null` for none.
+  `seconds` (5 by default, from 0.5 to 30) is simulated time, and it ends sooner
+  once everything rests. `density` is in kg/m³.
+- Per object: `moved` (m), `turned` (degrees), `standing` (at rest, within
+  2 cm and 2°), `at_rest` and `position`, the centre of its box at the end.
+  Overall: `at_rest`, `stable` (all standing), `seconds`, `applied`.
+- Locked objects stay fixed and hold the others; hidden ones and the scale
+  figure are left out. At most 300 objects and 20 seconds of work a call.
+- It needs the Rust engine (Preferences ▸ General); without it the reply is
+  an error that says so.
 
 **Videos in the background.** A video takes minutes; a call that rendered
 it whole would hold the window and every other call. So `export_video` only
