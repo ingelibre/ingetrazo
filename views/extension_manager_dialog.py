@@ -57,6 +57,7 @@ from core.extension_manager import (
     hand_installed_plugins,
     install_extension,
     installed_info,
+    is_current,
     is_extension_enabled,
     is_reviewed,
     installation_conflict,
@@ -837,7 +838,7 @@ class ExtensionManagerDialog(QDialog):
     @staticmethod
     def _update_available(extension: Extension) -> bool:
         info = installed_info(extension.id)
-        return info is not None and info.get("sha256") != extension.sha256
+        return info is not None and not is_current(extension, info)
 
     def _render_page(self, key: str, *_args) -> None:
         page = self._pages[key]
@@ -1096,7 +1097,7 @@ class ExtensionManagerDialog(QDialog):
         info = installed_info(extension.id)
         managed = info is not None
         enabled = is_extension_enabled(extension.id) if managed else False
-        current = managed and info.get("sha256") == extension.sha256
+        current = managed and is_current(extension, info)
         compatible = compatible_with_current(extension)
         reviewed = is_reviewed(extension, self._reviewed)
         conflict = installation_conflict(extension.id)

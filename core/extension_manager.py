@@ -677,6 +677,25 @@ def installed_info(ident: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def is_current(extension: Extension, info: dict | None = None) -> bool:
+    """Whether the installed copy of ``extension`` is this very entry: the
+    same hash, or the copy shipped inside IngeTrazo at the same version.
+    A shipped package folder (En vivo) and the catalog's zip of it hash
+    differently, and an update offered right after the first start would
+    only reinstall the same files (18-12)."""
+    if info is None:
+        info = installed_info(extension.id)
+    if info is None:
+        return False
+    sha = info.get("sha256")
+    if sha == extension.sha256:
+        return True
+    if info.get("download") or info.get("version") != extension.version:
+        return False
+    shipped = {e.id: e.sha256 for e in bundled_extensions()}
+    return shipped.get(extension.id) == sha
+
+
 def extension_startup_state() -> dict[str, dict]:
     """Snapshot managed extension files and enabled state for this app run."""
     root = user_plugins_dir()
