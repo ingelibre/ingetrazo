@@ -5,6 +5,7 @@
 click reads it again — every copy takes the new definition and stays where
 it is. The ground external references stand on."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -243,7 +244,7 @@ def _menu_texts(win, monkeypatch):
 
     monkeypatch.setattr(mw, "QMenu", _NoModal)
     win.show_viewport_context_menu(QPoint(0, 0))
-    return [act.text() for act in opened[-1].actions()]
+    return [act.text() for act in flat(opened[-1])]
 
 
 def test_the_right_click_names_the_file(window, tmp_path, monkeypatch):
@@ -291,3 +292,36 @@ def test_the_in_model_list_offers_reload(window, tmp_path):
     texts = [t for t, *_ in panel._in_model_actions([a])]
     assert tr("Reload · {name}", name="silla.igz") in texts
     assert tr("Reload From…") in texts
+
+
+def test_the_right_click_keeps_its_top_short(window, tmp_path, monkeypatch):
+    """«El menú se hace largo» (Marco, 17-12): a component's entries of one
+    kind go into a submenu; what is used every day stays at the top."""
+    import views.main_window as mw
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QMenu
+    from core.i18n import tr
+    _path, a, _b, _inner = _chairs(window, tmp_path)
+    scene = window.viewport.scene
+    scene.selection.clear()
+    scene.selection.update([a])
+    opened = []
+
+    class _NoModal(QMenu):
+        def exec(self, *_a, **_k):          # noqa: A003 - Qt's name
+            opened.append(self)
+
+    monkeypatch.setattr(mw, "QMenu", _NoModal)
+    window.show_viewport_context_menu(QPoint(0, 0))
+    top = [x for x in opened[-1].actions() if not x.isSeparator()]
+    texts = [x.text() for x in top]
+    assert len(top) <= 22, texts
+    for daily in ("Lock", "Cut", "Copy", "Delete", "Undo"):
+        assert tr(daily) in texts
+    subs = {x.text(): x.menu() for x in top if x.menu() is not None}
+    inside = [x.text() for x in subs[tr("Component")].actions()]
+    assert tr("Make Unique") in inside and tr("Make Unique") not in texts
+    assert tr("Flip Along") in [x.text() for x in subs[tr("Modify")].actions()]
+    seps = [x.isSeparator() for x in opened[-1].actions()]
+    assert not seps[0] and not seps[-1]
+    assert not any(p and q for p, q in zip(seps, seps[1:]))

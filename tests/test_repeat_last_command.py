@@ -12,6 +12,7 @@ Explode on whatever happens to be selected (Marco, 2026-09-26: «solo
 Shift+R y clic derecho»).
 """
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -126,7 +127,7 @@ def test_the_right_click_entry_is_repeatable_after_its_menu_dies(win,
     nb = b.normal()
     scene.select([a])
     win.show_viewport_context_menu(QPoint(0, 0))
-    entry = next(x for x in opened[0].actions() if x.text() == "Reverse Faces")
+    entry = next(x for x in flat(opened[0]) if x.text() == "Reverse Faces")
     entry.trigger()
     opened[0].deleteLater()
     QApplication.processEvents()
@@ -184,7 +185,7 @@ def _context_entries(win, monkeypatch):
 
     monkeypatch.setattr(mw, "QMenu", _Menu)
     win.show_viewport_context_menu(QPoint(0, 0))
-    return opened[0].actions()
+    return flat(opened[0])
 
 
 def test_right_click_offers_the_repeat_first(win, monkeypatch):

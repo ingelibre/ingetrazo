@@ -3,6 +3,7 @@
 """Make Faces (core/make_faces.py): the faces the selected edges close,
 in place, and the command in the window."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 import os
@@ -226,7 +227,7 @@ def _context_entries(win, monkeypatch, selection):
     win.viewport.scene.select(list(selection))
     win.show_viewport_context_menu(QPoint(0, 0))
     assert _NoExecMenu.opened
-    return [a.text() for a in _NoExecMenu.opened[0].actions()]
+    return [a.text() for a in flat(_NoExecMenu.opened[0])]
 
 
 def _tools_menu(win):

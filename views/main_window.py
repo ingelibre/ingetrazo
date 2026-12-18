@@ -679,6 +679,56 @@ TERRAIN_TOOLS = ("terrain_grid", "terrain_contours", "terrain_points",
 TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live", "components")
 
 
+#: The right-click menu's kinds of entry (Marco, 17-12: «el menú se hace
+#: largo»): two or more of one kind go into a submenu of their own, the way
+#: Blender's object menu is laid out. What is used every day stays at the
+#: top: edit, explode, hide, lock, cut, copy, paste, delete, zoom, undo.
+CONTEXT_GROUPS = (
+    ("Component", ("Make Unique", "Replace Component…", "Reload",
+                   "Reload · ", "Reload From…", "Keep in File",
+                   "Save to My Library…")),
+    ("Modify", ("Flip Along", "Scale…", "Change Axes", "Align View")),
+    ("Solid Tools", ("Outer Shell", "Solid Tools", "Split with Plane",
+                     "Split with This Plane", "Intersect Faces",
+                     "Split into Pieces", "Merge Groups", "Live Pieces",
+                     "Apply Live Boolean", "Remove Live Boolean")),
+    ("Faces", ("Reverse Faces", "Orient Faces", "Texture", "Area",
+               "Make Faces", "Make Faces and Extrude…", "Bridge")),
+    ("Edges", ("Divide…", "Explode Curve", "Join Segments", "Weld Edges",
+               "Make Visible", "Soften", "Soften Edges…")),
+)
+
+
+def compact_context_menu(menu) -> None:
+    """Folds ``menu``'s entries of one kind (:data:`CONTEXT_GROUPS`) into a
+    submenu where the first of them was; a kind with one entry stays put."""
+    for title, keys in CONTEXT_GROUPS:
+        names = {tr(k) for k in keys if not k.endswith(" ")}
+        starts = tuple(tr(k + "{name}", name="") for k in keys if k.endswith(" "))
+        members = [a for a in menu.actions() if not a.isSeparator() and (
+            a.text() in names or (starts and a.text().startswith(starts)))]
+        if len(members) < 2:
+            continue
+        sub = QMenu(tr(title), menu)
+        menu.insertMenu(members[0], sub)
+        for a in members:
+            menu.removeAction(a)
+            inner = a.menu()
+            if inner is not None and inner.title() == sub.title():
+                for b in inner.actions():   # Solid Tools inside Solid Tools
+                    sub.addAction(b)
+            else:
+                sub.addAction(a)
+    last = None                             # no two separators in a row
+    for a in list(menu.actions()):
+        if a.isSeparator() and (last is None or last.isSeparator()):
+            menu.removeAction(a)
+        else:
+            last = a
+    if last is not None and last.isSeparator():
+        menu.removeAction(last)
+
+
 class MainWindow(QMainWindow):
     """Top-level IngeTrazo window."""
 
@@ -8556,6 +8606,7 @@ class MainWindow(QMainWindow):
         redo = menu.addAction(tr("Redo"), self._on_redo)
         redo.setEnabled(bool(self.viewport.history.redo_stack))
 
+        compact_context_menu(menu)
         menu.exec(global_pos)
 
     def _on_align_view_to_face(self, face) -> None:

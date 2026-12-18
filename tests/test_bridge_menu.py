@@ -3,6 +3,7 @@
 """Bridge (issue #614) in the window: Tools menu, right-click menu, one
 undo step."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -54,7 +55,7 @@ def _context_entries(win, monkeypatch, selection):
     win.viewport.scene.select(list(selection))
     win.show_viewport_context_menu(QPoint(0, 0))
     assert _NoExecMenu.opened
-    return [a.text() for a in _NoExecMenu.opened[0].actions()]
+    return [a.text() for a in flat(_NoExecMenu.opened[0])]
 
 
 def _two_squares(scene):

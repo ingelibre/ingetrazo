@@ -8,6 +8,7 @@ menú contextual ofrecía agrupar, ocultar aristas, cortar, copiar y borrar,
 pero no invertir.
 """
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -58,7 +59,7 @@ def _entradas(win, monkeypatch, seleccion):
     win.viewport.scene.select(list(seleccion))
     win.show_viewport_context_menu(QPoint(0, 0))
     assert _MenuSinModal.abiertos, "no se llegó a abrir ningún menú"
-    return [a.text() for a in _MenuSinModal.abiertos[0].actions()]
+    return [a.text() for a in flat(_MenuSinModal.abiertos[0])]
 
 
 def _cara(scene):
@@ -114,7 +115,7 @@ def test_align_view_from_face_menu(ventana, monkeypatch, vertices):
     camera.set_projection("parallel")
     distance = camera.distance
     assert "Align View" in _entradas(ventana, monkeypatch, [face])
-    next(a for a in _MenuSinModal.abiertos[-1].actions()
+    next(a for a in flat(_MenuSinModal.abiertos[-1])
          if a.text() == "Align View").trigger()
     assert (camera.target - face.centroid()).length() < 1e-5
     assert QVector3D.dotProduct(camera.forward(), face.normal()) < -0.99999
@@ -169,7 +170,7 @@ def test_align_view_in_nested_transformed_component(ventana, monkeypatch):
     ventana.viewport.contextMenuEvent(
         QContextMenuEvent(QContextMenuEvent.Keyboard, pos, pos))
     assert face in scene.selection
-    next(a for a in _MenuSinModal.abiertos[-1].actions()
+    next(a for a in flat(_MenuSinModal.abiertos[-1])
          if a.text() == "Align View").trigger()
     assert (camera.target - expected_center).length() < 1e-5
     assert QVector3D.dotProduct(camera.forward(), expected_normal) < -0.99999
