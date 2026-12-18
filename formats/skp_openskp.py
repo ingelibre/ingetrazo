@@ -485,11 +485,40 @@ def _texture_file_name(filename, data) -> str:
     return name
 
 
+# Texture files this session wrote or read whole, by path: their size,
+# their time stamp and the hash of their bytes. Reopening a model then
+# finds its pictures without reading each one back — the parse runs on a
+# worker thread, and every read there waited on the window's thread
+# (+0.4 s on a model with 16 textures, 18-12).
+_SEEN_TEXTURES: dict = {}
+
+
+def _remember(path, data) -> None:
+    """``data`` was just written to ``path``."""
+    try:
+        st = path.stat()
+        _SEEN_TEXTURES[str(path)] = (st.st_size, st.st_mtime_ns,
+                                     hash(bytes(data)))
+    except OSError:
+        _SEEN_TEXTURES.pop(str(path), None)
+
+
 def _holds(path, data) -> bool:
     """Whether the file at ``path`` holds exactly ``data``; the size is
-    checked first, so a file of another size is not read."""
+    checked first, so a file of another size is not read, and a file this
+    session already read or wrote, unchanged since, is not read again."""
     try:
-        return path.stat().st_size == len(data) and path.read_bytes() == data
+        st = path.stat()
+        if st.st_size != len(data):
+            return False
+        seen = _SEEN_TEXTURES.get(str(path))
+        if seen is not None and seen[:2] == (st.st_size, st.st_mtime_ns):
+            return seen[2] == hash(bytes(data))
+        same = path.read_bytes() == data
+        if same:
+            _SEEN_TEXTURES[str(path)] = (st.st_size, st.st_mtime_ns,
+                                         hash(bytes(data)))
+        return same
     except OSError:
         return False
 
@@ -543,10 +572,15 @@ def _material_attrs(model, skp_path):
                 # Live Components both call theirs "image?download=true" —
                 # moves this one to an id-prefixed name. Compared by
                 # content, not size: two pictures of one size are not one.
-                if img.exists() and not _holds(img, data):
+                # Each file is read at most once: reopening a model found
+                # every texture on disk and read it twice (18-12).
+                same = _holds(img, data)
+                if not same and img.exists():
                     img = tex_dir / f"{mid}_{img.name}"
-                if not _holds(img, data):
+                    same = _holds(img, data)
+                if not same:
                     img.write_bytes(data)
+                    _remember(img, data)
             except OSError:
                 img = None
             if img is not None:

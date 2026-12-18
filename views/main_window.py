@@ -2368,7 +2368,11 @@ class MainWindow(QMainWindow):
         menubar = self.menuBar()
 
         # File menu
+        # Each menu keeps its English name as its shortcut key: some
+        # languages say one word for two names (Japanese 面 for Faces
+        # and faces, 投影 for Projection and Project).
         file_menu = menubar.addMenu(tr("File"))
+        file_menu.menuAction().setProperty("source_text", "File")
         for action in self._file_actions():
             if isinstance(action, QMenu):
                 file_menu.addMenu(action)
@@ -2379,6 +2383,7 @@ class MainWindow(QMainWindow):
 
         # Edit menu
         edit_menu = menubar.addMenu(tr("Edit"))
+        edit_menu.menuAction().setProperty("source_text", "Edit")
         self._act_simplify_mesh = QAction(tr("Simplify Mesh…"), self)
         self._act_simplify_mesh.setToolTip(tr(
             "Simplify Mesh — merge coplanar and near-coplanar faces"))
@@ -2542,6 +2547,7 @@ class MainWindow(QMainWindow):
         # Edit ▸ Geometry: the clean-up commands (Marco, 17-12: the menu
         # had grown too long).
         geometry_menu = edit_menu.addMenu(tr("Geometry"))
+        geometry_menu.menuAction().setProperty("source_text", "Geometry")
         geometry_menu.addAction(split_action)
 
         geometry_menu.addAction(self._act_simplify_mesh)
@@ -2576,6 +2582,7 @@ class MainWindow(QMainWindow):
         edit_menu.addAction(hide_action)
 
         unhide_menu = edit_menu.addMenu(tr("Unhide"))
+        unhide_menu.menuAction().setProperty("source_text", "Unhide")
         unhide_selected_action = QAction(tr("Selected"), self)
         unhide_selected_action.setStatusTip(tr(
             "Show again the hidden things that are selected — Hidden "
@@ -2603,7 +2610,9 @@ class MainWindow(QMainWindow):
         soften_action.triggered.connect(self.show_soften_dialog)
         edit_menu.addSeparator()
         edges_menu = edit_menu.addMenu(tr("Edges"))
+        edges_menu.menuAction().setProperty("source_text", "Edges")
         faces_menu = edit_menu.addMenu(tr("Faces"))
+        faces_menu.menuAction().setProperty("source_text", "Faces")
         edges_menu.addAction(soften_action)
 
         reverse_action = QAction(tr("Reverse Faces"), self)
@@ -2642,8 +2651,10 @@ class MainWindow(QMainWindow):
 
         # Camera menu (navigation + projection + canned views)
         camera_menu = menubar.addMenu(tr("Camera"))
+        camera_menu.menuAction().setProperty("source_text", "Camera")
 
         standard_menu = camera_menu.addMenu(tr("Standard Views"))
+        standard_menu.menuAction().setProperty("source_text", "Standard Views")
         # The SAME actions as the toolbar buttons: two actions holding one
         # key leave it dead (tests/test_shortcuts.py).
         for key in ("top", "bottom", "front", "back", "left", "right", "iso"):
@@ -2662,6 +2673,7 @@ class MainWindow(QMainWindow):
         # Rename and Duplicate are here too, so the panel, the scene tabs
         # and the Browser can all run the same actions (#1158, point 7).
         scenes_menu = camera_menu.addMenu(tr("Scenes"))
+        scenes_menu.menuAction().setProperty("source_text", "Scenes")
         self._scene_actions = {}
         for key, text, tip, slot in (
                 ("scene_show", "Show Scene",
@@ -2703,6 +2715,7 @@ class MainWindow(QMainWindow):
         # The rest of the lens in one submenu (Marco, 17-12: the Camera menu
         # no longer fitted the screen and split into two columns).
         proj_menu = camera_menu.addMenu(tr("Projection"))
+        proj_menu.menuAction().setProperty("source_text", "Projection")
 
         # The Camera menu: Parallel Projection / Perspective /
         # Two-Point Perspective (verticals stay vertical, as an
@@ -2740,6 +2753,7 @@ class MainWindow(QMainWindow):
         # that shows it behind the model. Its own submenu: a new photo,
         # its lines again, and those lines back where they start.
         photo_menu = proj_menu.addMenu(tr("Camera from Photo"))
+        photo_menu.menuAction().setProperty("source_text", "Camera from Photo")
         self._photo_menu = photo_menu
         self._act_camera_from_photo = QAction(tr("New Photo…"), self)
         self._act_camera_from_photo.setObjectName("camera_from_photo")
@@ -2793,6 +2807,7 @@ class MainWindow(QMainWindow):
         from core.style import BUILTIN_STYLES
         camera_menu.addSeparator()
         style_menu = camera_menu.addMenu(tr("Style"))
+        style_menu.menuAction().setProperty("source_text", "Style")
         self._style_group = QActionGroup(self)
         self._style_actions: dict[str, QAction] = {}
         for preset in BUILTIN_STYLES:
@@ -2842,7 +2857,9 @@ class MainWindow(QMainWindow):
         # Model Info ▸ Components setting). Hiding it is also the fastest on a heavy
         # import: what is not in the frame never reaches the GPU.
         show_menu = camera_menu.addMenu(tr("Display"))
+        show_menu.menuAction().setProperty("source_text", "Display")
         rest_menu = show_menu.addMenu(tr("Rest of model while editing"))
+        rest_menu.menuAction().setProperty("source_text", "Rest of model while editing")
         self._rest_group = QActionGroup(self)
         self._rest_actions: dict[str, QAction] = {}
         for key, label, tip in (
@@ -2894,6 +2911,7 @@ class MainWindow(QMainWindow):
         # (fade or normal), Alt+W hides the other copies of the component
         # being edited.
         comp_menu = show_menu.addMenu(tr("Component Edit"))
+        comp_menu.menuAction().setProperty("source_text", "Component Edit")
         self._act_hide_rest = QAction(tr("Hide Rest of Model"), self)
         self._act_hide_rest.setStatusTip(tr(
             "While a group is edited, the rest of the model is not drawn — "
@@ -2928,6 +2946,7 @@ class MainWindow(QMainWindow):
         # as the Sections toolbar buttons (created in _build_toolbar).
         camera_menu.addSeparator()
         sections_menu = camera_menu.addMenu(tr("Sections"))
+        sections_menu.menuAction().setProperty("source_text", "Sections")
         sections_menu.addAction(self._act_show_splanes)
         sections_menu.addAction(self._act_show_scuts)
         sections_menu.addAction(self._act_section_fill)
@@ -2974,6 +2993,7 @@ class MainWindow(QMainWindow):
         # sits, so it neither scrolls nor splits the menu — the last rows
         # simply fell off the bottom of the screen.
         grid_menu = show_menu.addMenu(tr("Drawing Grid"))
+        grid_menu.menuAction().setProperty("source_text", "Drawing Grid")
         self._act_grid_show = QAction(tr("Grid"), self)
         self._act_grid_show.setShortcut(QKeySequence("F7"))
         self._act_grid_show.setStatusTip(tr(
@@ -2999,6 +3019,7 @@ class MainWindow(QMainWindow):
 
         camera_menu.addSeparator()
         nav_menu = camera_menu.addMenu(tr("Navigation"))
+        nav_menu.menuAction().setProperty("source_text", "Navigation")
         for action in self._nav_actions.values():   # Orbit / Pan / Zoom / Zoom Window
             nav_menu.addAction(action)
         # Camera ▸ Navigation ▸ Position Camera / Walk / Look Around (and the
@@ -3009,15 +3030,19 @@ class MainWindow(QMainWindow):
 
         # Draw menu (the drawing tools, grouped by family)
         draw_menu = menubar.addMenu(tr("Draw"))
+        draw_menu.menuAction().setProperty("source_text", "Draw")
         draw_menu.addAction(self._tool_actions["line"])
         draw_menu.addAction(self._tool_actions["freehand"])
         arcs_menu = draw_menu.addMenu(tr("Arcs"))
+        arcs_menu.menuAction().setProperty("source_text", "Arcs")
         for key in ("arc", "arc3", "center_arc", "pie"):
             arcs_menu.addAction(self._tool_actions[key])
         shapes_menu = draw_menu.addMenu(tr("Shapes"))
+        shapes_menu.menuAction().setProperty("source_text", "Shapes")
         for key in ("rectangle", "rotated_rect", "circle", "polygon"):
             shapes_menu.addAction(self._tool_actions[key])
         terrain_menu = draw_menu.addMenu(tr("Terrain"))
+        terrain_menu.menuAction().setProperty("source_text", "Terrain")
         for key in TERRAIN_TOOLS:
             terrain_menu.addAction(self._tool_actions[key])
         draw_menu.addSeparator()
@@ -3025,6 +3050,7 @@ class MainWindow(QMainWindow):
 
         # Tools menu (select/modify/measure — drawing lives in Draw)
         tools_menu = menubar.addMenu(tr("Tools"))
+        tools_menu.menuAction().setProperty("source_text", "Tools")
         # The everyday tools at the top, the rest by kind in submenus (Marco,
         # 17-12: the menu had grown too long).
         act = self._tool_actions
@@ -3034,6 +3060,7 @@ class MainWindow(QMainWindow):
         for key in ("move", "rotate", "scale", "pushpull", "followme", "offset"):
             tools_menu.addAction(act[key])
         modify_menu = tools_menu.addMenu(tr("Modify"))
+        modify_menu.menuAction().setProperty("source_text", "Modify")
         modify_menu.addAction(act["flip"])
         modify_menu.addAction(act["fillet"])
         # Bridge (issue #614), with the tools that build faces out of
@@ -3045,12 +3072,15 @@ class MainWindow(QMainWindow):
         for key in ("tape", "dimension", "text"):
             tools_menu.addAction(act[key])
         guides_menu = tools_menu.addMenu(tr("Guides"))
+        guides_menu.menuAction().setProperty("source_text", "Guides")
         for key in ("protractor", "guide_point", "north"):
             guides_menu.addAction(act[key])
         notes_menu = tools_menu.addMenu(tr("Annotations"))
+        notes_menu.menuAction().setProperty("source_text", "Annotations")
         notes_menu.addAction(act["dimension_angular"])
         tools_menu.addSeparator()
         sections_menu = tools_menu.addMenu(tr("Sections"))
+        sections_menu.menuAction().setProperty("source_text", "Sections")
         sections_menu.addAction(act["section"])
         sections_menu.addAction(act["section_box"])
         sections_menu.addAction(self._act_remove_section_box)
@@ -3093,6 +3123,7 @@ class MainWindow(QMainWindow):
 
         # Window menu (panels + app preferences)
         window_menu = menubar.addMenu(tr("Window"))
+        window_menu.menuAction().setProperty("source_text", "Window")
         # Language first (Marco, 18-12): its 27 entries opened from the
         # bottom of the menu ran off the screen, and Wayland does not move a
         # submenu back up the way X11 and Windows do.

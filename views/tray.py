@@ -7727,7 +7727,13 @@ class EntityInfoPanel(QWidget):
         self._lock_button.setToolTip(tip)
         self._lock_button.setAccessibleName(tip)
 
-        from views.icons import tool_icon
+        from views.icons import _ink, icon_resolutions, tool_icon
+        # The two shadow icons are drawn once per theme ink and screen
+        # scale, not on every refresh: an Undo refreshes the panel twice,
+        # and drawing them each time cost ~3 ms per Undo (18-12).
+        icon_key = (_ink().rgba(), icon_resolutions())
+        redraw = getattr(self, "_shadow_icon_key", None) != icon_key
+        self._shadow_icon_key = icon_key
         for button, field, icon, enable, disable in (
             (self._cast_shadows_button, "casts_shadows", "shadows",
              tr("Cast shadows"), tr("Don't cast shadows")),
@@ -7737,7 +7743,8 @@ class EntityInfoPanel(QWidget):
             enabled = bool(groups) and all(getattr(g, field) for g in groups)
             button.setVisible(bool(groups))
             button.setChecked(enabled)
-            button.setIcon(tool_icon(icon))
+            if redraw:
+                button.setIcon(tool_icon(icon))
             button.setToolTip(disable if enabled else enable)
             button.setAccessibleName(disable if enabled else enable)
 

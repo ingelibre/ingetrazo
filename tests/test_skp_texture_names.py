@@ -101,3 +101,30 @@ def test_the_same_picture_shares_one_file(tmp_path, monkeypatch):
         SimpleNamespace(materials_by_id=materials), "a.skp")
     assert attrs[1]["texture"]["path"] == attrs[2]["texture"]["path"]
     assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_reopening_reads_no_picture_back(tmp_path, monkeypatch):
+    """The parse runs on a worker thread, where every file read waited on
+    the window's thread: a picture this session wrote, unchanged since,
+    is known without reading it back — and one changed on disk is not."""
+    import os
+    from pathlib import Path
+    monkeypatch.setattr(skp, "_texture_dir", lambda _: tmp_path)
+    data = PNG + b"wood"
+    materials = {1: SimpleNamespace(
+        name="m1", color=(1, 2, 3), colorized=False,
+        texture=SimpleNamespace(data=data, filename=URL, width=1, height=1))}
+    model = SimpleNamespace(materials_by_id=materials)
+    attrs, _ = skp._material_attrs(model, "a.skp")
+    path = Path(attrs[1]["texture"]["path"])
+    reads = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes",
+                        lambda self: reads.append(self) or real(self))
+    skp._material_attrs(model, "a.skp")
+    assert reads == []
+    path.write_bytes(PNG + b"WOOD")          # same size, another picture
+    st = path.stat()
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    attrs, _ = skp._material_attrs(model, "a.skp")
+    assert open(attrs[1]["texture"]["path"], "rb").read() == data
