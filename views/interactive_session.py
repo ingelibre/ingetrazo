@@ -28,7 +28,7 @@ Every method of ``handler`` is optional:
   True to keep it from the zoom.
 - ``on_gamepad(sample, dt)`` — a game pad's sticks and triggers
   (:class:`core.gamepad.GamepadSample`, the dead zone and the curve of
-  Preferences ▸ Navigation ▸ Gamepad already applied), about 60 times a
+  Preferences ▸ Gamepad already applied), about 60 times a
   second while one is connected; ``on_gamepad_button(name, down)`` — its
   buttons by their canonical names (``"a"``, ``"b"``, ``"x"``, ``"y"``,
   ``"lb"``, ``"rb"``, ``"start"``, ``"back"``, ``"left_stick"``…). With

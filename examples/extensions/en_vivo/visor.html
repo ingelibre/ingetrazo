@@ -15,10 +15,19 @@
          max-width: 340px; }
   #bar b { color: #0a6; }
   #bar label { display: block; margin-top: 4px; }
-  #notes { position: absolute; right: 10px; top: 10px; width: 280px; max-height: 70%;
-           overflow: auto; background: rgba(255,255,255,.92); border-radius: 8px;
-           padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); display: none; }
-  #notes div { border-top: 1px solid #ddd; padding: 4px 0; cursor: pointer; }
+  #chat { position: absolute; right: 10px; top: 10px; width: 300px; max-height: 70%;
+          display: none; flex-direction: column; background: rgba(255,255,255,.94);
+          border-radius: 8px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  #notes { overflow: auto; flex: 1; min-height: 0; }
+  #notes div { border-top: 1px solid #ddd; padding: 4px 0; }
+  #notes div.at { cursor: pointer; }
+  #notes div.me { color: #06c; font-weight: 600; }
+  #talk { display: flex; gap: 6px; margin-top: 6px; }
+  #say { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; }
+  @media (max-width: 600px) {
+    #chat { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto;
+            max-height: 38%; }
+  }
   .pin { position: absolute; width: 22px; height: 22px; margin: -22px 0 0 -11px;
          border-radius: 11px 11px 11px 0; transform: rotate(-45deg);
          background: #e24; color: #fff; font-size: 11px; text-align: center;
@@ -38,7 +47,9 @@
   <label id="namerow" style="display:none"><span id="nametxt"></span>
     <input id="name" size="14" maxlength="40"></label>
 </div>
-<div id="notes"></div>
+<div id="chat"><b id="chattitle"></b><div id="notes"></div>
+  <form id="talk"><input id="say" maxlength="1000" autocomplete="off">
+    <button id="sendbtn" type="submit"></button></form></div>
 <div id="pins"></div>
 <div id="off"></div>
 <script>
@@ -50,14 +61,16 @@ const T = ES ? {
   help: "Arrastra para girar · clic derecho o Mayús para mover · rueda para acercar",
   helpc: " · doble clic sobre el modelo para comentar",
   follow: "Seguir la cámara del autor", name: "Tu nombre:",
-  ask: "Tu comentario en este punto:", notes: "Comentarios",
+  ask: "Tu comentario en este punto:", notes: "Conversación",
+  say: "Escribe un mensaje…", send: "Enviar", author: "autor",
   off: "La sesión terminó o se perdió la conexión. Reintentando…"
 } : {
   title: "IngeTrazo model, live",
   help: "Drag to orbit · right-drag or Shift to pan · wheel to zoom",
   helpc: " · double-click the model to comment",
   follow: "Follow the author's camera", name: "Your name:",
-  ask: "Your comment at this point:", notes: "Comments",
+  ask: "Your comment at this point:", notes: "Conversation",
+  say: "Write a message…", send: "Send", author: "author",
   off: "The session ended or the connection was lost. Retrying…"
 };
 const KEY = new URLSearchParams(location.search).get("k") || "";
@@ -319,15 +332,35 @@ function drawPins(M) {
     d.style.left = s[0] + "px"; d.style.top = s[1] + "px";
     d.innerHTML = "<span>" + (i+1) + "</span>"; d.title = c.text; box.appendChild(d); });
 }
+// The chat: everybody's messages and the author's answers; one put on a
+// point of the model has its number pinned there, and a click goes to it.
+let shownCount = -1;
 function showNotes() {
-  const box = document.getElementById("notes");
-  box.style.display = comments.length ? "block" : "none";
-  box.innerHTML = "<b>" + T.notes + "</b>";
+  document.getElementById("chat").style.display =
+    (canComment || comments.length) ? "flex" : "none";
+  document.getElementById("talk").style.display = canComment ? "flex" : "none";
+  if (comments.length === shownCount) return;
+  shownCount = comments.length;
+  const box = document.getElementById("notes"); box.innerHTML = "";
   comments.forEach((c, i) => { const d = document.createElement("div");
-    d.textContent = (i+1) + ". " + c.name + ": " + c.text;
-    d.onclick = () => { if (c.point) { cam.target = c.point.slice(); followBox.checked = false; dirty = true; } };
+    d.textContent = (i+1) + ". " + (c.point ? "📍 " : "") + c.name +
+      (c.author ? " (" + T.author + ")" : "") + ": " + c.text;
+    if (c.author) d.className = "me";
+    if (c.point) { d.className += " at";
+      d.onclick = () => { cam.target = c.point.slice(); followBox.checked = false; dirty = true; }; }
     box.appendChild(d); });
+  box.scrollTop = box.scrollHeight;
 }
+document.getElementById("chattitle").textContent = T.notes;
+document.getElementById("say").placeholder = T.say;
+document.getElementById("sendbtn").textContent = T.send;
+document.getElementById("talk").addEventListener("submit", async (e) => {
+  e.preventDefault(); const box = document.getElementById("say");
+  const text = box.value.trim(); if (!text || !canComment) return;
+  box.value = "";
+  await fetch(q("/api/comment"), { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, point: null, name: nameBox.value }) });
+});
 
 // ---- input --------------------------------------------------------------------
 const followBox = document.getElementById("follow");

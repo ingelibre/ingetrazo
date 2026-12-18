@@ -144,6 +144,9 @@ CATEGORIES = (
     ("interface", "Interface", "styles"),
     ("viewport", "Viewport", "view_iso"),
     ("navigation", "Navigation", "orbit"),
+    # A page of its own (Marco, 17-12): sticks, buttons and speeds are
+    # many rows, and nobody looks for them under the mouse settings.
+    ("gamepad", "Gamepad", None),
     ("editing", "Editing", "pushpull"),
     ("units", "Units", "tape"),
     ("keyboard", "Keyboard", None),
@@ -643,8 +646,8 @@ class PreferencesDialog(QDialog):
         form = self._section("navigation", "mouse3d", "3D Mouse")
         self._build_ndof_rows(form, st)
 
-        # ---- Navigation ▸ Gamepad (#1913, @salinashf) ---------------------
-        form = self._section("navigation", "gamepad", "Gamepad")
+        # ---- Gamepad (#1913, @salinashf) ------------------------------------
+        form = self._section("gamepad", "gamepad", "Gamepad")
         self._build_gamepad_rows(form)
 
         # ---- Editing ▸ Tools ------------------------------------------------

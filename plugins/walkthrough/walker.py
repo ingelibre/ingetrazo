@@ -1847,7 +1847,7 @@ class Walk:
         self.eye = eye
         self.app.place_camera(tuple(eye), tuple(target))
 
-    # ---- the gamepad (Preferences ▸ Navigation ▸ Gamepad) ----------------------
+    # ---- the gamepad (Preferences ▸ Gamepad) ---------------------------------
     #: The look stick at full tilt: radians a second.
     PAD_TURN = 2.6
     PAD_TILT = 1.6

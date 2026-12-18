@@ -71,6 +71,19 @@ def test_con_una_cara_seleccionada_el_menu_ofrece_invertir(ventana, monkeypatch)
     assert "Reverse Faces" in _entradas(ventana, monkeypatch, [cara])
 
 
+def test_el_menu_de_una_cara_es_corto_y_no_se_agrupa(ventana, monkeypatch):
+    """Como Blender y el otro programa (Marco, 17-12): lo de una cara queda a
+    la vista; solo un menú largo, el de un componente, se agrupa."""
+    from views.main_window import CONTEXT_LONG
+    _entradas(ventana, monkeypatch, [_cara(ventana.viewport.scene)])
+    arriba = [a for a in _MenuSinModal.abiertos[0].actions()
+              if not a.isSeparator()]
+    textos = [a.text() for a in arriba]
+    assert len(arriba) <= CONTEXT_LONG
+    assert "Reverse Faces" in textos and "Orient Faces" in textos
+    assert "Faces" not in textos
+
+
 def test_solo_con_aristas_no_aparece(ventana, monkeypatch):
     """Invertir una arista no significa nada: la entrada es de caras."""
     cara = _cara(ventana.viewport.scene)

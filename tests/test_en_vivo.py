@@ -145,6 +145,31 @@ def test_blocks_are_cached_per_object():
     assert first[1] not in sb.blocks and len(fourth) == 2
 
 
+def test_a_paint_and_its_undo_reach_the_guests(tmp_path):
+    """Painting changes no geometry: the guest kept the picture a face had
+    before (Marco, 18-12, the Plaza's paving shown as water)."""
+    from core.group import Group
+    from core.history import History, SetFaceColorCommand, SetFaceTextureCommand
+    from core.mesh import Mesh
+    from core.scene import Scene
+    from en_vivo.escena import SceneBlocks
+    s = Scene()
+    m = Mesh()
+    face = m.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+    s.groups.append(Group(mesh=m))
+    sb = SceneBlocks()
+    plain = sb.update(s)[1]
+    h = History(s)
+    h.execute(SetFaceTextureCommand([face], {"path": _png(tmp_path / "a.png"),
+                                             "sw": 1.0, "sh": 1.0}))
+    painted = sb.update(s)[1]
+    assert painted != plain and sb.blocks[painted].get("tex")
+    h.undo()
+    assert sb.update(s)[1] == plain
+    h.execute(SetFaceColorCommand([face], (0.1, 0.2, 0.9)))
+    assert sb.update(s)[1] not in (plain, painted)
+
+
 def _png(path, w=4, h=2):
     from PySide6.QtGui import QColor, QImage
     img = QImage(w, h, QImage.Format_ARGB32)
@@ -261,6 +286,58 @@ def test_the_session_publishes_edits_and_takes_comments(win):
     assert not session.running
     with pytest.raises(OSError):
         urllib.request.urlopen(f"http://127.0.0.1:{server.port}/", timeout=2)
+
+
+def test_a_chat_with_one_link(win):
+    """One link to share (Marco, 18-12), and a chat: a guest writes with no
+    point, the author answers from the panel, and both reach every guest;
+    a guest cannot pass for the author."""
+    from views.extension_api import ExtensionApp
+    import en_vivo
+    app = ExtensionApp(win, "en_vivo")
+    session = en_vivo.make_session(app)
+    server = session.start(host="127.0.0.1")
+    try:
+        base = f"http://127.0.0.1:{server.port}"
+        talk = base + "/api/comment?k=" + server.comment_key
+        assert _post(talk, {"text": "¿Y la rampa?", "name": "Ana",
+                            "point": None, "author": True}) == 200
+        loop = QEventLoop()
+        QTimer.singleShot(100, loop.quit)
+        loop.exec()
+        session.say("  Va al lado este  ", "Autor")
+        session.say("   ", "Autor")                      # nothing to send
+        session.tick()
+        st = json.loads(_get(base + "/api/state?k=" + server.comment_key)[1])
+        said = [(c["name"], c["text"], bool(c.get("author")), c["point"])
+                for c in st["comments"]]
+        assert said == [("Ana", "¿Y la rampa?", False, None),
+                        ("Autor", "Va al lado este", True, None)]
+        assert st["can_comment"]
+    finally:
+        session.stop()
+
+
+def test_the_panel_shows_one_link_and_answers(win):
+    from PySide6.QtWidgets import QLineEdit
+    from views.extension_api import ExtensionApp
+    import en_vivo
+    app = ExtensionApp(win, "en_vivo")
+    session = en_vivo.make_session(app)
+    t = en_vivo.texts()
+    w = en_vivo._panel(app, session, t)
+    try:
+        session.start(host="127.0.0.1")
+        links = [e.text() for e in w.findChildren(QLineEdit)
+                 if e.isReadOnly()]
+        assert links == [session.server.links()["comment"]]
+        w._say.setText("Hola")
+        w._say.returnPressed.emit()
+        assert [c["text"] for c in session.comments()] == ["Hola"]
+        assert w._say.text() == ""
+    finally:
+        session.stop()
+        w.deleteLater()
 
 
 def test_setup_adds_the_panel(win):

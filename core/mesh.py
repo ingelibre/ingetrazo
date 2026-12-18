@@ -1270,6 +1270,7 @@ class Mesh:
         # The faces' attrs come back too, and a repaint moves no vertex: a
         # bake that took this for a move kept the old material on screen.
         self._attrs_dirty = True
+        self._attrs_serial = getattr(self, "_attrs_serial", 0) + 1
         self._mut_serial += 1
         self.vertices[:] = snap["vertices"]
         self.edges[:] = snap["edges"]
@@ -1331,6 +1332,7 @@ class Mesh:
         self._winding_rev = getattr(self, "_winding_rev", 0) + 1
         self._chunk_dirty = True
         self._attrs_dirty = True
+        self._attrs_serial = getattr(self, "_attrs_serial", 0) + 1
 
     # ---- Reset --------------------------------------------------------------
     def clear(self) -> None:

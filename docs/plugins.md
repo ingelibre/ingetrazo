@@ -640,7 +640,7 @@ raises ends it too, so the user is never locked in. `session.end()` closes
 it from your code; `app.session()` is the open one or `None`. The frame
 pulse pauses while IngeTrazo is not the active window.
 
-A game pad (Preferences ▸ Navigation ▸ Gamepad) goes to the session when
+A game pad (Preferences ▸ Gamepad) goes to the session when
 its handler has `on_gamepad` / `on_gamepad_button`, instead of moving the
 camera: `sample` is a `core.gamepad.GamepadSample` (`left_x`, `left_y`,
 `right_x`, `right_y` in −1…1, right and up positive; `left_trigger`,

@@ -300,7 +300,7 @@ def test_the_gamepad_section_applies_at_once(settings_file):
     from views.gamepad_input import load_settings
     dlg = PreferencesDialog(_Win())
     assert "Gamepad" in [s.header.text()
-                         for s in dlg._sections["navigation"]]
+                         for s in dlg._sections["gamepad"]]
     dlg._pad_speed.setValue(200)
     assert load_settings().sensitivity == 2.0
     button = dlg._pad_buttons["y"]

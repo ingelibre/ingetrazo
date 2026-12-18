@@ -384,8 +384,10 @@ class SceneBlocks:
         look = (tuple(_LOOK["front"]), tuple(_LOOK["back"]),
                 bool(_LOOK.get("flat")))
         for key, mesh, m, faces, paint in items:
+            # A paint or an undone paint leaves the geometry alone: its own
+            # counter (Marco, 18-12: the guest kept a texture painted over).
             sig = (id(mesh), getattr(mesh, "_mut_serial", None),
-                   len(mesh.faces), _matrix_key(m),
+                   getattr(mesh, "_attrs_serial", 0), len(mesh.faces), _matrix_key(m),
                    len(faces) if faces is not None else -1,
                    repr(paint), look)
             if key == "loose":

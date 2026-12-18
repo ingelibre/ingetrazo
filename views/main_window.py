@@ -699,10 +699,17 @@ CONTEXT_GROUPS = (
 )
 
 
+#: A right-click menu longer than this is folded (one screen, at a glance).
+CONTEXT_LONG = 22
+
+
 def compact_context_menu(menu) -> None:
     """Folds ``menu``'s entries of one kind (:data:`CONTEXT_GROUPS`) into a
-    submenu where the first of them was; a kind with one entry stays put."""
-    for title, keys in CONTEXT_GROUPS:
+    submenu where the first of them was, when there are more than
+    :data:`CONTEXT_LONG` of them in all; a kind with one entry stays put.
+    A face's or an edge's menu is short: what it offers stays in sight."""
+    entries = [a for a in menu.actions() if not a.isSeparator()]
+    for title, keys in (CONTEXT_GROUPS if len(entries) > CONTEXT_LONG else ()):
         names = {tr(k) for k in keys if not k.endswith(" ")}
         starts = tuple(tr(k + "{name}", name="") for k in keys if k.endswith(" "))
         members = [a for a in menu.actions() if not a.isSeparator() and (
@@ -3086,6 +3093,11 @@ class MainWindow(QMainWindow):
 
         # Window menu (panels + app preferences)
         window_menu = menubar.addMenu(tr("Window"))
+        # Language first (Marco, 18-12): its 27 entries opened from the
+        # bottom of the menu ran off the screen, and Wayland does not move a
+        # submenu back up the way X11 and Windows do.
+        self._build_language_menu(window_menu)
+        window_menu.addSeparator()
         from views.workspace_profiles import WorkspaceProfiles
         self.workspace_profiles = WorkspaceProfiles(
             self, window_menu.addMenu(tr("Workspace")))
@@ -3187,7 +3199,6 @@ class MainWindow(QMainWindow):
         prefs_action.triggered.connect(self._on_preferences)
         window_menu.addAction(prefs_action)
         self._act_preferences = prefs_action
-        self._build_language_menu(window_menu)
 
         # Blender's F3 / a command Search: one box that runs any command
         # by name (views/command_search.py). Made BEFORE the plugins load,

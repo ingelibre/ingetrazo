@@ -1355,12 +1355,14 @@ def _dirty_group_chunks(scene, faces=None) -> None:
         if all(id(f) in own for f in faces):
             mesh._chunk_dirty = True
             mesh._attrs_dirty = True
+            mesh._attrs_serial = getattr(mesh, "_attrs_serial", 0) + 1
             return
     from core.group import iter_placements
     for g in getattr(scene, "groups", []):
         for pg, _m in iter_placements(g):
             pg.mesh._chunk_dirty = True
             pg.mesh._attrs_dirty = True
+            pg.mesh._attrs_serial = getattr(pg.mesh, "_attrs_serial", 0) + 1
 
 
 class FlipFacesCommand(Command):
@@ -5810,6 +5812,7 @@ class _GroupWatch:
             # A repaint goes through no mesh method: say it changed, or the
             # viewport keeps drawing the old one.
             mesh._chunk_dirty = mesh._attrs_dirty = True
+            mesh._attrs_serial = getattr(mesh, "_attrs_serial", 0) + 1
             mesh._mut_serial += 1
             meshes.append((mesh, before, self._capture(mesh)))
         return fields, meshes

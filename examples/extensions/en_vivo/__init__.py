@@ -4,10 +4,11 @@
 change in their web browser and can leave comments on it.
 
 No cloud and no account: a small server runs on this computer, and only
-people on the same network who have one of the two secret links get in
-(one to view, one to view and comment). Guests follow your camera or walk
-around on their own; their comments come back to the panel and are kept
-in the document. Stop sharing and the links stop working.
+people on the same network who have the secret link get in. Guests follow
+your camera or walk around on their own, and talk with you in a chat:
+what they write (on a point of the model or not) comes to the panel, what
+you answer there goes to every guest, and the conversation is kept in the
+document. Stop sharing and the link stops working.
 """
 from __future__ import annotations
 
@@ -25,12 +26,14 @@ TEXTS = {
         "intro": "Comparte el modelo con un enlace: quien lo abra en su "
                  "navegador lo ve cambiar mientras dibujas. Solo funciona "
                  "en tu misma red y con el enlace secreto.",
-        "view": "Enlace para ver:",
-        "comment": "Enlace para ver y comentar:",
+        "comment": "Enlace para compartir (ver y conversar):",
         "copy": "Copiar",
         "camera": "Los invitados siguen mi cámara",
         "guests": "Invitados conectados: {n}",
-        "comments": "Comentarios",
+        "comments": "Conversación",
+        "say": "Escribe a los invitados…",
+        "send": "Enviar",
+        "me": "Autor",
         "go": "Ir al punto",
         "error": "No se pudo iniciar el servidor: {e}",
         "new": "Nuevo comentario de {name}: {text}",
@@ -42,12 +45,14 @@ TEXTS = {
         "intro": "Share the model with a link: whoever opens it in a "
                  "browser sees it change while you draw. Only on your own "
                  "network, and only with the secret link.",
-        "view": "Link to view:",
-        "comment": "Link to view and comment:",
+        "comment": "Link to share (view and chat):",
         "copy": "Copy",
         "camera": "Guests follow my camera",
         "guests": "Guests connected: {n}",
-        "comments": "Comments",
+        "comments": "Conversation",
+        "say": "Write to the guests…",
+        "send": "Send",
+        "me": "Author",
         "go": "Go to the point",
         "error": "The server could not start: {e}",
         "new": "New comment from {name}: {text}",
@@ -150,6 +155,17 @@ def make_session(app):
             if publish:
                 self.server.publish(**publish)
 
+        def say(self, text: str, name: str = "") -> None:
+            """The author's answer in the chat: to every guest, and kept in
+            the document like theirs."""
+            text = str(text).strip()
+            if not text:
+                return
+            import time
+            self._take_comment({"text": text[:1000], "name": name or "?",
+                                "point": None, "time": time.time(),
+                                "author": True})
+
         def _take_comment(self, comment: dict) -> None:
             data = self.app.document_data({}) or {}
             data["comments"] = list(data.get("comments", [])) + [comment]
@@ -174,7 +190,8 @@ def _panel(app, session, t):
     button = QPushButton(t["start"])
     lay.addWidget(button)
     rows = {}
-    for kind in ("view", "comment"):
+    # One link (Marco, 18-12): whoever gets it sees the model and talks.
+    for kind in ("comment",):
         lay.addWidget(QLabel(t[kind]))
         row = QHBoxLayout()
         edit = QLineEdit()
@@ -194,7 +211,23 @@ def _panel(app, session, t):
     lay.addWidget(guests)
     lay.addWidget(QLabel("<b>%s</b>" % t["comments"]))
     notes = QListWidget()
+    notes.setWordWrap(True)
     lay.addWidget(notes, 1)
+    talk = QHBoxLayout()
+    say = QLineEdit()
+    say.setPlaceholderText(t["say"])
+    send = QPushButton(t["send"])
+
+    def speak():
+        if session.running and say.text().strip():
+            session.say(say.text(), t["me"])
+            say.clear()
+    say.returnPressed.connect(speak)
+    send.clicked.connect(speak)
+    talk.addWidget(say, 1)
+    talk.addWidget(send)
+    lay.addLayout(talk)
+    w._say = say                       # the tests type here
 
     def go(item):
         c = item.data(Qt.UserRole)
@@ -210,6 +243,8 @@ def _panel(app, session, t):
         on = session.running
         button.setText(t["stop"] if on else t["start"])
         links = session.server.links() if on else {"view": "", "comment": ""}
+        say.setEnabled(on)
+        send.setEnabled(on)
         for kind, (edit, copy) in rows.items():
             edit.setText(links[kind])
             copy.setEnabled(on)
@@ -218,11 +253,17 @@ def _panel(app, session, t):
         notes.clear()
         for i, c in enumerate(session.comments(), 1):
             from PySide6.QtWidgets import QListWidgetItem
-            item = QListWidgetItem(f"{i}. {c.get('name', '?')}: "
+            pin = "📍 " if c.get("point") else ""
+            item = QListWidgetItem(f"{i}. {pin}{c.get('name', '?')}: "
                                    f"{c.get('text', '')}")
+            if c.get("author"):
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
             item.setData(Qt.UserRole, c)
             item.setToolTip(t["go"])
             notes.addItem(item)
+        notes.scrollToBottom()
 
     def toggle():
         if session.running:

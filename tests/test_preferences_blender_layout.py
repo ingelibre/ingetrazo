@@ -144,11 +144,11 @@ def _wiggle(w) -> None:
 def test_the_categories_are_there_in_their_order(win):
     dlg = PreferencesDialog(win)
     keys = [dlg._nav.item(i).data(0x0100) for i in range(dlg._nav.count())]
-    assert keys == ["interface", "viewport", "navigation", "editing",
+    assert keys == ["interface", "viewport", "navigation", "gamepad", "editing",
                     "units", "keyboard", "import_export", "save_load", "ai",
                     "system"]
     assert [dlg._nav.item(i).text() for i in range(dlg._nav.count())] == [
-        "Interface", "Viewport", "Navigation", "Editing", "Units",
+        "Interface", "Viewport", "Navigation", "Gamepad", "Editing", "Units",
         "Keyboard", "Import & Export", "Save & Load", "AI Assistant",
         "System"]
     assert dlg._stack.count() == len(keys)
@@ -198,7 +198,9 @@ def test_sections_fold(win):
     dlg = PreferencesDialog(win)
     sections = dlg._sections["navigation"]
     assert [s.header.text() for s in sections] == ["Mouse", "First Person",
-                                                   "3D Mouse", "Gamepad"]
+                                                   "3D Mouse"]
+    # The pad has a page of its own (Marco, 17-12).
+    assert [s.header.text() for s in dlg._sections["gamepad"]] == ["Gamepad"]
     mouse = sections[0]
     mouse.set_open(False)
     assert mouse.body.isHidden()
@@ -322,7 +324,7 @@ def test_search_filters_every_category_and_clearing_restores(win):
     dlg = PreferencesDialog(win)
     hidden_before = {w for w, _ in dlg._live_widgets if w.isHidden()}
     dlg._search.setText("orbit")
-    assert dlg.matching_categories() == ["navigation"]
+    assert dlg.matching_categories() == ["navigation", "gamepad"]   # the pad orbits too
     assert dlg._stack.currentIndex() == dlg._page_index["navigation"]
     assert not dlg._invert_orbit.isHidden()
     assert not dlg._free_orbit.isHidden()
