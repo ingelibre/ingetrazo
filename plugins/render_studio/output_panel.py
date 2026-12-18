@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, Q
                                QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSizePolicy, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
-from . import icons, widgets
+from . import icons, video, widgets
 from . import output as O
 
 _SETTINGS = "render_studio/"
@@ -214,13 +214,23 @@ class OutputTab(QWidget):
         self.mode_scenes = QRadioButton("Scenes")
         self.mode_view.setToolTip("Render the view of the 3D window (or the one the preview keeps).")
         self.mode_scenes.setToolTip("Render the scenes you tick below, one after another.")
+        self.mode_video = QRadioButton("Video")
+        self.mode_video.setToolTip("One MP4 video, rendered by Blender: the camera glides from each ticked scene to the next, "
+                                   "with the program's animation times. Only the camera moves: the model and the look are the "
+                                   "first ticked scene's.")
+        if not video.available():
+            self.mode_video.setEnabled(False)
+            self.mode_video.setToolTip("This version of IngeTrazo has no scene transitions.")
         mode = str(st.value(_SETTINGS + "output_mode", "view"))
-        (self.mode_scenes if mode == "scenes" else self.mode_view).setChecked(True)
-        self.mode_scenes.toggled.connect(self._mode_changed)
-        for r in (self.mode_view, self.mode_scenes):
+        {"scenes": self.mode_scenes, "video": self.mode_video if video.available() else self.mode_view}.get(
+            mode, self.mode_view).setChecked(True)
+        for r in (self.mode_view, self.mode_scenes, self.mode_video):
+            r.toggled.connect(self._mode_changed)
+        for r in (self.mode_view, self.mode_scenes, self.mode_video):
             r.setSizePolicy(QSizePolicy.Ignored, r.sizePolicy().verticalPolicy())      # (the tray is narrow)
         mrow.addWidget(self.mode_view)
         mrow.addWidget(self.mode_scenes)
+        mrow.addWidget(self.mode_video)
         what_box.body_layout.addLayout(mrow)
         self.scenes_box = QWidget()
         sb = QVBoxLayout(self.scenes_box)
@@ -241,6 +251,40 @@ class OutputTab(QWidget):
         srow.addStretch(1)
         sb.addLayout(srow)
         what_box.body_layout.addWidget(self.scenes_box)
+        self.video_box = QWidget()
+        vb = QVBoxLayout(self.video_box)
+        vb.setContentsMargins(0, 0, 0, 0)
+        vb.addWidget(QLabel("Frames per second"))
+        self.fps = QComboBox()
+        for n in video.FPS:
+            self.fps.addItem(str(n), n)
+        try:
+            kept = int(st.value(_SETTINGS + "video_fps", video.DEFAULT_FPS))
+        except (TypeError, ValueError):
+            kept = video.DEFAULT_FPS
+        self.fps.setCurrentIndex(max(0, self.fps.findData(kept)))
+        self.fps.currentIndexChanged.connect(self._fps_chosen)
+        _shrinkable(self.fps)
+        vb.addWidget(self.fps)
+        self.times_btn = QPushButton()
+        self.times_btn.setIcon(icons.icon("clock"))
+        self.times_btn.setToolTip("How long the camera takes from one scene to the next, and how long it stays on each: "
+                                  "the drawing's animation settings (Camera ▸ Animation).")
+        self.times_btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.times_btn.clicked.connect(self._ask_times)
+        vb.addWidget(self.times_btn)
+        self.water = QCheckBox("Water movement")
+        self.water.setToolTip("The model's water (a pool, a lake, the sea) ripples through the video. Every frame is then "
+                              "rendered, pauses too, so it takes longer.")
+        self.water.setChecked(str(st.value(_SETTINGS + "video_water", "false")).lower() == "true")
+        self.water.toggled.connect(lambda on: QSettings().setValue(_SETTINGS + "video_water", bool(on)))
+        vb.addWidget(self.water)
+        self.video_note = QLabel("")
+        self.video_note.setWordWrap(True)
+        self.video_note.setStyleSheet("color: gray; font-size: 11px")
+        vb.addWidget(self.video_note)
+        what_box.body_layout.addWidget(self.video_box)
+        self.scene_list.itemChanged.connect(self._video_summary)
         self._ticked = set()
         self._scenes_stale = True
 
@@ -515,6 +559,49 @@ class OutputTab(QWidget):
     def scenes_mode(self) -> bool:
         return self.mode_scenes.isChecked()
 
+    def video_mode(self) -> bool:
+        return self.mode_video.isChecked()
+
+    def video_fps(self) -> int:
+        return int(self.fps.currentData() or video.DEFAULT_FPS)
+
+    def water_motion(self) -> bool:
+        return self.water.isChecked()
+
+    def _fps_chosen(self, _i) -> None:
+        QSettings().setValue(_SETTINGS + "video_fps", self.video_fps())
+        self._video_summary()
+
+    def _ask_times(self) -> None:
+        """The program's own dialog (the times are the drawing's, shared with its Play and video)."""
+        ask = getattr(getattr(self.panel.app, "window", None), "ask_animation", None)
+        if callable(ask):
+            ask()
+            self._video_summary()
+
+    def _video_summary(self, *_a) -> None:
+        """The times on the button and how long the video will be."""
+        if not self.video_mode():
+            return
+        scene = self.panel.app.scene
+        self.times_btn.setVisible(callable(getattr(getattr(self.panel.app, "window", None), "ask_animation", None)))
+        count = sum(1 for i in range(self.scene_list.count()) if self.scene_list.item(i).checkState() == Qt.Checked)
+        try:                                       # «Water movement» only for a model that has water
+            # (the stored settings, not panel.material_specs(): that one saves what is pending, and we may be inside a change)
+            specs = (self.panel.app.document_data({}) or {}).get("materials") or {}
+            self.water.setVisible(video.has_water(scene, specs))
+        except Exception:  # noqa: BLE001 - cannot tell: offer it
+            self.water.setVisible(True)
+        try:
+            glide, pause = video.timing(scene)
+            seconds, frames = video.length(count, scene, self.video_fps())
+        except Exception:  # noqa: BLE001 - no animation settings: nothing to say
+            self.video_note.setText("")
+            return
+        self.times_btn.setText(tr("{glide} s glide · {pause} s pause", glide=f"{glide:g}", pause=f"{pause:g}"))
+        self.video_note.setText(tr("Tick at least two scenes.") if count < 2 else
+                                tr("{seconds} s · {frames} frames · MP4", seconds=f"{seconds:.0f}", frames=frames))
+
     def refresh_scenes(self) -> None:
         """The drawing's scenes in the list (the ticks stay)."""
         if self.scene_list.count():
@@ -536,6 +623,7 @@ class OutputTab(QWidget):
             self._views.append(view)
         self._scenes_seen = True
         self._scenes_stale = False
+        self._video_summary()
 
     def chosen_views(self) -> list:
         """The scenes ticked, in the order of the list."""
@@ -548,22 +636,26 @@ class OutputTab(QWidget):
             self.scene_list.item(i).setCheckState(Qt.Checked if on else Qt.Unchecked)
 
     def _mode_changed(self, *_a) -> None:
-        scenes = self.mode_scenes.isChecked()
-        self.scenes_box.setVisible(scenes)
-        self.autosave.setEnabled(not scenes)
-        QSettings().setValue(_SETTINGS + "output_mode", "scenes" if scenes else "view")
-        if scenes:
+        if _a and not _a[0]:
+            return                              # the radio being left: the one chosen says it
+        video_on = self.mode_video.isChecked()
+        listed = video_on or self.mode_scenes.isChecked()
+        self.scenes_box.setVisible(listed)
+        self.video_box.setVisible(video_on)
+        self.autosave.setEnabled(not listed)
+        QSettings().setValue(_SETTINGS + "output_mode", "video" if video_on else "scenes" if listed else "view")
+        if listed:
             self.refresh_scenes()
 
     def document_changed(self) -> None:
         """The scenes may have changed: the list is made again when it is next in sight."""
         self._scenes_stale = True
-        if self.isVisible() and self.mode_scenes.isChecked():
+        if self.isVisible() and not self.mode_view.isChecked():
             self.refresh_scenes()
 
     def showEvent(self, ev) -> None:  # noqa: N802
         super().showEvent(ev)
-        if self._scenes_stale and self.mode_scenes.isChecked():
+        if self._scenes_stale and not self.mode_view.isChecked():
             self.refresh_scenes()
 
     def _remember_autosave(self, *_a) -> None:

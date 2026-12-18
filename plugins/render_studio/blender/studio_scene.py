@@ -2026,6 +2026,40 @@ def _water_node_group(name, mat, level, wavelength, height, fade, seed=7):
     return ng
 
 
+#: Moving water (a video): how fast each water noise changes, in noise units a second — the shader's
+#: ripples and the geometry's swell. Divided by the noise's scale it is the step of its fourth coordinate.
+WATER_RIPPLE_SPEED = 0.8
+WATER_SWELL_SPEED = 0.45
+#: EEVEE makes the sun on rippled, near-mirror water into hard white pin pricks that blink from frame to frame: in a
+#: moving-water video its water is at least this rough, which spreads them into soft glints.
+WATER_EEVEE_MIN_ROUGHNESS = 0.15
+
+
+def set_water_time(seconds):
+    """The water as it is ``seconds`` into a video: its noises become 4-D and the fourth coordinate is the time, so
+    the ripples and the swell change without travelling anywhere. A still render never comes here: it keeps its 3-D
+    noise. Returns the number of noises moved."""
+    trees = [(m.node_tree, WATER_RIPPLE_SPEED) for m in bpy.data.materials
+             if m.node_tree and m.get("ingetrazo_finish") == "water"]
+    trees += [(g, WATER_SWELL_SPEED) for g in bpy.data.node_groups if g.name.startswith("studio water ")]
+    if bpy.context.scene.render.engine.startswith("BLENDER_EEVEE"):
+        for tree, _speed in trees:
+            for node in tree.nodes:
+                if node.bl_idname == "ShaderNodeBsdfPrincipled":
+                    rough = node.inputs["Roughness"]
+                    rough.default_value = max(rough.default_value, WATER_EEVEE_MIN_ROUGHNESS)
+    n = 0
+    for tree, speed in trees:
+        for node in tree.nodes:
+            if node.bl_idname != "ShaderNodeTexNoise":
+                continue
+            node.noise_dimensions = "4D"
+            node.inputs["W"].default_value = float(seconds) * speed / max(1e-6, node.inputs["Scale"].default_value)
+            n += 1
+        tree.update_tag()
+    return n
+
+
 def _water_level(obj, mat_indices, cell):
     """How many times the water faces of ``obj`` must be divided for the cells to be about ``cell`` metres."""
     mw = obj.matrix_world
@@ -4731,6 +4765,12 @@ def serve(scene, figures):
         set_dof(scene, req["camera"], _DOF["amount"], _DOF["focus"], _DOF["fstop"])
         core["face_figures"](figures, req["camera"])
         core["set_samples"](scene, int(req.get("samples", 16)))
+        if "water_time" in req:                        # moving water in a video
+            set_water_time(req["water_time"])
+        if req.get("persistent"):                      # many pictures of one scene (a video): Cycles keeps it loaded
+            scene.render.use_persistent_data = True
+            if scene.render.engine == "CYCLES" and hasattr(scene.cycles, "denoising_use_gpu"):
+                scene.cycles.denoising_use_gpu = True  # (on the processor it takes most of a big frame's time)
         r.resolution_x, r.resolution_y = w, h
         r.filepath = req["output"]
         say("rendering", w, "x", h)

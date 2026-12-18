@@ -6,6 +6,8 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+- **Render Studio 0.36.1** (incluido): **vídeo de las escenas** en MP4 (la cámara pasa de una escena marcada a la siguiente con los tiempos de animación del programa), el agua del modelo se mueve en el vídeo, estimación del tiempo antes de empezar y tipo de suelo de césped. Los arreglos para Blender 4.x y de los efectos de imagen de la 0.6.6 ya vienen en la versión publicada — gracias a @moominot.
+
 ## [0.6.6] — 2026-12-18
 
 **IngeTrazo ahora tiene un motor de juegos integrado, con física incluida.** El ingeniero 2D de tu modelo se vuelve 3D y lo recorre: camina, sube gradas, se sienta y abre puertas y cajones, con el teclado o con un mando de juegos. Y las posibilidades para las extensiones son enormes: demoler un muro y ver caer los escombros, visitas guiadas por una casa antes de construirla, vehículos que maniobran en un estacionamiento, simulacros de evacuación, grúas y máquinas en movimiento, prácticas de seguridad en obra o juegos dentro de tu propio proyecto. El motor pone los objetos con textura, la física (piezas con peso que caen, chocan, se apilan, cuelgan de una grúa o salen despedidas en una explosión), el sonido y el mando; la idea la pones tú, y hay dos ejemplos para empezar en el catálogo de extensiones, con la etiqueta Gaming: un juego de monedas y un muro que se derriba con una bola de demolición.
