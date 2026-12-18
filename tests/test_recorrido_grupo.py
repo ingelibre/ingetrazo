@@ -293,3 +293,182 @@ def test_he_steps_aside_when_someone_stands_where_he_starts():
     assert make_room(w, 9, [(5, np.zeros(3))], everybody=[1, 5])
     assert abs(w.pos[0] - 2.0) < 1e-9
     assert not make_room(object(), 9, [(1, np.zeros(3))])
+
+
+def test_the_model_goes_only_to_who_has_the_code(tmp_path):
+    import urllib.error
+    import urllib.request
+    from recorrido_grupo.red import ModelServer, fetch_model
+    src = tmp_path / "copia.igz"
+    src.write_bytes(b"PK\x03\x04 un modelo")
+    server = ModelServer("ABCDEF", lambda: str(src), bind="127.0.0.1")
+    try:
+        got = fetch_model("127.0.0.1", server.port, "abcdef",
+                          str(tmp_path / "recibido.igz"))
+        assert Path(got).read_bytes() == src.read_bytes()
+        for url in (f"http://127.0.0.1:{server.port}/modelo?c=ZZZZZZ",
+                    f"http://127.0.0.1:{server.port}/modelo",
+                    f"http://127.0.0.1:{server.port}/otra?c=ABCDEF"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(url, timeout=5)
+            assert e.value.code == 403
+    finally:
+        server.stop()
+    # Not ready yet: «try later», not an empty model.
+    server = ModelServer("ABCDEF", lambda: None, bind="127.0.0.1")
+    try:
+        with pytest.raises(OSError):
+            fetch_model("127.0.0.1", server.port, "ABCDEF",
+                        str(tmp_path / "nada.igz"))
+        assert not (tmp_path / "nada.igz").exists()
+    finally:
+        server.stop()
+
+
+def _two_sessions():
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from recorrido_grupo import make_session
+
+    class Vp:
+        def __init__(self):
+            self._ext_mesh_overlays = []
+
+        def update(self):
+            pass
+
+    class App:
+        def __init__(self):
+            self.viewport = Vp()
+            self.scene = object()
+            self.hooks = []
+
+        def on_document_changed(self, fn):
+            self.hooks.append(fn)
+
+    host_app, guest_app = App(), App()
+    host, guest = make_session(host_app), make_session(guest_app)
+    host.name, guest.name = "Marco", "Ana"
+    saved, opened = [], []
+
+    def save_copy(path):
+        Path(path).write_bytes(b"PK\x03\x04 version %d" % len(saved))
+        saved.append(path)
+    host.save_copy = save_copy
+
+    def open_copy(path):
+        opened.append(Path(path).read_bytes())
+        guest_app.scene = object()       # a new tab in front
+        return f"doc{len(opened)}"
+    guest.open_copy = open_copy
+    return host_app, guest_app, host, guest, saved, opened
+
+
+def _until(sessions, done, seconds=5.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and not done():
+        for s in sessions:
+            s._hello = 0.0
+            s.tick()
+        time.sleep(0.02)
+    return done()
+
+
+def test_the_guest_gets_the_model_and_each_change_of_it():
+    host_app, guest_app, host, guest, saved, opened = _two_sessions()
+    try:
+        room = host.open(bind="127.0.0.1", port=0)
+        assert len(saved) == 1 and host.model_v == 1
+        guest.join("127.0.0.1", room.port, room.code, bind="127.0.0.1")
+        assert _until([host, guest], lambda: guest.got_v == 1)
+        assert opened == [b"PK\x03\x04 version 0"]
+        assert guest.scene is guest_app.scene and guest.here()
+        # The host draws: a new copy a moment after he stops, then the
+        # guest's tab is replaced by it.
+        for fn in host_app.hooks:
+            fn()
+        assert _until([host, guest], lambda: guest.got_v == 2, 8.0)
+        assert opened[-1] == b"PK\x03\x04 version 1" and len(saved) == 2
+        assert guest.guest_doc == "doc2"
+        # Another project in front of the host: its edits are not the room's.
+        host_app.scene = object()
+        for fn in host_app.hooks:
+            fn()
+        assert not host._dirty
+    finally:
+        host.leave()
+        guest.leave()
+
+
+def test_a_walking_guest_gets_the_change_when_the_walk_ends():
+    host_app, guest_app, host, guest, saved, opened = _two_sessions()
+
+    class Walk:
+        playing = True
+        figure = object()
+        heading = 0.0
+        _frame = None
+
+        def __init__(self):
+            self.pos = np.zeros(3)
+
+        def draw(self, viewport):
+            return None
+
+    try:
+        room = host.open(bind="127.0.0.1", port=0)
+        guest.join("127.0.0.1", room.port, room.code, bind="127.0.0.1")
+        assert _until([host, guest], lambda: guest.got_v == 1)
+        walk = Walk()
+        guest_app.viewport._ext_mesh_overlays.append(walk.draw)
+        for fn in host_app.hooks:
+            fn()
+        assert _until([host, guest], lambda: guest.waiting_v == 2, 8.0)
+        assert guest.got_v == 1 and len(opened) == 1
+        guest_app.viewport._ext_mesh_overlays.clear()
+        assert _until([host, guest], lambda: guest.got_v == 2)
+        assert guest.waiting_v == 0
+    finally:
+        host.leave()
+        guest.leave()
+
+
+def test_everybody_sees_where_one_points():
+    host_app, guest_app, host, guest, saved, opened = _two_sessions()
+    try:
+        room = host.open(bind="127.0.0.1", port=0)
+        guest.join("127.0.0.1", room.port, room.code, bind="127.0.0.1")
+        assert _until([host, guest], lambda: guest.got_v == 1)
+        guest.point_at((1.0, 2.0, 3.0))
+        assert _until([host, guest], lambda: [m[0] for m in host.marks()]
+                      == ["Ana"])
+        assert host.marks()[0][2] == (1.0, 2.0, 3.0)
+        assert [m[0] for m in guest.marks()] == ["Ana"]     # her own too
+        host.point_at((0.0, 0.0, 1.0))
+        assert _until([host, guest], lambda: sorted(
+            m[0] for m in guest.marks()) == ["Ana", "Marco"])
+        guest.point_at(None)
+        assert _until([host, guest], lambda: [m[0] for m in host.marks()]
+                      == ["Marco"])
+    finally:
+        host.leave()
+        guest.leave()
+
+
+def test_a_copy_that_did_not_change_keeps_its_version():
+    host_app, guest_app, host, guest, saved, opened = _two_sessions()
+
+    def same(path):
+        Path(path).write_bytes(b"PK\x03\x04 lo mismo")
+        saved.append(path)
+    host.save_copy = same
+    try:
+        host.open(bind="127.0.0.1", port=0)
+        assert host.model_v == 1
+        host._save_now()
+        host._save_now()
+        assert host.model_v == 1 and len(saved) == 3
+        assert Path(host._copy).exists()
+        assert len(list(Path(host._copy).parent.iterdir())) == 1
+    finally:
+        host.leave()

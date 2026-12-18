@@ -8,7 +8,7 @@ follow [SemVer](https://semver.org).
 
 ### Añadido
 
-- **Recorrido en grupo** (extensión del catálogo, etiqueta Gaming): varios ingenieros en el mismo modelo, cada uno manejado por una persona desde su computadora en la misma red. Una persona abre una sala y pasa la invitación; los demás la pegan y entran. Cada uno ve a los otros caminar, correr, sentarse y trepar, con el chaleco de su color y su nombre encima. Sin nube ni cuenta: las computadoras se hablan directamente y solo entra quien tiene el código de la sala. Funciona ya con la 0.6.6.
+- **Recorrido en grupo** (extensión del catálogo, etiqueta Gaming): varios ingenieros en el mismo modelo, cada uno manejado por una persona desde su computadora en la misma red. Una persona abre una sala y pasa la invitación; los demás la pegan y entran. Cada uno ve a los otros caminar, correr, sentarse y trepar, con el chaleco de su color y su nombre encima. Quien abre la sala comparte su modelo: los demás lo reciben por la misma invitación, sin tener el archivo, y cada cambio les llega a los pocos segundos (si están caminando, al terminar el recorrido). Todos pueden señalar un punto del modelo, que los demás ven con su color y su nombre. Sin nube ni cuenta: las computadoras se hablan directamente y solo entra quien tiene el código de la sala. Funciona ya con la 0.6.6.
 
 ## [0.6.6] — 2026-12-18
 

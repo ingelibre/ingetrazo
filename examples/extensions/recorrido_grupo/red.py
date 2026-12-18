@@ -14,10 +14,16 @@ packets a few times a second, no server elsewhere and no account:
 A packet: ``ITZG`` · kind (1 byte) · the room code (6 ASCII) · the sender's
 id (uint32) · the body.
 
-- ``H`` hello, once a second: JSON ``{"name": …, "color": [r, g, b]}``;
+- ``H`` hello, once a second: JSON ``{"name": …, "color": [r, g, b],
+  "mark": [x, y, z] or null}`` — the point the person is pointing at — and,
+  from a host sharing its model, ``"model": {"v": n, "name": …, "port": p}``;
 - ``S`` state, ~15 a second while walking: where the engineer stands, his
   heading, and his pose (22 bones: rotations and positions, float32);
 - ``B`` bye.
+
+The model itself goes by HTTP (:class:`ModelServer`, the same port number
+as the room, TCP): the guest asks for ``/modelo?c=CODE`` and gets the
+host's last copy of it as an ``.igz``; without the code, nothing.
 
 Nothing here touches Qt or the model: :class:`Room` is polled by a timer.
 Only standard modules a frozen IngeTrazo already carries are imported.
@@ -25,8 +31,10 @@ Only standard modules a frozen IngeTrazo already carries are imported.
 from __future__ import annotations
 
 import json
+import math
 import os
 import socket
+import threading
 import struct
 import time
 
@@ -98,6 +106,8 @@ class Peer:
         self.seen = time.monotonic()
         self.state = None        # (seq, position (3,), heading, rots, pos)
         self.addr = None         # the host keeps where each guest is
+        self.mark = None         # the point they point at, (x, y, z)
+        self.model = None        # a host's {"v", "name", "port"}
 
 
 def pack_state(seq, position, heading, rots, pos) -> bytes:
@@ -174,9 +184,14 @@ class Room:
             except OSError:              # a guest gone off the network
                 pass
 
-    def hello(self, name: str, color) -> None:
-        body = json.dumps({"name": str(name)[:40],
-                           "color": [round(float(c), 3) for c in color]})
+    def hello(self, name: str, color, mark=None, model=None) -> None:
+        info = {"name": str(name)[:40],
+                "color": [round(float(c), 3) for c in color],
+                "mark": ([round(float(c), 4) for c in mark]
+                         if mark is not None else None)}
+        if model is not None and self.host:
+            info["model"] = model
+        body = json.dumps(info)
         self._send(self._packet(b"H", body.encode("utf-8")))
 
     def state(self, seq, position, heading, rots, pos) -> None:
@@ -253,6 +268,18 @@ class Room:
                          for c in info.get("color", [])][:3]
                 if len(color) == 3:
                     peer.color = tuple(color)
+                mark = info.get("mark")
+                peer.mark = None
+                if isinstance(mark, list) and len(mark) == 3:
+                    mark = tuple(float(c) for c in mark)
+                    if all(math.isfinite(c) and abs(c) < 1e6 for c in mark):
+                        peer.mark = mark
+                model = info.get("model")
+                if (isinstance(model, dict) and not self.host
+                        and addr == self.server):
+                    peer.model = {"v": int(model.get("v", 0)),
+                                  "name": _file_name(model.get("name")),
+                                  "port": int(model.get("port", 0))}
             except (ValueError, TypeError, AttributeError):
                 return False
             return True
@@ -272,3 +299,78 @@ class Room:
 
 def _older(seq: int, last: int) -> bool:
     return 0 < ((last - seq) & 0xFFFFFFFF) < 0x80000000
+
+
+def _file_name(name) -> str:
+    """A model's name, safe as a file name on every system."""
+    keep = "".join(c for c in str(name or "")[:60]
+                   if c.isalnum() or c in " -_.()")
+    return keep.strip(" .") or "modelo"
+
+
+class ModelServer:
+    """Hands the host's model to the guests who have the room's code.
+    ``path_fn()`` gives the file of the last copy (or None, not ready)."""
+
+    def __init__(self, code: str, path_fn, *, bind: str = "0.0.0.0",
+                 port: int = 0) -> None:
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from urllib.parse import parse_qs, urlparse
+        want = code.encode("ascii")
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):        # quiet
+                pass
+
+            def do_GET(self):  # noqa: N802
+                url = urlparse(self.path)
+                got = (parse_qs(url.query).get("c") or [""])[0]
+                path = path_fn() if url.path == "/modelo" else None
+                if (url.path != "/modelo"
+                        or got.upper().encode("ascii", "replace") != want):
+                    self.send_error(403)
+                    return
+                if path is None:
+                    self.send_error(503)
+                    return
+                try:
+                    with open(path, "rb") as f:
+                        data = f.read()
+                except OSError:
+                    self.send_error(503)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        try:
+            self.http = ThreadingHTTPServer((bind, port), Handler)
+        except OSError:                  # that number taken over TCP
+            self.http = ThreadingHTTPServer((bind, 0), Handler)
+        self.http.daemon_threads = True
+        self.port = self.http.server_address[1]
+        self._thread = threading.Thread(target=self.http.serve_forever,
+                                        daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self.http.shutdown()
+        self.http.server_close()
+
+
+def fetch_model(host: str, port: int, code: str, dest, *,
+                timeout: float = 120.0):
+    """Download the host's model to ``dest`` (a path). Raises OSError."""
+    from urllib.request import urlopen
+    url = f"http://{host}:{int(port)}/modelo?c={code}"
+    with urlopen(url, timeout=timeout) as r:   # noqa: S310 — our own LAN
+        data = r.read()
+    if not data.startswith(b"PK") and not data.lstrip().startswith(b"{"):
+        raise OSError("not an IngeTrazo model")
+    tmp = f"{dest}.part"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, dest)
+    return dest
