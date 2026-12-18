@@ -258,3 +258,38 @@ def test_my_own_vest_takes_my_colour_and_is_put_back():
     assert np.any(np.abs(figure.colors - before) > 1e-3)
     own.restore()
     assert np.array_equal(figure.colors, before)
+
+
+def test_he_steps_aside_when_someone_stands_where_he_starts():
+    import math
+    from recorrido_grupo import make_room
+
+    class Walk:
+        heading = math.pi / 2              # looking along +y: right is +x
+
+        def __init__(self, wall_right=False):
+            self.pos = np.array([0.0, 0.0, 0.0])
+            self.wall_right = wall_right
+
+        def _move(self, dx, dy, dist):
+            if self.wall_right and dx > 0.5:
+                return 0.0
+            self.pos[:2] += np.array([dx, dy]) * dist
+            return dist
+
+    w = Walk()
+    assert not make_room(w, 5, [(1, np.array([3.0, 0.0, 0.0]))])
+    # The lowest id stays where he is.
+    assert not make_room(w, 1, [(5, np.array([0.1, 0.0, 0.0]))])
+    assert make_room(w, 5, [(1, np.array([0.1, 0.0, 0.0]))])
+    assert abs(w.pos[0] - 1.0) < 1e-9
+    # The third steps twice as far; with a wall on his right, to his left.
+    w = Walk(wall_right=True)
+    assert make_room(w, 9, [(1, np.zeros(3)), (5, np.zeros(3))])
+    assert abs(w.pos[0] + 2.0) < 1e-9
+    # The place is by the whole room, not by who is near: one who already
+    # left the spot still counts, so two never take the same place.
+    w = Walk()
+    assert make_room(w, 9, [(5, np.zeros(3))], everybody=[1, 5])
+    assert abs(w.pos[0] - 2.0) < 1e-9
+    assert not make_room(object(), 9, [(1, np.zeros(3))])

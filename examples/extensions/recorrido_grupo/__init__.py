@@ -140,6 +140,39 @@ def walk_state(walk):
     return feet, float(walk.heading), rots, pos
 
 
+def make_room(walk, me: int, others, everybody=(), *, near: float = 0.6,
+              aside: float = 1.0) -> bool:
+    """Everybody starts where the model's 2D engineer stands: one on top of
+    another. ``others`` is ``[(id, feet)]`` of those walking, ``everybody``
+    the ids of all in the room. When someone stands within ``near``, each
+    takes his place in the room's order (by id, the same on every
+    computer): the first stays, the second steps ``aside`` to his right,
+    the third twice as far… (to the left when a wall is there, sliding
+    along walls as his own walk does). True when he moved."""
+    import math
+    mover = getattr(walk, "_move", None)
+    if mover is None or getattr(walk, "pos", None) is None:
+        return False
+    x, y = float(walk.pos[0]), float(walk.pos[1])
+    together = [pid for pid, p in others
+                if math.hypot(p[0] - x, p[1] - y) < near]
+    ids = set(everybody) | {pid for pid, _p in others}
+    slot = sum(1 for pid in ids if pid < me)
+    if not together or slot == 0:
+        return False
+    h = float(getattr(walk, "heading", 0.0))
+    for side in (-1.0, 1.0):              # right first
+        dx = math.cos(h + side * math.pi / 2)
+        dy = math.sin(h + side * math.pi / 2)
+        try:
+            gone = mover(dx, dy, aside * slot)
+        except Exception:  # noqa: BLE001 — another IngeTrazo's walk
+            return False
+        if gone and gone > 0.3:
+            return True
+    return False
+
+
 def make_session(app):
     """The room session (also used by the tests)."""
     import time
@@ -164,6 +197,9 @@ def make_session(app):
             self._sent = 0.0
             self._hello = 0.0
             self._was_walking = False
+            self._walk = None
+            self._walk_since = 0.0
+            self._aside = False
             self._timer = QTimer(self)
             self._timer.setInterval(30)
             self._timer.timeout.connect(self.tick)
@@ -216,6 +252,16 @@ def make_session(app):
             state = walk_state(walk) if walk is not None else None
             if walk is not None:
                 self.own.paint(walk.figure, self.color)
+                if walk is not self._walk:
+                    self._walk, self._walk_since = walk, now
+                    self._aside = False
+                if (not self._aside and now - self._walk_since < 5.0
+                        and make_room(walk, room.me, [
+                            (pid, f.position) for pid, f in
+                            self.crowd.figures.items()
+                            if f.position is not None], room.peers.keys())):
+                    self._aside = True
+                    state = walk_state(walk)
             if state is not None and now - self._sent >= SEND_EVERY:
                 self._sent = now
                 self._seq += 1
@@ -389,11 +435,19 @@ def draw_names(app, session, viewport, painter) -> None:
     painter.setFont(font)
     metrics = QFontMetricsF(font)
     painter.setRenderHint(painter.RenderHint.Antialiasing)
+    boxes = []
     for (name, color, _p), x, y, ok in zip(labels, px, py, front):
-        if not ok:
-            continue
-        wide = metrics.horizontalAdvance(name) + 12
-        box = QRectF(float(x) - wide / 2, float(y) - 22, wide, 18)
+        if ok:
+            wide = metrics.horizontalAdvance(name) + 12
+            boxes.append((QRectF(float(x) - wide / 2, float(y) - 22, wide, 18),
+                          name, color))
+    # Two people side by side: their tags go one over the other, not on top.
+    boxes.sort(key=lambda b: -b[0].top())
+    placed = []
+    for box, name, color in boxes:
+        while any(box.intersects(o) for o in placed):
+            box.translate(0, -20)
+        placed.append(box)
         fill = QColor.fromRgbF(*color)
         painter.setPen(Qt.NoPen)
         painter.setBrush(fill)
