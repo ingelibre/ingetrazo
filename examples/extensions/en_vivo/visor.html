@@ -411,14 +411,20 @@ async function sync() {
   canComment = s.can_comment;
   document.getElementById("help").textContent = T.help + (canComment ? T.helpc : "");
   document.getElementById("namerow").style.display = canComment ? "block" : "none";
-  for (const id of s.order) if (!blocks.has(id)) {
-    const r = await fetch(q("/api/block/" + id)); if (r.ok) blocks.set(id, makeBlock(await r.json())); }
-  for (const id of [...blocks.keys()]) if (!s.order.includes(id)) {
-    const b = blocks.get(id); gl.deleteBuffer(b.buf);
-    if (b.lbuf) gl.deleteBuffer(b.lbuf); blocks.delete(id); }
+  // The pieces it lacks, six at a time, drawn as they come: the first
+  // visit no longer waits for the whole model one piece after another.
   order = s.order;
   if (s.look && s.look.bg) look = s.look;
   if (s.camera && (followBox.checked || first)) fromOwner(s.camera);
+  const need = s.order.filter((id) => !blocks.has(id));
+  let next = 0;
+  async function worker() { while (next < need.length) { const id = need[next++];
+    const r = await fetch(q("/api/block/" + id));
+    if (r.ok) { blocks.set(id, makeBlock(await r.json())); dirty = true; } } }
+  await Promise.all([0,1,2,3,4,5].map(worker));
+  for (const id of [...blocks.keys()]) if (!s.order.includes(id)) {
+    const b = blocks.get(id); gl.deleteBuffer(b.buf);
+    if (b.lbuf) gl.deleteBuffer(b.lbuf); blocks.delete(id); }
   first = false; comments = s.comments || []; showNotes(); dirty = true;
   render();
 }

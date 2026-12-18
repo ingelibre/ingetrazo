@@ -288,10 +288,49 @@ def _panel(app, session, t):
     return w
 
 
+def draw_pins(app, session, viewport, painter) -> None:
+    """While sharing, the guests' comments put on a point show in the view
+    as the same numbered red pins they see on their phones (Marco, 18-12:
+    «¿cómo sabe el que comparte qué punto es?»)."""
+    if not session.running:
+        return
+    marks = [(i, c["point"]) for i, c in enumerate(session.comments(), 1)
+             if c.get("point")]
+    if not marks:
+        return
+    from PySide6.QtCore import QPointF, QRectF, Qt
+    from PySide6.QtGui import QColor, QFont, QPainterPath, QPen
+    px, py, front = app.world_to_pixels([p for _i, p in marks])
+    font = QFont(painter.font())
+    font.setPixelSize(11)
+    font.setBold(True)
+    painter.setFont(font)
+    painter.setRenderHint(painter.RenderHint.Antialiasing)
+    for (i, _p), x, y, ok in zip(marks, px, py, front):
+        if not ok:
+            continue
+        # A drop with its tip on the point, the number inside.
+        tip = QPointF(float(x), float(y))
+        c = QPointF(tip.x(), tip.y() - 17)
+        drop = QPainterPath()
+        drop.moveTo(tip)
+        drop.lineTo(c.x() - 8, c.y() + 5)
+        drop.arcTo(QRectF(c.x() - 10, c.y() - 10, 20, 20), 210, -240)
+        drop.closeSubpath()
+        painter.setPen(QPen(QColor(255, 255, 255), 1.5))
+        painter.setBrush(QColor(0xE2, 0x22, 0x44))
+        painter.drawPath(drop)
+        painter.setPen(QColor(255, 255, 255))
+        painter.drawText(QRectF(c.x() - 10, c.y() - 10, 20, 20),
+                         Qt.AlignCenter, str(i))
+
+
 def setup(app) -> None:
     t = texts()
     session = make_session(app)
     app.add_panel(t["panel"], _panel(app, session, t), icon="panel_live")
+    app.add_overlay(lambda vp, painter: draw_pins(app, session, vp, painter))
+    session.changed.connect(app.viewport.update)
     app._en_vivo = session
     try:
         from PySide6.QtWidgets import QApplication

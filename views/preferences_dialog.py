@@ -146,10 +146,10 @@ CATEGORIES = (
     ("navigation", "Navigation", "orbit"),
     # A page of its own (Marco, 17-12): sticks, buttons and speeds are
     # many rows, and nobody looks for them under the mouse settings.
-    ("gamepad", "Gamepad", None),
+    ("gamepad", "Gamepad", "gamepad"),
     ("editing", "Editing", "pushpull"),
     ("units", "Units", "tape"),
-    ("keyboard", "Keyboard", None),
+    ("keyboard", "Keyboard", "keyboard"),
     ("import_export", "Import & Export", "file_import"),
     ("save_load", "Save & Load", "save"),
     ("ai", "AI Assistant", "panel_ai"),

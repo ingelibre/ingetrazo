@@ -3373,6 +3373,50 @@ def _panel_options(p, ink):
     _dot(p, 24, 24, 5.0)
 
 
+def _keyboard(p, ink):
+    # A keyboard seen from above: three rows of keys, the space bar in the
+    # accent (Preferences ▸ Keyboard, Marco 18-12: no letter «T»).
+    p.setBrush(Qt.NoBrush)
+    p.drawRoundedRect(QRectF(5, 13, 38, 23), 3.5, 3.5)
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(ink)
+    for row, (y, x0, n) in enumerate(((17.5, 9.5, 6), (22.5, 11.5, 5))):
+        for i in range(n):
+            p.drawRoundedRect(QRectF(x0 + i * 5.2, y, 3.4, 3.0), 0.8, 0.8)
+    p.setBrush(_accent())
+    p.drawRoundedRect(QRectF(14, 28.5, 20, 3.4), 1.0, 1.0)
+    p.restore()
+
+
+def _gamepad(p, ink):
+    # A game pad: the body with its two grips, the cross on the left and the
+    # buttons on the right in the accent (Preferences ▸ Gamepad).
+    from PySide6.QtGui import QPainterPath
+    body = QPainterPath()
+    body.moveTo(14, 14)
+    body.lineTo(34, 14)
+    body.cubicTo(41, 14, 45, 22, 45, 30)
+    body.cubicTo(45, 36, 41, 38, 37, 35)
+    body.lineTo(32, 30)
+    body.lineTo(16, 30)
+    body.lineTo(11, 35)
+    body.cubicTo(7, 38, 3, 36, 3, 30)
+    body.cubicTo(3, 22, 7, 14, 14, 14)
+    body.closeSubpath()
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(body)
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(ink)
+    p.drawRect(QRectF(10.5, 20.5, 8, 2.6))      # the cross
+    p.drawRect(QRectF(13.2, 17.8, 2.6, 8))
+    p.setBrush(_accent())
+    for x, y in ((34, 19.5), (34, 25.5), (31, 22.5), (37, 22.5)):
+        p.drawEllipse(QPointF(x, y), 1.7, 1.7)
+    p.restore()
+
+
 def _panel_levels(p, ink):
     # A building cut through: floor slabs on columns, the level marker
     # pointing at the middle floor.
@@ -3735,6 +3779,8 @@ _DRAW = {
     "shape_floor": _shape_floor, "shape_room": _shape_room,
     "panel_solid_inspector": _panel_solid_inspector,
     "panel_levels": _panel_levels, "panel_options": _panel_options,
+    "keyboard": _keyboard,
+    "gamepad": _gamepad,
     "layers_panel": _layers_panel, "layers_make_active": _layers_make_active,
     "layers_isolate": _layers_isolate, "layers_hide": _layers_hide,
     "layers_lock": _layers_lock, "layers_show_all": _layers_show_all,

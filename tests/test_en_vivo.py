@@ -318,6 +318,40 @@ def test_a_chat_with_one_link(win):
         session.stop()
 
 
+def test_the_author_sees_the_guests_pins(win):
+    """A comment on a point shows in the author's view too, as a red pin,
+    only while sharing."""
+    from PySide6.QtGui import QImage, QPainter
+    from views.extension_api import ExtensionApp
+    import en_vivo
+    app = ExtensionApp(win, "en_vivo")
+    session = en_vivo.make_session(app)
+
+    def red(img):
+        return sum(1 for y in range(0, img.height(), 2)
+                   for x in range(0, img.width(), 2)
+                   if img.pixelColor(x, y).red() > 200
+                   and img.pixelColor(x, y).green() < 80)
+
+    def paint():
+        img = QImage(win.viewport.width(), win.viewport.height(),
+                     QImage.Format_ARGB32)
+        img.fill(0)
+        p = QPainter(img)
+        en_vivo.draw_pins(app, session, win.viewport, p)
+        p.end()
+        return img
+    session._take_comment({"text": "Aquí", "name": "Ana",
+                           "point": [0.0, 0.0, 0.0], "time": 0})
+    assert red(paint()) == 0                       # not sharing: nothing
+    session.start(host="127.0.0.1")
+    try:
+        app.place_camera((5, -5, 4), (0, 0, 0))
+        assert red(paint()) > 10
+    finally:
+        session.stop()
+
+
 def test_the_panel_shows_one_link_and_answers(win):
     from PySide6.QtWidgets import QLineEdit
     from views.extension_api import ExtensionApp
