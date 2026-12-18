@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+### Añadido
+
+- **Recorrido en grupo** (extensión del catálogo, etiqueta Gaming): varios ingenieros en el mismo modelo, cada uno manejado por una persona desde su computadora en la misma red. Una persona abre una sala y pasa la invitación; los demás la pegan y entran. Cada uno ve a los otros caminar, correr, sentarse y trepar, con el chaleco de su color y su nombre encima. Sin nube ni cuenta: las computadoras se hablan directamente y solo entra quien tiene el código de la sala. Funciona ya con la 0.6.6.
+
 ## [0.6.6] — 2026-12-18
 
 **IngeTrazo ahora tiene un motor de juegos integrado, con física incluida.** El ingeniero 2D de tu modelo se vuelve 3D y lo recorre: camina, sube gradas, se sienta y abre puertas y cajones, con el teclado o con un mando de juegos. Y las posibilidades para las extensiones son enormes: demoler un muro y ver caer los escombros, visitas guiadas por una casa antes de construirla, vehículos que maniobran en un estacionamiento, simulacros de evacuación, grúas y máquinas en movimiento, prácticas de seguridad en obra o juegos dentro de tu propio proyecto. El motor pone los objetos con textura, la física (piezas con peso que caen, chocan, se apilan, cuelgan de una grúa o salen despedidas en una explosión), el sonido y el mando; la idea la pones tú, y hay dos ejemplos para empezar en el catálogo de extensiones, con la etiqueta Gaming: un juego de monedas y un muro que se derriba con una bola de demolición.
