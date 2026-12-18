@@ -47,16 +47,22 @@ def cutting_definitions(model, path) -> set:
     try:
         data = _model_2021(path)
         if data is not None:
-            cuts = _cuts_2021
+            first = _first_after(data, _HEAD_2021, guids)
+
+            def cuts(data, guid):
+                at = first.get(guid)
+                return at is not None and _cuts_2021(data, guid, at)
         else:
             with open(path, "rb") as fh:
                 data = fh.read()
             block = _block_length(data)
             if block is None:
                 return set()
+            first = _first_before(data, _STR, guids)
 
             def cuts(data, guid):
-                return _cuts_classic(data, guid, block)
+                at = first.get(guid)
+                return at is not None and _cuts_classic(data, guid, block, at)
         return {did for guid, did in guids.items() if cuts(data, guid)}
     except Exception:  # noqa: BLE001 — the import goes on without the marks
         log.warning("could not read which components of %s cut an opening",
@@ -77,10 +83,39 @@ def _model_2021(path):
         return None
 
 
-def _cuts_2021(data: bytes, guid: bytes) -> bool:
+_HEAD_2021 = b"\x7d\x15\x10\x00\x00\x00"
+
+
+def _first_after(data: bytes, head: bytes, wanted) -> dict:
+    """``{guid: position of its first «head + guid»}`` for the GUIDs in
+    ``wanted``, in one pass over ``data``: one search per definition
+    scanned the whole file each time, seconds on a big model (18-12)."""
+    out, n, at = {}, len(head), data.find(head)
+    while at >= 0:
+        guid = data[at + n:at + n + 16]
+        if guid in wanted and guid not in out:
+            out[guid] = at
+        at = data.find(head, at + 1)
+    return out
+
+
+def _first_before(data: bytes, tail: bytes, wanted) -> dict:
+    """``{guid: position of its first «guid + tail»}``, in one pass (see
+    :func:`_first_after`)."""
+    out, at = {}, data.find(tail, 16)
+    while at >= 0:
+        guid = data[at - 16:at]
+        if guid in wanted and guid not in out:
+            out[guid] = at - 16
+        at = data.find(tail, at + 1)
+    return out
+
+
+def _cuts_2021(data: bytes, guid: bytes, at: int | None = None) -> bool:
     """The definition's records follow one another: its GUID, its name …
     and its behaviour."""
-    at = data.find(b"\x7d\x15\x10\x00\x00\x00" + guid)
+    if at is None:
+        at = data.find(_HEAD_2021 + guid)
     if at < 0:
         return False
     for _ in range(32):
@@ -119,8 +154,10 @@ def _block_length(data: bytes):
     return 35 if version == 3 else None
 
 
-def _cuts_classic(data: bytes, guid: bytes, block: int) -> bool:
-    at = data.find(guid + _STR)
+def _cuts_classic(data: bytes, guid: bytes, block: int,
+                  at: int | None = None) -> bool:
+    if at is None:
+        at = data.find(guid + _STR)
     if at < 0:
         return False
     at += 16
