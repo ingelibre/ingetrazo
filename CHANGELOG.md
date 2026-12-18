@@ -82,6 +82,7 @@ Además, esta versión permite compartir el modelo en vivo en tu red con un enla
  sólidos. Los atajos y las barras no cambian.
 - **La rueda del ratón hace zoom en las láminas, como en el modelo** (hacia el cursor), y Ctrl + rueda las desplaza; antes era al revés y, al pasar del modelo al compositor, la rueda hacía cosas opuestas. Quien prefiera lo de antes desmarca «La rueda del ratón hace zoom en la lámina» en Preferencias ▸ Navegación ▸ Ratón. «Invertir la rueda del ratón al hacer zoom» vale también para las láminas (#83, pedido de @pacaeiro y de varios usuarios).
 - **Trackpad del Mac:** deslizar dos dedos desplaza la vista en vez de hacer zoom; con Shift u Option orbita y con Ctrl hace zoom hacia el cursor, con la inercia de macOS. El pellizco y la rueda del ratón siguen igual (#248, #1887) — gracias a @sebaapg1.
+- **Empujar/Tirar aros de muchos lados sin tirón:** con círculos concéntricos de 96 lados, empezar a empujar un aro tarda la mitad y soltarlo hasta 4 veces menos (de 0,4 s a 0,1 s); el resultado es el mismo.
 
 ### Corregido
 

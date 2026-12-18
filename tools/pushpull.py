@@ -84,6 +84,7 @@ from core.topology import (
     classify_push_edge,
     heal_overlapping_faces,
     loop_inside_face,
+    _SPLIT_TOLERANCE,
     _segment_on_face_boundary,
     refine_loop_with_points,
     LoopPoints,
@@ -2322,6 +2323,17 @@ class PushPullTool(Tool):
         origin3, u, w, su0, su1, sw0, sw1 = window
         direction = -n
         lateral = None
+        # A ray along -n keeps its place on the base plane: it can meet a
+        # triangle only where the triangle's shadow (grown by the rounding
+        # and the hit test's tolerance) covers it. Each triangle is asked
+        # about the samples under it, not about all of them: the same
+        # answer, without every wall of a ring of 96 sides tried against
+        # every sample on pressing (Marco, 18-12).
+        import numpy as np
+        su_s = np.array([QVector3D.dotProduct(q - origin3, u) for q in samples])
+        sw_s = np.array([QVector3D.dotProduct(q - origin3, w) for q in samples])
+        reach = float(max(np.abs(su_s).max(initial=0.0),
+                          np.abs(sw_s).max(initial=0.0)))
         for g in faces:
             if g is self.base_face or g.interior:
                 continue
@@ -2334,7 +2346,17 @@ class PushPullTool(Tool):
             if abs(QVector3D.dotProduct(g.normal().normalized(), n)) > 0.999:
                 continue  # parallel: blocker/through logic owns it
             for tri in g.triangulate():
-                for q in samples:
+                tu = [QVector3D.dotProduct(p - origin3, u) for p in tri]
+                tw = [QVector3D.dotProduct(p - origin3, w) for p in tri]
+                size = max(max(tu) - min(tu), max(tw) - min(tw))
+                pad = (1e-5 + 1e-6 * size
+                       + 1e-6 * max(reach, max(abs(c) for c in tu + tw)))
+                under = np.nonzero((su_s >= min(tu) - pad)
+                                   & (su_s <= max(tu) + pad)
+                                   & (sw_s >= min(tw) - pad)
+                                   & (sw_s <= max(tw) + pad))[0]
+                for k in under:
+                    q = samples[k]
                     t = _ray_triangle(q, direction, tri)
                     if t is not None and t > 1e-4 and (
                             lateral is None or t < lateral):
@@ -3894,11 +3916,35 @@ class PushPullTool(Tool):
         normal = face.normal()
         off_plane = [g for g in faces if g is not face
                      and not _faces_coplanar(normal, g.normal())]
+        if not off_plane:
+            return True
+        # A rim segment lies on an edge of ``g`` only inside ``g``'s box
+        # (grown by the on-segment tolerance): the faces whose box misses
+        # both of its ends are not asked. Same answer; a ring of 96 sides
+        # among its neighbours' walls asked every wall about every side,
+        # 0,4 s on letting go (Marco, 18-12).
+        import numpy as np
+        boxes = np.empty((len(off_plane), 6))
+        for k, g in enumerate(off_plane):
+            xs = [(p.x(), p.y(), p.z()) for lp in (g.vertices, *g.holes)
+                  for p in lp]
+            arr = np.asarray(xs, dtype=float)
+            boxes[k, :3] = arr.min(axis=0)
+            boxes[k, 3:] = arr.max(axis=0)
+        span = float(np.abs(boxes).max())
+        pad = 4.0 * _SPLIT_TOLERANCE + 1e-6 * span
+        lo = boxes[:, :3] - pad
+        hi = boxes[:, 3:] + pad
         for lp in (base, *base_holes):
             m = len(lp)
             for i in range(m):
                 a, b = lp[i], lp[(i + 1) % m]
-                if any(_segment_on_face_boundary(a, b, g) for g in off_plane):
+                pa = np.array((a.x(), a.y(), a.z()))
+                pb = np.array((b.x(), b.y(), b.z()))
+                near = np.nonzero(((lo <= pa) & (pa <= hi)
+                                   & (lo <= pb) & (pb <= hi)).all(axis=1))[0]
+                if any(_segment_on_face_boundary(a, b, off_plane[k])
+                       for k in near):
                     return False
         return True
 
