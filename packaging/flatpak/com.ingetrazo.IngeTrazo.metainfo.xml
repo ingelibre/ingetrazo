@@ -75,7 +75,7 @@
   <url type="vcs-browser">https://github.com/ingelibre/ingetrazo</url>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.6.6" date="2026-12-22">
+    <release version="0.6.6" date="2026-12-18">
       <description>
         <p>A built-in games engine. The engineer of your model walks through it
         in 3D, with the keyboard or a game pad, and opens doors and drawers;
