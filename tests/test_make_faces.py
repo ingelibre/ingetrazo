@@ -3,6 +3,7 @@
 """Make Faces (core/make_faces.py): the faces the selected edges close,
 in place, and the command in the window."""
 from __future__ import annotations
+from tests.menu_flat import submenu
 from tests.menu_flat import flat
 
 import math
@@ -239,7 +240,7 @@ def test_the_button_and_the_menu_entry_sit_after_bridge(win):
     act = win._act_make_faces
     actions = win.toolbars["modify"].actions()
     assert actions.index(act) == actions.index(win._act_bridge) + 1
-    menu = _tools_menu(win).actions()
+    menu = submenu(_tools_menu(win), "Modify").actions()
     assert menu.index(act) == menu.index(win._act_bridge) + 1
     assert not act.icon().isNull() and act.shortcuts() == []
 

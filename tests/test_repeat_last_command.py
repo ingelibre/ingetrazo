@@ -12,6 +12,7 @@ Explode on whatever happens to be selected (Marco, 2026-09-26: «solo
 Shift+R y clic derecho»).
 """
 from __future__ import annotations
+from tests.menu_flat import deep
 from tests.menu_flat import flat
 
 import os
@@ -57,7 +58,7 @@ def _enter(vp):
 def _edit_action(win, text):
     for act in win.menuBar().actions():
         if act.menu() is not None and act.text() == "Edit":
-            for sub in act.menu().actions():
+            for sub in deep(act.menu()):
                 if sub.text() == text:
                     return sub
     raise AssertionError(f"no {text!r} in the Edit menu")

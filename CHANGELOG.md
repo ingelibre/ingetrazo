@@ -78,7 +78,7 @@ Además, esta versión permite compartir el modelo en vivo en tu red con un enla
 
 ### Cambiado
 
-- **Menú del clic derecho más corto**, ordenado como el de Blender: lo de todos los días arriba (editar, explotar, ocultar, bloquear, cortar, copiar, pegar, borrar) y lo demás agrupado en submenús **Componente**, **Modificar**, **Herramientas de sólidos**, **Caras** y **Aristas** cuando hay dos o más de una clase.
+- **Menús más cortos**, ordenados como los de Blender: lo de todos los días arriba y lo demás agrupado en submenús. **Clic derecho:** Componente, Modificar, Herramientas de sólidos, Caras y Aristas, cuando hay dos o más de una clase. **Cámara** (ya no cabía en la pantalla y se partía en dos columnas): Proyección, Visualización, Secciones y Navegación. **Edición:** Geometría, Aristas y Caras. **Herramientas:** Modificar, Guías, Anotaciones, Secciones, y Revestimiento exterior dentro de Herramientas de sólidos. Los atajos y las barras no cambian.
 - **La rueda del ratón hace zoom en las láminas, como en el modelo** (hacia el cursor), y Ctrl + rueda las desplaza; antes era al revés y, al pasar del modelo al compositor, la rueda hacía cosas opuestas. Quien prefiera lo de antes desmarca «La rueda del ratón hace zoom en la lámina» en Preferencias ▸ Navegación ▸ Ratón. «Invertir la rueda del ratón al hacer zoom» vale también para las láminas (#83, pedido de @pacaeiro y de varios usuarios).
 - **Trackpad del Mac:** deslizar dos dedos desplaza la vista en vez de hacer zoom; con Shift u Option orbita y con Ctrl hace zoom hacia el cursor, con la inercia de macOS. El pellizco y la rueda del ratón siguen igual (#248, #1887) — gracias a @sebaapg1.
 

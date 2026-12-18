@@ -79,7 +79,8 @@ def test_simplify_mesh_is_only_in_the_edit_menu(settings_file):
         edit_menu = next(
             item.menu() for item in win.menuBar().actions()
             if item.text() == "Edit")
-        assert action in edit_menu.actions()
+        from tests.menu_flat import deep
+        assert action in deep(edit_menu)
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()

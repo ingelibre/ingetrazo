@@ -3344,6 +3344,7 @@
  "Drag the texture or a pin — red moves, green scales and rotates, blue shears. A click lifts a pin. Enter finishes, Esc restores.": "Arraste a textura ou um pino — vermelho move, verde escala e gira, azul inclina. Um clique levanta um pino. Enter conclui, Esc restaura.",
  "Click the end point. Magenta on the next edge = same distance: double-click to round.": "Clique no ponto final. Magenta na próxima aresta = mesma distância: clique duplo para arredondar.",
  "Parallel Projection": "Projeção paralela",
+ "Projection": "Projeção",
  "No vanishing points: measured elevations, plans and isometrics.": "Sem pontos de fuga: elevações, plantas e isométricas em escala.",
  "The view as the eye sees it.": "A vista como o olho a vê.",
  "Vertical lines stay vertical, the usual view for architectural presentations.": "As linhas verticais permanecem verticais, a vista usual para apresentações de arquitetura.",

@@ -2817,6 +2817,7 @@
  "Click the start point. Type the segments first.": "คลิกจุดเริ่มต้น พิมพ์จำนวนเซกเมนต์ก่อน",
  "Click the centre. Type the segments first.": "คลิกจุดศูนย์กลาง พิมพ์จำนวนเซกเมนต์ก่อน",
  "Parallel Projection": "มุมมองขนาน (Parallel Projection)",
+ "Projection": "การฉาย",
  "No vanishing points: measured elevations, plans and isometrics.": "ไม่มีจุดทัศนียภาพ: สำหรับรูปด้าน รูปแปลน และภาพไอโซเมตริกที่วัดขนาดได้",
  "The view as the eye sees it.": "มุมมองเสมือนจริงตามที่สายตาเห็น",
  "Vertical lines stay vertical, the usual view for architectural presentations.": "เส้นแนวตั้งยังคงเป็นแนวตั้ง มุมมองมาตรฐานสำหรับการนำเสนอทางสถาปัตยกรรม",

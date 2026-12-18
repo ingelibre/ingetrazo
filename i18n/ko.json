@@ -2817,6 +2817,7 @@
  "Click the start point. Type the segments first.": "시작점을 클릭하세요. 세그먼트 수를 먼저 입력하세요.",
  "Click the centre. Type the segments first.": "중심을 클릭하세요. 세그먼트 수를 먼저 입력하세요.",
  "Parallel Projection": "평행 투영",
+ "Projection": "투영",
  "No vanishing points: measured elevations, plans and isometrics.": "소실점 없음: 치수가 정확한 입면도, 평면도, 등각도.",
  "The view as the eye sees it.": "눈으로 보는 모습 그대로의 뷰.",
  "Vertical lines stay vertical, the usual view for architectural presentations.": "수직선이 수직으로 유지되는, 건축 프레젠테이션의 일반적인 뷰.",

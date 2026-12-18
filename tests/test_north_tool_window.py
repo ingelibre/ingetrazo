@@ -28,7 +28,8 @@ def test_the_tool_is_in_the_tools_menu_and_the_annotate_bar(win):
     act = win._tool_actions["north"]
     assert act in win.toolbars["annotate"].actions()
     menus = [a.menu() for a in win.menuBar().actions() if a.menu()]
-    assert any(act in m.actions() for m in menus)
+    from tests.menu_flat import deep
+    assert any(act in deep(m) for m in menus)
 
 
 def test_shift_n_picks_up_the_tool(win):

@@ -2831,6 +2831,7 @@
  "Click the start point. Type the segments first.": "Кликните начальную точку. Сначала можно ввести число сегментов.",
  "Click the centre. Type the segments first.": "Кликните центр. Сначала можно ввести число сегментов.",
  "Parallel Projection": "Параллельная проекция",
+ "Projection": "Проекция",
  "No vanishing points: measured elevations, plans and isometrics.": "Без точек схода: фасады, планы и изометрия в масштабе.",
  "The view as the eye sees it.": "Вид, каким его видит глаз.",
  "Vertical lines stay vertical, the usual view for architectural presentations.": "Вертикали остаются вертикальными — обычный вид для архитектурных презентаций.",

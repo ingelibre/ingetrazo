@@ -2532,22 +2532,25 @@ class MainWindow(QMainWindow):
             "Regroup the selected group by the pieces that do not touch; "
             "explode it afterwards for each piece on its own."))
         split_action.triggered.connect(self._on_split_into_pieces)
-        edit_menu.addAction(split_action)
+        # Edit ▸ Geometry: the clean-up commands (Marco, 17-12: the menu
+        # had grown too long).
+        geometry_menu = edit_menu.addMenu(tr("Geometry"))
+        geometry_menu.addAction(split_action)
 
-        edit_menu.addAction(self._act_simplify_mesh)
+        geometry_menu.addAction(self._act_simplify_mesh)
 
         convert_path_action = QAction(tr("Convert Path to Geometry"), self)
         convert_path_action.setStatusTip(tr(
             "Turn the selected paths into edges of the model; a closed "
             "path becomes a face, ready to push up."))
         convert_path_action.triggered.connect(self._on_convert_geopath)
-        edit_menu.addAction(convert_path_action)
+        geometry_menu.addAction(convert_path_action)
 
         delete_guides_action = QAction(tr("Delete Guides"), self)
         delete_guides_action.setStatusTip(tr(
             "Remove every guide line and guide point from the model."))
         delete_guides_action.triggered.connect(self._on_delete_guides)
-        edit_menu.addAction(delete_guides_action)
+        geometry_menu.addAction(delete_guides_action)
 
         edit_menu.addSeparator()
 
@@ -2591,41 +2594,44 @@ class MainWindow(QMainWindow):
             "Soften the selected edges whose faces fold up to an angle, "
             "and harden the others."))
         soften_action.triggered.connect(self.show_soften_dialog)
-        edit_menu.addAction(soften_action)
+        edit_menu.addSeparator()
+        edges_menu = edit_menu.addMenu(tr("Edges"))
+        faces_menu = edit_menu.addMenu(tr("Faces"))
+        edges_menu.addAction(soften_action)
 
         reverse_action = QAction(tr("Reverse Faces"), self)
         reverse_action.setStatusTip(tr(
             "Swap the front and back sides of the selected faces."))
         reverse_action.triggered.connect(self._on_reverse_faces)
-        edit_menu.addAction(reverse_action)
+        faces_menu.addAction(reverse_action)
 
         orient_action = QAction(tr("Orient Faces"), self)
         orient_action.setStatusTip(tr(
             "Turn every face connected to the selected one so its front "
             "side matches."))
         orient_action.triggered.connect(self._on_orient_faces)
-        edit_menu.addAction(orient_action)
+        faces_menu.addAction(orient_action)
 
         heal_action = QAction(tr("Heal Overlapping Faces"), self)
         heal_action.setStatusTip(tr(
             "Remove the faces left lying over their own subdivisions "
             "after drawing or erasing."))
         heal_action.triggered.connect(self._on_heal_overlaps)
-        edit_menu.addAction(heal_action)
+        faces_menu.addAction(heal_action)
 
         join_action = QAction(tr("Join Segments"), self)
         join_action.setStatusTip(tr(
             "Join collinear segments into single lines: the selected ones, "
             "or all of them when nothing is selected."))
         join_action.triggered.connect(self._on_join_segments)
-        edit_menu.addAction(join_action)
+        edges_menu.addAction(join_action)
 
         rebuild_action = QAction(tr("Rebuild Faces (Planar)"), self)
         rebuild_action.setStatusTip(tr(
             "Work the faces out again from the edges: on the plane of the "
             "selected faces, or over the whole drawing when it is flat."))
         rebuild_action.triggered.connect(self._on_rebuild_planar)
-        edit_menu.addAction(rebuild_action)
+        faces_menu.addAction(rebuild_action)
 
         # Camera menu (navigation + projection + canned views)
         camera_menu = menubar.addMenu(tr("Camera"))
@@ -2687,6 +2693,9 @@ class MainWindow(QMainWindow):
         action_proj.triggered.connect(
             lambda _c=False: self._toggle_projection())
         camera_menu.addAction(action_proj)
+        # The rest of the lens in one submenu (Marco, 17-12: the Camera menu
+        # no longer fitted the screen and split into two columns).
+        proj_menu = camera_menu.addMenu(tr("Projection"))
 
         # The Camera menu: Parallel Projection / Perspective /
         # Two-Point Perspective (verticals stay vertical, as an
@@ -2694,8 +2703,8 @@ class MainWindow(QMainWindow):
         # FADU–UDELAR). The SAME actions as the quick buttons on the
         # Standard Views bar, so a shortcut given to one is the other's.
         for mode in ("parallel", "perspective", "two_point"):
-            camera_menu.addAction(self._projection_actions[mode])
-        self._build_oblique_menu(camera_menu)
+            proj_menu.addAction(self._projection_actions[mode])
+        self._build_oblique_menu(proj_menu)
 
         # The lens of the 3D view (#826, Alvaro Celis: «lo pongo en 70 para
         # perspectivas más fugadas»). The document's camera and its scenes
@@ -2705,7 +2714,7 @@ class MainWindow(QMainWindow):
             "Change the camera's angle of view, like a lens: wider takes "
             "more in, narrower keeps the lines calm."))
         self._act_field_of_view.triggered.connect(self._ask_field_of_view)
-        camera_menu.addAction(self._act_field_of_view)
+        proj_menu.addAction(self._act_field_of_view)
         # Camera Settings: the camera by the numbers — eye and target,
         # focal length, roll, frame shift, clipping and the picture's frame
         # (views/camera_panel.py). A tool window that stays open.
@@ -2718,12 +2727,12 @@ class MainWindow(QMainWindow):
             "the lens in millimetres, roll, shift, clipping and frame."))
         self._act_camera_settings.triggered.connect(
             lambda _c=False: self._show_camera_settings())
-        camera_menu.addAction(self._act_camera_settings)
+        proj_menu.addAction(self._act_camera_settings)
         # Camera from Photo (core/photo_match.py): the camera that took a
         # photo, from lines laid over its edges; the photo becomes a scene
         # that shows it behind the model. Its own submenu: a new photo,
         # its lines again, and those lines back where they start.
-        photo_menu = camera_menu.addMenu(tr("Camera from Photo"))
+        photo_menu = proj_menu.addMenu(tr("Camera from Photo"))
         self._photo_menu = photo_menu
         self._act_camera_from_photo = QAction(tr("New Photo…"), self)
         self._act_camera_from_photo.setObjectName("camera_from_photo")
@@ -2769,7 +2778,7 @@ class MainWindow(QMainWindow):
 
         # Scene transitions (views/scene_player.py): the camera glides from
         # scene to scene, and Play runs through them all, for a presentation.
-        camera_menu.addMenu(self._build_animation_menu())
+        proj_menu.addMenu(self._build_animation_menu())
 
         # Styles: the model's display look — face mode, edges,
         # background. Scenes remember the style; the composer's live-look
@@ -2825,7 +2834,8 @@ class MainWindow(QMainWindow):
         # How the model outside a group reads while you edit it (the usual
         # Model Info ▸ Components setting). Hiding it is also the fastest on a heavy
         # import: what is not in the frame never reaches the GPU.
-        rest_menu = camera_menu.addMenu(tr("Rest of model while editing"))
+        show_menu = camera_menu.addMenu(tr("Display"))
+        rest_menu = show_menu.addMenu(tr("Rest of model while editing"))
         self._rest_group = QActionGroup(self)
         self._rest_actions: dict[str, QAction] = {}
         for key, label, tip in (
@@ -2876,7 +2886,7 @@ class MainWindow(QMainWindow):
         # toggles the rest of the model between hidden and the mode it had
         # (fade or normal), Alt+W hides the other copies of the component
         # being edited.
-        comp_menu = camera_menu.addMenu(tr("Component Edit"))
+        comp_menu = show_menu.addMenu(tr("Component Edit"))
         self._act_hide_rest = QAction(tr("Hide Rest of Model"), self)
         self._act_hide_rest.setStatusTip(tr(
             "While a group is edited, the rest of the model is not drawn — "
@@ -2910,11 +2920,12 @@ class MainWindow(QMainWindow):
         # View ▸ Section Planes / Cuts / Fill — the same actions
         # as the Sections toolbar buttons (created in _build_toolbar).
         camera_menu.addSeparator()
-        camera_menu.addAction(self._act_show_splanes)
-        camera_menu.addAction(self._act_show_scuts)
-        camera_menu.addAction(self._act_section_fill)
-        camera_menu.addAction(self._act_section_box)
-        camera_menu.addAction(self._act_section_box_frame)
+        sections_menu = camera_menu.addMenu(tr("Sections"))
+        sections_menu.addAction(self._act_show_splanes)
+        sections_menu.addAction(self._act_show_scuts)
+        sections_menu.addAction(self._act_section_fill)
+        sections_menu.addAction(self._act_section_box)
+        sections_menu.addAction(self._act_section_box_frame)
         camera_menu.aboutToShow.connect(self._sync_section_box_actions)
 
         # View ▸ Hidden Objects / Hidden Geometry: what Hide put
@@ -2928,7 +2939,7 @@ class MainWindow(QMainWindow):
         self._act_hidden_objects.setCheckable(True)
         self._act_hidden_objects.toggled.connect(
             lambda on: self._set_hidden_view("show_hidden_objects", on))
-        camera_menu.addAction(self._act_hidden_objects)
+        show_menu.addAction(self._act_hidden_objects)
         self._act_hidden_geometry = QAction(tr("Hidden Geometry"), self)
         self._act_hidden_geometry.setStatusTip(tr(
             "Show hidden faces and edges as a see-through grid, so they "
@@ -2936,7 +2947,7 @@ class MainWindow(QMainWindow):
         self._act_hidden_geometry.setCheckable(True)
         self._act_hidden_geometry.toggled.connect(
             lambda on: self._set_hidden_view("show_hidden_geometry", on))
-        camera_menu.addAction(self._act_hidden_geometry)
+        show_menu.addAction(self._act_hidden_geometry)
         # Camera ▸ Axes (Alt+A): the world's drawing axes on or off.
         self._act_show_axes = QAction(tr("Axes"), self)
         self._act_show_axes.setShortcut(QKeySequence("Alt+A"))
@@ -2955,7 +2966,7 @@ class MainWindow(QMainWindow):
         # 1200 px screen, and on Wayland Qt cannot tell where the window
         # sits, so it neither scrolls nor splits the menu — the last rows
         # simply fell off the bottom of the screen.
-        grid_menu = camera_menu.addMenu(tr("Drawing Grid"))
+        grid_menu = show_menu.addMenu(tr("Drawing Grid"))
         self._act_grid_show = QAction(tr("Grid"), self)
         self._act_grid_show.setShortcut(QKeySequence("F7"))
         self._act_grid_show.setStatusTip(tr(
@@ -2980,12 +2991,14 @@ class MainWindow(QMainWindow):
         grid_menu.addAction(self._act_grid_settings)
 
         camera_menu.addSeparator()
+        nav_menu = camera_menu.addMenu(tr("Navigation"))
         for action in self._nav_actions.values():   # Orbit / Pan / Zoom / Zoom Window
-            camera_menu.addAction(action)
-        # Camera ▸ Position Camera / Walk / Look Around.
-        camera_menu.addSeparator()
+            nav_menu.addAction(action)
+        # Camera ▸ Navigation ▸ Position Camera / Walk / Look Around (and the
+        # walkthrough's entries, which go where First Person is).
+        nav_menu.addSeparator()
         for key in ("position_camera", "walk", "look_around", "first_person"):
-            camera_menu.addAction(self._tool_actions[key])
+            nav_menu.addAction(self._tool_actions[key])
 
         # Draw menu (the drawing tools, grouped by family)
         draw_menu = menubar.addMenu(tr("Draw"))
@@ -3005,28 +3018,39 @@ class MainWindow(QMainWindow):
 
         # Tools menu (select/modify/measure — drawing lives in Draw)
         tools_menu = menubar.addMenu(tr("Tools"))
-        for keys in (("select", "lasso", "eraser", "paint"),
-                     ("move", "rotate", "scale", "flip"),
-                     ("pushpull", "followme", "offset", "fillet"),
-                     ("tape", "protractor", "guide_point", "north"),
-                     ("dimension", "dimension_angular", "text"),
-                     ("section", "section_box")):
-            for key in keys:
-                tools_menu.addAction(self._tool_actions[key])
-            if "section_box" in keys:
-                tools_menu.addAction(self._act_remove_section_box)
-                tools_menu.aboutToShow.connect(
-                    self._sync_section_box_actions)
-            if "followme" in keys:
-                # Bridge (issue #614), with the tools that build faces
-                # out of others: the Modify toolbar's own action.
-                tools_menu.addAction(self._act_bridge)
-                tools_menu.addAction(self._act_make_faces)
-                tools_menu.addAction(self._act_make_faces_extrude)
-            tools_menu.addSeparator()
-        # Tools ▸ Outer Shell, and Tools ▸ Solid Tools ▸ the rest.
-        tools_menu.addAction(self._tool_actions["outer_shell"])
+        # The everyday tools at the top, the rest by kind in submenus (Marco,
+        # 17-12: the menu had grown too long).
+        act = self._tool_actions
+        for key in ("select", "lasso", "eraser", "paint"):
+            tools_menu.addAction(act[key])
+        tools_menu.addSeparator()
+        for key in ("move", "rotate", "scale", "pushpull", "followme", "offset"):
+            tools_menu.addAction(act[key])
+        modify_menu = tools_menu.addMenu(tr("Modify"))
+        modify_menu.addAction(act["flip"])
+        modify_menu.addAction(act["fillet"])
+        # Bridge (issue #614), with the tools that build faces out of
+        # others: the Modify toolbar's own action.
+        modify_menu.addAction(self._act_bridge)
+        modify_menu.addAction(self._act_make_faces)
+        modify_menu.addAction(self._act_make_faces_extrude)
+        tools_menu.addSeparator()
+        for key in ("tape", "dimension", "text"):
+            tools_menu.addAction(act[key])
+        guides_menu = tools_menu.addMenu(tr("Guides"))
+        for key in ("protractor", "guide_point", "north"):
+            guides_menu.addAction(act[key])
+        notes_menu = tools_menu.addMenu(tr("Annotations"))
+        notes_menu.addAction(act["dimension_angular"])
+        tools_menu.addSeparator()
+        sections_menu = tools_menu.addMenu(tr("Sections"))
+        sections_menu.addAction(act["section"])
+        sections_menu.addAction(act["section_box"])
+        sections_menu.addAction(self._act_remove_section_box)
+        tools_menu.aboutToShow.connect(self._sync_section_box_actions)
+        # Tools ▸ Solid Tools: Outer Shell first, then the rest.
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
+        solids_menu.addAction(act["outer_shell"])
         for key in ("solid_intersect", "solid_union", "solid_subtract",
                     "solid_trim", "solid_split", "solid_split_plane"):
             solids_menu.addAction(self._tool_actions[key])
@@ -3038,20 +3062,17 @@ class MainWindow(QMainWindow):
             solids_menu.addAction(act)
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
-        tools_menu.addSeparator()
         action_3dtext = QAction(tool_icon("text3d"), tr("3D Text…"), self)
         action_3dtext.setStatusTip(tr(_TEXT3D_TIP))
         action_3dtext.triggered.connect(self._on_insert_3d_text)
-        tools_menu.addAction(action_3dtext)
+        notes_menu.addAction(action_3dtext)
         self._icon_actions.append((action_3dtext, "text3d"))
-        tools_menu.addSeparator()
         action_profile = QAction(tr("Terrain profile of selection"), self)
         action_profile.setStatusTip(tr(
             "Draw the terrain profile along the selected path in the "
             "profile panel."))
         action_profile.triggered.connect(self._on_terrain_profile)
         tools_menu.addAction(action_profile)
-        tools_menu.addSeparator()
         # Tools ▸ Inferences: one switch per point inference (#1410).
         tools_menu.addMenu(self._build_inference_menu(tools_menu))
         tools_menu.addSeparator()

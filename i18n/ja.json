@@ -2831,6 +2831,7 @@
  "Click the start point. Type the segments first.": "始点をクリックします。セグメント数は先に入力してください。",
  "Click the centre. Type the segments first.": "中心をクリックします。セグメント数は先に入力してください。",
  "Parallel Projection": "平行投影",
+ "Projection": "投影",
  "No vanishing points: measured elevations, plans and isometrics.": "消失点のない表示です。立面図、平面図、等角投影図を縮尺どおりに表示します。",
  "The view as the eye sees it.": "目で見たとおりの表示です。",
  "Vertical lines stay vertical, the usual view for architectural presentations.": "垂直線を垂直に保ちます。建築プレゼンテーションでよく使う表示です。",

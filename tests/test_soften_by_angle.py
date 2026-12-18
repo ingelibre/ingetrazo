@@ -266,7 +266,8 @@ def test_edit_menu_has_soften_edges(win):
     for top in win.menuBar().actions():
         menu = top.menu()
         if menu is not None:
-            texts += [a.text() for a in menu.actions()]
+            from tests.menu_flat import deep
+            texts += [a.text() for a in deep(menu)]
     assert "Soften Edges…" in texts
 
 

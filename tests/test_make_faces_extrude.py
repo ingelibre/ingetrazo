@@ -4,7 +4,7 @@
 selected edges close, each one straight into its own solid group, and the
 command in the window."""
 from __future__ import annotations
-from tests.menu_flat import flat
+from tests.menu_flat import flat, submenu
 
 import json
 import math
@@ -310,7 +310,7 @@ def test_the_button_and_the_menu_entry_sit_after_make_faces(win):
     act = win._act_make_faces_extrude
     actions = win.toolbars["modify"].actions()
     assert actions.index(act) == actions.index(win._act_make_faces) + 1
-    menu = _tools_menu(win).actions()
+    menu = submenu(_tools_menu(win), "Modify").actions()
     assert menu.index(act) == menu.index(win._act_make_faces) + 1
     assert not act.icon().isNull() and act.shortcuts() == []
 

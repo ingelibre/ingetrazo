@@ -17,3 +17,20 @@ def flat(menu):
         if a.menu() is not None and a.text() in kinds:
             out.extend(a.menu().actions())
     return out
+
+
+def deep(menu):
+    """Every action of ``menu`` and of its submenus, all the way down (the
+    menu bar's Edit, Tools and Camera gather their entries by kind too)."""
+    out = []
+    for a in menu.actions():
+        out.append(a)
+        if a.menu() is not None:
+            out.extend(deep(a.menu()))
+    return out
+
+
+def submenu(menu, title):
+    """``menu``'s submenu called ``title`` (already translated)."""
+    return next(a.menu() for a in menu.actions()
+                if a.menu() is not None and a.text() == title)

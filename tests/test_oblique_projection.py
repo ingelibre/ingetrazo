@@ -343,10 +343,10 @@ def test_the_camera_menu_offers_the_classic_views():
         cam = win.viewport.camera
         acts = {a.objectName(): a for a, _o in win._oblique_actions}
         assert set(acts) == {name for name, *_r in win.OBLIQUE_PRESETS}
-        assert win._oblique_menu.menuAction() in next(
+        from tests.menu_flat import deep
+        assert win._oblique_menu.menuAction() in deep(next(
             m.menu() for m in win.menuBar().actions() if m.menu()
-            and win._projection_actions["parallel"] in m.menu().actions()
-        ).actions()
+            and win._projection_actions["parallel"] in deep(m.menu())))
         acts["oblique_cabinet_60"].trigger()
         assert cam.oblique == Oblique("cabinet", 60.0)
         # Parallel stays down: an oblique view is a parallel one.
