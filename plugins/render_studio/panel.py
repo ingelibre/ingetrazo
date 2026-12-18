@@ -282,6 +282,22 @@ def apply_ground_material(block: dict, scene, ground_material: dict | None) -> d
     return block
 
 
+#: The name the job gives the grass of the «Grass» ground type (no material of the model is named so).
+LAWN_GROUND = "IngeTrazo_lawn"
+
+
+def apply_lawn_ground(block: dict, ground_look: dict | None) -> dict:
+    """The «Grass» ground type grows blades by itself: with no material of the model on the ground, the ground wears the
+    factory lawn, in the type's colour."""
+    gl = settings_store.ground_look(ground_look)
+    if gl["type"] != "grass" or block.get("ground_material"):
+        return block
+    color = gl["color"] or presets.GROUND_TYPES["grass"][1]
+    block["ground_material"] = {"name": LAWN_GROUND, "tile": [2.0, 2.0], "texture": None, "color": [float(c) for c in color]}
+    block.setdefault("materials", {})[LAWN_GROUND] = dict(mats.PRESETS["lawn"][1])
+    return block
+
+
 def apply_hdri(block: dict, hdri: dict | None) -> dict:
     """The look's block with a 360° background: ``hdri`` = {path, rotation
     (degrees), strength (multiplier), light (it lights the scene)}. When it
@@ -378,13 +394,15 @@ def write_studio_job(scene, camera, work: Path, preset_key: str, sliders: dict, 
         _log.exception("material names not read")
     if materials:
         block["materials"] = mats.job_block(materials)
-        gm = block.get("ground_material")
-        if gm and (block["materials"].get(gm["name"]) or {}).get("type") == "grass":
-            try:
-                from . import ground as ground_mod
-                block["ground_grass_centre"] = ground_mod.centroid(scene)     # where the circle of grass is centred
-            except Exception:  # noqa: BLE001 - Blender works it out from its own objects
-                _log.exception("model centroid not worked out")
+    if ground:
+        block = apply_lawn_ground(block, ground_look)
+    gm = block.get("ground_material")
+    if gm and ((block.get("materials") or {}).get(gm["name"]) or {}).get("type") == "grass":
+        try:
+            from . import ground as ground_mod
+            block["ground_grass_centre"] = ground_mod.centroid(scene)     # where the circle of grass is centred
+        except Exception:  # noqa: BLE001 - Blender works it out from its own objects
+            _log.exception("model centroid not worked out")
     try:
         sets = pbr.job_block(scene)       # each picture's companion maps (normal, roughness…)
     except Exception:  # noqa: BLE001 - never stops a render: the pictures alone, as before
@@ -2209,6 +2227,7 @@ class StudioPanel(QWidget):
         self.ground_material.currentIndexChanged.connect(self._ground_material_chosen)
         self.ground_material.currentIndexChanged.connect(self._schedule_save)
         self.ground_material.currentIndexChanged.connect(lambda _i: self._ground_grass_hint())
+        self.ground_type.currentIndexChanged.connect(lambda _i: self._ground_grass_hint())
         self._ground_grass_hint()
         self.ground_rough.valueChanged.connect(self._schedule_save)
         self.ground_haze.valueChanged.connect(self._schedule_save)
@@ -2490,7 +2509,8 @@ class StudioPanel(QWidget):
 
     def _save_document_settings(self):
         """One undo step per pause, and nothing when nothing changed."""
-        if self._applying or self._host is not None:       # (a host's point: its changes are the host's to keep, not the document's)
+        if self._applying or self._host is not None or getattr(self, "_batch", False):
+            # (a host's point: its changes are the host's to keep; rendering scenes: the panel holds each scene's for a moment)
             return
         new = settings_store.clean(self.settings_dict())
         try:
@@ -2885,7 +2905,9 @@ class StudioPanel(QWidget):
             spec = spec or mats.with_detected(self.app.scene, {}).get(name)
         except Exception:  # noqa: BLE001
             pass
-        grass = bool(name and spec and spec.get("type") == "grass")
+        if not name and self.ground_type.currentData() == "grass":     # the «Grass» type grows the factory lawn
+            spec = mats.PRESETS["lawn"][1]
+        grass = bool(spec and spec.get("type") == "grass")
         form = self.ground_more.form
         form.setRowVisible(self.ground_grass, grass)
         form.setRowVisible(self.ground_grass_note, grass)
@@ -2914,6 +2936,7 @@ class StudioPanel(QWidget):
         if key != "custom":                        # a material of the model goes over the look's ground: only a Custom one has it
             self.ground_material.setCurrentIndex(0)
         self.ground_type.setCurrentIndex(self.ground_type.findData(key))
+        self._ground_grass_hint()
         self._schedule_save()
 
     def _ground_material_chosen(self, _i):
@@ -3002,6 +3025,8 @@ class StudioPanel(QWidget):
         """The Render button: the scenes ticked in the Output tab when «Scenes» is chosen there, else the current view."""
         if self._host_busy():
             return False
+        if self.output_tab.video_mode():
+            return self.render_video()
         if self.output_tab.scenes_mode():
             return self.render_scenes()
         return self.render()
@@ -3010,6 +3035,9 @@ class StudioPanel(QWidget):
         """Render the scenes ticked in the Output tab, one after another, into its folder (named as it says)."""
         from .bulk_render import BulkDialog
         out = self.output_tab
+        if self.video_running():
+            self._set_status(tr("A video is being made: wait for it, or cancel it."))
+            return None
         views = out.chosen_views()
         folder = out.folder.text().strip()
         if not views:
@@ -3023,6 +3051,38 @@ class StudioPanel(QWidget):
             translate_on_show(self.bulk_window)
         self.bulk_window.start(views, folder, out.pattern.text().strip() or output.DEFAULT_PATTERN)
         return self.bulk_window
+
+    def video_running(self) -> bool:
+        window = getattr(self, "video_window", None)
+        return window is not None and window.running()
+
+    def render_video(self):
+        """The ticked scenes as a video rendered by Blender (video.py), into the Output tab's folder."""
+        from .video import VideoDialog
+        out = self.output_tab
+        if self.video_running():
+            self.video_window.show()
+            self.video_window.raise_()
+            return None
+        if self.proc is not None or getattr(self, "_batch", False):
+            self._set_status(tr("A render is under way: wait for it, then make the video."))
+            return None
+        views = out.chosen_views()
+        folder = out.folder.text().strip()
+        if len(views) < 2:
+            self._set_status(tr("Tick at least two scenes in the Output tab."))
+            return None
+        if not folder:
+            self._set_status(tr("Choose a folder in the Output tab first."))
+            return None
+        if out.projection.currentData() != "normal":
+            self._set_status(tr("A video needs the normal view: change it in the Output tab, under Projection."))
+            return None
+        if getattr(self, "video_window", None) is None:
+            self.video_window = VideoDialog(self)
+            translate_on_show(self.video_window)
+        self.video_window.start(views, folder, out.pattern.text().strip() or output.DEFAULT_PATTERN, out.video_fps())
+        return self.video_window
 
     def open_lights(self):
         w = self.lights_window
@@ -3056,7 +3116,7 @@ class StudioPanel(QWidget):
                     getattr(self, "section_tab", None), getattr(self, "output_tab", None)):
             if tab is not None:
                 tab.document_changed()
-        if getattr(self, "_save_timer", None) is None or self._save_timer.isActive():
+        if getattr(self, "_save_timer", None) is None or self._save_timer.isActive() or getattr(self, "_batch", False):
             return                       # a change of ours is waiting to be saved
         sid = id(self.app.scene)
         stored = self._stored_settings()
@@ -3110,6 +3170,11 @@ class StudioPanel(QWidget):
         rendered (no retouching), and go back to the live preview; without it the window
         shows the picture with the retouch tools."""
         from core import render_blender as rb
+        if self.video_running():
+            self._set_status(tr("A video is being made: wait for it, or cancel it."))
+            self.video_window.show()
+            self.video_window.raise_()
+            return False
         if self.proc is not None or self._host_busy():
             return False                   # busy with another picture (a batch of scenes reads this)
         found = self.check_blender()

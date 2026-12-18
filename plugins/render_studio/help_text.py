@@ -258,7 +258,7 @@ lists the drawing's scenes: tick some and <b>Render</b> (or its arrow, <i>Render
 projection, size and format. Both save with the <b>folder and name</b> of <b>Save</b> ({{document}}, {{scene}}, {{look}}, {{date}}; by itself
 <b>renderStudio-date-time</b>, with the scene's name after it for several scenes): the scenes always,
 the current view when <i>Save each render</i> is on. Each scene is recalled as its tab does; at the end (or if you cancel) the drawing goes back to the
-view it had.</td></tr>
+view it had. <b>Video</b> makes one MP4 of the ticked scenes (at least two): the camera glides from each to the next with the program's animation times, at 24 to 60 frames per second, and Blender renders every frame with the first scene's model and look. With <i>Water movement</i> ticked, the model's water ripples (it takes longer: pauses are rendered frame by frame too). It is saved in the same folder; cancelled, asking again goes on where it was. The first frames tell how long it will take: beyond five minutes it asks before going on.</td></tr>
 <tr><td valign='top'><b>Print resolution</b></td><td>Dots per inch: the paper sizes are worked out at it, and the line
 under the size says how big a print is.</td></tr>
 <tr><td valign='top'><b>Format</b></td><td><b>PNG</b> and <b>JPEG</b> (with its quality) keep the preview window's
