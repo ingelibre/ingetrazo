@@ -3042,6 +3042,8 @@
  "Import/export": "Import/export",
  "Rendering": "Randare",
  "Fabrication": "Fabricare",
+ "Gaming": "Jocuri",
+ "Physics": "Fizică",
  "Productivity": "Productivitatea",
  "Education": "Educație",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Extensia «{name}» pare a fi deja instalată manual în: {folders}.\n\nDacă continui, copia respectivă este păstrată, dar va fi redenumită cu un punct la început, pentru a evita încărcarea de două ori a extensiei.",

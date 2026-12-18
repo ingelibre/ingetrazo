@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""examples/extensions/muro_demolicion.py: the wall stands, the crane's ball
+"""examples/games/muro_demolicion.py: the wall stands, the crane's ball
 brings it down, and the document and the view end as they were."""
 import importlib.util
 import math
@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 
 from tests.test_walkthrough_extension import _box, _changed, win  # noqa: F401
 
-FILE = Path(__file__).parents[1] / "examples/extensions/muro_demolicion.py"
+FILE = Path(__file__).parents[1] / "examples/games/muro_demolicion.py"
 DT = 1 / 60
 
 
@@ -204,10 +204,15 @@ def test_without_the_engine_it_says_so(win, mod, notices, monkeypatch):  # noqa:
     assert app.session() is None and not win.viewport._ext_moving
 
 
-def test_it_is_offered_by_the_extension_manager():
+def test_it_comes_from_the_catalog_not_the_installer():
+    """«Wall demolition» is offered by the extension catalog (tag Gaming), not
+    shipped in the installer (Marco, 18-12)."""
     from core.extension_manager import example_extension_files
-    got = {p.name: title for p, title, _b in example_extension_files()}
-    assert got["muro_demolicion.py"] == "Wall demolition"
+    got = {p.name for p, _t, _b in example_extension_files()}
+    assert "muro_demolicion.py" not in got
+    import ast
+    doc = ast.get_docstring(ast.parse(FILE.read_text("utf-8")))
+    assert doc.startswith("Wall demolition")
 
 
 @needs_engine

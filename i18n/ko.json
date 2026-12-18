@@ -3267,6 +3267,8 @@
  "Import/export": "가져오기/내보내기",
  "Rendering": "렌더링",
  "Fabrication": "제작",
+ "Gaming": "게임",
+ "Physics": "물리",
  "Productivity": "생산성",
  "Education": "교육",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "«{name}»이(가) 이미 직접 설치되어 있는 것 같습니다: {folders}.\n\n계속하면 확장 기능이 두 번 불러와지지 않도록 그 사본을 치워 둡니다 (삭제하지 않고 이름 앞에 점을 붙임).",

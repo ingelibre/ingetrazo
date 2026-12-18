@@ -3042,6 +3042,8 @@
  "Import/export": "Εισαγωγή/εξαγωγή",
  "Rendering": "Φωτορεαλιστική απόδοση",
  "Fabrication": "Κατασκευή",
+ "Gaming": "Παιχνίδια",
+ "Physics": "Φυσική",
  "Productivity": "Παραγωγικότητα",
  "Education": "Εκπαίδευση",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Το «{name}» φαίνεται να έχει ήδη εγκατασταθεί χειροκίνητα στον φάκελο: {folders}.\n\nΑν συνεχίσετε, το αντίγραφο αυτό θα παραμεριστεί με προσθήκη τελείας στην αρχή του ονόματός του. Δεν θα διαγραφεί. Έτσι η επέκταση δεν θα φορτωθεί δύο φορές.",

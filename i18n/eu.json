@@ -3042,6 +3042,8 @@
  "Import/export": "Inportatu/esportatu",
  "Rendering": "Errendatzea",
  "Fabrication": "Fabrikazioa",
+ "Gaming": "Jokoak",
+ "Physics": "Fisika",
  "Productivity": "Produktibitatea",
  "Education": "Hezkuntza",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Badirudi \"{name}\" dagoeneko eskuz instalatuta dagoela, hemen: {folders}.\n\nJarraitzen baduzu, kopia hori albo batera eramango da (aurrean puntu batekin aldatuko da, ezabatu gabe), luzapena bi aldiz kargatu ez dadin.",

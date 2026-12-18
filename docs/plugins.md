@@ -578,8 +578,8 @@ break into pieces by itself** — the extension hides it or leaves it out and
 makes the pieces, as many as it wants to see fall. Pieces laid inside
 something solid, or inside each other, are thrown out at once: leave a gap.
 And nothing of it is saved or undone: it all goes with the session, like any
-moving object. `examples/extensions/muro_demolicion.py` («Wall demolition» in
-the Extension manager) is the template: 247 loose blocks, a tower crane
+moving object. `examples/games/muro_demolicion.py` («Wall demolition» in
+the extension catalog, tag Gaming) is the template: 247 loose blocks, a tower crane
 with its ball on a cable, balls to throw, a charge, and sounds as loud as the
 blows.
 
@@ -587,8 +587,8 @@ blows.
 no file at all, `app.tone([(880, 0.06), (1320, 0.14)])`. Where there is no
 sound they are silent, never an error.
 
-**A template.** `examples/extensions/juego_monedas.py` («Coin hunt» in the
-Extension manager) is a complete small game in 300 lines — a ball, coins, a
+**A template.** `examples/games/juego_monedas.py` («Coin hunt» in the
+extension catalog, tag Gaming) is a complete small game in 300 lines — a ball, coins, a
 crate to push, a clock, sounds, a pad — written to be copied.
 
 **Hinges** (since 0.6.6). Right-click a group ▸ Hinge makes it a door, a lid,

@@ -3281,6 +3281,8 @@
  "Import/export": "Импорт/экспорт",
  "Rendering": "Рендеринг",
  "Fabrication": "Изготовление",
+ "Gaming": "Игры",
+ "Physics": "Физика",
  "Productivity": "Продуктивность",
  "Education": "Обучение",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Похоже, «{name}» уже установлено вручную в: {folders}.\n\nЕсли продолжить, эта копия будет отложена (переименована с точкой в начале, а не удалена), чтобы расширение не загружалось дважды.",

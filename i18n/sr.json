@@ -3042,6 +3042,8 @@
  "Import/export": "Увоз/извоз",
  "Rendering": "Рендеровање",
  "Fabrication": "Производња",
+ "Gaming": "Игре",
+ "Physics": "Физика",
  "Productivity": "Продуктивност",
  "Education": "Образовање",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Изгледа да је додатак „{name}“ већ ручно инсталиран у: {folders}.\n\nАко наставите, та копија биће преименована додавањем тачке на почетак имена, без брисања. Тиме се спречава двоструко учитавање додатка.",

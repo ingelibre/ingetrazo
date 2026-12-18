@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
-"""examples/extensions/juego_monedas.py: the template plays from start to end
+"""examples/games/juego_monedas.py: the template plays from start to end
 and leaves the document and the view as they were."""
 import importlib.util
 import random
@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 
 from tests.test_walkthrough_extension import _box, _changed, win  # noqa: F401
 
-FILE = Path(__file__).parents[1] / "examples/extensions/juego_monedas.py"
+FILE = Path(__file__).parents[1] / "examples/games/juego_monedas.py"
 
 
 @pytest.fixture
@@ -62,7 +62,12 @@ def test_a_whole_round(win, game):                             # noqa: F811
     assert scene.version == version and len(vp.history.undo_stack) == steps
 
 
-def test_it_is_offered_by_the_extension_manager():
+def test_it_comes_from_the_catalog_not_the_installer():
+    """«Coin hunt» is offered by the extension catalog (tag Gaming), not
+    shipped in the installer (Marco, 18-12)."""
     from core.extension_manager import example_extension_files
-    got = {p.name: title for p, title, _b in example_extension_files()}
-    assert got["juego_monedas.py"] == "Coin hunt"
+    got = {p.name for p, _t, _b in example_extension_files()}
+    assert "juego_monedas.py" not in got
+    import ast
+    doc = ast.get_docstring(ast.parse(FILE.read_text("utf-8")))
+    assert doc.startswith("Coin hunt")

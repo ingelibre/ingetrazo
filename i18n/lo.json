@@ -3268,6 +3268,8 @@
  "Import/export": "ນຳເຂົ້າ/ສົ່ງອອກ",
  "Rendering": "ການເຣນເດີ",
  "Fabrication": "ການຜະລິດ",
+ "Gaming": "ເກມ",
+ "Physics": "ຟີຊິກ",
  "Productivity": "ການເພີ່ມປະສິດທິພາບງານ",
  "Education": "ການສຶກສາ",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "ເບິ່ງຄືວ່າ «{name}» ຖືກຕິດຕັ້ງດ້ວຍຕົນເອງແລ້ວໃນ: {folders}.\n\nຖ້າທ່ານສືບຕໍ່, ສຳເນົານັ້ນຈະຖືກແຍກໄວ້ (ປ່ຽນຊື່ໂດຍມີຈຸດທາງໜ້າ, ບໍ່ໄດ້ລຶບອອກ) ເພື່ອບໍ່ໃຫ້ສ່ວນເສີມໂຫຼດຊ້ຳກັນ.",

@@ -3042,6 +3042,8 @@
  "Import/export": "İçe/dışa aktarma",
  "Rendering": "Görselleştirme",
  "Fabrication": "İmalat",
+ "Gaming": "Oyunlar",
+ "Physics": "Fizik",
  "Productivity": "Verimlilik",
  "Education": "Eğitim",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "«{name}» daha önce şu konuma elle yüklenmiş görünüyor: {folders}.\n\nDevam ederseniz bu kopya iki kez yüklenmemesi için kenara alınır (adı başına nokta eklenir, silinmez).",

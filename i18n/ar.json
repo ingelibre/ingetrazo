@@ -3268,6 +3268,8 @@
  "Import/export": "استيراد/تصدير",
  "Rendering": "التقديم",
  "Fabrication": "تلفيق",
+ "Gaming": "ألعاب",
+ "Physics": "فيزياء",
  "Productivity": "الإنتاجية",
  "Education": "التعليم",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "يبدو أن «{name}» قد تم تثبيته يدويًا بالفعل، في: {folders}.\n\nإذا تابعت، فسيتم وضع تلك النسخة جانبًا (تتم إعادة تسميتها بنقطة في المقدمة، ولا يتم حذفها) حتى لا يتم تحميل الامتداد مرتين.",

@@ -184,7 +184,8 @@ _TAG_LABELS = {
     "terrain": "Terrain", "drawing": "Drawing", "analysis": "Analysis",
     "import-export": "Import/export", "rendering": "Rendering",
     "fabrication": "Fabrication", "productivity": "Productivity",
-    "education": "Education", "other": "Other",
+    "education": "Education", "gaming": "Gaming", "physics": "Physics",
+    "other": "Other",
 }
 
 

@@ -2898,6 +2898,8 @@
  "Import/export": "Import/eksport",
  "Rendering": "Renderowanie",
  "Fabrication": "Wytwarzanie",
+ "Gaming": "Gry",
+ "Physics": "Fizyka",
  "Productivity": "Produktywność",
  "Education": "Edukacja",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Wygląda na to, że «{name}» jest już zainstalowane ręcznie, w: {folders}.\n\nJeśli kontynuujesz, ta kopia zostanie odłożona (nazwa z kropką na początku, nie usunięta), aby rozszerzenie nie wczytało się dwa razy.",

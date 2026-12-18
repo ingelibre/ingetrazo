@@ -3267,6 +3267,8 @@
  "Import/export": "นำเข้า/ส่งออก",
  "Rendering": "การเรนเดอร์",
  "Fabrication": "การผลิต/การประกอบ",
+ "Gaming": "เกม",
+ "Physics": "ฟิสิกส์",
  "Productivity": "ประสิทธิภาพการทำงาน",
  "Education": "การศึกษา",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "ดูเหมือนว่า «{name}» จะถูกติดตั้งด้วยตนเองอยู่แล้วใน: {folders}\n\nหากดำเนินการต่อ คัดลอกนั้นจะถูกจัดเก็บแยกไว้ (เปลี่ยนชื่อโดยใส่จุดไว้ข้างหน้า แต่ไม่ถูกลบ) เพื่อไม่ให้ส่วนขยายโหลดซ้ำสองครั้ง",

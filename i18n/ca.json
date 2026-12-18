@@ -3393,6 +3393,8 @@
  "Import/export": "Importació/exportació",
  "Rendering": "Render",
  "Fabrication": "Fabricació",
+ "Gaming": "Jocs",
+ "Physics": "Física",
  "Productivity": "Productivitat",
  "Education": "Educació",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "Sembla que «{name}» ja està instal·lada a mà, a: {folders}.\n\nSi continues, aquesta còpia s'aparta (es reanomena amb un punt al davant, no s'esborra) perquè l'extensió no es carregui dues vegades.",

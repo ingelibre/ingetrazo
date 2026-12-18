@@ -3280,6 +3280,8 @@
  "Import/export": "匯入／匯出",
  "Rendering": "算圖",
  "Fabrication": "製造",
+ "Gaming": "遊戲",
+ "Physics": "物理",
  "Productivity": "生產力",
  "Education": "教育",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "「{name}」似乎已經以手動方式安裝在：{folders}。\n\n若繼續，該副本會被擱置（在名稱前加上點重新命名，不會刪除），以免延伸程式被載入兩次。",

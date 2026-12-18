@@ -3268,6 +3268,8 @@
  "Import/export": "Nhập / Xuất",
  "Rendering": "Kết xuất",
  "Fabrication": "chế tạo",
+ "Gaming": "Trò chơi",
+ "Physics": "Vật lý",
  "Productivity": "Năng suất",
  "Education": "Giáo dục / Đào tạo",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "«{name}» có vẻ như đã được cài đặt thủ công rồi, trong: {folders}.\n\nNếu tiếp tục, bản sao đó sẽ được đặt sang một bên (được đổi tên bằng dấu chấm ở phía trước, không bị xóa) để tiện ích mở rộng không tải hai lần.",

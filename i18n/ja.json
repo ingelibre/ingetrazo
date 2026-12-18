@@ -3281,6 +3281,8 @@
  "Import/export": "インポート／エクスポート",
  "Rendering": "レンダリング",
  "Fabrication": "製作",
+ "Gaming": "ゲーム",
+ "Physics": "物理",
  "Productivity": "作業効率",
  "Education": "教育",
  "«{name}» seems to be installed by hand already, in: {folders}.\n\nIf you continue, that copy is set aside (renamed with a dot in front, not deleted) so the extension does not load twice.": "「{name}」は、すでに次の場所へ手動でインストールされているようです：{folders}。\n\n続行すると、拡張機能が二重に読み込まれないよう、そのコピーを別扱いにします（名前の先頭にドットを付け、削除はしません）。",
