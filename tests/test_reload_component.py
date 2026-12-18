@@ -313,8 +313,12 @@ def test_the_right_click_keeps_its_top_short(window, tmp_path, monkeypatch):
 
     monkeypatch.setattr(mw, "QMenu", _NoModal)
     # The app's own entries: an extension loaded by an earlier test of the
-    # same run (CI batches) adds its own, grouped apart (18-12: 24 in CI).
+    # same run (CI batches) adds its own, grouped apart, and something an
+    # earlier test copied adds Paste and Paste in Place (18-12: 24 in CI).
     monkeypatch.setattr(window, "_ext_context_menus", [], raising=False)
+    from formats import clip as clip_transfer
+    monkeypatch.setattr(clip_transfer, "available", lambda: False)
+    monkeypatch.setattr(window.viewport, "clipboard", None, raising=False)
     window.show_viewport_context_menu(QPoint(0, 0))
     top = [x for x in opened[-1].actions() if not x.isSeparator()]
     texts = [x.text() for x in top]
