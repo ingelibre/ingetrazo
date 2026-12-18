@@ -40,7 +40,8 @@ STARRED = frozenset({
 CONTRIBUTORS = [
     ("Pedro Caeiro",
      "Draftsman. Pull requests and dozens of issue reports from daily "
-     "drafting work: much of how IngeTrazo draws today.",
+     "drafting work: much of how IngeTrazo draws today. Real arcs and "
+     "circles in the DXF that extensions write.",
      "https://github.com/pacaeiro"),
     ("Gabriel Rodríguez Arregin",
      "Architect. The units system, the Browser, Layers 2.0, the Solid "
@@ -113,7 +114,7 @@ CONTRIBUTORS = [
     ("FG-RVT",
      "Push/Pull usability: a preselected face arms the tool, the real "
      "result previewed on split faces, the distance kept ready to "
-     "retype.",
+     "retype. Point clouds moved and snapped like any object.",
      "https://github.com/FG-RVT"),
     ("Guy Wydouw",
      "Fixes for macOS (text layout, frame colours) and faces kept the "
@@ -166,7 +167,7 @@ CONTRIBUTORS = [
      "Fixes for the location map, Move's rotation grips, typed values, "
      "the Line tool, snapping, long thin rectangles, .skp thumbnails and "
      "the extension manager's downloads on Windows, and DWG conversion "
-     "with a Cancel button.",
+     "with a Cancel button. DXF export in the document's units.",
      "https://github.com/pkoska"),
     ("Kone Venkatesh",
      "Fixes deep in the modelling core: windows cut at a box's corner, "
@@ -177,7 +178,8 @@ CONTRIBUTORS = [
      "https://github.com/clinta"),
     ("nicolasmarc",
      "DXF polyface and mesh entities imported as faces, merged part by "
-     "part.",
+     "part. The request that started the game engine for "
+     "extensions.",
      "https://github.com/nicolasmarc"),
     ("BastelBaus",
      "DAE and .skp imports that keep the file's groups, nested and "
@@ -242,7 +244,8 @@ CONTRIBUTORS = [
     ("tony1233200",
      "Fixes for reopened dimensions, New's materials, the extension "
      "manager, face areas, textures on rotated groups, unnamed groups "
-     "and .skp scale, and a faster viewer.",
+     "and .skp scale, and a faster viewer. Cut Opening's layers, and "
+     "Camera from Photo no longer mirrored.",
      "https://github.com/tony1233200"),
     ("Bogdan Demchenko",
      "Extension toolbars back in place at start-up, the Rectangle's "
@@ -259,7 +262,8 @@ CONTRIBUTORS = [
      "Reports on snapping, the Rectangle and pasting.",
      "https://github.com/xcd-droid"),
     ("Oleksandr Bolotov",
-     "Ukrainian translation of the interface.",
+     "Ukrainian translation of the interface. The request for "
+     "hinges.",
      "https://github.com/bolotov"),
     ("Amer Alhlhli",
      "Arabic translation of the interface: the first right-to-left one.",

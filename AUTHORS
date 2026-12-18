@@ -58,6 +58,9 @@ reports and the work they carried); they also come first in Help ▸ About.
     when an offset ring is cut twice (#1723).
     For 0.6.5: the Rectangle's snap to a point no longer moved by the square
     cue (#1794).
+    For 0.6.6: real arcs and circles in the DXF that extensions write
+    (#1950), and the request for the mouse wheel to zoom the sheets as it
+    zooms the model.
 
 ★ Rafael García Rodríguez — "Rafael 3D" (youtube.com/@Rafa3D)
     Draftsman and 3D modelling reviewer.
@@ -262,6 +265,9 @@ FG-RVT  (github.com/FG-RVT)
     arms the tool, the release commits the drag, the distance stays ready
     to retype, a dashed line shows what it is locked onto, and the drag
     previews the real result on split faces.
+    For 0.6.6: point clouds moved, rotated and scaled with the usual tools,
+    their snapping switch, one copy on the graphics card and linked
+    .copc.laz files (#1920, #1925, #1926).
 
 Guy Wydouw  (github.com/GWydouw)
     Eight macOS regressions fixed in text layout, frame colours and tests
@@ -353,6 +359,8 @@ pkoska  (github.com/pkoska)
     (#899).
     For 0.6.0: DWG conversion that no longer freezes the window, with a
     Cancel button (#401, #904).
+    For 0.6.6: DXF export with a header, the document's units and its
+    line types, so other programs read it as vectors at its size (#906, #428).
 
 Matt Van Horn  (github.com/mvanhorn)
     The AI Assistant no longer crashes in the Flatpak (#706).
@@ -444,6 +452,9 @@ tony1233200  (github.com/tony1233200)
     on locked layers (#1516), the tape's Ctrl mode (#1688), the depth cue
     ignoring offscreen edges (#1670), translated IFC class names in the BIM
     panel (#1601) and a deferred mesh keeping its faces (#1551).
+    For 0.6.6: Cut Opening leaves its rim on the active layer and the wall
+    on its own (#1567), and Camera from Photo no longer mirrors a photo
+    taken from the red axis side, with «Show the other side» (#1565, #1553).
 
 Bogdan Demchenko  (github.com/hamzah1985)
     Extension toolbars back where they were saved after the asynchronous
@@ -470,6 +481,8 @@ nicolasmarc  (github.com/nicolasmarc)
     faces (#878, #879).
     For 0.6.1: each DXF mesh part merged on its own and one named component
     per part for assembly blocks (#1160).
+    For 0.6.6: the request for a game engine for extensions (#1880):
+    moving objects kept on the graphics card, textures and collisions.
 
 BastelBaus  (github.com/BastelBaus)
     DAE imports that keep the file's groups, nested as in the file (#919).
@@ -517,6 +530,8 @@ Oleksandr Bolotov (https://github.com/bolotov)
     For 0.6.2: missing Ukrainian strings and fixes (#1295).
     For 0.6.4: confirming on macOS the preview of a Push/Pull of several faces
     (#1571).
+    For 0.6.6: the request for hinges: a group turned into a door, lid,
+    drawer or slider.
 
 Amer Alhlhli (https://github.com/Alhlhli)
     Arabic translation of the interface.

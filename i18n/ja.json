@@ -5551,5 +5551,11 @@
  "The Linux ARM64 packages (#1918).": "Linux ARM64 用パッケージ（#1918）。",
  "Two fingers on the Mac trackpad pan the view (#1938).": "Mac のトラックパッドで2本指によるビューの移動（#1938）。",
  "The report of Push/Pull flattening finely segmented outlines (#1942).": "プッシュ/プルが細かく分割された輪郭を平らにしてしまう問題の報告（#1942）。",
- "The report of Push/Pull leaving some faces without volume (#1946).": "プッシュ/プルで一部の面に体積ができない問題の報告（#1946）。"
+ "The report of Push/Pull leaving some faces without volume (#1946).": "プッシュ/プルで一部の面に体積ができない問題の報告（#1946）。",
+ "Draftsman. Pull requests and dozens of issue reports from daily drafting work: much of how IngeTrazo draws today. Real arcs and circles in the DXF that extensions write.": "製図担当。日常の作図から寄せられたプルリクエストや多数の問題報告が、現在の IngeTrazo の作図機能を支えています。拡張機能が書き出す DXF に本物の円弧と円。",
+ "Push/Pull usability: a preselected face arms the tool, the real result previewed on split faces, the distance kept ready to retype. Point clouds moved and snapped like any object.": "プッシュ / プルの使いやすさ：事前に選択した面でツールが準備され、分割された面で実際の結果をプレビューし、距離をすぐ入力し直せるよう保持。点群をほかのオブジェクトと同じように移動・スナップ。",
+ "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "位置マップ、移動の回転グリップ、入力値、線ツール、スナップ、細長い長方形、.skp のサムネイル、Windows での拡張機能マネージャーのダウンロードの修正、およびキャンセルボタン付きの DWG 変換。ドキュメントの単位での DXF 書き出し。",
+ "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "DXF のポリフェースとメッシュのエンティティを面としてインポートし、パーツごとに結合。拡張機能向けゲームエンジンのきっかけとなった要望。",
+ "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "再度開いた寸法、新規のマテリアル、拡張機能マネージャー、面の面積、回転したグループのテクスチャ、名前のないグループ、.skp のスケールの修正、およびより高速なビューア。開口部カットのレイヤーと、鏡像にならなくなった写真からカメラ。",
+ "Ukrainian translation of the interface. The request for hinges.": "インターフェースのウクライナ語翻訳。ヒンジの要望。"
 }

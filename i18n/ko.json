@@ -5551,5 +5551,11 @@
  "The Linux ARM64 packages (#1918).": "Linux ARM64 패키지(#1918).",
  "Two fingers on the Mac trackpad pan the view (#1938).": "Mac 트랙패드에서 두 손가락으로 뷰 이동(#1938).",
  "The report of Push/Pull flattening finely segmented outlines (#1942).": "밀기/당기기가 잘게 나뉜 윤곽을 평평하게 만드는 문제 제보(#1942).",
- "The report of Push/Pull leaving some faces without volume (#1946).": "밀기/당기기가 일부 면을 부피 없이 남기는 문제 제보(#1946)."
+ "The report of Push/Pull leaving some faces without volume (#1946).": "밀기/당기기가 일부 면을 부피 없이 남기는 문제 제보(#1946).",
+ "Draftsman. Pull requests and dozens of issue reports from daily drafting work: much of how IngeTrazo draws today. Real arcs and circles in the DXF that extensions write.": "제도사. 일상 제도 작업에서 나온 풀 리퀘스트와 수십 건의 이슈 보고: 오늘날 IngeTrazo가 그리는 방식의 상당 부분. 확장 기능이 쓰는 DXF에 실제 호와 원.",
+ "Push/Pull usability: a preselected face arms the tool, the real result previewed on split faces, the distance kept ready to retype. Point clouds moved and snapped like any object.": "밀기/끌기 사용성: 미리 선택한 면으로 도구 준비, 분할된 면에서 실제 결과 미리 보기, 다시 입력할 수 있게 유지되는 거리. 다른 객체처럼 이동하고 스냅되는 점군.",
+ "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "위치 지도, 이동의 회전 그립, 입력 값, 선 도구, 스냅, 길고 가는 사각형, .skp 썸네일, Windows의 확장 기능 관리자 다운로드 수정, 그리고 취소 버튼이 있는 DWG 변환. 문서 단위로 DXF 내보내기.",
+ "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "DXF 폴리페이스와 메시 엔티티를 면으로 가져와 부분별로 병합. 확장 기능용 게임 엔진을 시작하게 한 요청.",
+ "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "다시 연 치수, 새로 만들기의 재질, 확장 기능 관리자, 면 면적, 회전된 그룹의 텍스처, 이름 없는 그룹, .skp 축척 수정 및 더 빠른 뷰어. 개구부 자르기의 레이어, 그리고 더 이상 좌우 반전되지 않는 사진에서 카메라.",
+ "Ukrainian translation of the interface. The request for hinges.": "인터페이스 우크라이나어 번역. 경첩 요청."
 }

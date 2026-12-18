@@ -5551,5 +5551,11 @@
  "The Linux ARM64 packages (#1918).": "Linux ARM64 软件包（#1918）。",
  "Two fingers on the Mac trackpad pan the view (#1938).": "在 Mac 触控板上用双指平移视图（#1938）。",
  "The report of Push/Pull flattening finely segmented outlines (#1942).": "报告推/拉会把分段很细的轮廓压平（#1942）。",
- "The report of Push/Pull leaving some faces without volume (#1946).": "报告推/拉会使某些面没有体积（#1946）。"
+ "The report of Push/Pull leaving some faces without volume (#1946).": "报告推/拉会使某些面没有体积（#1946）。",
+ "Draftsman. Pull requests and dozens of issue reports from daily drafting work: much of how IngeTrazo draws today. Real arcs and circles in the DXF that extensions write.": "绘图员。从日常绘图工作中产生的拉取请求和数十个问题报告：IngeTrazo 如今的绘图方式很大程度上来自于此。扩展写出的 DXF 中有真正的圆弧和圆。",
+ "Push/Pull usability: a preselected face arms the tool, the real result previewed on split faces, the distance kept ready to retype. Point clouds moved and snapped like any object.": "推/拉的易用性：预选的面直接启用工具，在分割的面上预览真实结果，距离可随时重新输入。点云可像任何对象一样移动和捕捉。",
+ "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "修复了位置地图、移动工具的旋转夹点、输入值、线工具、捕捉、细长矩形、.skp 缩略图以及 Windows 上扩展管理器的下载，并为 DWG 转换加入了取消按钮。按文档单位导出 DXF。",
+ "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "DXF 多面网格和网格实体作为面导入，并逐个部件合并。促成扩展游戏引擎的需求。",
+ "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "修复了重新打开的尺寸、新建的材质、扩展管理器、面面积、旋转组上的纹理、未命名组和 .skp 比例，并带来更快的查看器。开洞切割的图层，以及照片匹配相机不再镜像。",
+ "Ukrainian translation of the interface. The request for hinges.": "界面的乌克兰语翻译。铰链的需求。"
 }
