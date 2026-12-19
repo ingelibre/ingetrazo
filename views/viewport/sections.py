@@ -438,7 +438,9 @@ class SectionPlaneMixin:
         if sp is None:
             return None
         n, o = sp.normal, sp.point
-        key = (self.scene.version, round(n.x(), 9), round(n.y(), 9),
+        from core.saved_views import visibility_sig
+        key = (self.scene.version, visibility_sig(self.scene),
+               round(n.x(), 9), round(n.y(), 9),
                round(n.z(), 9), round(o.x(), 6), round(o.y(), 6),
                round(o.z(), 6))
         memo = getattr(self, "_section_cut_cache", None)
