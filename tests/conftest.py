@@ -26,6 +26,10 @@ os.environ["XDG_DATA_HOME"] = _data_dir
 # sweeps the dead records there — the folder a live IngeTrazo and its MCP
 # client share. Tests that need their own folder still set it themselves.
 os.environ["INGETRAZO_AI_REGISTRY"] = os.path.join(_data_dir, "ai-bridges")
+# The pictures a .skp, .glb or .igz brings: Qt finds Windows' real folder
+# whatever the environment says.
+os.environ["INGETRAZO_TEXTURE_CACHE"] = os.path.join(
+    _data_dir, "IngeTrazo", "textures")
 if sys.platform == "win32":
     os.environ["APPDATA"] = _data_dir
     # core.paths.user_log_dir reads it: without this every test that rolls
@@ -51,9 +55,13 @@ if _WIN_OFFSCREEN:
     os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(
         os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 if QApplication.instance() is None:
+    # Every GL context sharing with the others, as main.py makes them
+    # (_share_gl_contexts): the views draw one copy of each point cloud.
+    QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
     QApplication(sys.argv[:1])
 
 # The app's style goes on before any window exists, as main.py does through
@@ -91,6 +99,9 @@ _settings_dir = tempfile.mkdtemp(prefix="ingetrazo-tests-settings-")
 QSettings.setDefaultFormat(QSettings.IniFormat)
 for scope in (QSettings.UserScope, QSettings.SystemScope):
     QSettings.setPath(QSettings.IniFormat, scope, _settings_dir)
+# And for the whole IngeTrazos some tests start (main.py reads it): they
+# wrote into the developer's own recent files (the 0.6.6 round on Windows).
+os.environ["INGETRAZO_SETTINGS_DIR"] = _settings_dir
 
 # The Components tray keeps the user's categories in a file of its own; the
 # suite gets one that is thrown away with it, never the developer's real one.
@@ -147,6 +158,23 @@ def _world_drawing_axes():
 
 
 @pytest.fixture(autouse=True)
+def _pipette_not_left_armed():
+    """The toolbar's pipette is class-wide (``PaintTool.sample_armed``): a
+    test that arms it and ends before the sampling click leaves every
+    later Paint click in the same process sampling instead of painting —
+    test_material_opacity_slider and test_paint_materials failed that way
+    once a new test file moved them into such a CI batch (PR #1692)."""
+    import sys as _sys
+    paint = _sys.modules.get("tools.paint")
+    if paint is not None:
+        paint.PaintTool.sample_armed = False
+    yield
+    paint = _sys.modules.get("tools.paint")
+    if paint is not None:
+        paint.PaintTool.sample_armed = False
+
+
+@pytest.fixture(autouse=True)
 def _pool_tasks_finish_under_their_stubs(monkeypatch):
     """Work a test queued on Qt's global thread pool (the extension
     manager's catalog refresh) runs to its end BEFORE the test's
@@ -158,6 +186,16 @@ def _pool_tasks_finish_under_their_stubs(monkeypatch):
     yield
     from PySide6.QtCore import QThreadPool
     QThreadPool.globalInstance().waitForDone(30000)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_eyedropper():
+    """Each test starts with normal paint clicks, even after an Alt tap."""
+    from tools.paint import PaintTool
+
+    PaintTool.sample_armed = False
+    yield
+    PaintTool.sample_armed = False
 
 
 @pytest.fixture(autouse=True)

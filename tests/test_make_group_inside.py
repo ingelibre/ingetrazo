@@ -159,7 +159,7 @@ def test_make_component_inside_an_open_group():
         _close(win)
 
 
-def test_inside_a_component_it_still_refuses():
+def test_inside_a_component_it_makes_the_group_for_every_copy():
     win = _window()
     try:
         scene = win.viewport.scene
@@ -168,16 +168,17 @@ def test_inside_a_component_it_still_refuses():
         otra = copy_group(comp, V(5, 0, 0))
         scene.groups.extend([comp, otra])
         win.viewport.begin_group_edit(comp)
-        assert outliner.editing_inside_component(scene)
         scene.selection.clear()
         scene.selection.update(list(scene.mesh.faces))
         win._on_make_group()
-        assert comp.children == [] and len(scene.groups) == 2
+        assert len(comp.children) == 1 and len(scene.groups) == 2
+        win.viewport.end_group_edit()
+        assert len(otra.children) == 1
     finally:
         _close(win)
 
 
-def test_inside_a_group_inside_a_component_it_refuses():
+def test_inside_a_group_inside_a_component_it_makes_the_group():
     win = _window()
     try:
         scene = win.viewport.scene
@@ -189,7 +190,10 @@ def test_inside_a_group_inside_a_component_it_refuses():
         assert mesa.is_component()
         win.viewport.begin_group_edit(mesa)
         win.viewport.begin_group_edit(pata)
-        assert outliner.editing_inside_component(scene)
+        scene.selection.clear()
+        scene.selection.update(list(scene.mesh.faces))
+        win._on_make_group()
+        assert len(pata.children) == 1
     finally:
         _close(win)
 
@@ -329,7 +333,7 @@ def test_explode_inside_an_open_group_keeps_what_comes_out_in_it():
         _close(win)
 
 
-def test_explode_inside_a_component_still_refuses():
+def test_explode_inside_a_component_lets_parts_out_in_it():
     win = _window()
     try:
         scene = win.viewport.scene
@@ -342,7 +346,7 @@ def test_explode_inside_a_component_still_refuses():
         scene.selection.clear()
         scene.selection.add(pata)
         win._on_explode_group()
-        assert mesa.children == [pata]
+        assert mesa.children == []
     finally:
         _close(win)
 
@@ -417,9 +421,8 @@ def test_rows_from_different_groups_say_so():
         _close(win)
 
 
-def test_rows_inside_a_component_grey_out_make_group_and_say_why():
-    """The report: two rows inside an open component, Make Group did
-    nothing — it is refused there, now greyed with the reason."""
+def test_rows_inside_a_component_can_be_grouped_from_the_browser():
+    """Rows inside an open component: Make Group is on offer and works."""
     from core.i18n import tr
     win = _window()
     try:
@@ -430,21 +433,15 @@ def test_rows_inside_a_component_grey_out_make_group_and_say_why():
         comp.children = [a, b]                      # a component of groups
         scene.groups.append(comp)
         assert comp.is_component()
-        win.viewport.begin_group_edit(comp)         # open, as in the report
+        win.viewport.begin_group_edit(comp)
         panel = _browser(win)
         item_a, item_b = panel._items[id(a)], panel._items[id(b)]
         item_a.setSelected(True)
         item_b.setSelected(True)
-        why = tr("Components keep their parts: Make Unique first to change "
-                 "what is inside one")
-        assert _menu_entry(panel, item_b, tr("Make Group")) == {
-            "enabled": False, "tip": why}
-        assert _menu_entry(panel, item_b, tr("Make Component")) == {
-            "enabled": False, "tip": why}
-        said = []
-        win.viewport.flash_status = lambda text, *a_, **k: said.append(text)
+        assert _menu_entry(panel, item_b, tr("Make Group"))["enabled"]
+        assert _menu_entry(panel, item_b, tr("Make Component"))["enabled"]
         panel.make_from_rows([a, b], "group")
-        assert said == [why] and comp.children == [a, b]
+        assert len(comp.children) == 1 and comp.children[0].children == [a, b]
     finally:
         _close(win)
 
@@ -486,7 +483,7 @@ def test_the_browser_explodes_each_kind_as_it_should_in_one_step():
         _close(win)
 
 
-def test_explode_is_in_the_row_menu_and_greyed_inside_a_component():
+def test_explode_is_in_the_row_menu_also_inside_a_component():
     from core.i18n import tr
     win = _window()
     try:
@@ -504,8 +501,6 @@ def test_explode_is_in_the_row_menu_and_greyed_inside_a_component():
         assert entry["enabled"]
         panel._items[id(comp)].setExpanded(True)
         entry = _menu_entry(panel, panel._items[id(a)], tr("Explode Group"))
-        assert entry["enabled"] is False
-        assert entry["tip"] == tr("Components keep their parts: Make Unique "
-                                  "first to change what is inside one")
+        assert entry["enabled"]
     finally:
         _close(win)

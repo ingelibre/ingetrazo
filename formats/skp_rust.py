@@ -18,7 +18,9 @@ as before."""
 from __future__ import annotations
 
 import logging
+import mmap
 import os
+import re
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +71,22 @@ def _as_python_reader(model, info) -> None:
                 ins.properties = {k: text(v) for k, v in da.items()}
 
 
+#: The filler some classic files carry between two definitions, and the start
+#: of the definition behind it. Over 446 classic files it was in the 10 that
+#: have it and in 5 that do not, which the Python reader then reads too.
+_FILLER = re.compile(
+    rb"\x46\x00\x00\x00.[\x80-\xbf](?:.[\x80-\xbf]|\x00\x00)\x00\x00", re.S)
+
+
+def _has_definition_filler(path) -> bool:
+    try:
+        with open(path, "rb") as f, \
+                mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return _FILLER.search(data) is not None
+    except (OSError, ValueError):
+        return False
+
+
 def parse_model(openskp_compat, path):
     """The model of ``path`` read by the Rust port, ready for ``_adapt``
     (the same state :func:`formats.skp_openskp._parse_raw` leaves the Python
@@ -99,6 +117,13 @@ def parse_model(openskp_compat, path):
         log.info("Rust .skp reader left %d root entities of %s unread; "
                  "using the Python reader", model.unread_root_entities, path)
         model._ingetrazo_partial = True
+    elif info.get("legacy") and _has_definition_filler(path):
+        # Its list of definitions was cut short, and most of the root with
+        # it, without a word: only the Python reader steps over the filler
+        # (openskp_compat's _fix_definition_filler).
+        log.info("%s has filler between its definitions; using the Python "
+                 "reader", path)
+        model._ingetrazo_partial = True
     _as_python_reader(model, info)
     model._ingetrazo_source = str(path)
     model._ingetrazo_reader = "rust"
@@ -108,6 +133,13 @@ def parse_model(openskp_compat, path):
     tables.vff = None
     tables.vff_bytes = info.get("layer_manager")
     openskp_compat.resolve_layer_folders(model)   # VFF tag hierarchy
+    fix = getattr(openskp_compat, "fix_texture_choice_in", None)
+    if fix is not None:
+        try:
+            fix(model, path)   # the swatch or a PBR map for the picture
+        except Exception:  # noqa: BLE001 — keep the pictures it read
+            log.warning("could not check the pictures of %s", path,
+                        exc_info=True)
     log.debug("Rust .skp reader: %s parsed in %.2f s, converted in %.2f s",
               path, info.get("parse_s", 0.0), info.get("convert_s", 0.0))
     return model

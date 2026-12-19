@@ -2019,7 +2019,8 @@ class ViewGrid(QWidget):
             # What extensions registered: one list per window, as in
             # MainWindow._make_viewport.
             for name in ("_ext_overlays", "_ext_snap_providers",
-                         "_ext_pickables"):
+                         "_ext_pickables", "_ext_mesh_overlays",
+                         "_ext_moving"):
                 if hasattr(main, name):
                     setattr(vp, name, getattr(main, name))
             # set_document hands this view's own to the incoming scene.

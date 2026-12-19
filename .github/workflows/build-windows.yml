@@ -70,9 +70,9 @@ jobs:
           # openskp NATIVO: UPSTREAM main — todos nuestros parches están
           # mergeados allá (corpus legacy 186/186 PRs #194/#199, cotas y
           # textos guía PR #203). Pineado por SHA para builds
-          # reproducibles (= tag v1.8.0, el mismo de requirements.txt);
+          # reproducibles (= tag v1.9.0, el mismo de requirements.txt);
           # avanzar el SHA cuando upstream traiga algo que necesitemos.
-          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@fe47a09662e7847621a5752e514fe03f1b692d8a#subdirectory=packages/python"
+          pip install "openskp @ git+https://github.com/iamahsanmehmood/openskp@3fc6938584ab6dad8ac09012b6f18bc4941585c6#subdirectory=packages/python"
           python -c "import openskp, openskp.legacy; print('openskp OK:', openskp.__name__)" 
 
       # El motor Rust (rust/ingetrazo_core, Preferencias ▸
@@ -116,8 +116,15 @@ jobs:
             "https://github.com/LibreDWG/libredwg/releases/download/$V/libredwg-$V-win64.zip"
           echo "$SHA  $RUNNER_TEMP/ldwg.zip" | sha256sum -c -
           mkdir -p vendor/libredwg/bin
-          unzip -j -o "$RUNNER_TEMP/ldwg.zip" dwg2dxf.exe libredwg-0.dll libiconv-2.dll \
-            -d vendor/libredwg/bin
+          # Python, not unzip: the windows-latest image no longer has it.
+          python - "$RUNNER_TEMP/ldwg.zip" dwg2dxf.exe libredwg-0.dll libiconv-2.dll <<'PY'
+          import pathlib, sys, zipfile
+          out = pathlib.Path("vendor/libredwg/bin")
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              inside = {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
+              for name in sys.argv[2:]:
+                  (out / name).write_bytes(z.read(inside[name]))
+          PY
           ls -la vendor/libredwg/bin
 
       - name: Compilar con PyInstaller

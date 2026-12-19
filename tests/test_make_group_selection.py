@@ -9,6 +9,7 @@ seconds, while he was looking at the model. An empty selection returned in
 total silence. Both now answer.
 """
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -199,7 +200,7 @@ def test_el_menu_del_boton_derecho_ofrece_crear_grupo_con_solo_grupos(win, monke
     _Menu.abiertos.clear()
     monkeypatch.setattr(mw, "QMenu", _Menu)
     win.show_viewport_context_menu(QPoint(0, 0))
-    textos = [a.text() for a in _Menu.abiertos[0].actions()]
+    textos = [a.text() for a in flat(_Menu.abiertos[0])]
     assert "Make Group" in textos
     assert "Merge Groups" in textos          # la de siempre sigue
 
@@ -240,7 +241,7 @@ def test_el_menu_no_ofrece_agrupar_a_un_grupo_solo(win, monkeypatch):
         _MenuSinModal.abiertos.clear()
         scene.select(sel)
         win.show_viewport_context_menu(QPoint(0, 0))
-        return [a.text() for a in _MenuSinModal.abiertos[0].actions()]
+        return [a.text() for a in flat(_MenuSinModal.abiertos[0])]
     assert "Make Group" not in entradas([g1])
     assert "Make Group" in entradas([g1, g2])
     f = _quad(scene.mesh)

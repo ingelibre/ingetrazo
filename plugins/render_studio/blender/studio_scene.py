@@ -57,12 +57,31 @@ def _world_nodes(scene):
     return world.node_tree.nodes, world.node_tree.links
 
 
-def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 1.0, 1.03)):
+def _seen_strength(bg):
+    """The Strength the camera sees a world's Background with. IngeTrazo's day
+    sky links it (what is seen and what lights the model differ), so the
+    socket's own value says nothing then."""
+    socket = bg.inputs["Strength"]
+    return core.get("SKY_SEEN", 0.12) if socket.is_linked else socket.default_value
+
+
+def cloud_gloom(coverage):
+    """How grey the clouds are underneath, 0..1, from the cover: clear to scattered clouds stay white, a closed sky is a grey
+    ceiling (the base of rain clouds is dark)."""
+    return max(0.0, min(1.0, (float(coverage) - 0.45) / 0.45))
+
+
+def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 1.0, 1.03), gloom=None):
     """A cloud layer over whatever the world's Background shows: noise on a
     flat ceiling seen from below, thresholded by ``coverage`` (0 clear … 1
     overcast), faded at the horizon. Bright white-grey, a little darker
     underneath where they are thick. Seen in the sky and in reflections; the
-    light it gives is the sky's."""
+    light it gives is the sky's. ``gloom`` (0..1, by default from ``coverage``, see :func:`cloud_gloom`): the more, the greyer
+    and darker the clouds, most of all where they are thick (their base). Stars (see :func:`night_sky`) are put back after
+    the clouds, dimmed by them: a cloud hides the stars behind it."""
+    if gloom is None:
+        gloom = cloud_gloom(coverage)
+    gloom = max(0.0, min(1.0, float(gloom)))
     if coverage <= 0.0 or scene.world is None:
         return
     nodes, links = _world_nodes(scene)
@@ -71,7 +90,13 @@ def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 
         return
     sky_link = next(iter(bg.inputs["Color"].links), None)
     sky_out = sky_link.from_socket if sky_link else None
-    sky_strength = bg.inputs["Strength"].default_value
+    star_add = nodes.get("rs_stars_add")
+    star_sky = nodes.get("rs_sky_base")
+    stars_out = None
+    if star_add is not None and star_sky is not None and sky_out == star_add.outputs["Result"]:
+        sky_out = star_sky.outputs["Result"]              # the sky without its stars: they go on top of the clouds below
+        stars_out = nodes["rs_stars"].outputs["Result"]
+    sky_strength = _seen_strength(bg)
 
     coord = nodes.new("ShaderNodeTexCoord")
     sep = nodes.new("ShaderNodeSeparateXYZ")
@@ -108,16 +133,18 @@ def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 
     links.new(fade.outputs["Result"], mask.inputs[1])
     # Cloud colour: white, greyer where denser (the noise's high values).
     shade = nodes.new("ShaderNodeMapRange")
-    shade.inputs["From Min"].default_value = 0.5
     shade.inputs["From Max"].default_value = 0.9
     shade.inputs["To Min"].default_value = 1.0
-    shade.inputs["To Max"].default_value = 0.55
+    shade.inputs["From Min"].default_value = 0.5 - 0.40 * gloom      # a grey base reaches further out of the thick middle
+    shade.inputs["To Max"].default_value = 0.55 - 0.42 * gloom
     links.new(noise.outputs["Fac"], shade.inputs["Value"])
     # In the sky's units: the physical sky is bright with a small Strength.
     level = nodes.new("ShaderNodeMath"); level.operation = "MULTIPLY"
-    level.inputs[1].default_value = brightness * (40.0 if sky_strength < 0.5 else 1.1)
+    level.inputs[1].default_value = brightness * (40.0 if sky_strength < 0.5 else 1.1) * (1.0 - 0.62 * gloom)
     links.new(shade.outputs["Result"], level.inputs[0])
     cloud_col = nodes.new("ShaderNodeCombineColor")
+    grey = sum(tint) / 3.0
+    tint = tuple(c + (grey - c) * gloom for c in tint)                # grey clouds are not warm or blue
     for ch, k in zip(("Red", "Green", "Blue"), tint):
         m = nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; m.inputs[1].default_value = k
         links.new(level.outputs[0], m.inputs[0]); links.new(m.outputs[0], cloud_col.inputs[ch])
@@ -128,8 +155,27 @@ def add_clouds(scene, coverage, scale=1.0, brightness=1.0, seed=0.0, tint=(1.0, 
     else:
         mix.inputs["A"].default_value = bg.inputs["Color"].default_value
     links.new(cloud_col.outputs["Color"], mix.inputs["B"])
-    links.new(mix.outputs["Result"], bg.inputs["Color"])
-    say("clouds", round(coverage, 2))
+    final = mix.outputs["Result"]
+    if stars_out is not None:
+        # Extinction: the stars through the clouds' own opacity (the same mask), steeply, so even a thin veil dims them.
+        clear = nodes.new("ShaderNodeMath"); clear.operation = "MULTIPLY_ADD"
+        clear.inputs[1].default_value = -2.5                 # a point is gone behind a cloud that is only 40 % opaque
+        clear.inputs[2].default_value = 1.0
+        links.new(mask.outputs[0], clear.inputs[0])
+        clear.use_clamp = True
+        thru = nodes.new("ShaderNodeMath"); thru.operation = "POWER"
+        thru.inputs[1].default_value = 2.0
+        links.new(clear.outputs[0], thru.inputs[0])
+        dim = nodes.new("ShaderNodeMix"); dim.data_type = "RGBA"; dim.blend_type = "MULTIPLY"
+        dim.inputs["Factor"].default_value = 1.0
+        links.new(stars_out, dim.inputs["A"])
+        links.new(thru.outputs[0], dim.inputs["B"])
+        add = nodes.new("ShaderNodeMix"); add.data_type = "RGBA"; add.blend_type = "ADD"
+        add.inputs["Factor"].default_value = 1.0
+        links.new(final, add.inputs["A"]); links.new(dim.outputs["Result"], add.inputs["B"])
+        final = add.outputs["Result"]
+    links.new(final, bg.inputs["Color"])
+    say("clouds", round(coverage, 2), f"gloom {gloom:.2f}")
 
 
 def night_sky(scene, stars=1.0, density=0.14, seed=0.0,
@@ -158,6 +204,7 @@ def night_sky(scene, stars=1.0, density=0.14, seed=0.0,
     links.new(grad.outputs["Result"], sky.inputs["Factor"])
     sky.inputs["A"].default_value = (*horizon, 1.0)
     sky.inputs["B"].default_value = (*zenith, 1.0)
+    sky.name = "rs_sky_base"
     out = sky.outputs["Result"]
     if stars > 0.0:
         # Stars: the distance to the nearest Voronoi point, a sharp falloff
@@ -171,7 +218,14 @@ def night_sky(scene, stars=1.0, density=0.14, seed=0.0,
             vor.inputs["W"].default_value = seed
         dot = nodes.new("ShaderNodeMapRange")
         dot.inputs["From Min"].default_value = 0.0
-        dot.inputs["From Max"].default_value = 0.14
+        # Seen in a reflection (a wavy surface smears a one-pixel point into nothing) a star is a bigger, softer dot:
+        # the camera sees 0.14 of a cell, a reflected ray 0.20.
+        path = nodes.new("ShaderNodeLightPath")
+        wide = nodes.new("ShaderNodeMath"); wide.operation = "MULTIPLY_ADD"
+        wide.inputs[1].default_value = -0.06
+        wide.inputs[2].default_value = 0.20
+        links.new(path.outputs["Is Camera Ray"], wide.inputs[0])
+        links.new(wide.outputs[0], dot.inputs["From Max"])
         dot.inputs["To Min"].default_value = 1.0
         dot.inputs["To Max"].default_value = 0.0
         links.new(vor.outputs["Distance"], dot.inputs["Value"])
@@ -211,7 +265,9 @@ def night_sky(scene, stars=1.0, density=0.14, seed=0.0,
         tinted.inputs["Factor"].default_value = 1.0
         links.new(hue.outputs["Color"], tinted.inputs["A"])
         links.new(level.outputs[0], tinted.inputs["B"])
+        tinted.name = "rs_stars"
         add = nodes.new("ShaderNodeMix"); add.data_type = "RGBA"
+        add.name = "rs_stars_add"
         add.blend_type = "ADD"
         add.inputs["Factor"].default_value = 1.0
         links.new(out, add.inputs["A"])
@@ -272,22 +328,44 @@ def set_hdri(scene, path, rotation_deg=0.0, strength=1.0, light=True):
     return image
 
 
-_DOF = {"amount": 0.0, "focus": 0.0}          # the job's depth of field, kept for the live view's cameras
+_DOF = {"amount": 0.0, "focus": 0.0, "fstop": 0.0}          # the job's depth of field, kept for the live view's cameras
 
 
-def set_dof(scene, cam_cfg, amount, focus=0.0):
-    """Depth of field: ``amount`` 0..1 (0 = off) from a wide f/32 down to a shallow f/1.4, focused on the
-    middle of the view (the distance from the eye to the camera's target)."""
+#: How blurred what is half as far (or twice as far) as the focus gets at amount 1, as a share of the picture's width (the blur's radius).
+#: What a lens really does at the distances of a building is a pixel or two at most, whatever the f-stop, so «Depth of field» would show
+#: nothing: the aperture is worked out from this, for the focal length, the sensor and the distance in focus the camera has, and the
+#: slider means the same everywhere. (Blender's widest aperture is f/0.1: the amount tops out there for a long focal length.)
+DOF_SHARE = 0.004
+
+
+def dof_fstop(lens_mm, sensor_mm, focus, amount, width=16.0, height=9.0, fit="AUTO"):
+    """The f-stop that blurs what is half as far as ``focus`` (metres) by ``amount`` × :data:`DOF_SHARE` of the picture's width, as a
+    radius: the circle of confusion there is f² / (N (S - f)) on the sensor, which spans the picture's side that ``fit`` says
+    (``width`` and ``height``, in pixels). Between f/0.1 (Blender's lowest) and f/32."""
+    f, sensor, s = lens_mm / 1000.0, sensor_mm / 1000.0, max(float(focus), 1.5 * lens_mm / 1000.0)
+    side = width if fit == "HORIZONTAL" else height if fit == "VERTICAL" else max(width, height)
+    frac = max(float(amount), 0.01) * DOF_SHARE * width / max(side, 1.0)           # the blur's radius, as a share of the sensor
+    n = f * f / ((s - f) * sensor * 2.0 * frac)
+    return max(0.1, min(32.0, n))
+
+
+def set_dof(scene, cam_cfg, amount, focus=0.0, fstop=0.0):
+    """Depth of field: ``amount`` 0..1 (0 = off) gives the aperture (:func:`dof_fstop`); an ``fstop`` above 0 is the
+    aperture itself (f/0.1 to f/32), also with no amount. Focused at ``focus`` metres, or (0) on the middle of the
+    view (the distance from the eye to the camera's target)."""
     cam = scene.camera
     if cam is None or cam.type != "CAMERA":
         return
     d = cam.data.dof
     amount = max(0.0, min(1.0, float(amount or 0.0)))
-    d.use_dof = amount > 0.01 and bool(cam_cfg.get("perspective", True))
+    fstop = float(fstop or 0.0)
+    d.use_dof = (amount > 0.01 or fstop > 0.0) and bool(cam_cfg.get("perspective", True))
     if d.use_dof:
         eye, target = Vector(cam_cfg["eye"]), Vector(cam_cfg["target"])
         d.focus_distance = max(0.05, float(focus)) if float(focus or 0.0) > 0.0 else max(0.05, (target - eye).length)
-        d.aperture_fstop = 32.0 * (1.4 / 32.0) ** amount
+        d.aperture_fstop = max(0.1, min(32.0, fstop)) if fstop > 0.0 else \
+            dof_fstop(cam.data.lens, cam.data.sensor_width, d.focus_distance, amount,
+                      scene.render.resolution_x, scene.render.resolution_y, cam.data.sensor_fit)
 
 
 def set_panorama(scene, projection, angle_deg=180.0, aspect=3.0):
@@ -1216,7 +1294,7 @@ def haze_ground(scene, near=120.0, far=1200.0, eye_height=None, obj=None):
     wsky = next((n for n in wnodes if n.type == "TEX_SKY"), None)
     whdri = wnodes.get("hdri")
     bg = wnodes.get("hdri_background") or next((n for n in wnodes if n.type == "BACKGROUND"), None)
-    strength = bg.inputs["Strength"].default_value if bg else 1.0
+    strength = _seen_strength(bg) if bg else 1.0
     emit = nodes.new("ShaderNodeEmission")
     emit.inputs["Strength"].default_value = strength
     if whdri is not None:
@@ -1967,9 +2045,9 @@ def _water_level(obj, mat_indices, cell):
     return level, faces
 
 
-def build_water_waves(specs, only=None):
+def build_water_waves(specs, only=None, objs=None):
     """Real waves on every face of a material of type «water» whose ``waves`` is above 0. Returns the number
-    of objects given waves."""
+    of objects given waves. ``objs``: on those objects alone."""
     todo = {}
     for mat in _live_materials(only):
         spec = _spec_for(mat, specs)
@@ -1985,7 +2063,7 @@ def build_water_waves(specs, only=None):
     if not todo:
         return 0
     plan, budget = [], WATER_MAX_FACES
-    for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+    for obj in [o for o in (objs if objs is not None else bpy.context.scene.objects) if o.type == "MESH"]:
         for i, slot in enumerate(obj.material_slots):
             if slot.material is not None and slot.material.name in todo:
                 mat, wl, h = todo[slot.material.name]
@@ -2720,6 +2798,109 @@ def white_model(skip_ground=True, colour=None):
     say("white model", n, "materials")
 
 
+# ---- the X-ray surface -----------------------------------------------------------------
+
+XRAY_GLASS_MAX = 0.5          # a glass pane never gets more opaque than this in the X-ray (it keeps its own, if it is fainter)
+XRAY_SKIP_OBJECTS = ("IngeTrazo skyline", "studio grass", "Section cap", "IngeTrazo ground")
+
+
+def is_xray(style) -> bool:
+    return style_parts(style)["surface"] == "xray"
+
+
+def _xray_alpha_socket(nodes, links, bsdf, opacity, edge, ceiling):
+    """Alpha of ``bsdf`` = ``opacity`` face-on, rising to ``opacity + edge * (1 - opacity)`` at a slant (Layer Weight's Facing), never
+    above ``ceiling``; a cut-out or an opacity the material already had is multiplied in, never lost."""
+    alpha = bsdf.inputs["Alpha"]
+    old_link = alpha.links[0].from_socket if alpha.links else None
+    old_value = float(alpha.default_value)
+    low = min(opacity, old_value) if old_link is None else opacity
+    high = min(ceiling, low + edge * (1.0 - low))
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    rng = nodes.new("ShaderNodeMapRange")
+    rng.clamp = True
+    rng.inputs["From Min"].default_value, rng.inputs["From Max"].default_value = 0.0, 1.0
+    rng.inputs["To Min"].default_value, rng.inputs["To Max"].default_value = low, max(low, high)
+    links.new(lw.outputs["Facing"], rng.inputs["Value"])
+    out = rng.outputs["Result"]
+    if old_link is not None:
+        mul = nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        links.new(old_link, mul.inputs[0])
+        links.new(out, mul.inputs[1])
+        out = mul.outputs[0]
+    links.new(out, alpha)
+
+
+def xray_model(opacity=0.08, edge=0.6):
+    """Every material of the model see-through by angle: almost clear face-on, the edges and the thickness (seen at a slant) coming
+    back. Only in this scene, built for the render: the document's materials are not touched. The ground, the sky, the grass, the
+    section caps and what glows stay as they are; a glass keeps its reflections and is never more opaque than ``XRAY_GLASS_MAX``.
+    Returns ``(materials changed, how many of them are glass)``."""
+    opacity, edge = max(0.0, min(1.0, float(opacity))), max(0.0, min(1.0, float(edge)))
+    used = []
+    for ob in bpy.data.objects:
+        if ob.type != "MESH" or ob.name.startswith(XRAY_SKIP_OBJECTS):
+            continue
+        for mat in ob.data.materials:
+            if mat is not None and mat not in used:
+                used.append(mat)
+    n = glass = 0
+    for mat in used:
+        if mat.get(PRISTINE_KEY) or mat.name.startswith("IngeTrazo ground") or mat.get("rs_section_cap") or not mat.node_tree:
+            continue
+        bsdf = next((x for x in mat.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None or "Alpha" not in bsdf.inputs:
+            continue
+        emit = bsdf.inputs.get("Emission Strength")
+        if emit is not None and (emit.is_linked or emit.default_value > 0.0):
+            continue                                     # a lamp stays a lamp
+        is_glass = mat.get("ingetrazo_finish") in ("glass", "water")
+        for name in ("Transmission Weight", "Transmission"):
+            sock = bsdf.inputs.get(name)
+            if sock is not None and not sock.is_linked:
+                sock.default_value = 0.0                 # (a refracting glass would be opaque to the rays it cannot bend)
+                break
+        _xray_alpha_socket(mat.node_tree.nodes, mat.node_tree.links, bsdf, opacity, edge,
+                           XRAY_GLASS_MAX if is_glass else 1.0)
+        for attr, val in (("surface_render_method", "DITHERED"), ("blend_method", "HASHED"), ("use_transparent_shadow", True)):
+            if hasattr(mat, attr):
+                try:
+                    setattr(mat, attr, val)
+                except (TypeError, ValueError):
+                    pass
+        mat["studio_xray"] = True
+        n += 1
+        glass += is_glass
+    say("x-ray", n, "materials,", glass, "of glass")
+    _STATE["xray_glass"] = glass
+    return n, glass
+
+
+#: An 8 % dithered alpha hits a pixel once in twelve samples: the final picture needs this many to come out smooth (the live draft keeps its own).
+XRAY_MIN_EEVEE_SAMPLES = 128
+XRAY_MIN_CYCLES_SAMPLES = 64
+
+
+def xray_cycles(scene):
+    """Cycles lets a ray through a see-through surface only so many times (``transparent_max_bounces``): 16 is enough for a house,
+    more panes in line (many glass materials) take 32. Called once the engine is set."""
+    cy = getattr(scene, "cycles", None)
+    if cy is not None and hasattr(cy, "transparent_max_bounces"):
+        cy.transparent_max_bounces = 32 if int(_STATE.get("xray_glass") or 0) > 6 else 16
+
+
+def xray_samples(scene):
+    """In a final picture (not the live draft) the samples are raised to what a dithered alpha needs. After the exposure is metered
+    (it puts the job's own samples back)."""
+    cy = getattr(scene, "cycles", None)
+    if scene.render.engine == "CYCLES" and cy is not None:
+        cy.samples = max(int(cy.samples), XRAY_MIN_CYCLES_SAMPLES)
+    elif hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = max(int(scene.eevee.taa_render_samples), XRAY_MIN_EEVEE_SAMPLES)
+
+
 # ---- the finish: colour management and compositor ------------------------------------
 
 def set_look(scene, look_names, white_balance=None, tint=None):
@@ -2742,29 +2923,229 @@ def set_look(scene, look_names, white_balance=None, tint=None):
             view.white_balance_tint = float(tint)
 
 
+# ---- the compositor: Blender 5's and 4.x's ---------------------------------------------
+# Blender 5 keeps compositor trees as node groups and the scene uses one of them (``compositing_node_group``). In 4.x the scene has ONE
+# tree of its own (``node_tree``, used while ``use_nodes``): there the trees below live side by side in it, each node marked with the
+# name of its tree, and the one in use is the one joined to the only Composite node.
+
+#: The render passes' names in 4.x, where they are not those of Blender 5.
+PASS_NAMES_4 = {"Material Index": "IndexMA", "Diffuse Direct": "DiffDir", "Diffuse Indirect": "DiffInd", "Diffuse Color": "DiffCol",
+                "Glossy Direct": "GlossDir", "Glossy Indirect": "GlossInd", "Glossy Color": "GlossCol",
+                "Transmission Direct": "TransDir", "Transmission Indirect": "TransInd", "Transmission Color": "TransCol",
+                "Emission": "Emit", "Environment": "Env", "Ambient Occlusion": "AO"}
+
+
+def render_pass(rl, name):
+    """The socket of a render pass of the Render Layers node ``rl``, by its Blender 5 name; None when there is none."""
+    got = rl.outputs.get(name)
+    return got if got is not None or name not in PASS_NAMES_4 else rl.outputs.get(PASS_NAMES_4[name])
+
+
+class _Sockets4:
+    """The sockets of an older node under the names of the newer one."""
+
+    def __init__(self, sockets, names):
+        self.sockets, self.names = sockets, names
+
+    def __getitem__(self, key):
+        return self.sockets[self.names.get(key, key)]
+
+    def __iter__(self):
+        return iter(self.sockets)
+
+
+class _Mix4:
+    """Before 4.5 the compositor has a Mix node of its own: this makes it read as the one of 4.5 and 5 (``ShaderNodeMix``, colours)."""
+
+    data_type = "RGBA"
+
+    def __init__(self, node):
+        self.mixer = node
+        self.inputs = _Sockets4(node.inputs, {"Factor": 0, "A": 1, "B": 2})
+        self.outputs = _Sockets4(node.outputs, {"Result": 0})
+
+    @property
+    def blend_type(self):
+        return self.mixer.blend_type
+
+    @blend_type.setter
+    def blend_type(self, kind):
+        self.mixer.blend_type = kind
+
+
+class _Tree4:
+    """One compositor tree in the scene's own (Blender 4.x): used as a node group is, with ``nodes`` and ``links``."""
+
+    def __init__(self, scene, name):
+        self.scene, self.name = scene, name
+
+    @property
+    def nodes(self):
+        return self
+
+    @property
+    def links(self):
+        return self.scene.node_tree.links
+
+    def __iter__(self):
+        return iter([n for n in self.scene.node_tree.nodes if n.get("rs_tree") == self.name])
+
+    def new(self, kind):
+        nodes = self.scene.node_tree.nodes
+        old = {"ShaderNodeMix": "CompositorNodeMixRGB", "ShaderNodeMath": "CompositorNodeMath"}.get(kind)
+        try:
+            node = nodes.new(kind)
+        except RuntimeError:
+            if old is None:
+                raise
+            node = nodes.new(old)                        # 4.2 to 4.4
+        node["rs_tree"] = self.name
+        return _Mix4(node) if old == "CompositorNodeMixRGB" and node.bl_idname == old else node
+
+    def remove(self, node):
+        self.scene.node_tree.nodes.remove(node)
+
+
+def has_compositor(scene):
+    return hasattr(scene, "compositing_node_group") or hasattr(scene, "node_tree")
+
+
+def compositor_of(scene):
+    """The compositor tree the scene uses, or None: what :func:`use_compositor` puts back."""
+    if hasattr(scene, "compositing_node_group"):
+        return scene.compositing_node_group
+    if not has_compositor(scene) or not scene.use_nodes or scene.node_tree is None:
+        return None
+    end = next((n for n in scene.node_tree.nodes if n.get("rs_shows")), None)
+    return _Tree4(scene, end["rs_shows"]) if end is not None else None
+
+
+def use_compositor(scene, tree):
+    """The scene's picture goes through ``tree`` (None: through none)."""
+    if hasattr(scene, "compositing_node_group"):
+        scene.compositing_node_group = tree
+        return
+    if not has_compositor(scene):
+        return
+    if scene.node_tree is not None:
+        for n in [n for n in scene.node_tree.nodes if n.get("rs_shows")]:
+            scene.node_tree.nodes.remove(n)
+        # A File Output node writes whatever tree is in use: only this tree's may, or the quick render of the depth would be written
+        # over the passes the picture left.
+        for n in scene.node_tree.nodes:
+            if n.bl_idname == "CompositorNodeOutputFile":
+                n.mute = tree is None or n.get("rs_tree") != tree.name
+    if tree is None:
+        scene.use_nodes = False
+        return
+    end = scene.node_tree.nodes.new("CompositorNodeComposite")
+    end["rs_shows"] = tree.name
+    out = next(n for n in tree.nodes if n.get("rs_out"))
+    scene.node_tree.links.new(out.outputs[0], end.inputs[0])
+    scene.use_nodes = True
+
+
+def new_compositor(scene, name):
+    """An empty compositor tree, not in use yet: ``(tree, out)``, ``out`` the node whose first input is the picture."""
+    if hasattr(scene, "compositing_node_group"):
+        ng = bpy.data.node_groups.new(name, "CompositorNodeTree")
+        ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        return ng, ng.nodes.new("NodeGroupOutput")
+    used = scene.use_nodes
+    scene.use_nodes = True                               # the first time it makes the tree, with nodes nobody asked for
+    for n in [n for n in scene.node_tree.nodes if not n.get("rs_tree") and not n.get("rs_shows")]:
+        scene.node_tree.nodes.remove(n)
+    scene.use_nodes = used
+    tree = _Tree4(scene, name)
+    for n in list(tree):                                 # left by one of the same name
+        tree.remove(n)
+    out = tree.new("NodeReroute")
+    out["rs_out"] = True
+    return tree, out
+
+
+def remove_compositor(scene, tree):
+    if hasattr(scene, "compositing_node_group"):
+        bpy.data.node_groups.remove(tree)
+        return
+    now = compositor_of(scene)
+    if now is not None and now.name == tree.name:
+        use_compositor(scene, None)
+    for n in list(tree):
+        tree.remove(n)
+
+
+def write_sockets(scene, tree, folder, stem, outs):
+    """Has the render write each of ``outs`` (``[(key, socket)]``) as a 32-bit EXR in ``folder``: ``{key: path}``."""
+    fo = tree.nodes.new("CompositorNodeOutputFile")
+    files = {}
+    if hasattr(fo, "file_output_items"):
+        fo.directory, fo.file_name = folder, stem
+        fo.format.media_type, fo.format.file_format, fo.format.color_depth = "IMAGE", "OPEN_EXR", "32"
+        fo.format.color_mode = "RGBA"
+        while len(fo.file_output_items):
+            fo.file_output_items.remove(fo.file_output_items[0])
+        for key, _sock in outs:
+            fo.file_output_items.new("RGBA", key)
+            files[key] = os.path.join(folder, stem + key + ".exr")
+    else:                                                # 4.x: it always adds the frame's number to the name
+        fo.base_path = folder
+        fo.format.file_format, fo.format.color_depth, fo.format.color_mode = "OPEN_EXR", "32", "RGBA"
+        fo.file_slots.clear()
+        for key, _sock in outs:
+            fo.file_slots.new(stem + key)
+            files[key] = os.path.join(folder, f"{stem}{key}{scene.frame_current:04d}.exr")
+    for k, (_key, sock) in enumerate(outs):
+        tree.links.new(sock, fo.inputs[k])
+    for path in files.values():
+        if os.path.exists(path):
+            os.remove(path)
+    return files
+
+
+# ---- what was asked for and could not be made --------------------------------------------
+
+#: The effects the scene's compositor was asked for and this Blender could not do (said again with each final picture).
+_EFFECTS_LOST = []
+
+
+def lost(what, why=""):
+    """Tells the app that ``what`` was asked for and this picture came out without it: the panel says so when the render ends."""
+    say("not made", what, why)
+
+
+def say_effects_lost():
+    for what, why in _EFFECTS_LOST:
+        lost(what, why)
+
+
 def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.0, fog=0.0, fog_start=30.0, fog_night=False,
-                     ao=0.0, ao_distance=1.0, fog_drawing=None):
-    """Render layers → fog → saturation → bloom → vignette → output, in Blender 5's
-    compositor (a node group set as the scene's compositing group). The fog veils what is far with the sky's own light: the
+                     ao=0.0, ao_distance=1.0, fog_drawing=None, highlights=0.0):
+    """Render layers → fog → saturation → bloom → vignette → output, in the scene's compositor (see above). The fog veils what is far with the sky's own light: the
     mist pass (0 at ``fog_start`` metres, 1 a distance further on) times ``fog`` (0..1) mixes the picture into the fog's colour."""
-    if saturation == 1.0 and bloom <= 0.0 and vignette <= 0.0 and fog <= 0.0 and ao <= 0.0 and not fog_drawing:
+    _EFFECTS_LOST.clear()
+    if saturation == 1.0 and bloom <= 0.0 and vignette <= 0.0 and fog <= 0.0 and ao <= 0.0 and not fog_drawing and highlights <= 0.0:
         return
-    if not hasattr(scene, "compositing_node_group"):
+    if not has_compositor(scene):
         say("compositor", "unavailable")
+        _EFFECTS_LOST.extend((k, "no compositor") for k, on in (
+            ("saturation", saturation != 1.0), ("bloom", bloom > 0.0), ("vignette", vignette > 0.0), ("fog", fog > 0.0 or fog_drawing),
+            ("occlusion", ao > 0.0), ("highlights", highlights > 0.0)) if on)
         return
-    ng = bpy.data.node_groups.new("IngeTrazo studio", "CompositorNodeTree")
-    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    ng, out = new_compositor(scene, "IngeTrazo studio")
     nodes, links = ng.nodes, ng.links
+    vl = bpy.context.view_layer                           # the passes first: Blender 5.0's node only has those on when it is made
+    if ao > 0.0:
+        vl.use_pass_ambient_occlusion = vl.use_pass_normal = True
+    if fog > 0.0 or fog_drawing:
+        vl.use_pass_mist = True
     rl = nodes.new("CompositorNodeRLayers")
-    out = nodes.new("NodeGroupOutput")
     cur = rl.outputs["Image"]
     if ao > 0.0:                                          # the ambient occlusion pass darkens the picture where it is 0
-        vl = bpy.context.view_layer
-        vl.use_pass_ambient_occlusion = True
         w = scene.world
         if w is not None and hasattr(w, "light_settings"):
             w.light_settings.distance = max(0.05, float(ao_distance))
-        aop = rl.outputs.get("Ambient Occlusion")
+        aop = render_pass(rl, "Ambient Occlusion")
         if aop is not None:
             mx = nodes.new("ShaderNodeMix")
             mx.data_type = "RGBA"
@@ -2772,12 +3153,41 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             mx.inputs["Factor"].default_value = max(0.0, min(1.0, float(ao)))
             links.new(cur, mx.inputs["A"])
             links.new(aop, mx.inputs["B"])
+            parts = nodes.new("CompositorNodeSeparateColor")          # the pass is 0 in the sky, which would come out black (nor has the
+            links.new(rl.outputs["Normal"], parts.inputs[0])          # sky a normal: the sum of its sides is 0)
+            solid = None
+            for side in parts.outputs[:3]:
+                size = nodes.new("ShaderNodeMath")
+                size.operation = "ABSOLUTE"
+                links.new(side, size.inputs[0])
+                if solid is None:
+                    solid = size
+                    continue
+                both = nodes.new("ShaderNodeMath")
+                both.operation = "ADD"
+                links.new(solid.outputs[0], both.inputs[0])
+                links.new(size.outputs[0], both.inputs[1])
+                solid = both
+            seen = nodes.new("ShaderNodeMath")
+            seen.operation = "GREATER_THAN"
+            seen.inputs[1].default_value = 0.1
+            links.new(solid.outputs[0], seen.inputs[0])
+            inner = nodes.new("CompositorNodeDilateErode")            # nor where a pixel is part sky: a dark line round the model
+            if inner.inputs.get("Size") is not None:
+                inner.inputs["Size"].default_value = -2
+            else:                                                     # before 4.5: a setting, not a socket
+                inner.distance = -2
+            links.new(seen.outputs[0], inner.inputs[0])
+            amount = nodes.new("ShaderNodeMath")
+            amount.operation = "MULTIPLY"
+            amount.inputs[1].default_value = max(0.0, min(1.0, float(ao)))
+            links.new(inner.outputs[0], amount.inputs[0])
+            links.new(amount.outputs[0], mx.inputs["Factor"])
             cur = mx.outputs["Result"]
         else:
             say("occlusion", "unavailable (no AO pass)")
+            _EFFECTS_LOST.append(("occlusion", "no AO pass"))
     if fog > 0.0:
-        vl = bpy.context.view_layer
-        vl.use_pass_mist = True
         w = scene.world
         if w is not None:
             w.mist_settings.start = max(0.0, float(fog_start))
@@ -2796,12 +3206,12 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             links.new(amount.outputs[0], fx.inputs["Factor"])
             links.new(cur, fx.inputs["A"])
             cur = fx.outputs["Result"]
+        else:
+            _EFFECTS_LOST.append(("fog", "no mist pass"))
     if fog_drawing:
         # The drawing's fog (IngeTrazo's Styles): the same axial fade as its 3D view, smoothstep(start, start + thickness, depth) towards the fog's
         # colour (or the sky's light near the horizon when it is the background's). The mist pass is the depth along the camera's axis, 0 at
         # ``start``, 1 a ``thickness`` further on.
-        vl = bpy.context.view_layer
-        vl.use_pass_mist = True
         w = scene.world
         if w is not None:
             w.mist_settings.start = max(0.0, float(fog_drawing.get("start", 10.0)))
@@ -2831,6 +3241,10 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
             links.new(cur, fx.inputs["A"])
             cur = fx.outputs["Result"]
             say("drawing's fog", f"from {fog_drawing.get('start')} m, {fog_drawing.get('thickness')} m thick")
+        else:
+            _EFFECTS_LOST.append(("fog", "no mist pass"))
+    if highlights > 0.0:
+        cur = _compress_highlights(nodes, links, cur, float(highlights), float(exposure))
     if saturation != 1.0:
         hs = nodes.new("CompositorNodeHueSat")
         sat = hs.inputs.get("Saturation")
@@ -2852,25 +3266,16 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
                     sock.default_value = value
                 except (TypeError, ValueError):
                     pass
-        links.new(cur, gl.inputs["Image"])
-        cur = gl.outputs["Image"]
+        if gl.inputs.get("Type") is None and not _glare_4(gl, threshold, float(bloom)):
+            nodes.remove(gl)
+            _EFFECTS_LOST.append(("bloom", "no such glare in this Blender"))
+        else:
+            links.new(cur, gl.inputs["Image"])
+            cur = gl.outputs["Image"]
     if vignette > 0.0:
         el = nodes.new("CompositorNodeEllipseMask")
-        for name, value in (("Size", (1.35, 1.35)), ("Width", 1.35), ("Height", 1.35)):
-            sock = el.inputs.get(name)
-            if sock is not None:
-                try:
-                    sock.default_value = value
-                except (TypeError, ValueError):
-                    pass
         bl = nodes.new("CompositorNodeBlur")
-        for name, value in (("Size", (300.0, 300.0)), ("Size X", 300), ("Size Y", 300)):
-            sock = bl.inputs.get(name)
-            if sock is not None:
-                try:
-                    sock.default_value = value
-                except (TypeError, ValueError):
-                    pass
+        el["rs_vignette"] = bl["rs_vignette"] = True      # (sized for the picture's shape by fit_vignette)
         links.new(el.outputs[0], bl.inputs["Image"])
         # Image × blurred ellipse, by ``vignette``: darker towards the corners.
         mix = nodes.new("ShaderNodeMix")
@@ -2881,10 +3286,106 @@ def build_compositor(scene, saturation=1.0, bloom=0.0, vignette=0.0, exposure=0.
         links.new(bl.outputs["Image"], mix.inputs["B"])
         cur = mix.outputs["Result"]
     links.new(cur, out.inputs[0])
-    scene.compositing_node_group = ng
+    use_compositor(scene, ng)
     if hasattr(scene.render, "use_compositing"):
         scene.render.use_compositing = True
-    say("compositor", f"saturation {saturation} bloom {bloom} vignette {vignette}", f"fog {fog:g} from {fog_start:g} m" if fog > 0 else "", f"occlusion {ao:g} reach {ao_distance:g} m" if ao > 0 else "")
+    say("compositor", f"saturation {saturation} bloom {bloom} vignette {vignette} highlights {highlights:g}", f"fog {fog:g} from {fog_start:g} m" if fog > 0 else "", f"occlusion {ao:g} reach {ao_distance:g} m" if ao > 0 else "")
+
+
+def vignette_sizes(width, height, panorama=False):
+    """The vignette's ellipse (both sides in picture widths) and its blur (pixels) for a picture: ``((w, h), (x, y))``. Lying or square
+    it follows the picture's shape, so only the corners darken and the middle stays as it is. A panorama has no corners to darken."""
+    if height > width or panorama:
+        return (1.35, 1.35), (300.0, 300.0)
+    return (1.25, 1.25 * height / width), (0.45 * width, 0.45 * height)
+
+
+def fit_vignette(scene):
+    """The vignette of the compositor in use made to fit the picture about to be rendered (the live view changes its shape)."""
+    tree = compositor_of(scene)
+    mine = [n for n in tree.nodes if n.get("rs_vignette")] if tree is not None else []
+    if not mine:
+        return
+    r = scene.render
+    k = r.resolution_percentage / 100.0
+    cam = scene.camera
+    (ew, eh), (bx, by) = vignette_sizes(max(1.0, r.resolution_x * k), max(1.0, r.resolution_y * k),
+                                        cam is not None and cam.type == "CAMERA" and cam.data.type == "PANO")
+    for n in mine:
+        mask = n.bl_idname == "CompositorNodeEllipseMask"
+        x, y = (ew, eh) if mask else (bx, by)
+        size = n.inputs.get("Size")
+        if size is not None and size.type == "VECTOR":
+            size.default_value = (x, y)
+        elif mask:                                       # before 4.5: settings, not sockets
+            n.mask_width, n.mask_height = x, y
+        else:                                            # before 4.5 the blur's «Size» socket is a factor
+            if size is not None:
+                size.default_value = 1.0
+            n.size_x, n.size_y = int(x), int(y)
+
+
+def _glare_4(gl, threshold, strength):
+    """The glare node of 4.x as a bloom: its kind and quality are settings there (in 5 they are sockets), and before 4.4 so is the rest.
+    False when that Blender has no bloom."""
+    try:
+        gl.glare_type = "BLOOM"
+        gl.quality = "HIGH"
+    except (AttributeError, TypeError):
+        return False
+    if gl.inputs.get("Strength") is None:
+        gl.threshold = threshold
+        gl.mix = strength - 1.0                          # -1: the picture alone; 0: with all the glare added
+        gl.size = 8                                      # 2 ** (size - 9) of the picture: the nearest to 0.55
+    return True
+
+
+#: «Highlights»: where the compression starts and how far it reaches, in the light as the view shows it (after its exposure;
+#: AgX turns 0.6 into a light grey and burns out towards 16; mid-grey, 0.18, is far below).
+HIGHLIGHT_KNEE = 0.6
+HIGHLIGHT_REACH = 1.0
+
+
+def highlight_curve(lum: float, amount: float, exposure: float = 0.0) -> float:
+    """The brightness ``lum`` (scene-linear, before the view's exposure) after «Highlights» ``amount`` (0..1): unchanged up to the
+    knee, above it the excess shrinks the more the brighter (x / (1 + amount * x / reach)). The same sum as the nodes below."""
+    e = 2.0 ** float(exposure)
+    knee, reach = HIGHLIGHT_KNEE / e, HIGHLIGHT_REACH / e
+    excess = max(lum - knee, 0.0)
+    return lum - excess + excess / (1.0 + amount * excess / reach)
+
+
+def _compress_highlights(nodes, links, cur, amount, exposure):
+    """The picture with its light parts brought down (see :func:`highlight_curve`): the curve is worked out on the luminance and
+    the colour is scaled by it, so a bright sky keeps its hue instead of going grey."""
+    e = 2.0 ** float(exposure)
+    knee, reach = HIGHLIGHT_KNEE / e, HIGHLIGHT_REACH / e
+
+    def math(op, a, b):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in ((0, a), (1, b)):
+            if hasattr(v, "node"):
+                links.new(v, n.inputs[i])
+            else:
+                n.inputs[i].default_value = float(v)
+        return n.outputs[0]
+
+    sep = nodes.new("CompositorNodeSeparateColor")
+    links.new(cur, sep.inputs[0])
+    r, g, b = sep.outputs[0], sep.outputs[1], sep.outputs[2]
+    lum = math("ADD", math("ADD", math("MULTIPLY", r, 0.2126), math("MULTIPLY", g, 0.7152)), math("MULTIPLY", b, 0.0722))
+    excess = math("MAXIMUM", math("SUBTRACT", lum, knee), 0.0)
+    soft = math("DIVIDE", excess, math("ADD", math("MULTIPLY", excess, amount / reach), 1.0))
+    new_lum = math("ADD", math("SUBTRACT", lum, excess), soft)
+    scale = math("DIVIDE", new_lum, math("MAXIMUM", lum, 1e-6))
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    links.new(cur, mix.inputs["A"])
+    links.new(scale, mix.inputs["B"])
+    return mix.outputs["Result"]
 
 
 # ---- automatic exposure ----------------------------------------------------------------
@@ -3625,7 +4126,7 @@ def _rest_signature(job):
     j = {k: v for k, v in job.items() if k not in ("camera", "output", "width", "height", "samples", "studio")}
     st = job.get("studio") or {}
     # Render Studio's lights (a list) are changed in place by :func:`update`; the Render tab's are not.
-    skip = ("materials", "pbr") + (("lights",) if isinstance(st.get("lights"), list) else ())
+    skip = ("materials", "pbr", "model_token", "delta") + (("lights",) if isinstance(st.get("lights"), list) else ())
     s = {k: v for k, v in st.items() if k not in skip}
     return json.dumps([j, s], sort_keys=True, default=str)
 
@@ -3696,14 +4197,14 @@ def _expose(scene, job):
         core["set_samples"](scene, int(job.get("samples", 64)))
     else:
         scene.view_settings.exposure = float(job.get("exposure", -0.6)) + float(st.get("exposure_bias", 0.0))
-    if hasattr(scene, "compositing_node_group"):          # the one made before goes (build_compositor makes it anew)
-        scene.compositing_node_group = None
+    use_compositor(scene, None)                           # the one made before goes (build_compositor makes it anew)
     for g in [g for g in bpy.data.node_groups if g.name.startswith("IngeTrazo studio")]:
         bpy.data.node_groups.remove(g)
     build_compositor(scene, float(st.get("saturation", 1.0)), float(st.get("bloom", 0.0)),
                      float(st.get("vignette", 0.0)), scene.view_settings.exposure,
                      float(st.get("fog", 0.0)), float(st.get("fog_start", 30.0)), float(st.get("exposure_target", 0.2)) < 0.1,
-                     float(st.get("ao", 0.0)), float(st.get("ao_distance", 1.0)), st.get("fog_drawing"))
+                     float(st.get("ao", 0.0)), float(st.get("ao_distance", 1.0)), st.get("fog_drawing"),
+                     float(st.get("highlights", 0.0)))
     say("exposure", round(scene.view_settings.exposure, 2))
     if job.get("backdrop") and "tune_backdrop" in core:
         # IngeTrazo 0.6.5+: the drone photo shows in its own colours under this look, exposure and white balance.
@@ -3770,12 +4271,123 @@ def update(job):
     return bpy.context.scene, _STATE["figures"]
 
 
+def _heavy(spec):
+    """Whether a material is a package edited in Blender: it brings its own objects and node groups, which a
+    patch of the model cannot follow. (Grass and waves are modifiers of the objects that wear the material: they
+    go with the objects and are grown again on the new ones.)"""
+    return bool((spec or {}).get("blender"))
+
+
+def _model_patch(job):
+    """The ``delta`` of ``job`` when the model it asks for can be had from the scene that is built by replacing
+    some pieces of it, else None (the scene is built again): the scene holds the model the delta goes from, and
+    nothing besides the model changed (not the materials, not a section, not a style on the objects). When it
+    is None it says why (``INGETRAZO patch model refused: …``)."""
+    st = job.get("studio") or {}
+    d = st.get("delta")
+
+    def no(why):
+        say("patch", "model refused:", why)
+        return None
+
+    if not d or d.get("from") is None:
+        return no("the job has no delta")
+    if _STATE["sig"] is None or not _STATE["pristine"]:
+        return no("the scene keeps no copies of its materials")
+    if _STATE.get("model_token") != d["from"]:
+        return no(f"the scene holds model {_STATE.get('model_token')}, the delta goes from {d['from']}")
+    if st.get("section") or st.get("white_model") or st.get("fix_normals"):
+        return no("a section, a white model or fixed normals")
+    parts = style_parts(st.get("style"))        # (the outlines and the finish are laid over the picture: the objects stay)
+    if parts["surface"] != "real" or parts["paper_sky"]:
+        return no("a style that changes the objects")
+    if _STATE["sig"] != _rest_signature(job):
+        old, new = json.loads(_STATE["sig"]), json.loads(_rest_signature(job))
+        diff = [k for k in sorted(set(old[0]) | set(new[0])) if old[0].get(k) != new[0].get(k)]
+        diff += ["studio." + k for k in sorted(set(old[1]) | set(new[1])) if old[1].get(k) != new[1].get(k)]
+        return no("something besides the model changed: " + ", ".join(diff[:8]))
+    if not _same(_STATE["specs"], st.get("materials") or {}):
+        return no("the materials' settings changed")
+    if not _same(_STATE["pbr"], st.get("pbr") or {}):
+        return no("the texture sets changed")
+    return d
+
+
+def update_model(job):
+    """The scene of ``job`` from the one that is built when only some pieces of the model changed: the objects of
+    the pieces that went are removed, those of the changed ones come from the small file of the job (a .glb
+    with only them) and wear the materials the scene already has (told by ``ingetrazo_matkey``). Anything that
+    cannot be done so builds the scene from scratch, as :func:`build` does. Returns (scene, figures)."""
+    d = _model_patch(job)
+    if d is None:
+        return build(job)
+    t0 = time.perf_counter()
+    st = job.get("studio") or {}
+    specs = st.get("materials") or {}
+    drop = set(d.get("drop") or [])
+    doomed = {}
+    for ob in bpy.data.objects:
+        if ob.get("ingetrazo_piece") in drop:
+            doomed[ob.name] = ob
+            for kid in ob.children_recursive:
+                doomed[kid.name] = kid
+    for ob in doomed.values():                       # what grew from those objects (grass, waves) cannot be left behind
+        for slot in ob.material_slots:
+            if slot.material is not None and _heavy(_spec_for(slot.material, specs)):
+                say("patch", "model refused: the pieces that go wear", slot.material.name, "(a package from Blender)")
+                return build(job)
+    scene = bpy.context.scene
+    datas = {ob.data for ob in doomed.values() if ob.type == "MESH"}
+    if doomed:
+        bpy.data.batch_remove(list(doomed.values()))
+    for me in datas:
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    added = 0
+    if d.get("glb"):
+        had = (set(bpy.data.objects.keys()), set(bpy.data.materials.keys()), set(bpy.data.images.keys()))
+        bpy.ops.import_scene.gltf(filepath=d["glb"])
+        new_objs = [o for o in bpy.data.objects if o.name not in had[0]]
+        new_mats = [m for m in bpy.data.materials if m.name not in had[1]]
+        known = {m.get("ingetrazo_matkey"): m for m in _live_materials() if m not in new_mats and m.get("ingetrazo_matkey")}
+        for nm in new_mats:                          # the importer made its own copy of each material: the scene's one is worn
+            target = known.get(nm.get("ingetrazo_matkey"))
+            if target is None or _heavy(_spec_for(target, specs)):
+                say("patch", "model refused: the changed pieces wear", nm.name,
+                    "(not in the scene)" if target is None else "(a package from Blender)")
+                return build(job)                    # a material the scene lacks, or one that builds more than itself
+        for nm in new_mats:
+            nm.user_remap(known[nm.get("ingetrazo_matkey")])
+            bpy.data.materials.remove(nm)
+        for img in [i for i in bpy.data.images if i.name not in had[2] and i.users == 0]:
+            bpy.data.images.remove(img)
+        objs = [o for o in new_objs if o.type == "MESH"]
+        objs += core["bevel_edges"](objs, "eevee")
+        core["part_two_sided_faces"]({o.data for o in objs})
+        added = len(objs)
+        if specs and st.get("grass", True):
+            build_grass(specs, LIVE_GRASS if st.get("live") else 1.0, only=objs)      # grown on the new objects alone
+        if specs:
+            try:
+                build_water_waves(specs, objs=objs)
+            except Exception as exc:  # noqa: BLE001 - flat water is better than no render
+                say("water waves failed", exc)
+    figures = core["find_figures"]()
+    core["face_figures"](figures, job["camera"])
+    _STATE["figures"] = figures
+    _STATE["model_token"] = st.get("model_token")
+    _expose(scene, job)                              # a model that changed meters differently
+    say("patch", f"model: {len(drop)} pieces replaced ({len(doomed)} objects out, {added} in), "
+        f"{time.perf_counter() - t0:.2f} s")
+    return scene, figures
+
+
 def build(job):
     """The whole scene of ``job`` from scratch: model, materials, sky, lights,
     engine, look and exposure. Returns (scene, figures). Called again, in the
     same Blender, when the live view sends a new job (no restart)."""
     st = job.get("studio") or {}
-    _STATE.update(pristine={}, sig=None, specs=None, pbr=None, figures=None, lights=None)
+    _STATE.update(pristine={}, sig=None, specs=None, pbr=None, figures=None, lights=None, model_token=None)
     if job.get("expert") and not bpy.app.background:
         # A Blender with a window: reading the factory settings would leave it without the window's
         # context (no active object); the scene it started with is emptied instead.
@@ -3828,8 +4440,8 @@ def build(job):
     figures = core["find_figures"]()
     w, h = int(job["width"]), int(job["height"])
     set_view(scene, job["camera"], w, h)
-    _DOF["amount"], _DOF["focus"] = st.get("dof", 0.0), st.get("focus", 0.0)
-    set_dof(scene, job["camera"], _DOF["amount"], _DOF["focus"])
+    _DOF["amount"], _DOF["focus"], _DOF["fstop"] = st.get("dof", 0.0), st.get("focus", 0.0), st.get("fstop", 0.0)
+    set_dof(scene, job["camera"], _DOF["amount"], _DOF["focus"], _DOF["fstop"])
     core["face_figures"](figures, job["camera"])
     ambience = job.get("ambience", "day")
     sun_dir = job.get("sun") if ambience == "day" else None
@@ -3925,6 +4537,8 @@ def build(job):
         except Exception as exc:                       # never lose the render over it
             say("style failed", exc)
     core["set_engine"](scene, job.get("engine", "eevee"), int(job.get("samples", 64)))
+    if is_xray(st.get("style")):
+        xray_cycles(scene)
     if job.get("engine") != "cycles" and st.get("hdri") and scene.world is not None:
         wld = scene.world
         for attr, value in (("use_sun_shadow", True), ("sun_threshold", float(st.get("hdri_sun_threshold", 10.0)))):
@@ -3990,6 +4604,8 @@ def build(job):
     set_look(scene, st.get("looks") or ["AgX - Medium High Contrast", "Medium High Contrast"],
              st.get("white_balance"), st.get("tint"))
     _expose(scene, job)
+    if is_xray(st.get("style")) and not st.get("live"):
+        xray_samples(scene)
     _STATE["style"] = st.get("style")
     finish_style(scene, st.get("style"))
     if st.get("shadow_catcher") and not ground:          # after the exposure: the floor is no part of what is metered
@@ -4010,7 +4626,8 @@ def build(job):
         bpy.app.handlers.render_stats.append(_stats)
     _STATE.update(sig=_rest_signature(job), specs=json.loads(json.dumps(st.get("materials") or {})),
                   pbr=json.loads(json.dumps(st.get("pbr") or {})), figures=figures,
-                  lights=json.loads(json.dumps(st["lights"])) if isinstance(st.get("lights"), list) else None)
+                  lights=json.loads(json.dumps(st["lights"])) if isinstance(st.get("lights"), list) else None,
+                  model_token=st.get("model_token"))
     return scene, figures
 
 
@@ -4083,6 +4700,16 @@ def serve(scene, figures):
                 raise
             say("ready")
             continue
+        if req.get("update_model"):
+            try:
+                with open(req["update_model"], encoding="utf-8") as fh:
+                    job = json.load(fh)
+                scene, figures = update_model(job)
+            except Exception as exc:  # noqa: BLE001 - say it; the app starts a new Blender
+                say("error", "model update failed", exc)
+                raise
+            say("ready")
+            continue
         if req.get("update"):
             try:
                 with open(req["update"], encoding="utf-8") as fh:
@@ -4101,13 +4728,21 @@ def serve(scene, figures):
                 continue
             say("final", "the live scene, as the final picture")
         set_view(scene, req["camera"], w, h)
-        set_dof(scene, req["camera"], _DOF["amount"], _DOF["focus"])
+        set_dof(scene, req["camera"], _DOF["amount"], _DOF["focus"], _DOF["fstop"])
         core["face_figures"](figures, req["camera"])
         core["set_samples"](scene, int(req.get("samples", 16)))
         r.resolution_x, r.resolution_y = w, h
         r.filepath = req["output"]
         say("rendering", w, "x", h)
+        held = capture_light(scene, req["output"], req.get("psd_parts") or ("light",)) if req.get("final") and req.get("psd_layers") else None
         render_styled(scene, _STATE.get("style"), req["output"], req.get("lines"))
+        if req.get("final"):
+            say_effects_lost()
+        want_depth = bool(req.get("depth")) and not is_xray(_STATE.get("style"))        # (in the X-ray everything is glass: no depth to retouch)
+        if req.get("final") and (want_depth or req.get("keep_materials") or req.get("keep_light")):
+            save_depth(scene, req["output"], want_depth, bool(req.get("keep_materials")), bool(req.get("keep_light")), held)
+        if req.get("final") and req.get("psd_layers"):
+            save_layers(scene, req["output"], req.get("layer_names"), held, req.get("psd_parts"))
         if req.get("final"):
             as_draft(scene)
         say("done", req["output"])
@@ -4191,9 +4826,11 @@ def _calibrate_lux(scene):
     if scene.world is not None and scene.world.node_tree:
         for n in scene.world.node_tree.nodes:
             if n.type == "BACKGROUND" and n.name != "hdri_background":
+                for link in list(n.inputs["Strength"].links):     # IngeTrazo's day sky drives it
+                    scene.world.node_tree.links.remove(link)
                 n.inputs["Strength"].default_value = sun_w / 1000.0 * 1.0
-    if hasattr(scene, "compositing_node_group"):
-        scene.compositing_node_group = None
+    use_compositor(scene, None)
+    _EFFECTS_LOST.clear()
     scene.view_settings.view_transform = "Standard"
     try:
         scene.view_settings.look = "None"
@@ -4237,6 +4874,8 @@ lines laid over the picture, see overlay_lines.)"""
         else:
             _one_material(scene, style, st, keep_glass=p["keep_glass"])
         _whiten_ground()
+    if p["surface"] == "xray":
+        xray_model(style.get("xray_opacity", 0.08), style.get("xray_edge", 0.6))
     if p["surface"] == "lux":
         _calibrate_lux(scene)
     if p["paper_sky"]:
@@ -4526,8 +5165,7 @@ def shadow_mask(scene, path):
     keep_view = (vs.view_transform, vs.exposure)
     keep_look = vs.look
     keep_world = scene.world
-    has_comp = hasattr(scene, "compositing_node_group")
-    keep_comp = scene.compositing_node_group if has_comp else None
+    keep_comp = compositor_of(scene)
     hidden = [ob for ob in bpy.data.objects if ob.type == "LIGHT" and ob not in suns and not ob.hide_render]
     tmp = path + ".shadows.png"
     swapped = None
@@ -4546,8 +5184,7 @@ def shadow_mask(scene, path):
         for ob in hidden:
             ob.hide_render = True
         scene.world = None
-        if has_comp:
-            scene.compositing_node_group = None
+        use_compositor(scene, None)
         vs.view_transform = "Standard"
         try:
             vs.look = "None"
@@ -4585,8 +5222,7 @@ def shadow_mask(scene, path):
             cycles.samples = keep_samples
             cycles.max_bounces = keep_bounces
         scene.world = keep_world
-        if has_comp:
-            scene.compositing_node_group = keep_comp
+        use_compositor(scene, keep_comp)
         vs.view_transform, vs.exposure = keep_view
         try:
             vs.look = keep_look
@@ -4947,6 +5583,7 @@ def render_styled(scene, style, path, lines=None):
     """Render the scene to ``path`` (a PNG) and make the style's picture of it: the lux colours, the paper behind, the
     watercolour, the shadows painted. ``lines``: the line layer to lay over it (see overlay_lines). With none of these it is the
     plain render."""
+    fit_vignette(scene)
     parts = style_parts(style)
     lux = parts["surface"] == "lux"
     paper = parts["paper_sky"] and not lux
@@ -5054,6 +5691,7 @@ def expert_open(scene, job):
     """Expert mode: the scene is built and left open for the person to work in (Blender runs with its window):
     the model, materials, sky, lights, camera and engine of the final render, no picture made. Its pictures are
     packed in the file, which is saved first (job «blend») so it can be opened again."""
+    fit_vignette(scene)
     try:
         bpy.ops.file.pack_all()
     except Exception as exc:  # noqa: BLE001 - a picture that cannot be packed stays a link
@@ -5121,6 +5759,840 @@ def expert_open(scene, job):
     say("expert", "ready")
 
 
+# ---- the render's depth, for the retouches that need to know how far things are -----------------------------------------------
+
+def depth_file(png):
+    """Where the depth of the picture ``png`` is kept: beside it, ``<name>.depth.npz`` (``depth`` and, with glass in the
+    picture, ``solid``: metres along the view axis, 1e10 where nothing is seen)."""
+    return os.path.splitext(png)[0] + ".depth.npz"
+
+
+def _clear_sockets(mat):
+    """``(alpha, transmission)`` sockets of ``mat`` when it lets light through (glass, water: alpha under 1 or transmission), else None."""
+    tree = mat.node_tree if mat.use_nodes else None
+    bsdf = next((n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if tree else None
+    if bsdf is None:
+        return None
+    alpha, trans = bsdf.inputs.get("Alpha"), bsdf.inputs.get("Transmission Weight")
+    clear = (alpha is not None and not alpha.is_linked and alpha.default_value < 0.99) \
+        or (trans is not None and not trans.is_linked and trans.default_value > 0.01) \
+        or mat.get("ingetrazo_finish") == "glass"
+    return (alpha, trans) if clear else None
+
+
+def _see_through_materials():
+    """``[(socket, value)]`` to put back: the materials that let light through (glass, water: alpha under 1 or transmission)."""
+    return [got for got in (_clear_sockets(mat) for mat in bpy.data.materials) if got is not None]
+
+
+class _clear_values:
+    """``with`` block that sets the alpha and the transmission of the see-through materials ``clear`` (from :func:`_see_through_materials`)
+    to the given values, and puts them back."""
+    def __init__(self, clear, alpha, trans):
+        self.clear, self.alpha, self.trans = clear, alpha, trans
+
+    def __enter__(self):
+        self.held = [(a, a.default_value) for a, _t in self.clear if a is not None] + \
+                    [(t, t.default_value) for _a, t in self.clear if t is not None]
+        for a, _t in self.clear:
+            if a is not None:
+                a.default_value = self.alpha
+        for _a, t in self.clear:
+            if t is not None:
+                t.default_value = self.trans
+        return self
+
+    def __exit__(self, *exc):
+        for sock, value in self.held:
+            sock.default_value = value
+        return False
+
+
+def _glass_in_view(scene):
+    """False when no face with a see-through material has any part inside the camera's frame (then the second depth, which stops at the
+    glass, has nothing to show). Conservative: True when it cannot tell (no camera, a very big pane count, a failure)."""
+    try:
+        import numpy as np
+        cam = scene.camera
+        if cam is None or cam.type != "CAMERA":
+            return True
+        clear = {m for m in bpy.data.materials if _clear_sockets(m) is not None}
+        w, h = scene.render.resolution_x, scene.render.resolution_y
+        proj = np.array(cam.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(), x=w, y=h), np.float64)
+        view = proj @ np.array(cam.matrix_world.inverted(), np.float64)
+        for obj in bpy.data.objects:
+            if obj.type != "MESH":
+                continue
+            slots = {i for i, sl in enumerate(obj.material_slots) if sl.material in clear}
+            if not slots:
+                continue
+            me = obj.data
+            panes = [p for p in me.polygons if p.material_index in slots]
+            if len(panes) > 200000:
+                return True
+            if not panes:
+                continue
+            ids = np.unique(np.fromiter((v for p in panes for v in p.vertices), np.int64))
+            co = np.empty(len(me.vertices) * 3, np.float64)
+            me.vertices.foreach_get("co", co)
+            pts = co.reshape(-1, 3)[ids]
+            world = np.array(obj.matrix_world, np.float64)
+            clip = np.c_[pts, np.ones(len(pts))] @ (view @ world).T
+            front = clip[:, 3] > 1e-6
+            if not front.all() and front.any():
+                return True                                    # crosses the camera's plane: it may be in front of it
+            if not front.any():
+                continue
+            ndc = clip[:, :2] / clip[:, 3:4]
+            if not (ndc[:, 0].max() < -1 or ndc[:, 0].min() > 1 or ndc[:, 1].max() < -1 or ndc[:, 1].min() > 1):
+                return True
+        return False
+    except Exception:  # noqa: BLE001 - not worked out: the second depth is made
+        return True
+
+
+def _render_depth(scene):
+    """One quick render of the scene's depth (the Z pass, metres) as an H×W array, rows from the top. The compositor of the picture is
+    put aside and a plain one used: depth in, depth out."""
+    import numpy as np
+    r = scene.render
+    vl = bpy.context.view_layer
+    keep = (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode,
+            getattr(r, "use_compositing", None), compositor_of(scene), vl.use_pass_z,
+            scene.view_settings.view_transform)
+    tmp = os.path.join(os.path.dirname(r.filepath) or HERE, "_depth.exr")
+    samples = (getattr(scene.eevee, "taa_render_samples", None), getattr(getattr(scene, "cycles", None), "samples", None))
+    denoise = getattr(getattr(scene, "cycles", None), "use_denoising", None)      # one sample is not worth denoising (15 s at 4000 px)
+    ng, out = new_compositor(scene, "IngeTrazo depth")
+    try:
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        vl.use_pass_z = True
+        ng.links.new(rl.outputs["Depth"], out.inputs[0])
+        use_compositor(scene, ng)
+        r.use_compositing = True
+        r.image_settings.file_format = "OPEN_EXR"
+        r.image_settings.color_depth = "32"
+        r.image_settings.color_mode = "RGBA"
+        r.filepath = tmp
+        core["set_samples"](scene, 1)
+        if denoise is not None:
+            scene.cycles.use_denoising = False
+        bpy.ops.render.render(write_still=True)
+        arr = _read_pixels(tmp)[..., 0].copy()
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return arr
+    finally:
+        (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode, r.use_compositing,
+         comp, vl.use_pass_z, scene.view_settings.view_transform) = keep
+        use_compositor(scene, comp)
+        if samples[0] is not None:
+            scene.eevee.taa_render_samples = samples[0]
+        if samples[1] is not None:
+            scene.cycles.samples = samples[1]
+        if denoise is not None:
+            scene.cycles.use_denoising = denoise
+        remove_compositor(scene, ng)
+
+
+def _material_order():
+    """The materials of the meshes, in the order that numbers them (1, 2, …) for the picture's ids."""
+    order = []
+    for obj in bpy.data.objects:
+        if obj.type == "MESH":
+            for slot in obj.material_slots:
+                if slot.material is not None and slot.material not in order:
+                    order.append(slot.material)
+    return order
+
+
+def _render_depth_ids(scene):
+    """Cycles only: ONE quick render of the depth and of which material each pixel shows, from its Depth and Material Index passes (each
+    material numbered as :func:`_render_ids` does). Returns ``(depth, ids, names)``; ``ids`` is None when there are no materials.
+    What is see-through in the scene is seen through by the depth and counted by the ids as whatever it shows first, so the caller makes it
+    opaque first when it wants a pane of glass to count."""
+    import numpy as np
+    order = _material_order()
+    r = scene.render
+    vl = bpy.context.view_layer
+    keep = (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode,
+            getattr(r, "use_compositing", None), compositor_of(scene), vl.use_pass_z,
+            vl.use_pass_material_index, scene.view_settings.view_transform, scene.cycles.samples, scene.cycles.use_denoising)
+    indexes = [(m, m.pass_index) for m in order]
+    tmp = os.path.join(os.path.dirname(r.filepath) or HERE, "_depth.exr")
+    ng, out = new_compositor(scene, "IngeTrazo depth")
+    try:
+        rl, comb = ng.nodes.new("CompositorNodeRLayers"), ng.nodes.new("CompositorNodeCombineColor")
+        vl.use_pass_z = True
+        vl.use_pass_material_index = True
+        for number, mat in enumerate(order, 1):
+            mat.pass_index = number
+        ng.links.new(rl.outputs["Depth"], comb.inputs["Red"])
+        ng.links.new(render_pass(rl, "Material Index"), comb.inputs["Green"])
+        ng.links.new(comb.outputs[0], out.inputs[0])
+        use_compositor(scene, ng)
+        r.use_compositing = True
+        r.image_settings.file_format = "OPEN_EXR"
+        r.image_settings.color_depth = "32"
+        r.image_settings.color_mode = "RGBA"
+        r.filepath = tmp
+        core["set_samples"](scene, 1)
+        scene.cycles.use_denoising = False
+        bpy.ops.render.render(write_still=True)
+        px = _read_pixels(tmp)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        depth = px[..., 0].copy()
+        if not order:
+            return depth, None, []
+        return depth, np.rint(px[..., 1]).astype(np.int16), [str(m.get("ingetrazo_material") or m.name) for m in order]
+    finally:
+        for m, i in indexes:
+            m.pass_index = i
+        (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode, r.use_compositing,
+         comp, vl.use_pass_z, vl.use_pass_material_index, scene.view_settings.view_transform,
+         scene.cycles.samples, scene.cycles.use_denoising) = keep
+        use_compositor(scene, comp)
+        remove_compositor(scene, ng)
+
+
+#: …and for the layers of a PSD: the glass, the ambient occlusion and the depth besides.
+LAYER_PASSES_MORE = ("transmission_direct", "transmission_indirect", "transmission_color", "ambient_occlusion", "z")
+LIGHT_PASSES = ("diffuse_direct", "diffuse_indirect", "diffuse_color", "glossy_direct", "glossy_indirect", "glossy_color", "emit",
+                "environment")
+
+
+def _light_shares(nodes, links, rl, more=False):
+    """Adds to a compositor tree the nodes that work out, from the render passes of the Render Layers node ``rl``, the shares of each
+    pixel's brightness (red: diffuse direct light, green: diffuse bounced light, blue: reflections; what is left up to 1 is emission and
+    sky) and returns their colour socket. Each share is the component's brightness over the sum of them, so that a picture times
+    (1 + gains × shares) is the picture itself while every gain is 1, whatever the picture's own compositing did. EEVEE has no bounced light
+    apart (its diffuse light is all red). ``more``: also the shares of glass (red, Cycles only) and of emission (green), taken from the same
+    total (which then has the glass in it), returned as a second socket: ``(shares, more_shares)``."""
+    def pas(name):
+        return render_pass(rl, name)
+
+    def mix(a, b, op):
+        m = nodes.new("ShaderNodeMix")
+        m.data_type, m.blend_type = "RGBA", op
+        m.inputs[0].default_value = 1.0
+        cols = [i for i in m.inputs if i.type == "RGBA"]
+        for i, x in ((0, a), (1, b)):
+            if x is not None:
+                links.new(x, cols[i])
+        return [o for o in m.outputs if o.type == "RGBA"][0]
+
+    def lum(x):
+        b = nodes.new("CompositorNodeRGBToBW")
+        links.new(x, b.inputs[0])
+        return b.outputs[0]
+
+    def div(a, b):
+        m = nodes.new("ShaderNodeMath")
+        m.operation, m.use_clamp = "DIVIDE", True
+        links.new(a, m.inputs[0])
+        links.new(b, m.inputs[1])
+        return m.outputs[0]
+
+    direct = mix(pas("Diffuse Color"), pas("Diffuse Direct"), "MULTIPLY")
+    bounced = mix(pas("Diffuse Color"), pas("Diffuse Indirect"), "MULTIPLY") if pas("Diffuse Indirect") else None
+    gloss = mix(pas("Glossy Direct"), pas("Glossy Indirect"), "ADD") if pas("Glossy Indirect") else pas("Glossy Direct")
+    gloss = mix(pas("Glossy Color"), gloss, "MULTIPLY")
+    total = mix(direct, gloss, "ADD")
+    if bounced is not None:
+        total = mix(total, bounced, "ADD")
+    glass = None
+    if more and pas("Transmission Color") is not None and pas("Transmission Direct") is not None:
+        glass = pas("Transmission Direct")
+        if pas("Transmission Indirect") is not None:
+            glass = mix(glass, pas("Transmission Indirect"), "ADD")
+        glass = mix(pas("Transmission Color"), glass, "MULTIPLY")
+        total = mix(total, glass, "ADD")
+    total = mix(total, mix(pas("Emission"), pas("Environment"), "ADD"), "ADD")
+    floor = nodes.new("ShaderNodeMath")
+    floor.operation = "MAXIMUM"
+    links.new(lum(total), floor.inputs[0])
+    floor.inputs[1].default_value = 1e-6
+    combine = nodes.new("CompositorNodeCombineColor")
+    links.new(div(lum(direct), floor.outputs[0]), combine.inputs[0])
+    if bounced is not None:
+        links.new(div(lum(bounced), floor.outputs[0]), combine.inputs[1])
+    links.new(div(lum(gloss), floor.outputs[0]), combine.inputs[2])
+    if not more:
+        return combine.outputs[0]
+    extra = nodes.new("CompositorNodeCombineColor")
+    if glass is not None:
+        links.new(div(lum(glass), floor.outputs[0]), extra.inputs[0])
+    if pas("Emission") is not None:
+        links.new(div(lum(pas("Emission")), floor.outputs[0]), extra.inputs[1])
+    return combine.outputs[0], extra.outputs[0]
+
+
+def capture_light(scene, png, parts=("light",)):
+    """Before the final render: makes the render itself write the light's shares (:func:`_light_shares`) beside the picture ``png``, so that
+    :func:`save_layers` needs no second render. The shares' nodes go into the scene's compositor (a plain one is made when it has none) with
+    a File Output node. Returns what :func:`release_light` needs, or None (an older Blender, a failure): the layers then have a render of
+    their own."""
+    if not has_compositor(scene):
+        return None
+    parts = tuple(parts or ())
+    if not {"light", "occlusion", "depth"} & set(parts):
+        return None                                      # nothing for the render to write: the masks have a render of their own
+    r = scene.render
+    vl = bpy.context.view_layer
+    held = {"scene": scene, "dir": os.path.dirname(os.path.abspath(png)), "name": "_light_", "added": [], "own": None,
+            "use": getattr(r, "use_compositing", None), "group": compositor_of(scene), "files": {},
+            "passes": {a: getattr(vl, "use_pass_" + a, None) for a in LIGHT_PASSES + LAYER_PASSES_MORE}}
+    try:
+        ng = held["group"]
+        if ng is None:
+            ng, out0 = new_compositor(scene, "IngeTrazo layers")
+            held["own"] = ng
+            rl0 = ng.nodes.new("CompositorNodeRLayers")
+            ng.links.new(rl0.outputs["Image"], out0.inputs[0])
+        before = set(ng.nodes)
+        for a in LIGHT_PASSES + LAYER_PASSES_MORE:
+            if getattr(vl, "use_pass_" + a, None) is not None:
+                setattr(vl, "use_pass_" + a, True)
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        outs = []
+        if "light" in parts:
+            share, more = _light_shares(ng.nodes, ng.links, rl, more=True)
+            outs += [("share", share), ("more", more)]
+        for key, name, part in (("ao", "Ambient Occlusion", "occlusion"), ("depth", "Depth", "depth")):
+            if part in parts and render_pass(rl, name) is not None:
+                outs.append((key, render_pass(rl, name)))
+        held["files"] = write_sockets(scene, ng, held["dir"], held["name"], outs)
+        held["ng"], held["added"] = ng, [n for n in ng.nodes if n not in before]
+        use_compositor(scene, ng)
+        if hasattr(r, "use_compositing"):
+            r.use_compositing = True
+        return held
+    except Exception as exc:  # noqa: BLE001 - the layers have a render of their own
+        say("layers: shares in the render failed", exc)
+        release_light(held)
+        return None
+
+
+def release_light(held):
+    """Puts the scene back as :func:`capture_light` found it, and removes the files it had the render write."""
+    if not held:
+        return
+    scene, r = held["scene"], held["scene"].render
+    vl = bpy.context.view_layer
+    try:
+        ng = held.get("ng")
+        if ng is not None and held["own"] is None:
+            for n in held["added"]:
+                try:
+                    ng.nodes.remove(n)
+                except (ReferenceError, RuntimeError):
+                    pass
+        use_compositor(scene, held["group"])
+        if held["use"] is not None:
+            r.use_compositing = held["use"]
+        if held["own"] is not None:
+            remove_compositor(scene, held["own"])
+        for a, v in held["passes"].items():
+            if v is not None:
+                setattr(vl, "use_pass_" + a, v)
+    except Exception as exc:  # noqa: BLE001
+        say("layers: scene not restored", exc)
+    for f in held.get("files", {}).values():
+        if os.path.exists(f):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+
+
+def _render_light(scene, full=False):
+    """One render, at half size and a few samples, of how much of each pixel's light is direct, bounced and reflected, as an H×W×3 array
+    of shares (rows from the top; red: diffuse direct light, green: diffuse bounced light, blue: reflections; what is left up to 1 is
+    emission and sky). Each share is the component's brightness over the sum of them, worked out in the compositor from the render
+    passes, so that a picture times (1 + gains × shares) is the picture itself while every gain is 1, whatever the picture's own
+    compositing did. EEVEE has no bounced light apart (its diffuse light is all red). ``full``: at the picture's size and samples (for
+    the layers of a PSD), not half size and at most 16."""
+    import numpy as np
+    r = scene.render
+    vl = bpy.context.view_layer
+    keep = (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode,
+            getattr(r, "use_compositing", None), compositor_of(scene), r.resolution_percentage,
+            {a: getattr(vl, "use_pass_" + a, None) for a in LIGHT_PASSES})
+    tmp = os.path.join(os.path.dirname(r.filepath) or HERE, "_light.exr")
+    samples = (getattr(scene.eevee, "taa_render_samples", None), getattr(getattr(scene, "cycles", None), "samples", None))
+    denoise = getattr(getattr(scene, "cycles", None), "use_denoising", None)      # a few samples are noisy: the shares are denoised
+    ng, out = new_compositor(scene, "IngeTrazo light")
+    try:
+        if denoise is not None:
+            scene.cycles.use_denoising = True
+        for a in LIGHT_PASSES:
+            if getattr(vl, "use_pass_" + a, None) is not None:
+                setattr(vl, "use_pass_" + a, True)
+        nodes, links = ng.nodes, ng.links
+        rl = nodes.new("CompositorNodeRLayers")
+
+        links.new(_light_shares(nodes, links, rl), out.inputs[0])
+        use_compositor(scene, ng)
+        r.use_compositing = True
+        r.resolution_percentage = 100 if full else 50
+        r.image_settings.file_format = "OPEN_EXR"
+        r.image_settings.color_depth = "32"
+        r.image_settings.color_mode = "RGBA"
+        r.filepath = tmp
+        if not full:
+            if samples[0] is not None:
+                scene.eevee.taa_render_samples = min(samples[0], 16)
+            if samples[1] is not None:
+                scene.cycles.samples = min(samples[1], 16)
+        bpy.ops.render.render(write_still=True)
+        arr = np.clip(_read_pixels(tmp)[..., :3], 0.0, 1.0).copy()
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return arr
+    finally:
+        (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode, r.use_compositing,
+         comp, r.resolution_percentage, passes) = keep
+        use_compositor(scene, comp)
+        for a, v in passes.items():
+            if v is not None:
+                setattr(vl, "use_pass_" + a, v)
+        if samples[0] is not None:
+            scene.eevee.taa_render_samples = samples[0]
+        if samples[1] is not None:
+            scene.cycles.samples = samples[1]
+        if denoise is not None:
+            scene.cycles.use_denoising = denoise
+        remove_compositor(scene, ng)
+
+
+def _render_ids(scene):
+    """One quick render of which material each pixel shows: every material is swapped for a flat emission of its own number (so a pane of
+    glass counts as a solid, and no edge is blended with its neighbour), rendered raw. Returns ``(ids, names)``: ``ids`` an H×W int16 array,
+    rows from the top, 0 where nothing is (the sky); ``names[i - 1]`` is the material numbered ``i``. The scene is left as it was found."""
+    import numpy as np
+    order = []
+    for obj in bpy.data.objects:
+        if obj.type == "MESH":
+            for slot in obj.material_slots:
+                if slot.material is not None and slot.material not in order:
+                    order.append(slot.material)
+    if not order:
+        return None
+    r, vs = scene.render, scene.view_settings
+    keep = (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode, r.film_transparent,
+            r.filter_size, r.dither_intensity, getattr(r, "use_compositing", None), vs.view_transform, vs.look,
+            getattr(scene.eevee, "taa_render_samples", None), getattr(getattr(scene, "cycles", None), "samples", None))
+    tmp = os.path.join(os.path.dirname(r.filepath) or HERE, "_ids.exr")
+    denoise = getattr(getattr(scene, "cycles", None), "use_denoising", None)      # it would also blur the numbers at the edges
+    flat, held = {}, []
+    try:
+        for number, mat in enumerate(order, 1):
+            f = bpy.data.materials.new(f"rs_id_{number}")
+            f.use_nodes = True
+            tree = f.node_tree
+            tree.nodes.clear()
+            em, out = tree.nodes.new("ShaderNodeEmission"), tree.nodes.new("ShaderNodeOutputMaterial")
+            em.inputs["Strength"].default_value = float(number)
+            em.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+            tree.links.new(em.outputs[0], out.inputs[0])
+            flat[mat] = f
+        for obj in bpy.data.objects:
+            if obj.type == "MESH":
+                for slot in obj.material_slots:
+                    if slot.material in flat:
+                        held.append((slot, slot.material))
+                        slot.material = flat[slot.material]
+        r.film_transparent = True
+        r.filter_size = 0.0
+        r.dither_intensity = 0.0
+        vs.view_transform, vs.look = "Standard", "None"
+        if hasattr(r, "use_compositing"):
+            r.use_compositing = False
+        r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode = "OPEN_EXR", "32", "RGBA"
+        r.filepath = tmp
+        core["set_samples"](scene, 1)
+        if denoise is not None:
+            scene.cycles.use_denoising = False
+        bpy.ops.render.render(write_still=True)
+        ids = np.rint(_read_pixels(tmp)[..., 0]).astype(np.int16)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return ids, [str(m.get("ingetrazo_material") or m.name) for m in order]
+    finally:
+        for slot, mat in held:
+            slot.material = mat
+        for f in flat.values():
+            bpy.data.materials.remove(f)
+        (r.filepath, r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode, r.film_transparent,
+         r.filter_size, r.dither_intensity, ucomp, vs.view_transform, vs.look, eevee_samples, cycles_samples) = keep
+        if ucomp is not None:
+            r.use_compositing = ucomp
+        if eevee_samples is not None:
+            scene.eevee.taa_render_samples = eevee_samples
+        if cycles_samples is not None:
+            scene.cycles.samples = cycles_samples
+        if denoise is not None:
+            scene.cycles.use_denoising = denoise
+
+
+def _psd_channel(plane):
+    """One 16-bit channel for a PSD: ZIP with prediction (each row as the difference from the one before it in the row)."""
+    import numpy as np
+    import zlib
+    q = plane.astype(np.int64)
+    d = (np.diff(q, axis=1, prepend=0) & 0xFFFF).astype(">u2")
+    return (3).to_bytes(2, "big") + zlib.compress(d.tobytes(), 6)
+
+
+def _psd_name_blocks(name):
+    import struct
+    short = name.encode("latin-1", "replace")[:255]
+    pascal = bytes([len(short)]) + short
+    pascal += b"\0" * (-len(pascal) % 4)
+    uni = name.encode("utf-16-be")
+    size = 4 + len(uni)
+    luni = b"8BIM" + b"luni" + struct.pack(">I", (size + 3) & ~3) + struct.pack(">I", len(name)) + uni + b"\0" * (-size % 4)
+    return pascal, luni
+
+
+def write_psd(path, layers, composite, alpha=None):
+    """A 16-bit RGB PSD. ``layers``: bottom to top, dicts ``name``, ``rgb`` (H×W×3 uint16), ``mode`` (a 4-letter PSD blend key: ``norm``
+    Normal, ``lddg`` Linear Dodge (Add), ``mul `` Multiply), ``visible``, and ``alpha`` (H×W uint16: the layer's own transparency, which a
+    mask layer has for what it selects). A dict with ``group`` set to ``"start"`` / ``"end"`` and a ``name`` opens / closes a folder of layers
+    (no ``rgb``; a ``start`` comes first, an ``end`` last, as the folder's own record, whose ``visible`` is the folder's). ``composite``:
+    H×W×3 uint16, what the layers add up to. ``alpha``: H×W uint16 for a picture with a transparent sky, given to every layer that has no
+    alpha of its own, and to the composite."""
+    import io
+    import struct
+    import numpy as np
+    H, W = composite.shape[:2]
+    out = io.BytesIO()
+    channels = 3 if alpha is None else 4
+    out.write(b"8BPS" + struct.pack(">H", 1) + b"\0" * 6 + struct.pack(">HIIHH", channels, H, W, 16, 3))
+    out.write(struct.pack(">I", 0) + struct.pack(">I", 0))                 # colour mode data, image resources: none
+    recs, datas = io.BytesIO(), io.BytesIO()
+    empty = (0).to_bytes(2, "big")
+    for lay in layers:
+        name = str(lay["name"])
+        group = lay.get("group")
+        pascal, luni = _psd_name_blocks(name)
+        if group == "start":                                               # a folder's lower end: the divider, with nothing in it
+            blobs = [(cid, empty) for cid in (-1, 0, 1, 2)]
+            recs.write(struct.pack(">iiii", 0, 0, 0, 0) + struct.pack(">H", len(blobs)))
+            name_blocks = _psd_name_blocks("</Layer group>")
+            lsct = b"8BIM" + b"lsct" + struct.pack(">I", 12) + struct.pack(">I", 3) + b"8BIM" + b"pass"
+            pascal, luni = name_blocks
+            key = "norm"
+            hidden = True
+        elif group == "end":                                               # the folder's own record: it comes after what it holds
+            blobs = [(cid, empty) for cid in (-1, 0, 1, 2)]
+            recs.write(struct.pack(">iiii", 0, 0, 0, 0) + struct.pack(">H", len(blobs)))
+            lsct = b"8BIM" + b"lsct" + struct.pack(">I", 12) + struct.pack(">I", 2) + b"8BIM" + b"pass"
+            key = "pass"
+            hidden = not lay.get("visible", True)
+        else:
+            own = lay.get("alpha", alpha)
+            planes = [(0, lay["rgb"][..., 0]), (1, lay["rgb"][..., 1]), (2, lay["rgb"][..., 2])]
+            if own is not None:
+                planes.insert(0, (-1, own))
+            blobs = [(cid, _psd_channel(pl)) for cid, pl in planes]
+            recs.write(struct.pack(">iiii", 0, 0, H, W) + struct.pack(">H", len(blobs)))
+            lsct = b""
+            key = lay.get("mode", "norm")
+            hidden = not lay.get("visible", True)
+        for cid, blob in blobs:
+            recs.write(struct.pack(">hI", cid, len(blob)))
+        extra = struct.pack(">I", 0) + struct.pack(">I", 0) + pascal + luni + lsct
+        recs.write(b"8BIM" + key.encode("ascii") + struct.pack(">BBBB", 255, 0, 2 if hidden else 0, 0))
+        recs.write(struct.pack(">I", len(extra)) + extra)
+        for _cid, blob in blobs:
+            datas.write(blob)
+    body = struct.pack(">h", -len(layers) if alpha is not None else len(layers)) + recs.getvalue() + datas.getvalue()
+    body += b"\0" * (-len(body) % 4)
+    info = b"8BIM" + b"Lr16" + struct.pack(">I", len(body)) + body
+    section = struct.pack(">I", 0) + struct.pack(">I", 0) + info            # empty layer info, empty global mask, then Lr16
+    out.write(struct.pack(">I", len(section)) + section)
+    out.write(struct.pack(">H", 0))                                        # the merged picture, raw and planar
+    planes = [composite[..., c] for c in range(3)] + ([alpha] if alpha is not None else [])
+    for pl in planes:
+        out.write(np.ascontiguousarray(pl, dtype=">u2").tobytes())
+    with open(path, "wb") as f:
+        f.write(out.getvalue())
+
+
+def _srgb_encode(a):
+    """Linear light (0…1) as the PSD's own, display-encoded, values."""
+    import numpy as np
+    a = np.clip(a, 0.0, 1.0)
+    return np.where(a <= 0.0031308, a * 12.92, 1.055 * np.power(a, 1 / 2.4) - 0.055)
+
+
+#: The layers' names, in the order of the ``names`` that ``save_layers`` is given (the app translates them).
+LAYER_NAMES = ["Direct light", "Bounced light", "Reflections", "Sky", "Glass", "Emission", "Ambient occlusion", "Depth", "Materials",
+               "Emission and sky", "Picture"]
+MASK_MIN_SHARE = 0.0005                  # a material with less of the picture than this has no mask layer
+MASK_MAX = 40                            # …and at most this many (the biggest)
+
+
+def save_layers(scene, png, names=None, held=None, parts=("light",)):
+    """Beside the final picture ``png``, ``<name>.psd``: its light as layers that add up to it, each the picture times its share of the
+    light (:func:`_light_shares`): the sky (what is left, Normal), emission, direct light, bounced light, reflections and glass (Linear Dodge),
+    so that stacked they give the picture back. Then, hidden, what is for retouching by hand: the ambient occlusion (Multiply), the depth
+    (near is white) and, in a folder, the mask of each material (white, with the mask as its transparency: Alpha to Selection). A 16-bit
+    file for GIMP, Krita and Photoshop. ``held``: what :func:`capture_light` had the render write. Never stops a render. The scene is left as
+    it was found."""
+    import numpy as np
+    r = scene.render
+    keep = r.resolution_percentage
+    try:
+        r.resolution_percentage = 100
+        pic = _read_pixels(png)
+        parts = tuple(parts or ("light",))
+        shares = more = ao = depth = None
+        files = (held or {}).get("files") or {}
+
+        def read(key, ch=3):
+            f = files.get(key)
+            if not f or not os.path.exists(f):
+                return None
+            try:
+                got = _read_pixels(f)
+                return np.array(got[..., :ch], np.float32) if got.shape[:2] == pic.shape[:2] else None
+            except Exception as exc:  # noqa: BLE001
+                say("layers: not read", key, exc)
+                return None
+        if held:
+            ao = read("ao") if "occlusion" in parts else None
+            depth = read("depth", 1) if "depth" in parts else None
+            shares = read("share") if "light" in parts else None
+            if shares is not None:
+                shares = np.clip(shares, 0.0, 1.0)
+                more = read("more")
+                more = np.clip(more, 0.0, 1.0) if more is not None else None
+            if shares is not None or "light" not in parts:
+                say("layers", "from the picture's own render")
+        if "light" in parts and shares is None:
+            release_light(held)                      # (the render of their own is made with the scene as it was)
+            held = None
+            shares = _render_light(scene, full=True)
+            if shares.shape[:2] != pic.shape[:2]:
+                say("layers failed: size", shares.shape[:2], pic.shape[:2])
+                lost("psd")
+                return
+        for part, key, got in (("occlusion", "occlusion", ao), ("depth", "distances", depth)):
+            if part in parts and got is None:
+                lost(key, "no layer of it in the PSD")
+        H, W = pic.shape[:2]
+        rgb = np.clip(pic[..., :3], 0.0, 1.0)
+        has_alpha = pic.shape[2] == 4 and float(pic[..., 3].min()) < 0.999
+        names = list(names or [])
+        names += LAYER_NAMES[len(names):]
+        if shares is None:                                              # no light asked for: the picture is the one layer under the rest
+            shares = np.zeros(pic.shape[:2] + (3,), np.float32)
+        sh = [shares[..., 0], shares[..., 1], shares[..., 2]]
+        order = [names[0], names[1], names[2]]
+        if more is not None:
+            sh += [more[..., 0], more[..., 1]]
+            order += [names[4], names[5]]
+        tot = sum(sh)
+        scale = np.where(tot > 1.0, 1.0 / np.maximum(tot, 1e-6), 1.0)
+        sh = [x * scale for x in sh]
+        total16 = np.rint(rgb * 65535.0).astype(np.int32)
+        pieces = []
+        used = np.zeros_like(total16)
+        cum = np.zeros_like(sh[0])
+        for share, name in zip(sh, order):
+            if float(share.max()) > 0.004:
+                cum = cum + share                                       # cumulative shares never pass 1: no part takes more than is left
+                upto = np.rint(total16 * cum[..., None]).astype(np.int32)
+                pieces.append((name, upto - used))
+                used = upto
+        base = total16 - used                                           # the rest, so that the layers add up exactly
+        layers = [{"name": names[10] if "light" not in parts else (names[3] if more is not None else names[9]), "rgb": base.astype(np.uint16),
+                   "mode": "norm"}]
+        # emission and glass come under the lights that fall on things: the lights at the top
+        low = [p for p in pieces if p[0] in (names[4], names[5])]
+        lights = [p for p in pieces if p[0] not in (names[4], names[5])]
+        layers += [{"name": n, "rgb": np.clip(p, 0, 65535).astype(np.uint16), "mode": "lddg"} for n, p in low + lights]
+        alpha = np.rint(np.clip(pic[..., 3], 0.0, 1.0) * 65535.0).astype(np.uint16) if has_alpha else None
+        if ao is not None:                                              # to multiply, for what is not wanted so dark
+            v = np.rint(_srgb_encode(ao) * 65535.0).astype(np.uint16)
+            layers.append({"name": names[6], "rgb": v, "mode": "mul ", "visible": False})
+        if depth is not None:
+            z = depth[..., 0]
+            seen = z[(z > 0) & (z < 1e8)]
+            if seen.size:
+                far = float(np.percentile(seen, 99)) or 1.0
+                g = np.where((z > 0) & (z < 1e8), 1.0 - np.clip(z / far, 0.0, 1.0), 0.0)
+                v = np.repeat(np.rint(g * 65535.0).astype(np.uint16)[..., None], 3, axis=2)
+                layers.append({"name": names[7], "rgb": v, "mode": "norm", "visible": False})
+        got = None
+        if "materials" in parts:
+            try:
+                got = _render_ids(scene)
+            except Exception as exc:  # noqa: BLE001 - no masks
+                say("layers: materials failed", exc)
+                lost("materials", "no masks of them in the PSD")
+        if got is not None and got[0].shape == (H, W):
+            ids, mats = got
+            counts = np.bincount(np.clip(ids, 0, len(mats)).ravel(), minlength=len(mats) + 1)
+            big = [i for i in np.argsort(-counts[1:])[:MASK_MAX] + 1 if counts[i] >= MASK_MIN_SHARE * H * W]
+            if big:
+                white = np.full((H, W, 3), 65535, np.uint16)
+                layers.append({"name": names[8], "group": "start"})
+                for i in big:
+                    layers.append({"name": str(mats[i - 1]), "rgb": white, "alpha": np.where(ids == i, 65535, 0).astype(np.uint16),
+                                   "mode": "norm", "visible": False})
+                layers.append({"name": names[8], "group": "end", "visible": False})
+        write_psd(os.path.splitext(png)[0] + ".psd", layers, total16.astype(np.uint16), alpha)
+        say("layers", os.path.splitext(png)[0] + ".psd", len(layers), "layers")
+    except Exception as exc:  # noqa: BLE001 - the picture is done; only the layers are lost
+        say("layers failed", exc)
+        lost("psd")
+    finally:
+        r.resolution_percentage = keep
+        release_light(held)
+
+
+def _enlarged(a, shape):
+    """``a`` (H×W) doubled by repeating its pixels, then cut or edge-padded to ``shape`` (the size of the picture, which may be odd)."""
+    import numpy as np
+    a = np.repeat(np.repeat(a, 2, axis=0), 2, axis=1)
+    h, w = shape
+    a = a[:h, :w]
+    if a.shape != (h, w):
+        a = np.pad(a, ((0, h - a.shape[0]), (0, w - a.shape[1])), mode="edge")
+    return a
+
+
+def _light_from_render(held):
+    """The shares of light that the picture's own render wrote (:func:`capture_light`), at half size as the window keeps them (H/2×W/2×3,
+    uint8), or None when it wrote none."""
+    import numpy as np
+    f = ((held or {}).get("files") or {}).get("share")
+    if not f or not os.path.exists(f):
+        return None
+    a = np.clip(_read_pixels(f)[..., :3], 0.0, 1.0).astype(np.float32)
+    h, w = a.shape[:2]
+    a = np.pad(a, ((0, h % 2), (0, w % 2), (0, 0)), mode="edge")
+    a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 3).mean(axis=(1, 3))
+    return (a * 255.0 + 0.5).astype(np.uint8)
+
+
+def save_depth(scene, png, distances=True, materials=True, light=False, held=None):
+    """After the final picture, in :func:`depth_file`: with ``distances`` its depth, and the depth with every see-through material made
+    opaque (which stops at a pane of glass where the render's own looks through it); with ``materials`` which material each pixel shows; with
+    ``light`` the shares of direct, bounced and reflected light (:func:`_render_light`; when the render itself wrote them for the layers of a
+    PSD, ``held`` from :func:`capture_light`, those at half size, with no render of their own).
+    Never stops a render: without it the picture has no such retouches. The scene is left as it was found."""
+    import numpy as np
+    r = scene.render
+    keep = r.resolution_percentage
+    try:
+        r.resolution_percentage = 100
+        full = (r.resolution_y, r.resolution_x)
+        # A very big picture: its distances and materials are rendered at half size and enlarged (nearest: a distance or a material
+        # number averaged is one nobody sees), a quarter of the pixels for what the eye cannot tell.
+        half = bool(distances or materials) and max(full) > 3000
+        r.resolution_percentage = 50 if half else 100
+        arrays = {}
+        got = None
+        clear = _see_through_materials() if distances else None
+        if clear and not _glass_in_view(scene):
+            clear = None                           # glass only out of the frame: no second depth to make
+        both = distances and materials and scene.render.engine == "CYCLES"     # Cycles gives the depth and the materials in one render
+        depth = None
+        if distances:
+            try:
+                if both and not clear:
+                    d, i, n = _render_depth_ids(scene)
+                    depth, got = d, ((i, n) if i is not None else None)
+                elif clear and scene.render.engine == "CYCLES":
+                    # Cycles takes a see-through material's alpha by chance, one sample at a time: the depth would stop at a pane of
+                    # glass in some pixels and not in others. With the glass wholly clear it looks through all of it.
+                    with _clear_values(clear, 0.0, 0.0):
+                        depth = _render_depth(scene)
+                else:
+                    depth = _render_depth(scene)
+            except Exception as exc:  # noqa: BLE001 - the two renders, one by one
+                say("one render for depth and materials failed", exc)
+                both = False
+                depth = _render_depth(scene)
+        if depth is not None:
+            arrays["depth"] = depth.astype(np.float32)
+        if clear:
+            saved = [(a, a.default_value) for a, _t in clear if a is not None] + \
+                    [(t, t.default_value) for _a, t in clear if t is not None]
+            try:
+                for a, _t in clear:
+                    if a is not None:
+                        a.default_value = 1.0
+                for _a, t in clear:
+                    if t is not None:
+                        t.default_value = 0.0
+                try:
+                    if both:                          # with the glass solid its materials count as solids, as the ids have it
+                        solid, i, n = _render_depth_ids(scene)
+                        got = (i, n) if i is not None else None
+                    else:
+                        solid = _render_depth(scene)
+                except Exception as exc:  # noqa: BLE001
+                    say("one render for depth and materials failed", exc)
+                    solid = _render_depth(scene)
+            finally:
+                for sock, value in saved:
+                    sock.default_value = value
+            if np.any(solid < depth * 0.98 - 1e-3):
+                arrays["solid"] = solid.astype(np.float32)
+        if got is None and materials:
+            try:
+                got = _render_ids(scene)
+            except Exception as exc:  # noqa: BLE001 - the distances are kept without the materials
+                say("materials failed", exc)
+                lost("materials")
+                got = None
+        if got is not None:
+            arrays["ids"], arrays["names"] = got[0], np.array(got[1])
+        r.resolution_percentage = 100
+        if half:
+            for key in ("depth", "solid", "ids"):
+                if key in arrays:
+                    arrays[key] = _enlarged(arrays[key], full)
+        if light:
+            try:
+                try:
+                    mine = _light_from_render(held)
+                except Exception as exc:  # noqa: BLE001 - its own render then
+                    say("light from the picture failed", exc)
+                    mine = None
+                if mine is not None:
+                    say("light", "from the picture's own render")
+                arrays["light"] = mine if mine is not None else (_render_light(scene) * 255.0 + 0.5).astype(np.uint8)
+            except Exception as exc:  # noqa: BLE001 - the rest is kept without the light
+                say("light failed", exc)
+                lost("light")
+        if not arrays:
+            return
+        np.savez_compressed(depth_file(png), **arrays)
+        say("depth", depth_file(png), "with glass" if "solid" in arrays else "", "materials %d" % len(arrays["names"]) if "names" in arrays else "")
+    except Exception as exc:  # noqa: BLE001 - the picture is done; only its distance retouches are lost
+        say("depth failed", exc)
+        for what, asked in (("distances", distances), ("materials", materials), ("light", light)):
+            if asked:
+                lost(what)
+    finally:
+        r.resolution_percentage = keep
+
+
 def main():
     job = core["load_job"]()
     if job.get("expert") and not bpy.app.background:
@@ -5156,6 +6628,7 @@ def main():
             set_panorama(scene, out["projection"], float(out.get("angle", 180.0)), w / max(1.0, float(h)))
         except Exception as exc:                   # never lose the render over it
             say("panorama failed", exc)
+            lost("panorama")
     if out.get("transparent"):
         # The sky left transparent — only now: the exposure was measured with it.
         scene.render.film_transparent = True
@@ -5167,7 +6640,14 @@ def main():
     styled = (made["surface"] in ("lux", "paper") or made["paper_sky"] or made["finish"] != "none" or bool(lines)
               or bool(flat_of(scene)) or bool(shadows_of(scene))
               or (made["surface"] != "lux" and (textured(fine_of(scene)) or outline_of(scene) is not None)))
+    held = capture_light(scene, job["output"], st_main.get("psd_parts") or ("light",)) if st_main.get("psd_layers") else None
     render_styled(scene, st_main.get("style"), job["output"], lines)
+    say_effects_lost()
+    want_depth = bool(st_main.get("depth")) and not is_xray(st_main.get("style"))      # (in the X-ray everything is glass: no depth to retouch)
+    if want_depth or st_main.get("keep_materials") or st_main.get("keep_light"):
+        save_depth(scene, job["output"], want_depth, bool(st_main.get("keep_materials")), bool(st_main.get("keep_light")), held)
+    if st_main.get("psd_layers"):
+        save_layers(scene, job["output"], st_main.get("layer_names"), held, st_main.get("psd_parts"))
     if out.get("path") and (flat_of(scene) or {}).get("transparent") and \
             (out.get("image_settings") or {}).get("file_format") != "JPEG":
         out = dict(out, image_settings=dict(out.get("image_settings") or {}, color_mode="RGBA"))

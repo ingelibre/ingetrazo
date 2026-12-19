@@ -2,8 +2,9 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Window ▸ Preferences: the scattered QSettings gathered in one dialog.
 
-OK writes and flushes; Cancel touches nothing; the rest-of-model mode goes
-through the viewport (the same live path the Camera menu uses).
+Each change writes and flushes at once (Close only closes); the
+rest-of-model mode goes through the viewport (the same live path the Camera
+menu uses).
 """
 from __future__ import annotations
 
@@ -101,16 +102,20 @@ def test_ok_writes_the_settings(settings_file):
     assert win.viewport._fbo_size is None   # next paint rebuilds the FBO
 
 
-def test_cancel_touches_nothing(settings_file):
+def test_a_change_applies_at_once_and_closing_keeps_it(settings_file):
+    """No OK nor Cancel any more: each change is written and reaches the
+    window as it is made; Esc (and the window's ✕) close like Close."""
     win = _Win()
     dlg = PreferencesDialog(win)
     dlg._obj_unit.setCurrentIndex(dlg._obj_unit.findData("ft"))
     dlg._rest_fade.setValue(21)
-    dlg.reject()
     st = _fresh(settings_file)
-    assert st.value("import/obj_unit") is None      # never written
+    assert st.value("import/obj_unit") == "ft"      # before any button
+    assert win.viewport.edit_rest_fade == 0.21
+    dlg.reject()
+    assert _fresh(settings_file).value("import/obj_unit") == "ft"
     assert win.viewport.edit_rest_mode == "fade"
-    assert win.viewport.edit_rest_fade == 0.75
+    assert win.viewport.edit_rest_fade == 0.21
 
 
 def test_rest_mode_applies_through_the_viewport(settings_file):
@@ -269,3 +274,37 @@ def test_the_graphics_server_is_asked_only_where_there_is_a_choice(
     assert dlg._platform.isHidden()
     dlg.accept()                       # saving still goes through the box
     assert _fresh(settings_file).value("general/platform", "auto") == "auto"
+
+
+
+def test_the_gamepad_page_offers_orbit_z_and_the_roll_buttons(settings_file):
+    """Roll is the third orbit: an axis action and two button steps."""
+    dlg = PreferencesDialog(_Win())
+
+    axis = dlg._pad_axes["right_x"][0]
+    index = axis.findData("orbit_z")
+    assert index >= 0
+    assert "Orbit Z" in axis.itemText(index)
+
+    button = dlg._pad_buttons["y"]
+    left = button.findData("roll_left")
+    right = button.findData("roll_right")
+    assert left >= 0 and right >= 0
+    assert "counterclockwise" in button.itemText(left)
+    assert "clockwise" in button.itemText(right)
+
+
+def test_the_gamepad_section_applies_at_once(settings_file):
+    """In the Navigation page, like every other section (#1913): a change
+    is saved as it is made, and Restore defaults puts the pad back."""
+    from views.gamepad_input import load_settings
+    dlg = PreferencesDialog(_Win())
+    assert "Gamepad" in [s.header.text()
+                         for s in dlg._sections["gamepad"]]
+    dlg._pad_speed.setValue(200)
+    assert load_settings().sensitivity == 2.0
+    button = dlg._pad_buttons["y"]
+    button.setCurrentIndex(button.findData("roll_left"))
+    assert load_settings().button_actions["y"] == "roll_left"
+    dlg._reset_gamepad_settings()
+    assert load_settings().sensitivity == 1.0

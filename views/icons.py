@@ -91,8 +91,10 @@ def screen_dpr() -> float:
     from PySide6.QtGui import QGuiApplication
     win = QGuiApplication.focusWindow()
     if win is None:
+        # The list can still hold a window whose C++ side is already gone.
+        from shiboken6 import isValid
         win = next((w for w in QGuiApplication.topLevelWindows()
-                    if w.isVisible()), None)
+                    if isValid(w) and w.isVisible()), None)
     if win is not None:
         return max(1.0, win.devicePixelRatio())
     return max(1.0, app.devicePixelRatio())
@@ -1806,6 +1808,21 @@ def _comp_indice(p, ink):
         p.drawLine(QPointF(38, y), QPointF(41, y))
 
 
+def _comp_tabla_bim(p, ink):
+    """BIM table: a ruled table with a heading row, a cube in its corner."""
+    p.drawRect(6, 12, 36, 28)
+    p.drawLine(QPointF(6, 19), QPointF(42, 19))
+    p.drawLine(QPointF(6, 26), QPointF(42, 26))
+    p.drawLine(QPointF(6, 33), QPointF(42, 33))
+    p.drawLine(QPointF(24, 12), QPointF(24, 40))
+    # a small isometric cube above the table: the model the rows come from
+    p.drawPolygon(QPolygonF([QPointF(30, 4), QPointF(36, 1), QPointF(42, 4),
+                             QPointF(36, 7)]))
+    p.drawLine(QPointF(30, 4), QPointF(30, 9))
+    p.drawLine(QPointF(42, 4), QPointF(42, 9))
+    p.drawLine(QPointF(36, 7), QPointF(36, 12))
+
+
 def _comp_escala(p, ink):
     p.setBrush(ink)
     p.drawRect(6, 20, 9, 7)
@@ -2003,6 +2020,16 @@ def _shadows_icon(p, ink):
         a = math.radians(ang)
         p.drawLine(QPointF(12 + 6.5 * math.cos(a), 12 + 6.5 * math.sin(a)),
                    QPointF(12 + 10.5 * math.cos(a), 12 + 10.5 * math.sin(a)))
+    p.restore()
+
+
+def _receive_shadows_icon(p, ink):
+    p.drawRoundedRect(QRectF(9, 12, 30, 25), 3, 3)
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(ink.red(), ink.green(), ink.blue(), 115))
+    p.drawPolygon(QPolygonF([QPointF(11, 35), QPointF(37, 14),
+                             QPointF(37, 35)]))
     p.restore()
 
 
@@ -3159,6 +3186,94 @@ def _panel_render(p, ink):
                    QPointF(37 + 8.5 * dx, 11 + 8.5 * dy))
 
 
+def _panel_live(p, ink):
+    # Sharing live: a dot in the accent sending waves to both sides.
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(_accent())
+    p.drawEllipse(QPointF(24, 24), 4.5, 4.5)
+    p.restore()
+    p.setBrush(Qt.NoBrush)
+    for r in (10.5, 18.0):
+        box = QRectF(24 - r, 24 - r, 2 * r, 2 * r)
+        p.drawArc(box, -40 * 16, 80 * 16)            # to the right
+        p.drawArc(box, 140 * 16, 80 * 16)            # to the left
+
+
+def _hard_hat_head(p, ink, cx, cy):
+    """A head with a hard hat on it, for the walkthrough's figures: the
+    head a disc, the hat a dome with a brim over it."""
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(QBrush(ink))
+    p.drawPath(_disc(cx, cy, 3.4))
+    dome = QPainterPath()
+    dome.moveTo(cx - 5.0, cy - 2.2)
+    dome.arcTo(QRectF(cx - 5.0, cy - 7.6, 10.0, 10.8), 180.0, -180.0)
+    dome.closeSubpath()
+    p.drawPath(dome)
+    p.restore()
+    p.setPen(_rpen(ink, 2.2))
+    p.drawLine(QPointF(cx - 6.8, cy - 2.2), QPointF(cx + 6.8, cy - 2.2))
+
+
+def _walkthrough_play(p, ink):
+    # Walkthrough ▸ Play: our engineer in his hard hat, striding, and a play
+    # triangle in the accent — start walking through the model.
+    _hard_hat_head(p, ink, 18.0, 11.0)
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(18.0, 17.0), QPointF(16.5, 28.0))        # body
+    p.drawPolyline([QPointF(11.0, 26.0), QPointF(14.0, 20.0),
+                    QPointF(18.0, 18.5)])                       # arm back
+    p.drawPolyline([QPointF(18.0, 18.5), QPointF(22.0, 22.0),
+                    QPointF(25.0, 25.5)])                       # arm forward
+    p.drawPolyline([QPointF(16.5, 28.0), QPointF(12.0, 34.0),
+                    QPointF(9.5, 41.0)])                        # leg back
+    p.drawPolyline([QPointF(16.5, 28.0), QPointF(21.0, 34.0),
+                    QPointF(21.5, 41.0)])                       # leg forward
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(_accent())
+    p.drawPolygon(QPolygonF([QPointF(29.0, 26.0), QPointF(29.0, 42.0),
+                             QPointF(42.0, 34.0)]))
+    p.restore()
+
+
+def _walkthrough_sit(p, ink):
+    # Walkthrough ▸ Sit / stand: the engineer seated on a chair drawn in the
+    # accent.
+    _hard_hat_head(p, ink, 20.0, 10.0)
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(19.0, 16.0), QPointF(18.0, 28.0))        # back
+    p.drawPolyline([QPointF(19.0, 18.0), QPointF(24.0, 23.0),
+                    QPointF(29.0, 23.0)])                       # arm
+    p.drawPolyline([QPointF(18.0, 28.0), QPointF(29.0, 28.0),
+                    QPointF(30.0, 39.0), QPointF(33.5, 39.0)])  # leg
+    p.setPen(_rpen(_accent(), 3.0))
+    p.drawLine(QPointF(12.5, 32.0), QPointF(31.0, 32.0))        # seat
+    p.drawLine(QPointF(13.5, 32.0), QPointF(13.5, 42.0))
+    p.drawLine(QPointF(29.0, 32.0), QPointF(29.0, 42.0))
+    p.drawLine(QPointF(12.5, 32.0), QPointF(12.5, 17.0))        # chair back
+
+
+def _walkthrough_exit(p, ink):
+    # Walkthrough ▸ Leave: an open door and an accent arrow going out of it.
+    p.setPen(_rpen(ink, 3.0))
+    p.setBrush(Qt.NoBrush)
+    p.drawPolyline([QPointF(27.0, 15.0), QPointF(27.0, 8.0),
+                    QPointF(9.0, 8.0), QPointF(9.0, 40.0),
+                    QPointF(27.0, 40.0), QPointF(27.0, 33.0)])  # the frame
+    leaf = QPolygonF([QPointF(9.0, 8.0), QPointF(19.0, 12.0),
+                      QPointF(19.0, 44.0), QPointF(9.0, 40.0)])
+    p.drawPolygon(leaf)                                         # the door
+    p.setPen(_rpen(_accent(), 3.2))
+    p.drawLine(QPointF(23.0, 24.0), QPointF(40.0, 24.0))
+    p.drawPolyline([QPointF(34.0, 18.0), QPointF(40.5, 24.0),
+                    QPointF(34.0, 30.0)])
+
+
 def _accent_line(p, width: float = 3.0) -> None:
     pen = _Pen(_accent(), width)
     pen.setCapStyle(Qt.RoundCap)
@@ -3256,6 +3371,50 @@ def _panel_options(p, ink):
     p.setBrush(Qt.NoBrush)
     p.drawPolygon(QPolygonF(points))
     _dot(p, 24, 24, 5.0)
+
+
+def _keyboard(p, ink):
+    # A keyboard seen from above: three rows of keys, the space bar in the
+    # accent (Preferences ▸ Keyboard, Marco 18-12: no letter «T»).
+    p.setBrush(Qt.NoBrush)
+    p.drawRoundedRect(QRectF(5, 13, 38, 23), 3.5, 3.5)
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(ink)
+    for row, (y, x0, n) in enumerate(((17.5, 9.5, 6), (22.5, 11.5, 5))):
+        for i in range(n):
+            p.drawRoundedRect(QRectF(x0 + i * 5.2, y, 3.4, 3.0), 0.8, 0.8)
+    p.setBrush(_accent())
+    p.drawRoundedRect(QRectF(14, 28.5, 20, 3.4), 1.0, 1.0)
+    p.restore()
+
+
+def _gamepad(p, ink):
+    # A game pad: the body with its two grips, the cross on the left and the
+    # buttons on the right in the accent (Preferences ▸ Gamepad).
+    from PySide6.QtGui import QPainterPath
+    body = QPainterPath()
+    body.moveTo(14, 14)
+    body.lineTo(34, 14)
+    body.cubicTo(41, 14, 45, 22, 45, 30)
+    body.cubicTo(45, 36, 41, 38, 37, 35)
+    body.lineTo(32, 30)
+    body.lineTo(16, 30)
+    body.lineTo(11, 35)
+    body.cubicTo(7, 38, 3, 36, 3, 30)
+    body.cubicTo(3, 22, 7, 14, 14, 14)
+    body.closeSubpath()
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(body)
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(ink)
+    p.drawRect(QRectF(10.5, 20.5, 8, 2.6))      # the cross
+    p.drawRect(QRectF(13.2, 17.8, 2.6, 8))
+    p.setBrush(_accent())
+    for x, y in ((34, 19.5), (34, 25.5), (31, 22.5), (37, 22.5)):
+        p.drawEllipse(QPointF(x, y), 1.7, 1.7)
+    p.restore()
 
 
 def _panel_levels(p, ink):
@@ -3449,6 +3608,93 @@ def _hand_technical(p, ink):
     p.drawLine(QPointF(30, 41), QPointF(30, 16))
 
 
+# ---- The Components toolbar ----------------------------------------------------
+def _component_cube(p, ink, dot=True):
+    # A cube seen from a corner: the component. The accent dot marks it as
+    # the one object that every copy shares.
+    p.setBrush(Qt.NoBrush)
+    p.drawPolygon(QPolygonF([QPointF(24, 7), QPointF(39, 15), QPointF(39, 32),
+                             QPointF(24, 41), QPointF(9, 32), QPointF(9, 15)]))
+    p.drawPolyline([QPointF(9, 15), QPointF(24, 23), QPointF(39, 15)])
+    p.drawLine(QPointF(24, 23), QPointF(24, 41))
+    if dot:
+        _dot(p, 24, 23, 3.4)
+
+
+def _make_group(p, ink):
+    # Two pieces held together in one dashed frame.
+    p.setBrush(Qt.NoBrush)
+    pen = _Pen(_accent(), 2.6, Qt.DashLine)
+    p.save()
+    p.setPen(pen)
+    p.drawRoundedRect(QRectF(7, 8, 34, 32), 4, 4)
+    p.restore()
+    p.drawRect(QRectF(13, 14, 12, 12))
+    p.drawRect(QRectF(23, 24, 12, 11))
+
+
+def _make_component(p, ink):
+    _component_cube(p, ink)
+
+
+def _explode_group(p, ink):
+    # The pieces of a group moving out of its middle.
+    p.setBrush(Qt.NoBrush)
+    for x, y in ((7, 7), (29, 7), (7, 29), (29, 29)):
+        p.drawRect(QRectF(x, y, 12, 12))
+    _dot(p, 24, 24, 3.4)
+
+
+def _panel_components(p, ink):
+    # The library: a component beside the list it belongs to.
+    p.save()
+    p.translate(-6, 0)
+    p.scale(0.62, 0.62)
+    p.translate(8, 14)
+    _component_cube(p, ink, dot=False)
+    p.restore()
+    for y in (13, 24, 35):
+        p.drawLine(QPointF(30, y), QPointF(41, y))
+        _dot(p, 27, y, 1.8)
+
+
+def _panel_component_options(p, ink):
+    # The same component with its sliders: the values it is driven by.
+    p.save()
+    p.scale(0.62, 0.62)
+    p.translate(10, 4)
+    _component_cube(p, ink, dot=False)
+    p.restore()
+    for y, knob in ((34, 17), (41, 29)):
+        p.drawLine(QPointF(8, y), QPointF(40, y))
+        _dot(p, knob, y, 3.2)
+
+
+def _cut_opening(p, ink):
+    # A wall with the hole a window makes in it.
+    p.setBrush(Qt.NoBrush)
+    p.drawRect(QRectF(6, 9, 36, 30))
+    p.save()
+    p.setPen(_Pen(_accent(), 3.0))
+    p.drawRect(QRectF(17, 17, 14, 14))
+    p.restore()
+
+
+def _cut_flip(p, ink):
+    # The direction of the cut, turned the other way.
+    _solid_arrow(p, _accent(), 8, 17, 40, 17)
+    _solid_arrow(p, ink, 40, 31, 8, 31)
+
+
+def _cut_options(p, ink):
+    # The three axes the cut can run along.
+    p.setBrush(Qt.NoBrush)
+    p.drawLine(QPointF(24, 26), QPointF(40, 26))
+    p.drawLine(QPointF(24, 26), QPointF(24, 8))
+    p.drawLine(QPointF(24, 26), QPointF(10, 38))
+    _dot(p, 24, 26, 3.6)
+
+
 _DRAW = {
     "hand_double": _hand_double,
     "hand_sketch": _hand_sketch,
@@ -3462,6 +3708,11 @@ _DRAW = {
        for mode, key in enumerate(("endpoint_default", "endpoint_round", "endpoint_square", "endpoint_triangle"))},
     **_SOLID_ICONS,
     "live_opening": _live_opening,
+    "make_group": _make_group, "make_component": _make_component,
+    "explode_group": _explode_group, "panel_components": _panel_components,
+    "panel_component_options": _panel_component_options,
+    "cut_opening": _cut_opening, "cut_flip": _cut_flip,
+    "cut_options": _cut_options,
     "live_edit_piece": _live_edit_piece, "live_take_out": _live_take_out,
     "live_apply": _live_apply, "live_remove": _live_remove,
     "select": _select, "lasso": _lasso, "line": _line, "freehand": _freehand,
@@ -3477,6 +3728,7 @@ _DRAW = {
     "image": _image_icon,
     "comp_vista": _comp_vista, "comp_norte": _comp_norte,
     "comp_leyenda": _comp_leyenda, "comp_indice": _comp_indice,
+    "comp_tabla_bim": _comp_tabla_bim,
     "comp_escala": _comp_escala,
     "comp_cajetin": _comp_cajetin, "comp_flecha": _comp_flecha,
     "comp_terreno": _comp_terreno,
@@ -3514,14 +3766,21 @@ _DRAW = {
     "terrain_detail": _terrain_detail, "terrain_flip": _terrain_flip,
     "styles": _styles_icon, "fog": _fog_icon, "shadows": _shadows_icon,
     "panel_variables": _panel_variables,
+    "receive_shadows": _receive_shadows_icon,
     "panel_properties": _panel_properties, "panel_bim": _panel_bim,
     "panel_terrain": _panel_terrain, "panel_browser": _panel_browser,
     "panel_ai": _panel_ai, "panel_render": _panel_render,
+    "panel_live": _panel_live,
+    "walkthrough_play": _walkthrough_play,
+    "walkthrough_sit": _walkthrough_sit,
+    "walkthrough_exit": _walkthrough_exit,
     "shape_ball": _shape_ball, "shape_cube": _shape_cube,
     "shape_corner": _shape_corner, "shape_cloth": _shape_cloth,
     "shape_floor": _shape_floor, "shape_room": _shape_room,
     "panel_solid_inspector": _panel_solid_inspector,
     "panel_levels": _panel_levels, "panel_options": _panel_options,
+    "keyboard": _keyboard,
+    "gamepad": _gamepad,
     "layers_panel": _layers_panel, "layers_make_active": _layers_make_active,
     "layers_isolate": _layers_isolate, "layers_hide": _layers_hide,
     "layers_lock": _layers_lock, "layers_show_all": _layers_show_all,

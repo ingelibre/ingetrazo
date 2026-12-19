@@ -88,6 +88,7 @@ class Param:
     step: float = 0.0             # keeps it in "fine", only when it is not at its default. Of its slider: the step,
     fmt: str = ""                 # how the value is written
     special: str = ""             # and the word its lowest position says
+    auto_show: bool = False       # out of the simple view unless its eye is on, but it appears by itself while it applies
 
 
 def _slider(name, tab, group, key, simple=False, when=()):
@@ -100,6 +101,7 @@ def _build() -> tuple:
     sh, sk, gr = presets.SHADOW_DEFAULT, presets.SKYLINE_DEFAULT, presets.GROUND_DEFAULT
     mono = ("surface.kind", ("mono",))
     lux = ("surface.kind", ("lux",))
+    xray = ("surface.kind", ("xray",))
     lines = ("outline.on", (True,))
     water = ("finish.kind", ("watercolour",))
     hatched = ("shadows.draw", ("lines", "cross", "dots"))
@@ -108,6 +110,7 @@ def _build() -> tuple:
     picture = ("background.kind", ("picture",))
     flat = ("background.kind", ("flat",))
     ground = ("ground.on", (True,))
+    custom_ground = ("ground.type", ("custom",))       # (and the ground on: ``applies`` follows the chain)
     textured = ("finish.texture", ("paper", "rough", "canvas", "image"))
     skyline = ("skyline.type", ("mountains", "hills", "forest", "city"))
     return (
@@ -115,6 +118,10 @@ def _build() -> tuple:
         Param("ambient.look", "main", "ambient", "Look", "choice", "clear", choices=tuple(presets.ORDER), simple=True),
         _slider("dof", "main", "camera", "camera.dof", simple=True),
         _slider("focus", "main", "camera", "camera.focus", simple=True),
+        _fine("camera.fstop", "main", "camera", "Aperture (f-stop)", "number", 0.0, 0.0, 32.0, 0.1, "f/{:.1f}", special="Automatic",
+              hint="The lens's f-number: the smaller, the stronger the blur. Automatic follows «Depth of field»; a number sets the "
+                   "aperture itself, also with depth of field at 0. At the distances of a building a real lens (f/1.4 and up) "
+                   "blurs very little"),
         Param("quality.level", "main", "quality", "Quality", "int", 1, 0, 2, simple=True),
         Param("quality.width", "main", "quality", "Width", "int", 1920, 320, 16384, simple=True),
         Param("quality.engine", "main", "quality", "Engine", "choice", "auto", choices=("auto", "eevee", "cycles")),
@@ -123,11 +130,15 @@ def _build() -> tuple:
         Param("quality.preview_quality", "main", "quality", "Preview quality", "choice", "normal",
               choices=("fast", "normal", "high"), local=True),
         # -- Style: the surface
-        Param("surface.kind", "style", "surface", "Surface", "choice", "real", choices=("real", "mono", "paper", "lux"), simple=True),
+        Param("surface.kind", "style", "surface", "Surface", "choice", "real", choices=("real", "mono", "paper", "lux", "xray"), simple=True),
         Param("surface.material", "style", "surface", "Material", "text", "", when=mono, simple=True),
         Param("surface.colour", "style", "surface", "Colour", "colour", WHITE, when=mono, simple=True, colour_space="linear"),
         Param("surface.keep_glass", "style", "surface", "Keep glass and water", "bool", True, when=mono),
         Param("surface.lux_max", "style", "surface", "Scale up to", "number", 0.0, 0.0, 1e6, when=lux, simple=True),
+        Param("surface.xray_opacity", "style", "surface", "Opacity", "number", 0.08, 0.02, 0.5, when=xray, simple=True,
+              hint="How much of every material is left face-on: low is see-through."),
+        Param("surface.xray_edge", "style", "surface", "Profile opacity", "number", 0.6, 0.0, 1.0, when=xray, simple=True,
+              hint="How much the surfaces seen at a slant, the edges and the thickness, come back."),
         # -- Style: the outline
         Param("outline.on", "style", "outline", "Outlines", "bool", False, simple=True),
         Param("outline.width", "style", "outline", "Thickness", "number", 0.0, 0.0, 4.0, when=lines, simple=True,
@@ -136,6 +147,8 @@ def _build() -> tuple:
               simple=True, colour_space="linear"),
         Param("outline.hand", "style", "outline", "Irregular stroke", "number", 0.0, 0.0, 1.0, when=lines, simple=True),
         Param("outline.extend", "style", "outline", "Line extension", "number", 0.0, 0.0, 1.0, when=lines, simple=True),
+        Param("outline.through_glass", "style", "outline", "Outlines through glass", "bool", True, when=lines,
+              hint="The outlines of what is behind a pane of glass are drawn too, fainter the more opaque the glass"),
         # -- Style: the finish
         Param("finish.kind", "style", "finish", "Finish", "choice", "none", choices=("none", "watercolour"), simple=True),
         Param("finish.wetness", "style", "finish", "Wetness", "number", 0.5, 0.0, 1.0, when=water, simple=True),
@@ -151,6 +164,7 @@ def _build() -> tuple:
               when=textured, simple=True),
         # -- Style: the picture
         _slider("exposure_bias", "style", "image", "image.exposure_bias", simple=True),
+        _slider("highlights", "style", "image", "image.highlights", simple=True),
         _slider("warmth", "style", "image", "image.warmth", simple=True),
         _slider("saturation", "style", "image", "image.saturation", simple=True),
         _slider("vignette", "style", "image", "image.vignette"),
@@ -159,7 +173,7 @@ def _build() -> tuple:
         _fine("surface.albedo_cap", "style", "surface", "Whitest material", "number", 0.8, 0.5, 1.0, 0.01, "{:.0%}",
               hint="No material reflects more than this: white walls keep their shades"),
         _fine("image.contrast", "style", "image", "Tone contrast", "choice", "", choices=tuple(CHOICE_NAMES["image.contrast"])),
-        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN,
+        _fine("image.kelvin", "style", "image", "White balance", "number", 3900.0, 3900.0, 12000.0, 100.0, "{:.0f} K", special=OWN, simple=True,
               hint="The light that comes out white, in kelvin: higher gives a warmer picture. «Warmth» still adds to it"),
         _fine("image.tint", "style", "image", "Green–magenta tint", "number", 0.0, -50.0, 50.0, 1.0, "{:+.0f}"),
         _fine("image.bloom", "style", "image", "Bloom", "number", -0.05, -0.05, 1.0, 0.05, "{:.0%}", special=OWN,
@@ -204,6 +218,8 @@ def _build() -> tuple:
         Param("background.kind", "environment", "background", "Show", "choice", "sky", choices=("sky", "pano", "picture", "flat", "transparent"), simple=True),
         Param("background.paper_sky", "environment", "background", "Paper instead of the sky", "bool", False,
               hint="The sky is left out and paper (or the plain colour) is put behind: what the old Sketch style did"),
+        Param("background.sync_style_pano", "environment", "background", "Same background as the style", "bool", False, local=True,
+              hint="A preference of the program, not of the drawing: the 360° panorama is shared with the drawing's style"),
         Param("pano.path", "environment", "background", "Image", "path", None, when=pano, optional=True, simple=True),
         Param("pano.rotation", "environment", "background", "Rotation", "number", 0.0, 0.0, 360.0, when=pano, simple=True),
         Param("pano.brightness", "environment", "background", "Panorama brightness", "number", 0.0, -3.0, 3.0, when=pano),
@@ -222,8 +238,8 @@ def _build() -> tuple:
         Param("ground.offset", "environment", "ground", "Height", "number", gr["offset"], -10.0, 10.0, when=ground),
         Param("ground.radius", "environment", "ground", "Size", "number", gr["ground_radius"], 0.0, 5000.0, when=ground),
         Param("ground.grass_radius", "environment", "ground", "Grass radius", "number", gr["grass_radius"], 0.0, 500.0, when=ground),
-        Param("ground.material", "environment", "ground", "Material", "text", None, when=ground, optional=True),
-        Param("ground.material_tile", "environment", "ground", "Material size", "number", 0.0, 0.0, 100.0, when=ground),
+        Param("ground.material", "environment", "ground", "Material", "text", None, when=custom_ground, optional=True, auto_show=True),
+        Param("ground.material_tile", "environment", "ground", "Material size", "number", 0.0, 0.0, 100.0, when=custom_ground, auto_show=True),
         # -- Environment: the far skyline
         Param("skyline.type", "environment", "horizon", "Skyline", "choice", sk["type"], choices=("",) + tuple(presets.SKYLINE_TYPES), simple=True),
         Param("skyline.height", "environment", "horizon", "Peak height", "number", sk["height"], 0.5, 20.0, when=skyline, simple=True),
@@ -249,7 +265,7 @@ def _build() -> tuple:
         _cut("rim", "rim.on", "Outline of the cap"),
         _cut("rim", "rim.width", "Thickness"),
         _cut("rim", "rim.colour", "Colour"),
-        _cut("rim", "rim.hand", "Hand"),
+        _cut("rim", "rim.hand", "Irregular stroke"),
         _cut("rim", "rim.ink", "Ink"),
         _cut("cutlight", "cutlight.mode", "Light"),
     )
@@ -279,7 +295,7 @@ def fine_clean(values) -> dict:
 
 
 #: The settings that are sliders of the old format: new key -> its name there.
-SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.warmth": "warmth",
+SLIDER_KEYS = {"camera.dof": "dof", "camera.focus": "focus", "image.exposure_bias": "exposure_bias", "image.highlights": "highlights", "image.warmth": "warmth",
                "image.saturation": "saturation", "image.vignette": "vignette", "image.ao": "ao", "image.ao_distance": "ao_distance",
                "sky.sun_scale": "sun_scale", "sky.clouds": "clouds", "sky.stars": "stars", "sky.moon": "moon",
                "fog.amount": "fog", "fog.start": "fog_start"}

@@ -56,6 +56,10 @@ def build_scope(viewport, scope: dict | None = None) -> dict:
         QVector3D=QVector3D, Mesh=Mesh, Group=Group, Vertex=Vertex,
         Edge=Edge, Face=Face, Layer=Layer)
     scope.update(_recipe_helpers(viewport.scene))
+    # The public sheets API (#1505): sheets.list(), sheets.add_frame(...)…
+    from core.sheets_api import SheetsAPI
+    scope["sheets"] = SheetsAPI(viewport.scene,
+                                getattr(viewport, "camera", None))
     return scope
 
 
@@ -417,24 +421,80 @@ def _tidy_groups(scene) -> None:
         scene.groups[:] = tidy
 
 
+def run_step(viewport, fn, *, watch_groups: bool = False) -> dict:
+    """``fn(scene)`` as ONE undoable step, rolled back whole on error, no
+    undo entry if nothing changed: what ``run_python`` and the bridge's
+    sheet tools share. Returns ``{result, error, changed}``, ``result``
+    being what ``fn`` returned. ``watch_groups``: what ``fn`` changes inside
+    groups belongs to the step too (a script, #1943)."""
+    history = viewport.history
+    scene = viewport.scene
+    version_before = scene.version
+    #: Version bumps ``fn`` made itself (an API call that reports a change
+    #: bumps it): those keep the document dirty even when the snapshot
+    #: finds nothing different.
+    own_bumps = [0]
+    out: dict = {}
+    #: What ``fn`` itself raised, if it did.
+    raised: list = []
+
+    def mutate(_scene) -> None:
+        v_in = _scene.version
+        try:
+            out["result"] = fn(_scene)
+        except Exception as exc:
+            raised.append(f"{type(exc).__name__}: {exc}")
+            raise
+        finally:
+            own_bumps[0] = _scene.version - v_in
+
+    cmd = SnapshotImport(mutate, history if watch_groups else None)
+    saved_redo = list(history.redo_stack)
+    history.execute(cmd)
+    # A refused command is rolled back but reported as last_rejected, not
+    # last_error. Only count it when cmd itself missed the undo stack: code
+    # may run a refused command of its own and still succeed.
+    committed = bool(history.undo_stack) and history.undo_stack[-1] is cmd
+    error = history.last_error or (
+        None if committed else history.last_rejected)
+    if history.last_error and raised and watch_groups:
+        # The script's own exception: ``last_error`` names the command that
+        # wrapped it, which says nothing to whoever wrote the script.
+        error = raised[0]
+    changed = True
+    if error is None:
+        unchanged = not cmd.changed
+        if (unchanged and history.undo_stack
+                and history.undo_stack[-1] is cmd):
+            history.undo_stack.pop()
+            history.redo_stack[:] = saved_redo
+            changed = False
+            # The command's own machinery bumped ``version`` (the snapshot
+            # command does on every run): nothing changed, so those bumps are
+            # view-only and ``content_version`` — what «unsaved changes»
+            # compares — stays put. Left as content, «x = 1» answered
+            # «changed: False» and still marked the document modified, and
+            # the agent's shutdown was then refused (0.6.3 modelling test,
+            # 20-11). ``version`` still moves on, so every cache refreshes.
+            machinery = scene.version - version_before - own_bumps[0]
+            if machinery > 0:
+                scene.view_version += machinery
+    else:
+        changed = False
+    viewport.notify_scene_changed()
+    return {"result": out.get("result"), "error": error, "changed": changed}
+
+
 def run_transactional(viewport, code: str, scope: dict) -> dict:
     """Execute ``code`` exactly like the Python Console: one undoable step,
     rolled back whole on error, no undo entry if nothing changed. Returns
     {stdout, stderr, error, changed}."""
     build_scope(viewport, scope)
-    history = viewport.history
     out_buf, err_buf = io.StringIO(), io.StringIO()
-    scene = viewport.scene
-    version_before = scene.version
-    #: Version bumps the agent's own code made (an API call that reports a
-    #: change bumps it): those keep the document dirty even when the
-    #: snapshot finds nothing different.
-    code_bumps = [0]
 
-    def mutate(_scene) -> None:
+    def run(_scene) -> None:
         old_out, old_err = sys.stdout, sys.stderr
         sys.stdout, sys.stderr = out_buf, err_buf
-        v_in = _scene.version
         try:
             try:
                 compiled = compile(code, "<ai>", "eval")
@@ -454,40 +514,10 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
             raise
         finally:
             sys.stdout, sys.stderr = old_out, old_err
-            code_bumps[0] = _scene.version - v_in
 
-    cmd = SnapshotImport(mutate)
-    saved_redo = list(history.redo_stack)
-    history.execute(cmd)
-    # A refused command is rolled back but reported as last_rejected, not
-    # last_error. Only count it when cmd itself missed the undo stack: code
-    # may run a refused command of its own and still succeed.
-    committed = bool(history.undo_stack) and history.undo_stack[-1] is cmd
-    error = history.last_error or (
-        None if committed else history.last_rejected)
-    changed = True
-    if error is None:
-        unchanged = not cmd.changed
-        if (unchanged and history.undo_stack
-                and history.undo_stack[-1] is cmd):
-            history.undo_stack.pop()
-            history.redo_stack[:] = saved_redo
-            changed = False
-            # The command's own machinery bumped ``version`` (the snapshot
-            # command does on every run): nothing changed, so those bumps are
-            # view-only and ``content_version`` — what «unsaved changes»
-            # compares — stays put. Left as content, «x = 1» answered
-            # «changed: False» and still marked the document modified, and
-            # the agent's shutdown was then refused (0.6.3 modelling test,
-            # 20-11). ``version`` still moves on, so every cache refreshes.
-            machinery = scene.version - version_before - code_bumps[0]
-            if machinery > 0:
-                scene.view_version += machinery
-    else:
-        changed = False
-    viewport.notify_scene_changed()
+    step = run_step(viewport, run, watch_groups=True)
     return {"stdout": out_buf.getvalue(), "stderr": err_buf.getvalue(),
-            "error": error, "changed": changed}
+            "error": step["error"], "changed": step["changed"]}
 
 
 # ---- Provider layer (mirrors IngePresupuestos ai_specs) ---------------------
@@ -866,9 +896,34 @@ def _urlopen(url: str, headers: dict, payload: bytes | None = None,
         sleep(wait)
 
 
+#: Seconds to wait for a model's answer, unless the user says otherwise.
+DEFAULT_TIMEOUT = 180.0
+
+
+def answer_timeout() -> float:
+    """How long a chat turn waits for the model (#1871): the environment
+    variable ``INGETRAZO_AI_TIMEOUT`` (seconds) wins, then the setting
+    ``ia/timeout``, then :data:`DEFAULT_TIMEOUT`. A big local model on a
+    modest machine can think for many minutes before its first byte; a
+    value below 10 s or not a number is ignored."""
+    import os
+    raw = os.environ.get("INGETRAZO_AI_TIMEOUT")
+    if raw is None:
+        try:
+            from PySide6.QtCore import QSettings
+            raw = QSettings().value("ia/timeout", None)
+        except Exception:  # noqa: BLE001 — no Qt: the default
+            raw = None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT
+    return value if value >= 10.0 and value == value else DEFAULT_TIMEOUT
+
+
 def chat(provider: str, model: str, api_key: str, system: str,
          messages: list, ollama_url: str = "http://localhost:11434",
-         timeout: float = 180.0, max_tokens: int = 4096,
+         timeout: float | None = None, max_tokens: int = 4096,
          retries: int = 4, on_retry=None,
          session_id: str | None = None) -> str:
     """One blocking chat turn. Raises with a readable message on failure —
@@ -877,6 +932,8 @@ def chat(provider: str, model: str, api_key: str, system: str,
     url, headers, payload = build_request(
         provider, model, api_key, system, messages, ollama_url, max_tokens,
         session_id)
+    if timeout is None:
+        timeout = answer_timeout()
     raw = _urlopen(url, headers, payload, timeout,
                    retries=retries, on_retry=on_retry)
     return parse_reply(provider, raw, style=wire_style(provider, model))

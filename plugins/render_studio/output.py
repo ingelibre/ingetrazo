@@ -10,6 +10,7 @@ Kept in the document with the other settings (``settings["output"]``)::
       "format": "png",             # png png16 jpeg tiff16 exr
       "jpeg_quality": 92,
       "transparent": false,        # the sky left transparent (png, png16, tiff16, exr)
+      "outlines": true,            # the outlines also go out as an SVG, and as a layer of the PSD (when the style draws them)
       "projection": "normal",      # "normal", "flat" (a cylindrical panorama: verticals stay straight) or
                                    # "360" (equirectangular, 2:1, all round); panoramas render with Cycles
       "angle": 180                 # "flat": the horizontal angle covered, degrees
@@ -58,7 +59,8 @@ FORMAT_ORDER = ("png", "jpeg", "png16", "tiff16", "exr")
 
 PROJECTIONS = ("normal", "flat", "360")
 DEFAULT = {"size": "view", "height": 1080, "dpi": 300, "format": "png", "jpeg_quality": 92, "transparent": False,
-           "projection": "normal", "angle": 180}
+           "projection": "normal", "angle": 180, "distances": False, "materials": False, "light": False, "occlusion": False, "layers_file": False,
+           "outlines": True}
 
 
 def _int(v, lo, hi, default):
@@ -85,7 +87,33 @@ def clean(raw) -> dict:
     out["transparent"] = bool(raw.get("transparent", False)) and FORMATS[out["format"]][3]
     out["projection"] = raw.get("projection") if raw.get("projection") in PROJECTIONS else "normal"
     out["angle"] = _int(raw.get("angle"), 30, 360, DEFAULT["angle"])
+    # The distances of the picture (to retouch fog, depth of field and the sky) are for the pictures the window retouches.
+    # (the same for the materials of the picture, to retouch one at a time).
+    # The layers kept are for the window's retouching (the pictures it retouches) and, the same ticks, for the layers of a PSD beside the
+    # picture (any format): a PSD only has what is ticked, and the simplest (the picture's light) when nothing is.
+    normal = out["projection"] == "normal"
+    out["layers_file"] = bool(raw.get("layers_file", False)) and normal
+    out["outlines"] = bool(raw.get("outlines", True)) and normal
+    use = (FORMATS[out["format"]][4] or out["layers_file"]) and normal
+    for key in LAYER_KEYS:
+        out[key] = bool(raw.get(key, False)) and use
+    out["occlusion"] = out["occlusion"] and out["layers_file"]               # (only a PSD has it)
+    if out["layers_file"] and not any(out[k] for k in LAYER_KEYS):
+        out["light"] = True
     return out
+
+
+#: The layers a render can keep, in the order of the panel: each is for the window's retouching and for the PSD's layers.
+LAYER_KEYS = ("distances", "materials", "light", "occlusion")
+
+
+def psd_parts(out: dict) -> list:
+    """What goes into the PSD besides the picture: ``light`` (sky, emission, glass, direct light, bounced light, reflections), ``depth``,
+    ``materials`` (a folder of masks) and ``occlusion``; empty without a PSD."""
+    out = clean(out)
+    if not out["layers_file"]:
+        return []
+    return [p for k, p in (("light", "light"), ("distances", "depth"), ("materials", "materials"), ("occlusion", "occlusion")) if out[k]]
 
 
 def mm_to_px(mm: float, dpi: int) -> int:
@@ -146,8 +174,11 @@ def blender_settings(out: dict) -> dict:
     if out["format"] == "jpeg":
         s["quality"] = out["jpeg_quality"]
     s["color_mode"] = "RGBA" if out["transparent"] and alpha else "RGB"
+    can = _retouch                                   # (the window only retouches 8-bit pictures: the other formats keep layers for the PSD only)
     return {"format": out["format"], "extension": ext, "image_settings": s,
-            "transparent": out["transparent"] and alpha, "projection": out["projection"], "angle": out["angle"]}
+            "transparent": out["transparent"] and alpha, "projection": out["projection"], "angle": out["angle"],
+            "depth": out["distances"] and can, "keep_materials": out["materials"] and can, "keep_light": out["light"] and can,
+            "psd_layers": out["layers_file"], "psd_parts": psd_parts(out)}
 
 
 def extension(fmt: str) -> str:

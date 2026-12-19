@@ -58,6 +58,9 @@ reports and the work they carried); they also come first in Help ▸ About.
     when an offset ring is cut twice (#1723).
     For 0.6.5: the Rectangle's snap to a point no longer moved by the square
     cue (#1794).
+    For 0.6.6: real arcs and circles in the DXF that extensions write
+    (#1950), and the request for the mouse wheel to zoom the sheets as it
+    zooms the model.
 
 ★ Rafael García Rodríguez — "Rafael 3D" (youtube.com/@Rafa3D)
     Draftsman and 3D modelling reviewer.
@@ -262,6 +265,9 @@ FG-RVT  (github.com/FG-RVT)
     arms the tool, the release commits the drag, the distance stays ready
     to retype, a dashed line shows what it is locked onto, and the drag
     previews the real result on split faces.
+    For 0.6.6: point clouds moved, rotated and scaled with the usual tools,
+    their snapping switch, one copy on the graphics card and linked
+    .copc.laz files (#1920, #1925, #1926).
 
 Guy Wydouw  (github.com/GWydouw)
     Eight macOS regressions fixed in text layout, frame colours and tests
@@ -322,6 +328,7 @@ ChangWoo Lee <ultracat.lcw@gmail.com>  (github.com/ultracat)
     installer (#1832, #1834), and a NaN or infinite normal shaded as a
     degenerate face, with arc points worked out in double precision (#1635,
     #1749, #1750).
+    For 0.6.6: two tests made to pass on macOS (#1876).
 
 nonasige-ui  (github.com/nonasige-ui)
     Japanese translation of the interface.
@@ -352,6 +359,8 @@ pkoska  (github.com/pkoska)
     (#899).
     For 0.6.0: DWG conversion that no longer freezes the window, with a
     Cancel button (#401, #904).
+    For 0.6.6: DXF export with a header, the document's units and its
+    line types, so other programs read it as vectors at its size (#906, #428).
 
 Matt Van Horn  (github.com/mvanhorn)
     The AI Assistant no longer crashes in the Flatpak (#706).
@@ -443,6 +452,9 @@ tony1233200  (github.com/tony1233200)
     on locked layers (#1516), the tape's Ctrl mode (#1688), the depth cue
     ignoring offscreen edges (#1670), translated IFC class names in the BIM
     panel (#1601) and a deferred mesh keeping its faces (#1551).
+    For 0.6.6: Cut Opening leaves its rim on the active layer and the wall
+    on its own (#1567), and Camera from Photo no longer mirrors a photo
+    taken from the red axis side, with «Show the other side» (#1565, #1553).
 
 Bogdan Demchenko  (github.com/hamzah1985)
     Extension toolbars back where they were saved after the asynchronous
@@ -469,6 +481,8 @@ nicolasmarc  (github.com/nicolasmarc)
     faces (#878, #879).
     For 0.6.1: each DXF mesh part merged on its own and one named component
     per part for assembly blocks (#1160).
+    For 0.6.6: the request for a game engine for extensions (#1880):
+    moving objects kept on the graphics card, textures and collisions.
 
 BastelBaus  (github.com/BastelBaus)
     DAE imports that keep the file's groups, nested as in the file (#919).
@@ -491,6 +505,10 @@ BastelBaus  (github.com/BastelBaus)
     (#1707), sheet section marks that skip planes on a hidden layer (#1690),
     the sheet index past the last page (#1792) and deterministic tests
     (#1722).
+    For 0.6.6: on the sheets, a BIM table with pictures of the objects
+    and {bim:…} fields (#1893, #1922, #1904), view titles with their folder (#1692), a PDF whose sheet index
+    links to its pages (#1720) and plan sets (#1545); sheets, scenes and
+    videos over the AI bridge (#1544, #1715); layers in GLB (#1685).
 
 David  (github.com/Booshdag-io)
     The choice of tool cursor in Preferences: the tool's icon, the classic
@@ -512,6 +530,8 @@ Oleksandr Bolotov (https://github.com/bolotov)
     For 0.6.2: missing Ukrainian strings and fixes (#1295).
     For 0.6.4: confirming on macOS the preview of a Push/Pull of several faces
     (#1571).
+    For 0.6.6: the request for hinges: a group turned into a door, lid,
+    drawer or slider.
 
 Amer Alhlhli (https://github.com/Alhlhli)
     Arabic translation of the interface.
@@ -551,6 +571,7 @@ David Mavrov  (github.com/davidsmavrov-debug)
     For 0.6.5: radius and diameter dimensions (#1644, #1667), zooming with
     the wheel without leaving a sheet view being edited (#1536), and steadier
     variables, Entity Info and first paint (#1786).
+    For 0.6.6: seven contributed translations polished (#1884).
 
 KuoYaMu  (github.com/KuoYaMu)
     The Traditional Chinese translation (#1099).
@@ -626,14 +647,23 @@ moominot  (github.com/moominot)
     section cut showing the whole model in its frame (#1590).
     Dynamic components in the core (core/dynamic): the redraw, the options
     and the attributes editor are adapted from the «dc_tools» extension.
+    For 0.6.6: Cut Opening through walls of layers, with a depth, an outline and a
+    Components toolbar (#1911); Make Group, Make Component and Explode
+    inside an open group or component (#1923); the live view of Render Studio sending
+    Blender only what changed (#1912); .skp export keeping dynamic
+    components (#1897); Scale and dynamic components (#1872, #1910);
+    panels kept on the screen (#1895); white clouds again (#1894).
 
 renancadastros01-gif  (github.com/renancadastros01-gif)
     For 0.6.3: Push/Pull bases kept with Ctrl stay sound and cracked
     results are refused (#1155).
+    For 0.6.6: section planes and scenes written to IFC as drawings
+    (#1907).
 
 Henry Salinas Flores  (github.com/salinashf)
     Quito, Ecuador.
     For 0.6.3: camera roll with a 3D mouse (#1406).
+    For 0.6.6: navigation with a gamepad (#1913).
 
 sneffetsd  (github.com/sneffetsd)
     For 0.6.3: a preference to swap orbit and pan on the middle button
@@ -689,6 +719,8 @@ Spirou4D  (github.com/Spirou4D)
 Ronaldo Alves  (github.com/ronaldogalves)
     For 0.6.5: on the sheets, a shape's size typed while drawing it and
     pictures that resize in proportion (#448).
+    For 0.6.6: title-block fields in every language (#1901) and restoring a
+    picture's proportions (#1898).
 
 Debarghya Saha  (github.com/debarghyaRONIN)
     For 0.6.5: sheet lines drawn and stretched by their two ends (#260).
@@ -709,3 +741,33 @@ lutrigame-code  (github.com/lutrigame-code)
 FirstLine 3D  (github.com/firstline3d)
     For 0.6.5: the report of subtracting an aligned cylinder that left an
     open result (#1845).
+
+이유노 (Leeyuno0419)  (github.com/Leeyuno0419)
+    For 0.6.6: a standard sheet view shows the whole model through a live
+    section box (#1886).
+
+ToS (SteBuTOS)  (github.com/SteBuTOS)
+    For 0.6.6: STL export of the selected objects only (#1873).
+
+Dmitry Wolf (diimdeep)  (github.com/diimdeep)
+    For 0.6.6: the report of the Mac trackpad zooming out much faster than
+    in (#1887).
+
+jftabellano-hub  (github.com/jftabellano-hub)
+    For 0.6.6: the report of rings inside a raised frame that would not
+    push up (#1853).
+
+Flávio Martil  (github.com/flaviomartil)
+    For 0.6.6: the Linux ARM64 packages and their check in CI (#1918).
+
+Sebastian (sebaapg1)  (github.com/sebaapg1)
+    For 0.6.6: two fingers on the Mac trackpad pan the view, with Shift or
+    Option to orbit and Ctrl to zoom (#1938).
+
+Jaceguay Zukoski  (github.com/jaceguay)
+    For 0.6.6: the report of Push/Pull flattening the sides of finely
+    segmented outlines (#1942).
+
+j-or-ge  (github.com/j-or-ge)
+    For 0.6.6: the report of Push/Pull leaving some faces without volume
+    (#1946).

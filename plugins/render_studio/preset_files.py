@@ -25,6 +25,7 @@ FILE_KEY = user_presets.FILE_KEY
 #: The parts of the settings that are not of the look.
 NOT_OF_THE_LOOK = ("section", "output", "engine", "quality", "width")
 CAMERA_SLIDERS = ("dof", "focus")
+CAMERA_FINE = ("camera.fstop",)                     # the finer settings that are the camera's: no preset keeps them
 MAX_ASSET = 400 * 1024 * 1024
 MAX_THUMB = 8 * 1024 * 1024
 _ASSET_KEYS = ("hdri", "backdrop")
@@ -39,6 +40,9 @@ def look_of(settings: dict) -> dict | None:
     for key in NOT_OF_THE_LOOK:
         data.pop(key, None)
     data["sliders"] = {k: v for k, v in data["sliders"].items() if k not in CAMERA_SLIDERS}
+    fine = {k: v for k, v in (data.pop("fine", None) or {}).items() if k not in CAMERA_FINE}
+    if fine:
+        data["fine"] = fine
     return data
 
 
@@ -49,6 +53,9 @@ def apply_to(current: dict, preset: dict) -> dict:
     out = dict(current)
     out.pop("fine", None)                                  # the finer settings are of the look: none unless the preset has them
     out.update({k: v for k, v in look.items() if k != "sliders"})
+    camera = {k: v for k, v in (current.get("fine") or {}).items() if k in CAMERA_FINE}
+    if camera:
+        out["fine"] = dict(out.get("fine") or {}, **camera)
     block, _ambience = presets.studio(look.get("look", "clear"))
     sliders = {}
     for key, (_label, _lo, _hi, default, _unit) in presets.SLIDERS.items():
@@ -79,6 +86,8 @@ def builtins() -> list:
         # every face pure white, nothing shaded: only the edges that are seen
         ("lines", "Line drawing", _built(surface__kind="paper", outline__on=True, outline__width=1.0, background__paper_sky=True,
                                          background__kind="flat", ground__on=False, shadows__floor=False)),
+        # every material see-through by angle, with the outlines that make it read (only in the render; the materials are not changed)
+        ("xray", "X-ray", _built(surface__kind="xray", outline__on=True, outline__width=0.8, outline__through_glass=True)),
         ("lux", "Light analysis", _built(surface__kind="lux", outline__on=True, outline__width=0.8)),
     ]
 

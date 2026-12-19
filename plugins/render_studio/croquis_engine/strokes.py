@@ -320,10 +320,11 @@ def _overshoot(rng, reach: float, corner: bool, goes_on: bool, s: float,
 
 
 def strokes_for(segs: np.ndarray, kinds, style: LineStyle,
-                height_px: float, weight=None, straight: bool = False) -> list:
+                height_px: float, weight=None, straight: bool = False, fade=None) -> list:
     """The ink strokes for ``segs`` ((N, 4) pixels: x0, y0, x1, y1).
     ``kinds`` (N,) marks outlines (True: drawn heavier), or None;
-    ``weight`` (N,) thins a line (1 as usual; :func:`simplify`'s), or None."""
+    ``weight`` (N,) thins a line (1 as usual; :func:`simplify`'s), or None; ``fade`` (N,) the share of its ink a line keeps (seen
+    through glass), or None."""
     segs = np.asarray(segs, dtype=np.float64).reshape(-1, 4)
     s = height_px / REFERENCE_HEIGHT
     corners, goes_on, _pairs = end_joins(segs, tol=max(1.5, 2.0 * s))
@@ -338,7 +339,7 @@ def strokes_for(segs: np.ndarray, kinds, style: LineStyle,
         heavy = kinds is not None and bool(kinds[i])
         wt = 1.0 if weight is None else float(weight[i])
         width = style.width * s * (style.profile_scale if heavy else 1.0) * wt
-        opacity = style.opacity * (0.6 + 0.4 * wt)
+        opacity = style.opacity * (0.6 + 0.4 * wt) * (1.0 if fade is None else float(fade[i]))
         # Overshoot at corners only; short lines overshoot less.
         u = rng.uniform(5.0, 14.0)
         reach = style.overshoot * h * s * u

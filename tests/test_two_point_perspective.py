@@ -102,9 +102,10 @@ def test_the_quick_buttons_follow_the_camera(tmp_path, monkeypatch):
         views_tb = win.toolbars["views"].actions()
         assert all(a in views_tb for a in acts.values())
         # the Camera menu holds the very same actions (one shortcut each)
+        from tests.menu_flat import deep
         cam_menu = next(m.menu() for m in win.menuBar().actions()
-                        if m.menu() and acts["two_point"] in m.menu().actions())
-        assert all(a in cam_menu.actions() for a in acts.values())
+                        if m.menu() and acts["two_point"] in deep(m.menu()))
+        assert all(a in deep(cam_menu) for a in acts.values())
         assert acts["perspective"].isChecked()
         acts["two_point"].trigger()
         assert win.viewport.camera.projection_mode() == "two_point"

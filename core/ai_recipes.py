@@ -77,7 +77,15 @@ viewport.update()
 - LÁMINA (hoja del compositor para imprimir; «lámina»/«sheet»/«layout», \
 NO es una capa): c = sheet("Planta", paper="A3", landscape=True) — la crea \
 con un marco de vista y aparece sola en las pestañas de láminas. Borrar: \
-scene.compositions.remove(c) (queda al menos una si había).
+scene.compositions.remove(c) (queda al menos una si había). Para EDITAR \
+láminas usa la API estable sheets (lugares desde 1): sheets.list(), \
+sheets.get("Planta"), sheets.add_frame("Planta", view="Corte A", scale=50, \
+fit="content"), sheets.update_frame(...), sheets.set_title_block("all", \
+fields=[["PROYECTO", "{proyecto}"]]), sheets.list_scenes(), \
+sheets.update_scene(e, name=...) (los marcos siguen el nombre nuevo), \
+sheets.update("Planta", folder="Planos") (carpetas), \
+sheets.create_set("Tejado", sheets=["Planta", "Cubierta"]) (juegos de \
+láminas por destinatario) — nunca métodos _privados del compositor.
 - MARCO DE VISTA de una lámina: f = c.frames[0]; f.view_key = \
 "scene:<nombre>" lo llena con esa escena guardada (el nombre exacto de \
 list_scenes), "std:top"/"std:front"/… con una vista estándar y \
@@ -85,6 +93,10 @@ list_scenes), "std:top"/"std:front"/… con una vista estándar y \
 además f.perspective = True (si no, sale en paralela y recortada).
 - CAPA / ETIQUETA: ly = Layer("Muros"); layers.append(ly); g.layer = \
 "Muros". En layers solo van objetos Layer, nunca textos.
+- FÍSICA (cuerpos rígidos, si app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — el modelo \
+fijo; b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position.
 - print(...) para reportar datos (breve: el resultado viaja cada turno)."""
 
 #: What the engine guarantees, and what the model should not waste turns on.
@@ -168,7 +180,15 @@ viewport.update()
 - SHEET (a composer page to print; «sheet»/«layout»/«lámina», it is NOT \
 a layer): c = sheet("Plan", paper="A3", landscape=True) — creates it with \
 a view frame and it shows up in the sheet tabs on its own. Delete: \
-scene.compositions.remove(c) (at least one stays if there was one).
+scene.compositions.remove(c) (at least one stays if there was one). To \
+EDIT sheets use the stable sheets API (places count from 1): sheets.list(), \
+sheets.get("Plan"), sheets.add_frame("Plan", view="Section A", scale=50, \
+fit="content"), sheets.update_frame(...), sheets.set_title_block("all", \
+fields=[["PROJECT", "{proyecto}"]]), sheets.list_scenes(), \
+sheets.update_scene(e, name=...) (the frames follow the new name), \
+sheets.update("Plan", folder="Plans") (folders), \
+sheets.create_set("Roof", sheets=["Plan", "Roof plan"]) (sets of sheets \
+per recipient) — never the composer's _private methods.
 - A sheet's VIEW FRAME: f = c.frames[0]; f.view_key = "scene:<name>" \
 fills it with that saved scene (the exact name from list_scenes), \
 "std:top"/"std:front"/… with a standard view and "__current__" with the \
@@ -176,6 +196,10 @@ live camera. A scene in perspective also needs f.perspective = True \
 (otherwise it comes out parallel and cropped).
 - LAYER / TAG: ly = Layer("Walls"); layers.append(ly); g.layer = \
 "Walls". Only Layer objects go into layers, never strings.
+- PHYSICS (rigid bodies, if app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — the model, \
+fixed; b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position.
 - print(...) to report data (keep it short: the result travels every \
 turn)."""
 

@@ -391,7 +391,7 @@ class InstancingMixin:
             return (id(g), id(m), serial,
                     tuple(xf.data()) if xf is not None else None,
                     g.layer, bool(g.billboard), bool(g.hidden),
-                    bool(getattr(g, "locked", False)),
+                    bool(getattr(g, "locked", False)), g.shadow_flags,
                     _material_sig(getattr(g, "material", None)))
 
         pv = getattr(self, "_preview_groups", None) or ()
@@ -766,7 +766,7 @@ class InstancingMixin:
         ctx = self.scene.edit_group
 
         def walk(node, world, dentro=None, hidden=False, forced=forced,
-                 inherited=None, paint=None):
+                 inherited=None, paint=None, shadow_flags=group.shadow_flags):
             """``dentro`` = the first-level child of the open context this
             subtree hangs from, or ``None`` outside it. ``paint`` = the
             nearest painted container above the subtree.
@@ -806,6 +806,9 @@ class InstancingMixin:
                 # Hide on an object takes its whole subtree along, and a
                 # hidden child stays hidden inside a visible parent.
                 proxy.hidden = hidden or bool(child.hidden)
+                flags = shadow_flags | child.shadow_flags
+                proxy.casts_shadows = not bool(flags & 1)
+                proxy.receives_shadows = not bool(flags & 2)
                 # An unpainted piece wears the nearest painted container
                 # above it, at any depth and whatever is open (#1101):
                 # reading it off ``owner`` — the object a click selects —
@@ -839,7 +842,7 @@ class InstancingMixin:
                             kid_forced = proxy.layer
                     walk(child, m,
                          child if (ctx is not None and node is ctx) else dentro,
-                         proxy.hidden, kid_forced, proxy.layer, proxy.material)
+                         proxy.hidden, kid_forced, proxy.layer, proxy.material, flags)
 
         walk(group, getattr(group, "xform", None), hidden=bool(group.hidden),
              paint=getattr(group, "material", None) or above)
@@ -1029,6 +1032,8 @@ class InstancingMixin:
             batch = _InstanceBatch(groups[i] for i in idx.tolist())
             batch.idx = idx
             batch.mats = mats
+            batch.no_receive = any(not g.receives_shadows for g in batch)
+            batch.no_cast = any(not g.casts_shadows for g in batch)
             out[(id(mesh), _material_sig(paint), mirrored)] = (
                 mesh, paint, batch, mirrored)
         memos[planes is None] = (pool, keep, out, pvkey)
@@ -1945,6 +1950,23 @@ class InstancingMixin:
             self._program.setUniformValue(self._loc_color_baked, 0)
             self._set_back_face_color()
 
+    def _split_receivers(self, by_proto, overrides) -> tuple:
+        """``(regular, rest)``: the pools the lean pass draws, and those with
+        an object that takes no shadow (#1597) while shadows are on. The same
+        dicts for the same frame's batches: the lean pass replays its last
+        recording only for the very dict it was made from, and a new one each
+        frame had it record every draw again."""
+        if not overrides or not any(row[2].no_receive
+                                    for row in by_proto.values()):
+            return by_proto, {}
+        last = getattr(self, "_receivers_split", None)
+        if last is None or last[0] is not by_proto:
+            regular = {k: r for k, r in by_proto.items()
+                       if not r[2].no_receive}
+            rest = {k: r for k, r in by_proto.items() if k not in regular}
+            last = self._receivers_split = (by_proto, regular, rest)
+        return last[1], last[2]
+
     def _draw_instanced_faces(self, mode, style) -> None:
         by_proto = self._gather_instanced()
         if not by_proto or mode == "wireframe":
@@ -1957,16 +1979,25 @@ class InstancingMixin:
             self._gl.glDepthMask(GL_FALSE)
         # The prototype's tones were baked for ITS orientation (#482).
         self._program.setUniformValue(self._loc_reshade, 1)
+        receiving_overrides = getattr(self, "_frame_shadow", None) is not None
         if mode in ("shaded", "textures") and _lean_instanced() and not xray:
-            self._draw_instanced_faces_lean(by_proto, mode, extra)
-            by_proto = {}
+            regular, by_proto = self._split_receivers(by_proto,
+                                                      receiving_overrides)
+            self._draw_instanced_faces_lean(regular, mode, extra)
         for mesh, paint, groups, mirrored in by_proto.values():
             entry = self._proto_view(self._ensure_proto_draw(mesh, paint),
                                      mirrored)
             self._front_face(mirrored)
-            for lote, fade in self._instanced_batches(groups):
-                if not lote:
-                    continue
+            batches = self._instanced_batches(groups)
+            if receiving_overrides and groups.no_receive:
+                batches = [(part, fade, disabled)
+                           for lote, fade in batches
+                           for disabled in (False, True)
+                           if (part := [g for g in lote if g.receives_shadows != disabled])]
+            else:
+                batches = [(lote, fade, False) for lote, fade in batches if lote]
+            for lote, fade, disabled in batches:
+                self._program.setUniformValue(self._loc_instance_no_receive, int(disabled))
                 n = self._update_inst_matrices(entry, lote)
                 self._program.setUniformValue1f(self._loc_fade, fade)
                 if entry["vcol_count"]:
@@ -2035,6 +2066,7 @@ class InstancingMixin:
                     entry["dback_vao"].release()
                     self._gl.glDisable(GL_CULL_FACE)
         self._front_face(False)
+        self._program.setUniformValue(self._loc_instance_no_receive, 0)
         self._program.setUniformValue(self._loc_reshade, 0)
         self._program.setUniformValue1f(self._loc_fade, 0.0)
         if xray:

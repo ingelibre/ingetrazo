@@ -284,7 +284,7 @@ def test_wheel_edit_survives_scene_version_refresh(monkeypatch, perspective):
         assert viewport.rect().contains(outside)
         view_before = comp._view_state(frame)
         page_scale = view.transform().m11()
-        wheel(outside, 120, Qt.ControlModifier)
+        wheel(outside, 120)             # the wheel zooms the sheet (#83)
         assert view.transform().m11() > page_scale
         assert comp.view_edit_item is comp._item_for(frame)
         assert comp._view_state(frame) == view_before

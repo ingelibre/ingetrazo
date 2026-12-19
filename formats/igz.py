@@ -76,6 +76,7 @@ import math
 from pathlib import Path
 from uuid import uuid4
 
+from core.layers import edge_layer_names, layer_name
 from core.version import __version__
 
 from PySide6.QtGui import QVector3D
@@ -111,6 +112,8 @@ THUMBNAIL_ENTRY = "thumbnail.png"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 #: A picture bigger than this is not read back: the window writes ~512 px.
 _THUMBNAIL_MAX_BYTES = 8 << 20
+#: ``link_dir``'s default: the folder of the document read or written.
+_DOC_FOLDER = object()
 # Fixed timestamp for every archive member: two saves of the same scene must
 # produce byte-identical files (diffable documents, and no pointless churn in
 # whatever the user syncs them with).
@@ -872,7 +875,8 @@ def _pack_plan(mesh, plan, sink: dict) -> dict:
 
 
 def save_scene(scene, path: Path, thumbnail: bytes | None = None,
-               progress=None, *, fmt: str = "auto") -> dict:
+               progress=None, *, fmt: str = "auto",
+               link_dir=_DOC_FOLDER) -> dict:
     """Write ``scene`` to ``path``. Returns ``{"embedded", "missing"}``: how
     many texture images were packed into the document, and how many could not
     be read (those keep pointing at their original path). When some could
@@ -891,7 +895,12 @@ def save_scene(scene, path: Path, thumbnail: bytes | None = None,
     every diff, and the plain layout is for version control).
 
     ``progress(fraction, stage)``, when given, is told the milestones of the
-    write (PR #666)."""
+    write (PR #666).
+
+    ``link_dir``: the folder a linked point cloud's relative path is
+    written against (``georef.copc_cloud``) — the folder of ``path`` unless
+    said otherwise: the auto-save writes into the user's data folder, and
+    gives the real document's folder, or ``None`` for one never saved."""
     if fmt not in SAVE_FORMATS:
         raise ValueError(f"unknown save format {fmt!r}; "
                          f"one of {', '.join(SAVE_FORMATS)}")
@@ -907,13 +916,17 @@ def save_scene(scene, path: Path, thumbnail: bytes | None = None,
     _gc_was_enabled = gc.isenabled()
     gc.disable()
     try:
-        return _save_scene_inner(scene, path, thumbnail, progress, plain)
+        if link_dir is _DOC_FOLDER:
+            link_dir = Path(path).absolute().parent
+        return _save_scene_inner(scene, path, thumbnail, progress, plain,
+                                 link_dir)
     finally:
         if _gc_was_enabled:
             gc.enable()
 
 
-def _save_scene_inner(scene, path: Path, thumbnail, progress, plain) -> dict:
+def _save_scene_inner(scene, path: Path, thumbnail, progress, plain,
+                      link_dir=None) -> dict:
     if progress:
         progress(0.1, "Serializing geometry…")
     # Decided BEFORE anything is serialized: a large document writes its
@@ -924,9 +937,10 @@ def _save_scene_inner(scene, path: Path, thumbnail, progress, plain) -> dict:
         from formats.igz_stream import SaveStream
         with SaveStream() as stream:
             return _save_document(scene, path, large=True, stream=stream,
-                                  thumbnail=thumbnail, progress=progress)
+                                  thumbnail=thumbnail, progress=progress,
+                                  link_dir=link_dir)
     return _save_document(scene, path, large=False, thumbnail=thumbnail,
-                          progress=progress, plain=plain)
+                          progress=progress, plain=plain, link_dir=link_dir)
 
 
 def _loose(scene):
@@ -938,7 +952,7 @@ def _loose(scene):
 
 
 def _save_document(scene, path, *, large, stream=None, thumbnail=None,
-                   progress=None, plain=False):
+                   progress=None, plain=False, link_dir=None):
     # Accept a Scene or a bare Mesh (the M1 read-compat path feeds a Mesh).
     # With a group open ``scene.mesh`` is that group's mesh: the loose
     # geometry is ``loose_mesh`` (the autosave writes mid-edit; Save and
@@ -1046,6 +1060,10 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
                 entry["hidden"] = True
             if getattr(g, "locked", False):
                 entry["locked"] = True          # older readers ignore it
+            if not g.casts_shadows:
+                entry["casts_shadows"] = False
+            if not g.receives_shadows:
+                entry["receives_shadows"] = False
             if getattr(g, "source", None):
                 # The external file a component was loaded from (a model
                 # resize keeps it at its size); older readers ignore it.
@@ -1142,6 +1160,9 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
     tree_folds = _folds(scene)
     if tree_folds:
         payload["tree_folds"] = tree_folds
+    sheet_sets = getattr(scene, "sheet_sets", None)
+    if sheet_sets:
+        payload["sheet_sets"] = [s.to_dict() for s in sheet_sets]
     dims = getattr(scene, "dimensions", None)
     # Angular dimensions go under a key of their own: a reader from before
     # them skips it, where the linear list would have turned each one into
@@ -1330,11 +1351,13 @@ def _save_document(scene, path, *, large, stream=None, thumbnail=None,
         meta, survey_blobs = pack_mesh(survey)
         payload["photo_mesh"] = meta
         blobs.update(survey_blobs)
-    # Point clouds travel inside the document for the same reason.
+    # Point clouds travel inside the document for the same reason — all
+    # but the linked COPC files, which stay where they are and are written
+    # as their link (georef.copc_cloud), relative to ``link_dir``.
     clouds = getattr(scene, "point_clouds", None)
     if clouds:
         from georef.pointcloud import pack_clouds
-        meta, cloud_blobs = pack_clouds(clouds)
+        meta, cloud_blobs = pack_clouds(clouds, link_dir)
         if meta:
             payload["point_clouds"] = meta
             blobs.update(cloud_blobs)
@@ -1910,28 +1933,41 @@ def _unpack_photo_mesh(payload: dict, archive):
     return unpack_mesh(meta, read_blob)
 
 
-def _unpack_point_clouds(payload: dict, archive) -> list:
-    """The stored point clouds; an empty list when the document has none."""
+def _unpack_point_clouds(payload: dict, archive, link_dir=None) -> list:
+    """The stored point clouds; an empty list when the document has none.
+    ``archive`` is ``None`` for a bare JSON document, which can only hold
+    linked clouds (they need no member of their own)."""
     meta = payload.get("point_clouds")
     if not meta:
         return []
     from georef.pointcloud import unpack_clouds
 
     def read_blob(member: str) -> bytes:
+        if archive is None:
+            return b""
         try:
             return archive.read(member)
         except KeyError:
             return b""
 
-    return unpack_clouds(meta, read_blob)
+    return unpack_clouds(meta, read_blob, link_dir)
 
 
-def load_into(scene, path: Path, progress=None) -> None:
+def load_into(scene, path: Path, progress=None, *,
+              link_dir=_DOC_FOLDER) -> None:
     """Replace ``scene`` contents with what's stored at ``path``.
 
     ``progress(fraction, text)``, when given, is called at the loader's
     milestones so the window can show a bar: a big document took seconds
-    with nothing on screen and read as frozen (issue #59, @pacaeiro)."""
+    with nothing on screen and read as frozen (issue #59, @pacaeiro).
+
+    ``link_dir``: the folder a linked point cloud's relative path is read
+    against — the folder of ``path`` unless said otherwise: an auto-saved
+    copy is read from the user's data folder, its links written against
+    the real document's (``None``: only the absolute paths). Nothing is
+    looked for on disk here (see ``georef.pointcloud.unpack_clouds``)."""
+    if link_dir is _DOC_FOLDER:
+        link_dir = Path(path).absolute().parent
     import gc
 
     # Mass object construction ahead — see formats.skp.apply_payload: the
@@ -1939,7 +1975,7 @@ def load_into(scene, path: Path, progress=None) -> None:
     _gc_was_enabled = gc.isenabled()
     gc.disable()
     try:
-        _load_into_inner(scene, path, progress)
+        _load_into_inner(scene, path, progress, link_dir)
     finally:
         if _gc_was_enabled:
             gc.enable()
@@ -2042,7 +2078,8 @@ def _normalize_text_curve_ids(payload: dict, geom: dict) -> None:
         raw["curve"] = ids[name]
 
 
-def _load_into_inner(scene, path: Path, progress=None) -> None:
+def _load_into_inner(scene, path: Path, progress=None,
+                     link_dir=None) -> None:
     def tick(frac, text):
         if progress is not None:
             progress(frac, text)
@@ -2068,7 +2105,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             # Rebuilt here, while the archive is still open — it closes below
             # and the survey's blobs live inside it.
             survey = _unpack_photo_mesh(data.get("scene", {}), archive)
-            clouds = _unpack_point_clouds(data.get("scene", {}), archive)
+            clouds = _unpack_point_clouds(data.get("scene", {}), archive,
+                                          link_dir)
         elif isinstance(data.get("assets"), str):
             # The plain-JSON layout: the same members, from the folder
             # beside the document instead of from inside it. Only the
@@ -2077,7 +2115,13 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             tick(0.2, "Unpacking textures…")
             _unpack_textures(data.get("scene", {}), folder)
             survey = _unpack_photo_mesh(data.get("scene", {}), folder)
-            clouds = _unpack_point_clouds(data.get("scene", {}), folder)
+            clouds = _unpack_point_clouds(data.get("scene", {}), folder,
+                                          link_dir)
+        else:
+            # A bare JSON document: its linked clouds, if any (an embedded
+            # cloud always made the writer choose the container).
+            clouds = _unpack_point_clouds(data.get("scene", {}), None,
+                                          link_dir)
     finally:
         if archive is not None:
             archive.close()
@@ -2144,7 +2188,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     raw_layers = payload.get("layers")
     if raw_layers:
         from core.layers import DEFAULT_LAYER, Layer
-        scene.layers = [Layer.from_dict(r) for r in raw_layers]
+        scene.layers = [Layer.from_dict(r) for r in raw_layers
+                        if isinstance(r.get("name", ""), str)]
         if not any(ly.name == DEFAULT_LAYER for ly in scene.layers):
             scene.layers.insert(0, Layer(DEFAULT_LAYER))
     active = payload.get("active_layer")
@@ -2220,6 +2265,13 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
     repair(scene)
     from core.tree_folds import from_payload as _folds
     _folds(scene, payload.get("tree_folds"))
+    # The sheet sets (#1519): none in a file from before them. Their
+    # repair drops references to sheets the file does not have.
+    from core import sheet_sets as _sets
+    scene.sheet_sets = [_sets.SheetSet.from_dict(r)
+                        for r in payload.get("sheet_sets", []) or []
+                        if isinstance(r, dict)]
+    _sets.repair(scene)
     proto_meshes: list = []
     import time as _time
     raw_protos = payload.get("protos", [])
@@ -2262,7 +2314,7 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
                                       for col in range(4)])
         if raw.get("definition"):
             group.definition = str(raw["definition"])
-        if raw.get("layer"):
+        if layer_name(raw.get("layer")):
             group.layer = raw["layer"]
         if raw.get("ifc"):
             group.ifc = dict(raw["ifc"])
@@ -2283,6 +2335,8 @@ def _load_into_inner(scene, path: Path, progress=None) -> None:
             group.hidden = True
         if raw.get("locked"):
             group.locked = True
+        group.casts_shadows = raw.get("casts_shadows") is not False
+        group.receives_shadows = raw.get("receives_shadows") is not False
         if raw.get("source"):
             group.source = str(raw["source"])
         if isinstance(raw.get("material"), dict):
@@ -2570,7 +2624,7 @@ def _face_attrs_from_json(raw) -> dict | None:
     texture = raw.get("texture")
     if texture is not None:
         attrs["texture"] = dict(texture)
-    if raw.get("layer"):
+    if layer_name(raw.get("layer")):
         attrs["layer"] = raw["layer"]
     if raw.get("ifc"):
         attrs["ifc"] = dict(raw["ifc"])
@@ -2603,7 +2657,7 @@ def _load_mesh_small(mesh, payload) -> None:
             edge.hidden = True
         if raw.get("polygon"):
             edge.polygon = True
-        if raw.get("layer"):
+        if layer_name(raw.get("layer")):
             edge.layer = raw["layer"]
         if isinstance(raw.get("material"), dict):
             edge.material = _face_attrs_from_json(raw["material"])
@@ -2693,6 +2747,8 @@ def _json_arrays(payload) -> dict | None:
         cid = raw.get("curve")
         curves.append(-1 if cid is None else int(cid))
         lay = raw.get("layer")
+        if not isinstance(lay, str):
+            lay = None                  # a tag number, not a name (#1953)
         # The per-entity walk keeps a layer only when it is truthy, the
         # bulk one whenever it is present.
         if lay is None or (small and not lay):
@@ -2761,7 +2817,7 @@ def _payload_from_arrays(src) -> dict:
     (nested holes already dropped — dropping again keeps them) and face
     attributes, for :func:`_load_mesh_json`."""
     pos = src["pos"].tolist()
-    names = src["meta"].get("edge_layers") or []
+    names = edge_layer_names(src["meta"])
     flags = src["flags"].tolist()
     curves = src["curves"].tolist() if src["curves"] is not None else None
     layers = src["layers"].tolist() if src["layers"] is not None else None
@@ -2848,7 +2904,7 @@ def _load_mesh_json(mesh, payload) -> None:
             cid = raw.get("curve")
             if cid is not None and (max_curve is None or cid > max_curve):
                 max_curve = cid
-            flags.append((bool(raw.get("soft")), cid, raw.get("layer"),
+            flags.append((bool(raw.get("soft")), cid, layer_name(raw.get("layer")),
                           bool(raw.get("hidden")),
                           _face_attrs_from_json(raw["material"])
                           if isinstance(raw.get("material"), dict) else None,
@@ -3022,7 +3078,7 @@ def _build_geometry(mesh, meta, pos, edges, flags, curves, layers, rings,
     if len(edges):
         eflags = None
         if flags.any() or curves is not None or layers is not None:
-            names = meta.get("edge_layers") or []
+            names = edge_layer_names(meta)
             soft = (flags & 1).astype(bool).tolist()
             hidden = (flags & 2).astype(bool).tolist()
             poly = (flags & 4).astype(bool).tolist()

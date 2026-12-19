@@ -362,6 +362,8 @@ def _wear(scene, src_scene) -> None:
 
     def note(ent):
         n = layer_of(ent)
+        if not isinstance(n, str):      # a tag number, not a name (#1953)
+            return
         if n != DEFAULT_LAYER and n not in used_layers:
             used_layers.append(n)
 

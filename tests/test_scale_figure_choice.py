@@ -168,6 +168,7 @@ def test_preferences_choose_my_picture_and_ok_stores_it(tmp_path, monkeypatch):
     win = MainWindow()
     try:
         dlg = PreferencesDialog(win)
+        dlg.show_category("save_load")             # the figure's page
         assert not dlg._figure_custom_row.isVisibleTo(dlg)
         dlg._figure.setCurrentIndex(dlg._figure.findData(sf.CUSTOM))
         assert dlg._figure_custom_row.isVisibleTo(dlg)

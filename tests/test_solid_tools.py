@@ -224,6 +224,19 @@ def test_a_circle_the_cut_breaks_is_one_curve_per_arc():
     assert len(arcs) == 1 and 20 <= arcs[0] < 24       # the rest of the rim
 
 
+def test_a_cylinder_touching_a_side_leaves_the_cap_one_face():
+    """#1863: one corner of the cylinder's circle lies on the box's side, so
+    the hole meets the cap's outline there. The cap came out as a fan of
+    triangles; it is one face with the circle as its hole."""
+    box = _box(-1, -2, 0.5, 3, 2, 1.5, BLUE)
+    _gone, (res,) = solids.run(solids.SUBTRACT, [_curved_cylinder(), box])
+    for z in (0.5, 1.5):
+        cap = [f for f in res.mesh.faces
+               if all(abs(v.z() - z) < 1e-9 for v in f.vertices)]
+        assert [len(f.holes) for f in cap] == [1]
+        assert len(cap[0].holes[0]) == 24
+
+
 def test_a_hidden_or_tagged_edge_keeps_its_flags():
     a, b = _pair()
     e = next(e for e in b.mesh.edges

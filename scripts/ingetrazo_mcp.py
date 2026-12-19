@@ -17,7 +17,9 @@ query_model, screenshot (the agent SEES the viewport), undo, redo — and
 named tools with a schema, for clients that do not allow code:
 get_scene_info, get_object_info, get_takeoff, list_layers,
 set_layer_visibility, list_scenes, show_scene, set_camera, select,
-render_sheet, export_view, list_materials, apply_material, import_file,
+render_sheet, export_view, export_video (in the background:
+video_status, video_keyframe, video_download, cancel_video),
+list_materials, apply_material, simulate_physics, import_file,
 export_file; and for automation document_info, open_document, save_document, export_pdf and
 shutdown. Every mutation goes through IngeTrazo's command engine — the
 hermeticity guard validates the agent's recipes, and Ctrl+Z always works.
@@ -260,13 +262,26 @@ TOOLS = [
         "name": "export_pdf",
         "description": ("Export the document's sheets (all, or the ones "
                         "given by name, title-block number such as L-02, "
-                        "or place, 1 = first) into one PDF at `path`."),
+                        "or place, 1 = first): format pdf (default) writes "
+                        "ONE PDF at `path`; format png writes one PNG per "
+                        "sheet, <stem>-<nn>-<sheet>.png beside a .png "
+                        "`path` or inside a folder `path`, at `dpi`."),
         "inputSchema": {
             "type": "object",
             "properties": {"path": {"type": "string"},
                            "sheets": {"type": "array",
                                       "items": {"type": ["string",
-                                                         "integer"]}}},
+                                                         "integer"]}},
+                           "format": {"type": "string",
+                                      "enum": ["pdf", "png"]},
+                           "dpi": {"type": "number",
+                                   "description": "png only (default 150)"},
+                           "sheet_set": {"type": "string", "description": (
+                               "export this sheet set instead (name or id): "
+                               "its sheets with Print on, in the set's "
+                               "order; page numbers, counts and sheet "
+                               "indexes count within the set, {set} prints "
+                               "its name")}},
             "required": ["path"],
         },
     },
@@ -284,6 +299,96 @@ TOOLS = [
                            "width": {"type": "integer"},
                            "height": {"type": "integer"}},
             "required": ["view"],
+        },
+    },
+    {
+        "name": "export_video",
+        "description": (
+            "START a video of the scenes, as File > Export > Scenes as "
+            "Video does: the camera glides from scene to scene (e.g. a "
+            "walk-through at eye level: front door, hall, kitchen). Returns "
+            "at once with a job_id; the frames render in the BACKGROUND "
+            "while IngeTrazo keeps answering. Then poll video_status, look "
+            "at video_keyframe while it renders, cancel_video to stop. "
+            "`path`: an absolute .mkv file, or a .png path for a PNG "
+            "sequence (a folder of that name; `transparent` for no sky or "
+            "ground; `overwrite` replaces an earlier sequence). `scenes` "
+            "picks the saved views and their order (default: all); "
+            "`transition` and `pause` (seconds) override the document's "
+            "animation settings for this video only. At most a few videos "
+            "at once (1 by default): more are refused. Needs OpenGL."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "scenes": {"type": "array",
+                                      "items": {"type": "string"}},
+                           "width": {"type": "integer"},
+                           "height": {"type": "integer"},
+                           "fps": {"type": "integer",
+                                   "enum": [24, 25, 30, 60]},
+                           "transition": {"type": "number"},
+                           "pause": {"type": "number"},
+                           "transparent": {"type": "boolean"},
+                           "overwrite": {"type": "boolean"}},
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "video_status",
+        "description": (
+            "How far a video from export_video got (job_id), or every "
+            "video of this window (none given): state (running, done, "
+            "failed, cancelled), frames done of the total, percent, "
+            "elapsed and estimated seconds left, the keyframes so far, and "
+            "the file's path. Poll it every few seconds, not in a tight "
+            "loop."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"}},
+        },
+    },
+    {
+        "name": "video_keyframe",
+        "description": (
+            "LOOK at a video while it renders, without downloading it: "
+            "the frame where a scene is reached, small (480 px wide). "
+            "`index` as video_status lists the keyframes (0 = the first "
+            "scene); the latest when not given."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"},
+                           "index": {"type": "integer"}},
+            "required": ["job_id"],
+        },
+    },
+    {
+        "name": "video_download",
+        "description": (
+            "Fetch a finished video (state done) over MCP, for a client "
+            "that cannot read the IngeTrazo machine's disk (Docker, a "
+            "server). Returns base64 `data` of at most `length` bytes "
+            "(default 2 MiB, max 8 MiB) from `offset`, plus the file's "
+            "`size`, `sha256`, `next_offset` and `eof`: call again with "
+            "next_offset until eof, join the chunks, check the sha256. A "
+            "PNG sequence is fetched one `frame` at a time (0 = first)."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"},
+                           "offset": {"type": "integer"},
+                           "length": {"type": "integer"},
+                           "frame": {"type": "integer"}},
+            "required": ["job_id"],
+        },
+    },
+    {
+        "name": "cancel_video",
+        "description": (
+            "Stop a video from export_video: the half-written file (or the "
+            "frames of a PNG sequence) is removed; the keyframes stay."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"}},
+            "required": ["job_id"],
         },
     },
     {
@@ -306,10 +411,19 @@ _IDS = {"type": "array", "items": {"type": "string"},
         "description": "group / component ids (get_object_info's id)"}
 _POINT = {"type": "array", "items": {"type": "number"},
           "minItems": 3, "maxItems": 3, "description": "[x, y, z] metres"}
+#: A sheet tool's guard against a stale read (#1505).
+EXPECTED = {"type": "integer",
+            "description": ("the document_revision a read gave: the edit "
+                            "is refused if the document changed since")}
 _SHEET = {"type": ["string", "integer"],
           "description": "the sheet's name, its number in the title block "
                          "(L-02) or its place (1 = first)"}
 _UNIT = {"type": "string", "enum": ["m", "cm", "mm", "in", "ft"]}
+#: Sheets for a sheet set (#1519), and whether it keeps the order given.
+_SHEETS = {"type": "array", "items": _SHEET}
+_ORDERED = {"type": "boolean",
+            "description": ("true: the set prints in the order given; "
+                            "false: in the sheet explorer's order")}
 
 #: Tools with a name and a schema — no code: a client that does not allow
 #: run_python works with these (Marco, 19-11). Each one is an order of the
@@ -369,7 +483,9 @@ TOOLS += [
     },
     {
         "name": "list_scenes",
-        "description": "The saved scenes (named views) and the one shown.",
+        "description": ("The saved scenes (named views) in the Scenes "
+                        "tab's order (index 1 = first), the one shown, and "
+                        "the sheets whose frames show each (used_by)."),
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -434,9 +550,251 @@ TOOLS += [
                         "description": "instead of width"},
                 "path": {"type": "string",
                          "description": "absolute .png path to keep it"},
+                "sheet_set": {"type": "string", "description": (
+                    "render it as this sheet set prints it: page number, "
+                    "count and sheet index within the set")},
             },
             "required": ["sheet"],
         },
+    },
+    {
+        "name": "list_sheets",
+        "description": ("Every sheet (lámina) in order: index (1 = first), "
+                        "name, title-block number, paper, frames, folder, "
+                        "Print flag, and warnings (a frame on a missing "
+                        "scene, clipped, at a non-standard scale with a "
+                        "suggested one, {placeholders} printed literally). "
+                        "Also document_revision for expected_revision."),
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_sheet",
+        "description": ("One sheet in full: frames (index, uid, view, "
+                        "scale, box, where the drawing lands on paper), "
+                        "texts, title block rows, warnings. dimensions="
+                        "true adds the sheet's dimensions."),
+        "inputSchema": {"type": "object",
+                        "properties": {"sheet": _SHEET,
+                                       "dimensions": {"type": "boolean"}},
+                        "required": ["sheet"]},
+    },
+    {
+        "name": "list_sheet_folders",
+        "description": ("The sheet explorer's folders, top to bottom: id, "
+                        "path, Print flag, and their sheets."),
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "create_sheet",
+        "description": ("A new sheet (one undo step): empty with one frame "
+                        "filling the page, or a copy of `template`; after "
+                        "the sheet `after` (into its folder) or last; "
+                        "`folder` (path A/B, '' the top) puts it there."),
+        "inputSchema": {"type": "object", "properties": {
+            "name": _STR, "template": _SHEET, "after": _SHEET,
+            "paper": {"type": "string",
+                      "enum": ["A0", "A1", "A2", "A3", "A4"]},
+            "landscape": {"type": "boolean"}, "frame": {"type": "boolean"},
+            "title_block": {"type": "boolean"}, "folder": _STR,
+            "expected_revision": EXPECTED},
+            "required": ["name"]},
+    },
+    {
+        "name": "update_sheet",
+        "description": ("Rename a sheet, change its paper or margin, move "
+                        "it to place `index` (1 = first) or into `folder`, "
+                        "or switch its Print flag. One undo step."),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "name": _STR,
+            "paper": {"type": "string",
+                      "enum": ["A0", "A1", "A2", "A3", "A4"]},
+            "landscape": {"type": "boolean"},
+            "index": {"type": "integer"}, "margin_mm": {"type": "number"},
+            "folder": _STR, "print_in_all": {"type": "boolean"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet"]},
+    },
+    {
+        "name": "delete_sheet",
+        "description": ("Delete a sheet (needs confirm=true; a document "
+                        "keeps at least one). One undo step."),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "confirm": {"type": "boolean"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "confirm"]},
+    },
+    {
+        "name": "add_frame",
+        "description": ("A view frame on a sheet. `view`: a scene's name, "
+                        "std:top / std:front / … or __current__. scale 50 "
+                        "or '1:50'. Without a box it fills the page inside "
+                        "the margins. fit 'content' centres the drawing, "
+                        "'view' takes the scene's own framing. `fields`: "
+                        "more frame attributes (style, show_title, "
+                        "title_text, list_name, hidden, …)."),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "view": _STR,
+            "scale": {"type": ["number", "string"]},
+            "x_mm": {"type": "number"}, "y_mm": {"type": "number"},
+            "w_mm": {"type": "number"}, "h_mm": {"type": "number"},
+            "fit": {"type": "string", "enum": ["content", "view"]},
+            "fields": {"type": "object"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet"]},
+    },
+    {
+        "name": "update_frame",
+        "description": ("Change a frame (by place, 1 = first, uid or Items "
+                        "name): view, scale, box, fit, `fields`."),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "frame": {"type": ["integer", "string"]},
+            "view": _STR, "scale": {"type": ["number", "string"]},
+            "x_mm": {"type": "number"}, "y_mm": {"type": "number"},
+            "w_mm": {"type": "number"}, "h_mm": {"type": "number"},
+            "fit": {"type": "string", "enum": ["content", "view"]},
+            "fields": {"type": "object"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "frame"]},
+    },
+    {
+        "name": "remove_frame",
+        "description": "Remove a frame from a sheet. One undo step.",
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "frame": {"type": ["integer", "string"]},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "frame"]},
+    },
+    {
+        "name": "fit_frame",
+        "description": ("Frame a view: mode 'content' centres it on what "
+                        "the view shows, 'view' takes the scene's (or the "
+                        "model's) centre."),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "frame": {"type": ["integer", "string"]},
+            "mode": {"type": "string", "enum": ["content", "view"]},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "frame"]},
+    },
+    {
+        "name": "set_title_block",
+        "description": ("Fill the title block of one sheet, or of every "
+                        "sheet with sheet='all': fields [[label, value], "
+                        "…] (set, added if missing; replace=true makes them "
+                        "THE rows). Values may use {placeholders}: "
+                        "{proyecto}/{project}, {fecha}/{date}, {escala}, "
+                        "{hoja}/{page}, {total}, …"),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET,
+            "fields": {"type": "array", "items": {
+                "type": "array", "items": {"type": "string"},
+                "minItems": 2, "maxItems": 2}},
+            "columns": {"type": "integer"},
+            "x_mm": {"type": "number"}, "y_mm": {"type": "number"},
+            "w_mm": {"type": "number"}, "h_mm": {"type": "number"},
+            "replace": {"type": "boolean"},
+            "expected_revision": EXPECTED}},
+    },
+    {
+        "name": "add_text",
+        "description": ("A text block on a sheet at x_mm, y_mm; `fields`: "
+                        "size_pt, bold, align, w_mm, color, …"),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "text": _STR,
+            "x_mm": {"type": "number"}, "y_mm": {"type": "number"},
+            "fields": {"type": "object"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "text"]},
+    },
+    {
+        "name": "update_text",
+        "description": ("Change a text block (`text` is its place on the "
+                        "sheet, 1 = first): `fields` text, x_mm, size_pt, "
+                        "…"),
+        "inputSchema": {"type": "object", "properties": {
+            "sheet": _SHEET, "text": {"type": "integer"},
+            "fields": {"type": "object"},
+            "expected_revision": EXPECTED},
+            "required": ["sheet", "text", "fields"]},
+    },
+    {
+        "name": "create_scene",
+        "description": ("A new scene (saved view): a copy of `from_scene`, "
+                        "else what the camera shows now; folder, hidden "
+                        "layers, target [x, y, z] in metres."),
+        "inputSchema": {"type": "object", "properties": {
+            "name": _STR, "from_scene": _STR, "folder": _STR,
+            "hidden_layers": {"type": "array", "items": _STR}, "target": _POINT,
+            "expected_revision": EXPECTED},
+            "required": ["name"]},
+    },
+    {
+        "name": "update_scene",
+        "description": ("Change a scene. Renaming it renames every frame "
+                        "that shows it, so no sheet loses its view."),
+        "inputSchema": {"type": "object", "properties": {
+            "scene": _STR, "name": _STR, "folder": _STR,
+            "hidden_layers": {"type": "array", "items": _STR}, "target": _POINT,
+            "expected_revision": EXPECTED},
+            "required": ["scene"]},
+    },
+    {
+        "name": "delete_scene",
+        "description": ("Delete a scene (needs confirm=true); the reply "
+                        "names the sheets whose frames showed it."),
+        "inputSchema": {"type": "object", "properties": {
+            "scene": _STR, "confirm": {"type": "boolean"},
+            "expected_revision": EXPECTED},
+            "required": ["scene", "confirm"]},
+    },
+    {
+        "name": "list_sheet_sets",
+        "description": ("Sheet sets (plan sets): named, ordered selections "
+                        "of sheets for one audience (permit, roofer, "
+                        "client…), each with its sheets in its order "
+                        "(cover first) and those Print takes. 'All sheets' "
+                        "is implicit: what Print all takes."),
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_sheet_set",
+        "description": "One sheet set by name or id.",
+        "inputSchema": {"type": "object", "properties": {"set": _STR},
+                        "required": ["set"]},
+    },
+    {
+        "name": "create_sheet_set",
+        "description": ("A new sheet set with `sheets`. They print in the "
+                        "sheet explorer's order, or in the order given "
+                        "with ordered=true; an optional cover sheet "
+                        "(printed first) and a description. One undo "
+                        "step."),
+        "inputSchema": {"type": "object", "properties": {
+            "name": _STR, "sheets": _SHEETS, "cover": _SHEET,
+            "description": _STR, "ordered": _ORDERED,
+            "expected_revision": EXPECTED},
+            "required": ["name"]},
+    },
+    {
+        "name": "update_sheet_set",
+        "description": ("Rename a set, replace its sheets (`sheets`, in that "
+                        "order) or `add` / `remove` some (added ones take "
+                        "their place in the explorer's order); set its "
+                        "`cover` ('' clears it) or description. Sets follow "
+                        "renamed and moved sheets."),
+        "inputSchema": {"type": "object", "properties": {
+            "set": _STR, "name": _STR, "sheets": _SHEETS, "add": _SHEETS,
+            "remove": _SHEETS, "cover": _SHEET, "description": _STR,
+            "ordered": _ORDERED, "expected_revision": EXPECTED},
+            "required": ["set"]},
+    },
+    {
+        "name": "delete_sheet_set",
+        "description": ("Delete a sheet set (needs confirm=true); its sheets "
+                        "stay."),
+        "inputSchema": {"type": "object", "properties": {
+            "set": _STR, "confirm": {"type": "boolean"},
+            "expected_revision": EXPECTED},
+            "required": ["set", "confirm"]},
     },
     {
         "name": "import_file",
@@ -456,12 +814,16 @@ TOOLS += [
         "description": ("Export the model by the file's extension "
                         "(absolute path): .ifc (BIM-tagged objects), .glb, "
                         ".usdz, .usda, .dae, .stl (unit, default mm), .obj, .dxf (the "
-                        "view's lines). Sheets: export_pdf; pictures: "
-                        "screenshot, export_view, render_sheet."),
+                        "view's lines). layers (.glb only): every node "
+                        "names its layer and hidden layers are written "
+                        "too, for a viewer that switches them. Sheets: "
+                        "export_pdf; pictures: screenshot, export_view, "
+                        "render_sheet."),
         "inputSchema": {
             "type": "object",
             "properties": {"path": _STR, "unit": _UNIT,
-                           "selection_only": {"type": "boolean"}},
+                           "selection_only": {"type": "boolean"},
+                           "layers": {"type": "boolean"}},
             "required": ["path"],
         },
     },
@@ -481,10 +843,46 @@ TOOLS += [
             "required": ["material"],
         },
     },
+    {
+        "name": "simulate_physics",
+        "description": (
+            "Would it stand? Lets whole top-level objects (names / ids, or "
+            "else the selection) go under gravity, onto the rest of the "
+            "visible model and each other, and says per object how far it "
+            "moved (m) and turned (degrees), whether it is standing and at "
+            "rest, and its centre at the end; overall at_rest and stable. "
+            "Changes NOTHING unless apply is true: then they stay where "
+            "they came to rest (drop furniture on a floor, pile a heap), "
+            "in one undo step. For staging and a quick look, NOT a "
+            "structural calculation: each object is one rigid body, the "
+            "convex wrapping of each loose part (an L drawn in one piece is "
+            "only rough), and objects "
+            "that overlap at the start are pushed apart. Read notes. Needs "
+            "the Rust engine."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "names": _NAMES, "ids": _IDS,
+                "seconds": {"type": "number", "exclusiveMinimum": 0,
+                            "maximum": 30,
+                            "description": "simulated time (default 5); it "
+                                           "ends sooner once all rest"},
+                "ground": {"type": ["number", "null"],
+                           "description": "height of a level ground under "
+                                          "it all (default 0), null for "
+                                          "none"},
+                "density": {"type": "number", "exclusiveMinimum": 0,
+                            "description": "kg/m3 (default 1000)"},
+                "apply": {"type": "boolean",
+                          "description": "leave them where they ended "
+                                         "(default false)"}},
+        },
+    },
 ]
 
 #: The tools whose reply is a picture the client is shown.
-IMAGE_TOOLS = ("screenshot", "render_sheet", "export_view")
+IMAGE_TOOLS = ("screenshot", "render_sheet", "export_view",
+               "video_keyframe")
 
 
 # Every tool but list_documents names the document it acts on (#892): the
@@ -506,10 +904,14 @@ _req_id = 0
 _READ_ONLY = ("list_documents", "query_model", "screenshot", "get_scene_info",
               "get_object_info", "get_takeoff", "list_layers", "list_scenes",
               "list_materials", "render_sheet", "document_info",
-              "export_view")
+              "export_view", "export_video", "video_status",
+              "video_keyframe", "video_download", "list_sheets", "get_sheet",
+              "list_sheet_folders", "list_sheet_sets",
+              "get_sheet_set")
 # Opening another document, overwriting a file or ending the program can
 # lose work a client did not mean to lose (names as merged with #1494).
-_DESTRUCTIVE = ("run_python", "open_document", "save_document", "shutdown")
+_DESTRUCTIVE = ("run_python", "open_document", "save_document", "shutdown",
+                "delete_sheet", "delete_scene", "delete_sheet_set")
 for _tool in TOOLS:
     _name = _tool["name"]
     _tool["annotations"] = (

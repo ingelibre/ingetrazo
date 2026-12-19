@@ -256,7 +256,7 @@ class ExtensionApp:
         the key of one of IngeTrazo's drawn icons (``"panel_render"``…),
         which then follows the theme. Without one the tab shows the
         title's initial in a rounded square."""
-        from PySide6.QtWidgets import QDockWidget, QVBoxLayout, QWidget
+        from PySide6.QtWidgets import QVBoxLayout, QWidget
         win = self._window
         shared = getattr(win, "_shared_panels", None)
         if shared is None:
@@ -281,13 +281,13 @@ class ExtensionApp:
             box.setSpacing(4)
             box.addWidget(widget, stretch)
             widget = holder
-        dock = QDockWidget(title, win)
+        dock = _extension_dock(title, win)
         dock.setObjectName(object_name)
         if start_hidden:
             if not hasattr(win, "_start_hidden"):
                 win._start_hidden = set()
             win._start_hidden.add(object_name)
-        dock.setWidget(widget)
+        dock.set_panel(widget)
         dock.setTitleBarWidget(QWidget(dock))   # the window puts its header
         if icon is not None:
             self._set_panel_icon(dock, icon)
@@ -401,6 +401,253 @@ class ExtensionApp:
         The painter state is saved and restored around each call."""
         self.viewport._ext_overlays.append(fn)
         self.viewport.update()
+
+    def remove_overlay(self, fn) -> None:
+        """Take out an ``add_overlay`` function; nothing when it is not
+        there. Since 0.6.6."""
+        try:
+            self.viewport._ext_overlays.remove(fn)
+        except ValueError:
+            return
+        self.viewport.update()
+
+    def add_mesh_overlay(self, fn) -> None:
+        """``fn(viewport)`` gives triangles drawn IN the 3D view every frame,
+        with depth and the style's light, over every tab: debris, a
+        character, a vehicle — what an extension animates without touching
+        the model. Return ``(triangles, colors)`` — ``triangles`` an (T, 3,
+        3) array in metres, ``colors`` one (3,) RGB 0–1, (T, 3) one per
+        triangle or (T, 3, 3) one per corner — or ``(triangles, colors,
+        normals)`` with ``normals`` (T, 3, 3), one per corner, for smooth
+        shading (a character's skin, a car's body); or None to draw
+        nothing. It is asked once per frame: keep it cheap (numpy),
+        and call ``viewport.update()`` from a timer to animate. A provider
+        that raises is logged once and removed. ``remove_mesh_overlay(fn)``
+        takes it away."""
+        self.viewport._ext_mesh_overlays.append(fn)
+        self.viewport.update()
+
+    def remove_mesh_overlay(self, fn) -> None:
+        """Stop drawing what :meth:`add_mesh_overlay` registered."""
+        try:
+            self.viewport._ext_mesh_overlays.remove(fn)
+        except ValueError:
+            pass
+        self.viewport.update()
+
+    # ---- The games engine (0.6.6): see core.game ------------------------------
+    def add_moving_object(self, shape, *, texture=None,
+                          color=(1.0, 1.0, 1.0), opacity: float = 1.0,
+                          position=(0.0, 0.0, 0.0), **turn):
+        """An object over the model that the graphics card keeps: the shape
+        is sent once, and moving it costs its placement only. ``shape`` is a
+        :class:`core.game.Shape` (``core.game.box``, ``sphere``,
+        ``capsule``, ``cylinder`` or your own triangles) or a GROUP of the
+        model, taken with its colours and pictures from where it stands (it
+        stays in the model: hide it if the object is to stand for it).
+        ``texture`` is a picture's path. Returns the object:
+        ``obj.place(position, yaw=…)``, ``obj.color``, ``obj.opacity``,
+        ``obj.visible``, ``obj.copy()``, ``obj.collide_in(world)`` and
+        ``obj.remove()``. Nothing of it is saved or undone. Since 0.6.6."""
+        from core.game import Shape, placement
+        from views.viewport.moving import MovingObject
+        vp = self.viewport
+        matrix = placement(position, **turn)
+        if hasattr(shape, "mesh"):
+            from views.game_objects import MovingSet, group_shapes
+            return MovingSet([
+                self._moving(MovingObject(vp._ext_moving, s, t, color,
+                                          opacity, matrix))
+                for s, t in group_shapes(vp, shape)])
+        if not isinstance(shape, Shape):
+            shape = Shape(shape)
+        return self._moving(MovingObject(vp._ext_moving, shape, texture,
+                                         color, opacity, matrix))
+
+    def _moving(self, obj):
+        def update():
+            self.viewport.update()
+        obj._update = update
+        self.viewport._ext_moving.append(obj)
+        update()
+        return obj
+
+    def collision_world(self, *, model: bool = True, without=()):
+        """A :class:`core.game.World` holding the visible model as it is now
+        (ask again after the model changes), for :class:`core.game.Body` to
+        move in. ``without``: groups left out — the one that becomes a
+        moving object, say. Since 0.6.6."""
+        from core.game import World
+        return World(self._model_triangles(model, without))
+
+    def _model_triangles(self, model, without):
+        """What ``collision_world`` and ``physics_world`` take from the
+        model; None for nothing of it."""
+        if not model:
+            return None
+        from views.game_objects import model_triangles
+        return model_triangles(self.viewport, without)
+
+    @property
+    def physics_available(self) -> bool:
+        """Whether :meth:`physics_world` works here: rigid bodies are the
+        Rust engine's, which can be off or missing. Since 0.6.6."""
+        from core.physics import available
+        return available()
+
+    def physics_world(self, *, model: bool = True, without=(),
+                      gravity: float = 9.81):
+        """A :class:`core.physics.Physics` with the visible model in it as
+        it is now, fixed: add boxes, balls, capsules, cylinders and hulls
+        that fall, pile up and push each other, join them with hinges, and
+        call ``physics.step(dt)`` every frame. ``body.show(obj)`` has an
+        object of :meth:`add_moving_object` follow a body. ``without`` as in
+        :meth:`collision_world`: the groups that become bodies. Nothing
+        touches the document. RuntimeError where there is no Rust engine:
+        ask :attr:`physics_available` first. Since 0.6.6."""
+        from core.physics import Physics
+        if not self.physics_available:
+            return Physics()                    # says why there is none
+        return Physics(self._model_triangles(model, without), gravity=gravity)
+
+    def sound(self, path, *, volume: float = 1.0, loop: bool = False):
+        """A sound from a file (WAV starts at once; OGG, MP3… for music):
+        ``s.play()``, ``s.stop()``, ``s.volume``. Silent, never an error,
+        where there is no sound. Since 0.6.6."""
+        from views.game_objects import Sound
+        return Sound(self._window, path, volume, loop)
+
+    def tone(self, notes, *, kind: str = "sine", volume: float = 0.6):
+        """A sound made of ``notes`` — ``[(hertz, seconds), …]``, or one
+        number of hertz — without any file; ``kind`` is ``"sine"``,
+        ``"square"``, ``"saw"`` or ``"noise"``. Since 0.6.6."""
+        from views.game_objects import Sound, tone_file
+        if isinstance(notes, (int, float)):
+            notes = [(notes, 0.15)]
+        return Sound(self._window, tone_file(notes, kind, volume))
+
+    # ---- Interactive sessions, rays and the camera (0.6.6) --------------------
+    def start_session(self, handler, *, capture_mouse: bool = False,
+                      pause_when_inactive: bool = True):
+        """Open an interactive session over the view in front: ``handler``
+        gets every frame, every key pressed and released, the mouse (as
+        deltas with the pointer held when ``capture_mouse``) and the wheel,
+        before the window's shortcuts and the active tool. Esc always ends
+        it. Returns the session (``session.end()``, ``session.active``). See
+        :mod:`views.interactive_session` for the handler's methods. Since
+        0.6.6."""
+        from views.interactive_session import start_session
+        return start_session(self.viewport, handler,
+                             capture_mouse=capture_mouse,
+                             pause_when_inactive=pause_when_inactive)
+
+    def session(self):
+        """The interactive session open over the view in front, or None.
+        Since 0.6.6."""
+        s = getattr(self.viewport, "_interactive_session", None)
+        return s if s is not None and s.active else None
+
+    def replace_group_mesh(self, group, vertices, faces, *,
+                           smooth: bool = True):
+        """Replace ``group``'s geometry with ``vertices`` (V, 3) metres and
+        ``faces`` (vertex indices per face, or an (F, k) array) in one call
+        and one undo step, without per-face work (#1878). With ``smooth``
+        the edges between faces are soft, so the surface shades round.
+        Returns the command (to :meth:`amend_last` it later). Since
+        0.6.6."""
+        from core.history import ReplaceGroupMeshCommand, mesh_from_arrays
+        mesh = mesh_from_arrays(vertices, faces, smooth=smooth)
+        cmd = ReplaceGroupMeshCommand(group, mesh)
+        vp = self.viewport
+        if not vp.history.execute(cmd):
+            return None
+        if hasattr(vp, "notify_scene_changed"):
+            vp.notify_scene_changed()
+        vp.update()
+        return cmd
+
+    def amend_last(self, cmd, mutate) -> bool:
+        """Refine ``cmd`` — the command this extension last ran through
+        ``viewport.history.execute`` — with ``mutate(scene)``, inside the
+        same undo step: one Undo takes both away. ``mutate`` may also be a
+        command. False (nothing done) when another step came in between,
+        ``cmd`` was undone, the user opened or closed a group since, or
+        ``mutate`` failed (then it is rolled back). Since 0.6.6."""
+        from core.history import SnapshotImport
+        extra = mutate if hasattr(mutate, "do") else SnapshotImport(mutate)
+        vp = self.viewport
+        ok = vp.history.amend_last(cmd, extra)
+        if ok and hasattr(vp, "notify_scene_changed"):
+            vp.notify_scene_changed()
+        return ok
+
+    def pixel_to_ray(self, x: float, y: float):
+        """The camera ray through the view's logical pixel ``(x, y)``:
+        ``(origin, direction)`` as ``(x, y, z)`` tuples in metres, the
+        direction of length 1; None when the camera cannot say. Since
+        0.6.6."""
+        o, d = self.viewport._pixel_to_ray(float(x), float(y))
+        if o is None or d is None:
+            return None
+        return (o.x(), o.y(), o.z()), (d.x(), d.y(), d.z())
+
+    def ray_plane(self, origin, direction, point, normal):
+        """Where the ray ``origin + t·direction`` (t > 0) meets the plane
+        through ``point`` with ``normal``, as an ``(x, y, z)`` tuple; None
+        when it is behind the origin or runs along the plane. Since 0.6.6."""
+        from PySide6.QtGui import QVector3D
+        hit = self.viewport._ray_plane(QVector3D(*origin), QVector3D(*direction),
+                                       QVector3D(*point), QVector3D(*normal))
+        return None if hit is None else (hit.x(), hit.y(), hit.z())
+
+    def cast_ray(self, origin, direction, reach: float | None = None,
+                 passable=None):
+        """Distance from ``origin`` along ``direction`` (made unit here) to
+        the nearest VISIBLE face of the model, or None when the ray meets
+        nothing (within ``reach``, when given). The query the walkthrough
+        tools use: the floor under a character, the wall ahead. Since
+        0.6.6.
+
+        ``passable(face, placement)``, when given, says which faces the ray
+        goes on through — water, for a body that wades into a pond; the
+        faces it meets are then looked at one by one (slower)."""
+        from PySide6.QtGui import QVector3D
+        d = QVector3D(*direction)
+        if d.length() < 1e-12:
+            return None
+        o, u = QVector3D(*origin), d / d.length()
+        if passable is not None:
+            return self.viewport.ray_distance_past(o, u, reach, passable)
+        return self.viewport.ray_distance(o, u, reach)
+
+    def face_finish(self, face, placement=None) -> str:
+        """What a face is made of, as the render sees it: ``"water"``,
+        ``"glass"``, ``"metal"``, ``"gloss"``, ``"satin"`` or ``"matte"`` —
+        the finish chosen for its material, else guessed from the
+        material's name and picture (``core.finish``). A face with no paint
+        of its own wears its object's. Since 0.6.6."""
+        from core.finish import resolve
+        from core.group import effective_material
+        attrs = getattr(face, "attrs", None) or {}
+        if not (attrs.get("mat") or attrs.get("texture") or attrs.get("color")):
+            attrs = effective_material(placement) or {}
+        name = attrs.get("mat")
+        registry = getattr(self.scene, "materials", None) or {}
+        mat = registry.get(name) if name else None
+        tex = attrs.get("texture") or {}
+        picture = str(tex.get("path") or "").replace("\\", "/").rsplit("/", 1)[-1] or None
+        op = attrs.get("opacity")
+        return resolve(getattr(mat, "finish", None), name, picture,
+                       None if op is None else float(op))
+
+    def place_camera(self, eye, target) -> bool:
+        """Put the camera of the view in front at ``eye`` looking at
+        ``target`` (``(x, y, z)`` metres), keeping its lens. False when the
+        two points coincide. Since 0.6.6."""
+        from PySide6.QtGui import QVector3D
+        ok = self.viewport.camera.place(QVector3D(*eye), QVector3D(*target))
+        self.viewport.update()
+        return bool(ok)
 
     # ---- Sheets ----------------------------------------------------------------
     def add_sheet_annotations(self, fn) -> None:
@@ -534,3 +781,42 @@ class ExtensionApp:
     def workspace(self):
         """The workspace shown instead of the model, or None."""
         return self._window.workspace()
+
+
+
+_EXTENSION_DOCK = None
+
+
+def _extension_dock(title, window):
+    """The tab of an extension's panel: the panel inside a frameless scroll
+    area, so it can never widen the side area. The right-hand tabs share
+    one dock area, so the widest panel's minimum was everyone's: the
+    «Textures» extension's row of three buttons kept the whole side more
+    than twice as wide, and no dragging could narrow it (a user's report
+    with 16 extension tabs, 01-12). Narrower than its panel, the tab
+    scrolls sideways instead; combo boxes ask for a few characters, as in
+    the built-in trays. ``dock.widget()`` still answers the extension's
+    own panel: extensions read it back that way."""
+    global _EXTENSION_DOCK
+    if _EXTENSION_DOCK is None:
+        from PySide6.QtWidgets import QDockWidget, QFrame, QScrollArea
+
+        class ExtensionDock(QDockWidget):
+            def set_panel(self, panel) -> None:
+                from views.tray import _let_narrow
+                _let_narrow(panel)
+                scroll = QScrollArea(self)
+                scroll.setObjectName("extension_panel_scroll")
+                scroll.setWidgetResizable(True)
+                scroll.setFrameShape(QFrame.NoFrame)
+                scroll.setWidget(panel)
+                self._panel = panel
+                self.setWidget(scroll)
+
+            def widget(self):
+                """The extension's panel, not the scroll area around it."""
+                panel = getattr(self, "_panel", None)
+                return panel if panel is not None else super().widget()
+
+        _EXTENSION_DOCK = ExtensionDock
+    return _EXTENSION_DOCK(title, window)

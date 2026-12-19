@@ -7,6 +7,7 @@ Right-click ▸ Soften went edge by edge; a faceted import (a cylinder of 48
 sides, a terrain) needed every seam by hand. Now one angle softens the
 gentle folds and hardens the sharp ones."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 import os
@@ -265,7 +266,8 @@ def test_edit_menu_has_soften_edges(win):
     for top in win.menuBar().actions():
         menu = top.menu()
         if menu is not None:
-            texts += [a.text() for a in menu.actions()]
+            from tests.menu_flat import deep
+            texts += [a.text() for a in deep(menu)]
     assert "Soften Edges…" in texts
 
 
@@ -285,7 +287,7 @@ def test_right_click_offers_soften_edges_between_faces(win, monkeypatch):
         monkeypatch.setattr(mw, "QMenu", _NoModal)
         win.viewport.scene.select(list(sel))
         win.show_viewport_context_menu(QPoint(0, 0))
-        return [a.text() for a in opened[0].actions()]
+        return [a.text() for a in flat(opened[0])]
 
     vp = win.viewport
     faces, _seams = _cylinder_side(vp.scene.mesh, n=12)

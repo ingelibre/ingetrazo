@@ -9,6 +9,7 @@ or harden edges by hand. Now: one facet selects alone while hidden
 geometry shows, a line over a soft seam hardens it, and edges soften or
 harden from the right-click menu and the Eraser (Ctrl / Ctrl+Shift)."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 import os
@@ -382,7 +383,7 @@ def test_right_click_menu_offers_make_visible_hide_and_soften(monkeypatch):
         monkeypatch.setattr(mw, "QMenu", _NoModal)
         win.viewport.scene.select(list(sel))
         win.show_viewport_context_menu(QPoint(0, 0))
-        return [a.text() for a in opened[0].actions()]
+        return [a.text() for a in flat(opened[0])]
 
     win = mw.MainWindow()
     try:

@@ -78,12 +78,30 @@ def _port_refused(port) -> bool:
     busy window still accepts (the kernel does), and a timeout is no proof."""
     if type(port) is not int or not 0 < port < 65536:
         return False
+    if sys.platform == "win32":
+        return _port_free(port)
     try:
         with socket.create_connection(("127.0.0.1", port),
                                       timeout=_PROBE_TIMEOUT):
             return False
     except ConnectionRefusedError:
         return True
+    except OSError:
+        return False
+
+
+def _port_free(port) -> bool:
+    """:func:`_port_refused` for Windows, where a refused connection takes
+    two seconds to say so (it knocks again) and the probe above gave up
+    first, taking every dead window for a live one. A port only we can take
+    has no listener; any doubt counts as a live window."""
+    exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if exclusive is not None:
+                s.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+            s.bind(("127.0.0.1", port))
+            return True
     except OSError:
         return False
 

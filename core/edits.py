@@ -98,6 +98,7 @@ def plan_edge_commands(
     eye=None,
     *,
     close_cycles: bool = True,
+    max_cycle: int = 32,
 ) -> list[Command]:
     """Build the ordered command list to add ``segments`` to ``scene``.
 
@@ -107,6 +108,7 @@ def plan_edge_commands(
     commands such as a tool-managed face, in a single ``CompoundCommand``).
     ``close_cycles=False`` keeps chord splits but never infers new faces
     from cycles, for tools that carry existing topology.
+    ``max_cycle``: the most corners a loop may have and still be faced.
     """
     commands: list[Command] = []
     simulated: list[Edge] = _PlanEdges(scene.edges)
@@ -199,7 +201,8 @@ def plan_edge_commands(
                 simulated.append(Edge(sa, sb))
             if detect_faces:
                 _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye,
-                            near, close_cycles=close_cycles)
+                            near, close_cycles=close_cycles,
+                            max_cycle=max_cycle)
 
     return commands
 
@@ -703,7 +706,7 @@ def _cycle_encloses_opening(faces, cycle) -> bool:
 
 
 def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
-                near=None, *, close_cycles=True) -> None:
+                near=None, *, close_cycles=True, max_cycle=32) -> None:
     """Emit the face commands for a freshly added edge ``sa``–``sb``.
 
     Two paths, mutually exclusive:
@@ -783,7 +786,7 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         for cycle in find_cycles_through(
                 simulated, sa, sb, key=key,
                 graph=(simulated.graph() if isinstance(simulated, _PlanEdges)
-                       else None)):
+                       else None), max_len=max_cycle):
             face_cycle(cycle)
         return
 
@@ -802,7 +805,8 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         around = (near.edges_around(simulated, f.vertices)
                   if near is not None else simulated)
         flat = [e for e in around if _on_plane((e.a, e.b), normal, origin)]
-        for cycle in find_cycles_through(flat, sa, sb, key=key):
+        for cycle in find_cycles_through(flat, sa, sb, key=key,
+                                         max_len=max_cycle):
             face_cycle(cycle)
 
 
@@ -1003,6 +1007,7 @@ def build_add_edges(
     plane_rebuild: bool = False,
     *,
     preserve_faces: bool = False,
+    max_cycle: int = 32,
 ) -> Command:
     """Batch convenience: many drawn edges (+ optional ``extra`` commands such
     as a tool-managed face) → one atomic command. ``eye`` (the camera's
@@ -1017,9 +1022,13 @@ def build_add_edges(
     the edges cross, but do not face empty cycles or globally heal the mesh.
     Rebuild coverage only for cuts or an explicitly requested plane rebuild;
     callers must keep isolated copies out of the planner (#1087).
+
+    ``max_cycle``: a tool that draws a long outline (a circle of 96 sides)
+    says how many corners a loop may have and still get its face.
     """
     commands = plan_edge_commands(scene, segments, detect_faces=detect_faces,
-                                  eye=eye, close_cycles=not preserve_faces)
+                                  eye=eye, close_cycles=not preserve_faces,
+                                  max_cycle=max_cycle)
     commands.extend(extra)
     _append_active_tag(scene, commands)
     points = [p for seg in segments for p in seg]

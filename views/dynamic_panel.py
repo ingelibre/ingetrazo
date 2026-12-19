@@ -16,10 +16,11 @@ Both work on :mod:`core.dynamic`; neither keeps any state of its own.
 from __future__ import annotations
 
 import logging
+import os
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog,
+from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QHeaderView, QInputDialog, QLabel, QLineEdit,
                                QMenu, QPushButton, QSplitter, QTableWidget,
@@ -58,6 +59,13 @@ ACCESS_LABELS = (("NONE", "Users cannot see this attribute"),
                  ("VIEW", "Users can see this attribute"),
                  ("TEXTBOX", "Users can edit as a textbox"),
                  ("LIST", "Users can select from a list"))
+#: The handles of the Scale tool a component can hide with its ScaleTool
+#: attribute: (bit, caption, axes). A SET bit hides the handle; the order is
+#: that of the .skp Component Attributes dialog (see core/dynamic/scale.py).
+SCALE_HANDLES = ((1, "Red Scale", "X"), (2, "Green Scale", "Y"),
+                 (4, "Blue Scale", "Z"), (8, "Red, Blue Scale", "XZ"),
+                 (16, "Green, Blue Scale", "YZ"),
+                 (32, "Red, Green Scale", "XY"), (64, "Scale", "XYZ"))
 #: The sections of the «Add attribute» menu.
 SECTION_LABELS = {"Component Info": "Component info", "Position": "Position",
                   "Size": "Size", "Rotation": "Rotation",
@@ -100,6 +108,12 @@ class ComponentOptionsPanel(QWidget):
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         outer.addWidget(self.summary)
+        self.description = QLabel()
+        self.description.setWordWrap(True)
+        outer.addWidget(self.description)
+        self.thumb = QLabel()
+        self.thumb.setAlignment(Qt.AlignLeft)
+        outer.addWidget(self.thumb)
         self.form_host = QWidget()
         self.form = QFormLayout(self.form_host)
         self.form.setContentsMargins(0, 0, 0, 0)
@@ -170,6 +184,8 @@ class ComponentOptionsPanel(QWidget):
         self.apply_btn.setEnabled(dyn)
         self.revert_btn.setEnabled(dyn)
         self.summary.hide()
+        self.description.hide()
+        self.thumb.hide()
         if not dyn:
             self._initial_uid, self._initial, self._current = None, {}, {}
             self.title.setText(tr(
@@ -197,6 +213,12 @@ class ComponentOptionsPanel(QWidget):
         if summary and str(root.attrs.get("_summary_access") or "").upper() != "NONE":
             self.summary.setText(summary)
             self.summary.show()
+        description = str(root.attrs.get("description") or "").strip()
+        if description and str(
+                root.attrs.get("_description_access") or "").upper() != "NONE":
+            self.description.setText(description)
+            self.description.show()
+        self._show_picture(root)
         if not opts:
             self.status.setText(tr("This component has no options for its users."))
         for opt in opts:
@@ -235,6 +257,24 @@ class ComponentOptionsPanel(QWidget):
             # keeps the uid, so Apply does not move the mark.
             self._initial_uid = group.uid
             self._initial = dict(self._current)
+
+    def _show_picture(self, root) -> None:
+        """The component's picture (ImageURL), when it is a file on this
+        computer: a web address is never fetched from a document."""
+        if str(root.attrs.get("_imageurl_access") or "").upper() == "NONE":
+            return
+        url = str(root.attrs.get("imageurl") or "").strip()
+        if not url or url.lower().startswith(("http:", "https:")):
+            return
+        path = url[7:] if url.lower().startswith("file:") else url
+        if not os.path.isfile(path):
+            return
+        pix = QPixmap(path)
+        if pix.isNull():
+            return
+        self.thumb.setPixmap(pix.scaled(96, 72, Qt.KeepAspectRatio,
+                                        Qt.SmoothTransformation))
+        self.thumb.show()
 
     # -- applying -----------------------------------------------------------------
     def collect(self):
@@ -440,10 +480,35 @@ class AttributeOptionsDialog(QDialog):
         self.access.currentIndexChanged.connect(
             lambda _i: box.setEnabled(self.access.currentData() == "LIST"))
         box.setEnabled(self.access.currentData() == "LIST")
+        self.handles: list = []
+        if name == "scaletool":
+            # The handles the user may drag: ticked = available. The stored
+            # number has a bit SET for each handle that is hidden.
+            try:
+                mask = int(float(str(attrs.get("scaletool") or 0)
+                                 .strip().lstrip("=")))
+            except ValueError:
+                mask = 0
+            hb = QWidget()
+            hl = QVBoxLayout(hb)
+            hl.setContentsMargins(0, 0, 0, 0)
+            for bit, text, axes in SCALE_HANDLES:
+                cb = QCheckBox(f"{tr(text)} ({axes})")
+                cb.setChecked(not mask & bit)
+                hl.addWidget(cb)
+                self.handles.append((bit, cb))
+            form.addRow(tr("Scale handles"), hb)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         form.addRow(bb)
+
+    def scale_mask(self):
+        """The ScaleTool number the ticks say (a set bit hides a handle), or
+        None when this is not the ScaleTool attribute."""
+        if not self.handles:
+            return None
+        return sum(bit for bit, cb in self.handles if not cb.isChecked())
 
     def _add_choice(self, label, value) -> None:
         r = self.choices.rowCount()
@@ -465,10 +530,13 @@ class AttributeOptionsDialog(QDialog):
                 choices.append((lab, val if val else lab))
         access = self.access.currentData()
         units = self.units.currentData()
+        mask = self.scale_mask()
         return AU.set_changes(name, formlabel=self.label.text().strip() or "",
                               access=access,
                               units=units if units != "DEFAULT" else "",
-                              options=choices if access == "LIST" else [])
+                              options=choices if access == "LIST" else [],
+                              **({"value": str(mask)} if mask is not None
+                                 else {}))
 
 
 class AttributesDialog(QDialog):

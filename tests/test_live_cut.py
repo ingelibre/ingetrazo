@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors.
 """Live cuts (core/live_cut.py): a hidden solid carves a hole that follows it."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 
@@ -399,11 +400,11 @@ def test_the_right_click_offers_the_cut_and_edit_shows_the_cutter(monkeypatch):
 
         scene.selection = {plain}
         win.show_viewport_context_menu(QPoint(0, 0))
-        assert "Apply Live Boolean" not in [a.text() for a in opened[-1].actions()]
+        assert "Apply Live Boolean" not in [a.text() for a in flat(opened[-1])]
 
         scene.selection = {wall}
         win.show_viewport_context_menu(QPoint(0, 0))
-        actions = {a.text(): a for a in opened[-1].actions()}
+        actions = {a.text(): a for a in flat(opened[-1])}
         assert {"Live Pieces", "Apply Live Boolean",
                 "Remove Live Boolean"} <= set(actions)
         (entry,) = actions["Live Pieces"].menu().actions()

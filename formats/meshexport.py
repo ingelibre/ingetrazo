@@ -500,7 +500,11 @@ class SmoothNormals:
         for members in groups:
             if len(members) < 2:
                 continue
-            rx, ry, rz = t(members[0])
+            # The reference the others turn to agree with: one that does
+            # not hang on the order the faces come in (a vertex's edges are
+            # a set). Where three faces meet a seam it changes the sum, and
+            # it came out one shade or another from run to run.
+            rx, ry, rz = max(t(g) for g in members)
             sx = sy = sz = 0.0
             for g in members:
                 x, y, z = t(g)

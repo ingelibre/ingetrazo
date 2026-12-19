@@ -91,6 +91,7 @@ class GLSetupMixin:
         self._loc_fog_color = self._program.uniformLocation("u_fog_color")
         self._loc_fog_start = self._program.uniformLocation("u_fog_start")
         self._loc_fog_end = self._program.uniformLocation("u_fog_end")
+        self._loc_instance_no_receive = self._program.uniformLocation("u_instance_no_receive")
         self._loc_pos = self._program.attributeLocation("a_pos")
         self._loc_uv = self._program.attributeLocation("a_uv")
         self._loc_use_tex = self._program.uniformLocation("u_use_texture")
@@ -199,6 +200,8 @@ class GLSetupMixin:
         self._sel_faces_vao, self._sel_faces_vbo = self._create_dynamic()
         self._faces_vao, self._faces_vbo = self._create_dynamic_vcol()
         self._tex_faces_vao, self._tex_faces_vbo = self._create_dynamic_uv()
+        self._face_shadow_flags = self._create_shadow_flags()
+        self._tex_shadow_flags = self._create_shadow_flags()
         self._billboard_vao, self._billboard_vbo = self._create_dynamic_uv()
         self._bb_sel_vao, self._bb_sel_vbo = self._create_dynamic()
         self._hover_faces_vao, self._hover_faces_vbo = self._create_dynamic()
@@ -207,6 +210,7 @@ class GLSetupMixin:
         self._rubber_vao, self._rubber_vbo = self._create_dynamic()
         self._preview_faces_vao, self._preview_faces_vbo = self._create_dynamic()
         self._preview_tex_vao, self._preview_tex_vbo = self._create_dynamic_uv()
+        self._ext_mesh_vao, self._ext_mesh_vbo = self._create_dynamic_vcol()
         self._section_vao, self._section_vbo = self._create_dynamic()
         self._tile_quad_vao, self._tile_quad_vbo = self._create_dynamic_uv()
         self._watermark_vao, self._watermark_vbo = self._create_dynamic_uv()
@@ -559,6 +563,26 @@ class GLSetupMixin:
         vao.release()
         return vao, vbo
 
+    def _create_shadow_flags(self):
+        vbo = QOpenGLBuffer(QOpenGLBuffer.VertexBuffer)
+        vbo.setUsagePattern(QOpenGLBuffer.DynamicDraw)
+        vbo.create()
+        return vbo
+
+    def _upload_shadow_flags(self, vao, vbo, sections) -> None:
+        """Bind one byte per vertex only when a draw buffer has exceptions."""
+        vao.bind()
+        if any(flag and count for count, flag in sections):
+            data = b"".join(bytes((flag,)) * count for count, flag in sections)
+            vbo.bind()
+            vbo.allocate(data, len(data))
+            self._program.setAttributeBuffer(7, 0x1401, 0, 1, 1)  # GL_UNSIGNED_BYTE
+            self._program.enableAttributeArray(7)
+            vbo.release()
+        else:
+            self._program.disableAttributeArray(7)
+        vao.release()
+
     def _create_dynamic_uv(self):
         """A dynamic VAO/VBO interleaving position (3f) + UV (2f) per vertex —
         for textured faces."""
@@ -783,7 +807,14 @@ class GLSetupMixin:
                 "_depth_fbo", "_scene_fbo", "_shadow_fbo", "_depth_snap",
                 "_fine_shadow_fbo", "_fig_shadow_fbo",
                 "_frame_cache_fbo", "_frame_cache", "_edge_renderer",
-                "_cloud_program", "_cloud_gpu", "_cloud_failed",
+                # A cloud's VAOs (its buffers are shared, the context's
+                # group keeps them: PointCloudMixin._release_cloud_gpu).
+                "_cloud_program", "_cloud_vaos", "_cloud_failed",
+                # The one VAO the linked clouds' nodes are drawn through
+                # (StreamedCloudMixin; the nodes' buffers are the group's).
+                "_stream_vao",
+                # The extensions' moving objects (MovingObjectsMixin).
+                "_moving_program", "_moving_shapes",
                 # The figures that face the camera (#1648), and what was
                 # packed into their buffers: kept past a new context, the
                 # first frame bound a dead VAO — a model with a turning tree
@@ -881,6 +912,11 @@ class GLSetupMixin:
             if getattr(self, "_ao", None) is not None:
                 self._ao.release()
                 self._ao = None
+            # The point clouds' VAOs, and the clouds' shared buffers that
+            # no other view's document holds (views/viewport/pointclouds).
+            release_clouds = getattr(self, "_release_cloud_gpu", None)
+            if release_clouds is not None:
+                release_clouds()
         finally:
             self.doneCurrent()
 

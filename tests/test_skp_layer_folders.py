@@ -29,7 +29,7 @@ def _folder(name, ids=(), children=(), hidden=False):
 def _modern_file(tmp_path, malformed_ids=False):
     import zipfile
     from PySide6.QtGui import QImage
-    # Byte structure checked against folders written by SketchUp itself.
+    # Byte structure checked against folders written by the original program.
     tags = {0x1234: "Walls", 0x123456: "Notes", 4: "Root tag", 5: "Hidden tag"}
     entries = b""
     for ident, name in tags.items():

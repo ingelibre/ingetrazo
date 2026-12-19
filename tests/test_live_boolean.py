@@ -3,6 +3,7 @@
 """Live booleans (core/live_cut.py): a hidden piece that unites with,
 subtracts from or intersects an object, and the result follows it."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import pytest
 from PySide6.QtGui import QMatrix4x4, QVector3D
@@ -289,12 +290,12 @@ def test_right_click_on_a_piece_changes_what_it_does(monkeypatch):
         _live(vp.history, box, wall, solids.SUBTRACT)
         vp.scene.selection = {wall}
         win.show_viewport_context_menu(QPoint(0, 0))
-        texts = [a.text() for a in opened[-1].actions()]
+        texts = [a.text() for a in flat(opened[-1])]
         assert "Live Pieces" in texts and "Live Operation" not in texts
 
         vp.scene.selection = {box}
         win.show_viewport_context_menu(QPoint(0, 0))
-        sub = next(a.menu() for a in opened[-1].actions()
+        sub = next(a.menu() for a in flat(opened[-1])
                    if a.text() == "Live Operation")
         acts = {a.text(): a for a in sub.actions()}
         assert set(acts) == {"Union", "Subtract", "Intersect"}
@@ -573,7 +574,7 @@ def test_right_click_on_a_piece_offers_edit_and_take_out(monkeypatch):
         _live(vp.history, box, wall, solids.SUBTRACT)
         vp.scene.selection = {box}
         win.show_viewport_context_menu(QPoint(0, 0))
-        acts = {a.text(): a for a in opened[-1].actions()}
+        acts = {a.text(): a for a in flat(opened[-1])}
         assert {"Edit Piece", "Live Operation",
                 "Take Out of the Live Boolean"} <= set(acts)
         acts["Take Out of the Live Boolean"].trigger()
