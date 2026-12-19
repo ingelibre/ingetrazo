@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import gc
 import os as _os
 import time as _time_mod
 from abc import ABC, abstractmethod
@@ -59,7 +60,8 @@ from PySide6.QtGui import QMatrix4x4, QVector3D
 from core.group import Group
 from core.materials import has_own_material
 from core.mesh import (PAINT_KEYS, Edge, Face, Mesh, Vertex, edge_flags,
-                       edge_is_plain, stamp_edge_flags)
+                       edge_is_plain, stamp_edge_flags, unwatch_mesh,
+                       watch_mesh)
 from core.topology import (
     _key,
     _loop_edges,
@@ -137,6 +139,56 @@ class Command(ABC):
     @abstractmethod
     def undo(self, scene) -> None:
         """Reverse the operation."""
+
+
+def mesh_from_arrays(vertices, faces, smooth: bool = True):
+    """A new :class:`Mesh` from ``vertices`` (V, 3) metres and ``faces`` —
+    one sequence of vertex indices per face, or an (F, k) array — built in
+    one vectorized pass (#1878). With ``smooth`` every edge shared by two
+    faces is soft, so the surface shades round (and its seams hide)."""
+    import numpy as np
+    from core.mesh import Mesh
+    verts = np.asarray(vertices, dtype=np.float64).reshape(-1, 3)
+    if isinstance(faces, np.ndarray) and faces.ndim == 2:
+        flat = faces.astype(np.int64).ravel()
+        sizes = np.full(len(faces), faces.shape[1], dtype=np.int64)
+    else:
+        rings = [np.asarray(f, dtype=np.int64) for f in faces]
+        sizes = np.array([len(r) for r in rings], dtype=np.int64)
+        flat = (np.concatenate(rings) if rings
+                else np.zeros(0, dtype=np.int64))
+    if len(sizes) and (sizes.min() < 3 or flat.min() < 0
+                       or flat.max() >= len(verts)):
+        raise ValueError("faces need 3 or more valid vertex indices")
+    mesh = Mesh()
+    if len(sizes):
+        mesh.add_faces_bulk(verts[flat], sizes,
+                            np.ones(len(sizes), dtype=np.int64))
+    if smooth:
+        for e in mesh.edges:
+            if len(e.faces) >= 2:
+                e.soft = True
+    return mesh
+
+
+class ReplaceGroupMeshCommand(Command):
+    """Give ``group`` another mesh, undoably: the old mesh object is kept
+    and comes back on undo, so nothing is rebuilt either way (#1878)."""
+
+    def __init__(self, group, mesh) -> None:
+        self.group = group
+        self.mesh = mesh
+        self._old = None
+
+    def do(self, scene) -> None:
+        self._old = self.group.mesh
+        self.group.mesh = self.mesh
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        if self._old is not None:
+            self.group.mesh = self._old
+            scene.version += 1
 
 
 class SetPluginDataCommand(Command):
@@ -346,6 +398,10 @@ class History:
         # looks for its own command on top of the stack (a hot retype)
         # still finds it.
         self._follow_openings(cmd, openings_before)
+        # The followers run after the tagging above, and a cut or healed
+        # opening draws its own rim edges and reveal faces (#1366: that
+        # geometry is new too, so it takes the active layer as well).
+        self._tag_new_objects(objs_before)
         self._follow_platforms(cmd)
         self._follow_live_pieces(cmd)
         self._keep_paint_cv(cmd, before)
@@ -460,6 +516,32 @@ class History:
                 fh.write(text)
         except OSError:
             pass
+
+    def amend_last(self, cmd: Command, extra: Command) -> bool:
+        """Refine ``cmd``, the last step, with ``extra`` inside that same
+        undo step (#1881): a light result shown at once, the full one built
+        a moment later. ``extra`` runs through :meth:`execute` (rolled back
+        if it fails) and rides on ``cmd`` as a follower, so one Undo takes
+        both away and Redo brings both back. False, and nothing done, when
+        ``cmd`` is no longer on top (another step came in between, or it
+        was undone), when the user opened or closed a group since, or when
+        ``extra`` failed."""
+        if (not self.undo_stack or self.undo_stack[-1] is not cmd
+                or self.redo_stack
+                or getattr(cmd, "_history_mesh", None) is not self.scene.mesh):
+            return False
+        self.undo_stack.pop()
+        try:
+            ok = self.execute(extra)
+            if ok:
+                self.undo_stack.pop()               # extra itself
+                cmd._followers = (list(getattr(cmd, "_followers", None)
+                                       or ()) + [extra]
+                                  + list(getattr(extra, "_followers", None)
+                                         or ()))
+        finally:
+            self.undo_stack.append(cmd)
+        return ok
 
     def undo(self) -> bool:
         if not self.undo_stack:
@@ -1273,12 +1355,14 @@ def _dirty_group_chunks(scene, faces=None) -> None:
         if all(id(f) in own for f in faces):
             mesh._chunk_dirty = True
             mesh._attrs_dirty = True
+            mesh._attrs_serial = getattr(mesh, "_attrs_serial", 0) + 1
             return
     from core.group import iter_placements
     for g in getattr(scene, "groups", []):
         for pg, _m in iter_placements(g):
             pg.mesh._chunk_dirty = True
             pg.mesh._attrs_dirty = True
+            pg.mesh._attrs_serial = getattr(pg.mesh, "_attrs_serial", 0) + 1
 
 
 class FlipFacesCommand(Command):
@@ -3175,6 +3259,128 @@ class SetSheetPrintCommand(_SheetTreeCommand):
             c.print_in_all = self.printed
 
 
+class _SheetSetCommand(Command):
+    """A change to the sheet sets (core.sheet_sets, #1519), undone by
+    putting every set back as it was — names, members, order, cover — and
+    taking back a sheet uid the change handed out. Sheets themselves are
+    never added or removed."""
+
+    def __init__(self) -> None:
+        self._before: Optional[dict] = None
+        self._after: Optional[dict] = None
+
+    def _apply(self, scene) -> None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def do(self, scene) -> None:
+        from core import sheet_sets as ss
+        if self._after is not None:             # redo: the same result
+            ss.restore(scene, self._after)
+        else:
+            self._before = ss.capture(scene)
+            try:
+                self._apply(scene)
+            except BaseException:
+                ss.restore(scene, self._before)
+                raise
+            self._after = ss.capture(scene)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        from core import sheet_sets as ss
+        if self._before is not None:
+            ss.restore(scene, self._before)
+        scene.version += 1
+
+
+class AddSheetSetCommand(_SheetSetCommand):
+    """A new sheet set (its name made unique), with ``sheets`` as its
+    first members, in the explorer's order."""
+
+    def __init__(self, sheet_set, sheets=()) -> None:
+        super().__init__()
+        self.sheet_set = sheet_set
+        self.sheets = list(sheets)
+
+    def _apply(self, scene) -> None:
+        from core import sheet_sets as ss
+        self.sheet_set.name = ss.unique_name(scene, self.sheet_set.name)
+        scene.sheet_sets.append(self.sheet_set)
+        for c in self.sheets:
+            ss.add_to_set(scene, self.sheet_set, c)
+
+
+class RenameSheetSetCommand(_SheetSetCommand):
+    def __init__(self, sheet_set, name: str) -> None:
+        super().__init__()
+        self.sheet_set = sheet_set
+        self.name = name
+
+    def _apply(self, scene) -> None:
+        from core import sheet_sets as ss
+        name = str(self.name or "").strip()
+        if not name:
+            raise ss.SheetSetError("a sheet set needs a name")
+        if ss.unique_name(scene, name, ignore=self.sheet_set) != name:
+            raise ss.SheetSetError(f"there is already a sheet set named "
+                                   f"{name!r}")
+        self.sheet_set.name = name
+
+
+class DeleteSheetSetCommand(_SheetSetCommand):
+    """Remove a set. Its sheets stay where they are."""
+
+    def __init__(self, sheet_set) -> None:
+        super().__init__()
+        self.sheet_set = sheet_set
+
+    def _apply(self, scene) -> None:
+        scene.sheet_sets[:] = [s for s in scene.sheet_sets
+                               if s is not self.sheet_set]
+
+
+class EditSheetSetCommand(_SheetSetCommand):
+    """A set's members and their order, its cover and its description —
+    each only when given (``None`` leaves it)."""
+
+    def __init__(self, sheet_set, sheets=None, cover=None,
+                 description=None, ordered=True) -> None:
+        super().__init__()
+        self.sheet_set = sheet_set
+        self.sheets = None if sheets is None else list(sheets)
+        self.cover = cover            # a sheet, False to clear, None: keep
+        self.description = description
+        #: With ``sheets``: they print in that order from now on (True), or
+        #: in the explorer's (False). The Plan sets box only moves sheets
+        #: in and out, so it passes the set's own ``ordered``.
+        self.ordered = ordered
+
+    def _apply(self, scene) -> None:
+        from core import sheet_sets as ss
+        if self.sheets is not None:
+            ss.set_members(scene, self.sheet_set, self.sheets,
+                           ordered=self.ordered)
+        if self.cover is False:
+            self.sheet_set.cover_uid = ""
+        elif self.cover is not None:
+            self.sheet_set.cover_uid = ss.sheet_uid(self.cover)
+        if self.description is not None:
+            self.sheet_set.description = str(self.description)
+
+
+class SetSheetSetsOfSheetCommand(_SheetSetCommand):
+    """The sets one sheet is in — the sheet's own «Plan sets» list."""
+
+    def __init__(self, sheet, sheet_sets) -> None:
+        super().__init__()
+        self.sheet = sheet
+        self.sheet_sets = list(sheet_sets)
+
+    def _apply(self, scene) -> None:
+        from core import sheet_sets as ss
+        ss.set_sheet_sets(scene, self.sheet, self.sheet_sets)
+
+
 class CreatePlanCommand(Command):
     """A floor plan from a group, in one undo step: a horizontal section
     plane at the cut height (made the active cut), a scene looking down on
@@ -3555,7 +3761,13 @@ class AddImagePlaneCommand(Command):
 class AddPointCloudCommand(Command):
     """Bring in an imported point cloud (``georef.pointcloud``), one undo
     step. Like a reference image it rides its own layer, which the command
-    creates when missing and takes back on undo."""
+    creates when missing and takes back on undo.
+
+    A layer the command creates is created LOCKED (#1920; the import puts
+    the cloud on ``layers.POINT_CLOUD_LAYER``): a scan comes in where its
+    survey put it, no click selects it and no tool moves it until the user
+    unlocks the layer. A layer that already exists is left as the user set
+    it — a second scan joins the first one's layer, locked or not."""
 
     keeps_paint = True
     keeps_groups = True
@@ -3569,7 +3781,7 @@ class AddPointCloudCommand(Command):
         name = getattr(self.cloud, "layer", None)
         self._made_layer = False
         if name and scene.layer(name) is None:
-            scene.layers.append(Layer(name))
+            scene.layers.append(Layer(name, locked=True))
             self._made_layer = True
         scene.point_clouds.append(self.cloud)
         scene.version += 1
@@ -3577,6 +3789,9 @@ class AddPointCloudCommand(Command):
     def undo(self, scene) -> None:
         if self.cloud in scene.point_clouds:
             scene.point_clouds.remove(self.cloud)
+        # Out of the document, out of the selection: a tool would still
+        # move it, and Delete would try to take it out a second time.
+        scene.selection.discard(self.cloud)
         if self._made_layer:
             name = getattr(self.cloud, "layer", None)
             ly = scene.layer(name) if name else None
@@ -3602,6 +3817,7 @@ class RemovePointCloudsCommand(Command):
                        for c in self.clouds if c in scene.point_clouds]
         for _i, cloud in self._slots:
             scene.point_clouds.remove(cloud)
+            scene.selection.discard(cloud)
         scene.version += 1
 
     def undo(self, scene) -> None:
@@ -3612,7 +3828,11 @@ class RemovePointCloudsCommand(Command):
 
 class SetPointCloudDisplayCommand(Command):
     """Change how the clouds are drawn — shown or not, colour mode, point
-    size — one undo step, like any other change to the document."""
+    size — one undo step, like any other change to the document.
+
+    A cloud hidden leaves the selection: a click could not pick it now, so
+    no tool may keep acting on it either. Undo puts it back. (What keeps a
+    cloud from being picked or moved is its LAYER's lock, #1920.)"""
 
     keeps_paint = True
     keeps_groups = True
@@ -3622,6 +3842,7 @@ class SetPointCloudDisplayCommand(Command):
         self.changes = {k: v for k, v in changes.items()
                         if k in ("visible", "color_mode", "point_size")}
         self._before: list = []
+        self._dropped: list = []
 
     def do(self, scene) -> None:
         self._before = [{k: getattr(c, k) for k in self.changes}
@@ -3629,13 +3850,129 @@ class SetPointCloudDisplayCommand(Command):
         for cloud in self.clouds:
             for key, value in self.changes.items():
                 setattr(cloud, key, value)
+        self._dropped = [c for c in self.clouds if c in scene.selection
+                         and not c.visible]
+        for cloud in self._dropped:
+            scene.selection.discard(cloud)
         scene.version += 1
 
     def undo(self, scene) -> None:
         for cloud, before in zip(self.clouds, self._before):
             for key, value in before.items():
                 setattr(cloud, key, value)
+        scene.selection.update(c for c in self._dropped
+                               if c in scene.point_clouds)
         scene.version += 1
+
+
+class RelinkPointCloudCommand(Command):
+    """Point a linked point cloud (``georef.copc_cloud``) at another file:
+    Relocate…, for a file that was moved or renamed, or that is on another
+    computer and was not opened by itself. ``opened`` is the file already
+    opened off the UI thread (``georef.copc_cloud.open_file``).
+
+    One undo step. Undo puts back the link as it was — its path, its
+    status, and whatever had been read of the old file — and redo the new
+    one with what was read of it meanwhile, so neither reads a node
+    twice (unless memory ran short meanwhile: the nodes of the link put
+    aside are the first the loader's cache lets go of). The cloud's
+    placement, survey offset, layer and colours are not the link's: they
+    stay as they are."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, cloud, opened) -> None:
+        self.cloud = cloud
+        self.opened = opened
+        self._before = None
+        self._after = None
+
+    def do(self, scene) -> None:
+        self._before = self.cloud.link_state()
+        if self._after is not None:
+            self.cloud.restore_link(self._after)
+        else:
+            self.cloud.attach(self.opened)
+        # The cloud alone changed: the model's caches stay.
+        scene.bump_clouds()
+
+    def undo(self, scene) -> None:
+        if self._before is None:
+            return
+        self._after = self.cloud.link_state()
+        self.cloud.restore_link(self._before)
+        scene.bump_clouds()
+
+
+def numpy_matrix(m):
+    """A ``QMatrix4x4`` as a ``(4, 4)`` float64 NumPy matrix, row-major the
+    way NumPy indexes it (``m[:3, 3]`` the translation). ``data()`` is
+    COLUMN-major, hence the Fortran reshape — the easy place to get a
+    point cloud turned the wrong way."""
+    import numpy as np
+    return np.array(m.data(), dtype=np.float64).reshape(4, 4, order="F")
+
+
+class TransformPointCloudsCommand(Command):
+    """Move, turn or scale point clouds (the Move, Rotate and Scale tools,
+    #1920): ``delta`` — a ``(4, 4)`` NumPy matrix acting on world points —
+    is put in front of each cloud's placement, ``xform = delta @ xform``.
+
+    The points themselves are never touched (see ``georef.pointcloud``):
+    the command swaps sixteen numbers per cloud, and its bump is the
+    clouds' own (``Scene.bump_clouds``), so the model's caches — the pick
+    index of a big model takes seconds — stay. Each cloud's placement
+    BEFORE is recorded when the command runs, not when it is built: Rotate
+    and Scale retype the last operation by undoing it and running a new
+    one, and that one must start from where the undo left the cloud.
+
+    The matrices come from the tools' own helpers (:func:`rotation_matrix`,
+    :func:`scale_matrix`) through :meth:`rotation` and :meth:`scaling`, so
+    a cloud turns exactly as the groups beside it do; composition is in
+    double precision from there on."""
+
+    keeps_paint = True
+    keeps_groups = True
+
+    def __init__(self, clouds, delta) -> None:
+        import numpy as np
+        self.clouds = list(clouds)
+        self.delta = np.array(delta, dtype=np.float64).reshape(4, 4)
+        self._before: list = []
+
+    @staticmethod
+    def translation(delta: QVector3D):
+        """The matrix that moves by ``delta``."""
+        import numpy as np
+        m = np.eye(4)
+        m[:3, 3] = (delta.x(), delta.y(), delta.z())
+        return m
+
+    @staticmethod
+    def rotation(centre: QVector3D, axis: QVector3D, deg: float):
+        """The matrix that turns ``deg`` about ``axis`` through ``centre``
+        — :func:`rotation_matrix`'s."""
+        return numpy_matrix(rotation_matrix(centre, axis, deg))
+
+    @staticmethod
+    def scaling(anchor: QVector3D, factor, axes=None):
+        """The matrix that scales by ``factor`` (one number, or one per
+        axis; negative mirrors) about ``anchor`` — :func:`scale_matrix`'s."""
+        return numpy_matrix(scale_matrix(anchor, factor, axes))
+
+    def do(self, scene) -> None:
+        self._before = [(c, c.xform.copy()) for c in self.clouds]
+        for cloud, before in self._before:
+            cloud.xform = self.delta @ before
+            cloud.settle_colours()
+        scene.bump_clouds()
+
+    def undo(self, scene) -> None:
+        for cloud, before in self._before:
+            cloud.xform = before.copy()
+            cloud.settle_colours()
+        scene.bump_clouds()
 
 
 class MakeImageGroupCommand(Command):
@@ -4951,7 +5288,8 @@ def run_stitch(mesh, seedkeys: set, new_faces: Optional[set] = None,
         for f0 in list(mesh.faces):
             if f0 in done or f0 not in alive:
                 continue
-            comp = _coplanar_component(mesh, f0, seedkeys, ncache, scache)
+            comp = _coplanar_component(mesh, f0, seedkeys, ncache, scache,
+                                       own=new_faces)
             done.add(f0)
             if len(comp) < 2:
                 continue
@@ -4981,7 +5319,8 @@ def run_stitch(mesh, seedkeys: set, new_faces: Optional[set] = None,
 
 def _coplanar_component(mesh, f0, seedkeys: set,
                         ncache: Optional[dict] = None,
-                        scache: Optional[dict] = None) -> set:
+                        scache: Optional[dict] = None,
+                        own: Optional[set] = None) -> set:
     """Maximal set of coplanar, edge-connected faces that touch the operation's
     seed. Whether the component is actually merged is gated separately on it
     containing a face the operation created (see ``run_stitch``).
@@ -5039,10 +5378,35 @@ def _coplanar_component(mesh, f0, seedkeys: set,
                     # Coplanar regardless of winding sign — a push/pull can leave
                     # a fragment wound the opposite way (a prism floor cap +Z vs a
                     # bump strip -Z); same surface, so it belongs to the region.
-                    if abs(QVector3D.dotProduct(n0, nrm(g))) > 0.999:
+                    if (abs(QVector3D.dotProduct(n0, nrm(g))) > 0.999
+                            and _share_a_plane(f0, n0, g, nrm(g),
+                                               exact=bool(own) and f0 in own
+                                               and g in own)):
                         comp.add(g)
                         stack.append(g)
     return comp
+
+
+def _share_a_plane(f, nf, g, ng, exact: bool = False) -> bool:
+    """Whether two nearly parallel faces lie on one plane: every corner of
+    the smaller within the weld tolerance of the larger's plane (a sliver's
+    own normal is too noisy to judge by). The angle alone let 2.5° through,
+    and the sides of a finely segmented outline — a contour from a DWG —
+    merged by the dozen into flat facets (#1942). ``exact``: both were just
+    swept by one push from corners that are exactly where they were drawn, so
+    only rounding is forgiven and a millimetre-sized curve keeps its sides."""
+    def size(face):
+        ps = face.vertices
+        return max((p - ps[0]).lengthSquared() for p in ps)
+
+    if size(g) > size(f):
+        f, nf, g = g, ng, f
+    o = f.vertices[0]
+    far = max(abs(o.x()), abs(o.y()), abs(o.z()))
+    # Single-precision noise grows with the distance from the origin.
+    tol = (2e-6 + 5e-7 * far) if exact else (1e-4 + 1e-6 * far)
+    return all(abs(QVector3D.dotProduct(p - o, nf)) <= tol
+               for p in g.vertices)
 
 
 class SnapshotMutation(Command):
@@ -5327,6 +5691,147 @@ def _notify_sheets(scene, sheets: list) -> None:
         fn(scene, sheets)
 
 
+# ---- What a script changed INSIDE groups ------------------------------------
+
+#: Every field of a group but the two the viewport sets while drawing.
+_GROUP_FIELDS = tuple(n for n in Group.__slots__
+                      if n not in ("owner", "context"))
+
+
+def _keep_field(v):
+    """``v`` as a group's snapshot keeps it. The mesh, the children and the
+    images are kept by identity; a matrix is copied, it can be turned in
+    place."""
+    if v is None or type(v) in _PLAIN_TYPES or isinstance(v, Mesh):
+        return v
+    if isinstance(v, QMatrix4x4):
+        return QMatrix4x4(v)
+    if isinstance(v, list):
+        return _Seq(v, list(v))
+    return _snap_val(v)
+
+
+def _put_group_field(group, name: str, old, new) -> None:
+    """Take ``group.name`` from ``old`` (what the step left there) to
+    ``new``."""
+    now = getattr(group, name)
+    if name == "mesh" and now is not old:
+        return                  # opened since: it holds its session's copy
+    if name == "xform" and now != old:
+        # Opening a container pushes its matrix down into its parts, and an
+        # open component has none. The difference is applied on top of what
+        # is there, as undoing a Move or a Rotate does.
+        if now is None or old is None or new is None:
+            return
+        inverse, ok = old.inverted()
+        if ok:
+            group.xform = new * inverse * now
+        return
+    if isinstance(new, _Seq):
+        new.seq[:] = new.items
+        new = new.seq
+    elif isinstance(new, QMatrix4x4):
+        new = QMatrix4x4(new)
+    elif not isinstance(new, Mesh):
+        new = _build(new)
+    setattr(group, name, new)
+
+
+class _GroupWatch:
+    """The groups of the model around one run of a script: what it changed
+    in their fields (name, matrix, children…) and in their meshes.
+
+    The fields of every group are read before and after. A mesh is copied
+    when the script first touches it (:func:`core.mesh.watch_mesh`), so the
+    meshes it never looks at cost nothing."""
+
+    def __init__(self, scene) -> None:
+        self.scene = scene
+        self._context = self._open_groups()
+        self._fields: list = []      # [(group, values)]
+        self._states: list = []      # [(mesh, state)] of the touched ones
+        self._watched: list = []
+        seen, meshes = set(), {}
+        stack = list(scene.groups)
+        while stack:
+            g = stack.pop()
+            if id(g) in seen or not isinstance(g, Group):
+                continue
+            seen.add(id(g))
+            self._fields.append((g, self._read(g)))
+            meshes[id(g.mesh)] = g.mesh
+            stack.extend(g.children or ())
+        loose = getattr(scene, "_loose_mesh", None)     # a group is open
+        if loose is not None:
+            meshes[id(loose)] = loose
+        meshes.pop(id(scene.mesh), None)      # the command's own snapshot
+        for mesh in meshes.values():
+            watch_mesh(mesh, self._touched)
+            self._watched.append(mesh)
+
+    def _open_groups(self) -> list:
+        return [id(level["group"]) for level in self.scene._edit_stack]
+
+    @staticmethod
+    def _read(group) -> list:
+        return [_keep_field(getattr(group, n)) for n in _GROUP_FIELDS]
+
+    @staticmethod
+    def _capture(mesh) -> tuple:
+        # With the paint of its edges, which capture_state leaves out.
+        return (mesh.capture_state(),
+                {e: dict(e.material) for e in mesh.edges if e.material})
+
+    def _touched(self, mesh) -> None:
+        self._states.append((mesh, self._capture(mesh)))
+
+    def stop(self) -> None:
+        for mesh in self._watched:
+            unwatch_mesh(mesh)
+        self._watched = []
+
+    def edits(self) -> tuple[list, list]:
+        """``(fields, meshes)`` the run changed: ``[(group, name, before,
+        after)]`` and ``[(mesh, before, after)]``. Nothing when it opened or
+        closed a group: that rewrites matrices and meshes by itself, and it
+        is not a step of the history."""
+        if self._open_groups() != self._context:
+            return [], []
+        fields = [(g, name, old, new)
+                  for g, before in self._fields
+                  for name, old, new in zip(_GROUP_FIELDS, before,
+                                            self._read(g))
+                  if old != new]
+        meshes = []
+        for mesh, before in self._states:
+            state, paint = before
+            if (mesh.matches_state(state)
+                    and paint == {e: e.material for e in mesh.edges
+                                  if e.material}):
+                continue
+            # A repaint goes through no mesh method: say it changed, or the
+            # viewport keeps drawing the old one.
+            mesh._chunk_dirty = mesh._attrs_dirty = True
+            mesh._attrs_serial = getattr(mesh, "_attrs_serial", 0) + 1
+            mesh._mut_serial += 1
+            meshes.append((mesh, before, self._capture(mesh)))
+        return fields, meshes
+
+
+def _put_group_edits(fields: list, meshes: list, undo: bool) -> None:
+    """Put back what :meth:`_GroupWatch.edits` found, or do it again."""
+    for mesh, before, after in meshes:
+        state, paint = before if undo else after
+        mesh.restore_state(state)
+        for e in mesh.edges:
+            e.material = dict(paint[e]) if e in paint else None
+    for group, name, before, after in fields:
+        if undo:
+            _put_group_field(group, name, after, before)
+        else:
+            _put_group_field(group, name, before, after)
+
+
 class SnapshotImport(Command):
     """Wrap a file import that may add loose geometry AND/OR reference groups
     (big DAE/OBJ models land as a Group). SnapshotMutation only snapshots the
@@ -5340,7 +5845,13 @@ class SnapshotImport(Command):
 
     And what the mutation removed: an extension that replaces its own
     container group, or a console line that deletes one, lost that group
-    for good on undo, which only took the new one away."""
+    for good on undo, which only took the new one away.
+
+    ``history``: given by whoever runs a script (the AI bridge, the Python
+    Console), the history it runs on. What the script changes INSIDE the
+    groups — their meshes, children, names, matrices — is then part of the
+    step too (#1943). Without it only which groups exist is tracked: a file
+    import adds groups and edits none."""
 
     # Scene list -> (what the mutation added, what it removed). The removed
     # entries are (index before the mutation, item), so undo puts each one
@@ -5357,10 +5868,15 @@ class SnapshotImport(Command):
         # the sheet browser's folders (core.sheet_folders)
         ("sheet_folders", "added_sheet_folders", "removed_sheet_folders"),
         ("layer_folders", "added_layer_folders", "removed_layer_folders"),
+        # the sheet sets (core.sheet_sets, #1519)
+        ("sheet_sets", "added_sheet_sets", "removed_sheet_sets"),
     )
 
-    def __init__(self, mutate) -> None:
+    def __init__(self, mutate, history=None) -> None:
         self.mutate = mutate
+        self._history = history
+        #: What the run changed inside groups: see _GroupWatch.edits.
+        self.group_edits: tuple[list, list] = ([], [])
         self.before: Optional[dict] = None
         self.after: Optional[dict] = None
         self._folder_parents_before = None
@@ -5375,13 +5891,18 @@ class SnapshotImport(Command):
 
     #: Scene lists whose members' content is tracked, and what each is.
     _CONTENT = (("compositions", "sheet"), ("saved_views", "scene"),
-                ("layers", "layer"))
+                ("layers", "layer"),
+                # a folder's name and Print flag; a set's name, members
+                # and order (#1519)
+                ("sheet_folders", "sheet_folder"),
+                ("sheet_sets", "sheet_set"))
 
     @property
     def changed(self) -> bool:
         """Whether the run did anything undo would have to revert."""
         return (self.before != self.after
                 or bool(self.content_edits)
+                or any(self.group_edits)
                 or self._folder_parents_before != self._folder_parents_after
                 or any(getattr(self, added) or getattr(self, removed)
                        for _, added, removed in self._TRACKED))
@@ -5415,18 +5936,37 @@ class SnapshotImport(Command):
         _notify_sheets(scene, [obj for kind, obj, *_ in self.content_edits
                                if kind == "sheet"])
 
+    def _last_step(self):
+        stack = self._history.undo_stack if self._history else None
+        return stack[-1] if stack else None
+
+    def _group_edits(self, watch, last_step) -> tuple[list, list]:
+        """What the run changed inside groups. Nothing when the script ran
+        commands of its own through the history: those are steps already,
+        and undoing both would take the same edit back twice."""
+        if watch is None:
+            return [], []
+        watch.stop()
+        if self._last_step() is not last_step:
+            return [], []
+        return watch.edits()
+
     def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
         m = scene.mesh
         if self.after is None:
+            last_step = self._last_step()
             lists_before = {name: list(getattr(scene, name))
                             for name, _, _ in self._TRACKED}
             content_before = self._content_before(scene)
             self._folder_parents_before = dict(scene.folder_parents)
             self.before = (m.capture_state() if _rollback_snapshot is None
                            else _rollback_snapshot)
+            watch = _GroupWatch(scene) if self._history is not None else None
             try:
                 self.mutate(scene)
             except BaseException:
+                _put_group_edits(*self._group_edits(watch, last_step),
+                                 undo=True)
                 # Restore membership and order, not only newly appended items:
                 # failed recipes may also remove or reorder existing objects.
                 # Slice assignment preserves references held by scripting scopes.
@@ -5439,6 +5979,7 @@ class SnapshotImport(Command):
                 self.content_edits = []
                 scene.folder_parents = dict(self._folder_parents_before)
                 raise
+            self.group_edits = self._group_edits(watch, last_step)
             self.after = m.capture_state()
             self._folder_parents_after = dict(scene.folder_parents)
             self.content_edits = self._content_edits(content_before)
@@ -5451,6 +5992,7 @@ class SnapshotImport(Command):
                                         if x not in now])
         else:
             m.restore_state(self.after)
+            _put_group_edits(*self.group_edits, undo=False)
             scene.folder_parents = dict(self._folder_parents_after)
             for name, added, removed in self._TRACKED:
                 items = getattr(scene, name)
@@ -5468,6 +6010,7 @@ class SnapshotImport(Command):
     def undo(self, scene) -> None:
         if self.before is not None:
             scene.mesh.restore_state(self.before)
+        _put_group_edits(*self.group_edits, undo=True)
         if self._folder_parents_before is not None:
             scene.folder_parents = dict(self._folder_parents_before)
         for name, added, removed in self._TRACKED:
@@ -6174,8 +6717,9 @@ class InsertGroupCommand(Command):
 
     keeps_groups = True
 
-    def __init__(self, group) -> None:
+    def __init__(self, group, section_planes=()) -> None:
         self.group = group
+        self.section_planes = tuple(section_planes)
         self._owner: Optional[list] = None
 
     @staticmethod
@@ -6204,6 +6748,7 @@ class InsertGroupCommand(Command):
             # its own child: endless loops, a frozen window), and applied the
             # container's inverse matrix a second time.
             self._owner.append(self.group)
+            self._insert_sections(scene)
             scene.selection.clear()
             scene.selection.add(self.group)
             scene.version += 1
@@ -6226,15 +6771,26 @@ class InsertGroupCommand(Command):
         else:
             owner = scene.groups
         owner.append(self.group)
+        self._insert_sections(scene)
         self._owner = owner
         scene.selection.clear()
         scene.selection.add(self.group)
         scene.version += 1
 
+    def _insert_sections(self, scene) -> None:
+        if self.section_planes:
+            scene.section_planes.extend(self.section_planes)
+            scene.bump_sections()
+
     def undo(self, scene) -> None:
         owner = self._owner if self._owner is not None else scene.groups
         if self.group in owner:
             owner.remove(self.group)
+        if self.section_planes:
+            scene.section_planes[:] = [plane for plane in scene.section_planes
+                                       if plane not in self.section_planes]
+            scene.selection.difference_update(self.section_planes)
+            scene.bump_sections()
         scene.selection.discard(self.group)
         scene.version += 1
 
@@ -6390,8 +6946,8 @@ class GroupInContextCommand(Command):
     world's, the same the tools draw in. The open group gets the identity
     matrix a group holding groups always has (``Group.adopt``), as a group.
 
-    Callers refuse it inside a component (``outliner.editing_inside_component``):
-    components keep their parts, as the Browser's drag and drop says."""
+    Inside an open component it works too: leaving shares what was made
+    back to every copy (``ReshareDefinitionCommand``)."""
 
     def __init__(self, inner, context) -> None:
         self.inner = inner
@@ -6415,17 +6971,30 @@ class GroupInContextCommand(Command):
             scene.groups = top
 
     def do(self, scene) -> None:
-        from PySide6.QtGui import QMatrix4x4
         ctx = self.context
         self._state = (ctx.xform, ctx.component)
-        self._run(scene, self.inner.do)
+        if hasattr(self.inner, "each_step"):
+            # Explode of several groups: the open group becomes a group
+            # holding groups as soon as one of them lets some out, as when
+            # each was a command of its own.
+            self.inner.each_step = lambda: self._settle(scene)
+        try:
+            self._run(scene, self.inner.do)
+        finally:
+            if hasattr(self.inner, "each_step"):
+                self.inner.each_step = None
+        self._settle(scene)
+        scene.version += 1
+
+    def _settle(self, scene) -> None:
+        from PySide6.QtGui import QMatrix4x4
+        ctx = self.context
         open_copy = any(lvl.get("group") is ctx
                         and getattr(lvl.get("share"), "parts", None) is not None
                         for lvl in getattr(scene, "_edit_stack", None) or ())
         if ctx.children and ctx.xform is None and not open_copy:
             ctx.xform = QMatrix4x4()
             ctx.component = False
-        scene.version += 1
 
     def undo(self, scene) -> None:
         self._run(scene, self.inner.undo)
@@ -6528,6 +7097,26 @@ class LockCommand(Command):
     def undo(self, scene) -> None:
         for g, prev in zip(self._groups, self._prev):
             g.locked = prev
+        scene.version += 1
+
+
+class GroupShadowCommand(Command):
+    """Set one shadow property on selected placements, independently of their meshes."""
+
+    def __init__(self, groups, *, casting: bool, enabled: bool) -> None:
+        self._groups = list(groups)
+        self._field = "casts_shadows" if casting else "receives_shadows"
+        self._enabled = enabled
+
+    def do(self, scene) -> None:
+        self._previous = [getattr(g, self._field) for g in self._groups]
+        for group in self._groups:
+            setattr(group, self._field, self._enabled)
+        scene.version += 1
+
+    def undo(self, scene) -> None:
+        for group, value in zip(self._groups, self._previous):
+            setattr(group, self._field, value)
         scene.version += 1
 
 
@@ -6750,11 +7339,18 @@ class ExplodeGroupCommand(Command):
         self._selection = None
 
     def do(self, scene) -> None:
+        self.snapshot = scene.mesh.capture_state()
+        self._explode(scene)
+
+    def _explode(self, scene, faces=None) -> None:
+        """Everything Explode does but the snapshot: :class:`ExplodeGroupsCommand`
+        runs it once per group under ONE snapshot. ``faces`` is its
+        :class:`_FaceBoxes` of the loose mesh, so the merge of overlapping
+        planes looks only at the faces near the group instead of at all."""
         from core.group import transformed_attrs
         from core.materials import effective_attrs
         m = scene.mesh
         g = self.group
-        self.snapshot = m.capture_state()
         self.index = scene.groups.index(g)
         self._selection = set(scene.selection)
         P = getattr(g, "xform", None)
@@ -6764,7 +7360,7 @@ class ExplodeGroupCommand(Command):
             # Instance prototypes hold LOCAL coords — explode in world.
             return P.map(p) if P is not None else QVector3D(p)
 
-        before = list(m.faces) if m.faces else []
+        before = (list(m.faces) if m.faces else []) if faces is None else None
         added: list = []
         for f in g.mesh.faces:
             nf = m.add_face([W(v) for v in f.vertices],
@@ -6783,10 +7379,13 @@ class ExplodeGroupCommand(Command):
                 drawn = transformed_attrs(drawn, P)
             for key, val in drawn.items():
                 nf.attrs[key] = dict(val) if isinstance(val, dict) else val
+        ends: list = []
         for e in g.mesh.edges:
             v0, v1 = m.vertex_at(W(e.a)), m.vertex_at(W(e.b))
             if v0 is None or v1 is None or m.find_edge(v0, v1) is None:
-                m.add_edge(W(e.a), W(e.b))
+                k = m.add_edge(W(e.a), W(e.b))
+                v0, v1 = k.v0, k.v1
+            ends += (v0, v1)
         # Edge flags travel back out of the group (the mirror of
         # MakeGroupCommand): an exploded cylinder must stay smooth, its rims
         # keep selecting as whole curves, and a hidden edge stay hidden.
@@ -6798,11 +7397,19 @@ class ExplodeGroupCommand(Command):
                  if v0 is not None and v1 is not None else None)
             if k is not None:
                 stamp_edge_flags(k, edge_flags(e))
-        m.resplit_curves()
+        if faces is None or not faces.curves_settled or _touches_curve(
+                ends, added):
+            m.resplit_curves()
+            if faces is not None:
+                # Every curve is one contour now, and stays so until lines
+                # meet one of its vertices or bring a curve along: until
+                # then the re-partition finds nothing to change — a pass
+                # over every line of the model per group.
+                faces.curves_settled = True
         # A face that lands on faces already there merges with them, as a
         # pasted one does (#73): two boxes that touch share ONE wall instead
         # of two coincident faces (issue #721).
-        _merge_overlapping_planes(scene, before, added)
+        _merge_overlapping_planes(scene, before, added, index=faces)
 
         # The nested objects come out one level up, whole: their placement
         # composes with the parent's (a shared prototype is never touched),
@@ -6839,6 +7446,12 @@ class ExplodeGroupCommand(Command):
         scene.version += 1
 
     def undo(self, scene) -> None:
+        self._put_back(scene, restore_mesh=True)
+        if self._selection is not None:
+            scene.selection = set(self._selection)
+        scene.version += 1
+
+    def _put_back(self, scene, *, restore_mesh: bool) -> None:
         for image in self._lifted_images:
             if image in scene.image_planes:
                 scene.image_planes.remove(image)
@@ -6847,15 +7460,260 @@ class ExplodeGroupCommand(Command):
                 scene.groups.remove(c)
             c.xform, c.mesh, c.material, c.axes = xform, mesh, material, axes
             c.explode_offset = offset
-        scene.mesh.restore_state(self.snapshot)
+        if restore_mesh:
+            scene.mesh.restore_state(self.snapshot)
         scene.groups.insert(self.index, self.group)
+
+
+class ExplodeGroupsCommand(Command):
+    """Explode every group of a selection as ONE step: each group in turn
+    exactly as :class:`ExplodeGroupCommand` explodes it — in the same
+    order, welding to and merging with what the ones before it left — but
+    under a single snapshot of the loose mesh, and with the merge of
+    overlapping planes looking only at the faces near each group. One
+    command per group copied the whole mesh twice per group and boxed every
+    loose face once per group: 400 boxes took 5 s, 1 000 half a minute.
+
+    ``each_step`` (set by :class:`GroupInContextCommand`) runs after every
+    group, as the end of a command used to."""
+
+    def __init__(self, groups) -> None:
+        self.groups = list(groups)
+        self.snapshot: Optional[dict] = None
+        self._parts: list = []
+        self._selection = None
+        self.each_step = None
+
+    @property
+    def group(self):
+        return self.groups[0] if self.groups else None
+
+    def do(self, scene, *, _rollback_snapshot: dict | None = None) -> None:
+        self.snapshot = (_rollback_snapshot if _rollback_snapshot is not None
+                         else scene.mesh.capture_state())
+        self._selection = set(scene.selection)
+        self._parts = []
+        # Thousands of faces, lines and lists made and none freed: the
+        # cycle collector's passes over the whole model find nothing (as in
+        # Mesh.capture_state) and grew with every group.
+        paused = gc.isenabled()
+        if paused:
+            gc.disable()
+        try:
+            self._explode_all(scene)
+        finally:
+            if paused:
+                gc.enable()
+        scene.version += 1
+
+    def _explode_all(self, scene) -> None:
+        faces = _FaceBoxes(scene.mesh)
+        for g in self.groups:
+            if g not in scene.groups:
+                # A command of its own failed here, at ``groups.index``,
+                # before touching anything — and the failure cleared the
+                # selection. The rest went on.
+                scene.selection.clear()
+                continue
+            part = ExplodeGroupCommand(g)
+            part._explode(scene, faces)
+            self._parts.append(part)
+            if self.each_step is not None:
+                self.each_step()
+
+    def undo(self, scene) -> None:
+        for part in reversed(self._parts):
+            part._put_back(scene, restore_mesh=False)
+        scene.mesh.restore_state(self.snapshot)
         if self._selection is not None:
             scene.selection = set(self._selection)
         scene.version += 1
 
 
+def _touches_curve(ends, added) -> bool:
+    """Whether a curve edge stands at any vertex an explode just used:
+    the ends of the group's lines and the corners of its faces."""
+    for v in ends:
+        for k in v.edges:
+            if k.curve is not None:
+                return True
+    for f in added:
+        for loop in (f.loop, *f.hole_loops):
+            for v in loop:
+                for k in v.edges:
+                    if k.curve is not None:
+                        return True
+    return False
 
-def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
+
+class _FaceBoxes:
+    """The box of every face of a mesh, kept up to date along a run of
+    explodes: a face's box is taken once, when the face appears, instead of
+    once per group. ``near`` gives the faces whose box comes within reach
+    of a box, in the mesh's order — the order the merge went through them —
+    each with its box.
+
+    Only faces are added and removed meanwhile (``add_face``, the plane
+    rebuild) and no vertex moves; none has its loop changed in place, so a
+    box taken once stays true. ``near`` pads its reach well past the
+    merge's tolerance, and the merge runs its own tests on what it gets."""
+
+    _PAD = 1e-3
+    #: Faces from which a grid pays (below, one pass over all is cheaper).
+    _GRID_FROM = 2048
+    #: Cells a box may span and still be filed or asked by cell.
+    _MAX_CELLS = 64
+
+    def __init__(self, mesh) -> None:
+        import numpy as np
+        self.mesh = mesh
+        self.faces: list = []
+        self.rows: dict = {}
+        self.lo = np.empty((0, 3))
+        self.hi = np.empty((0, 3))
+        self.alive = np.empty(0, dtype=bool)
+        self.count = 0
+        #: Set once the run has re-partitioned the curves (see _explode).
+        self.curves_settled = False
+        # A grid of cells over the boxes, sized after the boxes asked about,
+        # once there are enough faces for a pass over all to cost: the
+        # cell → rows lists, the rows too big to file by cell, the cell.
+        self._grid = None
+        self._big: list = []
+        self._cell = 1.0
+        self._asked: list = []
+        self._regrid_at = self._GRID_FROM
+        self.add(mesh.faces)
+
+    @staticmethod
+    def box(f):
+        ps = f.vertices
+        xs = [p.x() for p in ps]
+        ys = [p.y() for p in ps]
+        zs = [p.z() for p in ps]
+        return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+    def add(self, faces) -> None:
+        import numpy as np
+        faces = [f for f in faces if id(f) not in self.rows]
+        if not faces:
+            return
+        need = self.count + len(faces)
+        if need > len(self.alive):
+            cap = max(need, 2 * len(self.alive), 64)
+            for name in ("lo", "hi"):
+                grown = np.empty((cap, 3))
+                grown[:self.count] = getattr(self, name)[:self.count]
+                setattr(self, name, grown)
+            alive = np.zeros(cap, dtype=bool)
+            alive[:self.count] = self.alive[:self.count]
+            self.alive = alive
+        for f in faces:
+            lo, hi = self.box(f)
+            i = self.count
+            self.lo[i] = lo
+            self.hi[i] = hi
+            self.alive[i] = True
+            self.rows[id(f)] = i
+            self.faces.append(f)
+            self.count += 1
+            if self._grid is not None:
+                self._file(i, lo, hi)
+
+    def _cells(self, lo, hi):
+        """The cell ranges a box spans, or None past ``_MAX_CELLS``."""
+        import math
+        c = self._cell
+        rng = [range(math.floor(lo[k] / c), math.floor(hi[k] / c) + 1)
+               for k in range(3)]
+        if len(rng[0]) * len(rng[1]) * len(rng[2]) > self._MAX_CELLS:
+            return None
+        return rng
+
+    def _file(self, i, lo, hi) -> None:
+        rng = self._cells(lo, hi)
+        if rng is None:
+            self._big.append(i)
+            return
+        grid = self._grid
+        for x in rng[0]:
+            for y in rng[1]:
+                for z in rng[2]:
+                    grid.setdefault((x, y, z), []).append(i)
+
+    def _regrid(self) -> None:
+        """File every face again in cells the size of the boxes asked about
+        so far (their median largest side): a box asked spans a cell or
+        two, whatever the model's units."""
+        asked = sorted(self._asked)
+        self._cell = max(asked[len(asked) // 2], 1e-3) if asked else 1.0
+        self._grid, self._big = {}, []
+        lo, hi = self.lo[:self.count].tolist(), self.hi[:self.count].tolist()
+        for i in range(self.count):
+            if self.alive[i]:
+                self._file(i, lo[i], hi[i])
+        self._regrid_at = 4 * self.count
+
+    def near(self, glo, ghi, tol) -> list:
+        import numpy as np
+        n = self.count
+        if not n:
+            return []
+        reach = tol + self._PAD
+        qlo = [v - reach for v in glo]
+        qhi = [v + reach for v in ghi]
+        self._asked.append(max(b - a for a, b in zip(qlo, qhi)))
+        if n >= self._regrid_at:
+            self._regrid()
+        rng = self._cells(qlo, qhi) if self._grid is not None else None
+        if rng is None:
+            # No grid yet, or a box too big to ask by cell: every face.
+            rows = np.arange(n)
+        else:
+            grid = self._grid
+            found = set(self._big)
+            for x in rng[0]:
+                for y in rng[1]:
+                    for z in rng[2]:
+                        found.update(grid.get((x, y, z), ()))
+            rows = np.array(sorted(found), dtype=np.int64)
+        hit = (self.alive[rows]
+               & (self.lo[rows] <= np.asarray(qhi)).all(axis=1)
+               & (np.asarray(qlo) <= self.hi[rows]).all(axis=1))
+        faces, lo, hi = self.faces, self.lo, self.hi
+        rows = rows[hit]
+        los = lo[rows].tolist()
+        his = hi[rows].tolist()
+        return [(faces[i], tuple(a), tuple(b))
+                for i, a, b in zip(rows.tolist(), los, his)]
+
+    def sync(self, added, rebuilt) -> None:
+        """After a group's merge: its faces join. ``rebuilt`` is the faces
+        the plane rebuild was given — it took every one of them away — and
+        what it made in their place stands at the end of the mesh's list,
+        after the group's own: the faces from the end back to the first
+        one already held."""
+        if not rebuilt:
+            self.add(added)
+            return
+        rows, alive = self.rows, self.alive
+        for f in rebuilt:
+            i = rows.get(id(f))
+            if i is not None:
+                alive[i] = False
+        tail = []
+        for f in reversed(self.mesh.faces):
+            i = rows.get(id(f))
+            if i is not None and alive[i]:
+                break
+            tail.append(f)
+        tail.reverse()
+        self.add(tail)
+
+
+
+def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None,
+                              index=None) -> int:
     """Rebuild, plane by plane, where faces just ``added`` to the mesh
     overlap faces it already had (``before``): each region of the plane
     ends up covered by ONE face, as when a face is drawn or pasted there
@@ -6865,13 +7723,84 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
     holds a snapshot of the mesh, so it takes none. Returns how many planes
     were rebuilt. ``on_rebuild`` lets a caller take its snapshot lazily,
     immediately before the first mutation, only if a rebuild is needed.
+
+    ``index`` (a :class:`_FaceBoxes` of the mesh as it was before ``added``;
+    ``before`` is then not used) stands for «every face already there»:
+    only the faces it finds near the added ones are looked at, in the same
+    order, and it takes in what the merge leaves.
     """
-    if not before or not added:
+    if index is not None:
+        given: list = []
+        rebuilt = _merge_planes(scene, None, added, on_rebuild, index, given)
+        index.sync(added, given)
+        return rebuilt
+    return _merge_planes(scene, before, added, on_rebuild, None, None)
+
+
+def _match_near(near, new, glo, ghi, tol, planes, unit_normal) -> None:
+    """The pairing loop of :func:`_merge_planes` over the faces a
+    :class:`_FaceBoxes` found near the added ones — the same tests in the
+    same order, with the box overlap of one old face against all the new
+    ones taken at once (a group of a thousand faces made it a million
+    calls), and membership kept by identity sets."""
+    import numpy as np
+    nlo = np.array([e[2] for e in new], dtype=np.float64)
+    nhi = np.array([e[3] for e in new], dtype=np.float64)
+    nflat = np.abs(nhi - nlo) < tol
+    nhi_t = nhi - tol
+    members: dict = {}         # id(entry) → (ids of its old, of its new)
+    for f, lo, hi in near:
+        if not all(lo[i] <= ghi[i] + tol and glo[i] <= hi[i] + tol
+                   for i in range(3)):
+            continue
+        alo = np.asarray(lo)
+        ahi = np.asarray(hi)
+        hit = (((alo < nhi_t) & (nlo < ahi - tol))
+               | ((np.abs(ahi - alo) < tol) & nflat)).all(axis=1)
+        n = None
+        for j in np.flatnonzero(hit).tolist():
+            nf, nn, _nlo, _nhi = new[j]
+            if n is None:
+                n = unit_normal(f)
+                if n is None:
+                    break
+            if abs(QVector3D.dotProduct(n, nn)) < 1.0 - 1e-6:
+                continue
+            o = nf.vertices[0]
+            if any(abs(QVector3D.dotProduct(p - o, nn)) > tol
+                   for p in f.vertices):
+                continue
+            for entry in planes:
+                if (abs(QVector3D.dotProduct(entry[1], nn)) > 1.0 - 1e-6
+                        and abs(QVector3D.dotProduct(o - entry[0],
+                                                     entry[1])) < tol):
+                    break
+            else:
+                entry = [QVector3D(o), QVector3D(nn), [], []]
+                planes.append(entry)
+            olds, news = members.setdefault(id(entry), (set(), set()))
+            if id(f) not in olds:
+                olds.add(id(f))
+                entry[2].append(f)
+            if id(nf) not in news:
+                news.add(id(nf))
+                entry[3].append(nf)
+
+
+def _merge_planes(scene, before, added, on_rebuild, index, given) -> int:
+    if index is None and not before or not added:
+        return 0
+    if index is not None and not index.count:
         return 0
     mesh = scene.mesh
     tol = RebuildPlaneFacesCommand._TOL
-    live = set(map(id, mesh.faces))
-    added = [f for f in added if id(f) in live]
+    if index is None:
+        live = set(map(id, mesh.faces))
+        added = [f for f in added if id(f) in live]
+    else:
+        # Every face the index holds alive is in the mesh, and the added
+        # ones were just put there: nothing to weed out.
+        live = None
     if not added:
         return 0
 
@@ -6909,8 +7838,12 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
         return 0
     added_ids = set(map(id, added))
     planes: list = []          # [origin, normal, [old faces], [new faces]]
+    if index is not None:
+        _match_near(index.near(glo, ghi, tol), new, glo, ghi, tol, planes,
+                    unit_normal)
+        before = ()
     for f in before:
-        if id(f) not in live or id(f) in added_ids:
+        if (live is not None and id(f) not in live) or id(f) in added_ids:
             continue
         lo, hi = box(f)
         if not all(lo[i] <= ghi[i] + tol and glo[i] <= hi[i] + tol
@@ -6954,11 +7887,16 @@ def _merge_overlapping_planes(scene, before, added, *, on_rebuild=None) -> int:
                                        faces=old_faces + new_faces)
         cmd.take_snapshot = False
         cmd.do(scene)
-    live = set(map(id, mesh.faces))
-    live_e = set(map(id, mesh.edges))
-    scene.selection = {s for s in keep
-                       if not isinstance(s, (Face, Edge))
-                       or id(s) in (live if isinstance(s, Face) else live_e)}
+        if given is not None:
+            given += old_faces + new_faces
+    if any(isinstance(s, (Face, Edge)) for s in keep):
+        live = set(map(id, mesh.faces))
+        live_e = set(map(id, mesh.edges))
+        scene.selection = {
+            s for s in keep if not isinstance(s, (Face, Edge))
+            or id(s) in (live if isinstance(s, Face) else live_e)}
+    else:
+        scene.selection = set(keep)
     return len(planes)
 
 
@@ -7784,6 +8722,35 @@ class RebuildPlaneFacesCommand(Command):
             scene.version += 1
 
 
+class SetGroupExtCommand(Command):
+    """Write ``value`` (JSON-safe; None removes it) under ``key`` in a
+    group's extension data (``group.ext``). Nothing drawn changes."""
+
+    keeps_paint = True
+
+    def __init__(self, group, key: str, value) -> None:
+        self.group = group
+        self.key = str(key)
+        self.value = copy.deepcopy(value)
+        self._before = None
+
+    def _put(self, scene, ext) -> None:
+        self.group.ext = ext
+        scene.version += 1
+
+    def do(self, scene) -> None:
+        self._before = self.group.ext
+        ext = dict(self._before or {})
+        if self.value is None:
+            ext.pop(self.key, None)
+        else:
+            ext[self.key] = copy.deepcopy(self.value)
+        self._put(scene, ext or None)
+
+    def undo(self, scene) -> None:
+        self._put(scene, self._before)
+
+
 class CompoundCommand(Command):
     """A list of commands executed and reverted as one atomic step."""
 
@@ -8027,4 +8994,5 @@ _ROLLBACK_AS_BEFORE = {c: c.do for c in (
     SnapshotMutation, SimplifyMeshCommand, SnapshotImport, SnapshotCompound,
     MeshSnapshotCommand, MakeGroupCommand, HealOverlapsCommand,
     RebuildPlanarFacesCommand, RebuildPlaneFacesCommand,
+    ExplodeGroupsCommand,
 )}

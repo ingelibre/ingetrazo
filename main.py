@@ -231,6 +231,20 @@ def _configure_surface_format() -> None:
     QSurfaceFormat.setDefaultFormat(fmt)
 
 
+def _share_gl_contexts() -> None:
+    """Make every GL context of the application share its buffers with the
+    others. Before the QApplication exists: Qt makes the global share
+    context with it, in the default format set just before.
+
+    Without it only the views of one window shared, through that window's
+    own context, and each view sent its own copy of a point cloud — four
+    views, four copies of a scan of five million points. One copy now
+    serves them all, in whatever window (views/viewport/pointclouds.py).
+    A view taken to a window of its own also keeps its context: Qt has
+    nothing to make again."""
+    QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
+
+
 def _open_document_in(window, doc: "Path") -> None:
     """Open *doc* in *window*: .igz as the document, .skp imported through
     the native backend after the first paint (big models parse for seconds —
@@ -337,6 +351,8 @@ SHADERS = (
     "edges.geom",
     "edges.vert",
     "grid.frag",
+    "moving.frag",
+    "moving.vert",
     "panorama.frag",
     "panorama.vert",
     "points.frag",
@@ -706,6 +722,7 @@ def _headless_app():
         # tools that render say so (n63-mcp, 19-11).
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
     _configure_surface_format()
+    _share_gl_contexts()
     app = _App(sys.argv[:1])
     app.setApplicationName("IngeTrazo")
     app.setOrganizationName("IngeTrazo")
@@ -760,6 +777,10 @@ def _parse_headless(argv: list[str]):
                         dest="no_mcp_python", action="store_true",
                         help="refuse run_python: the agent works with the "
                              "named tools only")
+    parser.add_argument("--max-videos", type=int, default=None,
+                        metavar="N",
+                        help="how many videos export_video may render at "
+                             "once (default 1)")
     parser.add_argument("--exit-on-stdin-eof", action="store_true",
                         help="end (code 5) when standard input closes — "
                              "for a parent process that may die")
@@ -815,6 +836,8 @@ def _run_headless(argv: list[str]) -> int:
     bridge.allow_save = bool(args.allow_save)
     bridge.allow_shutdown = bool(args.allow_shutdown)
     bridge.allow_python = not args.no_mcp_python
+    if args.max_videos:
+        bridge.max_videos = max(1, args.max_videos)
     ended = {"by_agent": False}
 
     def _agent_shutdown():
@@ -878,7 +901,22 @@ def _run_headless(argv: list[str]) -> int:
     return EXIT_ENDED if code == 0 else code
 
 
+def _settings_elsewhere() -> None:
+    """``INGETRAZO_SETTINGS_DIR``: this run keeps its settings in that
+    folder, not with the user's (the registry on Windows). The test suite
+    starts whole IngeTrazos of its own, and they left their files among the
+    developer's recent ones."""
+    folder = os.environ.get("INGETRAZO_SETTINGS_DIR")
+    if not folder:
+        return
+    from PySide6.QtCore import QSettings
+    QSettings.setDefaultFormat(QSettings.IniFormat)
+    for scope in (QSettings.UserScope, QSettings.SystemScope):
+        QSettings.setPath(QSettings.IniFormat, scope, folder)
+
+
 def main() -> int:
+    _settings_elsewhere()
     # HTTPS from Python (the AI assistant) must find a CA bundle: the macOS
     # package asked for one where only the build machine had it (#198).
     from core.tls import ensure_once
@@ -922,6 +960,7 @@ def main() -> int:
     except Exception:
         platform_forced = None
     _configure_surface_format()
+    _share_gl_contexts()
     app = _App(sys.argv)
     app.setProperty("platform_forced", platform_forced)
     app.setApplicationName("IngeTrazo")
@@ -972,6 +1011,13 @@ def main() -> int:
     # says so below); --python-engine does it for one run.
     from core import _native
     engine_fell_back = _native.start_guard(sys.argv[1:])
+    # The extensions that ship installed (En vivo), once per profile: an
+    # uninstall stays. Before the window, so its setup runs with the rest.
+    try:
+        from core.extension_manager import install_default_extensions
+        install_default_extensions()
+    except Exception:  # noqa: BLE001 — never stop the start
+        pass
     # The extensions' setup waits until the window is on screen (#440).
     window = MainWindow(defer_extensions=True)
     # From here on, a FileOpen Apple Event (macOS double-click / Open With,
@@ -1096,9 +1142,10 @@ def main() -> int:
             # Preferences name one (#221); a file opened takes its place.
             window.start_from_default_template()
         if arg:
-            doc = Path(arg)
-            if doc.exists():
-                _open_document_in(window, doc)
+            # Not asked here whether it exists: on a network drive that does
+            # not answer, that froze the window for 20 s and said nothing.
+            # Opening waits for it aside, and tells what is wrong.
+            _open_document_in(window, Path(arg))
         if getattr(window, "_closed", False):
             # Closed while the document was coming in: no units question
             # or update check on a window that is going away (#1269).

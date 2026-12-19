@@ -677,6 +677,25 @@ def installed_info(ident: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def is_current(extension: Extension, info: dict | None = None) -> bool:
+    """Whether the installed copy of ``extension`` is this very entry: the
+    same hash, or the copy shipped inside IngeTrazo at the same version.
+    A shipped package folder (En vivo) and the catalog's zip of it hash
+    differently, and an update offered right after the first start would
+    only reinstall the same files (18-12)."""
+    if info is None:
+        info = installed_info(extension.id)
+    if info is None:
+        return False
+    sha = info.get("sha256")
+    if sha == extension.sha256:
+        return True
+    if info.get("download") or info.get("version") != extension.version:
+        return False
+    shipped = {e.id: e.sha256 for e in bundled_extensions()}
+    return shipped.get(extension.id) == sha
+
+
 def extension_startup_state() -> dict[str, dict]:
     """Snapshot managed extension files and enabled state for this app run."""
     root = user_plugins_dir()
@@ -1248,3 +1267,40 @@ def tested_version_is_old(extension: Extension) -> bool:
     current_major, current_minor = map(int, current.groups())
     return tested_major < current_major or (
         tested_major == current_major and current_minor - tested_minor >= 2)
+
+
+#: Extensions that ship with IngeTrazo and come installed from the start —
+#: once: an uninstall is remembered and never undone (Marco, 13-12: En vivo
+#: «que venga instalada por defecto», removable like any other).
+DEFAULT_INSTALLED = ("en_vivo",)
+
+
+def install_default_extensions(settings=None) -> list[str]:
+    """Install each of :data:`DEFAULT_INSTALLED` that was never offered on
+    this profile, from the copy shipped with the app. Returns the ids
+    installed now. A failure installs nothing and is retried next start."""
+    from PySide6.QtCore import QSettings
+    st = settings if settings is not None else QSettings()
+    raw = st.value("extensions/default_installed", []) or []
+    # An INI file gives one stored id back as a plain string.
+    done = {raw} if isinstance(raw, str) else {str(x) for x in raw if x}
+    wanted = [i for i in DEFAULT_INSTALLED if i not in done]
+    if not wanted:
+        return []
+    shipped = {e.id: e for e in bundled_extensions()}
+    now = []
+    for ident in wanted:
+        ext = shipped.get(ident)
+        if ext is None:
+            continue
+        try:
+            if installed_info(ident) is None:
+                install_extension(ext)
+                now.append(ident)
+        except Exception:  # noqa: BLE001 — never stop the app's start
+            logging.getLogger("ingetrazo.extensions").warning(
+                "could not install %s by default", ident, exc_info=True)
+            continue
+        done.add(ident)
+    st.setValue("extensions/default_installed", sorted(done))
+    return now

@@ -74,6 +74,7 @@ def _style_from_v1(style: dict, out: dict) -> None:
     out["outline.on"] = sketch or style["width"] > 0.0          # a sketch is lines, whatever its width says
     out["outline.width"] = style["width"]
     out["outline.colour"] = list(style["color"])
+    out["outline.through_glass"] = bool(style.get("through_glass", True))
     if sketch:                                                  # (the other styles drew their lines with a ruler)
         out["outline.hand"], out["outline.extend"] = style["noise"], style["extend"]
     if mode == "watercolour":
@@ -84,6 +85,8 @@ def _style_from_v1(style: dict, out: dict) -> None:
         out["surface.kind"], out["surface.keep_glass"] = parts["surface"], parts["keep_glass"]
         out["surface.material"], out["surface.colour"] = style["material"], list(style["model_color"])
         out["surface.lux_max"] = style["lux_max"]
+        out["surface.xray_opacity"] = style.get("xray_opacity", out["surface.xray_opacity"])
+        out["surface.xray_edge"] = style.get("xray_edge", out["surface.xray_edge"])
         out["background.paper_sky"] = parts["paper_sky"]
         out["outline.on"] = parts["outline"]
         out["outline.hand"], out["outline.extend"] = style["noise"], style["extend"]
@@ -116,6 +119,8 @@ def not_in_v1(values: dict) -> list:
     out = []
     mode = _mode(v)
     surface = v["surface.kind"]
+    if surface == "xray":
+        out.append("an X-ray surface")                   # (no old style has it: it goes in the style's ``parts``)
     if mode == "sketch":
         if surface not in ("mono", "paper"):
             out.append("paper behind a surface that is not white or paper")
@@ -156,7 +161,7 @@ def to_v1(values: dict, pass_through: dict | None = None) -> dict:
     v = params.clean(values)
     mode = _mode(v)
     style = dict(presets.STYLE_DEFAULT, mode=mode, color=list(v["outline.colour"]),
-                 width=v["outline.width"] if v["outline.on"] else 0.0)
+                 width=v["outline.width"] if v["outline.on"] else 0.0, through_glass=bool(v["outline.through_glass"]))
     if mode == "model":
         style["material"], style["model_color"] = v["surface.material"], list(v["surface.colour"])
     elif mode == "light":
@@ -169,7 +174,8 @@ def to_v1(values: dict, pass_through: dict | None = None) -> dict:
     if not_in_v1(v):
         style.update(width=v["outline.width"], material=v["surface.material"], model_color=list(v["surface.colour"]),
                      lux_max=v["surface.lux_max"], base=v["surface.kind"] != "paper", noise=v["outline.hand"],
-                     extend=v["outline.extend"], wetness=v["finish.wetness"], edges=v["finish.edges"], paper=v["finish.paper"])
+                     extend=v["outline.extend"], wetness=v["finish.wetness"], edges=v["finish.edges"], paper=v["finish.paper"],
+                     xray_opacity=v["surface.xray_opacity"], xray_edge=v["surface.xray_edge"])
         style["parts"] = {"surface": v["surface.kind"], "keep_glass": v["surface.keep_glass"], "plain": _white(v),
                           "paper_sky": v["background.paper_sky"], "finish": v["finish.kind"], "outline": v["outline.on"]}
     kind = v["background.kind"]

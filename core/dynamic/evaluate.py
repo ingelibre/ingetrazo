@@ -133,6 +133,10 @@ class Evaluator:
         if key in self.overrides:
             return self.overrides[key]
         text = part.formula(attr)
+        if attr == "onclick" and text is not None:
+            from .onclick import is_action
+            if is_action(text):
+                return self.stored(part, attr)     # done on a click, not here
         if text is None or key in self.active:
             return self.stored(part, attr)
         self.active.add(key)

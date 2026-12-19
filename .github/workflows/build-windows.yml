@@ -116,8 +116,15 @@ jobs:
             "https://github.com/LibreDWG/libredwg/releases/download/$V/libredwg-$V-win64.zip"
           echo "$SHA  $RUNNER_TEMP/ldwg.zip" | sha256sum -c -
           mkdir -p vendor/libredwg/bin
-          unzip -j -o "$RUNNER_TEMP/ldwg.zip" dwg2dxf.exe libredwg-0.dll libiconv-2.dll \
-            -d vendor/libredwg/bin
+          # Python, not unzip: the windows-latest image no longer has it.
+          python - "$RUNNER_TEMP/ldwg.zip" dwg2dxf.exe libredwg-0.dll libiconv-2.dll <<'PY'
+          import pathlib, sys, zipfile
+          out = pathlib.Path("vendor/libredwg/bin")
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              inside = {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
+              for name in sys.argv[2:]:
+                  (out / name).write_bytes(z.read(inside[name]))
+          PY
           ls -la vendor/libredwg/bin
 
       - name: Compilar con PyInstaller

@@ -13,6 +13,7 @@ Navigation:
 - Middle-button drag: orbit
 - Shift + Middle-button drag: pan
   (the two swap with Preferences ▸ "Middle-button drag pans")
+- Right-button drag: pan when middle drag orbits, and orbit when it pans
 - Wheel: zoom
 - P: toggle perspective / parallel projection
 
@@ -106,7 +107,9 @@ from views.viewport.chunks import ChunkCacheMixin
 from views.viewport.image_planes import ImagePlaneMixin
 from views.viewport.geo import GeoMixin
 from views.viewport.pointclouds import PointCloudMixin
+from views.viewport.streamed_clouds import StreamedCloudMixin
 from views.viewport.shadows import ShadowMixin
+from views.viewport.moving import MovingObjectsMixin
 from views.viewport.gl_setup import GLSetupMixin
 
 
@@ -115,7 +118,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
                OcclusionMixin, ProjectionMixin, GroupEditMixin, ClipboardMixin,
                OverlayMixin, SectionPlaneMixin, RenderMixin, InstancingMixin,
                BillboardMixin, ChunkCacheMixin, ImagePlaneMixin, GeoMixin,
-               PointCloudMixin, ShadowMixin, GLSetupMixin, QOpenGLWidget):
+               PointCloudMixin, StreamedCloudMixin, ShadowMixin,
+               MovingObjectsMixin, GLSetupMixin, QOpenGLWidget):
     """OpenGL viewport with orbital camera, grid, XYZ axes, tools and snapping."""
 
     valueBufferChanged = Signal(str)
@@ -249,6 +253,10 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         # Extensions' overlays and snap providers (views.extension_api).
         self._ext_overlays: list = []
         self._ext_snap_providers: list = []
+        #: Extensions' 3D meshes, drawn every frame (add_mesh_overlay).
+        self._ext_mesh_overlays: list = []
+        #: Extensions' objects kept on the graphics card (add_moving_object).
+        self._ext_moving: list = []
         # Copy/paste clipboard: copied geometry (faces + edges as positions,
         # groups as snapshot copies) plus a reference corner so Paste can
         # place it under the cursor.
@@ -409,6 +417,8 @@ class Viewport(TouchMixin, InteractionMixin, ValueInputMixin, SnappingMixin,
         self._last_pos = None
         self._pan_mode = False
         self._middle_drag_active = False
+        self._right_drag_start = None
+        self._right_drag_active = False
         # The left button pressed during a wheel-drag pans: the drag's
         # mode before it (True = it was already a Shift pan), else None.
         # Its release never reaches the tool, even after the wheel's.

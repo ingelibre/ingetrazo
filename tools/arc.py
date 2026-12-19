@@ -152,6 +152,8 @@ def commit_arc(viewport, pts: list[QVector3D], close_to=None, trim=None):
     if close_to is not None:
         segments = ([(close_to, pts[0])] + segments
                     + [(pts[-1], close_to)])
+    # How many corners a loop the arc closes may have (``max_cycle`` below):
+    # four arcs as fine as this one, and some lines.
     after = []
     if trim:
         after.append(DeleteEdgesCommand([_Seg(QVector3D(a), QVector3D(b))
@@ -164,11 +166,12 @@ def commit_arc(viewport, pts: list[QVector3D], close_to=None, trim=None):
         cmd = build_add_edges(
             viewport.scene, segments, detect_faces=True,
             extra=[TagCurveCommand(list(pts), closed=False),
-                   RebuildPlaneFacesCommand(*plane)] + after)
+                   RebuildPlaneFacesCommand(*plane)] + after,
+            max_cycle=4 * len(segments) + 32)
     else:
         cmd = build_add_edges(viewport.scene, segments, detect_faces=True,
                               extra=[TagCurveCommand(list(pts), closed=False)]
-                              + after)
+                              + after, max_cycle=4 * len(segments) + 32)
     viewport.history.execute(cmd)
     return cmd
 

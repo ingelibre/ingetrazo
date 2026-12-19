@@ -32,7 +32,8 @@ def scene(tmp_path, monkeypatch):
     from views.main_window import MainWindow
     saved = (PaintTool.current_texture, PaintTool.current_material,
              PaintTool.current_is_default, PaintTool.current_color,
-             PaintTool.current_opacity, list(PaintTool.recent))
+             PaintTool.current_opacity, list(PaintTool.recent),
+             PaintTool.sample_armed, PaintTool.current_texture_plane)
     monkeypatch.setattr(tray, "save_recent_materials", lambda *_a: None)
     win = MainWindow()
     win.resize(1200, 900)
@@ -55,6 +56,10 @@ def scene(tmp_path, monkeypatch):
     vp.camera.set_view("top")
     vp.camera.fit_to(V(-1, -1, 0), V(11, 3, 0.1))
     QApplication.processEvents()
+    # An Alt tap in an earlier file can leave the shared pipette armed (a
+    # MainWindow it left alive in Paint took the tap). The clicks below
+    # must paint, not sample — disarm it whatever the previous test did.
+    PaintTool.sample_armed = False
     panel._apply_texture(str(image), 1.0, name="Brick")
 
     def click(p):
@@ -71,7 +76,8 @@ def scene(tmp_path, monkeypatch):
     yield win, panel, sc, (f1, f2, comp)
     (PaintTool.current_texture, PaintTool.current_material,
      PaintTool.current_is_default, PaintTool.current_color,
-     PaintTool.current_opacity, PaintTool.recent) = saved
+     PaintTool.current_opacity, PaintTool.recent,
+     PaintTool.sample_armed, PaintTool.current_texture_plane) = saved
     win._saved_version = sc.version
     for doc in list(win._documents):
         doc.saved_content = doc.viewport.scene.content_version

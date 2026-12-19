@@ -841,13 +841,16 @@ def test_the_camera_settings_turn_only_the_guides_with_a_side(win, settings):
     turns[TURN_90].click()
     assert cam.composition_turn == FLIP_H | TURN_90
     assert turns[FLIP_H].isChecked() and not turns[FLIP_V].isChecked()
-    # Pressed shows at a glance, and the button keeps its size.
-    on, off = (turns[p].grab().toImage() for p in (FLIP_H, FLIP_V))
-    assert on.size() == off.size()
-    assert on.pixelColor(4, 4) != off.pixelColor(4, 4)
+    # Pressed shows at a glance, and the button keeps its size. The same
+    # button, pressed and not: the arrows differ in width in some fonts
+    # (⇆ 11 px, ⇅ 14 px on macOS), so two buttons need not match.
+    on = turns[FLIP_H].grab().toImage()
     turns[FLIP_H].click()                           # again: undone
     assert cam.composition_turn == TURN_90
     assert not turns[FLIP_H].isChecked()
+    off = turns[FLIP_H].grab().toImage()
+    assert on.size() == off.size()
+    assert on.pixelColor(4, 4) != off.pixelColor(4, 4)
 
 
 def test_the_camera_settings_follow_the_menus(win, settings):

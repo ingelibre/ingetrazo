@@ -154,3 +154,16 @@ def test_windows_never_probes_a_pid(monkeypatch):
 
 def test_a_sweep_that_cannot_read_the_folder_does_not_raise(tmp_path):
     assert ai_discovery.prune_dead(tmp_path / "missing") == []
+
+
+def test_the_probe_of_windows_tells_a_free_port_from_a_taken_one():
+    """There a refused connection outlasts the probe: the port is tried
+    instead (the 0.6.6 round on Windows)."""
+    import socket
+    from core import ai_discovery
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert not ai_discovery._port_free(port)
+    assert ai_discovery._port_free(port)

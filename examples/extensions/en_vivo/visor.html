@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 Marco Sumari Tellez and IngeTrazo contributors. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IngeTrazo — en vivo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e8e6;
+               font: 14px system-ui, sans-serif; color: #222; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #bar { position: absolute; left: 10px; top: 10px; background: rgba(255,255,255,.92);
+         border-radius: 8px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+         max-width: 340px; }
+  #bar b { color: #0a6; }
+  #bar label { display: block; margin-top: 4px; }
+  #chat { position: absolute; right: 10px; top: 10px; width: 300px; max-height: 70%;
+          display: none; flex-direction: column; background: rgba(255,255,255,.94);
+          border-radius: 8px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  #notes { overflow: auto; flex: 1; min-height: 0; }
+  #notes div { border-top: 1px solid #ddd; padding: 4px 0; }
+  #notes div.at { cursor: pointer; }
+  #notes div.me { color: #06c; font-weight: 600; }
+  #talk { display: flex; gap: 6px; margin-top: 6px; }
+  #say { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; }
+  @media (max-width: 600px) {
+    #chat { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto;
+            max-height: 38%; }
+  }
+  .pin { position: absolute; width: 22px; height: 22px; margin: -22px 0 0 -11px;
+         border-radius: 11px 11px 11px 0; transform: rotate(-45deg);
+         background: #e24; color: #fff; font-size: 11px; text-align: center;
+         line-height: 22px; pointer-events: none; }
+  .pin span { display: inline-block; transform: rotate(45deg); }
+  #off { position: absolute; inset: 0; display: none; align-items: center;
+         justify-content: center; background: rgba(0,0,0,.45); color: #fff;
+         font-size: 18px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <div><b>●</b> <span id="title"></span></div>
+  <div id="help" style="font-size:12px;color:#555"></div>
+  <label><input type="checkbox" id="follow" checked> <span id="followtxt"></span></label>
+  <label id="namerow" style="display:none"><span id="nametxt"></span>
+    <input id="name" size="14" maxlength="40"></label>
+</div>
+<div id="chat"><b id="chattitle"></b><div id="notes"></div>
+  <form id="talk"><input id="say" maxlength="1000" autocomplete="off">
+    <button id="sendbtn" type="submit"></button></form></div>
+<div id="pins"></div>
+<div id="off"></div>
+<script>
+"use strict";
+const ES = (navigator.language || "en").toLowerCase().startsWith("es") ||
+           (navigator.language || "").toLowerCase().startsWith("pt");
+const T = ES ? {
+  title: "Modelo de IngeTrazo en vivo",
+  help: "Arrastra para girar · clic derecho o Mayús para mover · rueda para acercar",
+  helpc: " · doble clic sobre el modelo para comentar",
+  follow: "Seguir la cámara del autor", name: "Tu nombre:",
+  ask: "Tu comentario en este punto:", notes: "Conversación",
+  say: "Escribe un mensaje…", send: "Enviar", author: "autor",
+  off: "La sesión terminó o se perdió la conexión. Reintentando…"
+} : {
+  title: "IngeTrazo model, live",
+  help: "Drag to orbit · right-drag or Shift to pan · wheel to zoom",
+  helpc: " · double-click the model to comment",
+  follow: "Follow the author's camera", name: "Your name:",
+  ask: "Your comment at this point:", notes: "Conversation",
+  say: "Write a message…", send: "Send", author: "author",
+  off: "The session ended or the connection was lost. Retrying…"
+};
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const q = (p) => p + (p.includes("?") ? "&" : "?") + "k=" + encodeURIComponent(KEY);
+document.getElementById("title").textContent = T.title;
+document.getElementById("followtxt").textContent = T.follow;
+document.getElementById("nametxt").textContent = T.name + " ";
+document.getElementById("off").textContent = T.off;
+const nameBox = document.getElementById("name");
+nameBox.value = localStorage.getItem("itz-name") || "";
+nameBox.onchange = () => localStorage.setItem("itz-name", nameBox.value);
+
+// ---- GL -------------------------------------------------------------------
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+// The viewport's own matte light (Viewport._LIGHT, the baked shade):
+// 0.62..1.0 by the face's plane against a light from above, front-right.
+// A face with a picture shows the picture (its clear parts cut out, as a
+// figure's outline), shaded the same; until it loads, its average colour.
+const VS = `attribute vec3 p; attribute vec3 n; attribute vec3 c; attribute vec3 cb;
+attribute vec2 t; uniform mat4 mvp; uniform mat3 rot; uniform float unlit;
+varying vec3 vc; varying vec3 vb;
+varying vec2 vt; varying float vs;
+void main(){ vs = mix(0.62 + 0.38*abs(dot(normalize(rot*n), normalize(vec3(0.35,0.25,1.0)))), 1.0, unlit);
+  vc = c*vs; vb = cb*vs; vt = t; gl_Position = mvp*vec4(p,1.0); }`;
+const FS = `precision mediump float; varying vec3 vc; varying vec3 vb; varying vec2 vt;
+varying float vs; uniform sampler2D img; uniform float useImg;
+void main(){ if (useImg > 0.5) { vec4 k = texture2D(img, vt); if (k.a < 0.5) discard;
+    gl_FragColor = vec4(k.rgb*vs, 1.0); return; }
+  gl_FragColor = vec4(gl_FrontFacing ? vc : vb, 1.0); }`;
+const LVS = `attribute vec3 p; uniform mat4 mvp; void main(){ gl_Position = mvp*vec4(p,1.0); }`;
+const LFS = `precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col,1.0); }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src);
+  gl.compileShader(s); return s; }
+function program(vs, fs) { const g = gl.createProgram();
+  gl.attachShader(g, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(g, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(g); return g; }
+const prog = program(VS, FS), lprog = program(LVS, LFS);
+gl.useProgram(prog);
+const aP = gl.getAttribLocation(prog, "p"), aN = gl.getAttribLocation(prog, "n"),
+      aC = gl.getAttribLocation(prog, "c"), aB = gl.getAttribLocation(prog, "cb"),
+      aT = gl.getAttribLocation(prog, "t"), uM = gl.getUniformLocation(prog, "mvp"),
+      uR = gl.getUniformLocation(prog, "rot"), uImg = gl.getUniformLocation(prog, "img"),
+      uUse = gl.getUniformLocation(prog, "useImg"), uUnlit = gl.getUniformLocation(prog, "unlit");
+const laP = gl.getAttribLocation(lprog, "p"), luM = gl.getUniformLocation(lprog, "mvp"),
+      luC = gl.getUniformLocation(lprog, "col");
+// The author's style: background, edge colour (sent with the state).
+let look = { bg: [0.90, 0.91, 0.92], edge: [0.13, 0.17, 0.23], edges: true };
+// The sky and ground as the laptop paints them: two gradients meeting at
+// the horizon, their colours from the author's table for that height.
+const GVS = `attribute vec2 p; attribute vec3 c; varying vec3 vc;
+void main(){ vc = c; gl_Position = vec4(p, 0.999, 1.0); }`;
+const GFS = `precision mediump float; varying vec3 vc; void main(){ gl_FragColor = vec4(vc,1.0); }`;
+const gprog = program(GVS, GFS), gaP = gl.getAttribLocation(gprog, "p"),
+      gaC = gl.getAttribLocation(gprog, "c"), gbuf = gl.createBuffer();
+function skyAt(hy) {
+  const t = look.grad; if (!t || !t.length) return null;
+  const x = Math.max(t[0][0], Math.min(t[t.length-1][0], hy));
+  let i = 0; while (i < t.length - 2 && t[i+1][0] < x) i++;
+  const a = t[i], b = t[i+1], k = (x - a[0]) / ((b[0] - a[0]) || 1);
+  return a.slice(1).map((v, j) => v + (b[j+1] - v) * k);
+}
+function drawSky(M) {
+  // Where a level look ahead lands on the screen: the horizon.
+  const lv = norm([M.f[0], M.f[1], 0]);
+  const far = [M.e[0] + lv[0]*1e6, M.e[1] + lv[1]*1e6, M.e[2]];
+  const m = M.m, y = m[1]*far[0]+m[5]*far[1]+m[9]*far[2]+m[13],
+        w = m[3]*far[0]+m[7]*far[1]+m[11]*far[2]+m[15];
+  const hyRaw = w > 0 ? y / w : (M.f[2] > 0 ? -2 : 2);
+  const c = skyAt(hyRaw); if (!c) return false;
+  const hy = Math.max(-1, Math.min(1, hyRaw));
+  const s0 = c.slice(0,3), s1 = c.slice(3,6), g0 = c.slice(6,9), g1 = c.slice(9,12);
+  const q = (y0, y1, c0, c1) => [-1,y0,...c0, 1,y0,...c0, 1,y1,...c1,
+                                 -1,y0,...c0, 1,y1,...c1, -1,y1,...c1];
+  const data = [];
+  if (hy < 1) data.push(...q(hy, 1, s0, s1));
+  if (hy > -1) data.push(...q(-1, hy, g1, g0));
+  gl.useProgram(gprog); gl.depthMask(false);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gbuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
+  gl.enableVertexAttribArray(gaP); gl.vertexAttribPointer(gaP, 2, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(gaC); gl.vertexAttribPointer(gaC, 3, gl.FLOAT, false, 20, 8);
+  gl.drawArrays(gl.TRIANGLES, 0, data.length / 5);
+  gl.disableVertexAttribArray(gaC); gl.depthMask(true);
+  return true;
+}
+gl.enable(gl.DEPTH_TEST);
+
+const blocks = new Map();      // id -> {pos Float32Array, buf, n}
+let order = [];
+function b64(s) { const b = atob(s); const u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+// The pictures, fetched once: id -> {tex, ready}. WebGL 1 repeats only
+// power-of-two pictures, so each is redrawn to one (at most 1024 px).
+const pictures = new Map();
+function picture(id) {
+  let p = pictures.get(id); if (p) return p;
+  p = { tex: gl.createTexture(), ready: false }; pictures.set(id, p);
+  const im = new Image();
+  im.onload = () => {
+    const pot = (v) => Math.min(1024, Math.pow(2, Math.round(Math.log2(Math.max(v, 1)))));
+    const cv = document.createElement("canvas"); cv.width = pot(im.width); cv.height = pot(im.height);
+    cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+    gl.bindTexture(gl.TEXTURE_2D, p.tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    p.ready = true; dirty = true; };
+  im.src = q("/api/tex/" + id);
+  return p;
+}
+function makeBlock(j) {
+  const pos = new Float32Array(b64(j.pos).buffer), rgb = b64(j.rgb), n = j.n;
+  const uv = j.uv ? new Float32Array(b64(j.uv).buffer) : null;
+  const ti = j.ti ? new Uint16Array(b64(j.ti).buffer) : null;
+  // The triangles in runs by picture (plain first), one draw per run.
+  const idx = [...Array(n).keys()];
+  if (ti) idx.sort((a, b) => ti[a] - ti[b]);
+  const runs = [];
+  for (let r = 0; r < n; r++) { const k = ti ? ti[idx[r]] : 0;
+    if (!runs.length || runs[runs.length-1].k !== k) runs.push({ k, start: r, count: 0 });
+    runs[runs.length-1].count++; }
+  for (const run of runs) run.pic = run.k ? j.tex[run.k-1] : null;
+  const data = new Float32Array(n * 3 * 14);
+  for (let r = 0; r < n; r++) {
+    const t = idx[r], o = t * 9;
+    const ax = pos[o], ay = pos[o+1], az = pos[o+2];
+    const ux = pos[o+3]-ax, uy = pos[o+4]-ay, uz = pos[o+5]-az;
+    const vx = pos[o+6]-ax, vy = pos[o+7]-ay, vz = pos[o+8]-az;
+    let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const c = t*6;
+    for (let k = 0; k < 3; k++) {
+      const d = (r*3+k)*14;
+      data.set([pos[o+k*3], pos[o+k*3+1], pos[o+k*3+2], nx, ny, nz,
+                rgb[c]/255, rgb[c+1]/255, rgb[c+2]/255,
+                rgb[c+3]/255, rgb[c+4]/255, rgb[c+5]/255,
+                uv ? uv[t*6+k*2] : 0, uv ? uv[t*6+k*2+1] : 0], d);
+    }
+  }
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  let lbuf = null, ln = 0;
+  if (j.lines) { const lines = new Float32Array(b64(j.lines).buffer);
+    ln = lines.length / 3;
+    if (ln) { lbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW); } }
+  return { pos, buf, n, lbuf, ln, runs, bb: j.bb || null };
+}
+// ---- camera -------------------------------------------------------------------
+const cam = { target: [0,0,0], dist: 20, yaw: -1.2, pitch: 0.5, fov: 45 };
+function eye() { const cp = Math.cos(cam.pitch);
+  return [cam.target[0] + cam.dist*cp*Math.cos(cam.yaw),
+          cam.target[1] + cam.dist*cp*Math.sin(cam.yaw),
+          cam.target[2] + cam.dist*Math.sin(cam.pitch)]; }
+function fromOwner(c) {
+  const e = c.eye, t = c.target; const d = [e[0]-t[0], e[1]-t[1], e[2]-t[2]];
+  cam.target = t.slice(); cam.dist = Math.hypot(...d) || 1;
+  cam.yaw = Math.atan2(d[1], d[0]); cam.pitch = Math.asin(d[2]/cam.dist);
+  cam.fov = c.fov || 45;
+}
+function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function norm(a){const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];}
+function matrices() {
+  const w = canvas.width, h = canvas.height, e = eye();
+  const f = norm(sub(cam.target, e)), r = norm(cross(f, [0,0,1])), u = cross(r, f);
+  const near = Math.max(cam.dist*0.002, 0.01), far = cam.dist*50 + 1000;
+  const ty = 1/Math.tan(cam.fov*Math.PI/360), tx = ty*h/w;
+  const view = [r[0],u[0],-f[0],0, r[1],u[1],-f[1],0, r[2],u[2],-f[2],0,
+                -dot(r,e),-dot(u,e),dot(f,e),1];
+  const proj = [tx,0,0,0, 0,ty,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0];
+  const m = new Array(16).fill(0);
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) for (let k=0;k<4;k++)
+    m[j*4+i] += proj[k*4+i]*view[j*4+k];
+  return { m, e, f, r, u, tx, ty };
+}
+function project(p, M) {
+  const m = M.m, x = m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+        y = m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13], w = m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];
+  if (w <= 0) return null;
+  return [(x/w*0.5+0.5)*canvas.clientWidth, (0.5-y/w*0.5)*canvas.clientHeight];
+}
+
+// A figure that faces whoever looks turns about its foot toward this
+// camera: the model matrix of its block, and that turn for the light.
+function turned(b, M) {
+  if (!b.bb) return null;
+  const [ax, ay, az, yaw] = b.bb, e = M.e;
+  const a = Math.atan2(e[1]-ay, e[0]-ax) - yaw, c = Math.cos(a), s = Math.sin(a);
+  const model = [c,s,0,0, -s,c,0,0, 0,0,1,0, ax-c*ax+s*ay, ay-s*ax-c*ay, 0,1];
+  const m = new Array(16).fill(0);
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) for (let k=0;k<4;k++)
+    m[j*4+i] += M.m[k*4+i]*model[j*4+k];
+  return { mvp: new Float32Array(m), rot: new Float32Array([c,s,0, -s,c,0, 0,0,1]) };
+}
+const IDENT3 = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+// ---- draw ---------------------------------------------------------------------
+let dirty = true;
+function draw() { requestAnimationFrame(draw); render(); }
+function render() {
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.round(canvas.clientWidth*dpr), H = Math.round(canvas.clientHeight*dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
+  if (!dirty) return; dirty = false;
+  gl.viewport(0, 0, W, H);
+  const bg = look.bg;
+  gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const M = matrices(), mvp = new Float32Array(M.m);
+  drawSky(M);
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uM, false, mvp);
+  // Faces a hair behind, so the edges on them draw whole, as in the app.
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
+  gl.uniform1i(uImg, 0); gl.activeTexture(gl.TEXTURE0);
+  for (const id of order) { const b = blocks.get(id); if (!b || !b.n) continue;
+    const tm = turned(b, M);
+    gl.uniformMatrix4fv(uM, false, tm ? tm.mvp : mvp);
+    gl.uniformMatrix3fv(uR, false, tm ? tm.rot : IDENT3);
+    gl.uniform1f(uUnlit, tm ? 1 : 0);       // a figure shows its picture as drawn
+    gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 56, 0);
+    gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 56, 12);
+    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 56, 24);
+    gl.enableVertexAttribArray(aB); gl.vertexAttribPointer(aB, 3, gl.FLOAT, false, 56, 36);
+    gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 56, 48);
+    for (const run of b.runs) {
+      const pic = run.pic ? picture(run.pic) : null;
+      if (pic && pic.ready) { gl.bindTexture(gl.TEXTURE_2D, pic.tex); gl.uniform1f(uUse, 1); }
+      else gl.uniform1f(uUse, 0);
+      gl.drawArrays(gl.TRIANGLES, run.start*3, run.count*3); } }
+  gl.uniform1f(uUse, 0);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.disableVertexAttribArray(aN); gl.disableVertexAttribArray(aC); gl.disableVertexAttribArray(aB);
+  gl.disableVertexAttribArray(aT);
+  if (look.edges !== false) {
+    gl.useProgram(lprog);
+    gl.uniformMatrix4fv(luM, false, mvp);
+    gl.uniform3fv(luC, new Float32Array(look.edge));
+    for (const id of order) { const b = blocks.get(id); if (!b || !b.lbuf) continue;
+      const tm = turned(b, M); gl.uniformMatrix4fv(luM, false, tm ? tm.mvp : mvp);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b.lbuf);
+      gl.enableVertexAttribArray(laP); gl.vertexAttribPointer(laP, 3, gl.FLOAT, false, 12, 0);
+      gl.drawArrays(gl.LINES, 0, b.ln); }
+  }
+  drawPins(M);
+}
+let comments = [];
+function drawPins(M) {
+  const box = document.getElementById("pins"); box.innerHTML = "";
+  comments.forEach((c, i) => { if (!c.point) return; const s = project(c.point, M);
+    if (!s) return; const d = document.createElement("div"); d.className = "pin";
+    d.style.left = s[0] + "px"; d.style.top = s[1] + "px";
+    d.innerHTML = "<span>" + (i+1) + "</span>"; d.title = c.text; box.appendChild(d); });
+}
+// The chat: everybody's messages and the author's answers; one put on a
+// point of the model has its number pinned there, and a click goes to it.
+let shownCount = -1;
+function showNotes() {
+  document.getElementById("chat").style.display =
+    (canComment || comments.length) ? "flex" : "none";
+  document.getElementById("talk").style.display = canComment ? "flex" : "none";
+  if (comments.length === shownCount) return;
+  shownCount = comments.length;
+  const box = document.getElementById("notes"); box.innerHTML = "";
+  comments.forEach((c, i) => { const d = document.createElement("div");
+    d.textContent = (i+1) + ". " + (c.point ? "📍 " : "") + c.name +
+      (c.author ? " (" + T.author + ")" : "") + ": " + c.text;
+    if (c.author) d.className = "me";
+    if (c.point) { d.className += " at";
+      d.onclick = () => { cam.target = c.point.slice(); followBox.checked = false; dirty = true; }; }
+    box.appendChild(d); });
+  box.scrollTop = box.scrollHeight;
+}
+document.getElementById("chattitle").textContent = T.notes;
+document.getElementById("say").placeholder = T.say;
+document.getElementById("sendbtn").textContent = T.send;
+document.getElementById("talk").addEventListener("submit", async (e) => {
+  e.preventDefault(); const box = document.getElementById("say");
+  const text = box.value.trim(); if (!text || !canComment) return;
+  box.value = "";
+  await fetch(q("/api/comment"), { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, point: null, name: nameBox.value }) });
+});
+
+// ---- input --------------------------------------------------------------------
+const followBox = document.getElementById("follow");
+let drag = null;
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY,
+  pan: e.button !== 0 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY; followBox.checked = false;
+  if (drag.pan) { const M = matrices(), k = cam.dist*0.0018;
+    for (let i=0;i<3;i++) cam.target[i] += (-M.r[i]*dx + M.u[i]*dy)*k; }
+  else { cam.yaw -= dx*0.006; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy*0.006)); }
+  dirty = true; });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); followBox.checked = false;
+  cam.dist *= Math.exp(e.deltaY*0.0012); dirty = true; }, { passive: false });
+
+function pickRay(px, py) {
+  const M = matrices(), nx = (px/canvas.clientWidth)*2-1, ny = 1-(py/canvas.clientHeight)*2;
+  const d = norm([M.f[0] + M.r[0]*nx/M.tx + M.u[0]*ny/M.ty,
+                  M.f[1] + M.r[1]*nx/M.tx + M.u[1]*ny/M.ty,
+                  M.f[2] + M.r[2]*nx/M.tx + M.u[2]*ny/M.ty]);
+  let best = Infinity;
+  for (const id of order) { const b = blocks.get(id); if (!b) continue; const p = b.pos;
+    for (let t = 0; t < b.n; t++) { const o = t*9;
+      const a = [p[o],p[o+1],p[o+2]], e1 = [p[o+3]-a[0],p[o+4]-a[1],p[o+5]-a[2]],
+            e2 = [p[o+6]-a[0],p[o+7]-a[1],p[o+8]-a[2]];
+      const h = cross(d, e2), det = dot(e1, h); if (Math.abs(det) < 1e-12) continue;
+      const s = sub(M.e, a), u = dot(s, h)/det; if (u < 0 || u > 1) continue;
+      const qv = cross(s, e1), v = dot(d, qv)/det; if (v < 0 || u+v > 1) continue;
+      const tt = dot(e2, qv)/det; if (tt > 1e-6 && tt < best) best = tt; } }
+  return best === Infinity ? null : [M.e[0]+d[0]*best, M.e[1]+d[1]*best, M.e[2]+d[2]*best];
+}
+let canComment = false;
+canvas.addEventListener("dblclick", async (e) => {
+  if (!canComment) return; const r = canvas.getBoundingClientRect();
+  const point = pickRay(e.clientX - r.left, e.clientY - r.top); if (!point) return;
+  const text = prompt(T.ask); if (!text) return;
+  await fetch(q("/api/comment"), { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, point, name: nameBox.value }) });
+});
+
+// ---- sync -----------------------------------------------------------------------
+let first = true;
+async function sync() {
+  const s = await (await fetch(q("/api/state"))).json();
+  canComment = s.can_comment;
+  document.getElementById("help").textContent = T.help + (canComment ? T.helpc : "");
+  document.getElementById("namerow").style.display = canComment ? "block" : "none";
+  // The pieces it lacks, six at a time, drawn as they come: the first
+  // visit no longer waits for the whole model one piece after another.
+  order = s.order;
+  if (s.look && s.look.bg) look = s.look;
+  if (s.camera && (followBox.checked || first)) fromOwner(s.camera);
+  const need = s.order.filter((id) => !blocks.has(id));
+  let next = 0;
+  async function worker() { while (next < need.length) { const id = need[next++];
+    const r = await fetch(q("/api/block/" + id));
+    if (r.ok) { blocks.set(id, makeBlock(await r.json())); dirty = true; } } }
+  await Promise.all([0,1,2,3,4,5].map(worker));
+  for (const id of [...blocks.keys()]) if (!s.order.includes(id)) {
+    const b = blocks.get(id); gl.deleteBuffer(b.buf);
+    if (b.lbuf) gl.deleteBuffer(b.lbuf); blocks.delete(id); }
+  first = false; comments = s.comments || []; showNotes(); dirty = true;
+  render();
+}
+let busy = false, again = false;
+async function pull() { if (busy) { again = true; return; } busy = true;
+  try { do { again = false; await sync(); } while (again); }
+  catch (e) { console.error(e); }
+  busy = false; }
+function listen() {
+  const es = new EventSource(q("/api/events"));
+  es.onmessage = () => { document.getElementById("off").style.display = "none"; pull(); };
+  es.onerror = () => { document.getElementById("off").style.display = "flex"; };
+}
+followBox.onchange = () => { if (followBox.checked) pull(); };
+listen(); pull(); draw();
+</script>
+</body>
+</html>

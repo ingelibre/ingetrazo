@@ -561,6 +561,34 @@ def transform_plane(sp, m) -> None:
     sp.normal = out.normalized()
 
 
+def copy_scoped_sections(planes, source, target, delta=None, *, matrix=None):
+    """Copy owned cuts onto fresh placement IDs in their new world pose."""
+    scoped = [plane for plane in planes if plane.owner is not None]
+    if not scoped:
+        return []
+    from copy import deepcopy
+    from core.group import iter_placements
+
+    owners = {old.uid: new.uid for (old, _), (new, _) in
+              zip(iter_placements(source), iter_placements(target), strict=True)}
+    copied = []
+    for plane in scoped:
+        owner = owners.get(plane.owner)
+        if owner is None:
+            continue
+        point = plane.point if delta is None else plane.point + delta
+        new = SectionPlane(point, plane.normal, name=plane.name,
+                           symbol=plane.symbol, active=plane.active,
+                           hidden=plane.hidden)
+        new.owner = owner
+        new.layer = plane.layer
+        new.fill = deepcopy(plane.fill)
+        if matrix is not None:
+            transform_plane(new, matrix)
+        copied.append(new)
+    return copied
+
+
 def owner_frames(scene) -> dict:
     """``{uid: (group, world frame or None)}`` for every group of the tree
     — the frame a group's planes travel with: the chain of placements

@@ -79,7 +79,8 @@ def test_simplify_mesh_is_only_in_the_edit_menu(settings_file):
         edit_menu = next(
             item.menu() for item in win.menuBar().actions()
             if item.text() == "Edit")
-        assert action in edit_menu.actions()
+        from tests.menu_flat import deep
+        assert action in deep(edit_menu)
     finally:
         win._saved_version = win.viewport.scene.version
         win.close()
@@ -316,8 +317,8 @@ def test_the_composer_toolbars_are_movable_and_their_arrangement_is_remembered(s
             "sheet_toolbar", "composer_draw", "arrange_toolbar"]
         # 11 on the draw bar: the radius and the baseline dimensions;
         # 16 on the tools bar: Zoom and Zoom Window joined it (20-09);
-        # 17 with the sheet index (#1409)
-        assert len(tools.actions()) == 17 and len(draw.actions()) == 11
+        # 17 with the sheet index (#1409), 18 with the BIM table (#1718)
+        assert len(tools.actions()) == 18 and len(draw.actions()) == 11
         assert comp._tool_actions["cota"] in draw.actions()
         assert comp._tool_actions["vista"] in tools.actions()
         comp._tool_actions["cota"].trigger()          # one exclusive group

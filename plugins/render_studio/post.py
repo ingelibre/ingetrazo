@@ -37,7 +37,8 @@ def _to_srgb(c):
 
 
 def is_neutral(adj: dict) -> bool:
-    return all(abs(float(adj.get(k, v)) - v) < 1e-6 for k, v in NEUTRAL.items())
+    # Under half a step of the sliders (0.009 on Saturation, whose 1.0 falls between two steps): a slider at rest is neutral.
+    return all(abs(float(adj.get(k, v)) - v) < 0.005 for k, v in NEUTRAL.items())
 
 
 def adjust(rgb: np.ndarray, adj: dict) -> np.ndarray:

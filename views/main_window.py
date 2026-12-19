@@ -47,6 +47,7 @@ from core.version import __version__
 from core.group import Group
 from core.history import (
     ExplodeGroupCommand,
+    ExplodeGroupsCommand,
     HealOverlapsCommand,
     MakeGroupCommand,
     MakeImageGroupCommand,
@@ -613,6 +614,10 @@ class _FloatingPanels(QMainWindow):
         QTimer.singleShot(0, self._window,
                           lambda: self._window.set_panels_floating(False))
 
+    def resizeEvent(self, event) -> None:  # noqa: N802 — Qt override
+        super().resizeEvent(event)
+        self._window._note_grown_past_screen(self, event)
+
     def contextMenuEvent(self, event) -> None:  # noqa: N802 — Qt override
         # Its tab bars answer as the window's do (the gear's menu).
         self._window.panels_context_menu(self, event)
@@ -671,7 +676,64 @@ TERRAIN_TOOLS = ("terrain_grid", "terrain_contours", "terrain_points",
                  "terrain_drape", "terrain_detail", "terrain_flip")
 #: The window's own toolbars that start hidden — a new window, and Restore
 #: default toolbars, leave them off; turned on, the saved layout keeps them.
-TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live")
+TOOLBARS_HIDDEN_BY_DEFAULT = ("terrain", "live", "components")
+
+
+#: The right-click menu's kinds of entry (Marco, 17-12: «el menú se hace
+#: largo»): two or more of one kind go into a submenu of their own, the way
+#: Blender's object menu is laid out. What is used every day stays at the
+#: top: edit, explode, hide, lock, cut, copy, paste, delete, zoom, undo.
+CONTEXT_GROUPS = (
+    ("Component", ("Make Unique", "Replace Component…", "Reload",
+                   "Reload · ", "Reload From…", "Keep in File",
+                   "Save to My Library…")),
+    ("Modify", ("Flip Along", "Scale…", "Change Axes", "Align View")),
+    ("Solid Tools", ("Outer Shell", "Solid Tools", "Split with Plane",
+                     "Split with This Plane", "Intersect Faces",
+                     "Split into Pieces", "Merge Groups", "Live Pieces",
+                     "Apply Live Boolean", "Remove Live Boolean")),
+    ("Faces", ("Reverse Faces", "Orient Faces", "Texture", "Area",
+               "Make Faces", "Make Faces and Extrude…", "Bridge")),
+    ("Edges", ("Divide…", "Explode Curve", "Join Segments", "Weld Edges",
+               "Make Visible", "Soften", "Soften Edges…")),
+)
+
+
+#: A right-click menu longer than this is folded (one screen, at a glance).
+CONTEXT_LONG = 22
+
+
+def compact_context_menu(menu) -> None:
+    """Folds ``menu``'s entries of one kind (:data:`CONTEXT_GROUPS`) into a
+    submenu where the first of them was, when there are more than
+    :data:`CONTEXT_LONG` of them in all; a kind with one entry stays put.
+    A face's or an edge's menu is short: what it offers stays in sight."""
+    entries = [a for a in menu.actions() if not a.isSeparator()]
+    for title, keys in (CONTEXT_GROUPS if len(entries) > CONTEXT_LONG else ()):
+        names = {tr(k) for k in keys if not k.endswith(" ")}
+        starts = tuple(tr(k + "{name}", name="") for k in keys if k.endswith(" "))
+        members = [a for a in menu.actions() if not a.isSeparator() and (
+            a.text() in names or (starts and a.text().startswith(starts)))]
+        if len(members) < 2:
+            continue
+        sub = QMenu(tr(title), menu)
+        menu.insertMenu(members[0], sub)
+        for a in members:
+            menu.removeAction(a)
+            inner = a.menu()
+            if inner is not None and inner.title() == sub.title():
+                for b in inner.actions():   # Solid Tools inside Solid Tools
+                    sub.addAction(b)
+            else:
+                sub.addAction(a)
+    last = None                             # no two separators in a row
+    for a in list(menu.actions()):
+        if a.isSeparator() and (last is None or last.isSeparator()):
+            menu.removeAction(a)
+        else:
+            last = a
+    if last is not None and last.isSeparator():
+        menu.removeAction(last)
 
 
 class MainWindow(QMainWindow):
@@ -851,6 +913,14 @@ class MainWindow(QMainWindow):
         from views.scene_player import ScenePlayer
         self.scene_player = ScenePlayer(self)
         self.scene_player.activeChanged.connect(self._on_player_active)
+        # Previous View: the camera is read a few times a second and a
+        # view it rests on goes into the active viewport's history.
+        self._view_rest = None
+        from PySide6.QtCore import QTimer
+        self._view_rest_timer = QTimer(self)
+        self._view_rest_timer.setInterval(self.VIEW_REST_MS)
+        self._view_rest_timer.timeout.connect(self._note_view_at_rest)
+        self._view_rest_timer.start()
         box.addWidget(scenes)
         # Every project closed: an empty, hatched area with only «+» above
         # (views/empty_area.py), in the stack's place — beside it, not in
@@ -892,6 +962,7 @@ class MainWindow(QMainWindow):
         # An .igz open in flight, a close that lands during it, and a
         # close that has been accepted for good (#1269).
         self._open_in_progress = False
+        self._bringing_in = False       # open_path is reading, any format
         self._open_aborted = False
         self._closed = False
 
@@ -948,6 +1019,10 @@ class MainWindow(QMainWindow):
             self._give_tray_factory_width()
         if not getattr(self, "_ndof_connected", False):
             self._connect_ndof()
+        # ---- Gamepad connection START ---------------------------------------
+        if not getattr(self, "_gamepad_connected", False):
+            self._connect_gamepad()
+        # ---- Gamepad connection END -----------------------------------------
         if not self.__dict__.get("_float_restored"):
             # Floating panels come back once the window is up, over it.
             self._float_restored = True
@@ -1006,6 +1081,147 @@ class MainWindow(QMainWindow):
                 and current_settings().enabled):
             self._on_zoom_extents()
 
+    # ---- Gamepad utilities START -----------------------------------------
+    def _connect_gamepad(self) -> None:
+        """Listen to the gamepad (XInput on Windows, SDL2 through pygame
+        elsewhere or for DirectInput mode). Silent when there is none."""
+        self._gamepad_connected = True
+        try:
+            from views.gamepad_input import shared_input
+            dev = shared_input()
+            dev.motion.connect(self._on_gamepad_motion)
+            dev.button.connect(self._on_gamepad_button)
+        except Exception as exc:  # noqa: BLE001 — never block the window
+            import sys as _sys
+            print(f"IngeTrazo: gamepad unavailable ({exc!r})",
+                  file=_sys.stderr)
+
+    def _on_gamepad_motion(self, sample, dt: float) -> None:
+        # Only the window being worked in moves, as with the 3D mouse.
+        if not self.isActiveWindow():
+            return
+        from core.gamepad import apply_gamepad
+        from views.gamepad_input import current_settings
+        settings = current_settings()
+        vp = self.viewport
+        if settings.enabled and self._gamepad_to_walk(vp, sample, dt, settings):
+            return
+        # The point the eye turns about: the object selected last, or the
+        # world point under the mouse when nothing is selected.
+        pivot = vp.navigation_pivot() if settings.enabled else None
+        if apply_gamepad(vp.camera, sample, dt, vp.height(), settings,
+                         pivot=pivot):
+            vp.update()
+
+    def _gamepad_walkers(self, vp):
+        """Who walks with the pad instead of the camera navigation: an
+        extension's interactive session that asks for it (the
+        Walkthrough's engineer), else the active tool when it walks (Walk,
+        First Person)."""
+        session = getattr(vp, "_interactive_session", None)
+        tool = getattr(vp, "active_tool", None)
+        return session, (tool if hasattr(tool, "on_gamepad") else None)
+
+    def _gamepad_to_walk(self, vp, sample, dt, settings) -> bool:
+        """A walk takes the sticks as a game does: True when one did."""
+        session, tool = self._gamepad_walkers(vp)
+        if session is None and tool is None:
+            return False
+        from core.gamepad import shaped
+        walk = shaped(sample, settings)
+        if session is not None and session.gamepad(walk, dt):
+            return True
+        if tool is not None and tool.on_gamepad(vp, walk, dt):
+            vp.update()
+            return True
+        return False
+
+    def _on_gamepad_button(self, name: str, down: bool) -> None:
+        from views.gamepad_input import current_settings
+        vp = self.viewport
+        session, tool = self._gamepad_walkers(vp)
+        if (session is not None or tool is not None) and (
+                not down or (self.isActiveWindow() and current_settings().enabled)):
+            if session is not None and session.gamepad_button(name, down):
+                return
+            fn = getattr(tool, "on_gamepad_button", None)
+            if fn is not None and fn(vp, name, down):
+                vp.update()
+                return
+        action = current_settings().button_actions.get(name, "none")
+        if not down:
+            # A release still stops a repeat, even when the window lost the
+            # focus while the button was held.
+            self._stop_gamepad_repeat(action)
+            return
+        if not (self.isActiveWindow() and current_settings().enabled):
+            return
+        self._run_gamepad_action(action)
+        from core.gamepad import STEP_ACTIONS
+        if action in STEP_ACTIONS:
+            self._start_gamepad_repeat(action)
+
+    #: While a step button is held it walks, one step every this long.
+    _GAMEPAD_REPEAT_MS = 90
+
+    def _gamepad_repeat_timer(self):
+        timer = getattr(self, "_gamepad_repeat", None)
+        if timer is None:
+            from PySide6.QtCore import QTimer
+            timer = QTimer(self)
+            timer.setInterval(self._GAMEPAD_REPEAT_MS)
+            timer.timeout.connect(self._repeat_gamepad_action)
+            self._gamepad_repeat = timer
+        return timer
+
+    def _start_gamepad_repeat(self, action: str) -> None:
+        self._gamepad_repeat_action = action
+        self._gamepad_repeat_timer().start()
+
+    def _stop_gamepad_repeat(self, action: str) -> None:
+        timer = getattr(self, "_gamepad_repeat", None)
+        if (timer is not None
+                and getattr(self, "_gamepad_repeat_action", None) == action):
+            timer.stop()
+            self._gamepad_repeat_action = None
+
+    def _repeat_gamepad_action(self) -> None:
+        action = getattr(self, "_gamepad_repeat_action", None)
+        if action is not None and self.isActiveWindow():
+            self._run_gamepad_action(action)
+        else:
+            self._stop_gamepad_repeat(action)
+
+    def _run_gamepad_action(self, action: str) -> None:
+        """Carry out one button action from Preferences ▸ Gamepad."""
+        if action in (None, "", "none"):
+            return
+        if action in ("top", "bottom", "front", "back", "left", "right",
+                      "iso"):
+            self._on_standard_view(action)
+            return
+        if action == "fit":
+            self._on_zoom_extents()
+            return
+        if action == "projection":
+            self._toggle_projection()
+            return
+        if action == "two_point":
+            vp = self._active_view()
+            vp.camera.toggle_two_point()
+            vp.update()
+            self._sync_projection_buttons(vp.camera.projection_mode())
+            return
+        from core.gamepad import STEP_ACTIONS, apply_button_step
+        from views.gamepad_input import current_settings
+        if action not in STEP_ACTIONS:
+            return
+        vp = self._active_view()
+        pivot = vp.navigation_pivot()
+        if apply_button_step(vp.camera, action, vp.height(), pivot=pivot,
+                             settings=current_settings()):
+            vp.update()
+    # ---- Gamepad utilities END -------------------------------------------
     def _pack_toolbars(self) -> None:
         """Re-seat every docked toolbar so each takes exactly the length of
         what it holds, in the area, order and rows it already has.
@@ -1454,12 +1670,16 @@ class MainWindow(QMainWindow):
                 d.untitled_no = self._free_untitled_no()
         self._doc.untitled_no = n
         try:
-            igz_format.load_into(self.viewport.scene, slot)
+            # Never saved: its linked clouds have no folder to be relative
+            # to, only their absolute paths.
+            igz_format.load_into(self.viewport.scene, slot, link_dir=None)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, tr("Open failed"), str(exc))
             return
         self.viewport.history.clear()
         self.viewport.reset_texture_cache()
+        self._index_point_clouds()
+        self._find_linked_clouds()
         self._current_path = None
         self._import_name = None
         self._saved_version = -1        # recovered ≠ saved: title shows *
@@ -1525,6 +1745,11 @@ class MainWindow(QMainWindow):
         layers_tb = self._new_toolbar(tr("Layers"), "layers")
         self.toolbars["layers"] = layers_tb
         self.layers_toolbar = LayersToolbar(self, layers_tb)
+        from views.components_toolbar import ComponentsToolbar
+        components_tb = self._new_toolbar(tr("Components"), "components")
+        self.toolbars["components"] = components_tb
+        self.components_toolbar = ComponentsToolbar(self, components_tb)
+        components_tb.hide()                # on from the toolbars menu
 
         # Styles opens its sidebar tab (for a while, when it is closed); the
         # fog (#1139) is part of the style and sits in its Background page.
@@ -1686,7 +1911,8 @@ class MainWindow(QMainWindow):
         # F3 ▸ Toolbars): most models never touch a terrain, nor a live
         # boolean (whose tools are in Tools ▸ Solid Tools as well).
         for oname in TOOLBARS_HIDDEN_BY_DEFAULT:
-            self.toolbars[oname].hide()
+            if oname in self.toolbars:          # the later bars hide as built
+                self.toolbars[oname].hide()
 
         self._build_live_actions(self.toolbars["live"])
         # Bridge (issue #614): a one-shot command, not a tool, so a plain
@@ -1914,6 +2140,24 @@ class MainWindow(QMainWindow):
         view_tb.addAction(act_zs)
         self._act_zoom_selection = act_zs
 
+        # Previous / Next View: the views the camera rested on, back and
+        # forth (core/view_history.py). Menu only — the toolbars stay as
+        # they were; Alt+Left / Alt+Right are back and forward everywhere.
+        act_vp = QAction(tr("Previous View"), self)
+        act_vp.setObjectName("view_previous")
+        act_vp.setShortcut(QKeySequence("Alt+Left"))
+        act_vp.setStatusTip(tr("Back to the view before the last camera move."))
+        act_vp.triggered.connect(self._on_view_previous)
+        self.addAction(act_vp)
+        self._act_view_previous = act_vp
+        act_vn = QAction(tr("Next View"), self)
+        act_vn.setObjectName("view_next")
+        act_vn.setShortcut(QKeySequence("Alt+Right"))
+        act_vn.setStatusTip(tr("Forward again, after Previous View."))
+        act_vn.triggered.connect(self._on_view_next)
+        self.addAction(act_vn)
+        self._act_view_next = act_vn
+
         # Standard-views toolbar: one-shot camera orientations, icon-only.
         views_tb = self._new_toolbar(tr("Standard Views"), "views")
         self.toolbars["views"] = views_tb
@@ -2124,7 +2368,11 @@ class MainWindow(QMainWindow):
         menubar = self.menuBar()
 
         # File menu
+        # Each menu keeps its English name as its shortcut key: some
+        # languages say one word for two names (Japanese 面 for Faces
+        # and faces, 投影 for Projection and Project).
         file_menu = menubar.addMenu(tr("File"))
+        file_menu.menuAction().setProperty("source_text", "File")
         for action in self._file_actions():
             if isinstance(action, QMenu):
                 file_menu.addMenu(action)
@@ -2135,6 +2383,7 @@ class MainWindow(QMainWindow):
 
         # Edit menu
         edit_menu = menubar.addMenu(tr("Edit"))
+        edit_menu.menuAction().setProperty("source_text", "Edit")
         self._act_simplify_mesh = QAction(tr("Simplify Mesh…"), self)
         self._act_simplify_mesh.setToolTip(tr(
             "Simplify Mesh — merge coplanar and near-coplanar faces"))
@@ -2295,22 +2544,26 @@ class MainWindow(QMainWindow):
             "Regroup the selected group by the pieces that do not touch; "
             "explode it afterwards for each piece on its own."))
         split_action.triggered.connect(self._on_split_into_pieces)
-        edit_menu.addAction(split_action)
+        # Edit ▸ Geometry: the clean-up commands (Marco, 17-12: the menu
+        # had grown too long).
+        geometry_menu = edit_menu.addMenu(tr("Geometry"))
+        geometry_menu.menuAction().setProperty("source_text", "Geometry")
+        geometry_menu.addAction(split_action)
 
-        edit_menu.addAction(self._act_simplify_mesh)
+        geometry_menu.addAction(self._act_simplify_mesh)
 
         convert_path_action = QAction(tr("Convert Path to Geometry"), self)
         convert_path_action.setStatusTip(tr(
             "Turn the selected paths into edges of the model; a closed "
             "path becomes a face, ready to push up."))
         convert_path_action.triggered.connect(self._on_convert_geopath)
-        edit_menu.addAction(convert_path_action)
+        geometry_menu.addAction(convert_path_action)
 
         delete_guides_action = QAction(tr("Delete Guides"), self)
         delete_guides_action.setStatusTip(tr(
             "Remove every guide line and guide point from the model."))
         delete_guides_action.triggered.connect(self._on_delete_guides)
-        edit_menu.addAction(delete_guides_action)
+        geometry_menu.addAction(delete_guides_action)
 
         edit_menu.addSeparator()
 
@@ -2329,6 +2582,7 @@ class MainWindow(QMainWindow):
         edit_menu.addAction(hide_action)
 
         unhide_menu = edit_menu.addMenu(tr("Unhide"))
+        unhide_menu.menuAction().setProperty("source_text", "Unhide")
         unhide_selected_action = QAction(tr("Selected"), self)
         unhide_selected_action.setStatusTip(tr(
             "Show again the hidden things that are selected — Hidden "
@@ -2354,46 +2608,53 @@ class MainWindow(QMainWindow):
             "Soften the selected edges whose faces fold up to an angle, "
             "and harden the others."))
         soften_action.triggered.connect(self.show_soften_dialog)
-        edit_menu.addAction(soften_action)
+        edit_menu.addSeparator()
+        edges_menu = edit_menu.addMenu(tr("Edges"))
+        edges_menu.menuAction().setProperty("source_text", "Edges")
+        faces_menu = edit_menu.addMenu(tr("Faces"))
+        faces_menu.menuAction().setProperty("source_text", "Faces")
+        edges_menu.addAction(soften_action)
 
         reverse_action = QAction(tr("Reverse Faces"), self)
         reverse_action.setStatusTip(tr(
             "Swap the front and back sides of the selected faces."))
         reverse_action.triggered.connect(self._on_reverse_faces)
-        edit_menu.addAction(reverse_action)
+        faces_menu.addAction(reverse_action)
 
         orient_action = QAction(tr("Orient Faces"), self)
         orient_action.setStatusTip(tr(
             "Turn every face connected to the selected one so its front "
             "side matches."))
         orient_action.triggered.connect(self._on_orient_faces)
-        edit_menu.addAction(orient_action)
+        faces_menu.addAction(orient_action)
 
         heal_action = QAction(tr("Heal Overlapping Faces"), self)
         heal_action.setStatusTip(tr(
             "Remove the faces left lying over their own subdivisions "
             "after drawing or erasing."))
         heal_action.triggered.connect(self._on_heal_overlaps)
-        edit_menu.addAction(heal_action)
+        faces_menu.addAction(heal_action)
 
         join_action = QAction(tr("Join Segments"), self)
         join_action.setStatusTip(tr(
             "Join collinear segments into single lines: the selected ones, "
             "or all of them when nothing is selected."))
         join_action.triggered.connect(self._on_join_segments)
-        edit_menu.addAction(join_action)
+        edges_menu.addAction(join_action)
 
         rebuild_action = QAction(tr("Rebuild Faces (Planar)"), self)
         rebuild_action.setStatusTip(tr(
             "Work the faces out again from the edges: on the plane of the "
             "selected faces, or over the whole drawing when it is flat."))
         rebuild_action.triggered.connect(self._on_rebuild_planar)
-        edit_menu.addAction(rebuild_action)
+        faces_menu.addAction(rebuild_action)
 
         # Camera menu (navigation + projection + canned views)
         camera_menu = menubar.addMenu(tr("Camera"))
+        camera_menu.menuAction().setProperty("source_text", "Camera")
 
         standard_menu = camera_menu.addMenu(tr("Standard Views"))
+        standard_menu.menuAction().setProperty("source_text", "Standard Views")
         # The SAME actions as the toolbar buttons: two actions holding one
         # key leave it dead (tests/test_shortcuts.py).
         for key in ("top", "bottom", "front", "back", "left", "right", "iso"):
@@ -2401,6 +2662,8 @@ class MainWindow(QMainWindow):
 
         camera_menu.addAction(self._act_zoom_extents)   # la MISMA del botón
         camera_menu.addAction(self._act_zoom_selection)
+        camera_menu.addAction(self._act_view_previous)
+        camera_menu.addAction(self._act_view_next)
 
         # Scenes as window actions, so they can take keys of one's own in
         # Preferences ▸ Shortcuts (#695, discussions #639 and #640): the
@@ -2410,6 +2673,7 @@ class MainWindow(QMainWindow):
         # Rename and Duplicate are here too, so the panel, the scene tabs
         # and the Browser can all run the same actions (#1158, point 7).
         scenes_menu = camera_menu.addMenu(tr("Scenes"))
+        scenes_menu.menuAction().setProperty("source_text", "Scenes")
         self._scene_actions = {}
         for key, text, tip, slot in (
                 ("scene_show", "Show Scene",
@@ -2448,6 +2712,10 @@ class MainWindow(QMainWindow):
         action_proj.triggered.connect(
             lambda _c=False: self._toggle_projection())
         camera_menu.addAction(action_proj)
+        # The rest of the lens in one submenu (Marco, 17-12: the Camera menu
+        # no longer fitted the screen and split into two columns).
+        proj_menu = camera_menu.addMenu(tr("Projection"))
+        proj_menu.menuAction().setProperty("source_text", "Projection")
 
         # The Camera menu: Parallel Projection / Perspective /
         # Two-Point Perspective (verticals stay vertical, as an
@@ -2455,8 +2723,8 @@ class MainWindow(QMainWindow):
         # FADU–UDELAR). The SAME actions as the quick buttons on the
         # Standard Views bar, so a shortcut given to one is the other's.
         for mode in ("parallel", "perspective", "two_point"):
-            camera_menu.addAction(self._projection_actions[mode])
-        self._build_oblique_menu(camera_menu)
+            proj_menu.addAction(self._projection_actions[mode])
+        self._build_oblique_menu(proj_menu)
 
         # The lens of the 3D view (#826, Alvaro Celis: «lo pongo en 70 para
         # perspectivas más fugadas»). The document's camera and its scenes
@@ -2466,7 +2734,7 @@ class MainWindow(QMainWindow):
             "Change the camera's angle of view, like a lens: wider takes "
             "more in, narrower keeps the lines calm."))
         self._act_field_of_view.triggered.connect(self._ask_field_of_view)
-        camera_menu.addAction(self._act_field_of_view)
+        proj_menu.addAction(self._act_field_of_view)
         # Camera Settings: the camera by the numbers — eye and target,
         # focal length, roll, frame shift, clipping and the picture's frame
         # (views/camera_panel.py). A tool window that stays open.
@@ -2479,12 +2747,13 @@ class MainWindow(QMainWindow):
             "the lens in millimetres, roll, shift, clipping and frame."))
         self._act_camera_settings.triggered.connect(
             lambda _c=False: self._show_camera_settings())
-        camera_menu.addAction(self._act_camera_settings)
+        proj_menu.addAction(self._act_camera_settings)
         # Camera from Photo (core/photo_match.py): the camera that took a
         # photo, from lines laid over its edges; the photo becomes a scene
         # that shows it behind the model. Its own submenu: a new photo,
         # its lines again, and those lines back where they start.
-        photo_menu = camera_menu.addMenu(tr("Camera from Photo"))
+        photo_menu = proj_menu.addMenu(tr("Camera from Photo"))
+        photo_menu.menuAction().setProperty("source_text", "Camera from Photo")
         self._photo_menu = photo_menu
         self._act_camera_from_photo = QAction(tr("New Photo…"), self)
         self._act_camera_from_photo.setObjectName("camera_from_photo")
@@ -2530,7 +2799,7 @@ class MainWindow(QMainWindow):
 
         # Scene transitions (views/scene_player.py): the camera glides from
         # scene to scene, and Play runs through them all, for a presentation.
-        camera_menu.addMenu(self._build_animation_menu())
+        proj_menu.addMenu(self._build_animation_menu())
 
         # Styles: the model's display look — face mode, edges,
         # background. Scenes remember the style; the composer's live-look
@@ -2538,6 +2807,7 @@ class MainWindow(QMainWindow):
         from core.style import BUILTIN_STYLES
         camera_menu.addSeparator()
         style_menu = camera_menu.addMenu(tr("Style"))
+        style_menu.menuAction().setProperty("source_text", "Style")
         self._style_group = QActionGroup(self)
         self._style_actions: dict[str, QAction] = {}
         for preset in BUILTIN_STYLES:
@@ -2586,7 +2856,10 @@ class MainWindow(QMainWindow):
         # How the model outside a group reads while you edit it (the usual
         # Model Info ▸ Components setting). Hiding it is also the fastest on a heavy
         # import: what is not in the frame never reaches the GPU.
-        rest_menu = camera_menu.addMenu(tr("Rest of model while editing"))
+        show_menu = camera_menu.addMenu(tr("Display"))
+        show_menu.menuAction().setProperty("source_text", "Display")
+        rest_menu = show_menu.addMenu(tr("Rest of model while editing"))
+        rest_menu.menuAction().setProperty("source_text", "Rest of model while editing")
         self._rest_group = QActionGroup(self)
         self._rest_actions: dict[str, QAction] = {}
         for key, label, tip in (
@@ -2637,13 +2910,19 @@ class MainWindow(QMainWindow):
         # toggles the rest of the model between hidden and the mode it had
         # (fade or normal), Alt+W hides the other copies of the component
         # being edited.
-        comp_menu = camera_menu.addMenu(tr("Component Edit"))
+        comp_menu = show_menu.addMenu(tr("Component Edit"))
+        comp_menu.menuAction().setProperty("source_text", "Component Edit")
         self._act_hide_rest = QAction(tr("Hide Rest of Model"), self)
+        self._act_hide_rest.setStatusTip(tr(
+            "While a group is edited, the rest of the model is not drawn — "
+            "the quickest on a heavy model."))
         self._act_hide_rest.setCheckable(True)
         self._act_hide_rest.setShortcut(QKeySequence("Alt+Q"))
         self._act_hide_rest.triggered.connect(self._on_toggle_hide_rest)
         comp_menu.addAction(self._act_hide_rest)
         self._act_hide_similar = QAction(tr("Hide Similar Components"), self)
+        self._act_hide_similar.setStatusTip(tr(
+            "While a component is edited, its other copies are not drawn."))
         self._act_hide_similar.setCheckable(True)
         self._act_hide_similar.setShortcut(QKeySequence("Alt+W"))
         self._act_hide_similar.triggered.connect(self._on_toggle_hide_similar)
@@ -2666,11 +2945,13 @@ class MainWindow(QMainWindow):
         # View ▸ Section Planes / Cuts / Fill — the same actions
         # as the Sections toolbar buttons (created in _build_toolbar).
         camera_menu.addSeparator()
-        camera_menu.addAction(self._act_show_splanes)
-        camera_menu.addAction(self._act_show_scuts)
-        camera_menu.addAction(self._act_section_fill)
-        camera_menu.addAction(self._act_section_box)
-        camera_menu.addAction(self._act_section_box_frame)
+        sections_menu = camera_menu.addMenu(tr("Sections"))
+        sections_menu.menuAction().setProperty("source_text", "Sections")
+        sections_menu.addAction(self._act_show_splanes)
+        sections_menu.addAction(self._act_show_scuts)
+        sections_menu.addAction(self._act_section_fill)
+        sections_menu.addAction(self._act_section_box)
+        sections_menu.addAction(self._act_section_box_frame)
         camera_menu.aboutToShow.connect(self._sync_section_box_actions)
 
         # View ▸ Hidden Objects / Hidden Geometry: what Hide put
@@ -2684,7 +2965,7 @@ class MainWindow(QMainWindow):
         self._act_hidden_objects.setCheckable(True)
         self._act_hidden_objects.toggled.connect(
             lambda on: self._set_hidden_view("show_hidden_objects", on))
-        camera_menu.addAction(self._act_hidden_objects)
+        show_menu.addAction(self._act_hidden_objects)
         self._act_hidden_geometry = QAction(tr("Hidden Geometry"), self)
         self._act_hidden_geometry.setStatusTip(tr(
             "Show hidden faces and edges as a see-through grid, so they "
@@ -2692,7 +2973,7 @@ class MainWindow(QMainWindow):
         self._act_hidden_geometry.setCheckable(True)
         self._act_hidden_geometry.toggled.connect(
             lambda on: self._set_hidden_view("show_hidden_geometry", on))
-        camera_menu.addAction(self._act_hidden_geometry)
+        show_menu.addAction(self._act_hidden_geometry)
         # Camera ▸ Axes (Alt+A): the world's drawing axes on or off.
         self._act_show_axes = QAction(tr("Axes"), self)
         self._act_show_axes.setShortcut(QKeySequence("Alt+A"))
@@ -2711,7 +2992,8 @@ class MainWindow(QMainWindow):
         # 1200 px screen, and on Wayland Qt cannot tell where the window
         # sits, so it neither scrolls nor splits the menu — the last rows
         # simply fell off the bottom of the screen.
-        grid_menu = camera_menu.addMenu(tr("Drawing Grid"))
+        grid_menu = show_menu.addMenu(tr("Drawing Grid"))
+        grid_menu.menuAction().setProperty("source_text", "Drawing Grid")
         self._act_grid_show = QAction(tr("Grid"), self)
         self._act_grid_show.setShortcut(QKeySequence("F7"))
         self._act_grid_show.setStatusTip(tr(
@@ -2736,24 +3018,31 @@ class MainWindow(QMainWindow):
         grid_menu.addAction(self._act_grid_settings)
 
         camera_menu.addSeparator()
+        nav_menu = camera_menu.addMenu(tr("Navigation"))
+        nav_menu.menuAction().setProperty("source_text", "Navigation")
         for action in self._nav_actions.values():   # Orbit / Pan / Zoom / Zoom Window
-            camera_menu.addAction(action)
-        # Camera ▸ Position Camera / Walk / Look Around.
-        camera_menu.addSeparator()
+            nav_menu.addAction(action)
+        # Camera ▸ Navigation ▸ Position Camera / Walk / Look Around (and the
+        # walkthrough's entries, which go where First Person is).
+        nav_menu.addSeparator()
         for key in ("position_camera", "walk", "look_around", "first_person"):
-            camera_menu.addAction(self._tool_actions[key])
+            nav_menu.addAction(self._tool_actions[key])
 
         # Draw menu (the drawing tools, grouped by family)
         draw_menu = menubar.addMenu(tr("Draw"))
+        draw_menu.menuAction().setProperty("source_text", "Draw")
         draw_menu.addAction(self._tool_actions["line"])
         draw_menu.addAction(self._tool_actions["freehand"])
         arcs_menu = draw_menu.addMenu(tr("Arcs"))
+        arcs_menu.menuAction().setProperty("source_text", "Arcs")
         for key in ("arc", "arc3", "center_arc", "pie"):
             arcs_menu.addAction(self._tool_actions[key])
         shapes_menu = draw_menu.addMenu(tr("Shapes"))
+        shapes_menu.menuAction().setProperty("source_text", "Shapes")
         for key in ("rectangle", "rotated_rect", "circle", "polygon"):
             shapes_menu.addAction(self._tool_actions[key])
         terrain_menu = draw_menu.addMenu(tr("Terrain"))
+        terrain_menu.menuAction().setProperty("source_text", "Terrain")
         for key in TERRAIN_TOOLS:
             terrain_menu.addAction(self._tool_actions[key])
         draw_menu.addSeparator()
@@ -2761,28 +3050,44 @@ class MainWindow(QMainWindow):
 
         # Tools menu (select/modify/measure — drawing lives in Draw)
         tools_menu = menubar.addMenu(tr("Tools"))
-        for keys in (("select", "lasso", "eraser", "paint"),
-                     ("move", "rotate", "scale", "flip"),
-                     ("pushpull", "followme", "offset", "fillet"),
-                     ("tape", "protractor", "guide_point", "north"),
-                     ("dimension", "dimension_angular", "text"),
-                     ("section", "section_box")):
-            for key in keys:
-                tools_menu.addAction(self._tool_actions[key])
-            if "section_box" in keys:
-                tools_menu.addAction(self._act_remove_section_box)
-                tools_menu.aboutToShow.connect(
-                    self._sync_section_box_actions)
-            if "followme" in keys:
-                # Bridge (issue #614), with the tools that build faces
-                # out of others: the Modify toolbar's own action.
-                tools_menu.addAction(self._act_bridge)
-                tools_menu.addAction(self._act_make_faces)
-                tools_menu.addAction(self._act_make_faces_extrude)
-            tools_menu.addSeparator()
-        # Tools ▸ Outer Shell, and Tools ▸ Solid Tools ▸ the rest.
-        tools_menu.addAction(self._tool_actions["outer_shell"])
+        tools_menu.menuAction().setProperty("source_text", "Tools")
+        # The everyday tools at the top, the rest by kind in submenus (Marco,
+        # 17-12: the menu had grown too long).
+        act = self._tool_actions
+        for key in ("select", "lasso", "eraser", "paint"):
+            tools_menu.addAction(act[key])
+        tools_menu.addSeparator()
+        for key in ("move", "rotate", "scale", "pushpull", "followme", "offset"):
+            tools_menu.addAction(act[key])
+        modify_menu = tools_menu.addMenu(tr("Modify"))
+        modify_menu.menuAction().setProperty("source_text", "Modify")
+        modify_menu.addAction(act["flip"])
+        modify_menu.addAction(act["fillet"])
+        # Bridge (issue #614), with the tools that build faces out of
+        # others: the Modify toolbar's own action.
+        modify_menu.addAction(self._act_bridge)
+        modify_menu.addAction(self._act_make_faces)
+        modify_menu.addAction(self._act_make_faces_extrude)
+        tools_menu.addSeparator()
+        for key in ("tape", "dimension", "text"):
+            tools_menu.addAction(act[key])
+        guides_menu = tools_menu.addMenu(tr("Guides"))
+        guides_menu.menuAction().setProperty("source_text", "Guides")
+        for key in ("protractor", "guide_point", "north"):
+            guides_menu.addAction(act[key])
+        notes_menu = tools_menu.addMenu(tr("Annotations"))
+        notes_menu.menuAction().setProperty("source_text", "Annotations")
+        notes_menu.addAction(act["dimension_angular"])
+        tools_menu.addSeparator()
+        sections_menu = tools_menu.addMenu(tr("Sections"))
+        sections_menu.menuAction().setProperty("source_text", "Sections")
+        sections_menu.addAction(act["section"])
+        sections_menu.addAction(act["section_box"])
+        sections_menu.addAction(self._act_remove_section_box)
+        tools_menu.aboutToShow.connect(self._sync_section_box_actions)
+        # Tools ▸ Solid Tools: Outer Shell first, then the rest.
         solids_menu = QMenu(tr("Solid Tools"), tools_menu)
+        solids_menu.addAction(act["outer_shell"])
         for key in ("solid_intersect", "solid_union", "solid_subtract",
                     "solid_trim", "solid_split", "solid_split_plane"):
             solids_menu.addAction(self._tool_actions[key])
@@ -2794,20 +3099,17 @@ class MainWindow(QMainWindow):
             solids_menu.addAction(act)
         tools_menu.addMenu(solids_menu)
         self._solids_menu = solids_menu        # a QMenu dies with its locals
-        tools_menu.addSeparator()
         action_3dtext = QAction(tool_icon("text3d"), tr("3D Text…"), self)
         action_3dtext.setStatusTip(tr(_TEXT3D_TIP))
         action_3dtext.triggered.connect(self._on_insert_3d_text)
-        tools_menu.addAction(action_3dtext)
+        notes_menu.addAction(action_3dtext)
         self._icon_actions.append((action_3dtext, "text3d"))
-        tools_menu.addSeparator()
         action_profile = QAction(tr("Terrain profile of selection"), self)
         action_profile.setStatusTip(tr(
             "Draw the terrain profile along the selected path in the "
             "profile panel."))
         action_profile.triggered.connect(self._on_terrain_profile)
         tools_menu.addAction(action_profile)
-        tools_menu.addSeparator()
         # Tools ▸ Inferences: one switch per point inference (#1410).
         tools_menu.addMenu(self._build_inference_menu(tools_menu))
         tools_menu.addSeparator()
@@ -2821,6 +3123,12 @@ class MainWindow(QMainWindow):
 
         # Window menu (panels + app preferences)
         window_menu = menubar.addMenu(tr("Window"))
+        window_menu.menuAction().setProperty("source_text", "Window")
+        # Language first (Marco, 18-12): its 27 entries opened from the
+        # bottom of the menu ran off the screen, and Wayland does not move a
+        # submenu back up the way X11 and Windows do.
+        self._build_language_menu(window_menu)
+        window_menu.addSeparator()
         from views.workspace_profiles import WorkspaceProfiles
         self.workspace_profiles = WorkspaceProfiles(
             self, window_menu.addMenu(tr("Workspace")))
@@ -2922,7 +3230,6 @@ class MainWindow(QMainWindow):
         prefs_action.triggered.connect(self._on_preferences)
         window_menu.addAction(prefs_action)
         self._act_preferences = prefs_action
-        self._build_language_menu(window_menu)
 
         # Blender's F3 / a command Search: one box that runs any command
         # by name (views/command_search.py). Made BEFORE the plugins load,
@@ -3302,6 +3609,18 @@ class MainWindow(QMainWindow):
             "Properties and the Browser open, the other panels closed, "
             "all on the right in the factory order."))
         reset.triggered.connect(self.restore_default_trays)
+
+    def show_tray_section(self, panel) -> None:
+        """Bring the main tray forward with ``panel``'s section open and in
+        view (the Components buttons of the toolbar)."""
+        self._show_tray(self.tray)
+        section = panel.parentWidget()
+        if section is not None and hasattr(section, "unfold"):
+            section.unfold()
+        area = self.tray.widget()
+        if area is not None and hasattr(area, "ensureWidgetVisible") \
+                and section is not None:
+            QTimer.singleShot(0, lambda: area.ensureWidgetVisible(section))
 
     def set_tray_shown(self, dock, shown: bool, area=None) -> None:
         """Show (in front) or hide one side-tray tab and remember it. A
@@ -4497,6 +4816,7 @@ class MainWindow(QMainWindow):
                          top.y() + 60)
             win.show()
             QApplication.processEvents()
+            self._keep_foot_on_screen(win)
         finally:
             win._placing = False
         front.raise_()
@@ -4505,6 +4825,21 @@ class MainWindow(QMainWindow):
             act.blockSignals(True)
             act.setChecked(True)
             act.blockSignals(False)
+
+    def _keep_foot_on_screen(self, win) -> None:
+        """The floating panels' window, as placed: moved up, and shortened
+        if that is not enough, so that it does not end below its screen."""
+        screen = win.screen()
+        if screen is None:
+            return
+        area, frame = screen.availableGeometry(), win.frameGeometry()
+        over = frame.bottom() - area.bottom()
+        if over <= 0:
+            return
+        up = min(over, max(frame.top() - area.top(), 0))
+        win.move(win.x(), win.y() - up)
+        if over > up:
+            win.resize(win.width(), win.height() - (over - up))
 
     def _floating_docks(self) -> list:
         """The trays in the floating window, in tab order (closed ones,
@@ -4763,6 +5098,14 @@ class MainWindow(QMainWindow):
         """The units question at startup, while the document is still the
         new, untouched one (a file opened from the command line has its
         own units and is never asked about)."""
+        if self._bringing_in:
+            # A .skp named on the command line: its import lets events
+            # through, and the question came up in the middle of it, under
+            # its bar — neither could be answered.
+            QTimer.singleShot(200, self.offer_units_at_start)
+            return
+        if getattr(self, "_closed", False):
+            return
         if (self._current_path is not None
                 or self.viewport.scene.version != self._saved_version):
             return
@@ -4885,6 +5228,12 @@ class MainWindow(QMainWindow):
         QSettings().setValue(self._INFERENCES_OFF_KEY,
                              ",".join(sorted(disabled_snap_toggles())))
         self._sync_inference_menu()
+        # «Point clouds» has a second switch in the Georef tray («Snap to
+        # points», #1920): the two must always read alike.
+        tray = getattr(self, "georef_tray", None)
+        base_map = getattr(tray, "base_map", None)
+        if base_map is not None:
+            base_map.sync_point_clouds()
         for vp in self.all_viewports():
             vp.update()
 
@@ -5091,35 +5440,75 @@ class MainWindow(QMainWindow):
         return restored
 
     def _fit_docks_to_screen(self) -> None:
-        """Give the tallest side panels a scroll bar while the window
+        """Keep the panels' foot on the screen: the window, and the floating
+        panels' one, no taller than it."""
+        self._fit_window_to_screen(self)
+        if self.panels_floating():
+            self._fit_window_to_screen(self._float_window())
+
+    def _fit_window_to_screen(self, host) -> None:
+        """Give the tallest side panels of ``host`` a scroll bar while it
         cannot be as short as the screen. A panel's minimum height is its
         contents', and the tabbed panels of one side all count: with the
         whole catalog installed one extension's panel asked for 652 px and
         the window needed 902 px on a screen with 890 to give — GNOME
         would not maximize it (Marco, 18-10). A window that fits is left
-        as it is."""
+        as it is, and one Qt had already made taller than the screen (see
+        :meth:`_note_grown_past_screen`) comes back to it."""
         from PySide6.QtWidgets import QDockWidget, QFrame, QScrollArea
-        screen = self.screen()
+        screen = host.screen()
         if screen is None:
             return
-        frame_h = self.frameGeometry().height() - self.height()
-        limit = screen.availableGeometry().height() - max(frame_h, 0)
+        grown = host.__dict__.pop("_grown_past_screen", False)
+        area = screen.availableGeometry()
+        frame_h = max(host.frameGeometry().height() - host.height(), 0)
+        limit = area.height() - frame_h
+        # QDockWidget.widget(d): an extension's tab answers its panel to
+        # Python, but already holds it in a scroll area.
         docks = [d for d in self.findChildren(QDockWidget)
-                 if not d.isFloating() and d.widget() is not None
-                 and not isinstance(d.widget(), QScrollArea)
-                 and self.dockWidgetArea(d) in (Qt.LeftDockWidgetArea,
-                                                Qt.RightDockWidgetArea)]
+                 if not d.isFloating() and QDockWidget.widget(d) is not None
+                 and not isinstance(QDockWidget.widget(d), QScrollArea)
+                 and (self.dockWidgetArea(d) in (Qt.LeftDockWidgetArea,
+                                                 Qt.RightDockWidgetArea)
+                      if host is self else d.parent() is host)]
         docks.sort(key=lambda d: -d.widget().minimumSizeHint().height())
         for dock in docks:
-            if self.minimumSizeHint().height() <= limit:
-                return
+            if host.minimumSizeHint().height() <= limit:
+                break
             inner = dock.widget()
             scroll = QScrollArea(dock)
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.NoFrame)
             scroll.setWidget(inner)
             dock.setWidget(scroll)
-            self.layout().activate()
+            host.layout().activate()
+        if (not grown or host.height() <= area.height()
+                or host.minimumSizeHint().height() > area.height()):
+            return
+        if host.isMaximized():
+            host.showNormal()           # resize() would leave it unmaximized
+            host.showMaximized()
+            return
+        host.resize(host.width(), limit)
+        host.move(host.x(), area.top())
+
+    def _note_grown_past_screen(self, host, event) -> None:
+        """Qt makes a window as tall as its panels need — stacked one over
+        another their heights add up — past the screen too, and does not
+        take it back when they need less: every panel's bottom buttons were
+        left below the screen. Seen as it happens, from a resize."""
+        screen = host.screen()
+        height = event.size().height()
+        if (screen is None or host.isFullScreen()
+                or height <= screen.availableGeometry().height()
+                or height > host.minimumSizeHint().height()):
+            return                      # on screen, or sized by hand
+        host._grown_past_screen = True
+        QTimer.singleShot(0, self, self._fit_docks_to_screen)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 — Qt override
+        super().resizeEvent(event)
+        self._note_grown_past_screen(self, event)
 
     def _on_manage_extensions(self, *_a, search: str = "") -> None:
         """The Extension manager; with ``search``, already looking for it in
@@ -5969,14 +6358,8 @@ class MainWindow(QMainWindow):
 
     def _can_make_here(self) -> bool:
         """Make Group, Make Component and Explode work inside an open
-        group — what they make goes into it (#490, #561) — but not inside
-        a component, whose parts are its shared definition."""
-        from core.outliner import editing_inside_component
-        if editing_inside_component(self.viewport.scene):
-            self.viewport.flash_status(tr(
-                "Components keep their parts: Make Unique first to "
-                "change what is inside one"), 4000)
-            return False
+        group or component — what they make goes into it (#490, #561) and
+        leaving shares it back to every copy of a component."""
         return True
 
     def _execute_make(self, cmd) -> None:
@@ -6191,6 +6574,11 @@ class MainWindow(QMainWindow):
         history = self.viewport.history
         if side == "flip":
             side = flipped_side(targets[0])
+        self._apply_cut_side(targets, side)
+
+    def _apply_cut_side(self, targets, side) -> None:
+        from core.openings import SetCutPlaneCommand, made
+        history = self.viewport.history
         history.execute(SetCutPlaneCommand(targets, side))
         if history.last_error:
             self.viewport.flash_status(
@@ -6200,6 +6588,107 @@ class MainWindow(QMainWindow):
             self.viewport.flash_status(tr(
                 "No face under it to cut: that side has to be flush with "
                 "the wall's face"), 6000)
+        self.viewport.update()
+
+    def _fill_cut_menu(self, menu, targets) -> None:
+        """The way a window or a door cuts, in ``menu``: the axis it cuts
+        along and its direction, how deep, and how the hole is outlined.
+        The right-click menu and the Components toolbar share it."""
+        from core.openings import axis_of
+        plane_menu = menu.addMenu(tr("Cut Plane"))
+        chosen = {axis_of(g) for g in targets}
+        for key, label in (("x", tr("X (red axis)")),
+                           ("y", tr("Y (green axis)")),
+                           ("z", tr("Z (blue axis)"))):
+            item = plane_menu.addAction(label)
+            item.setCheckable(True)
+            item.setChecked(chosen == {key})
+            item.triggered.connect(
+                lambda _c=False, k=key: self.set_cut_axis(k))
+        plane_menu.addSeparator()
+        plane_menu.addAction(
+            tr("Flip Cut Direction"),
+            lambda: self.set_cut_plane("flip"))
+        depth_act = menu.addAction(tr("Cut Depth…"))
+        depth_act.setToolTip(tr(
+            "How deep the hole goes; empty cuts through the wall"))
+        depth_act.triggered.connect(
+            lambda _c=False: self.set_cut_depth())
+        from core.openings import outline_mode
+        outline_menu = menu.addMenu(tr("Cut Outline"))
+        modes = {outline_mode(g) for g in targets}
+        for key, label in (
+                ("auto", tr("Automatic (what lies on the plane)")),
+                ("box", tr("Box (the rectangle it covers)"))):
+            item = outline_menu.addAction(label)
+            item.setCheckable(True)
+            item.setChecked(modes == {key})
+            item.triggered.connect(
+                lambda _c=False, k=key: self.set_cut_outline(k))
+
+    def set_cut_axis(self, axis: str) -> None:
+        """Cut the selected windows and doors (and every copy) along the X,
+        Y or Z axis of the component, keeping the way it runs."""
+        from core.openings import cutting_targets, side_for_axis
+        targets = cutting_targets(self.viewport.scene,
+                                  self.viewport.scene.selection)
+        if targets:
+            self._apply_cut_side(targets, side_for_axis(targets[0], axis))
+
+    def set_cut_depth(self) -> None:
+        """Ask how deep the hole of the selected windows and doors (and of
+        every copy) goes; an empty answer goes back to cutting through the
+        wall."""
+        from PySide6.QtWidgets import QInputDialog
+        from core import units
+        from core.openings import (SetCutDepthCommand, cutting_targets,
+                                   depth_of, made)
+        scene = self.viewport.scene
+        targets = cutting_targets(scene, scene.selection)
+        if not targets:
+            return
+        now = depth_of(targets[0])
+        text, ok = QInputDialog.getText(
+            self, tr("Cut Depth"),
+            tr("Depth of the hole (empty / 0 = through the wall):"),
+            text=("" if now is None else units.format_length(
+                now, units.model_unit(), units.model_precision())))
+        if not ok:
+            return
+        depth = None
+        if text.strip():
+            depth = units.parse_length_field(text.strip())
+            if depth is None or depth < 0:
+                self.viewport.flash_status(tr("Not a length"), 4000)
+                return
+            depth = depth or None            # 0 is the same as empty: all the wall
+        history = self.viewport.history
+        history.execute(SetCutDepthCommand(targets, depth))
+        if history.last_error:
+            self.viewport.flash_status(
+                tr("Operation failed and was undone: {err}",
+                   err=history.last_error), 8000)
+        self.viewport.update()
+
+    def set_cut_outline(self, mode: str) -> None:
+        """Choose how the hole of the selected windows and doors (and of
+        every copy) is outlined: what lies on the cut plane ("auto") or the
+        rectangle the component covers ("box")."""
+        from core.openings import SetCutOutlineCommand, cutting_targets, made
+        scene = self.viewport.scene
+        targets = cutting_targets(scene, scene.selection)
+        if not targets:
+            return
+        history = self.viewport.history
+        history.execute(SetCutOutlineCommand(targets, mode))
+        if history.last_error:
+            self.viewport.flash_status(
+                tr("Operation failed and was undone: {err}",
+                   err=history.last_error), 8000)
+        elif not any((made(g) or {}).get("a") for g in targets):
+            self.viewport.flash_status(tr(
+                "No face under it to cut: place it on a wall, with the cut "
+                "plane flush with the wall's face"), 6000)
         self.viewport.update()
 
     def set_terrain_grid(self, groups, on: bool) -> None:
@@ -6650,8 +7139,12 @@ class MainWindow(QMainWindow):
         if not self._can_make_here():
             return
         groups = [g for g in self.viewport.scene.selection if isinstance(g, Group)]
-        for g in groups:
-            self._execute_make(ExplodeGroupCommand(g))
+        if len(groups) == 1:
+            self._execute_make(ExplodeGroupCommand(groups[0]))
+        elif groups:
+            # Several at once: one step, one snapshot (400 boxes went from
+            # 5 s to a fraction), each group exploded as on its own.
+            self._execute_make(ExplodeGroupsCommand(groups))
         if groups:
             self.viewport.update()
         elif any(type(e).__name__ == "ImagePlane"
@@ -7508,6 +8001,11 @@ class MainWindow(QMainWindow):
             cmds.append(DeleteTextLabelsCommand(labels))
         if paths:
             cmds.append(DeleteGeoPathsCommand(paths))
+        from georef.pointcloud import CloudBase
+        clouds = [c for c in sel if isinstance(c, CloudBase)]
+        if clouds:
+            from core.history import RemovePointCloudsCommand
+            cmds.append(RemovePointCloudsCommand(clouds))
         if cmds:
             self.viewport.history.execute(
                 cmds[0] if len(cmds) == 1 else CompoundCommand(cmds))
@@ -7759,12 +8257,14 @@ class MainWindow(QMainWindow):
         click did not select (geometry sat on top of it) — it gets its own
         Unlock / Delete entries, or it could never be reached again.
         ``locked_group``: a locked group or component under the cursor,
-        which no click can select — its Unlock entry (#782)."""
+        offered with its Unlock entry (#782)."""
         from core.mesh import Edge, Face
         from core.dimension import Dimension
         from georef.geopath import GeoPath
 
-        sel = self.viewport.scene.selection
+        sel = ((locked_group,) if locked_group is not None
+               else self.viewport.scene.selection)
+        unlock = clear = None
         from core.section import SectionPlane
         has_geopath = any(isinstance(e, GeoPath) for e in sel)
         has_group = any(isinstance(e, Group) for e in sel)
@@ -7815,14 +8315,6 @@ class MainWindow(QMainWindow):
                            lambda im=locked_image: self._unlock_image(im))
             menu.addAction(tr("Delete image “{name}”", name=name),
                            lambda im=locked_image: self._delete_image(im))
-            menu.addSeparator()
-
-        if locked_group is not None and locked_group not in sel:
-            name = (getattr(locked_group, "name", "")
-                    or tr("Component" if locked_group.is_component()
-                          else "Group"))
-            menu.addAction(tr("Unlock “{name}”", name=name),
-                           lambda g=locked_group: self._unlock_group(g))
             menu.addSeparator()
 
         from core.section import SectionBox
@@ -7978,7 +8470,7 @@ class MainWindow(QMainWindow):
                 menu.addAction(tr(edit_label(one)),
                                lambda: self.viewport.begin_group_edit(one))
                 self._add_live_cut_entries(menu, one)
-            text = self._selected_text3d()
+            text = self._selected_text3d(sel)
             if text is not None:
                 from core.text3d import text_is_pristine
                 if text_is_pristine(text):
@@ -8018,7 +8510,7 @@ class MainWindow(QMainWindow):
                 if self._replacement_choices(sel):
                     menu.addAction(tr("Replace Component…"),
                                    self._on_replace_component)
-                one_def = self.selected_component_definition()
+                one_def = self.selected_component_definition(sel)
                 if one_def is not None:
                     # Reload: read its file again; every copy stays put.
                     found = self.reload_source(one_def)
@@ -8040,7 +8532,7 @@ class MainWindow(QMainWindow):
                 act.setChecked(kept)
                 act.triggered.connect(
                     lambda on: self.keep_selected_components(bool(on)))
-                definition = self.selected_component_definition()
+                definition = self.selected_component_definition(sel)
                 if definition is not None:
                     menu.addAction(
                         tr("Save to My Library…"),
@@ -8059,22 +8551,10 @@ class MainWindow(QMainWindow):
                     "wall when there is one behind, and moves it with it"))
                 act.triggered.connect(
                     lambda on: self.set_cut_opening(bool(on)))
-                from core.openings import PLANE_SIDES, side_of
-                plane_menu = menu.addMenu(tr("Cut Plane"))
-                chosen = {side_of(g) for g in targets}
-                labels = (("front", tr("Front (−Y)")), ("back", tr("Back (+Y)")),
-                          ("left", tr("Left (−X)")), ("right", tr("Right (+X)")),
-                          ("top", tr("Top (+Z)")), ("bottom", tr("Bottom (−Z)")))
-                for key, label in (("", tr("Base plane (blue axis)")),) + labels:
-                    item = plane_menu.addAction(label)
-                    item.setCheckable(True)
-                    item.setChecked(chosen == {key or None})
-                    item.triggered.connect(
-                        lambda _c=False, k=key: self.set_cut_plane(k or None))
-                plane_menu.addSeparator()
-                plane_menu.addAction(
-                    tr("Flip Cut Direction"),
-                    lambda: self.set_cut_plane("flip"))
+                # The plane, depth and outline are for the odd window: one
+                # submenu, so the right-click menu stays short (Marco, 13-12).
+                self._fill_cut_menu(
+                    menu.addMenu(tr("Opening Options")), targets)
             # Always Face Camera (#1648): trees and people drawn flat turn
             # toward the camera, every copy of the component with them.
             from core.history import face_camera_targets
@@ -8099,10 +8579,6 @@ class MainWindow(QMainWindow):
             if len(groups) == 1 and len(sel) == 1:
                 menu.addAction(tr("Change Axes"),
                                lambda g=groups[0]: self._on_change_axes(g))
-            # Lock, the Browser's padlock from the model (#782): the
-            # selected groups in one undoable step.
-            menu.addAction(tr("Lock"),
-                           lambda gs=groups: self._lock_groups(gs))
             # A terrain's soft inner edges drawn as a grid (the Terrain
             # tools turn it on), on the selected terrains in one step.
             from core.terrain_mesh import grid_applies, grid_shown
@@ -8135,7 +8611,7 @@ class MainWindow(QMainWindow):
             # on anything else, the tool that puts one through it (it says
             # so when nothing selected is a solid).
             from tools.solid_tools import selected_cut_plane
-            plane = selected_cut_plane(self.viewport.scene)
+            plane = selected_cut_plane(self.viewport.scene, sel)
             if plane is not None:
                 menu.addAction(tool_icon("solid_split_plane"),
                                tr("Split with This Plane"),
@@ -8145,6 +8621,14 @@ class MainWindow(QMainWindow):
                                tr("Split with Plane"),
                                lambda: self._activate_tool(
                                    "solid_split_plane"))
+        if has_group:
+            lockable = [entity for entity in sel if isinstance(entity, Group)]
+            lock = menu.addAction(tr("Lock"),
+                                  lambda: self._lock_groups(lockable))
+            unlock = menu.addAction(tr("Unlock"),
+                                    lambda: self._unlock_group(locked_group))
+            lock.setEnabled(locked_group is None)
+            unlock.setEnabled(locked_group is not None)
         if any(isinstance(e, Face) for e in sel) or has_group:
             self._fill_intersect_menu(menu.addMenu(tr("Intersect Faces")))
         if has_mesh or has_group:
@@ -8154,15 +8638,25 @@ class MainWindow(QMainWindow):
         if sel:
             menu.addAction(tr("Zoom Selection"), self._on_zoom_selection)
             menu.addAction(tr("Delete"), self._on_delete_selection)
-            act_clear = menu.addAction(tr("Clear selection"),
-                                       self.viewport.scene.clear_selection)
-            act_clear.triggered.connect(self.viewport.update)
+            clear = menu.addAction(tr("Clear selection"))
+            if locked_group is None:
+                clear.triggered.connect(self.viewport.scene.clear_selection)
+                clear.triggered.connect(self.viewport.update)
+            else:
+                clear.triggered.connect(
+                    lambda: self.viewport.select_locked_group(None))
             menu.addSeparator()
 
         # Extensions' own entries (app.add_context_menu): after the
         # selection's, before Paste and Undo. One that raises is logged and
         # skipped — the menu always opens.
         self._add_extension_context_entries(menu, list(sel))
+        if locked_group is not None:
+            # Build the normal object menu, but keep the locked object out
+            # of the editable selection and disable its editing commands.
+            for action in menu.actions():
+                if action not in (unlock, clear) and not action.isSeparator():
+                    action.setEnabled(False)
 
         from formats import clip as clip_transfer
         if getattr(self.viewport, "clipboard", None) or clip_transfer.available():
@@ -8175,6 +8669,7 @@ class MainWindow(QMainWindow):
         redo = menu.addAction(tr("Redo"), self._on_redo)
         redo.setEnabled(bool(self.viewport.history.redo_stack))
 
+        compact_context_menu(menu)
         menu.exec(global_pos)
 
     def _on_align_view_to_face(self, face) -> None:
@@ -9111,6 +9606,12 @@ class MainWindow(QMainWindow):
         self._sync_foreign_clipboard()
         if self.viewport.clipboard is None:
             return
+        glued = PasteTool.glued(self.viewport.clipboard)
+        if glued is not None:
+            from core.group import copy_group
+            self._start_place(copy_group(glued))
+            self._tool_label.setText(tr("Tool: {name}", name=tr("Paste")))
+            return
         self.viewport.set_active_tool(PasteTool())
         for action in self._tool_actions.values():
             action.setChecked(False)
@@ -9201,6 +9702,84 @@ class MainWindow(QMainWindow):
         after = self._camera_pose()
         self._smart_zoom_back = (before, after) if after != before else None
 
+    # ---- Previous / Next View ----------------------------------------------
+    #: How often the camera is read for Previous View: a view counts once
+    #: two readings this far apart find it still.
+    VIEW_REST_MS = 350
+    #: The glide back to a previous view, in seconds.
+    VIEW_GLIDE_S = 0.35
+
+    def _view_entry(self, vp):
+        """The active camera as a history entry: (pose, lens)."""
+        from core.scene_animation import Pose
+        cam = vp.camera
+        lens = cam.lens_dict() if hasattr(cam, "lens_dict") else {}
+        return Pose.of_camera(cam), dict(lens)
+
+    @staticmethod
+    def _same_view(a, b) -> bool:
+        return a[0].close_to(b[0]) and a[1] == b[1]
+
+    def _view_history(self, vp):
+        hist = getattr(vp, "_view_history", None)
+        if hist is None:
+            from core.view_history import ViewHistory
+            hist = vp._view_history = ViewHistory(self._same_view)
+        return hist
+
+    def _note_view_at_rest(self) -> None:
+        """Timer tick: record the camera when it is still, nothing held
+        down and no glide running (a glide's frames are not views)."""
+        vp = getattr(self, "viewport", None)
+        if vp is None or getattr(vp, "camera", None) is None:
+            return
+        from PySide6.QtWidgets import QApplication
+        if (self.scene_player.is_active()
+                or QApplication.mouseButtons() != Qt.NoButton):
+            self._view_rest = None
+            return
+        try:
+            entry = self._view_entry(vp)
+        except (AttributeError, RuntimeError):
+            return
+        last = self._view_rest
+        self._view_rest = (vp, entry)
+        if last is not None and last[0] is vp \
+                and self._same_view(last[1], entry):
+            self._view_history(vp).record(entry)
+
+    def _on_view_previous(self) -> None:
+        vp = self.viewport
+        hist = self._view_history(vp)
+        entry = hist.back(live=self._view_entry(vp))
+        if entry is None:
+            self.statusBar().showMessage(tr("No previous view."), 2000)
+            return
+        self._go_to_view(vp, entry)
+
+    def _on_view_next(self) -> None:
+        vp = self.viewport
+        entry = self._view_history(vp).forward()
+        if entry is None:
+            self.statusBar().showMessage(tr("No next view."), 2000)
+            return
+        self._go_to_view(vp, entry)
+
+    def _go_to_view(self, vp, entry) -> None:
+        pose, lens = entry
+        cam = vp.camera
+
+        def arrive(_pose=None):
+            # The glide put the pose on in its last frame; one cut short by
+            # the user stays where they took it, and only gets the lens.
+            if hasattr(cam, "apply_lens"):
+                cam.apply_lens(lens)
+            vp.update()
+
+        if not self.scene_player.glide_to(pose, self.VIEW_GLIDE_S, arrive):
+            pose.put_on(cam)
+            arrive()
+
     def _on_zoom_selection(self) -> None:
         """Zoom Extents over the selection. Nothing selected: nothing."""
         lo, hi = self.viewport.scene.selection_bounds()
@@ -9233,9 +9812,11 @@ class MainWindow(QMainWindow):
         return QVector3D(*map(float, lo)), QVector3D(*map(float, hi))
 
     def _point_cloud_bounds(self):
-        """World box of the visible point clouds, or None."""
+        """World box of the visible point clouds, where they are placed
+        (#1920), or None."""
         from PySide6.QtGui import QVector3D
-        boxes = [c.bounds() for c in self.viewport._visible_point_clouds()]
+        boxes = [c.world_bounds()
+                 for c in self.viewport._visible_point_clouds()]
         boxes = [b for b in boxes if b[0] is not None]
         if not boxes:
             return None
@@ -10279,7 +10860,9 @@ class MainWindow(QMainWindow):
             shared = self._ext_shared = {
                 "_ext_overlays": vp._ext_overlays,
                 "_ext_snap_providers": vp._ext_snap_providers,
-                "_ext_pickables": getattr(vp, "_ext_pickables", [])}
+                "_ext_pickables": getattr(vp, "_ext_pickables", []),
+                "_ext_mesh_overlays": getattr(vp, "_ext_mesh_overlays", []),
+                "_ext_moving": getattr(vp, "_ext_moving", [])}
         for name, value in shared.items():
             setattr(vp, name, value)
         if not self._documents or self._documents[0].viewport is None:
@@ -10297,7 +10880,7 @@ class MainWindow(QMainWindow):
         vp.smartZoomRequested.connect(live(lambda: self._on_smart_zoom()))
         for name in ("tray", "bim_tray", "georef_tray", "project_browser",
                      "layers_dock", "scenes_dock", "variables_dock",
-                     "layers_toolbar",
+                     "layers_toolbar", "components_toolbar",
                      "profile_dock"):
             panel = getattr(self, name, None)
             if panel is not None:
@@ -10460,6 +11043,13 @@ class MainWindow(QMainWindow):
         vp = doc.viewport
         if vp is None:
             return
+        # A walk or a game ends here, while its project is still the one in
+        # front: what it draws is on lists every tab shares, and the engineer
+        # went on walking in the next one (16-12).
+        for view in self.shown_viewports():
+            session = getattr(view, "_interactive_session", None)
+            if session is not None:
+                session.end("left")
         try:
             if doc.front_view is not None:
                 doc.front_view.set_active_tool(None)
@@ -10800,7 +11390,9 @@ class MainWindow(QMainWindow):
         geometry and the undo history are not touched — nor the document's
         bakes and the pick index: redoing them cost seconds, and the extra
         views that come next share a lazy mesh's bake only while this one
-        still holds it (#1092)."""
+        still holds it (#1092). With the contexts shared (main.py's
+        ``_share_gl_contexts``) Qt keeps the context and this costs one
+        upload; a QApplication made without it still gets a new one."""
         vp.forget_uploads()
         vp._vbo_parts.clear()
         vp._edges_version = -1
@@ -11315,6 +11907,10 @@ class MainWindow(QMainWindow):
         self._documents.remove(doc)
         self._project_tabs.remove(doc)
         doc.front_view = None
+        # The view read last for Previous View may be one of its own: kept
+        # here it held the whole project past the moment its memory is
+        # handed back (the 0.6.6 round on Windows).
+        self._view_rest = None
         for fn in list(self.__dict__.get("_doc_close_hooks", ())):
             try:
                 fn(doc.viewport.scene)
@@ -11867,7 +12463,11 @@ class MainWindow(QMainWindow):
         previous, created = self._doc, None
         if not self._doc_is_blank():
             created = self._new_document()
-        ok = self._open_path_here(path, suffix)
+        self._bringing_in = True
+        try:
+            ok = self._open_path_here(path, suffix)
+        finally:
+            self._bringing_in = False
         if not ok and created is not None and created in self._documents \
                 and self._doc_is_blank(created):
             # Nothing came in: the tab goes, the user is back where he was.
@@ -11880,6 +12480,21 @@ class MainWindow(QMainWindow):
         """Read ``path`` into the project in front (see :meth:`open_path`).
         ``as_template``: an .igz template — a new, untitled document from
         it, never the file itself (#221)."""
+        from core import autosave
+        from views.file_wait import file_arrived
+        problem: list = []
+        if not file_arrived(self, path, problem=problem):
+            return False        # a drive that does not answer; the user left
+        if problem and not (suffix == ".igz" and not as_template
+                            and autosave.pending(path) is not None):
+            # Said here, the same for every format, and the drive is not
+            # asked again: that wait would be on the window's own thread.
+            exc = problem[0]
+            QMessageBox.critical(
+                self, tr("Open failed"),
+                tr("{name}: file not found", name=str(path))
+                if isinstance(exc, FileNotFoundError) else str(exc))
+            return False
         if suffix == ".dae":
             return self._import_dae_path(path)
         if suffix == ".skp":
@@ -11891,7 +12506,6 @@ class MainWindow(QMainWindow):
         # An existing recovery slot for this document means a session that
         # never got to save it (the invariant in core/autosave.py) — offer
         # the auto-saved copy before loading the file itself.
-        from core import autosave
         recovered = False
         slot = None if as_template else autosave.pending(path)
         if slot is not None:
@@ -11933,9 +12547,12 @@ class MainWindow(QMainWindow):
         self.viewport.setUpdatesEnabled(False)
         try:
             try:
+                # The links of linked point clouds are relative to the
+                # DOCUMENT's folder, its auto-saved copy's too.
                 igz_format.load_into(self.viewport.scene,
                                      slot if recovered else path,
-                                     progress=guarded_cb)
+                                     progress=guarded_cb,
+                                     link_dir=Path(path).absolute().parent)
             except _OpenAborted:
                 dlg.close()
                 self._finish_aborted_open()
@@ -12005,6 +12622,8 @@ class MainWindow(QMainWindow):
         self.georef_tray.base_map.sync_from_document()
         self.georef_tray.base_map.sync_photo_mesh()
         self.georef_tray.base_map.sync_point_clouds()
+        self._index_point_clouds()
+        self._find_linked_clouds()
         repaired = getattr(self.viewport.scene, "load_repairs", 0)
         if repaired:
             # Pieces with a coordinate that is not a number (NaN / inf) were
@@ -12637,11 +13256,13 @@ class MainWindow(QMainWindow):
             return
         self._start_place(group, align_to_face=True)
 
-    def _selected_text3d(self):
+    def _selected_text3d(self, selection=None):
         """The one selected 3D-text container (a letter picked inside the
         open container counts, through its owner), else ``None``."""
         from core.group import Group
-        sel = [e for e in self.viewport.scene.selection if isinstance(e, Group)]
+        if selection is None:
+            selection = self.viewport.scene.selection
+        sel = [e for e in selection if isinstance(e, Group)]
         if len(sel) != 1:
             return None
         g = sel[0]
@@ -13220,10 +13841,12 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, title, tr(
                 "“{name}” has no geometry.", name=path.name))
 
-    def selected_component_definition(self):
+    def selected_component_definition(self, selection=None):
         """The one component the selection is made of (several copies of
         the same one count as one), or ``None``."""
-        comps = [e for e in self.viewport.scene.selection
+        if selection is None:
+            selection = self.viewport.scene.selection
+        comps = [e for e in selection
                  if isinstance(e, Group) and e.is_component()]
         if not comps or len({id(g.mesh) for g in comps}) != 1:
             return None
@@ -13751,6 +14374,7 @@ class MainWindow(QMainWindow):
         from core.history import LockCommand
         scene = self.viewport.scene
         self.viewport.history.execute(LockCommand([group], False))
+        self.viewport.select_locked_group(None)
         if scene.entity_selectable(group):
             scene.select([group])
         self.viewport.update()
@@ -14221,21 +14845,25 @@ class MainWindow(QMainWindow):
 
     def _on_import_point_cloud(self) -> None:
         """Import a point cloud (``georef.pointcloud``) as reference to model
-        over: display-only, one undo step, on the survey layer."""
+        over: one undo step, on the point-cloud layer (locked as it comes
+        in, so the scan is not knocked out of place)."""
         path_str, _ = file_dialogs.getOpenFileName(
             self, tr("Import point cloud"), "",
-            tr("Point clouds (*.las *.ply *.xyz *.txt *.csv *.pts);;"
+            tr("Point clouds (*.las *.laz *.ply *.xyz *.txt *.csv *.pts);;"
                "All files (*)"))
         if path_str:
             self.import_point_cloud(Path(path_str))
 
     def import_point_cloud(self, path: Path) -> bool:
         """Read ``path`` off the UI thread and add it to the document. A
-        second cloud reuses the first one's offset so the scans line up."""
+        second cloud reuses the first one's offset so the scans line up.
+        A COPC file is LINKED, not read whole (``georef.copc_cloud``):
+        here only its header and index are read; its points come in the
+        background as the views draw it."""
         from PySide6.QtGui import QVector3D
 
         from core.history import AddPointCloudCommand
-        from core.layers import SURVEY_LAYER
+        from core.layers import POINT_CLOUD_LAYER
         from georef.pointcloud import DEFAULT_MAX_POINTS
 
         scene = self.viewport.scene
@@ -14255,39 +14883,141 @@ class MainWindow(QMainWindow):
                     else str(exc))
             QMessageBox.critical(self, tr("Import failed"), text)
             return False
-        cloud.layer = SURVEY_LAYER
+        # Its own layer, made LOCKED when the import creates it, as a scan
+        # is meant to stay where its survey put it: a click on it reaches
+        # the model drawn over it, and no tool takes it until the layer is
+        # unlocked (#1920). One the user already unlocked stays unlocked.
+        cloud.layer = POINT_CLOUD_LAYER
+        # A linked cloud's nodes are asked for by the views at their next
+        # frame, those their cameras need (views/viewport/streamed_clouds).
         self.viewport.history.execute(AddPointCloudCommand(cloud))
         self.georef_tray.base_map.sync_point_clouds()
-        lo, hi = cloud.bounds()
+        lo, hi = cloud.world_bounds()
         if lo is not None:
             self.viewport.camera.fit_box(QVector3D(*map(float, lo)),
                                          QVector3D(*map(float, hi)))
         self.viewport.update()
         note = self._survey_note(cloud.offset)
-        if cloud.thinned:
+        if cloud.streamed:
+            note += "  ·  " + tr("Linked, not copied into the document: "
+                                 "keep the file where it is")
+        elif cloud.thinned:
             note += "  ·  " + tr(
                 "{kept:,} of {total:,} points kept",
                 kept=cloud.point_count, total=cloud.total_points)
+        # Why a click on the scan selects nothing and no tool moves it: say
+        # so while the layer is locked, not after the user unlocked it.
+        layer = scene.layer(POINT_CLOUD_LAYER)
+        if layer is not None and layer.locked:
+            note += "  ·  " + tr(
+                "On the locked «{layer}» layer: unlock it to move the cloud",
+                layer=POINT_CLOUD_LAYER)
         self.statusBar().showMessage(
             tr("Imported {name}", name=path.name) + note, 8000)
         return True
 
+    def _index_point_clouds(self) -> None:
+        """Make the snap index of the document's clouds on a thread
+        (``georef.pointcloud.index_in_background``). An opened scan has
+        none — the import makes it in its reading thread, a document does
+        not store it — and the first hover made it on the UI thread: the
+        cursor stood still for a second or more over five million points.
+        The snap leaves a cloud out until its index is there.
+        ``_cloud_indexing`` is the thread, or ``None``. A linked cloud has
+        no points to index (the snap leaves it out for now)."""
+        from georef.pointcloud import index_in_background
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if not c.streamed]
+        self._cloud_indexing = index_in_background(clouds) if clouds else None
+
+    def _find_linked_clouds(self) -> None:
+        """Look for the files of the document's linked point clouds — off
+        the UI thread (``georef.copc_loader``): a scan on a drive that does
+        not answer must not hold the window — and say once which could not
+        be opened (:meth:`_on_linked_clouds_found`)."""
+        clouds = [c for c in getattr(self.viewport.scene, "point_clouds",
+                                     None) or () if c.streamed]
+        if not clouds:
+            return
+        from georef.copc_loader import copc_loader
+        copc_loader().resolve(clouds, done=self._on_linked_clouds_found)
+
+    def _on_linked_clouds_found(self, clouds) -> None:
+        """The linked clouds of an opened document have their answers: the
+        trays and views show them, and the status bar names those that
+        could not be opened (their boxes stay drawn)."""
+        lost = [c for c in clouds if c.status != "ready"]
+        tray = getattr(self, "georef_tray", None)
+        if tray is not None:
+            tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        if lost:
+            self.statusBar().showMessage(tr(
+                "Linked point clouds not opened: {names}. Find them with "
+                "«Relocate…» in Site and terrain.",
+                names=", ".join(c.name for c in lost)), 12000)
+
+    def relocate_point_cloud(self, cloud, path=None) -> bool:
+        """Point the linked ``cloud`` at its file again — asked for with a
+        file dialog unless ``path`` is given — as one undo step
+        (``RelinkPointCloudCommand``). The file is opened off the UI
+        thread; picking it is the user's say-so to open a file on another
+        computer, which the document alone never gets."""
+        import os
+        from core.history import RelinkPointCloudCommand
+        from georef.copc_cloud import NoEngine, network_host, open_file
+        if path is None:
+            start = ""
+            if network_host(cloud.path) is None:
+                start = os.path.dirname(cloud.path)
+            path_str, _ = file_dialogs.getOpenFileName(
+                self, tr("Relocate «{name}»", name=cloud.name), start,
+                tr("COPC point clouds (*.copc.laz);;All files (*)"))
+            if not path_str:
+                return False
+            path = Path(path_str)
+        path = Path(path)
+        dlg, cb = self._import_progress(tr("Opening {name}…", name=path.name))
+        opened, exc = self._read_off_ui(lambda: open_file(path), cb)
+        dlg.close()
+        if exc is not None or opened is None:
+            if isinstance(exc, NoEngine):
+                text = tr(exc.template, **exc.fields)
+            else:
+                text = (tr("{name}: the file cannot be read", name=path.name)
+                        + "\n\n" + (str(exc) or type(exc).__name__))
+            QMessageBox.warning(self, tr("Open failed"), text)
+            return False
+        self.viewport.history.execute(RelinkPointCloudCommand(cloud, opened))
+        self.georef_tray.base_map.sync_point_clouds()
+        for vp in self.all_viewports():
+            vp.update()
+        return True
+
     def _load_point_cloud_threaded(self, path, cap, offset, cb):
         """``(cloud, exc)``: the file read off the UI thread — a scanner
-        station is hundreds of megabytes. Nothing here touches ``Scene``."""
-        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
+        station is hundreds of megabytes; a COPC file is linked, its
+        header and index read (``georef.copc_cloud.load_or_link``).
+        Nothing here touches ``Scene``."""
+        from georef.copc_cloud import load_or_link
+        return self._read_off_ui(lambda: load_or_link(path, cap, offset),
+                                 cb)
 
-        from georef.pointcloud import load_point_cloud
+    def _read_off_ui(self, work, cb):
+        """``(result, exc)`` of ``work()`` run on a thread of its own while
+        the window waits in an event loop (the import's progress bar
+        stays alive). ``work`` must not touch ``Scene``."""
+        from PySide6.QtCore import QEventLoop, QObject, QThread, Qt, Signal
 
         class _Worker(QObject):
             progressed = Signal(float, str)
-            finished = Signal(object, object)       # (cloud, exc)
+            finished = Signal(object, object)       # (result, exc)
 
             def run(self):
                 try:
                     self.progressed.emit(0.1, "Reading points…")
-                    cloud = load_point_cloud(path, cap, offset=offset)
-                    self.finished.emit(cloud, None)
+                    self.finished.emit(work(), None)
                 except Exception as exc:  # noqa: BLE001 — reported to caller
                     self.finished.emit(None, exc)
 
@@ -14295,23 +15025,35 @@ class MainWindow(QMainWindow):
         worker = _Worker()
         worker.moveToThread(thread)
         result = {}
-        # A bound method, for the reason _load_photomesh_threaded gives.
-        self._photo_progress = cb
-        worker.progressed.connect(self._on_photo_progress, Qt.QueuedConnection)
         loop = QEventLoop()
 
-        def _done(cloud, exc):
-            result.update(cloud=cloud, exc=exc)
-            loop.quit()
+        # Both answers through a QObject of the UI thread, as in
+        # _parse_skp_threaded, so they come in the order they were sent. The
+        # end went to a bare function, which a queued connection runs on
+        # the worker: its loop.quit() returned here before the progress was
+        # delivered, and that progress came after the caller had closed the
+        # bar and showed it again, window-modal with no Cancel, over the
+        # window until closed by hand. A COPC link reads only a header, so
+        # its import nearly always did.
+        class _Relay(QObject):
+            def on_progress(self, fraction, text):
+                cb(fraction, text)
 
-        worker.finished.connect(_done, Qt.QueuedConnection)
+            def on_finished(self, value, exc):
+                result.update(value=value, exc=exc)
+                loop.quit()
+
+        relay = _Relay(self)
+        worker.progressed.connect(relay.on_progress, Qt.QueuedConnection)
+        worker.finished.connect(relay.on_finished, Qt.QueuedConnection)
         thread.started.connect(worker.run)
         thread.start()
         loop.exec()
         thread.quit()
         thread.wait()
         worker.deleteLater()
-        return result.get("cloud"), result.get("exc")
+        relay.deleteLater()
+        return result.get("value"), result.get("exc")
 
     def _on_import_georef(self) -> None:
         """Import a KML/KMZ/GeoJSON alignment as georeferenced GeoPath traces —
@@ -14416,36 +15158,67 @@ class MainWindow(QMainWindow):
                n=count, path=path_str), 5000)
 
     def _on_export_stl(self) -> None:
-        # An STL records no unit and slicers read it as millimetres, so the
-        # model's own metres came out 1000x too small (#513): ask, the way
-        # the import does, with millimetres first and the last choice kept.
-        from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
-                                       QFormLayout)
+            # An STL records no unit and slicers read it as millimetres, so the
+            # model's own metres came out 1000x too small (#513): ask, the way
+            # the import does, with millimetres first and the last choice kept.
+            from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog,
+                                        QDialogButtonBox, QFormLayout)
 
-        keys = ["mm", "cm", "m", "in", "ft"]
-        labels = [tr("Millimetres"), tr("Centimetres"), tr("Metres"),
-                  tr("Inches"), tr("Feet")]
-        settings = QSettings()
-        guess = str(settings.value("export/stl_unit", "mm") or "mm")
-        dialog = QDialog(self)
-        dialog.setWindowTitle(tr("Export STL"))
-        form = QFormLayout(dialog)
-        units = QComboBox(dialog)
-        units.addItems(labels)
-        units.setCurrentIndex(keys.index(guess) if guess in keys else 0)
-        form.addRow(tr("Unit of the STL file (3D printing programs expect "
-                       "millimetres)"), units)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
-        if dialog.exec() != QDialog.Accepted:
-            return
-        unit = keys[units.currentIndex()]
-        settings.setValue("export/stl_unit", unit)
-        self._export("STL", "stl", tr("STL mesh (*.stl)"),
-                     lambda scene, path: stl_format.save_stl(scene, path, unit))
+            keys = ["mm", "cm", "m", "in", "ft"]
+            labels = [tr("Millimetres"), tr("Centimetres"), tr("Metres"),
+                    tr("Inches"), tr("Feet")]
+            settings = QSettings()
+            guess = str(settings.value("export/stl_unit", "mm") or "mm")
+
+            # Something to write when only the selection goes: faces, or
+            # groups and components (hidden ones and face-me cut-outs
+            # left out, as from the whole model).
+            has_exportable_sel = stl_format.has_selection(self.viewport.scene)
+
+            dialog = QDialog(self)
+            dialog.setWindowTitle(tr("Export STL"))
+            form = QFormLayout(dialog)
+
+            units = QComboBox(dialog)
+            units.addItems(labels)
+            units.setCurrentIndex(keys.index(guess) if guess in keys else 0)
+            form.addRow(tr("Unit of the STL file (3D printing programs expect "
+                        "millimetres)"), units)
+
+            selection_only_cb = QCheckBox(tr("Export selected objects only"), dialog)
+            selection_only_cb.setEnabled(has_exportable_sel)
+            if has_exportable_sel:
+                selection_only_cb.setChecked(
+                    settings.value("export/stl_selection_only", False, type=bool))
+            else:
+                # Greyed with no word why, it read as broken (Marco, 13-12).
+                selection_only_cb.setChecked(False)
+                selection_only_cb.setText(tr(
+                    "Export selected objects only (select them before "
+                    "exporting)"))
+            form.addRow("", selection_only_cb)
+
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+
+            if dialog.exec() != QDialog.Accepted:
+                return
+
+            unit = keys[units.currentIndex()]
+            selection_only = selection_only_cb.isChecked()
+            settings.setValue("export/stl_unit", unit)
+            if has_exportable_sel:
+                settings.setValue("export/stl_selection_only", selection_only)
+
+            self._export(
+                "STL", "stl", tr("STL mesh (*.stl)"),
+                lambda scene, path: stl_format.save_stl(
+                    scene, path, unit, selection_only=selection_only
+                )
+            )
 
     def _on_export_obj(self) -> None:
         self._export("OBJ", "obj", tr("Wavefront OBJ (*.obj)"), obj_format.save_obj)
@@ -14929,6 +15702,14 @@ class MainWindow(QMainWindow):
                 and not self._confirm_quit()):
             event.ignore()
             return
+        # A game or a walk ends with its window, also when the program goes on
+        # in another one.
+        for view in {id(v): v for v in (
+                *self.shown_viewports(),
+                *(d.viewport for d in self._documents))}.values():
+            session = getattr(view, "_interactive_session", None)
+            if session is not None:
+                session.end("closed")
         bridge = getattr(self, "_ai_bridge", None)
         if bridge is not None:
             bridge.stop()
