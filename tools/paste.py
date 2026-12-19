@@ -150,6 +150,22 @@ class PasteTool(Tool):
             window._activate_tool("select")
         ctx.viewport.update()
 
+    @staticmethod
+    def glued(clipboard):
+        """The one component of ``clipboard`` that cuts an opening, when it
+        holds that alone (no loose faces or edges, no other group), else
+        ``None``. Such a copy is placed like one from the Components tab:
+        onto the face under the cursor, its blue axis out of the face, so a
+        window copied from a front wall opens a side wall too (it only
+        slid before, and stood edge-on to any wall facing elsewhere)."""
+        from core.openings import wants_opening
+        if not clipboard or clipboard.get("faces") or clipboard.get("edges"):
+            return None
+        groups = clipboard.get("groups") or []
+        if len(groups) != 1 or not wants_opening(groups[0]):
+            return None
+        return groups[0]
+
     @classmethod
     def in_place(cls, viewport) -> bool:
         """Paste in Place: stamp the clipboard at the exact
@@ -219,9 +235,14 @@ class PasteTool(Tool):
                          else None)))
         # Each stamp builds FRESH group copies from the clipboard templates
         # (instances stay siblings of the same prototype).
-        pasted_groups = [copy_group(g, off)
-                         for g in self._clip.get("groups", ())]
-        commands.extend(InsertGroupCommand(g) for g in pasted_groups)
+        from core.section import copy_scoped_sections
+        pasted_groups = []
+        planes = self._clip.get("section_planes", ())
+        for template in self._clip.get("groups", ()):
+            clone = copy_group(template, off)
+            pasted_groups.append(clone)
+            commands.append(InsertGroupCommand(
+                clone, copy_scoped_sections(planes, template, clone, off)))
         if len(commands) == 1:
             return False        # only the prune guard: nothing to stamp
         # The scratch preview ends BEFORE the stamp: the pasted groups enter

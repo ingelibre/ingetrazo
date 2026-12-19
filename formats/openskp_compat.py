@@ -76,6 +76,18 @@ their owning definition or the model root (marked ``vff_recovered``).
 A text whose connection type the reader cannot resolve (e.g. type 4)
 keeps its label position but no anchor.
 
+**A material's picture taken from the wrong file** (#1329). When a
+2021+ material's ``textureFilename`` is not in its own folder — a 3D
+Warehouse URL, the author's full path — the reader took the folder's first
+non-XML file, and only then looked at the ``<mat:images>`` entry that says
+where the picture is. That first file can be the material's
+``thumbnail.jpg`` (the program's own swatch: a 60 % opaque grass came in as the
+swatch's two triangles) or a PBR map: a Live Component's door keeps its
+wood in another material's folder and its own folder holds the roughness
+map ``.png``, so the door came in grey. :func:`_fix_texture_choice` looks at
+``<mat:images>`` first, and when it falls back to a sibling leaves out the
+swatch and the files the PBR maps name.
+
 **Tag folders in VFF files.** The reader returns the flat layer list but
 drops the layer manager's 9B3A folder tree. :func:`resolve_layer_folders`
 recovers it from the parse's retained input (the whole ``model.dat``, or
@@ -114,12 +126,13 @@ def apply() -> bool:
     # Both, not either: a streaming reader still falls back to the buffer.
     folders = _keep_vff_model_bytes() | _keep_streamed_layer_manager()
     texts = _fix_anchored_texts(L)
-    lists = _fix_definition_list_end(L)
+    lists = _fix_definition_list_end(L) | _fix_definition_filler(L)
     groups = _note_legacy_groups(L)
     kinds = _note_definition_kinds()
     tails = _fix_layer_tail_2019(L)
+    textures = _fix_texture_choice()
     return _fix_legacy_dimensions(L) or layers or texts or lists \
-        or groups or kinds or tails or ann or folders
+        or groups or kinds or tails or ann or folders or textures
 
 
 def _note_legacy_groups(L) -> bool:
@@ -296,7 +309,7 @@ def resolve_layer_folders(model) -> int:
     The layer manager's 9B3A record holds an unnamed root folder (803E).
     Each folder has a UTF-8 name (813E), child folders (833E), length-prefixed
     tag ids (843E), and its hidden byte (823E). These fields were checked
-    against nested, empty, duplicate-named and hidden folders saved by SketchUp.
+    against nested, empty, duplicate-named and hidden folders saved by the original program.
     Only the small F801 layer-manager block is read, without rebuilding the
     model's geometry tree. Call before resolve_vff_annotations frees its input.
     """
@@ -868,6 +881,34 @@ def _fix_definition_list_end(L) -> bool:
     return True
 
 
+def _fix_definition_filler(L) -> bool:
+    """Between two definitions a 2020 file may carry four bytes that are no
+    record. openskp 1.8 read over them; 1.9 stops the list at the first place
+    that does not start a definition (its #853) and took them for the root's
+    count: the rest of the definitions were read as the root's entities and
+    the model came back with nothing in it, without a word. The step over
+    them, where a definition starts right behind."""
+    original = getattr(L, "_definition_starts_at", None)
+    if original is None or getattr(original, "_steps_over", False):
+        return False
+
+    def _definition_starts_at(ar, at):
+        if original(ar, at):
+            return True
+        # Only where the walker itself stands: elsewhere it is a question.
+        if at != ar.r.pos:
+            return False
+        for skip in (2, 4):
+            if original(ar, at + skip):
+                ar.r.pos = at + skip
+                return True
+        return False
+
+    _definition_starts_at._steps_over = True
+    L._definition_starts_at = _definition_starts_at
+    return True
+
+
 def _fix_layer_tail_2019(L) -> bool:
     # A reader that spells out the 2019 tail has the fix: leave it alone.
     # Reading ``ar.ver`` alone proves nothing: 1.3's reader does, for the
@@ -886,4 +927,189 @@ def _fix_layer_tail_2019(L) -> bool:
     _read_layer._long_tail = True
     L._read_layer = _read_layer
     L._READERS['CLayer'] = _read_layer
+    return True
+
+
+# The swatch the program writes beside every material: never the picture.
+_SWATCH_NAMES = frozenset({"thumbnail.jpg", "thumbnail.png"})
+
+
+def _strip_dot_slash(path: str) -> str:
+    """``path`` without its leading ``./`` (only that: ``./.png`` is
+    ``.png``, which ``str.lstrip("./")`` would cut to ``png``)."""
+    while path.startswith("./"):
+        path = path[2:]
+    return path
+
+
+def _texture_entry(names, xml_name, tex_elem, mat_elem, ns):
+    """The archive member holding a material's picture, or ``None``: the
+    ``textureFilename`` in the material's folder, then each ``<mat:images>
+    <mat:image path>`` (rooted at the archive or at the folder), then the
+    ``textureFilename``'s last part, and only then a sibling file — not the
+    swatch, not a file a PBR map names."""
+    filename = tex_elem.get("textureFilename", "") or ""
+    folder = xml_name.rsplit("/", 1)[0]
+    present = set(names)
+    wanted = []
+    if filename:
+        wanted.append(folder + "/" + filename)
+    for img in tex_elem.findall("mat:images/mat:image", ns):
+        path = _strip_dot_slash(
+            (img.get("path", "") or "").replace("\\", "/"))
+        if path:
+            wanted += [path, folder + "/" + path]
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    if base:
+        wanted.append(folder + "/" + base)
+    entry = next((w for w in wanted if w in present), None)
+    if entry is not None:
+        return entry
+    # The PBR maps (roughness, normal, …) name their files with a path
+    # attribute anywhere outside <mat:texture>.
+    maps = set()
+    for el in mat_elem.iter():
+        path = el.get("path")
+        if path and el.tag.rsplit("}", 1)[-1] != "image":
+            path = _strip_dot_slash(path.replace("\\", "/"))
+            maps |= {path, folder + "/" + path}
+    return next(
+        (n for n in names
+         if n.startswith(folder + "/") and n != xml_name
+         and "/" not in n[len(folder) + 1:]
+         and not n.lower().endswith(".xml")
+         and n.rsplit("/", 1)[-1].lower() not in _SWATCH_NAMES
+         and n not in maps), None)
+
+
+def _extract_texture_fixed(zf, xml_name, mat_elem, ns, validate=None):
+    """``openskp._core._extract_texture`` with the picture looked up in the
+    order the material describes it (:func:`_texture_entry`). Same return
+    value as the original."""
+    tex_elem = mat_elem.find("mat:texture", ns)
+    if tex_elem is None:
+        return None
+    filename = tex_elem.get("textureFilename", "") or ""
+    try:
+        x_scale = float(tex_elem.get("xScale", 0) or 0)
+    except ValueError:
+        x_scale = 0.0
+    try:
+        y_scale = float(tex_elem.get("yScale", 0) or 0)
+    except ValueError:
+        y_scale = 0.0
+    entry = _texture_entry(zf.namelist(), xml_name, tex_elem, mat_elem, ns)
+    data = None
+    if entry is not None:
+        if validate is not None:
+            validate(zf, entry)
+        data = zf.read(entry)
+        if not filename:
+            filename = entry.rsplit("/", 1)[-1]
+    return {"filename": filename, "x_scale": x_scale, "y_scale": y_scale,
+            "data": data}
+
+
+def fix_texture_choice_in(model, path) -> int:
+    """Give the materials of a model the Rust reader read the picture
+    :func:`_texture_entry` picks; returns how many changed.
+
+    The Rust port of OpenSKP (``skp_read``) has the same lookup order as the
+    Python one, and the run-time patch of :func:`_fix_texture_choice` does
+    not reach it. Only the material XMLs are read again, and a picture only
+    when its size differs from the one the reader took."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    by_name = {}
+    for mat in getattr(model, "materials", None) or []:
+        tex = getattr(mat, "texture", None)
+        if tex is not None and getattr(mat, "name", ""):
+            by_name.setdefault(mat.name, []).append(tex)
+    if not by_name:
+        return 0
+    ns = {"mat": "http://sketchup.google.com/schemas/sketchup/1.0/material"}
+    changed = 0
+    try:
+        zf = zipfile.ZipFile(str(path))
+    except (OSError, zipfile.BadZipFile):
+        return 0                 # a classic file: no material folders
+    with zf:
+        names = zf.namelist()
+        for xml_name in names:
+            if not (xml_name.startswith("materials/")
+                    and xml_name.endswith("material.xml")):
+                continue
+            try:
+                info = zf.getinfo(xml_name)
+                if info.file_size > (8 << 20):
+                    continue
+                mat_elem = ET.fromstring(zf.read(xml_name)).find(
+                    ".//mat:material", ns)
+            except Exception:  # noqa: BLE001 — leave that one as read
+                continue
+            if mat_elem is None:
+                continue
+            texs = by_name.get(mat_elem.get("name", ""))
+            tex_elem = mat_elem.find("mat:texture", ns)
+            if not texs or tex_elem is None:
+                continue
+            entry = _texture_entry(names, xml_name, tex_elem, mat_elem, ns)
+            if entry is None:
+                continue
+            size = zf.getinfo(entry).file_size
+            for tex in texs:
+                data = getattr(tex, "data", None)
+                if data is not None and len(data) == size:
+                    continue
+                if size > (256 << 20):
+                    continue
+                tex.data = zf.read(entry)
+                changed += 1
+    return changed
+
+
+def _texture_choice_probe(extract) -> bool:
+    """Whether ``extract`` takes a material's picture from where its
+    ``<mat:images>`` entry says, rather than its own folder's swatch."""
+    import io
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = {"mat": "http://sketchup.google.com/schemas/sketchup/1.0/material"}
+    xml = (
+        '<materialDocument xmlns="{0}" xmlns:mat="{0}">'
+        '<mat:material name="m"><mat:texture textureFilename="http://x/y?z">'
+        '<mat:images><mat:image path="materials/b/pic.png"/></mat:images>'
+        '</mat:texture></mat:material></materialDocument>'
+    ).format(ns["mat"])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("materials/a/material.xml", xml)
+        zf.writestr("materials/a/thumbnail.jpg", b"swatch")
+        zf.writestr("materials/b/pic.png", b"picture")
+    with zipfile.ZipFile(buf) as zf:
+        mat = ET.fromstring(zf.read("materials/a/material.xml")).find(
+            ".//mat:material", ns)
+        try:
+            tex = extract(zf, "materials/a/material.xml", mat, ns)
+        except Exception:  # noqa: BLE001 — a reader we cannot judge
+            return True
+    return (tex or {}).get("data") == b"picture"
+
+
+def _fix_texture_choice() -> bool:
+    try:
+        from openskp import _core
+    except Exception:  # noqa: BLE001
+        return False
+    original = getattr(_core, "_extract_texture", None)
+    if original is None or getattr(original, "_picks_images_first", False) \
+            or _texture_choice_probe(original):
+        return False
+    validate = getattr(_core, "_validate_zip_entry_size", None)
+
+    def _extract_texture(zf, xml_name, mat_elem, ns):
+        return _extract_texture_fixed(zf, xml_name, mat_elem, ns, validate)
+
+    _extract_texture._picks_images_first = True
+    _core._extract_texture = _extract_texture
     return True

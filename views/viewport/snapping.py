@@ -1086,7 +1086,9 @@ class SnappingMixin:
             near.append(_SnapEdge(QVector3D(gp.position),
                                   QVector3D(gp.position)))
         # The scanned point under the cursor, the same way: the trace lands
-        # exactly on the measured surface.
+        # exactly on the measured surface. Its switch (Tools ▸ Inferences ▸
+        # Point clouds) is asked inside: the point comes as a plain
+        # endpoint, which no kind filter could tell from a model corner.
         cloud_snap = getattr(self, "_point_cloud_snap", None)
         if px is not None and cloud_snap is not None:
             hit = cloud_snap(px, py)

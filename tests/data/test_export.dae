@@ -2,7 +2,7 @@
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
     <asset>
         <contributor>
-            <authoring_tool>SketchUp 17.2.2555</authoring_tool>
+            <authoring_tool>Test exporter</authoring_tool>
         </contributor>
         <created>2026-10-14T20:23:48Z</created>
         <modified>2026-10-14T20:23:48Z</modified>
@@ -10,7 +10,7 @@
         <up_axis>Z_UP</up_axis>
     </asset>
     <library_cameras>
-        <camera id="ID1" name="skp_camera_Last_Saved_SketchUp_View">
+        <camera id="ID1" name="skp_camera_Last_Saved_View">
             <optics>
                 <technique_common>
                     <perspective>
@@ -25,8 +25,8 @@
     </library_cameras>
     <library_visual_scenes>
         <visual_scene id="ID2">
-            <node name="SketchUp">
-                <node name="skp_camera_Last_Saved_SketchUp_View">
+            <node name="Model">
+                <node name="skp_camera_Last_Saved_View">
                     <matrix>0.8288563 -0.1373294 0.5423447 323.7817 0.5594615 0.203457 -0.8034974 -289.771 6.938894e-17 0.9694049 0.2454672 137.4342 0 0 0 1</matrix>
                     <instance_camera url="#ID1" />
                 </node>

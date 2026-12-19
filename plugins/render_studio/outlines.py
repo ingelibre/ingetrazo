@@ -177,18 +177,26 @@ def _geometry(viewport):
     return fn()
 
 
-def segments(geom, camera, width: int, height: int, cut=None):
+def segments(geom, camera, width: int, height: int, cut=None, glass=None):
     """``(segs, outline, weight, cut_segs)`` in pixels of a ``width``×``height`` picture: the visible parts of the edges of ``geom``
     (IngeTrazo's ``hlr_geometry()``: triangles, hard edges, soft edges, their normals) seen from ``camera``, straight runs joined, fine
     detail thinned as a hand does, each with its weight. ``cut``: ``{"planes", "lines", "chords", "cap"}`` (see :func:`cut_lines`): the cap
-    (when ``cap``) is put in the depth buffer and the cut's own lines come back apart, as ``cut_segs``."""
+    (when ``cap``) is put in the depth buffer and the cut's own lines come back apart, as ``cut_segs``.
+    ``glass``: ``(triangles, opacity)`` of the panes (:func:`glass_triangles`): they hide nothing, so the lines behind them are drawn,
+    each as faint as the glass in front of it is opaque; the fifth item returned, ``fade`` (N,), is that (1 where no glass is in front)."""
     cam = copy.copy(camera)
     cam.aspect = width / max(1.0, float(height))
     scale = min(1.0, MAX_BUFFER / max(1, width))
     bw, bh = max(1, int(round(width * scale))), max(1, int(round(height * scale)))
     tris = np.asarray(geom[0], dtype=np.float64).reshape(-1, 3, 3)
     M, persp = vis.clip_matrix(cam), bool(cam.perspective)
-    zbuf, _index = vis.depth_buffer(tris, M, bw, bh, persp)
+    veil = None
+    if glass is not None and len(glass[0]):
+        solid = tris[~_is_glass(tris, glass[0])]
+        zbuf, _index = vis.depth_buffer(solid, M, bw, bh, persp)
+        veil = _glass_veil(zbuf, glass, M, bw, bh, persp)
+    else:
+        zbuf, _index = vis.depth_buffer(tris, M, bw, bh, persp)
     if cut is not None and cut.get("cap", True):
         planes = _plane_arrays(cut["planes"])
         for a, plane in enumerate(planes):
@@ -202,7 +210,141 @@ def segments(geom, camera, width: int, height: int, cut=None):
         cs, co = vis.visible_lines((tris, np.asarray(cut["lines"], dtype=np.float64).reshape(-1, 2, 3), empty, empty), cam, bw, bh, zbuf=zbuf)
         cut_segs, _o = vis.merge_collinear(cs, co, tol=1.5)
         cut_segs = cut_segs / scale
-    return st.simplify(segs, outline, height) + (cut_segs,)
+    segs, outline, weight = st.simplify(segs, outline, height)
+    fade = np.ones(len(segs))
+    if veil is not None and len(segs):
+        mx = np.clip(((segs[:, 0] + segs[:, 2]) * 0.5 * scale).astype(np.int64), 0, bw - 1)
+        my = np.clip(((segs[:, 1] + segs[:, 3]) * 0.5 * scale).astype(np.int64), 0, bh - 1)
+        fade = veil[my, mx]
+    return segs, outline, weight, cut_segs, fade, _px_per_m_seen(segs, zbuf, cam, persp, scale, bw, bh, height)
+
+
+def _px_per_m_seen(segs, zbuf, cam, persp: bool, scale: float, bw: int, bh: int, height: int):
+    """How many pixels one metre takes in the picture where the lines ARE: at the distance of the line-length-weighted middle of the
+    visible lines (read from the depth buffer). The middle of the model's box (:func:`_px_per_m`) is far off when the model has a long
+    arm (a row of pillars to the horizon): a length in centimetres would shrink to a few pixels. None when it cannot be told."""
+    try:
+        if not len(segs):
+            return None
+        mx = np.clip(((segs[:, 0] + segs[:, 2]) * 0.5 * scale).astype(np.int64), 0, bw - 1)
+        my = np.clip(((segs[:, 1] + segs[:, 3]) * 0.5 * scale).astype(np.int64), 0, bh - 1)
+        q = zbuf[my, mx]
+        length = np.hypot(segs[:, 2] - segs[:, 0], segs[:, 3] - segs[:, 1])
+        if persp:
+            good = np.isfinite(q) & (q > 1e-9)
+            dist = 1.0 / q[good]
+        else:
+            good = np.isfinite(q)
+            dist = np.ones(int(good.sum()))
+        if not good.any():
+            return None
+        order = np.argsort(dist)
+        cum = np.cumsum(length[good][order])
+        if cum[-1] <= 0:
+            return None
+        mid = float(dist[order][int(np.searchsorted(cum, cum[-1] / 2.0))])
+        focal = float(abs(np.array(cam.projection_matrix().data(), dtype=np.float64).reshape(4, 4, order="F")[1, 1]))   # (the lens alone)
+        px = focal / max(mid, 1e-9) * 0.5 * height
+        return px if np.isfinite(px) and px > 1e-6 else None
+    except Exception:  # noqa: BLE001 - the middle of the model's box is used instead
+        return None
+
+
+#: A line seen through the glass keeps at least this share of its ink, however opaque the pane.
+GLASS_FADE_MIN = 0.4
+#: A face that lets this much light through (opacity below it) is glass for the lines; Blender's own rule for a see-through material.
+GLASS_BELOW = 0.99
+#: What the render makes of a glass finish nobody gave a transparency (``studio_scene.glass_see_through``).
+GLASS_DEFAULT_OPACITY = 0.85
+
+
+def _face_opacity(face, scene, paint) -> float:
+    """How opaque ``face`` renders: its own opacity, else its registry material's (a glass finish with none: the render's 85 %), else the
+    paint of the group it is in."""
+    attrs = getattr(face, "attrs", None) or {}
+    op = attrs.get("opacity")
+    if op is not None:
+        return float(op)
+    mat = (getattr(scene, "materials", None) or {}).get(attrs.get("mat")) if attrs.get("mat") else None
+    if mat is not None:
+        o = getattr(mat, "opacity", None)
+        if o is not None:
+            return float(o)
+        if getattr(mat, "finish", None) == "glass":
+            return GLASS_DEFAULT_OPACITY
+    if isinstance(paint, dict) and paint.get("opacity") is not None:
+        return float(paint["opacity"])
+    return 1.0
+
+
+def glass_triangles(scene):
+    """``(triangles (G, 3, 3), opacity (G,))``: the faces of the visible model that let light through (opacity under 99 %, the registry's
+    or the face's; see :func:`_face_opacity`), in world space, with how opaque each is. Only those faces are turned into triangles, and a
+    placement is looked at through its prototype, so a model with no glass costs one scan of its faces. None when there is none."""
+    from core.group import iter_placements, np_affine
+    tris, ops = [], []
+
+    def eat(mesh, m, paint):
+        mine = [(f, o) for f in mesh.faces for o in (_face_opacity(f, scene, paint),) if o < GLASS_BELOW
+                and not scene.entity_hidden(f)]
+        if not mine:
+            return
+        rot, trans = np_affine(m) if m is not None else (None, None)
+        for f, o in mine:
+            for a, b, c in f.triangulate():
+                t = np.array([(a.x(), a.y(), a.z()), (b.x(), b.y(), b.z()), (c.x(), c.y(), c.z())], dtype=np.float64)
+                tris.append(t @ rot.T + trans if rot is not None else t)
+                ops.append(o)
+    try:
+        eat(scene.loose_mesh, None, None)
+        for g in scene.groups:
+            if not scene.entity_visible(g) or getattr(g, "billboard", False):
+                continue
+            for pg, m in iter_placements(g):
+                eat(pg.mesh, m, getattr(pg, "material", None) or getattr(g, "material", None))
+    except Exception:  # noqa: BLE001 - no glass known: the lines are drawn as before
+        _log.exception("glass for the outlines not read")
+        return None
+    return (np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3), np.asarray(ops, dtype=np.float64)) if tris else None
+
+
+def _is_glass(tris, glass_tris, cell: float | None = None):
+    """Which of ``tris`` are the panes ``glass_tris`` (the same faces, seen through another walk of the model: the 3D view's triangles come
+    as 32-bit numbers, so they are matched by where their centre falls, in a grid of half a millimetre, and its neighbours)."""
+    allc = tris.mean(axis=1)
+    gc = glass_tris.mean(axis=1)
+    extent = max(float(np.ptp(allc, axis=0).max()) if len(allc) else 0.0, 1.0)
+    cell = cell or max(5e-4, extent * 1e-6)
+    lo = np.minimum(allc.min(axis=0), gc.min(axis=0)) - 2.0 * cell
+    span = np.maximum(np.maximum(allc.max(axis=0), gc.max(axis=0)) - lo, cell) / cell + 4.0
+    mul = np.array([span[1] * span[2], span[2], 1.0])
+
+    def key(c):
+        return (np.floor((c - lo) / cell) * mul).sum(axis=1).astype(np.int64)
+    base = np.floor((gc - lo) / cell)
+    near = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], dtype=np.float64)
+    wanted = np.unique(((base[:, None, :] + near[None, :, :]).reshape(-1, 3) * mul).sum(axis=1).astype(np.int64))
+    return np.isin(key(allc), wanted)
+
+
+def _glass_veil(zsolid, glass, M, width: int, height: int, persp: bool):
+    """A (height, width) map of the ink each pixel leaves a line: 1 where no pane is in front of what the picture shows there, else
+    ``1 - 0.6·opacity`` of the nearest pane (never under :data:`GLASS_FADE_MIN`). The map is worn in by two pixels, so the pane's own edges
+    keep their ink."""
+    zg, index = vis.depth_buffer(glass[0], M, width, height, persp)
+    z0 = np.where(np.isfinite(zsolid), zsolid, 0.0)
+    ahead = np.where(np.isfinite(zsolid), z0 + vis._IN_FRONT * np.abs(z0), -np.inf)
+    veil = np.isfinite(zg) & (zg > ahead)
+    fade = np.where(index >= 0, 1.0 - 0.6 * glass[1][np.clip(index, 0, len(glass[1]) - 1)], 1.0)
+    fade = np.clip(fade, GLASS_FADE_MIN, 1.0)
+    out = np.where(veil, fade, 1.0)
+    # Erode the veil: a pixel keeps the veil only when its whole 5x5 neighbourhood has one (the glass's own border is left alone).
+    pad = np.pad(veil, 2, mode="constant", constant_values=False)
+    inside = np.ones_like(veil)
+    for dy in range(5):
+        for dx in range(5):
+            inside &= pad[dy:dy + height, dx:dx + width]
+    return np.where(inside, out, 1.0)
 
 
 def edges_from_triangles(tris, crease_deg: float = 30.0, flat_deg: float = 1.0):
@@ -572,8 +714,9 @@ class LineSet:
     """The visible lines of a view, found once (the costly part): ``segs`` (N, 4) pixels of a ``width``×``height`` picture, which are
     outlines, and how thin to draw each. Any style can be drawn from it without looking at the model again (:func:`strokes_image`)."""
 
-    def __init__(self, segs, outline, weight, width: int, height: int, cut=None, px_per_m=None) -> None:
+    def __init__(self, segs, outline, weight, width: int, height: int, cut=None, px_per_m=None, fade=None) -> None:
         self.segs, self.outline, self.weight = segs, outline, weight
+        self.fade = fade                               # (N,) the share of its ink each line keeps (seen through glass), or None
         self.width, self.height = int(width), int(height)
         self.px_per_m = px_per_m                       # pixels of one metre of the model, at the model's own distance (for lengths in cm)
         self.cut = np.empty((0, 4)) if cut is None else cut          # the rim of the caps (and where two cuts meet), apart
@@ -583,10 +726,10 @@ class LineSet:
 
 
 def lineset(viewport, camera, width: int, height: int, geom=None, notes: list | None = None, planes=None, cut_outline: bool = False,
-            cap: bool = True):
+            cap: bool = True, through_glass: bool = False):
     """The :class:`LineSet` of the view seen from ``camera`` at ``width``×``height`` (None when it shows no line). ``geom``: the geometry
     to draw (see ``panel.line_geometry``), else the viewport's own. ``planes``: what is cut away (:func:`cut_planes`; by default the
-    active section plane and box of the viewport's scene)."""
+    active section plane and box of the viewport's scene). ``through_glass``: the panes of glass hide no line (see :func:`segments`)."""
     if height < MIN_HEIGHT or width < MIN_HEIGHT:
         return None
     g = geom if geom is not None else _geometry(viewport)
@@ -602,11 +745,19 @@ def lineset(viewport, camera, width: int, height: int, geom=None, notes: list | 
         if notes is not None:
             notes.append(f"section: {len(planes)} cutting plane(s); triangles {before} -> {len(g[0])}"
                          + (f"; {len(cut['lines'])} cut lines" if cut is not None else ""))
-    segs, outline, weight, cut_segs = segments(g, camera, width, height, cut)
+    glass = None
+    if through_glass:
+        glass = glass_triangles(getattr(viewport, "scene", None))
+        if glass is not None and planes:                # what a section cuts away is no glass either
+            kept = clip_geometry((glass[0], *g[1:]), planes)[0]
+            glass = (kept, np.full(len(kept), float(glass[1].mean()))) if len(kept) else None
+        if notes is not None:
+            notes.append(f"lines through glass: {0 if glass is None else len(glass[0])} glass triangles")
+    segs, outline, weight, cut_segs, fade, seen_px = segments(g, camera, width, height, cut, glass)
     if notes is not None:
         notes.append(f"geometry: triangles {len(g[0])}, hard {len(g[1])}, soft {len(g[2])}; {len(segs)} lines, {len(cut_segs)} of the cut, "
                      f"in {width}x{height}")
-    return LineSet(segs, outline, weight, width, height, cut_segs, _px_per_m(g[0], camera, width, height)) if (len(segs) or len(cut_segs)) else None
+    return LineSet(segs, outline, weight, width, height, cut_segs, seen_px or _px_per_m(g[0], camera, width, height), fade) if (len(segs) or len(cut_segs)) else None
 
 
 def strokes_image(lines: LineSet, style: dict):
@@ -619,22 +770,42 @@ def strokes_image(lines: LineSet, style: dict):
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing, True)
     p.setPen(Qt.NoPen)
-
-    def paint(strokes, rgb):
+    for _name, strokes, rgb in stroke_groups(lines, style):
         for s in strokes:
             p.setBrush(QColor(rgb[0], rgb[1], rgb[2], int(255 * max(0.0, min(1.0, s.opacity)))))
             p.drawPolygon(QPolygonF([QPointF(float(x), float(y)) for x, y in s.outline]))
+    p.end()
+    return img
+
+
+def stroke_groups(lines: LineSet, style: dict) -> list:
+    """What :func:`strokes_image` and :func:`strokes_svg` draw: ``[(name, strokes, (r, g, b))]``, the model's lines then the cut's rim."""
+    groups = []
     if _wants_model(style) and len(lines.segs):
         ls = line_style(style, lines.height, lines.px_per_m)
         kinds = lines.outline if ls.profile_scale != 1.0 else None
-        paint(st.strokes_for(lines.segs, kinds, ls, lines.height, lines.weight), ink_colour(style))
+        groups.append(("outlines", st.strokes_for(lines.segs, kinds, ls, lines.height, lines.weight, fade=lines.fade), ink_colour(style)))
     cut = cut_of(style)
     if cut and cut.get("on") and len(lines.cut):
         rim = ink_colour({"color": cut.get("color") or style.get("color")}, srgb=bool(cut.get("srgb", True)))
         # The rim of a cut is drawn with a ruler: straight lines, and with no hand (0) the same width all along.
-        paint(st.strokes_for(lines.cut, None, cut_line_style(style, lines.height), lines.height, None, straight=True), rim)
-    p.end()
-    return img
+        groups.append(("cut", st.strokes_for(lines.cut, None, cut_line_style(style, lines.height), lines.height, None, straight=True), rim))
+    return groups
+
+
+def strokes_svg(lines: LineSet, style: dict) -> str:
+    """The ink of ``lines`` in ``style`` as an SVG (``width``×``height`` pixels of the picture, transparent background): one polygon
+    per stroke, in a group for the model's lines and another for the cut's rim, so that a vector program can restyle them."""
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{lines.width}" height="{lines.height}" viewBox="0 0 {lines.width} {lines.height}">']
+    for name, strokes, rgb in stroke_groups(lines, style):
+        out.append(f'<g id="{name}" fill="#{int(rgb[0]):02x}{int(rgb[1]):02x}{int(rgb[2]):02x}" stroke="none">')
+        for s in strokes:
+            pts = " ".join(f"{float(x):.2f},{float(y):.2f}" for x, y in s.outline)
+            op = max(0.0, min(1.0, float(s.opacity)))
+            out.append(f'<polygon points="{pts}"' + ("" if op >= 0.999 else f' fill-opacity="{op:.3f}"') + "/>")
+        out.append("</g>")
+    out.append("</svg>")
+    return chr(10).join(out) + chr(10)
 
 
 def composite(base, lines: LineSet, style: dict):
@@ -659,21 +830,22 @@ def linear_from_qcolor(c):
     return [lin(c.red()), lin(c.green()), lin(c.blue())]
 
 
-def layer_image(viewport, camera, width: int, height: int, style: dict, geom=None, notes: list | None = None):
+def layer_image(viewport, camera, width: int, height: int, style: dict, geom=None, notes: list | None = None, through_glass: bool = False):
     """The line layer as a ``QImage`` (ARGB, transparent where there is no ink), or None when the view shows no line."""
     cut = cut_of(style)
     lines = lineset(viewport, camera, width, height, geom, notes, cut_outline=bool(cut and cut.get("on")),
-                    cap=bool(cut.get("cap", True)) if cut else True)
+                    cap=bool(cut.get("cap", True)) if cut else True, through_glass=through_glass)
     return strokes_image(lines, style) if lines is not None else None
 
 
-def write_layer(viewport, camera, width: int, height: int, style: dict, path, geom=None, notes: list | None = None) -> str | None:
+def write_layer(viewport, camera, width: int, height: int, style: dict, path, geom=None, notes: list | None = None,
+                through_glass: bool = False) -> str | None:
     """Make the line layer and save it as a PNG at ``path``. Returns the path, or None when there is nothing to draw (or it failed:
     a render is never lost over its lines)."""
     if not wanted(style):
         return None
     try:
-        img = layer_image(viewport, camera, int(width), int(height), style, geom, notes)
+        img = layer_image(viewport, camera, int(width), int(height), style, geom, notes, through_glass)
         if img is None:
             return None
         Path(path).parent.mkdir(parents=True, exist_ok=True)

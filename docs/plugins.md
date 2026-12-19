@@ -438,6 +438,253 @@ closing the wall again; all in a submenu (`add_menu`) and the right-click
 menu (`add_context_menu`), each command one undo step. A port of Rick
 Wilson's Windowizer 3 by Bane Andreev, an architect, written with AI help.
 
+### Games, mechanisms and animation (since 0.6.6)
+
+Everything in this section is new in **0.6.6**. Check for it with
+`hasattr(app, "start_session")` if your extension also runs on older
+versions.
+
+**Moving geometry every frame without touching the model.**
+`app.add_mesh_overlay(fn)` (since 0.6.6) draws triangles of your own in the
+3D view, every frame, with depth (the model hides them and they hide the
+model) and the style's light, but they are not part of the document: no
+undo steps, nothing saved. `fn(viewport)` returns `(tris, colors)` — `tris`
+an `(T, 3, 3)` NumPy array of triangle corners in metres, `colors` one
+`(r, g, b)` in 0–1, one per triangle `(T, 3)` or one per corner
+`(T, 3, 3)` — or `(tris, colors, normals)`, with `normals` an `(T, 3, 3)`
+array of one normal per corner for smooth shading (a character's skin, a
+car's body; without them each triangle takes its own plane's light) — or
+`None` to draw nothing this frame. A function that raises is logged and taken out.
+`app.remove_mesh_overlay(fn)` takes it out yourself. Debris, characters,
+machines and moving parts are drawn this way: thousands of triangles a
+frame cost a single draw call.
+
+**Objects that move** (since 0.6.6). When the shape stays the same and only
+moves, let the graphics card keep it: `app.add_moving_object(shape)` sends it
+once, and each frame says only where it is. 2 000 balls (1.9 million
+triangles) take about 11 ms a frame this way, 450 ms through
+`add_mesh_overlay` (which is still right for what changes shape).
+
+```python
+from core.game import box, sphere, cylinder, capsule, placement, Shape
+
+ball = app.add_moving_object(sphere(0.3), texture="/path/ball.png")
+ball.place((x, y, z), yaw=angle)          # every frame; or matrix=4×4
+ball.color = (1, 0.5, 0.2)                # tints its picture too
+ball.opacity, ball.visible
+twin = ball.copy()                        # shares the shape on the card
+ball.remove()
+
+door = app.add_moving_object(group)       # a group of the model, with its
+group.hidden = True; app.scene.bump_shown()   # paint: hide the real one
+```
+
+`Shape(triangles, normals, uvs, colors)` takes your own arrays (normals,
+`uvs` and colours per corner, all optional); `Shape.join(a, b)` and
+`shape.moved(matrix)` build one out of several.
+
+**Collisions of whole bodies** (since 0.6.6). A ray says what a line meets; a
+`Body` is a ball or a person-sized capsule that stops at walls, slides along
+them, climbs stairs no higher than `step`, stands on slopes up to 50° and
+does not go through anything however fast it is.
+
+```python
+from core.game import Body
+
+world = app.collision_world()             # the visible model, as it is now
+world.ground_plane(0.0)                   # when it has no floor of its own
+solid = crate.collide_in(world)           # a moving object: it goes with it
+me = Body(world, (0, 0, 1), radius=0.3, height=1.7, step=0.35)
+
+def on_frame(self, dt):
+    me.walk(vx, vy)                       # metres a second
+    me.update(dt)                         # weight, walls, stairs
+    me.position, me.on_ground, me.touched # `solid in me.touched`
+```
+
+`Body(…, bounce=0.7)` is a ball; `me.jump(5)`; `ignore=[solid]` leaves
+something out; `world.touching(centre, radius)` and `world.move(position,
+step, radius, height)` ask one question. It costs about a millisecond a
+frame, also in a model of a million triangles. `core.game` uses neither Qt
+nor OpenGL, so a game's rules can be tested without a window.
+
+**Rigid bodies** (since 0.6.6). For things that fall, tumble, pile up and
+knock each other over, `app.physics_world()` puts real weight in the model.
+Which of the two:
+
+- **`Body`** (above) for what somebody steers: a person, a ball, a vehicle
+  that must climb stairs, stop where it is told and never topple. It goes
+  where you say and works with or without the Rust engine.
+- **Physics** for what nobody steers: crates, blocks, debris, dominoes, a
+  wrecking ball, a chain, a door that swings. You give it a push and it goes
+  where its weight takes it. It needs the Rust engine, so ask first:
+
+```python
+from core.game import box
+
+if not app.physics_available:             # tell the user, do not fail
+    ...
+world = app.physics_world()               # the visible model, as it is now
+world.ground_plane(0.0)                   # when it has no floor of its own
+
+size = (0.39, 0.14, 0.19)
+brick = world.add_box(size, (0, 0, 2), yaw=0.3, density=1200, friction=0.7)
+brick.show(app.add_moving_object(box(*size)))   # drawn, and it follows
+
+def on_frame(self, dt):
+    world.step(dt)                        # moves every object that is shown
+    for a, b, impulse in world.contacts():      # what began to touch
+        ...                               # a sound as loud as the impulse
+```
+
+Bodies are `add_box`, `add_ball`, `add_capsule`, `add_cylinder` and
+`add_hull` (the convex wrapping of a shape or of points), and
+`add_compound([part, part…])`, one body of several such parts: a table with
+room under it. Each has its
+origin where the shape of the same name in `core.game` has it, so one
+placement serves both. `kind="fixed"` never moves; `kind="kinematic"` goes
+where you `place()` it and pushes what it meets (a lift, a crane's trolley);
+`fast=True` is for a small quick thing (a bullet), which could otherwise jump
+through another moving body between two frames; the model and what is fixed
+stop it anyway. `add_static(shape)` adds fixed triangles of any
+form. `app.physics_world(without=[group])` leaves out the group that is to
+become a body, and `model=False` starts with nothing.
+
+A body has `position`, `matrix`, `velocity` and `spin` (read or set), `mass`,
+`sleeping`, `push(impulse, at=point)` in newton-seconds — the mass times the
+change of speed you want —, `place(…)`, `wake()`, `data` for whatever you
+want to keep with it, and `remove(shown=True)`, which takes the drawn object
+away too. What comes to rest — slower than 0.2 m/s for a second — falls
+asleep and costs little until something touches it (with `gravity=0` nothing
+falls asleep). Think in hundreds of pieces: a thousand falling at once is
+near what a frame allows, and a dense heap costs the most.
+`world.clear()` in your `on_end` lets go of everything at once.
+
+- **Joints**: `world.hinge(a, b, point, axis, limits=None, motor=None)`,
+  `world.ball_joint(a, b, point)` and `world.weld(a, b)`; one of the two may
+  be `None`, the world itself. `joint.motor(speed, torque)`,
+  `joint.remove()`. Two bodies joined do not collide with each other. Do not
+  hang something very heavy from a chain of very light links: the joints
+  stretch. One joint, with the cable drawn, holds better.
+- **Explosions**: `world.blast(centre, radius, speed)` throws away from
+  `centre` everything within `radius`, less the farther it is.
+- **Rays**: `world.ray(origin, direction, reach)` gives `distance`, `body`,
+  `normal` and `point` of the first thing met, model or body, or `None`.
+
+Its limits: making the world takes a moment on a very big model (about two
+seconds for a million triangles), so do it once, at the start. The model is
+solid and fixed, and **a wall of the model does not
+break into pieces by itself** — the extension hides it or leaves it out and
+makes the pieces, as many as it wants to see fall. Pieces laid inside
+something solid, or inside each other, are thrown out at once: leave a gap.
+And nothing of it is saved or undone: it all goes with the session, like any
+moving object. `examples/games/muro_demolicion.py` («Wall demolition» in
+the extension catalog, tag Gaming) is the template: 247 loose blocks, a tower crane
+with its ball on a cable, balls to throw, a charge, and sounds as loud as the
+blows.
+
+**Sounds** (since 0.6.6): `app.sound("music.ogg", loop=True).play()` and, with
+no file at all, `app.tone([(880, 0.06), (1320, 0.14)])`. Where there is no
+sound they are silent, never an error.
+
+**A template.** `examples/games/juego_monedas.py` («Coin hunt» in the
+extension catalog, tag Gaming) is a complete small game in 300 lines — a ball, coins, a
+crate to push, a clock, sounds, a pad — written to be copied.
+
+**Hinges** (since 0.6.6). Right-click a group ▸ Hinge makes it a door, a lid,
+a drawer or a sliding panel. From code, `core.hinges`: `hinge_of(group)`,
+`make_hinge(group, "turn" or "slide", point, axis, amount)`,
+`set_hinge_command([(group, hinge)])` and `toggle_command([groups])`, each one
+undo step; `swing_matrix(group, 0…1)` is the way there, to animate it.
+
+**Making the model work** (since 0.6.6). A piece at any depth is named by its
+path, `[top-level object, …, piece]`: `core.interact.acting_paths(scene)`
+lists those that do something — a hinge, or a dynamic component with a click
+action (`onClick`: `ANIMATE`, `ANIMATESLOW`, `ANIMATEFAST`, `ANIMATECUSTOM`,
+`SET`, `GOTOSCENE`, `REDRAW`, several with «;») —,
+`views.interact.path_at(viewport, x, y)` says which is under a pixel, and
+`views.interact.start(viewport, path, commit)` does it on screen and hands
+`commit` the undo step.
+
+**An interactive session.** `app.start_session(handler, capture_mouse=False)`
+(since 0.6.6) gives your extension the view in front, like a game: every
+method of `handler` is optional.
+
+```python
+class Walker:
+    def on_frame(self, dt):              # ~60 a second, dt in seconds (≤ 0.1)
+        ...
+    def on_key(self, key, pressed, modifiers, text):   # press AND release
+        ...
+    def on_look(self, dx, dy):           # with capture_mouse=True
+        ...
+    def on_mouse(self, kind, x, y, button, modifiers):  # "press", "move"…
+        return True                      # True keeps it from the active tool
+    def on_wheel(self, steps, x, y):
+        return False
+    def on_gamepad(self, sample, dt):    # a game pad's sticks (0.6.6)
+        ...
+    def on_gamepad_button(self, name, down):  # "a", "b", "x", "start"…
+        ...
+    def on_end(self, reason):            # "escape", "ended", "left"…
+        ...
+
+session = app.start_session(Walker(), capture_mouse=True)
+```
+
+While it is open the keys reach the session before the window's shortcuts
+(W does not start a tool), auto-repeat is left out, and with
+`capture_mouse` the pointer is hidden and held in the middle so `on_look`
+gets endless deltas. **Esc always ends the session**, and a handler that
+raises ends it too, so the user is never locked in. `session.end()` closes
+it from your code; `app.session()` is the open one or `None`. The frame
+pulse pauses while IngeTrazo is not the active window.
+
+A game pad (Preferences ▸ Gamepad) goes to the session when
+its handler has `on_gamepad` / `on_gamepad_button`, instead of moving the
+camera: `sample` is a `core.gamepad.GamepadSample` (`left_x`, `left_y`,
+`right_x`, `right_y` in −1…1, right and up positive; `left_trigger`,
+`right_trigger` in 0…1) with the user's dead zone and curve already
+applied; buttons come by name (`"a"`, `"b"`, `"x"`, `"y"`, `"lb"`, `"rb"`,
+`"start"`, `"back"`, `"left_stick"`, `"right_stick"`, `"dpad_up"`…).
+Return `False` to let one through to the camera navigation. Since 0.6.6.
+
+**Rays and the camera** (all since 0.6.6, points as `(x, y, z)` tuples in
+metres):
+
+- `app.pixel_to_ray(x, y)` — `(origin, direction)` of the camera ray
+  through a pixel of the view, or `None`.
+- `app.ray_plane(origin, direction, point, normal)` — where a ray meets a
+  plane, or `None`.
+- `app.cast_ray(origin, direction, reach=None)` — distance to the nearest
+  visible face of the model, or `None`: the floor under a character, the
+  wall ahead, where a bullet lands. It uses the same index as picking (and
+  the Rust engine when it is on). With `passable=fn`, `fn(face, placement)`
+  says which faces the ray goes on through — water, for a body that wades
+  into a pond (slower: the faces met are looked at one by one).
+- `app.face_finish(face, placement=None)` — what a face is made of, as the
+  render sees it: `"water"`, `"glass"`, `"metal"`, `"gloss"`, `"satin"` or
+  `"matte"` (the finish chosen for its material, else guessed from its name
+  and picture). Glass is see-through but solid; water is not.
+- `app.replace_group_mesh(group, vertices, faces, smooth=True)` — a
+  group's whole geometry from arrays (vertices `(V, 3)`, faces as vertex
+  indices) in one call and one undo step, with no per-face work; `smooth`
+  softens the edges between faces so the surface shades round. Returns the
+  command, ready for `amend_last`.
+- `app.amend_last(cmd, mutate)` — refine the command you just ran with
+  `viewport.history.execute(cmd)` inside the SAME undo step: show a light
+  result at once, build the full one a moment later, and one Undo still
+  takes everything away. `mutate(scene)` (or a command); False when
+  another step came in between.
+- `app.remove_overlay(fn)` — take out an `add_overlay` drawing (a game's
+  help text when it ends).
+- `app.place_camera(eye, target)` — put the camera there, keeping its lens:
+  third-person, follow and cinematic cameras.
+
+A typical game plays on a **copy** of the model inside a workspace
+(`enter_workspace`, above), so nothing it breaks ever reaches the user's
+document.
+
 ## Bundled reference plugins
 
 - `plugins/model_info.py` — Model Info dialog (geometry / materials /

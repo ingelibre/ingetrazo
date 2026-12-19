@@ -5,6 +5,7 @@ A curve selects whole because its edges share a curve id. Right-click ▸
 Explode Curve drops the id: each segment is then picked on its own, the
 geometry stays exactly where it was, and Undo makes it one curve again."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 
@@ -93,7 +94,7 @@ def test_right_click_shows_it_on_a_curve_not_on_a_line(monkeypatch):
             _Menu.opened.clear()
             sc.select(sel)
             win.show_viewport_context_menu(QPoint(0, 0))
-            return [a.text() for a in _Menu.opened[0].actions()]
+            return [a.text() for a in flat(_Menu.opened[0])]
         assert "Explode Curve" in entries(sc.mesh.curve_edges(arc))
         assert "Explode Curve" not in entries([line])
     finally:

@@ -53,3 +53,30 @@ def centroid(scene) -> list:
             return [0.0, 0.0]
         return [(lo.x() + hi.x()) / 2.0, (lo.y() + hi.y()) / 2.0]
     return [round(sum(p[0] for p in pts) / len(pts), 4), round(sum(p[1] for p in pts) / len(pts), 4)]
+
+
+#: What the ground is when the drawing has no geometry to measure (IngeTrazo's ``ground_dict`` gives none then): at Z = 0, as big as
+#: IngeTrazo makes it for a small model, with its usual colour.
+EMPTY_SIZE = 4000.0
+EMPTY_COLOUR = [0.42, 0.42, 0.40]
+
+
+def empty_scene_ground(scene, job: dict) -> dict | None:
+    """The generated ground of a drawing with nothing drawn (or only what has no box), when IngeTrazo made none; ``None`` when the
+    drawing has geometry (IngeTrazo's own ground stands) or the job already has one. ``job`` is IngeTrazo's job (its sky, panorama,
+    transparent background), so the ground takes the same colour and shadows-only rules as the one IngeTrazo makes."""
+    if job.get("ground") is not None:
+        return None
+    try:
+        lo, _hi = scene.bounds()
+    except Exception:  # noqa: BLE001 - a scene that cannot say: leave it as IngeTrazo made it
+        return None
+    if lo is not None:
+        return None
+    floor = {"z": -0.002, "size": EMPTY_SIZE, "color": list(EMPTY_COLOUR)}
+    if job.get("panorama") is not None or job.get("transparent"):
+        floor["shadows_only"] = True                      # (only the shadows show, as with IngeTrazo's own ground)
+    sky = job.get("style_sky")
+    if isinstance(sky, dict) and sky.get("ground"):
+        floor["color"] = list(sky["ground"])
+    return floor

@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-from core.i18n import current_language
+from core.i18n import current_language, translations_of
 from core.i18n import tr as _tr
 
 #: Portrait paper sizes, mm (width, height): ISO 216, then the US ANSI
@@ -306,6 +306,13 @@ class MarcoVista:
     #: says (Marco, 2026-09-08, the rebar in X-ray: «no me gusta que tenga
     #: el fondo gris del model»). Off = the style's own background.
     paper_bg: bool = False
+    #: Hybrid view: the shaded picture of a raster style UNDER the exact
+    #: vector lines of the hidden-line pass — colours and textures stay a
+    #: picture while every edge prints sharp at any zoom, as a plan needs
+    #: (a user's request on the 0.6.5 video, 2026-12-10). The picture is
+    #: then rendered without its own edges; parallel views only (the
+    #: hidden-line pass projects in parallel). Ignored by the vector style.
+    hybrid: bool = False
     #: Draw the view title under the frame («Planta — 1:100»).
     show_title: bool = False
     #: How the title reads. "layout": the classic sheet label — numbered bubble +
@@ -323,6 +330,20 @@ class MarcoVista:
     title_align: str = "left"         # left | center | right
     title_pos: str = "below"          # below | above (not for the bar)
     title_mm: float = 4.0             # text height on paper
+    #: What the title says (#1691): "name" — the view's own name;
+    #: "path" — its full path through the Scenes tab's folders
+    #: («Plans / Ground floor / Plan new»), so two scenes of the same name
+    #: in different folders read apart on the sheet; "custom" — the typed
+    #: ``title_text`` (the view's name while it is empty). "" is how every
+    #: document before this field reads: the typed text if there is one,
+    #: else the name — exactly what those sheets drew.
+    title_source: str = ""
+    #: The path's look: what goes between folders, how many of the
+    #: innermost folders it keeps (0 = all, from the top) and whether the
+    #: numbers that sort the folders («01 Plans») are left out.
+    title_path_sep: str = " / "
+    title_path_levels: int = 0
+    title_path_strip: bool = False
     #: Coordinate-grid spacing over the view, in model METRES (0 = off) —
     #: QGIS's graticule, the civil habit of gridded plans.
     grid_m: float = 0.0
@@ -965,6 +986,15 @@ class IndiceLaminas:
     #: Hidden from the sheet — not drawn, not printed, not picked;
     #: shown again from the Items list's eye (QGIS; Marco, 26-09).
     hidden: bool = False
+    #: In the PDF of all the sheets (#1695) every row is a link to its
+    #: sheet's page anyway; this puts a small «back to the index» button
+    #: on every other page too — PDF only: paper cannot be clicked.
+    pdf_back_link: bool = True
+    #: Where that button sits: top-right | top-left | bottom-right |
+    #: bottom-left, inside the sheet's margin.
+    pdf_back_corner: str = "top-right"
+    #: Its side, in mm.
+    pdf_back_size_mm: float = 8.0
 
     # Row geometry, in multiples of the text height.
     PAD_MM = 2.0
@@ -999,6 +1029,26 @@ class TocEntry:
     level: int = 0                # indentation depth
     folder: bool = False
     current: bool = False         # the sheet the index sits on
+    #: The sheet a row stands for (``None`` for a folder) — what a click on
+    #: the row opens in the PDF (#1695). Not part of a row's equality.
+    sheet: object = field(default=None, compare=False, repr=False)
+
+
+def toc_row_boxes(toc: "IndiceLaminas", rows) -> list:
+    """``[(entry, (x, y, w, h))]``: where each row of ``rows`` sits on index
+    *toc*, in mm from the element's top-left corner — the band
+    :func:`views.composer.paint_indice_mm` writes the row in, from its
+    indent to the right padding."""
+    pad = toc.PAD_MM
+    size = toc.text_mm()
+    row_h = toc.row_mm()
+    y = pad + toc.title_mm()
+    out = []
+    for e in rows:
+        x0 = pad + e.level * size * 1.5
+        out.append((e, (x0, y, max(0.0, toc.w_mm - pad - x0), row_h)))
+        y += row_h
+    return out
 
 
 def sheet_folder(comp, folders=None) -> tuple:
@@ -1040,7 +1090,7 @@ def toc_entries(comps, toc: IndiceLaminas, here=None, folders=None) -> list:
     rows = [(i, c) for i, c in enumerate(comps)
             if toc.include_self or c is not here]
     if toc.layout != "tree":
-        return [TocEntry(c.name, str(i + 1), 0, False, c is here)
+        return [TocEntry(c.name, str(i + 1), 0, False, c is here, sheet=c)
                 for i, c in rows]
     # By folder: sheets at the top first, then each folder in the order
     # its first sheet appears, sub-folders inside it; the document's order
@@ -1063,7 +1113,8 @@ def toc_entries(comps, toc: IndiceLaminas, here=None, folders=None) -> list:
         for depth in range(same, len(path)):
             out.append(TocEntry(path[depth], "", depth, True))
         open_path = path
-        out.append(TocEntry(c.name, str(i + 1), len(path), False, c is here))
+        out.append(TocEntry(c.name, str(i + 1), len(path), False, c is here,
+                            sheet=c))
     return out
 
 
@@ -1090,6 +1141,126 @@ def toc_slice(entries: list, toc: IndiceLaminas) -> tuple:
         return [], page, pages
     start = (page - 1) * toc.per_page
     return list(entries[start:start + toc.per_page]), page, pages
+
+
+@dataclass
+class TablaBim:
+    """A BIM results table on a sheet (issue #1718): the model's
+    BIM-tagged objects and their quantities, read LIVE from the model
+    every time it is drawn — like the sheet index reads the sheets — so
+    a door added or a wall resized never leaves a stale schedule on paper.
+
+    ``mode`` = ``"summary"`` writes one row per combination of the
+    ``group_by`` levels (per IFC class by default) with the count and the
+    summed quantities; ``"list"`` writes one row per object, ordered by
+    the groups (with a heading and a subtotal per group) and ``sort_by``.
+    The rows and their text come from :mod:`core.bim_table`.
+
+    ``columns``, ``group_by`` and ``sort_by`` are property keys (see
+    :mod:`core.bim_table`): the object's text (class, name, storey,
+    layer…), its outliner groups (``"outline:1"``), IFC properties
+    (``"p:Pset_WindowCommon.FireRating"``), base quantities
+    (``"q:Width"``), the budget measure, the count and its heights
+    (``"geo:above_storey"`` — a window's sill). Nothing is specific to
+    one schedule.
+
+    ``classes`` (IFC names; empty = every class) and ``filter`` (a text
+    with ``*`` / ``?`` matched against name, class, type, storey, layer
+    and material, as in the BIM panel) narrow the objects. A long table
+    is split over several sheets like the index: ``per_page`` rows per
+    element (0 = all), ``page`` picks the slice.
+
+    ``orientation`` = ``"columns"`` turns the table: one object per column,
+    its properties down the side, as door and window schedules are drawn;
+    ``per_page`` then counts objects too. Columns ``"pic:plan"``,
+    ``"pic:front"`` and ``"pic:axo"`` draw the object."""
+
+    x_mm: float = 20.0
+    y_mm: float = 20.0
+    w_mm: float = 120.0
+    title: str = ""
+    show_title: bool = True
+    size_pt: float = 8.0
+    orientation: str = "rows"     # rows | columns: what an object takes
+    #: Height of a cell that holds a picture, paper mm.
+    picture_mm: float = 25.0
+    #: The pictures of one view all at one scale, so sizes compare; off,
+    #: each fills its cell.
+    picture_same_scale: bool = True
+    picture_colour: bool = True   # the materials' colours; off: lines only
+    picture_flip: bool = False    # looked at from the other side
+    mode: str = "summary"         # summary | list
+    #: Up to three property keys to group by, outermost first
+    #: (``["outline:1", "class"]``: per top outliner group, then class).
+    group_by: list = field(default_factory=lambda: ["class"])
+    columns: list = field(default_factory=lambda: ["count", "metrado"])
+    sort_by: str = "name"         # the order of the objects in a list
+    sort_desc: bool = False
+    #: A grouped list writes a heading row per group…
+    group_headings: bool = True
+    #: …and a subtotal row closes each group (outer groups of a summary).
+    subtotals: bool = True
+    #: Column headings typed by the user, by key (``{"outline:2":
+    #: "Floor"}``); a key not here reads its default heading.
+    headings: dict = field(default_factory=dict)
+    classes: list = field(default_factory=list)
+    filter: str = ""
+    decimals: int = 2
+    show_total: bool = True
+    show_header: bool = True
+    per_page: int = 0
+    page: int = 1
+    border: bool = True
+    grid: bool = True             # rule lines between the rows
+    z: float = 0.0            # stacking order on the page (higher = on top)
+    locked: bool = False         # locked: shown but not movable/resizable
+    group_id: str = ""            # sheet group (Ctrl+G); "" = ungrouped
+    #: The name the user gave it in the Items list (issue #93); "" =
+    #: the automatic one (its kind and what it shows).
+    list_name: str = ""
+    #: Hidden from the sheet — not drawn, not printed, not picked;
+    #: shown again from the Items list's eye (QGIS; Marco, 26-09).
+    hidden: bool = False
+
+    # Row geometry, in multiples of the text height (as the index).
+    PAD_MM = 2.0
+    ROW_FACTOR = 1.6
+    TITLE_FACTOR = 1.15 * 1.6
+
+    def text_mm(self) -> float:
+        return max(0.5, float(self.size_pt)) * PT_TO_MM
+
+    def row_mm(self) -> float:
+        return self.text_mm() * self.ROW_FACTOR
+
+    def title_mm(self) -> float:
+        return self.text_mm() * self.TITLE_FACTOR if self.show_title else 0.0
+
+    def picture_height_mm(self) -> float:
+        """The height of a cell with a picture: never less than a text
+        row's."""
+        return max(float(self.picture_mm), self.row_mm())
+
+    def height_mm(self, n_rows: int, n_pictured: int = 0) -> float:
+        """The box for ``n_rows`` body rows plus the header and the total
+        row: it grows with the model. ``n_pictured`` of them hold pictures.
+        A paged element keeps the height of a FULL page so the slices on
+        every sheet line up. With one object per column the rows are its
+        properties, whatever the number of objects."""
+        from core.bim_table import has_pictures, in_columns, is_picture
+        from core.bim_table import table_columns
+        box = 2 * self.PAD_MM + self.title_mm()
+        if in_columns(self):
+            return box + sum(
+                self.picture_height_mm() if is_picture(k) else self.row_mm()
+                for k in table_columns(self))
+        if self.per_page > n_rows:
+            if has_pictures(self):
+                n_pictured += self.per_page - n_rows
+            n_rows = self.per_page
+        extra = int(bool(self.show_header)) + int(bool(self.show_total))
+        return (box + self.row_mm() * max(n_rows - n_pictured + extra, 1)
+                + self.picture_height_mm() * n_pictured)
 
 
 @dataclass
@@ -1775,6 +1946,8 @@ class Composicion:
     llamadas: list = field(default_factory=list)
     #: Tables of contents of the document's sheets (issue #1409).
     indices: list = field(default_factory=list)
+    #: BIM results tables: schedules read from the model (issue #1718).
+    bim_tables: list = field(default_factory=list)
     cajetin: Optional[Cajetin] = None
     #: Sheet border drawn on the margin rectangle: width, colour, rounded
     #: corners and line type (single | double | dashed).
@@ -1794,6 +1967,11 @@ class Composicion:
     folder_id: Optional[str] = None
     #: Whether Print all and Export all take this sheet.
     print_in_all: bool = True
+    #: A stable identity for the sheet sets (#1519, see
+    #: :mod:`core.sheet_sets`), which name their sheets by it so a rename
+    #: or a move keeps them. "" until the sheet first joins a set — a
+    #: document without sets saves as before. A copy of a sheet gets none.
+    uid: str = ""
 
     def paper_size_mm(self) -> tuple[float, float]:
         """The paper, portrait (before ``landscape`` turns it). A name this
@@ -1843,7 +2021,8 @@ class Composicion:
                + list(self.cotas_ang) + list(self.cotas_rad)
                + list(self.etiquetas)
                + list(self.perfiles) + list(self.niveles)
-               + list(self.llamadas) + list(self.indices))
+               + list(self.llamadas) + list(self.indices)
+               + list(self.bim_tables))
         if self.cajetin is not None:
             out.append(self.cajetin)
         return out
@@ -1853,7 +2032,10 @@ class Composicion:
         from dataclasses import asdict
         d = {"name": self.name, "paper": self.paper,
              "landscape": self.landscape, "margin_mm": self.margin_mm,
-             "frames": [asdict(f) for f in self.frames]}
+             # hybrid and the title options only when set: a sheet
+             # without them saves byte for byte as before
+             # (tests/test_igz_formats_unchanged.py).
+             "frames": [_frame_record(f) for f in self.frames]}
         if self.paper not in LEGACY_PAPERS:
             # ANSI, ARCH or a hand-sized paper: 0.6.4.2 and older read
             # ``paper`` straight into their ISO table, so they get the
@@ -1887,7 +2069,8 @@ class Composicion:
                          ("perfiles", self.perfiles),
                          ("niveles", self.niveles),
                          ("llamadas", self.llamadas),
-                         ("indices", self.indices)):
+                         ("indices", self.indices),
+                         ("bim_tables", self.bim_tables)):
             if lst:
                 d[key] = [asdict(it) for it in lst]
         if self.cajetin is not None:
@@ -1901,6 +2084,8 @@ class Composicion:
             d["folder_id"] = self.folder_id
         if not self.print_in_all:
             d["print_in_all"] = False
+        if self.uid:
+            d["uid"] = self.uid
         return d
 
     @classmethod
@@ -1934,6 +2119,7 @@ class Composicion:
         c.niveles = _items(NivelItem, d.get("niveles"))
         c.llamadas = _items(LlamadaItem, d.get("llamadas"))
         c.indices = _items(IndiceLaminas, d.get("indices"))
+        c.bim_tables = _items(TablaBim, d.get("bim_tables"))
         c.cotas = _items(CotaItem, d.get("cotas"))
         if isinstance(d.get("cajetin"), dict):
             c.cajetin = _build(Cajetin, d["cajetin"])
@@ -1944,6 +2130,7 @@ class Composicion:
         fid = d.get("folder_id")
         c.folder_id = str(fid) if fid is not None else None
         c.print_in_all = bool(d.get("print_in_all", True))
+        c.uid = str(d.get("uid") or "")
         _migrate_fixed_scale_labels(c)
         return c
 
@@ -2060,14 +2247,79 @@ FIELD_NAMES = {
     "nombre": ("name", "planname", "sheet_name"),   # {sheet} is the LÁMINA row
     "hoja": ("page", "blatt"),
     "total": ("total", "gesamt"),
+    # The frame's view: its name, its path through the Scenes folders and
+    # the folders alone — the pieces of a title that tells «Plan new» of
+    # the ground floor from «Plan new» of the first floor.
+    "vista": ("view", "ansicht"),
+    "ruta": ("view_path", "ansichtspfad"),
+    "carpeta": ("view_folder", "ansichtsordner"),
+    # The sheet set being printed or exported (#1519); "" otherwise.
+    "juego": ("set", "plansatz"),
 }
 
 
+#: Frame fields saved only when they differ from their default (#1691):
+#: a frame that keeps today's title rule saves byte for byte as before.
+_FRAME_OPTIONAL = {"title_source": "", "title_path_sep": " / ",
+                   "title_path_levels": 0, "title_path_strip": False,
+                   "hybrid": False}
+
+
+def _frame_record(frame) -> dict:
+    """A view frame as the document stores it, without the optional title
+    fields at their defaults (older readers never see a new key)."""
+    from dataclasses import asdict
+    return {k: v for k, v in asdict(frame).items()
+            if k not in _FRAME_OPTIONAL or v != _FRAME_OPTIONAL[k]}
+
+
+def frame_view_folders(frame, scene=None) -> list:
+    """The Scenes-tab folders the frame's scene sits in, from the top
+    down, as the frame's path options trim them (innermost
+    ``title_path_levels``, sorting numbers left out with
+    ``title_path_strip``). ``[]`` for a frame that shows no saved scene, a
+    scene at the top level, or when no model is at hand (``scene`` None
+    and none in the field context)."""
+    import re
+    scene = scene if scene is not None else _FIELD_CTX.get("scene")
+    key = getattr(frame, "view_key", "") or ""
+    if scene is None or not key.startswith("scene:"):
+        return []
+    view = next((v for v in getattr(scene, "saved_views", None) or ()
+                 if getattr(v, "name", None) == key[6:]), None)
+    if view is None:
+        return []
+    from core.scene_folders import folder_of, folder_parent
+    out: list = []
+    folder = folder_of(scene, view)
+    while folder and folder not in out:          # folder_parent breaks loops
+        out.insert(0, folder)
+        folder = folder_parent(scene, folder)
+    levels = int(getattr(frame, "title_path_levels", 0) or 0)
+    if levels > 0:
+        out = out[-levels:]
+    if getattr(frame, "title_path_strip", False):
+        out = [re.sub(r"^\d+[\s._\-]+", "", f) or f for f in out]
+    return out
+
+
+def frame_view_path(frame, name: str, scene=None) -> tuple:
+    """``(path, folders)`` of the frame's view: the folders and ``name``
+    joined with the frame's separator, and the folders alone."""
+    sep = getattr(frame, "title_path_sep", " / ")
+    sep = " / " if sep is None or sep == "" else sep
+    folders = frame_view_folders(frame, scene)
+    return sep.join(folders + [name]), sep.join(folders)
+
+
 def set_field_context(comp=None, scene=None, path=None, index=None,
-                      total=None) -> None:
+                      total=None, set_name: str = "") -> None:
+    """What the next sheet drawn knows about itself. ``index`` / ``total``
+    are its place and the count in what is being drawn — the document, or
+    the sheet set being printed (``set_name``, #1519)."""
     _FIELD_CTX.clear()
     _FIELD_CTX.update(comp=comp, scene=scene, path=path, index=index,
-                      total=total)
+                      total=total, set_name=set_name or "")
 
 
 def field_values(frame_uid: str = "") -> dict:
@@ -2099,11 +2351,17 @@ def field_values(frame_uid: str = "") -> dict:
         if caj is None:
             return ""
         import unicodedata
+
+        def plain(text) -> str:
+            text = unicodedata.normalize("NFKD", str(text).strip().lower())
+            return "".join(ch for ch in text if not unicodedata.combining(ch))
+        # A new title block labels its rows in the interface's language
+        # (PROJETO, PROJET, PROGETTO…): every catalogue's spelling counts,
+        # not only the Spanish, English and German names of FIELD_NAMES.
         names = {es, *FIELD_NAMES[es]}
+        names |= {plain(n) for n in translations_of(Cajetin.FIELD_LABELS[es])}
         for r in getattr(caj, "campos", None) or []:
-            label = unicodedata.normalize("NFKD", str(r[0]).strip().lower())
-            label = "".join(ch for ch in label if not unicodedata.combining(ch))
-            if label in names:
+            if plain(r[0]) in names:
                 return str(r[1] or "")
         return getattr(caj, es, "") or ""
 
@@ -2118,7 +2376,13 @@ def field_values(frame_uid: str = "") -> dict:
         "archivo": Path(str(path)).stem if path else "",
         "hoja": str(idx + 1) if idx is not None else "",
         "total": str(total) if total else "",
+        "juego": str(_FIELD_CTX.get("set_name") or ""),
     }
+    view = (main.view_key[6:] if main is not None
+            and main.view_key.startswith("scene:") else "")
+    vals["vista"] = view
+    vals["ruta"], vals["carpeta"] = (frame_view_path(main, view) if view
+                                     else ("", ""))
     for es, names in FIELD_NAMES.items():
         for name in names:
             vals.setdefault(name, vals[es])
@@ -2144,8 +2408,9 @@ _FIELD_RE = None
 
 def expand_fields(text, frame_uid: str = "") -> str:
     """Replace ``{proyecto}``, ``{lamina}``, ``{escala}``, ``{escena}``,
-    ``{fecha}``, ``{archivo}``, ``{autor}``, ``{nombre}``, ``{hoja}`` and
-    ``{total}`` — or their English and German names, see ``FIELD_NAMES`` —
+    ``{fecha}``, ``{archivo}``, ``{autor}``, ``{nombre}``, ``{hoja}``,
+    ``{total}`` and ``{juego}`` (the sheet set printed) — or their English
+    and German names, see ``FIELD_NAMES`` —
     with the sheet's live values (QGIS-style dynamic text).
     Unknown fields — the scale label's ``{n}`` included — stay as typed."""
     global _FIELD_RE
@@ -2154,11 +2419,61 @@ def expand_fields(text, frame_uid: str = "") -> str:
     import re
     if _FIELD_RE is None:
         _FIELD_RE = re.compile(r"\{([A-Za-z_]+)\}")
+    if "{bim:" in text:
+        text = expand_bim_fields(text, frame_uid)
     vals = field_values(frame_uid)
 
     def rep(m):
         return vals.get(m.group(1).lower(), m.group(0))
     return _FIELD_RE.sub(rep, text)
+
+
+_BIM_FIELD_RE = None
+
+
+def expand_bim_fields(text: str, frame_uid: str = "") -> str:
+    """Replace every ``{bim:<selection>.<property>}`` with a value read
+    live from the model's BIM objects (#1718, Discussion #1891):
+    ``{bim:IfcWindow.count}``, ``{bim:IfcSlab.area}``,
+    ``{bim:layer=Walls.IfcWall.volume}``, ``{bim:name="W0.1".width}``.
+    The syntax is :func:`core.bim_table.parse_field`'s; the numbers are a
+    BIM table's for the same objects.
+
+    In a text bound to a view frame (and a frame's title) only what that
+    frame's scene shows counts: objects on a layer the scene hides are
+    left out. Elsewhere the whole model counts. A field that does not
+    parse stays as typed, so a mistake shows on paper."""
+    global _BIM_FIELD_RE
+    import re
+    from core.bim_table import bim_field, scene_elements
+    if _BIM_FIELD_RE is None:
+        _BIM_FIELD_RE = re.compile(r"\{bim:([^{}]*)\}", re.IGNORECASE)
+    scene = _FIELD_CTX.get("scene")
+    elements = scene_elements(scene)
+    hidden = _frame_hidden_layers(frame_uid, scene)
+    if hidden:
+        elements = [e for e in elements if e.get("layer") not in hidden]
+
+    def rep(m):
+        value = bim_field(m.group(1), elements)
+        return m.group(0) if value is None else value
+    return _BIM_FIELD_RE.sub(rep, text)
+
+
+def _frame_hidden_layers(frame_uid: str, scene) -> set:
+    """The layers the scene of frame ``frame_uid`` hides (none for a live
+    view or an unbound text)."""
+    if not frame_uid or scene is None:
+        return set()
+    comp = _FIELD_CTX.get("comp")
+    frame = next((f for f in getattr(comp, "frames", []) or []
+                  if f.uid == frame_uid), None)
+    if frame is None or not frame.view_key.startswith("scene:"):
+        return set()
+    name = frame.view_key[6:]
+    view = next((v for v in getattr(scene, "saved_views", []) or []
+                 if getattr(v, "name", None) == name), None)
+    return set(getattr(view, "hidden_layers", None) or ())
 
 
 class ComposerCommand:
@@ -2224,6 +2539,8 @@ class AddItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
@@ -2278,6 +2595,8 @@ class RemoveItemCommand(ComposerCommand):
             return self.comp.llamadas
         if isinstance(self.item, IndiceLaminas):
             return self.comp.indices
+        if isinstance(self.item, TablaBim):
+            return self.comp.bim_tables
         return None
 
     def do(self) -> None:
@@ -2447,7 +2766,8 @@ def apply_frame_camera(camera, frame: MarcoVista,
                        saved_view=None, scene=None) -> None:
     """Point ``camera`` (an OrbitCamera) at the frame's view, parallel, at
     exact scale. Mutates the camera (and layer visibility when a saved view
-    is given) — callers snapshot/restore around this; see
+    is given, the active section box for a standard view) — callers
+    snapshot/restore around this; see
     ``views/composer.py``."""
     if saved_view is not None and scene is not None:
         saved_view.apply(scene, camera)
@@ -2458,6 +2778,10 @@ def apply_frame_camera(camera, frame: MarcoVista,
             # A standard view on a sheet is the plain elevation or plan,
             # whatever oblique view the live camera shows (#1257).
             camera.oblique = None
+        if scene is not None and hasattr(scene, "set_active_section_box"):
+            # And of the whole model, whatever box cuts the live view
+            # (#1733): only a scene brings a box to a sheet.
+            scene.set_active_section_box(None)
         if key in ("top", "bottom"):
             # The interactive preset stops at 89° to dodge the lookAt
             # singularity with up = +Z. On paper that 1° writes double

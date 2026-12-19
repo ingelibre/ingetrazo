@@ -1559,7 +1559,7 @@ def _same_cycle(c1: list[QVector3D], c2: list[QVector3D]) -> bool:
 
 def find_cycles_through(
     edges: Iterable[Edge], a: QVector3D, b: QVector3D, max_results: int = 2,
-    key=None, graph: Optional["CycleGraph"] = None,
+    key=None, graph: Optional["CycleGraph"] = None, max_len: int = 32,
 ) -> list[list[QVector3D]]:
     """Up to ``max_results`` distinct minimal cycles through segment ``a``–``b``.
 
@@ -1568,6 +1568,8 @@ def find_cycles_through(
     cycle is the smallest; the second is the smallest found after removing the
     first's interior nodes, which routes the search to the other side. This is
     what stops auto-facing from creating only one of the two triangles.
+
+    A cycle of more than ``max_len`` corners is not an answer.
     """
     # One adjacency for both searches: the second one (the other side)
     # skips the first cycle's interior nodes instead of rebuilding the graph
@@ -1582,14 +1584,14 @@ def find_cycles_through(
     # one segment after another over the same list.
     direct = graph is not None
     adj = graph.adj if direct else _cycle_adjacency(edges, ka, kb, key)
-    first = _smallest_cycle(adj, a, b, ka, kb, direct=direct)
+    first = _smallest_cycle(adj, a, b, ka, kb, max_len, direct=direct)
     if first is None:
         return []
     cycles = [first]
     if max_results >= 2:
         interior = {_key(v) for v in first} - {ka, kb}
         if interior:
-            second = _smallest_cycle(adj, a, b, ka, kb, skip=interior,
+            second = _smallest_cycle(adj, a, b, ka, kb, max_len, skip=interior,
                                      direct=direct)
             if second is not None and not _same_cycle(second, first):
                 cycles.append(second)
@@ -1849,13 +1851,12 @@ def _point_in_face_solid(face: Face, point: QVector3D) -> bool:
 
 
 def winding_footprint(mesh):
-    """How the faces of a flat drawing face BEFORE an edit, for
-    :func:`orient_coplanar_faces` to respect afterwards: ``(face, normal,
-    outer, holes)`` per face, positions copied (a face the edit removes may
-    not keep its loop), plus its bounding box for a cheap first test.
-    ``None`` where the orientation pass never runs — a 3D model, or one
-    past the heal cap."""
-    if len(mesh.faces) > _HEAL_FACE_CAP or not _mesh_is_flat(mesh):
+    """How the faces face BEFORE an edit, for :func:`heal_overlapping_faces`
+    to respect afterwards: ``(face, normal, outer, holes)`` per face,
+    positions copied (a face the edit removes may not keep its loop), plus
+    its bounding box for a cheap first test. ``None`` past the heal cap,
+    where the heal never runs."""
+    if len(mesh.faces) > _HEAL_FACE_CAP:
         return None
     out = []
     for f in mesh.faces:
@@ -2814,8 +2815,30 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
     #    winding the user traced; on a closed solid, orient per face (and
     #    re-mark interior partitions). No-op on open meshes.
     if not flat:
+        from core.mesh import turn_face_over
         from core.orient import orient_outward
         orient_outward(mesh)
+        # ...but a piece the edit cut from a face that was there looks the
+        # way she did. Parity read the overlap of two crossing boxes as a
+        # void and turned Intersect Faces' pieces inside it inwards (#1867).
+        if footprint is not None:
+            owned = {id(f) for f, *_ in footprint}
+            misread = False
+            for f in mesh.faces:
+                if id(f) in owned:
+                    continue
+                old_n = _footprint_normal(footprint, f)
+                if old_n is not None and QVector3D.dotProduct(f.normal(), old_n) < 0:
+                    turn_face_over(f)
+                    misread = True
+            if misread:
+                # The same reading turned the whole faces inside the overlap
+                # that no edge cut (a box's end sunk in the other): back too.
+                alive = {id(f) for f in mesh.faces}
+                for f, old_n, *_ in footprint:
+                    if (id(f) in alive
+                            and QVector3D.dotProduct(f.normal(), old_n) < 0):
+                        turn_face_over(f)
     return removed
 
 

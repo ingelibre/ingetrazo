@@ -1094,23 +1094,59 @@ class BaseMapPanel(QWidget):
             self._on_cloud_color_changed)
         grid.addWidget(QLabel(tr("Colour")), 19, 0)
         grid.addWidget(self._cloud_color, 19, 1)
-        self._cloud_size = QSpinBox()
+        # A slider, the size shown live in every view while it is dragged
+        # and ONE undo step when it is let go (the Explode slider's way);
+        # a click on the track or an arrow key is a step of its own.
+        self._cloud_size = QSlider(Qt.Horizontal)
+        style_slider(self._cloud_size)
         self._cloud_size.setRange(1, 10)
-        self._cloud_size.setSuffix(" px")
+        self._cloud_size.setPageStep(2)
         self._cloud_size.setValue(2)
         self._cloud_size.setEnabled(False)
+        self._cloud_size_value = QLabel("2 px")
+        self._cloud_size_value.setMinimumWidth(36)
+        self._cloud_size_drag = None    # [(cloud, size before)] mid-drag
+        self._cloud_size.sliderPressed.connect(self._on_cloud_size_press)
         self._cloud_size.valueChanged.connect(self._on_cloud_size_changed)
+        self._cloud_size.sliderReleased.connect(self._on_cloud_size_release)
+        size_row = QHBoxLayout()
+        size_row.setContentsMargins(0, 0, 0, 0)
+        size_row.addWidget(self._cloud_size, 1)
+        size_row.addWidget(self._cloud_size_value)
         grid.addWidget(QLabel(tr("Point size")), 20, 0)
-        grid.addWidget(self._cloud_size, 20, 1)
+        grid.addLayout(size_row, 20, 1)
+        # The same switch as Tools ▸ Inferences ▸ Point clouds, where the
+        # cloud is: the cursor stops catching on a dense scan to reach the
+        # model behind it. Remembered with the other inferences.
+        self._cloud_snap = QCheckBox(tr("Snap to points"))
+        self._cloud_snap.setEnabled(False)
+        self._cloud_snap.setChecked(True)
+        self._cloud_snap.setToolTip(tr("Snap to the points of point clouds."))
+        self._cloud_snap.toggled.connect(self._on_toggle_cloud_snap)
+        grid.addWidget(self._cloud_snap, 21, 0, 1, 2)
         self._cloud_remove = QPushButton(tr("Remove point clouds"))
         self._cloud_remove.setEnabled(False)
         self._cloud_remove.clicked.connect(self._on_remove_clouds)
-        grid.addWidget(self._cloud_remove, 21, 0, 1, 2)
+        grid.addWidget(self._cloud_remove, 22, 0, 1, 2)
+        # A linked cloud (georef/copc_cloud.py) whose file could not be
+        # opened: what is wrong, and the way to point it at its file again.
+        # Enabled only while there is one.
+        self._cloud_links = QLabel("")
+        self._cloud_links.setWordWrap(True)
+        theme_style(self._cloud_links, "color:{muted}; font-size:11px;")
+        grid.addWidget(self._cloud_links, 23, 0, 1, 2)
+        self._cloud_relocate = QPushButton(tr("Relocate…"))
+        self._cloud_relocate.setEnabled(False)
+        self._cloud_relocate.setToolTip(tr(
+            "Find the file of a linked point cloud that was moved or "
+            "renamed, or is on another computer."))
+        self._cloud_relocate.clicked.connect(self._on_relocate_cloud)
+        grid.addWidget(self._cloud_relocate, 24, 0, 1, 2)
 
         self._attribution = QLabel("")
         self._attribution.setWordWrap(True)
         theme_style(self._attribution, "color:{muted}; font-size:10px; margin-top:4px;")
-        grid.addWidget(self._attribution, 22, 0, 1, 2)
+        grid.addWidget(self._attribution, 25, 0, 1, 2)
 
         self._restore_saved_source()
         self._sync_from_scene()
@@ -1599,8 +1635,55 @@ class BaseMapPanel(QWidget):
         if mode:
             self._set_clouds(color_mode=mode)
 
+    def _on_cloud_size_press(self) -> None:
+        """A drag of «Point size» begins (here or on the Site and terrain
+        tab's slider, which hands its drag to this one): what each cloud
+        has, to put back before the release makes its one step."""
+        self._cloud_size_drag = [(c, c.point_size)
+                                 for c in self._point_clouds()]
+
     def _on_cloud_size_changed(self, value: int) -> None:
-        self._set_clouds(point_size=float(value))
+        self._cloud_size_value.setText(f"{value} px")
+        drag = self._cloud_size_drag
+        if drag is None:
+            # A click on the track, an arrow key, the wheel: one step each.
+            self._set_clouds(point_size=float(value))
+            return
+        # Mid-drag: every view shows the new size, nothing is a step yet.
+        for cloud, _before in drag:
+            cloud.point_size = float(value)
+        self._repaint_views()
+
+    def _on_cloud_size_release(self) -> None:
+        drag, self._cloud_size_drag = self._cloud_size_drag, None
+        if drag is None:
+            return
+        value = float(self._cloud_size.value())
+        for cloud, before in drag:
+            cloud.point_size = before       # the preview was not a step…
+        if any(before != value for _cloud, before in drag):
+            self._set_clouds(point_size=value)      # …this is
+        else:
+            self._repaint_views()
+
+    def _repaint_views(self) -> None:
+        """Draw again every view of the project in front (its four of a
+        split layout too), not only the window's own."""
+        win = self._window
+        shown = getattr(win, "shown_viewports", None)
+        for vp in shown() if callable(shown) else [win.viewport]:
+            vp.update()
+
+    def _on_toggle_cloud_snap(self, on: bool) -> None:
+        """Tools ▸ Inferences ▸ Point clouds, from here: the window's own
+        handler remembers it and ticks the menu (it calls back
+        :meth:`sync_point_clouds`, which finds this box as it is)."""
+        handler = getattr(self._window, "_on_inference_toggled", None)
+        if callable(handler):
+            handler("point_cloud", bool(on))
+            return
+        from core.snap import set_snap_toggle_enabled
+        set_snap_toggle_enabled("point_cloud", bool(on))
 
     def _on_remove_clouds(self) -> None:
         clouds = self._point_clouds()
@@ -1612,17 +1695,35 @@ class BaseMapPanel(QWidget):
         vp.update()
         self.sync_point_clouds()
 
+    def _relocate_target(self):
+        """The linked cloud «Relocate…» acts on: of those whose file could
+        not be opened, a selected one first, else the first; ``None``."""
+        scene = self._window.viewport.scene
+        lost = [c for c in self._point_clouds() if c.streamed
+                and c.status not in ("ready", "pending")]
+        chosen = [c for c in lost if c in scene.selection]
+        return (chosen or lost or [None])[0]
+
+    def _on_relocate_cloud(self) -> None:
+        cloud = self._relocate_target()
+        relocate = getattr(self._window, "relocate_point_cloud", None)
+        if cloud is not None and callable(relocate):
+            relocate(cloud)
+        self.sync_point_clouds()
+
     def sync_point_clouds(self) -> None:
         """Mirror the document's point clouds into the controls (after an
         import, an undo, opening a document), signals blocked."""
         from PySide6.QtCore import QSignalBlocker
+        from core.snap import snap_toggle_enabled
         clouds = self._point_clouds()
         have = bool(clouds)
         widgets = (self._clouds, self._cloud_color, self._cloud_size,
-                   self._cloud_remove)
+                   self._cloud_snap, self._cloud_remove)
         blockers = [QSignalBlocker(w) for w in widgets]
         for w in widgets:
             w.setEnabled(have)
+        self._cloud_snap.setChecked(snap_toggle_enabled("point_cloud"))
         if have:
             first = clouds[0]
             self._clouds.setChecked(any(c.visible for c in clouds))
@@ -1630,9 +1731,23 @@ class BaseMapPanel(QWidget):
             if index >= 0:
                 self._cloud_color.setCurrentIndex(index)
             self._cloud_size.setValue(int(round(first.point_size)))
+            self._cloud_size_value.setText(f"{self._cloud_size.value()} px")
         else:
             self._clouds.setChecked(False)
         del blockers
+        # The linked clouds whose file could not be opened, said one a line.
+        lost = [c.status_text() for c in clouds if c.streamed
+                and c.status not in ("ready", "pending")]
+        self._cloud_links.setText("\n".join(t for t in lost if t))
+        self._cloud_links.setVisible(bool(lost))
+        self._cloud_relocate.setEnabled(self._relocate_target() is not None)
+        # Entity Info says what a selected cloud's link is: it follows the
+        # link as this tab does — the loader found the file, Relocate…,
+        # an undo (each of them calls this).
+        info = getattr(getattr(self._window, "tray", None), "entity_info",
+                       None)
+        if info is not None:
+            info.follow_cloud_links()
         self.changed.emit()
 
     def sync_photo_mesh(self) -> None:
@@ -6848,6 +6963,55 @@ class ShadowsPanel(QWidget):
         self._window.viewport.update()
 
 
+class _PathField(QLineEdit):
+    """A file's path on one line, read only: cut in the middle to fit the
+    tray (the drive and the file's name stay in sight), whole in its
+    tooltip, and whole while it has the focus — a click there selects and
+    copies the path itself, not the cut one. Never wider than the tray
+    lets it be: a path has no spaces to wrap at."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._whole = ""
+        self.setReadOnly(True)
+        self.setFrame(False)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        # Read as text beside its caption, not as a box to type into.
+        self.setStyleSheet(
+            "QLineEdit { background: transparent; border: none; padding: 0; }")
+
+    def set_path(self, path: str) -> None:
+        self._whole = str(path or "")
+        self.setToolTip(self._whole)
+        self._show()
+
+    def path(self) -> str:
+        return self._whole
+
+    def _show(self) -> None:
+        if self.hasFocus():
+            text = self._whole
+        else:
+            room = self.contentsRect().width() - 6     # the text's margins
+            text = self.fontMetrics().elidedText(self._whole, Qt.ElideMiddle,
+                                                 max(0, room))
+        if text != self.text():
+            self.setText(text)
+            self.setCursorPosition(0)
+
+    def focusInEvent(self, event) -> None:        # noqa: N802 — Qt override
+        self._show()                    # whole first: Tab then selects it all
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event) -> None:       # noqa: N802 — Qt override
+        super().focusOutEvent(event)
+        self._show()
+
+    def resizeEvent(self, event) -> None:         # noqa: N802 — Qt override
+        super().resizeEvent(event)
+        self._show()
+
+
 class EntityInfoPanel(QWidget):
     """Facts and editable properties of the current selection."""
 
@@ -6975,6 +7139,14 @@ class EntityInfoPanel(QWidget):
         mat_row.addWidget(self._mat_btn)
         mat_row.addStretch(1)
         lay.addLayout(mat_row)
+        # A LINKED point cloud (georef/copc_cloud.py): the file it reads its
+        # points from, and what to do when the file is not where the link
+        # says (#1920) — after the import's message is gone, nothing else
+        # tells a linked cloud from an embedded one.
+        self._cloud = None               # the linked cloud the rows show
+        self._links_shown = ()           # its links, as last shown
+        self._cloud_row = self._build_cloud_row()
+        lay.addWidget(self._cloud_row)
         row = QHBoxLayout()
         self._layer_caption = QLabel(tr("Layer:"))
         self._layer_box = QComboBox()
@@ -7025,6 +7197,26 @@ class EntityInfoPanel(QWidget):
         flags_row.addWidget(self._soft_check)
         flags_row.addStretch(1)
         lay.addLayout(flags_row)
+        self._selection_actions = QWidget()
+        actions = QHBoxLayout(self._selection_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        self._visibility_button = QToolButton()
+        self._visibility_button.clicked.connect(self._toggle_selection_visibility)
+        actions.addWidget(self._visibility_button)
+        self._lock_button = QToolButton()
+        self._lock_button.clicked.connect(self._toggle_selection_lock)
+        actions.addWidget(self._lock_button)
+        self._cast_shadows_button = QToolButton()
+        self._receive_shadows_button = QToolButton()
+        for button, casting in ((self._cast_shadows_button, True),
+                                (self._receive_shadows_button, False)):
+            button.setCheckable(True)
+            button.clicked.connect(
+                lambda _checked=False, cast=casting: self._toggle_shadows(cast))
+            actions.addWidget(button)
+        actions.addStretch()
+        lay.addWidget(self._selection_actions)
+        self._selection_actions.hide()
         # One caption column, so the name, count and layer fields start
         # at the same x (they sat at three different ones).
         fm = self._layer_caption.fontMetrics()
@@ -7033,13 +7225,13 @@ class EntityInfoPanel(QWidget):
             tr("Segments:"), tr("Radius:"), tr("Front:"), tr("Back:"),
             tr("Material:"), tr("Layer:"), tr("Copies:"), tr("Distance:"),
             tr("Total:"), tr("Angle:"), tr("Text:"), tr("Font:"),
-            tr("Height:"), tr("Thickness:"))) + 4
+            tr("Height:"), tr("Thickness:"), f"{tr('File')}:")) + 4
         for cap in (self._name_caption, self._def_caption,
                     self._seg_caption, self._radius_caption,
                     self._front_caption, self._back_caption,
                     self._mat_caption, self._layer_caption,
                     self._copies_caption, self._step_caption,
-                    *self._t3d_captions):
+                    self._cloud_file_caption, *self._t3d_captions):
             cap.setFixedWidth(cap_w)
         # A steady height. Selecting something used to resize this panel —
         # one line for nothing, two for an edge, four and a layer row for a
@@ -7070,6 +7262,7 @@ class EntityInfoPanel(QWidget):
         self._back_btn.hide()
         self._mat_caption.hide()
         self._mat_btn.hide()
+        self._cloud_row.hide()
         self._hidden_check.hide()
         self._locked_check.hide()
         self._soft_check.hide()
@@ -7122,13 +7315,112 @@ class EntityInfoPanel(QWidget):
         self._refresh_material(sel)
         self._first_row.setVisible(self._named is not None
                                    or self._curve is not None)
+        self._refresh_cloud(sel)
         self._refresh_layer(sel)
         self._refresh_opening(sel)
         self._refresh_array(sel)
         self._refresh_text3d(sel)
         self._refresh_flags(sel)
         self._refresh_soft(sel)
+        self._refresh_selection_actions(sel)
         self._update_minimum_height()
+
+    # ---- Point cloud ----------------------------------------------------------
+    def _build_cloud_row(self) -> QWidget:
+        box = QWidget()
+        col = QVBoxLayout(box)
+        col.setContentsMargins(0, 0, 0, 0)
+        file_row = QHBoxLayout()
+        file_row.setContentsMargins(0, 0, 0, 0)
+        self._cloud_file_caption = QLabel(f"{tr('File')}:")
+        self._cloud_path = _PathField()
+        file_row.addWidget(self._cloud_file_caption)
+        file_row.addWidget(self._cloud_path, 1)
+        col.addLayout(file_row)
+        buttons = FlowLayout(spacing=4)          # wraps in a narrow tray
+        self._cloud_reveal = QPushButton(tr("Show in folder"))
+        self._cloud_reveal.setToolTip(tr(
+            "Open the folder that holds this file, with the file picked out"))
+        self._cloud_reveal.clicked.connect(self._on_cloud_reveal)
+        # The Site and terrain tab's button, for this very cloud.
+        self._cloud_relocate = QPushButton(tr("Relocate…"))
+        self._cloud_relocate.setToolTip(tr(
+            "Find the file of a linked point cloud that was moved or "
+            "renamed, or is on another computer."))
+        self._cloud_relocate.clicked.connect(self._on_cloud_relocate)
+        buttons.addWidget(self._cloud_reveal)
+        buttons.addWidget(self._cloud_relocate)
+        col.addLayout(buttons)
+        return box
+
+    def _refresh_cloud(self, sel: list) -> None:
+        """One LINKED point cloud: its file, «Show in folder» while the
+        link has the file open, «Relocate…» while it has not."""
+        from georef.copc_cloud import READY
+        from georef.pointcloud import CloudBase
+        one = (sel[0] if len(sel) == 1 and isinstance(sel[0], CloudBase)
+               and sel[0].streamed else None)
+        self._cloud = one
+        self._links_shown = self._cloud_links()
+        self._cloud_row.setVisible(one is not None)
+        if one is None:
+            return
+        self._cloud_path.set_path(one.path)
+        ready = one.status == READY
+        self._cloud_reveal.setEnabled(ready)
+        self._cloud_relocate.setEnabled(not ready)
+
+    def _cloud_links(self) -> tuple:
+        """The links of the point clouds selected now, as far as the panel
+        shows them — to tell when it no longer does
+        (:meth:`follow_cloud_links`). A walk over the document's clouds,
+        not over the selection: a few clouds, maybe thousands of faces."""
+        scene = getattr(getattr(self._window, "viewport", None), "scene",
+                        None)
+        if scene is None:
+            return ()
+        sel = scene.selection
+        return tuple((c.uid, getattr(c, "status", None),
+                      getattr(c, "path", None), c.point_count)
+                     for c in getattr(scene, "point_clouds", None) or ()
+                     if c in sel)
+
+    def follow_cloud_links(self) -> None:
+        """Say again what a selected point cloud's link is when it changed
+        since the panel last said it. The loader finding the file after a
+        document opened changes neither the selection nor the document, so
+        nothing else refreshes the panel then; Relocate… and its undo do
+        change the document, but only at the views' next frame. The Site
+        and terrain tab calls this where it mirrors the clouds itself
+        (``BaseMapPanel.sync_point_clouds``)."""
+        if self._cloud_links() != self._links_shown:
+            self.refresh()
+
+    def _on_cloud_reveal(self) -> None:
+        """«Show in folder»: Explorer, Finder or the file manager with the
+        file picked out — File ▸ Open File Location's own
+        (``core.desktop_open.reveal_in_folder``). Only for a file the link
+        has OPEN: a path where no file was found, or on another computer of
+        the network that the user never pointed at, is never touched —
+        asking whether such a path exists logs in to that computer
+        (``georef.copc_cloud``, «Network paths»)."""
+        from georef.copc_cloud import READY
+        cloud = self._cloud
+        if cloud is None or cloud.status != READY:
+            return
+        from core import desktop_open
+        desktop_open.reveal_in_folder(cloud.path)
+
+    def _on_cloud_relocate(self) -> None:
+        """«Relocate…» for this cloud: the window's own (a file dialog, one
+        undo step), as the Site and terrain tab runs it."""
+        from georef.copc_cloud import READY
+        cloud = self._cloud
+        relocate = getattr(self._window, "relocate_point_cloud", None)
+        if cloud is None or cloud.status == READY or not callable(relocate):
+            return
+        relocate(cloud)
+        self.follow_cloud_links()
 
     # ---- 3D text --------------------------------------------------------------
     def _build_text3d_row(self) -> QWidget:
@@ -7413,6 +7705,83 @@ class EntityInfoPanel(QWidget):
             count = max(1, int(rec.get("count", 1)))
             self._edit_array({"mode": "x",
                               "angle": 360.0 * sign / (count + 1)})
+
+    def _refresh_selection_actions(self, selection) -> None:
+        from core.history import _is_hidden
+        from views.outliner import mark_icon
+
+        hideable = [e for e in selection if isinstance(e, (Edge, Face, Group))]
+        groups = [e for e in selection if isinstance(e, Group)]
+        self._selection_actions.setVisible(bool(hideable))
+        single_group = len(selection) == 1 and bool(groups)
+        self._visibility_button.setVisible(bool(hideable) and not single_group)
+        hidden = bool(hideable) and all(_is_hidden(e) for e in hideable)
+        self._visibility_button.setIcon(mark_icon("eye_off" if hidden else "eye"))
+        tip = tr("Show selection") if hidden else tr("Hide selection")
+        self._visibility_button.setToolTip(tip)
+        self._visibility_button.setAccessibleName(tip)
+        self._lock_button.setVisible(bool(groups) and not single_group)
+        locked = any(g.locked for g in groups)
+        self._lock_button.setIcon(mark_icon("lock" if locked else "lock_open"))
+        tip = tr("Unlock selected objects") if locked else tr("Lock selected objects")
+        self._lock_button.setToolTip(tip)
+        self._lock_button.setAccessibleName(tip)
+
+        from views.icons import _ink, icon_resolutions, tool_icon
+        # The two shadow icons are drawn once per theme ink and screen
+        # scale, not on every refresh: an Undo refreshes the panel twice,
+        # and drawing them each time cost ~3 ms per Undo (18-12).
+        icon_key = (_ink().rgba(), icon_resolutions())
+        redraw = getattr(self, "_shadow_icon_key", None) != icon_key
+        self._shadow_icon_key = icon_key
+        for button, field, icon, enable, disable in (
+            (self._cast_shadows_button, "casts_shadows", "shadows",
+             tr("Cast shadows"), tr("Don't cast shadows")),
+            (self._receive_shadows_button, "receives_shadows", "receive_shadows",
+             tr("Receive shadows"), tr("Don't receive shadows")),
+        ):
+            enabled = bool(groups) and all(getattr(g, field) for g in groups)
+            button.setVisible(bool(groups))
+            button.setChecked(enabled)
+            if redraw:
+                button.setIcon(tool_icon(icon))
+            button.setToolTip(disable if enabled else enable)
+            button.setAccessibleName(disable if enabled else enable)
+
+    def _toggle_shadows(self, casting: bool) -> None:
+        from core.history import GroupShadowCommand
+
+        viewport = self._window.viewport
+        groups = [g for g in viewport.scene.selection if isinstance(g, Group)]
+        if not groups:
+            return
+        field = "casts_shadows" if casting else "receives_shadows"
+        enabled = not all(getattr(g, field) for g in groups)
+        viewport.history.execute(GroupShadowCommand(
+            groups, casting=casting, enabled=enabled))
+        self._refresh_selection_actions(viewport.scene.selection)
+        viewport.update()
+
+    def _toggle_selection_visibility(self) -> None:
+        from core.history import _is_hidden
+
+        selection = self._window.viewport.scene.selection
+        targets = [e for e in selection if isinstance(e, (Edge, Face, Group))]
+        if targets and all(_is_hidden(e) for e in targets):
+            self._window._on_unhide_selected()
+        elif targets:
+            self._window._on_hide()
+
+    def _toggle_selection_lock(self) -> None:
+        from core.history import LockCommand
+
+        viewport = self._window.viewport
+        groups = [g for g in viewport.scene.selection if isinstance(g, Group)]
+        if any(g.locked for g in groups):
+            viewport.history.execute(LockCommand(groups, False))
+            viewport.update()
+        elif groups:
+            self._window._lock_groups(groups)
 
     # ---- Cut opening --------------------------------------------------------
     def _refresh_opening(self, sel: list) -> None:
@@ -8046,6 +8415,7 @@ class EntityInfoPanel(QWidget):
         from core.image_plane import ImagePlane
         from core.section import SectionPlane
         from core.textlabel import TextLabel
+        from georef.pointcloud import CloudBase
         if not sel:
             return tr("Nothing selected")
         if len(sel) == 1:
@@ -8096,6 +8466,8 @@ class EntityInfoPanel(QWidget):
                 return self._describe_section(e)
             if isinstance(e, ImagePlane):
                 return self._describe_image(e)
+            if isinstance(e, CloudBase):
+                return self._describe_point_cloud(e)
             if isinstance(e, Guide):
                 return self._describe_guide(e)
             if isinstance(e, TextLabel):
@@ -8108,6 +8480,7 @@ class EntityInfoPanel(QWidget):
         if freehand is not None:
             return freehand
         counts = {"faces": 0, "edges": 0, "dimensions": 0, "groups": 0}
+        clouds = linked = 0
         for e in sel:
             if isinstance(e, Face):
                 counts["faces"] += 1
@@ -8117,7 +8490,12 @@ class EntityInfoPanel(QWidget):
                 counts["dimensions"] += 1
             elif isinstance(e, Group):
                 counts["groups"] += 1
+            elif isinstance(e, CloudBase):
+                clouds += 1
+                linked += bool(e.streamed)
         parts = [f"{n} {tr(k)}" for k, n in counts.items() if n]
+        if clouds:
+            parts.append(self._count_clouds(clouds, linked))
         text = f"<b>{tr('Selection')}</b><br>" + ", ".join(parts)
         # The usual totals of a multiple selection: the faces' area and the
         # edges' length (#274) -- skipped past a size where summing them on
@@ -8344,6 +8722,65 @@ class EntityInfoPanel(QWidget):
         if e.locked:
             rows.append(f"{tr('Locked')}: ✓")
         return "<br>".join(rows)
+
+    @classmethod
+    def _describe_point_cloud(cls, cloud) -> str:
+        """One point cloud: linked to its file or embedded in the document —
+        what the import's message said once and nothing said after (#1920)
+        — and what it holds. A linked cloud's file, and what can be done
+        about it, are the rows below (:meth:`_refresh_cloud`)."""
+        import html
+        from georef.pointcloud import source_name
+        name = html.escape(cloud.name or "", quote=False)
+        if cloud.streamed:
+            rows = [f"<b>{tr('Linked point cloud')}</b>"]
+            if name:
+                rows.append(f"{tr('Name')}: {name}")
+            rows.append(f"{tr('Points in the file')}: {cloud.point_count:,}")
+            rows.append(f"{tr('Status')}: "
+                        + html.escape(cls._link_status(cloud), quote=False))
+            return "<br>".join(rows)
+        rows = [f"<b>{tr('Point cloud embedded in the document')}</b>"]
+        if name:
+            rows.append(f"{tr('Name')}: {name}")
+        if cloud.thinned:
+            rows.append(tr("{kept:,} of {total:,} points kept",
+                           kept=cloud.point_count, total=cloud.total_points))
+        else:
+            rows.append(f"{tr('Points')}: {cloud.point_count:,}")
+        # The file's name only, as the document keeps it; a document from
+        # before it was kept knows none.
+        source = source_name(cloud.source)
+        if source:
+            rows.append(f"{tr('Imported from')}: "
+                        + html.escape(source, quote=False))
+        return "<br>".join(rows)
+
+    @staticmethod
+    def _link_status(cloud) -> str:
+        """A linked cloud's link in words: the file open, still being
+        looked for, or why it could not be (``status_text``)."""
+        from georef.copc_cloud import PENDING, READY
+        if cloud.status == READY:
+            return tr("Loaded")
+        if cloud.status == PENDING:
+            return tr("Looking for the file…")
+        return cloud.status_text() or str(cloud.status)
+
+    @staticmethod
+    def _count_clouds(n: int, linked: int) -> str:
+        """Point clouds in a selection of several things, and how many of
+        them are linked: «2 point clouds (1 linked)». One linked has words
+        of its own: in most languages «linked» agrees with how many."""
+        if n == 1:
+            return tr("1 point cloud (linked)") if linked else tr(
+                "1 point cloud")
+        if linked == 1:
+            return tr("{n} point clouds (1 linked)", n=n)
+        if linked:
+            return tr("{n} point clouds ({linked} linked)", n=n,
+                      linked=linked)
+        return tr("{n} point clouds", n=n)
 
     @staticmethod
     def _describe_guide(e) -> str:
@@ -8633,6 +9070,7 @@ class ScenesPanel(QWidget):
         self.thumbs_action.setProperty("icon_key", "scenes_thumbs")
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(self.view_btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))

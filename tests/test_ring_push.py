@@ -132,14 +132,14 @@ def test_ring_pushes_between_levels_land_exactly():
     assert Counter(len(e.faces) for e in sc.mesh.edges)[3] == 24
 
 
-def test_refused_push_tops_out_at_the_reachable_height():
+def test_iris_pushed_past_the_raised_outer_ring_reaches_the_height():
     # The pure eye model: three concentric circles ONLY (the whole disc, so
-    # the first push leaves a closed mesh and the guard is armed). Pushing the
-    # iris (middle annulus) up to the EXACT level of the already-raised outer
-    # ring is digested by the rebuild and refused by the guard. Refusing
-    # outright would leave the user's drag doing nothing, so the COMMIT
-    # bisects down to the furthest height the guard accepts and lands there.
-    # (The drag itself is an overlay now — no pipeline runs until the commit.)
+    # the first push leaves a closed mesh and the guard is armed). The iris
+    # (middle annulus) pushed past the level of the already-raised outer
+    # ring used to be taken for a push THROUGH the ring's top — its outline
+    # sits in that face's opening — and was refused, topping out just below
+    # the level (#1853). It goes the whole way now, a closed solid.
+    from core.orient import signed_volume
     from tools.circle import CircleTool
 
     scene = Scene()
@@ -157,7 +157,11 @@ def test_refused_push_tops_out_at_the_reachable_height():
                     if abs(f.area() - area) < 0.6
                     and all(abs(v.position.z()) < 1e-6 for v in f.loop))
 
-    _push(vp, face_by_area(77.6), 2.0)             # outer ring up 2
+    outer = face_by_area(77.6)
+    # area() is the outer loop's: net areas take the next disc off
+    ring = outer.area() - face_by_area(28.0).area()
+    iris_area = face_by_area(28.0).area() - face_by_area(7.0).area()
+    _push(vp, outer, 2.0)                          # outer ring up 2
     vp.messages.clear()
     iris = face_by_area(28.0)
     pp = PushPullTool()
@@ -174,13 +178,42 @@ def test_refused_push_tops_out_at_the_reachable_height():
     pp.extrusion = 2.4
     pp._commit(vp)
 
-    assert is_closed(scene.mesh)                   # never commits a crack
-    assert len(scene.mesh.faces) != faces_before   # ...and it DID something
-    assert 0.0 < PushPullTool.last_distance < 2.4  # topped out below the level
-    cap_z = {round(v.position.z(), 4)
-             for f in scene.mesh.faces for v in f.loop}
-    assert any(abs(z - PushPullTool.last_distance) < 1e-3 for z in cap_z)
-    assert any("stopped" in m.lower() for m in vp.messages)
+    assert is_closed(scene.mesh)
+    assert abs(PushPullTool.last_distance - 2.4) < 1e-9
+    assert not any("stopped" in m.lower() for m in vp.messages)
+    tops = sorted(round(v.position.z(), 4) for f in scene.mesh.faces
+                  if f.normal().z() > 0.99 for v in f.loop[:1])
+    assert tops[-1] == 2.4 and 2.0 in tops
+    assert abs(signed_volume(scene.mesh)
+               - (ring * 2.0 + iris_area * 2.4)) < 0.05
+
+
+def test_a_refused_push_tops_out_at_the_furthest_accepted_height():
+    """The commit's search: a push the guard refuses at the dragged distance
+    lands at the furthest one it accepts instead of doing nothing (a guard
+    standing in for the solid check refuses past 1.0)."""
+    class _Mesh:
+        def capture_state(self):
+            return None
+
+        def restore_state(self, _s):
+            pass
+
+    tool = PushPullTool()
+    mesh = _Mesh()
+    tried = []
+
+    def mutate(_scene):
+        tried.append(tool.extrusion)
+        tool._refused = tool.extrusion > 1.0
+
+    tool._mutate = mutate
+    tool._target_mesh = lambda _scene: mesh
+    tool.extrusion = 2.4
+    tool._mutate_or_top_out(None)
+    assert not tool._refused and tool._topped_out
+    assert 0.95 < tool.extrusion <= 1.0
+    assert tried[-1] == tool.extrusion           # committed at that height
 
 
 def test_add_face_drops_nested_holes():

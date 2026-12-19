@@ -23,11 +23,12 @@ def controls(panel) -> dict:
         "ambient.look": panel.ambient, "camera.dof": s["dof"], "camera.focus": s["focus"], "quality.level": panel.quality,
         "quality.engine": panel.engine, "quality.preview_engine": panel.preview_engine,
         "quality.preview_quality": panel.preview_quality,
+        "background.sync_style_pano": panel.sync_style_pano,
         "surface.kind": g.surface, "surface.material": g.material, "surface.colour": g.colour, "surface.keep_glass": g.keep_glass,
-        "surface.lux_max": g.lux, "outline.on": g.outline, "outline.width": g.width, "outline.colour": g.line_colour,
-        "outline.hand": g.hand, "outline.extend": g.extend, "finish.kind": g.finish, "finish.wetness": g.wetness,
+        "surface.lux_max": g.lux, "surface.xray_opacity": g.xray_opacity, "surface.xray_edge": g.xray_edge, "outline.on": g.outline, "outline.width": g.width, "outline.colour": g.line_colour,
+        "outline.hand": g.hand, "outline.extend": g.extend, "outline.through_glass": g.through_glass, "finish.kind": g.finish, "finish.wetness": g.wetness,
         "finish.edges": g.edges, "finish.paper": g.paper,
-        "image.exposure_bias": s["exposure_bias"], "image.warmth": s["warmth"], "image.saturation": s["saturation"],
+        "image.exposure_bias": s["exposure_bias"], "image.highlights": s["highlights"], "image.warmth": s["warmth"], "image.saturation": s["saturation"],
         "image.vignette": s["vignette"], "image.ao": s["ao"], "image.ao_distance": s["ao_distance"],
         "sky.sun_scale": s["sun_scale"], "sky.clouds": s["clouds"], "sky.stars": s["stars"], "sky.moon": s["moon"],
         "shadows.draw": panel.shadow_draw, "shadows.colour": panel.shadow_colour, "shadows.opacity": panel.shadow_opacity,
@@ -133,12 +134,28 @@ class LayoutFilter:
             self._busy = False
         self.apply()
 
+    def _applies(self, param) -> bool:
+        """Whether ``param``'s condition holds now, read from the controls it names."""
+        values = {}
+        node = param
+        while node.when:
+            other = node.when[0]
+            control = self.controls.get(other)
+            if control is None:
+                return False
+            values[other] = control.isChecked() if hasattr(control, "isChecked") else control.currentData()
+            node = params.BY_KEY[other]
+        return params.applies(param, values)
+
     def apply(self, *_a) -> None:
         if self._busy:
             return
         boxes: dict = {}
         for key, (form, row) in self.rows.items():
-            if key not in self.shown:
+            param = params.BY_KEY.get(key)
+            if param is not None and param.auto_show:       # in view when its eye is on, or while its condition holds
+                form.setRowVisible(row, key in self.shown or self._applies(param))
+            elif key not in self.shown:
                 form.setRowVisible(row, False)
             box = _box_of(self.controls[key])
             if box is not None:

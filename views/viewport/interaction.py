@@ -8,7 +8,7 @@ import sys
 import time as _time_mod
 from typing import Optional
 from PySide6.QtCore import QEvent, Qt, QPointF
-from PySide6.QtGui import QVector3D
+from PySide6.QtGui import QContextMenuEvent, QGuiApplication, QVector3D
 from core.i18n import tr
 from tools.base import Tool
 from tools.select import selection_mode
@@ -20,6 +20,13 @@ from views.viewport._support import (LAST_HAND, LAST_KEY, _PERF, _plog,
 #: method here that names ``Viewport.X`` reads (and writes) the class itself.
 Viewport = None
 
+
+
+# Two-finger slides pan/orbit/zoom only on macOS: it is the platform whose
+# trackpad sends the full scroll phases (and the momentum that gives the
+# camera inertia). Elsewhere a phased wheel event keeps zooming. A module
+# flag so the tests can turn it on from any CI platform.
+_TRACKPAD_SLIDES = sys.platform == "darwin"
 
 class InteractionMixin:
     """Input: tools, cursors, navigation, mouse, wheel, keys and focus."""
@@ -46,7 +53,8 @@ class InteractionMixin:
         before their own refresh (night of 19-11: opening a group, the
         layer counts and the in-model lists landed ~0.2 s inside the first
         orbit, or the first stroke of a line, in the Plaza)."""
-        if getattr(self, "_middle_drag_active", False):
+        if (getattr(self, "_middle_drag_active", False)
+                or getattr(self, "_right_drag_active", False)):
             return True
         if getattr(self, "_touch_gesture", None) is not None:
             return True                 # fingers on the glass (touch.py)
@@ -253,12 +261,97 @@ class InteractionMixin:
                     return o + d * ((span[0] + span[1]) * 0.5)
         return QVector3D(self.camera.target)
 
+    def _cursor_in_viewport(self):
+        """The live mouse position in this view's pixels, or None when the
+        pointer is outside it (and was never inside). Read from the global
+        cursor, not from the last hover: a gamepad move does not move the
+        mouse, and the reference point must be where the pointer IS."""
+        from PySide6.QtGui import QCursor
+        try:
+            local = self.mapFromGlobal(QCursor.pos())
+        except (RuntimeError, TypeError):
+            local = None
+        if local is not None and self.rect().contains(local):
+            return QPointF(local)
+        last = getattr(self, "_last_mouse_pos", None)
+        if last is not None and self.rect().contains(last.toPoint()):
+            return QPointF(last)
+        return None
+
+    def navigation_pivot(self):
+        """The world point gamepad navigation turns about and moves around.
+
+        1. The object the user selected LAST (the centre of its bounding
+           box), the point the eye should swing around.
+        2. With no selection, the model point under the mouse cursor in
+           this view (or, on sky/ground, where that ray crosses the plane
+           through the centre of the view).
+        3. Else the middle of the model along the central ray.
+        4. Else the camera target -- an empty scene or a model off screen.
+
+        Worked out once per change (selection or cursor pixel) and cached,
+        because a gamepad at 60-125 Hz must not rebuild the pick index on
+        every frame. Returns a copy: callers may keep it.
+        """
+        scene = self.scene
+        pos = self._cursor_in_viewport()
+        key = (getattr(scene, "version", 0), len(scene.selection),
+               id(getattr(scene, "last_selected", None)),
+               None if pos is None else (round(pos.x()), round(pos.y())))
+        cached = getattr(self, "_nav_pivot_cache", None)
+        if cached is not None and cached[0] == key:
+            return QVector3D(cached[1])
+        point = None
+        last = getattr(scene, "last_selected", None)
+        if last is not None and last in scene.selection:
+            bounds = getattr(scene, "entity_bounds", None)
+            if callable(bounds):
+                lo, hi = bounds(last)
+                if lo is not None:
+                    point = (lo + hi) * 0.5
+        if point is None and scene.selection:
+            lo, hi = scene.selection_bounds()
+            if lo is not None:
+                point = (lo + hi) * 0.5
+        if point is None and pos is not None:
+            point = self._model_point_at(pos.x(), pos.y())
+            if point is None:
+                point = self._point_at_centre_depth(pos.x(), pos.y())
+        if point is None:
+            lo, hi = scene.bounds()
+            if lo is not None:
+                o, d = self._pixel_to_ray(self.width() / 2.0,
+                                          self.height() / 2.0)
+                if o is not None and d is not None:
+                    span = _ray_aabb_span(
+                        (o.x(), o.y(), o.z()), (d.x(), d.y(), d.z()),
+                        (lo.x(), lo.y(), lo.z()), (hi.x(), hi.y(), hi.z()))
+                    if span is not None:
+                        point = o + d * ((span[0] + span[1]) * 0.5)
+        if point is None:
+            point = QVector3D(self.camera.target)
+        self._nav_pivot_cache = (key, QVector3D(point))
+        return QVector3D(point)
+
+    def _begin_camera_drag(self, pos, *, pan: bool) -> None:
+        self._last_pos = pos.toPoint()
+        pan = pan or self._orbit_locked()
+        self._pan_mode = pan
+        self._orbit_pivot = self._orbit_pivot_at(pos.x(), pos.y())
+        self._pan_depth = self._depth_of(self._orbit_pivot)
+        from views.icons import tool_cursor
+        cur = tool_cursor("pan" if pan else "orbit")
+        if cur is not None:
+            self.setCursor(cur)
+
     def _end_camera_drag(self) -> None:
         """Forget a camera drag in progress (orbit, pan or zoom by drag)."""
         self._last_pos = None
         self._orbit_pivot = None
         self._pan_mode = False
         self._middle_drag_active = False
+        self._right_drag_active = False
+        self._right_drag_start = None
         if self.nav_mode is not None:
             self._apply_nav_cursor()
         else:
@@ -273,9 +366,7 @@ class InteractionMixin:
     def _set_middle_drag_pan_mode(self, shift: bool) -> None:
         """Switch an active MMB drag between orbit and pan.
 
-        ``shift`` is whether Shift is held. Which of the two the bare drag
-        does is a preference (PR #467, Preferences ▸ "Middle-button drag
-        pans"), so Shift flips it from there instead of meaning pan.
+        Shift temporarily switches away from the configured middle-button action.
         """
         if not self._middle_drag_active or self.nav_mode is not None:
             return
@@ -311,6 +402,8 @@ class InteractionMixin:
         self._orbit_pivot = None
         self._pan_mode = False
         self._middle_drag_active = False
+        self._right_drag_active = False
+        self._right_drag_start = None
         if mode is not None:
             self._apply_nav_cursor()      # orbit / pan / magnifier icons
         else:
@@ -366,6 +459,12 @@ class InteractionMixin:
                   or self._face_or_image_in_front(x, y)
                   or self.pick_image_plane(x, y)
                   or self.pick_locked_image_plane(x, y))
+        if picked is None:
+            # A point cloud on an unlocked layer, last, as the Select tool
+            # has it: the model drawn over a scan takes the click first
+            # (#1920).
+            pick_cloud = getattr(self, "pick_point_cloud", None)
+            picked = pick_cloud(x, y) if pick_cloud is not None else None
         if picked is not None and picked not in self.scene.selection:
             self.scene.select([picked])
             self.update()
@@ -481,30 +580,40 @@ class InteractionMixin:
         super().dropEvent(ev)
 
     def contextMenuEvent(self, ev) -> None:
-        """Right-click: select what's under the cursor and open
-        a context menu of actions relevant to the current selection."""
+        # Qt can generate a mouse context event on press or release,
+        # depending on the platform. Only our click recognizer opens it.
+        ev.accept()
+        if ev.reason() != QContextMenuEvent.Mouse:
+            self._show_context_menu(ev.pos(), ev.globalPos())
+
+    def _show_context_menu(self, pos, global_pos) -> None:
+        """Select what's under the cursor and show the relevant actions."""
         win = self.window()
         # A tool with its own right-click menu (Position Texture: Done /
         # Reset / Flip / Rotate) takes the click instead.
         hook = getattr(self.active_tool, "context_menu", None)
-        if callable(hook) and hook(self, ev.globalPos()):
+        if callable(hook) and hook(self, global_pos):
             return
         if not hasattr(win, "show_viewport_context_menu"):
             return
-        x, y = ev.pos().x(), ev.pos().y()
+        x, y = pos.x(), pos.y()
         # Where the menu was opened, for entries that act at the cursor
         # (Texture ▸ Position puts its pins on the tile under it).
         self._context_pixel = (x, y)
+        locked_group = self.pick_locked_group(x, y)
+        if locked_group is not None:
+            self.select_locked_group(locked_group)
+            win.show_viewport_context_menu(global_pos, locked_group=locked_group)
+            return
+        if self.locked_group_selection is not None:
+            self.select_locked_group(None)
         picked = self._context_pick(x, y)
         # A locked image under the cursor is offered even when the click
         # landed on geometry drawn over it (the plaza on its orthomosaic):
         # the menu is the only way back to Unlock / Delete for it.
         under = self.pick_locked_image_plane(x, y)
-        # A locked group the same way: it can no longer be selected, and
-        # its Unlock lives here (#782).
         win.show_viewport_context_menu(
-            ev.globalPos(), locked_image=under if under is not picked else None,
-            locked_group=self.pick_locked_group(x, y))
+            global_pos, locked_image=under if under is not picked else None)
 
     def mousePressEvent(self, ev) -> None:
         # A new gesture starts with the inferences back on: the Alt
@@ -514,6 +623,8 @@ class InteractionMixin:
         self._input_t = _time_mod.monotonic()   # P0: input→paint latency
         self._hand_t = self._input_t            # see view_busy
         self._input_serial = getattr(self, "_input_serial", 0) + 1
+        if self._right_drag_active:
+            return
         # Wheel held, then left pressed: the orbit turns into a pan for as
         # long as both are held (an alternative to Shift+wheel-drag).
         if (ev.button() == Qt.LeftButton and self._last_pos is not None
@@ -530,25 +641,20 @@ class InteractionMixin:
         if (ev.button() in (Qt.LeftButton, Qt.RightButton)
                 and self.nav_mode is None and self._look_drag is None
                 and callable(getattr(self.active_tool, "on_look", None))):
+            self._right_drag_start = None
             self._begin_look(ev)
             return
+        if ev.button() == Qt.RightButton:
+            if (ev.buttons() == Qt.RightButton and self._last_pos is None
+                    and self._look_drag is None):
+                self._right_drag_start = ev.position()
+            return
+        self._right_drag_start = None
         if ev.button() == Qt.MiddleButton:
-            self._last_pos = ev.position().toPoint()
-            # Shift swaps the drag between orbit and pan; which one is the
-            # bare drag is a preference (Preferences ▸ General).
-            self._pan_mode = ((bool(ev.modifiers() & Qt.ShiftModifier)
-                               != self._middle_drag_pans)
-                              or self._orbit_locked())
             self._middle_drag_active = True
-            self._orbit_pivot = self._orbit_pivot_at(
-                ev.position().x(), ev.position().y())
-            self._pan_depth = self._depth_of(self._orbit_pivot)
-            # While the wheel-drag lasts, the pointer becomes the
-            # orbit (or pan) icon; the tool cursor comes back on release.
-            from views.icons import tool_cursor
-            cur = tool_cursor("pan" if self._pan_mode else "orbit")
-            if cur is not None:
-                self.setCursor(cur)
+            self._begin_camera_drag(
+                ev.position(), pan=(bool(ev.modifiers() & Qt.ShiftModifier)
+                                    != self._middle_drag_pans))
             return
         # Nav buttons: left-drag orbits/pans the camera.
         # Hold Shift while orbiting to pan temporarily (matches MMB+Shift).
@@ -787,6 +893,17 @@ class InteractionMixin:
                 self._look_move(ev)
                 return
             self._end_look()                    # the tool changed mid-drag
+        if not ev.buttons() & Qt.RightButton:
+            self._right_drag_start = None
+            if self._right_drag_active:
+                self._end_camera_drag()
+        if self._right_drag_start is not None:
+            if not self._right_drag_exceeds_threshold(ev.position()):
+                return
+            self._begin_camera_drag(self._right_drag_start,
+                                    pan=not self._middle_drag_pans)
+            self._right_drag_start = None
+            self._right_drag_active = True
         if self._last_pos is not None and ev.buttons() == Qt.NoButton:
             # A camera drag with no button held: its release never reached
             # us (a Windows mouse or touchpad driver, a click on another
@@ -803,7 +920,7 @@ class InteractionMixin:
             dx = p.x() - self._last_pos.x()
             dy = p.y() - self._last_pos.y()
             self._last_pos = p
-            if self.nav_mode == "zoom":
+            if self.nav_mode == "zoom" and not self._right_drag_active:
                 self.camera.zoom(-dy * 0.035)        # drag up = zoom in
             elif self._pan_mode:
                 self.camera.pan(dx, dy, self.height(),
@@ -945,9 +1062,25 @@ class InteractionMixin:
     # Below this many pixels of drag, a left press/release is a click, not a box.
     BOX_DRAG_THRESHOLD_PX = 4.0
 
+    def _right_drag_exceeds_threshold(self, pos) -> bool:
+        return ((pos - self._right_drag_start).manhattanLength()
+                >= QGuiApplication.styleHints().startDragDistance())
+
     def mouseReleaseEvent(self, ev) -> None:
         if self._look_drag is not None and ev.button() == self._look_drag[0]:
             self._end_look()
+            return
+        if ev.button() == Qt.RightButton:
+            if self._right_drag_active:
+                self._end_camera_drag()
+            elif self._right_drag_start is not None:
+                click = not self._right_drag_exceeds_threshold(ev.position())
+                self._right_drag_start = None
+                if click:
+                    self._show_context_menu(ev.position().toPoint(),
+                                            ev.globalPosition().toPoint())
+            return
+        if self._right_drag_active:
             return
         if self._screen_drag and ev.button() == Qt.LeftButton:
             self._screen_drag = False
@@ -957,14 +1090,7 @@ class InteractionMixin:
             self.update()
             return
         if ev.button() == Qt.MiddleButton:
-            self._last_pos = None
-            self._orbit_pivot = None
-            self._pan_mode = False
-            self._middle_drag_active = False
-            if self.nav_mode is not None:
-                self._apply_nav_cursor()
-            else:
-                self._apply_tool_cursor()
+            self._end_camera_drag()
             return
         if ev.button() == Qt.LeftButton and self._left_pan_restore is not None:
             # The left button of a wheel+left pan: still on the wheel, the
@@ -1048,15 +1174,80 @@ class InteractionMixin:
         self._input_t = _time_mod.monotonic()   # P0: input→paint latency
         self._hand_t = self._input_t            # see view_busy
         self._input_serial = getattr(self, "_input_serial", 0) + 1
+        if _TRACKPAD_SLIDES and ev.phase() == Qt.ScrollBegin:
+            # The fingers touched down: a new gesture, so its first slide
+            # picks the pivot again. The real begin carries no delta (macOS
+            # sends it as the fingers land), so it ends here.
+            self._scroll_new = True
+            if ev.pixelDelta().isNull() and ev.angleDelta().isNull():
+                ev.accept()
+                return
+        if self._is_trackpad_scroll(ev):
+            self._trackpad_scroll(ev)
+            return
         import time as _time
         steps = ev.angleDelta().y() / 120.0
         if self._invert_wheel:          # Preferences ▸ General (the usual
             steps = -steps              # Compatibility ▸ invert wheel)
         now = _time.monotonic()
-        reproj, reused = self._zoom_at(steps, ev.position())
+        # A Mac trackpad's two-finger scroll (and a free-spinning wheel)
+        # arrives as dozens of slivers of a notch: each taking the whole
+        # zoom-out floor threw the view back far faster than the same
+        # gesture zoomed in (#1887). The floor is shared like the pinch's.
+        reproj, reused = self._zoom_at(steps, ev.position(),
+                                       floor_share=min(1.0, abs(steps)))
         if _PERF:
             _plog("wheel", (_time_mod.monotonic() - now) * 1000.0,
                   extra=f"reused={'proj' if reproj else reused}", floor=10.0)
+        self.update()
+
+    @staticmethod
+    def _is_trackpad_scroll(ev) -> bool:
+        """A two-finger slide on a trackpad (macOS): it carries a scroll
+        phase and a pixel delta, which a wheel notch never does. Before,
+        it went through the wheel's zoom, so sliding two fingers zoomed
+        (#248, #1887)."""
+        return (_TRACKPAD_SLIDES and ev.phase() != Qt.NoScrollPhase
+                and not ev.pixelDelta().isNull())
+
+    def _trackpad_scroll(self, ev) -> None:
+        """Two fingers pan the view; with Shift (or Option) they orbit it
+        and with Ctrl they zoom, as in other macOS 3D apps. macOS keeps sending the scroll after the fingers
+        lift (the momentum phase), which gives the camera its inertia."""
+        ev.accept()
+        if (getattr(self, "_scroll_new", True)
+                or not hasattr(self, "_scroll_pivot")):
+            self._scroll_new = False
+            # The pivot and the pan depth are picked once per gesture, as
+            # on a mouse drag, not on every one of the ~60 events a second.
+            pos = ev.position()
+            self._scroll_pivot = self._orbit_pivot_at(pos.x(), pos.y())
+            self._scroll_depth = self._depth_of(self._scroll_pivot)
+        d = ev.pixelDelta()
+        dx, dy = d.x(), d.y()
+        mods = ev.modifiers()
+        # Qt swaps Ctrl and Cmd on macOS (the Ctrl key is MetaModifier):
+        # either one zooms, so it works the same on every platform.
+        if mods & (Qt.ControlModifier | Qt.MetaModifier):
+            steps = dy / 30.0               # a slide of ~30 px ≈ one notch
+            if self._invert_wheel:          # as the wheel (Preferences)
+                steps = -steps
+            self._zoom_at(steps, ev.position(),
+                          floor_share=min(1.0, abs(steps)))
+            self.update()
+            return
+        if (not (mods & (Qt.ShiftModifier | Qt.AltModifier))
+                or self._orbit_locked()):
+            self.camera.pan(dx, dy, self.height(), depth=self._scroll_depth)
+        else:
+            ody = -dy if self._invert_orbit_y else dy
+            free = ({"free": True}
+                    if getattr(self, "_free_orbit", False) else {})
+            if self._scroll_pivot is not None:
+                self.camera.orbit_about(self._scroll_pivot, dx, ody,
+                                        self.height(), **free)
+            else:
+                self.camera.orbit(dx, ody, self.height(), **free)
         self.update()
 
     def _pinch_zoom(self, ev) -> None:
@@ -1382,6 +1573,9 @@ class InteractionMixin:
         if self._value_buffer:
             self._set_value_buffer("")
             return
+        if self.locked_group_selection is not None:
+            self.select_locked_group(None)
+            return
         if self.release_constraints():
             return
         close = getattr(tool, "close_array_window", None)
@@ -1469,6 +1663,9 @@ class InteractionMixin:
     def focusOutEvent(self, ev) -> None:
         """Focus gone means the Alt release will land somewhere else, so the
         claim on it lapses (issue #26)."""
+        self._right_drag_start = None
+        if self._right_drag_active:
+            self._end_camera_drag()
         self._alt_tap = False
         self._alt_down = False        # its release will not reach us either
         self._ctrl_alone = False      # nor will Ctrl's

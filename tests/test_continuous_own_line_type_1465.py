@@ -134,14 +134,15 @@ def test_the_dxf_writes_a_continuous_line_of_its_own_as_continuous(tmp_path):
     path = tmp_path / "continuas.dxf"
     save_dxf_layers(path, dxf_groups_by_layer(d, "PLANTA",
                                               hidden_lines=False))
-    text = path.read_text(encoding="ascii")
-    import re
-    # Each layer on CONTINUOUS, in its own colour (blue is not black's 7).
-    found = dict(re.findall(r"0\nLAYER\n2\n(CAPA_[01]|Capa [01]|[^\n]*)\n"
-                            r"70\n0\n62\n\d+\n6\n([^\n]+)\n", text))
-    assert found and set(found.values()) == {"CONTINUOUS"}
+    import ezdxf
+    doc = ezdxf.readfile(str(path))
+    # Each layer on CONTINUOUS (the file is read back as a CAD reads it).
+    found = {lay.dxf.name: lay.dxf.linetype for lay in doc.layers
+             if lay.dxf.name not in ("0", "Defpoints")}
+    assert found and {v.upper() for v in found.values()} == {"CONTINUOUS"}
     # No layer points at a line type the file does not declare.
-    assert "CONTINUA_AZUL" not in text and "CONTINUA_NEGRA" not in text
+    names = {lt.dxf.name.upper() for lt in doc.linetypes}
+    assert "CONTINUA_AZUL" not in names and "CONTINUA_NEGRA" not in names
 
 
 # ---- The editor ---------------------------------------------------------------

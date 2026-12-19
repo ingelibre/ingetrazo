@@ -851,7 +851,7 @@ class _InstanceBatch(list):
     read per placement. ``split``: which of them are the surroundings of
     the open group (``InstancingMixin._instanced_batches``)."""
 
-    __slots__ = ("idx", "mats", "split")
+    __slots__ = ("idx", "mats", "split", "no_cast", "no_receive")
 
 
 #: The CPU side of a document's bakes — the render/pick chunks of its
@@ -1333,6 +1333,7 @@ def _plain_edge_rules(scene):
     if not isinstance(scene, Scene):
         return False
     for name in ("entity_selectable", "edge_snappable", "entity_visible",
+                 "entity_visible_but_for_layer", "entity_layer",
                  "_layer_state", "_open_group_layer", "similar_hidden",
                  "outside_section_box", "entity_locked", "entity_hidden"):
         if (getattr(cls, name, None) is not getattr(Scene, name, None)
