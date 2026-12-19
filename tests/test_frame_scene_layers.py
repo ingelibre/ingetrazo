@@ -184,3 +184,31 @@ def test_visibility_sig_moves_with_layers_and_hidden_objects():
     assert visibility_sig(scene) != base
     gb.hidden = False
     assert visibility_sig(scene) == base
+
+
+def test_shared_section_plane_cut_tracks_each_frame_layer_visibility():
+    scene, s1, s2 = _build_scene()
+    # Put both boxes across the same section plane and give each a scene
+    # which hides the other layer.
+    for group in scene.groups:
+        group.mesh.vertices[:, 1] = 1.0
+    from core.section import SectionPlane
+    plane = SectionPlane(V(0, 1, 0), V(0, -1, 0))
+    scene.section_planes.append(plane)
+    scene.set_active_section(plane)
+    composer, _host = _make_composer(scene)
+    f1, f2 = composer.comp.frames[:2]
+    _prep_frame(f1, "scene:S1")
+    _prep_frame(f2, "scene:S2")
+
+    def cut_for(frame):
+        return composer._with_frame_camera(frame,
+                                           lambda: composer._section_cut_segments(plane).copy())
+
+    lower = cut_for(f1)
+    upper = cut_for(f2)
+    assert lower is not None and upper is not None
+    assert lower[:, :, 0].min() == pytest.approx(0.0)
+    assert lower[:, :, 0].max() == pytest.approx(2.0)
+    assert upper[:, :, 0].min() == pytest.approx(10.0)
+    assert upper[:, :, 0].max() == pytest.approx(12.0)
