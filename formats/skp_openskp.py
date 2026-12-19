@@ -2035,6 +2035,66 @@ def _is_empty_model(model, skp_path, legacy_era: bool) -> bool:
     return bool((px == px[0]).all())
 
 
+def _section_plane_entry(plane, name, symbol, hidden, layer, sid=None,
+                         active=False) -> dict | None:
+    """A ``.skp`` plane (``a x + b y + c z + d = 0`` in inches, the normal
+    toward the side SketchUp keeps) → a payload entry: a point on it and
+    the normal toward the side IngeTrazo HIDES, in metres; ``None`` for a
+    degenerate plane."""
+    try:
+        a, b, c, d = (float(v) for v in plane)
+    except (TypeError, ValueError):
+        return None
+    n2 = a * a + b * b + c * c
+    if not n2 > 1e-24 or not all(map(math.isfinite, (a, b, c, d))):
+        return None
+    k = -d / n2 * _INCH
+    length = math.sqrt(n2)
+    entry = {"point": [a * k, b * k, c * k],
+             "normal": [-a / length, -b / length, -c / length],
+             "name": name or "", "symbol": symbol or "",
+             "hidden": bool(hidden), "active": bool(active)}
+    from formats.openskp_compat import _DEFAULT_TAGS
+    if layer and layer not in _DEFAULT_TAGS:
+        entry["layer"] = layer
+    if sid is not None:
+        entry["id"] = sid
+    return entry
+
+
+def _section_planes(model) -> tuple[list, dict]:
+    """The model's section planes as payload entries, and ``{page index:
+    plane id or None}`` for the scenes that save their section planes.
+
+    OpenSKP gives each plane's id, the model's active plane and the plane
+    each scene cuts with (``None``: no cut) for 2021+ files
+    (iamahsanmehmood/openskp#921, #922). Classic files give the planes, but
+    neither the active one nor a scene's cut, so none of them cuts."""
+    root = getattr(model, "root", None)
+    active = getattr(root, "active_section_plane_id", None)
+    planes = []
+    for sp in getattr(root, "section_planes", None) or []:
+        layer = getattr(sp, "layer", None)
+        sid = getattr(sp, "id", None)
+        entry = _section_plane_entry(
+            getattr(sp, "plane", None), getattr(sp, "name", ""),
+            getattr(sp, "label", ""), getattr(sp, "hidden", False),
+            layer if isinstance(layer, str) else None, sid,
+            active=sid is not None and sid == active)
+        if entry is not None:
+            planes.append(entry)
+    ids = {e["id"] for e in planes if "id" in e}
+    cuts = {}
+    if ids:
+        for i, pg in enumerate(getattr(model, "pages", None) or []):
+            uses = getattr(pg, "use_section_planes", None)
+            uses = uses() if callable(uses) else uses
+            if uses:
+                cut = getattr(pg, "active_section_plane_id", None)
+                cuts[i] = cut if cut in ids else None
+    return planes, cuts
+
+
 def _adapt(model, name: str, skp_path=None, *, consume=False):
     """Adapt with a bounded temporary geometry cache, including on failure."""
     import gc
@@ -2811,10 +2871,14 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
         payload["layers"] = file_layers
     if getattr(model, "layer_folders", None):
         payload["layer_folders"] = [dict(f) for f in model.layer_folders]
+    # The model's section planes, and the one each scene cuts with (#1329).
+    planes, cuts = _section_planes(model)
+    if planes:
+        payload["section_planes"] = planes
     # The file's saved scenes (camera + hidden layers + the entities they
     # hide), inches → metres.
     scenes = []
-    for pg in getattr(model, "pages", []) or []:
+    for index, pg in enumerate(getattr(model, "pages", []) or []):
         if getattr(pg, "eye", None) is None or \
                 getattr(pg, "target", None) is None:
             continue
@@ -2836,6 +2900,10 @@ def _adapt_inner(model, name: str, skp_path=None, *, consume=False):
             # older OpenSKP does not say (openskp#660).
             "saves_hidden_objects": getattr(pg, "use_hidden_objects", None),
         })
+        if index in cuts:
+            # "Active Section Planes" ticked: the plane's id, or None for a
+            # scene that cuts with none.
+            scenes[-1]["section_plane"] = cuts[index]
     if scenes:
         payload["scenes"] = scenes
     # Linear dimensions (.skp dimension entities), inches → metres. Model

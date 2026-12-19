@@ -414,8 +414,8 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openskp"
-version = "1.9.0"
-source = "git+https://github.com/iamahsanmehmood/openskp?tag=v1.9.0#3fc6938584ab6dad8ac09012b6f18bc4941585c6"
+version = "1.11.0"
+source = "git+https://github.com/iamahsanmehmood/openskp?rev=34131b72ae0d43583d0d30b09ebacf45e0ead725#34131b72ae0d43583d0d30b09ebacf45e0ead725"
 
 [[package]]
 name = "ordered-float"
