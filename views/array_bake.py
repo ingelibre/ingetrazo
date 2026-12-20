@@ -1032,12 +1032,13 @@ def _curved_shades_finish(nv, nf, la, lb, faces, ix, tfa, tpa, light, pos):
     has = found & (ukey[j] == nkey) & ok[j]
     flat_f = fn[cf].astype(np.float32)
     cn = nrm[j]
-    dflat = (cn * flat_f).sum(1)
+    dflat = _dot_rows(cn, flat_f)
     keep_flat = ~has | (dflat > 0.99999)
     lt = np.asarray(light.toTuple(), dtype=np.float32)
-    # The dot products in single precision, as QVector3D takes them; the
-    # shade itself in double, as the per-face walk works it out.
-    d = np.abs((cn * lt).sum(1)).astype(np.float64)
+    # The dot products in single precision, as QVector3D takes them (with
+    # Apple Clang's FMA order on macOS); the shade itself in double, as the
+    # per-face walk works it out.
+    d = np.abs(_dot_rows(cn, lt)).astype(np.float64)
     shade = np.where(keep_flat, 1.0, 0.62 + 0.38 * d)
     return (rows, keep_flat.reshape(-1, 3),
             shade.astype(np.float64).reshape(-1, 3), tfa[rows].astype(np.int64))
