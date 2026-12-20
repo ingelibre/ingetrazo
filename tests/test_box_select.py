@@ -200,3 +200,52 @@ def test_box_ignores_other_groups_inside_group_edit():
     SelectTool().on_box_select(vp, RECT, crossing=True, additive=False)
     assert other not in scene.selection
     scene.end_group_edit()
+
+
+class _IndexedViewport(_StubViewport):
+    """A viewport with the caches the box reads its edges from, filled the
+    way views/viewport/picking.py fills them: the context's own edges, then
+    the ones of the rest of the model, a reference never to be picked."""
+    def __init__(self, scene, outer=()):
+        super().__init__(scene)
+        self.outer = list(outer)
+
+    def _pick_index(self, near=None):
+        from types import SimpleNamespace
+        import numpy as np
+        own = list(self.scene.edges)
+        edges = own + self.outer
+        return SimpleNamespace(
+            edges=edges,
+            edge_a=np.array([[e.a.x(), e.a.y(), e.a.z()] for e in edges]),
+            edge_sel=np.array(
+                [self.scene.entity_selectable(e)
+                 and not getattr(e, "hidden", False) for e in own]
+                + [False] * len(self.outer), dtype=bool))
+
+    def _ledge_screen(self):
+        import numpy as np
+        edges = self._pick_index().edges
+        a = np.array([[e.a.x(), e.a.y()] for e in edges], dtype=float)
+        b = np.array([[e.b.x(), e.b.y()] for e in edges], dtype=float)
+        return a[:, 0], a[:, 1], b[:, 0], b[:, 1], np.ones(len(edges), bool)
+
+
+def test_box_takes_faces_whose_edges_are_hidden():
+    """A dense glTF import hides all its edges (formats/glb.py): its faces
+    are in plain sight and a click takes them, so a box does too."""
+    from core.mesh import Mesh
+    s = Scene()
+    inside = s.mesh.add_face([V(1, 1), V(3, 1), V(3, 3), V(1, 3)])
+    across = s.mesh.add_face([V(4, 1), V(8, 1), V(8, 3), V(4, 3)])
+    s.mesh.add_face([V(20, 20), V(22, 20), V(22, 22), V(20, 22)])
+    rest = Mesh()
+    rest.add_face([V(1, 1), V(2, 1), V(2, 2), V(1, 2)])
+    for e in list(s.mesh.edges) + list(rest.edges):
+        e.hidden = True
+    vp = _IndexedViewport(s, rest.edges)
+    tool = SelectTool()
+    tool.on_box_select(vp, (0, 0, 5, 5), False)
+    assert set(s.selection) == {inside}          # window: whole, and no edge
+    tool.on_box_select(vp, (0, 0, 5, 5), True)
+    assert set(s.selection) == {inside, across}  # crossing: what it touches
