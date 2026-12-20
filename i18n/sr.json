@@ -487,6 +487,7 @@
  "Export profile image": "Извези слику подужног профила",
  "Export quantities CSV": "Извези предмер у CSV",
  "Export quantities CSV…": "Извези предмер у CSV…",
+ "Export selected objects only": "Извези само изабране објекте",
  "Export view as DXF…": "Извези приказ у DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Запиши приказ као векторски SVG цртеж у размери оквира: површи у својим бојама и текстурама испод линија, по један слој за сваки слој модела — за уређивање у програму за илустрацију.",
  "Export view as SVG…": "Извези приказ у SVG…",

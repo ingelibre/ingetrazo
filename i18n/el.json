@@ -487,6 +487,7 @@
  "Export profile image": "Εξαγωγή εικόνας μηκοτομής",
  "Export quantities CSV": "Εξαγωγή προμέτρησης σε CSV",
  "Export quantities CSV…": "Εξαγωγή προμέτρησης σε CSV…",
+ "Export selected objects only": "Εξαγωγή μόνο των επιλεγμένων αντικειμένων",
  "Export view as DXF…": "Εξαγωγή προβολής σε DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "Εξαγωγή της προβολής ως διανυσματικό σχέδιο SVG στην κλίμακα του πλαισίου. Οι έδρες με τα χρώματα και τις υφές τους τοποθετούνται κάτω από τις γραμμές, σε μία στρώση ανά στρώση του μοντέλου, για επεξεργασία σε πρόγραμμα διανυσματικής σχεδίασης.",
  "Export view as SVG…": "Εξαγωγή προβολής σε SVG…",

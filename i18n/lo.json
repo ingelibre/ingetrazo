@@ -617,6 +617,7 @@
  "Export profile image": "ສົ່ງອອກຮູບໜ້າຕັດ",
  "Export quantities CSV": "ສົ່ງອອກບັນຊີປະລິມານວຽກ CSV",
  "Export quantities CSV…": "ສົ່ງອອກບັນຊີປະລິມານວຽກ CSV…",
+ "Export selected objects only": "ສົ່ງອອກສະເພາະວັດຖຸທີ່ເລືອກເທົ່ານັ້ນ",
  "Export view as DXF…": "ສົ່ງອອກມຸມມອງເປັນ DXF…",
  "Write the view as an SVG vector drawing at the frame's scale: the faces in their colours and textures under the lines, one layer per model layer — to edit in an illustration program.": "ຂຽນມຸມມອງເປັນຮູບແຕ້ມເວັກເຕີ SVG ຕາມມາດຕາສ່ວນຂອງກອບ: ໜ້າພ້ອມສີ ແລະ ລາຍພື້ນຜິວຢູ່ລຸ່ມເສັ້ນ, ໜຶ່ງຊັ້ນຕໍ່ຊັ້ນຂອງແບບຈຳລອງ, ເພື່ອແກ້ໄຂໃນໂປຣແກຣມອອກແບບພາບ.",
  "Export view as SVG…": "ສົ່ງອອກມຸມມອງເປັນ SVG…",
