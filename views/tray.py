@@ -7186,8 +7186,6 @@ class EntityInfoPanel(QWidget):
             tr("Hide this object — it stops drawing and picking until unhidden"))
         self._hidden_check.toggled.connect(self._on_hidden_toggled)
         self._locked_check = QCheckBox(tr("Locked"))
-        self._locked_check.setToolTip(
-            tr("Lock this object — it stays drawn but cannot be picked or edited"))
         self._locked_check.toggled.connect(self._on_locked_toggled)
         self._soft_check = QCheckBox(tr("Soft"))
         self._soft_check.clicked.connect(self._on_soft_clicked)
@@ -7198,7 +7196,7 @@ class EntityInfoPanel(QWidget):
         flags_row.addStretch(1)
         lay.addLayout(flags_row)
         self._selection_actions = QWidget()
-        actions = QHBoxLayout(self._selection_actions)
+        actions = FlowLayout(self._selection_actions, spacing=4)
         actions.setContentsMargins(0, 0, 0, 0)
         self._visibility_button = QToolButton()
         self._visibility_button.clicked.connect(self._toggle_selection_visibility)
@@ -7206,15 +7204,14 @@ class EntityInfoPanel(QWidget):
         self._lock_button = QToolButton()
         self._lock_button.clicked.connect(self._toggle_selection_lock)
         actions.addWidget(self._lock_button)
-        self._cast_shadows_button = QToolButton()
-        self._receive_shadows_button = QToolButton()
+        self._cast_shadows_button = QCheckBox(tr("Cast shadows"))
+        self._receive_shadows_button = QCheckBox(tr("Receive shadows"))
         for button, casting in ((self._cast_shadows_button, True),
                                 (self._receive_shadows_button, False)):
             button.setCheckable(True)
             button.clicked.connect(
                 lambda _checked=False, cast=casting: self._toggle_shadows(cast))
             actions.addWidget(button)
-        actions.addStretch()
         lay.addWidget(self._selection_actions)
         self._selection_actions.hide()
         # One caption column, so the name, count and layer fields start
@@ -7306,8 +7303,11 @@ class EntityInfoPanel(QWidget):
         self.setMinimumHeight(max(need, rows))
 
     def refresh(self) -> None:
-        sel = list(self._window.viewport.scene.selection)
-        self._label.setText(self._styled(self._describe(sel)))
+        viewport = self._window.viewport
+        sel = list(viewport.scene.selection)
+        inspected = getattr(viewport, "locked_group_selection", None)
+        flags = [inspected] if inspected is not None else sel
+        self._label.setText(self._styled(self._describe(flags)))
         self._refresh_name(sel)
         self._refresh_segments(sel)
         self._refresh_radius(sel)
@@ -7320,9 +7320,9 @@ class EntityInfoPanel(QWidget):
         self._refresh_opening(sel)
         self._refresh_array(sel)
         self._refresh_text3d(sel)
-        self._refresh_flags(sel)
+        self._refresh_flags(flags)
         self._refresh_soft(sel)
-        self._refresh_selection_actions(sel)
+        self._refresh_selection_actions(flags)
         self._update_minimum_height()
 
     # ---- Point cloud ----------------------------------------------------------
@@ -7727,32 +7727,25 @@ class EntityInfoPanel(QWidget):
         self._lock_button.setToolTip(tip)
         self._lock_button.setAccessibleName(tip)
 
-        from views.icons import _ink, icon_resolutions, tool_icon
-        # The two shadow icons are drawn once per theme ink and screen
-        # scale, not on every refresh: an Undo refreshes the panel twice,
-        # and drawing them each time cost ~3 ms per Undo (18-12).
-        icon_key = (_ink().rgba(), icon_resolutions())
-        redraw = getattr(self, "_shadow_icon_key", None) != icon_key
-        self._shadow_icon_key = icon_key
-        for button, field, icon, enable, disable in (
-            (self._cast_shadows_button, "casts_shadows", "shadows",
+        editable = [g for g in groups if not g.locked]
+        for button, field, enable, disable in (
+            (self._cast_shadows_button, "casts_shadows",
              tr("Cast shadows"), tr("Don't cast shadows")),
-            (self._receive_shadows_button, "receives_shadows", "receive_shadows",
+            (self._receive_shadows_button, "receives_shadows",
              tr("Receive shadows"), tr("Don't receive shadows")),
         ):
-            enabled = bool(groups) and all(getattr(g, field) for g in groups)
+            checked = bool(groups) and all(getattr(g, field) for g in groups)
             button.setVisible(bool(groups))
-            button.setChecked(enabled)
-            if redraw:
-                button.setIcon(tool_icon(icon))
-            button.setToolTip(disable if enabled else enable)
-            button.setAccessibleName(disable if enabled else enable)
+            button.setEnabled(bool(editable))
+            button.setChecked(checked)
+            button.setToolTip(disable if checked else enable)
 
     def _toggle_shadows(self, casting: bool) -> None:
         from core.history import GroupShadowCommand
 
         viewport = self._window.viewport
-        groups = [g for g in viewport.scene.selection if isinstance(g, Group)]
+        groups = [g for g in viewport.scene.selection
+                  if isinstance(g, Group) and not g.locked]
         if not groups:
             return
         field = "casts_shadows" if casting else "receives_shadows"
@@ -8355,17 +8348,21 @@ class EntityInfoPanel(QWidget):
         show = one is not None
         self._hidden_check.setVisible(show)
         self._locked_check.setVisible(show)
+        self._hidden_check.setEnabled(show and not one.locked)
         if one is None:
             return
         self._updating = True
         try:
             self._hidden_check.setChecked(bool(one.hidden))
             self._locked_check.setChecked(bool(one.locked))
+            self._locked_check.setToolTip(
+                tr("Unlock selected objects") if one.locked
+                else tr("Lock selected objects"))
         finally:
             self._updating = False
 
     def _on_hidden_toggled(self, hidden: bool) -> None:
-        if self._updating or self._flagged is None:
+        if self._updating or self._flagged is None or self._flagged.locked:
             return
         from core.history import HideCommand
         vp = self._window.viewport
@@ -8378,7 +8375,11 @@ class EntityInfoPanel(QWidget):
             return
         from core.history import LockCommand
         vp = self._window.viewport
-        vp.history.execute(LockCommand([self._flagged], locked=locked))
+        group = self._flagged
+        inspecting = getattr(vp, "locked_group_selection", None) is group
+        vp.history.execute(LockCommand([group], locked=locked))
+        if inspecting and not group.locked:
+            vp.select_locked_group(None)
         vp.update()
         self.refresh()
 

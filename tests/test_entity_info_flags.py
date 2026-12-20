@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QVector3D
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QCheckBox
 
 _app = QApplication.instance() or QApplication([])
 
@@ -98,6 +98,56 @@ def test_soft_checkbox_edits_selected_edges_with_undo_and_redo():
         scene.select([face])
         panel.refresh()
         assert not panel._soft_check.isVisibleTo(panel)
+    finally:
+        win._saved_version = vp.scene.version
+        win.close()
+
+
+def test_box_inspects_a_locked_group_without_making_it_editable(monkeypatch):
+    from tools.select import SelectTool
+
+    win = _window()
+    vp = win.viewport
+    try:
+        scene = vp.scene
+        mesh = Mesh()
+        mesh.add_face([QVector3D(1, 1, 0), QVector3D(3, 1, 0),
+                       QVector3D(3, 3, 0), QVector3D(1, 3, 0)])
+        group = Group(mesh, name="Locked group")
+        group.locked = True
+        group.receives_shadows = False
+        scene.groups.append(group)
+        monkeypatch.setattr(vp, "_world_to_pixel", lambda v: (v.x(), v.y()))
+        monkeypatch.setattr(vp, "_project_px", None)
+
+        tool = SelectTool()
+        tool.on_box_select(vp, (2, 2, 4, 4), crossing=False)
+        assert vp.locked_group_selection is None
+        tool.on_box_select(vp, (2, 2, 4, 4), crossing=True)
+        assert vp.locked_group_selection is group
+        tool.on_box_select(vp, (0, 0, 4, 4), crossing=False)
+        assert vp.locked_group_selection is group
+        assert group not in scene.selection
+
+        panel = win.tray.entity_info
+        panel.refresh()
+        cast = panel._cast_shadows_button
+        receive = panel._receive_shadows_button
+        for box in (panel._hidden_check, panel._locked_check, cast, receive):
+            assert isinstance(box, QCheckBox)
+            assert box.isVisibleTo(panel)
+        assert panel._locked_check.isEnabled()
+        assert panel._locked_check.isChecked()
+        for box in (panel._hidden_check, cast, receive):
+            assert not box.isEnabled()
+        assert cast.isChecked()
+        assert not receive.isChecked()
+
+        panel._locked_check.click()
+        assert not group.locked
+        assert vp.locked_group_selection is None
+        assert vp.history.undo() and group.locked
+        assert group not in scene.selection
     finally:
         win._saved_version = vp.scene.version
         win.close()

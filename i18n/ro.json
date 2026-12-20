@@ -2506,7 +2506,7 @@
  "Bring in surveyed points from a CSV file with UTM coordinates.": "Importă puncte ridicate dintr-un fișier CSV cu coordonate UTM.",
  "Bring in the linework of an AutoCAD drawing, one group per layer.": "Importă liniile unui desen AutoCAD, câte un grup pe strat.",
  "Build a text as an extruded solid, in the font and height you choose.": "Construiește un text ca un solid extrudat, în fontul și înălțimea pe care o alegi.",
- "Cast the sun's shadows; the Shadows panel sets the date, the time and how dark they are.": "Proiectează umbrele soarelui; panoul Umbre stabilește data, ora și cât de întunecate sunt.",
+ "Cast the sun's shadows; the Shadows panel sets the date, the time and how dark they are.": "Proiectează umbrele soarelui. În panoul Umbre poți regla data, ora și intensitatea umbrelor.",
  "Change the units, auto-save, icons and the rest of the settings.": "Schimbați unitățile, auto-salvare, icoane și restul setărilor.",
  "Click faces to paint them with the chosen material.": "Fă clic pe fețe pentru a le vopsi cu materialul ales.",
  "Click or drag over edges to erase them, together with the faces they bound.": "Fă clic sau trage peste muchii pentru a le șterge, împreună cu fețele pe care le delimitează.",
