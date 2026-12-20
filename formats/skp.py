@@ -869,6 +869,11 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
         wrapper.adopt(kids)
         scene.groups.append(wrapper)
 
+    # The model's section planes (#1329). The file's active plane cuts
+    # unless the model already has a cut of its own; a plane the model
+    # already holds (same name, place and side: a re-import) is not doubled.
+    plane_uids = _apply_section_planes(scene, payload.get("section_planes"))
+
     # The file's saved scenes become saved views (camera + hidden layers +
     # hidden objects); a view whose name already exists is left alone
     # (re-import). After the groups, which the hidden objects name.
@@ -888,6 +893,10 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             view.hidden_objects = _scene_hidden_objects(
                 raw.get("hidden_entities"), by_skp_id,
                 raw.get("saves_hidden_objects"))
+            if "section_plane" in raw:
+                # The scene saves its section state: the plane it cuts
+                # with, or no cut (an id the import did not keep: no cut).
+                view.section = {"active": plane_uids.get(raw["section_plane"])}
             scene.saved_views.append(view)
             existing.add(raw["name"])
     if consume:
@@ -904,6 +913,48 @@ def _apply_payload_inner(scene, payload, progress=None, *, consume=False) -> str
             dim.bind(scene)
     scene.version += 1
     return payload.get("backend", "?")
+
+
+def _apply_section_planes(scene, entries) -> dict:
+    """Add the payload's section planes to ``scene``; ``{file id: plane
+    uid}`` for the scenes that name them."""
+    if not entries:
+        return {}
+    from PySide6.QtGui import QVector3D
+
+    from core.section import SectionPlane
+
+    def key(point, normal, name, symbol):
+        return (name, symbol, tuple(round(v, 6) for v in point),
+                tuple(round(v, 6) for v in normal))
+
+    model_planes = [sp for sp in scene.section_planes
+                    if getattr(sp, "owner", None) is None]
+    held = {key((sp.point.x(), sp.point.y(), sp.point.z()),
+                (sp.normal.x(), sp.normal.y(), sp.normal.z()),
+                sp.name, sp.symbol): sp for sp in model_planes}
+    cutting = any(sp.active for sp in model_planes)
+    uids, active = {}, None
+    for raw in entries:
+        k = key(raw["point"], raw["normal"], raw.get("name", ""),
+                raw.get("symbol", ""))
+        sp = held.get(k)
+        if sp is None:
+            sp = SectionPlane(QVector3D(*raw["point"]),
+                              QVector3D(*raw["normal"]),
+                              name=raw.get("name", ""),
+                              symbol=raw.get("symbol", ""),
+                              hidden=bool(raw.get("hidden")))
+            sp.layer = raw.get("layer") or None
+            scene.section_planes.append(sp)
+            held[k] = sp
+            if raw.get("active") and not cutting:
+                active = sp
+        if raw.get("id") is not None:
+            uids[raw["id"]] = sp.uid
+    if active is not None:
+        scene.set_active_section(active)
+    return uids
 
 
 def load_skp(scene, path, progress=None) -> str:

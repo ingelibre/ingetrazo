@@ -17,7 +17,7 @@ rayon = "1.12.0"
 i_overlay = "9.1"
 # .skp reading (formats/skp_rust.py): the Rust port of OpenSKP, MIT,
 # not on crates.io, pinned to the same release as the Python package.
-openskp = { git = "https://github.com/iamahsanmehmood/openskp", tag = "v1.9.0" }
+openskp = { git = "https://github.com/iamahsanmehmood/openskp", rev = "34131b72ae0d43583d0d30b09ebacf45e0ead725" }
 # COPC point clouds (copc.rs, #1920): laz-rs, the Rust port of LASzip,
 # Apache-2.0 (notice in LICENSE-laz). Only its layered chunk decoder is
 # used; the LAS/COPC framing is read in copc.rs.
