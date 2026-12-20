@@ -517,6 +517,20 @@ def _paint_scale_label_mm(painter: QPainter, frame: MarcoVista) -> None:
     painter.restore()
 
 
+def _set_text_unless_typing(edit, text: str) -> None:
+    """Show *text* in line edit *edit*, unless the user is typing in it.
+
+    A panel is filled again after every canvas rebuild (the selection is
+    restored, and a model change or an auto-render rebuilds), and a field
+    that commits on Enter or focus loss would lose what was typed so far
+    (@sarayoru, #1891: the IFC classes kept erasing themselves). What is
+    typed is committed when the field is left, and the panel follows."""
+    if edit.hasFocus() and edit.text() != text:
+        return
+    if edit.text() != text:
+        edit.setText(text)
+
+
 def _paint_stale_badge(painter: QPainter, frame: MarcoVista) -> None:
     """Small "Outdated" tag in the frame's top-right corner: the model
     changed since this view was rendered (auto-render off, or a vector
@@ -15039,7 +15053,7 @@ class ComposerWindow(QMainWindow):
         from core.bim_table import (PICTURE_KEYS, available_keys, group_keys,
                                     valid_column, valid_key)
         tb = item.model
-        self.bt_title.setText(tb.title)
+        _set_text_unless_typing(self.bt_title, tb.title)
         self.bt_show_title.setChecked(bool(tb.show_title))
         self.bt_size.setValue(float(tb.size_pt))
         self.bt_mode.setCurrentIndex(max(0, self.bt_mode.findData(tb.mode)))
@@ -15065,9 +15079,9 @@ class ComposerWindow(QMainWindow):
         self.bt_pic_scale.setChecked(bool(tb.picture_same_scale))
         self.bt_pic_colour.setChecked(bool(tb.picture_colour))
         self.bt_pic_flip.setChecked(bool(tb.picture_flip))
-        self.bt_classes.setText(", ".join(
+        _set_text_unless_typing(self.bt_classes, ", ".join(
             c for c in (tb.classes or []) if isinstance(c, str)))
-        self.bt_filter.setText(str(tb.filter or ""))
+        _set_text_unless_typing(self.bt_filter, str(tb.filter or ""))
         self.bt_decimals.setValue(int(tb.decimals))
         self.bt_header.setChecked(bool(tb.show_header))
         self.bt_total.setChecked(bool(tb.show_total))
@@ -15102,10 +15116,24 @@ class ComposerWindow(QMainWindow):
         then every other key the model offers."""
         from PySide6.QtWidgets import QListWidgetItem
         from core.bim_table import key_label
+        order = chosen + [k for k in keys if k not in chosen]
+        lst = self.bt_columns
+        # Every canvas rebuild lands here (the selection is restored); a
+        # list that already shows these columns is left alone, so it keeps
+        # its scroll position (@sarayoru, #1891: «the column keeps going up
+        # by itself»).
+        if [lst.item(i).data(Qt.UserRole) for i in range(lst.count())] \
+                == order and all(
+                    (lst.item(i).checkState() == Qt.Checked)
+                    == (order[i] in chosen) for i in range(lst.count())):
+            self._sync_bim_heading()
+            return
+        bar = lst.verticalScrollBar()
+        scrolled = bar.value()
         self.bt_columns.blockSignals(True)
         current = self.bt_columns.currentRow()
         self.bt_columns.clear()
-        for key in chosen + [k for k in keys if k not in chosen]:
+        for key in order:
             row = QListWidgetItem(key_label(key))
             row.setData(Qt.UserRole, key)
             row.setFlags(row.flags() | Qt.ItemIsUserCheckable)
@@ -15113,6 +15141,8 @@ class ComposerWindow(QMainWindow):
             self.bt_columns.addItem(row)
         if 0 <= current < self.bt_columns.count():
             self.bt_columns.setCurrentRow(current)
+        lst.doItemsLayout()                 # the scroll range is known now
+        bar.setValue(scrolled)
         self.bt_columns.blockSignals(False)
         self._sync_bim_heading()
 
@@ -15125,8 +15155,8 @@ class ComposerWindow(QMainWindow):
         key = it.data(Qt.UserRole) if it is not None else None
         self.bt_heading.setEnabled(key is not None)
         self.bt_heading.setPlaceholderText(header_text(key) if key else "")
-        self.bt_heading.setText(
-            getattr(self, "_bim_headings", {}).get(key, "") if key else "")
+        _set_text_unless_typing(self.bt_heading, getattr(
+            self, "_bim_headings", {}).get(key, "") if key else "")
         self._updating = was
 
     def _move_bim_column(self, step: int) -> None:

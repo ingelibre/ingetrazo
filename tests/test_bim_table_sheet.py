@@ -515,3 +515,37 @@ def test_a_repaint_does_not_work_the_rows_out_again(qapp, monkeypatch):
     scene.version += 1                             # the model changed
     rows(fake, tb)
     assert len(calls) == 3
+
+
+def test_a_rebuild_keeps_what_is_being_typed_in_the_panel(composer,
+                                                          monkeypatch):
+    """#1891 (@sarayoru): the panel is filled again after every canvas
+    rebuild, and the IFC classes field lost what was typed before Enter."""
+    item = _table_item(composer)
+    composer.canvas.clearSelection()
+    item.setSelected(True)
+    composer.on_selection_changed()
+    field = composer.bt_classes
+    field.setText("IfcCol")                       # typed, not committed yet
+    monkeypatch.setattr(field, "hasFocus", lambda: True)
+    composer._rebuild_canvas()
+    composer.on_selection_changed()
+    assert field.text() == "IfcCol"
+    assert item.model.classes == []               # nothing committed yet
+    monkeypatch.setattr(field, "hasFocus", lambda: False)
+    composer.on_selection_changed()               # not typing: model shown
+    assert field.text() == ""
+
+
+def test_a_rebuild_leaves_the_column_list_where_it_was(composer):
+    """#1891 (@sarayoru): the column list jumped back to its top on every
+    rebuild, because it was cleared and filled again."""
+    item = _table_item(composer)
+    composer.canvas.clearSelection()
+    item.setSelected(True)
+    composer.on_selection_changed()
+    lst = composer.bt_columns
+    first = lst.item(lst.count() - 1)
+    composer._rebuild_canvas()
+    composer.on_selection_changed()
+    assert lst.item(lst.count() - 1) is first     # the same rows, untouched
