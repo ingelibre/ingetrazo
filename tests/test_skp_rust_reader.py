@@ -75,8 +75,6 @@ def _same(a, b, where="model"):
         fa, fb = _fields(a), _fields(b)
         assert set(fa) == set(fb), where
         for k in fa:
-            if k == "description":       # not in the Rust model (see skp_rust)
-                continue
             _same(fa[k], fb[k], f"{where}.{k}")
     elif isinstance(a, dict):
         assert list(a) == list(b), where
