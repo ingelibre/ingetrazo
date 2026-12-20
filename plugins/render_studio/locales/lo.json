@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (ຟຣີ) ເຮັດຮູບພາບ. ກົດ ດາວໂຫຼດ ແລ້ວ IngeTrazo ຈະເອົາມາໃຫ້, ຫຼື ຖ້າທ່ານມີ Blender 4.2 ຫຼື ໃໝ່ກວ່າແລ້ວ, ເລືອກໂປຣແກຣມຂອງມັນ.",
 "Download Blender from blender.org": "ດາວໂຫຼດ Blender ຈາກ blender.org",
 "No Blender found": "ບໍ່ພົບ Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "ໂປຣແກຣມ Blender ທີ່ເຮັດຮູບພາບ. ແຖບ Render ຂອງ IngeTrazo ໃຊ້ອັນດຽວກັນ. ພິມເສັ້ນທາງແລ້ວກົດ Enter, ຫຼື ໃຊ້ປຸ່ມໂຟນເດີ."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "ໂປຣແກຣມ Blender ທີ່ເຮັດຮູບພາບ. ແຖບ Render ຂອງ IngeTrazo ໃຊ້ອັນດຽວກັນ. ພິມເສັ້ນທາງແລ້ວກົດ Enter, ຫຼື ໃຊ້ປຸ່ມໂຟນເດີ.",
+"Select all": "ເລືອກທັງໝົດ",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "ເລືອກທຸກຢ່າງໃນແບບຈຳລອງທີ່ທາດ້ວຍວັດສະດຸນີ້ (ສ່ວນທີ່ກຳລັງແກ້ໄຂ: ພາຍໃນກຸ່ມທີ່ເປີດຢູ່ ແມ່ນຂອງກຸ່ມນັ້ນ).",
+"{n} selected with {name}.": "ເລືອກ {n} ລາຍການທີ່ໃຊ້ {name} ແລ້ວ.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} ຢູ່ພາຍໃນ {n} ກຸ່ມ ຫຼື ອົງປະກອບ: ເລືອກພວກມັນແລ້ວ. ເປີດອັນໜຶ່ງເພື່ອເລືອກໜ້າຂອງມັນ.",
+"Nothing in what is being edited wears {name}.": "ບໍ່ມີຫຍັງໃນສ່ວນທີ່ກຳລັງແກ້ໄຂທີ່ໃຊ້ {name}.",
+"Rename the material": "ປ່ຽນຊື່ວັດສະດຸ",
+"New name:": "ຊື່ໃໝ່:",
+"{new} is already a material of the drawing: choose another name.": "{new} ເປັນວັດສະດຸຂອງແບບແລ້ວ: ເລືອກຊື່ອື່ນ.",
+"{name} cannot be renamed here.": "ບໍ່ສາມາດປ່ຽນຊື່ {name} ຢູ່ນີ້ໄດ້.",
+"{name} renamed to {new}.": "ປ່ຽນຊື່ {name} ເປັນ {new} ແລ້ວ."
 }

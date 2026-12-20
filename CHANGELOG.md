@@ -6,7 +6,7 @@ follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
-- **Render Studio 0.36.1** (incluido): **vídeo de las escenas** en MP4 (la cámara pasa de una escena marcada a la siguiente con los tiempos de animación del programa), el agua del modelo se mueve en el vídeo, estimación del tiempo antes de empezar y tipo de suelo de césped. Los arreglos para Blender 4.x y de los efectos de imagen de la 0.6.6 ya vienen en la versión publicada — gracias a @moominot.
+- **Render Studio 0.37.0** (incluido): **vídeo de las escenas** en MP4 (la cámara pasa de una escena marcada a la siguiente con los tiempos de animación del programa), el agua del modelo se mueve en el vídeo, estimación del tiempo antes de empezar y tipo de suelo de césped. En el editor de materiales, **menú del botón derecho** («Seleccionar todo» con el mismo material, «Cambiar nombre…»), y las figuras que miran a cámara ya no se giran en la vista en vivo. Los arreglos para Blender 4.x y de los efectos de imagen de la 0.6.6 ya vienen en la versión publicada — gracias a @moominot.
 
 ## [0.6.6] — 2026-12-18
 

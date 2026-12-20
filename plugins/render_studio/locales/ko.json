@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "이미지는 Blender(무료)가 만듭니다. 다운로드를 누르면 IngeTrazo가 받아 오고, 이미 Blender 4.2 이상이 있다면 그 프로그램을 선택하세요.",
 "Download Blender from blender.org": "blender.org에서 Blender 다운로드",
 "No Blender found": "Blender를 찾을 수 없음",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "이미지를 만드는 Blender 프로그램입니다. IngeTrazo의 렌더 탭도 같은 것을 사용합니다. 경로를 입력하고 Enter를 누르거나 폴더 버튼을 사용하세요."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "이미지를 만드는 Blender 프로그램입니다. IngeTrazo의 렌더 탭도 같은 것을 사용합니다. 경로를 입력하고 Enter를 누르거나 폴더 버튼을 사용하세요.",
+"Select all": "모두 선택",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "모델에서 이 재질로 칠해진 모든 것을 선택합니다(편집 중인 범위: 열린 그룹 안에서는 그 그룹의 것).",
+"{n} selected with {name}.": "{name}(으)로 {n}개를 선택했습니다.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name}은(는) {n}개의 그룹 또는 컴포넌트 안에 있습니다. 그것들을 선택했습니다. 면을 선택하려면 하나를 여세요.",
+"Nothing in what is being edited wears {name}.": "편집 중인 범위에 {name}을(를) 가진 것이 없습니다.",
+"Rename the material": "재질 이름 바꾸기",
+"New name:": "새 이름:",
+"{new} is already a material of the drawing: choose another name.": "{new}은(는) 이미 도면의 재질입니다. 다른 이름을 고르세요.",
+"{name} cannot be renamed here.": "여기서는 {name}의 이름을 바꿀 수 없습니다.",
+"{name} renamed to {new}.": "{name}의 이름을 {new}(으)로 바꿨습니다."
 }

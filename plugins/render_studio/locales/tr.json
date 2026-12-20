@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Görüntüleri Blender (ücretsiz) yapar. İndir'e basın, IngeTrazo sizin için getirsin; ya da zaten Blender 4.2 veya daha yenisi varsa programını seçin.",
 "Download Blender from blender.org": "Blender'ı blender.org'dan indir",
 "No Blender found": "Blender bulunamadı",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Görüntüleri yapan Blender programı. IngeTrazo'nun Render sekmesi de aynısını kullanır. Bir yol yazıp Enter'a basın ya da klasör düğmesini kullanın."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Görüntüleri yapan Blender programı. IngeTrazo'nun Render sekmesi de aynısını kullanır. Bir yol yazıp Enter'a basın ya da klasör düğmesini kullanın.",
+"Select all": "Tümünü seç",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Modelde bu malzemeyle boyanmış her şeyi seçer (düzenlenen kısım: açık bir grubun içindeyken o grubunkiler).",
+"{n} selected with {name}.": "{name} ile {n} öğe seçildi.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name}, {n} grup veya bileşenin içinde: bunlar seçildi. Yüzlerini seçmek için birini açın.",
+"Nothing in what is being edited wears {name}.": "Düzenlenen kısımda {name} taşıyan hiçbir şey yok.",
+"Rename the material": "Malzemeyi yeniden adlandır",
+"New name:": "Yeni ad:",
+"{new} is already a material of the drawing: choose another name.": "{new} zaten çizimin bir malzemesi: başka bir ad seçin.",
+"{name} cannot be renamed here.": "{name} burada yeniden adlandırılamaz.",
+"{name} renamed to {new}.": "{name} adı {new} olarak değiştirildi."
 }

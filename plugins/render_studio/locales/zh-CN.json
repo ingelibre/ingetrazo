@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "图像由 Blender（免费）生成。按“下载”，IngeTrazo 会为你获取；如果你已有 Blender 4.2 或更新版本，请选择它的程序。",
 "Download Blender from blender.org": "从 blender.org 下载 Blender",
 "No Blender found": "未找到 Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "生成图像的 Blender 程序。IngeTrazo 的渲染选项卡也使用同一个。输入路径并按 Enter，或使用文件夹按钮。"
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "生成图像的 Blender 程序。IngeTrazo 的渲染选项卡也使用同一个。输入路径并按 Enter，或使用文件夹按钮。",
+"Select all": "全选",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "在模型中选择所有用此材质绘制的对象（正在编辑的范围：在打开的组内为该组的内容）。",
+"{n} selected with {name}.": "已选择 {n} 个使用 {name} 的对象。",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} 位于 {n} 个组或组件内：已选择它们。打开其中一个以选择其面。",
+"Nothing in what is being edited wears {name}.": "正在编辑的范围内没有使用 {name} 的对象。",
+"Rename the material": "重命名材质",
+"New name:": "新名称：",
+"{new} is already a material of the drawing: choose another name.": "{new} 已是图纸中的材质：请另选名称。",
+"{name} cannot be renamed here.": "此处无法重命名 {name}。",
+"{name} renamed to {new}.": "已将 {name} 重命名为 {new}。"
 }

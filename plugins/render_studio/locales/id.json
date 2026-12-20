@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (gratis) membuat gambarnya. Tekan Unduh dan IngeTrazo mengambilkannya untuk Anda, atau jika sudah punya Blender 4.2 atau lebih baru, pilih programnya.",
 "Download Blender from blender.org": "Unduh Blender dari blender.org",
 "No Blender found": "Blender tidak ditemukan",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Program Blender yang membuat gambar. Tab Render IngeTrazo memakai yang sama. Ketik jalur lalu tekan Enter, atau gunakan tombol folder."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Program Blender yang membuat gambar. Tab Render IngeTrazo memakai yang sama. Ketik jalur lalu tekan Enter, atau gunakan tombol folder.",
+"Select all": "Pilih semua",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Memilih di model semua yang dicat dengan material ini (yang sedang disunting: di dalam grup yang terbuka, isi grup itu).",
+"{n} selected with {name}.": "{n} dipilih dengan {name}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} ada di dalam {n} grup atau komponen: semuanya dipilih. Buka salah satu untuk memilih permukaannya.",
+"Nothing in what is being edited wears {name}.": "Tidak ada yang sedang disunting yang memakai {name}.",
+"Rename the material": "Ganti nama material",
+"New name:": "Nama baru:",
+"{new} is already a material of the drawing: choose another name.": "{new} sudah menjadi material gambar: pilih nama lain.",
+"{name} cannot be renamed here.": "{name} tidak dapat diganti namanya di sini.",
+"{name} renamed to {new}.": "{name} diganti namanya menjadi {new}."
 }

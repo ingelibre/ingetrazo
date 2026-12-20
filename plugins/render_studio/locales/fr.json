@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (gratuit) fait les images. Appuyez sur Télécharger et IngeTrazo s'en charge ou, si vous avez déjà Blender 4.2 ou plus récent, choisissez son programme.",
 "Download Blender from blender.org": "Télécharger Blender depuis blender.org",
 "No Blender found": "Blender introuvable",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Le programme Blender qui fait les images. L'onglet Rendu d'IngeTrazo utilise le même. Saisissez un chemin et appuyez sur Entrée, ou utilisez le bouton du dossier."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Le programme Blender qui fait les images. L'onglet Rendu d'IngeTrazo utilise le même. Saisissez un chemin et appuyez sur Entrée, ou utilisez le bouton du dossier.",
+"Select all": "Tout sélectionner",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Sélectionne dans le modèle tout ce qui est peint avec ce matériau (ce qui est en cours d'édition : dans un groupe ouvert, celui de ce groupe).",
+"{n} selected with {name}.": "Sélectionnés avec {name} : {n}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} se trouve dans {n} groupes ou composants : ils sont sélectionnés. Ouvrez-en un pour sélectionner ses faces.",
+"Nothing in what is being edited wears {name}.": "Rien de ce qui est en cours d'édition n'a {name}.",
+"Rename the material": "Renommer le matériau",
+"New name:": "Nouveau nom :",
+"{new} is already a material of the drawing: choose another name.": "{new} est déjà un matériau du dessin : choisissez un autre nom.",
+"{name} cannot be renamed here.": "{name} ne peut pas être renommé ici.",
+"{name} renamed to {new}.": "{name} renommé en {new}."
 }

@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Изображения делает Blender (бесплатный). Нажмите «Скачать», и IngeTrazo загрузит его, или, если у вас уже есть Blender 4.2 или новее, выберите его программу.",
 "Download Blender from blender.org": "Скачать Blender с blender.org",
 "No Blender found": "Blender не найден",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Программа Blender, которая делает изображения. Вкладка «Рендер» IngeTrazo использует ту же. Введите путь и нажмите Enter или воспользуйтесь кнопкой папки."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Программа Blender, которая делает изображения. Вкладка «Рендер» IngeTrazo использует ту же. Введите путь и нажмите Enter или воспользуйтесь кнопкой папки.",
+"Select all": "Выделить всё",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Выделяет в модели всё, что окрашено этим материалом (то, что редактируется: внутри открытой группы — содержимое этой группы).",
+"{n} selected with {name}.": "Выделено {n} с {name}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} находится внутри {n} групп или компонентов: они выделены. Откройте одну, чтобы выделить её грани.",
+"Nothing in what is being edited wears {name}.": "В редактируемой части нет ничего с {name}.",
+"Rename the material": "Переименовать материал",
+"New name:": "Новое имя:",
+"{new} is already a material of the drawing: choose another name.": "{new} уже есть среди материалов чертежа: выберите другое имя.",
+"{name} cannot be renamed here.": "{name} нельзя переименовать здесь.",
+"{name} renamed to {new}.": "{name} переименован в {new}."
 }

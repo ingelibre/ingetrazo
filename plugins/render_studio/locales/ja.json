@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "画像は Blender（無料）で作ります。「ダウンロード」を押すと IngeTrazo が入手します。Blender 4.2 以降をお持ちなら、そのプログラムを選んでください。",
 "Download Blender from blender.org": "blender.org から Blender をダウンロード",
 "No Blender found": "Blender が見つかりません",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "画像を作る Blender のプログラム。IngeTrazo のレンダータブも同じものを使います。パスを入力して Enter を押すか、フォルダーボタンを使ってください。"
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "画像を作る Blender のプログラム。IngeTrazo のレンダータブも同じものを使います。パスを入力して Enter を押すか、フォルダーボタンを使ってください。",
+"Select all": "すべて選択",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "このマテリアルで塗られたものをモデル内ですべて選択します（編集中の範囲：開いたグループ内ではそのグループのもの）。",
+"{n} selected with {name}.": "{name} のものを {n} 個選択しました。",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} は {n} 個のグループまたはコンポーネントの中にあります：それらを選択しました。面を選択するには、どれかを開いてください。",
+"Nothing in what is being edited wears {name}.": "編集中の範囲に {name} を使うものはありません。",
+"Rename the material": "マテリアル名の変更",
+"New name:": "新しい名前：",
+"{new} is already a material of the drawing: choose another name.": "{new} は既に図面のマテリアルです。別の名前を選んでください。",
+"{name} cannot be renamed here.": "ここでは {name} の名前を変更できません。",
+"{name} renamed to {new}.": "{name} の名前を {new} に変更しました。"
 }

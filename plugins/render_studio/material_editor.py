@@ -18,7 +18,8 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame,
-                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QGridLayout, QHBoxLayout, QLabel, QInputDialog, QLineEdit, QListWidget, QListWidgetItem,
+                               QMenu,
                                QPushButton, QScrollArea, QSizePolicy, QSlider, QStyle, QTabBar, QToolButton, QVBoxLayout,
                                QWidget)
 
@@ -416,6 +417,8 @@ class MaterialEditor(QDialog):
         self.list = QListWidget()
         self.list.setIconSize(QSize(28, 28))
         self.list.currentItemChanged.connect(self._show)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)      # right click: what can be done with that one
+        self.list.customContextMenuRequested.connect(self._list_menu)
         left.addWidget(self.list, 1)
         self.pipette_btn = MV.tool_button(
             "Pick", "mat_pick", "The eyedropper: click a face or an object in the 3D view and its material is chosen here. "
@@ -1376,6 +1379,84 @@ class MaterialEditor(QDialog):
         self.hint.setText(tr("Chosen: {name}.", name=name))
         self.raise_()
         self.activateWindow()
+
+    def list_menu(self, item) -> QMenu:
+        """The right click on a material of the list: select what wears it, paint with it, and the list's own
+        buttons (rename, duplicate, save, delete) for that one."""
+        from . import material_tools
+        name = item.data(Qt.UserRole)
+        known = name in (getattr(self.app.scene, "materials", None) or {})
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        sel = menu.addAction(icons.icon("mat_selection"), tr("Select all"))
+        sel.setToolTip(tr("Select in the model everything painted with it (what is being edited: inside an open "
+                          "group, that group's)."))
+        sel.triggered.connect(lambda _c=False: self.select_wearers(name))
+        paint = menu.addAction(icons.icon("mat_paint"), tr("Paint"))
+        paint.triggered.connect(lambda _c=False: self.paint_with_it())
+        menu.addSeparator()
+        ren = menu.addAction(icons.icon("pencil"), tr("Rename…"))
+        ren.setEnabled(known and material_tools.can_rename())
+        # (the dialog opens once the menu has closed: a modal inside the menu's own loop misbehaves)
+        ren.triggered.connect(lambda _c=False: QTimer.singleShot(0, lambda: self.rename_current(name)))
+        dup = menu.addAction(icons.icon("mat_duplicate"), tr("Duplicate"))
+        dup.triggered.connect(lambda _c=False: self.duplicate_current())
+        save = menu.addAction(icons.icon("save"), tr("Save…"))
+        save.triggered.connect(lambda _c=False: QTimer.singleShot(0, self.save_current))
+        for a in (paint, dup, save):
+            a.setEnabled(known)
+        menu.addSeparator()
+        delete = menu.addAction(icons.icon("trash"), tr("Delete"))
+        delete.setEnabled(known and not M.used_materials(self.app.scene).get(name, 0))
+        delete.setToolTip(tr("Take this material out of the drawing. Only one that nothing is painted with."))
+        delete.triggered.connect(lambda _c=False: self.delete_current())
+        return menu
+
+    def _list_menu(self, pos) -> None:
+        item = self.list.itemAt(pos)
+        if item is None:
+            return
+        self.list.setCurrentItem(item)            # the menu's material is the chosen one
+        self.list_menu(item).exec(self.list.viewport().mapToGlobal(pos))
+
+    def select_wearers(self, name=None) -> int:
+        """Select in the model everything that wears the material (the right click's «Select all with this
+        material»). Returns how many were selected."""
+        from . import material_tools
+        name = name or self.current_name()
+        if name is None:
+            return 0
+        wearers, holders = material_tools.select_with_material(self.app, name)
+        if wearers:
+            self.hint.setText(tr("{n} selected with {name}.", n=wearers, name=name))
+            return wearers
+        if holders:
+            self.hint.setText(tr("{name} is inside {n} groups or components: they are selected. Open one to "
+                                 "select its faces.", n=holders, name=name))
+            return holders
+        self.hint.setText(tr("Nothing in what is being edited wears {name}.", name=name))
+        return 0
+
+    def rename_current(self, name=None) -> str | None:
+        """Ask for a new name and rename the material everywhere, its settings with it (one undo step)."""
+        from . import material_tools
+        name = name or self.current_name()
+        if name is None:
+            return None
+        new, accepted = QInputDialog.getText(self, tr("Rename the material"), tr("New name:"), text=name)
+        new = (new or "").strip()
+        if not accepted or not new or new == name:
+            return None
+        done = material_tools.rename_material(self.app, name, new)
+        if done is None:
+            self.hint.setText(tr("{new} is already a material of the drawing: choose another name.", new=new)
+                              if new in (getattr(self.app.scene, "materials", None) or {}) or new in self.specs()
+                              else tr("{name} cannot be renamed here.", name=name))
+            return None
+        self.refresh(force=True)
+        self.select(done)
+        self.hint.setText(tr("{name} renamed to {new}.", name=name, new=done))
+        return done
 
     def paint_with_it(self):
         """The paint bucket: this material becomes the Paint tool's, and the tool is picked."""

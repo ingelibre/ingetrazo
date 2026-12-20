@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (مجاني) يصنع الصور. اضغط تنزيل وسيجلبه IngeTrazo لك، أو إن كان لديك Blender 4.2 أو أحدث فاختر برنامجه.",
 "Download Blender from blender.org": "تنزيل Blender من blender.org",
 "No Blender found": "لم يُعثر على Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "برنامج Blender الذي يصنع الصور. يستخدم تبويب العرض في IngeTrazo البرنامج نفسه. اكتب مسارًا واضغط Enter، أو استخدم زر المجلد."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "برنامج Blender الذي يصنع الصور. يستخدم تبويب العرض في IngeTrazo البرنامج نفسه. اكتب مسارًا واضغط Enter، أو استخدم زر المجلد.",
+"Select all": "تحديد الكل",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "يحدد في النموذج كل ما طُلي بهذه المادة (ما يجري تحريره: داخل مجموعة مفتوحة، محتوى تلك المجموعة).",
+"{n} selected with {name}.": "تم تحديد {n} بالمادة {name}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} موجودة داخل {n} من المجموعات أو المكوّنات: تم تحديدها. افتح إحداها لتحديد أوجهها.",
+"Nothing in what is being edited wears {name}.": "لا شيء مما يجري تحريره يحمل {name}.",
+"Rename the material": "إعادة تسمية المادة",
+"New name:": "الاسم الجديد:",
+"{new} is already a material of the drawing: choose another name.": "{new} مادة موجودة بالفعل في الرسم: اختر اسمًا آخر.",
+"{name} cannot be renamed here.": "لا يمكن إعادة تسمية {name} هنا.",
+"{name} renamed to {new}.": "أُعيدت تسمية {name} إلى {new}."
 }

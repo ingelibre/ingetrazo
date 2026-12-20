@@ -170,6 +170,135 @@ def apply_to_selection(app, name):
     return painted
 
 
+def _context(scene):
+    """The faces and the groups or components of the current editing context (inside an open group, that
+    group's): what IngeTrazo's own Select ▸ All with Same Material looks at."""
+    ctx = getattr(scene, "edit_group", None)
+    groups = getattr(scene, "groups", None) if ctx is None else getattr(ctx, "children", None)
+    return list(getattr(scene, "faces", None) or ()), list(groups or ())
+
+
+def _own_paint(entity):
+    """The material a face, or a group or component painted whole, wears by name (None: unnamed)."""
+    from .materials import _paint_name
+    return ((_paint_name(entity) if isinstance(entity, Group) else None)
+            or (getattr(entity, "attrs", None) or {}).get("mat"))
+
+
+def _holds(group, name) -> bool:
+    """True when something inside ``group`` (at any depth: a face, a group or component painted whole)
+    wears the material ``name``. A mesh not built yet is read from the document."""
+    from core.group import iter_placements
+    try:
+        from core.mesh import face_attrs
+    except ImportError:                              # an older IngeTrazo: the built faces only
+        def face_attrs(mesh):
+            return (f.attrs for f in mesh.faces)
+    for p, _m in iter_placements(group):
+        if p is not group and _own_paint(p) == name:
+            return True
+        mesh = getattr(p, "mesh", None)
+        if mesh is None:
+            continue
+        try:
+            if any((a or {}).get("mat") == name for a in face_attrs(mesh)):
+                return True
+        except Exception:  # noqa: BLE001 - a mesh that cannot be read that way
+            if any((getattr(f, "attrs", None) or {}).get("mat") == name for f in getattr(mesh, "faces", ()) or ()):
+                return True
+    return False
+
+
+def with_material(scene, name) -> tuple:
+    """``(wearers, holders)`` in the current editing context: the faces, groups and components that wear
+    the material ``name`` themselves, and the groups and components that wear it only somewhere inside.
+    What cannot be selected (hidden, locked, on a hidden or locked layer) is left out."""
+    can = getattr(scene, "entity_selectable", None)
+
+    def free(e):
+        try:
+            return can(e) if callable(can) else True
+        except Exception:  # noqa: BLE001 - when in doubt, it can be selected
+            return True
+
+    faces, groups = _context(scene)
+    wearers = [f for f in faces if (getattr(f, "attrs", None) or {}).get("mat") == name and free(f)]
+    holders = []
+    for g in groups:
+        if not free(g):
+            continue
+        if _own_paint(g) == name:
+            wearers.append(g)
+        elif _holds(g, name):
+            holders.append(g)
+    return wearers, holders
+
+
+def select_with_material(app, name) -> tuple:
+    """Select everything in the current editing context that wears the material ``name`` (the selection is
+    replaced). When nothing there wears it itself but some groups or components hold it inside, those are
+    selected instead. Returns ``(wearers, holders)`` counts; ``(0, 0)`` leaves the selection as it was."""
+    scene = app.scene
+    wearers, holders = with_material(scene, name)
+    picked = wearers or holders
+    if not picked:
+        return 0, len(holders)
+    select = getattr(scene, "select", None)
+    if callable(select):
+        select(picked)
+    else:                                            # an IngeTrazo without Scene.select
+        scene.selection.clear()
+        scene.selection.update(picked)
+    vp = getattr(app, "viewport", None)
+    for call in ("notify_scene_changed", "update"):
+        fn = getattr(vp, call, None)
+        if callable(fn):
+            fn()
+    return len(wearers), len(holders)
+
+
+def can_rename() -> bool:
+    """True when this IngeTrazo can rename a material (its own command, which repaints every face)."""
+    try:
+        from core.history import RenameMaterialCommand  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def rename_material(app, name, new) -> str | None:
+    """Rename the material ``name`` to ``new`` everywhere it is worn, its Render Studio settings with it:
+    one undo step. Returns the new name, or None when it cannot be done (no such material, an empty name or
+    one already taken, or an IngeTrazo without the command)."""
+    scene = app.scene
+    new = (new or "").strip()
+    mats = getattr(scene, "materials", None) or {}
+    specs = _specs(app)
+    if name not in mats or not new or new == name or new in mats or new in specs or not can_rename():
+        return None
+    from core.history import RenameMaterialCommand
+    cmds = [RenameMaterialCommand(name, new)]
+    data = None
+    if name in specs:
+        data = dict(app.document_data({}) or {})
+        moved = dict(data.get("materials") or {})
+        moved[new] = moved.pop(name)
+        data["materials"] = moved
+        cls = getattr(studio_data, "StudioDataCommand", None)
+        if cls is not None and hasattr(app, "key"):
+            cmds.insert(0, cls(app.key, data))      # first: the rename's own bump stays a change of the model
+            data = None
+    vp = app.viewport
+    vp.history.execute(cmds[0] if len(cmds) == 1 else CompoundCommand(cmds))
+    if data is not None:                             # an IngeTrazo without the command: its own step
+        app.set_document_data(data)
+    notify = getattr(vp, "notify_scene_changed", None)
+    if callable(notify):
+        notify()
+    vp.update()
+    return new
+
+
 def arm_paint_bucket(app, name):
     """Make ``name`` the Paint tool's material and pick the tool: the next click on a face or an
     object paints it. Returns True, or False when there is no such material or no Paint tool."""

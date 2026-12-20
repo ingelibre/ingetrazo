@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "O Blender (gratuito) faz as imagens. Pressione Baixar e o IngeTrazo o obtém para você ou, se você já tem o Blender 4.2 ou mais recente, escolha o programa dele.",
 "Download Blender from blender.org": "Baixar o Blender de blender.org",
 "No Blender found": "Blender não encontrado",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "O programa Blender que faz as imagens. A aba Render do IngeTrazo usa o mesmo. Digite um caminho e pressione Enter, ou use o botão da pasta."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "O programa Blender que faz as imagens. A aba Render do IngeTrazo usa o mesmo. Digite um caminho e pressione Enter, ou use o botão da pasta.",
+"Select all": "Selecionar tudo",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Seleciona no modelo tudo o que está pintado com este material (o que está sendo editado: dentro de um grupo aberto, o desse grupo).",
+"{n} selected with {name}.": "Selecionados com {name}: {n}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} está dentro de {n} grupos ou componentes: eles foram selecionados. Abra um para selecionar suas faces.",
+"Nothing in what is being edited wears {name}.": "Nada do que está sendo editado tem {name}.",
+"Rename the material": "Renomear o material",
+"New name:": "Novo nome:",
+"{new} is already a material of the drawing: choose another name.": "{new} já é um material do desenho: escolha outro nome.",
+"{name} cannot be renamed here.": "{name} não pode ser renomeado aqui.",
+"{name} renamed to {new}.": "{name} renomeado para {new}."
 }

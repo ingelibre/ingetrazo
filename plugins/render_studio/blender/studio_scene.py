@@ -4347,6 +4347,27 @@ def _model_patch(job):
     return d
 
 
+def figures_by_name(figures, gone=()):
+    """The face-me figures the scene keeps (as ``find_figures`` gave them when the model was imported), by object
+    name, leaving out those whose objects are in ``gone``."""
+    out = {}
+    for fig in figures or ():
+        try:
+            name = fig[0].name
+        except ReferenceError:                       # (an object already removed)
+            continue
+        if name not in gone:
+            out[name] = fig
+    return out
+
+
+def kept_figures(kept, found):
+    """The figures after a model patch: those that stayed keep the matrix they were imported with (``find_figures``
+    reads the one they show now, already turned toward the last camera, while their heading is still the file's:
+    each patch turned them by that much more and they no longer showed their face); only the new ones are read."""
+    return [kept.get(fig[0].name, fig) for fig in found]
+
+
 def update_model(job):
     """The scene of ``job`` from the one that is built when only some pieces of the model changed: the objects of
     the pieces that went are removed, those of the changed ones come from the small file of the job (a .glb
@@ -4370,6 +4391,7 @@ def update_model(job):
             if slot.material is not None and _heavy(_spec_for(slot.material, specs)):
                 say("patch", "model refused: the pieces that go wear", slot.material.name, "(a package from Blender)")
                 return build(job)
+    kept = figures_by_name(_STATE.get("figures"), set(doomed))     # read before the doomed objects go
     scene = bpy.context.scene
     datas = {ob.data for ob in doomed.values() if ob.type == "MESH"}
     if doomed:
@@ -4406,7 +4428,7 @@ def update_model(job):
                 build_water_waves(specs, objs=objs)
             except Exception as exc:  # noqa: BLE001 - flat water is better than no render
                 say("water waves failed", exc)
-    figures = core["find_figures"]()
+    figures = kept_figures(kept, core["find_figures"]())
     core["face_figures"](figures, job["camera"])
     _STATE["figures"] = figures
     _STATE["model_token"] = st.get("model_token")

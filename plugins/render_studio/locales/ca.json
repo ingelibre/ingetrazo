@@ -1308,5 +1308,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "El Blender (gratuït) fa les imatges. Prem Baixa i IngeTrazo l'aconsegueix per tu o, si ja tens el Blender 4.2 o posterior, tria'n el programa.",
 "Download Blender from blender.org": "Baixa el Blender de blender.org",
 "No Blender found": "No s'ha trobat el Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "El programa Blender que fa les imatges. La pestanya Render d'IngeTrazo fa servir el mateix. Escriu un camí i prem Retorn, o fes servir el botó de la carpeta."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "El programa Blender que fa les imatges. La pestanya Render d'IngeTrazo fa servir el mateix. Escriu un camí i prem Retorn, o fes servir el botó de la carpeta.",
+"Select all": "Selecciona-ho tot",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Selecciona al model tot el que està pintat amb aquest material (el que s'edita: dins un grup obert, el d'aquell grup).",
+"{n} selected with {name}.": "Seleccionats amb {name}: {n}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} és dins {n} grups o components: s'han seleccionat. Obriu-ne un per seleccionar-ne les cares.",
+"Nothing in what is being edited wears {name}.": "Res del que s'edita no té {name}.",
+"Rename the material": "Canvia el nom del material",
+"New name:": "Nom nou:",
+"{new} is already a material of the drawing: choose another name.": "{new} ja és un material del dibuix: trieu un altre nom.",
+"{name} cannot be renamed here.": "Aquí no es pot canviar el nom de {name}.",
+"{name} renamed to {new}.": "{name} ara es diu {new}."
 }

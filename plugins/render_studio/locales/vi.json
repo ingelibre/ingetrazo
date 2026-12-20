@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (miễn phí) tạo ra hình ảnh. Nhấn Tải xuống và IngeTrazo sẽ lấy về cho bạn, hoặc nếu đã có Blender 4.2 trở lên, hãy chọn chương trình của nó.",
 "Download Blender from blender.org": "Tải Blender từ blender.org",
 "No Blender found": "Không tìm thấy Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Chương trình Blender tạo ra hình ảnh. Thẻ Render của IngeTrazo cũng dùng chính nó. Nhập đường dẫn rồi nhấn Enter, hoặc dùng nút thư mục."
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Chương trình Blender tạo ra hình ảnh. Thẻ Render của IngeTrazo cũng dùng chính nó. Nhập đường dẫn rồi nhấn Enter, hoặc dùng nút thư mục.",
+"Select all": "Chọn tất cả",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "Chọn trong mô hình mọi thứ được sơn bằng vật liệu này (phần đang chỉnh sửa: bên trong một nhóm đang mở là nội dung của nhóm đó).",
+"{n} selected with {name}.": "Đã chọn {n} có {name}.",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} nằm bên trong {n} nhóm hoặc thành phần: chúng đã được chọn. Mở một cái để chọn các mặt của nó.",
+"Nothing in what is being edited wears {name}.": "Không có gì trong phần đang chỉnh sửa có {name}.",
+"Rename the material": "Đổi tên vật liệu",
+"New name:": "Tên mới:",
+"{new} is already a material of the drawing: choose another name.": "{new} đã là một vật liệu của bản vẽ: hãy chọn tên khác.",
+"{name} cannot be renamed here.": "Không thể đổi tên {name} ở đây.",
+"{name} renamed to {new}.": "Đã đổi tên {name} thành {new}."
 }

@@ -1309,5 +1309,15 @@
 "Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Blender (ฟรี) เป็นตัวสร้างภาพ กด ดาวน์โหลด แล้ว IngeTrazo จะจัดหาให้ หรือถ้าคุณมี Blender 4.2 หรือใหม่กว่าอยู่แล้ว ให้เลือกโปรแกรมของมัน",
 "Download Blender from blender.org": "ดาวน์โหลด Blender จาก blender.org",
 "No Blender found": "ไม่พบ Blender",
-"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "โปรแกรม Blender ที่สร้างภาพ แท็บ Render ของ IngeTrazo ใช้ตัวเดียวกัน พิมพ์พาธแล้วกด Enter หรือใช้ปุ่มโฟลเดอร์"
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "โปรแกรม Blender ที่สร้างภาพ แท็บ Render ของ IngeTrazo ใช้ตัวเดียวกัน พิมพ์พาธแล้วกด Enter หรือใช้ปุ่มโฟลเดอร์",
+"Select all": "เลือกทั้งหมด",
+"Select in the model everything painted with it (what is being edited: inside an open group, that group's).": "เลือกทุกอย่างในโมเดลที่ทาด้วยวัสดุนี้ (ส่วนที่กำลังแก้ไข: ภายในกลุ่มที่เปิดอยู่ คือของกลุ่มนั้น)",
+"{n} selected with {name}.": "เลือก {n} รายการที่ใช้ {name} แล้ว",
+"{name} is inside {n} groups or components: they are selected. Open one to select its faces.": "{name} อยู่ภายใน {n} กลุ่มหรือคอมโพเนนต์: เลือกสิ่งเหล่านั้นแล้ว เปิดหนึ่งรายการเพื่อเลือกหน้าของมัน",
+"Nothing in what is being edited wears {name}.": "ไม่มีสิ่งใดในส่วนที่กำลังแก้ไขที่ใช้ {name}",
+"Rename the material": "เปลี่ยนชื่อวัสดุ",
+"New name:": "ชื่อใหม่:",
+"{new} is already a material of the drawing: choose another name.": "{new} เป็นวัสดุของแบบอยู่แล้ว: เลือกชื่ออื่น",
+"{name} cannot be renamed here.": "ไม่สามารถเปลี่ยนชื่อ {name} ที่นี่ได้",
+"{name} renamed to {new}.": "เปลี่ยนชื่อ {name} เป็น {new} แล้ว"
 }
