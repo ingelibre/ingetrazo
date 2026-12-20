@@ -60,7 +60,9 @@ class PickingMixin:
         if group is not None:
             self.scene.clear_selection()
             self.set_hover(None)
-        self._locked_group_selection = (self.scene, group)
+        if getattr(self, "_locked_group_selection", None) != (self.scene, group):
+            self._locked_group_selection = (self.scene, group)
+            self.scene.bump_view()
         self.update()
 
     def pick_locked_group(self, screen_x: float, screen_y: float):

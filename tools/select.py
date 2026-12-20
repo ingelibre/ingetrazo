@@ -673,13 +673,18 @@ def _box_broad_verdicts(viewport, groups, rect, project):
         return {}
 
 
-def _box_group_verdicts(viewport, candidates, rect, crossing):
+def _box_group_verdicts(viewport, candidates, rect, crossing, *, inspect_locked=False):
     """Share a camera matrix per marquee and batch conclusive group bounds."""
     from views.viewport import Viewport, _BOX_GROUP_METHODS
     from views.viewport.projection import _PROJECT_NATIVE_MIN, _PROJECT_PX_WITH_MVP
 
     scene = viewport.scene
     selectable = scene.entity_selectable
+    locked_owner = getattr(viewport, "_locked_pick_owner", None)
+    if inspect_locked and locked_owner is not None:
+        def selectable(group):
+            return (scene.entity_selectable(group)
+                    or locked_owner(group) is group)
     project = project_px = getattr(viewport, "_project_px", None)
     stock_project = getattr(project_px, "__func__", None) is _PROJECT_PX_WITH_MVP
     if stock_project:
@@ -1275,6 +1280,8 @@ class SelectTool(Tool):
         region = as_region(rect)
         w2p = _frame_projector(viewport)
         picked = []
+        locked_hits = []
+        inspect_locked = mode == "replace" or (mode is None and not additive)
         fast = _box_loose_fast(viewport, region, crossing)
         if fast is not None:
             picked.extend(fast[0])
@@ -1322,10 +1329,12 @@ class SelectTool(Tool):
         candidates = (getattr(viewport.scene, "groups", []) if ctx is None
                       else (getattr(ctx, "children", None) or []))
         if candidates:
-            for group, verdict in _box_group_verdicts(viewport, candidates, rect, crossing):
+            for group, verdict in _box_group_verdicts(
+                    viewport, candidates, rect, crossing, inspect_locked=inspect_locked):
+                hits = locked_hits if getattr(group, "locked", False) else picked
                 if verdict is not None:
                     if verdict:
-                        picked.append(group)
+                        hits.append(group)
                     continue
                 # A component's geometry lives in the placements it holds,
                 # so the box has to test the whole subtree — the top-level
@@ -1361,7 +1370,7 @@ class SelectTool(Tool):
                             if hit:
                                 break
                     if hit:
-                        picked.append(group)
+                        hits.append(group)
                 else:
                     inside = True
                     for pg, xf in places:
@@ -1384,7 +1393,7 @@ class SelectTool(Tool):
                             if not inside:
                                 break
                     if inside:
-                        picked.append(group)
+                        hits.append(group)
         # Guides: an infinite line can never be fully enclosed, so a window
         # box skips it and only a crossing box takes it. Guide
         # points behave like any point. The line is clipped to the part in
@@ -1447,6 +1456,9 @@ class SelectTool(Tool):
         if mode == "replace" and getattr(viewport, "extension_pick",
                                          None) is not None:
             viewport.clear_extension_pick()
+        if not picked and locked_hits:
+            viewport.select_locked_group(locked_hits[0])
+            return
         viewport.scene.select(picked, additive=additive, mode=mode)
         viewport.update()
 
