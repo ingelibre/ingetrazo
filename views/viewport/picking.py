@@ -1258,7 +1258,9 @@ class PickingMixin:
         # arch inside never opened (Marco, 2026-09-14).
         # The content version: a click (a view-only bump) changes nothing
         # in it — on the plant of #158 it rebuilt it on every click.
-        key = (Viewport._pick_geometry_ver(self), id(self.scene.mesh), oculto,
+        from core.saved_views import visibility_sig
+        key = (Viewport._pick_geometry_ver(self), visibility_sig(self.scene),
+               id(self.scene.mesh), oculto,
                id(self.scene.edit_group), getattr(self, "_pick_gen", 0))
         cached = getattr(self, "_pick_index_cache", None)
         if cached is not None and cached[0] == key:
