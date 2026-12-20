@@ -412,6 +412,13 @@ def _box_loose_fast(viewport, rect, crossing):
     # drawn faded and must not be caught by the box.
     pick_ok = getattr(idx, "edge_sel", None)
     hit_idx = np.where(mask)[0]
+    # A face is taken by its outline, drawn or not: a dense imported model
+    # can come with every edge hidden, and no box took any of its faces.
+    # (The context's own edges go first in the index.)
+    own = len(viewport.scene.edges)
+    outline = [int(i) for i in hit_idx
+               if pick_ok is None or pick_ok[i]
+               or (i < own and getattr(edges_all[int(i)], "hidden", False))]
     if pick_ok is not None:
         hit_idx = hit_idx[pick_ok[hit_idx]]
     edges = [edges_all[int(i)] for i in hit_idx
@@ -420,14 +427,14 @@ def _box_loose_fast(viewport, rect, crossing):
     faces = []
     if crossing:
         seen = set()
-        for i in hit_idx:
-            for f in edges_all[int(i)].faces:
+        for i in outline:
+            for f in edges_all[i].faces:
                 if id(f) not in seen:
                     seen.add(id(f))
                     if sel(f):
                         faces.append(f)
     else:
-        hit_ids = {id(edges_all[int(i)]) for i in hit_idx}
+        hit_ids = {id(edges_all[i]) for i in outline}
         face_edges: dict = {}
         for e in edges_all:
             for f in e.faces:
