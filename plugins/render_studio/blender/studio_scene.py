@@ -2026,6 +2026,40 @@ def _water_node_group(name, mat, level, wavelength, height, fade, seed=7):
     return ng
 
 
+#: Moving water (a video): how fast each water noise changes, in noise units a second — the shader's
+#: ripples and the geometry's swell. Divided by the noise's scale it is the step of its fourth coordinate.
+WATER_RIPPLE_SPEED = 0.8
+WATER_SWELL_SPEED = 0.45
+#: EEVEE makes the sun on rippled, near-mirror water into hard white pin pricks that blink from frame to frame: in a
+#: moving-water video its water is at least this rough, which spreads them into soft glints.
+WATER_EEVEE_MIN_ROUGHNESS = 0.15
+
+
+def set_water_time(seconds):
+    """The water as it is ``seconds`` into a video: its noises become 4-D and the fourth coordinate is the time, so
+    the ripples and the swell change without travelling anywhere. A still render never comes here: it keeps its 3-D
+    noise. Returns the number of noises moved."""
+    trees = [(m.node_tree, WATER_RIPPLE_SPEED) for m in bpy.data.materials
+             if m.node_tree and m.get("ingetrazo_finish") == "water"]
+    trees += [(g, WATER_SWELL_SPEED) for g in bpy.data.node_groups if g.name.startswith("studio water ")]
+    if bpy.context.scene.render.engine.startswith("BLENDER_EEVEE"):
+        for tree, _speed in trees:
+            for node in tree.nodes:
+                if node.bl_idname == "ShaderNodeBsdfPrincipled":
+                    rough = node.inputs["Roughness"]
+                    rough.default_value = max(rough.default_value, WATER_EEVEE_MIN_ROUGHNESS)
+    n = 0
+    for tree, speed in trees:
+        for node in tree.nodes:
+            if node.bl_idname != "ShaderNodeTexNoise":
+                continue
+            node.noise_dimensions = "4D"
+            node.inputs["W"].default_value = float(seconds) * speed / max(1e-6, node.inputs["Scale"].default_value)
+            n += 1
+        tree.update_tag()
+    return n
+
+
 def _water_level(obj, mat_indices, cell):
     """How many times the water faces of ``obj`` must be divided for the cells to be about ``cell`` metres."""
     mw = obj.matrix_world
@@ -4313,6 +4347,27 @@ def _model_patch(job):
     return d
 
 
+def figures_by_name(figures, gone=()):
+    """The face-me figures the scene keeps (as ``find_figures`` gave them when the model was imported), by object
+    name, leaving out those whose objects are in ``gone``."""
+    out = {}
+    for fig in figures or ():
+        try:
+            name = fig[0].name
+        except ReferenceError:                       # (an object already removed)
+            continue
+        if name not in gone:
+            out[name] = fig
+    return out
+
+
+def kept_figures(kept, found):
+    """The figures after a model patch: those that stayed keep the matrix they were imported with (``find_figures``
+    reads the one they show now, already turned toward the last camera, while their heading is still the file's:
+    each patch turned them by that much more and they no longer showed their face); only the new ones are read."""
+    return [kept.get(fig[0].name, fig) for fig in found]
+
+
 def update_model(job):
     """The scene of ``job`` from the one that is built when only some pieces of the model changed: the objects of
     the pieces that went are removed, those of the changed ones come from the small file of the job (a .glb
@@ -4336,6 +4391,7 @@ def update_model(job):
             if slot.material is not None and _heavy(_spec_for(slot.material, specs)):
                 say("patch", "model refused: the pieces that go wear", slot.material.name, "(a package from Blender)")
                 return build(job)
+    kept = figures_by_name(_STATE.get("figures"), set(doomed))     # read before the doomed objects go
     scene = bpy.context.scene
     datas = {ob.data for ob in doomed.values() if ob.type == "MESH"}
     if doomed:
@@ -4372,7 +4428,7 @@ def update_model(job):
                 build_water_waves(specs, objs=objs)
             except Exception as exc:  # noqa: BLE001 - flat water is better than no render
                 say("water waves failed", exc)
-    figures = core["find_figures"]()
+    figures = kept_figures(kept, core["find_figures"]())
     core["face_figures"](figures, job["camera"])
     _STATE["figures"] = figures
     _STATE["model_token"] = st.get("model_token")
@@ -4731,6 +4787,12 @@ def serve(scene, figures):
         set_dof(scene, req["camera"], _DOF["amount"], _DOF["focus"], _DOF["fstop"])
         core["face_figures"](figures, req["camera"])
         core["set_samples"](scene, int(req.get("samples", 16)))
+        if "water_time" in req:                        # moving water in a video
+            set_water_time(req["water_time"])
+        if req.get("persistent"):                      # many pictures of one scene (a video): Cycles keeps it loaded
+            scene.render.use_persistent_data = True
+            if scene.render.engine == "CYCLES" and hasattr(scene.cycles, "denoising_use_gpu"):
+                scene.cycles.denoising_use_gpu = True  # (on the processor it takes most of a big frame's time)
         r.resolution_x, r.resolution_y = w, h
         r.filepath = req["output"]
         say("rendering", w, "x", h)

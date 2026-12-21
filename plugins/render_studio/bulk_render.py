@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QDialog, QFileDialog, QFormLayout, QHBoxLayout, Q
                                QListWidgetItem, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from . import labels_above, wheel_guard
-from . import output
+from . import output, presets, settings_store
 from .i18n import tr
 
 _SETTINGS = "render_studio/"
@@ -37,6 +37,36 @@ def scene_file_name(pattern: str, document: str, scene: str, ext: str, taken=(),
         n += 1
         name = f"{base}-{n}"
     return name + ext
+
+
+def scene_settings(base: dict, view) -> dict:
+    """What the panel holds to render ``view``: the settings the scene was saved with (``view.extras``), else ``base`` (the
+    panel as it was before), always with ``base``'s size and file, which are the Output tab's."""
+    own = (getattr(view, "extras", None) or {}).get("render_studio")
+    own = settings_store.clean(own) if own else None
+    if own is None:
+        return base
+    own["output"], own["width"] = base["output"], base["width"]
+    return own
+
+
+def hold_settings(panel) -> dict:
+    """Start rendering scenes: what the panel holds now, to be put back with :func:`release_settings`. Until then nothing of
+    what the panel takes from a scene is saved in the drawing."""
+    timer = getattr(panel, "_save_timer", None)
+    if timer is not None and timer.isActive():          # a change of the user's still waiting: saved as theirs, first
+        timer.stop()
+        panel._save_document_settings()
+    panel._batch = True
+    return panel.settings_dict()
+
+
+def release_settings(panel, base: dict) -> None:
+    try:
+        panel.apply_settings(base)
+        panel._remember()
+    finally:
+        panel._batch = False
 
 
 def scene_choices(scene) -> list:
@@ -64,12 +94,8 @@ class BulkRun(QObject):
         self.lost = []                        # what some picture came out without (panel.lost_extras)
         self._pending = False
         self._snap = None
+        self._base = None
         self._ext = output.extension(panel.output_tab.settings()["format"])
-        try:
-            from . import presets
-            self._look = presets.label(panel.preset.currentData(), "en")
-        except Exception:  # noqa: BLE001
-            self._look = ""
         self._connected = False
 
     # -- the drawing's state ------------------------------------------------------------------
@@ -92,6 +118,7 @@ class BulkRun(QObject):
         except OSError:
             return False
         self._snap = SavedView.capture("render-studio bulk", app.scene, app.viewport.camera)
+        self._base = hold_settings(self.panel)
         self.panel.finished.connect(self._one_done)
         self._connected = True
         QTimer.singleShot(0, self._next)
@@ -122,10 +149,11 @@ class BulkRun(QObject):
         i = self.total - len(self.queue)
         self.progress.emit(i, self.total, view.name)
         camera = self._recall(view)
+        self.panel.apply_settings(scene_settings(self._base, view))       # the scene's own look, as a click on its tab gives it
         self.panel._camera_override = camera
         self._pending = True
         name = scene_file_name(self.pattern, self._doc(), view.name, self._ext, taken=[Path(f).name for f in self.files],
-                               look=self._look)
+                               look=presets.label(self.panel.preset.currentData(), "en"))
         path = str(self.folder / name)
         self._current = path
         if self.panel.render(save_to=path) is False and self._pending:
@@ -157,6 +185,9 @@ class BulkRun(QObject):
             except Exception:  # noqa: BLE001 - the batch is done either way
                 pass
             self._snap = None
+        if self._base is not None:
+            release_settings(self.panel, self._base)
+            self._base = None
         self.finished.emit(self.done, self.failed, self.cancelled)
 
 
