@@ -9,7 +9,8 @@ front of you and each time is one undo step; the piece keeps its hinge when
 it is moved, copied or saved. «Interact» (Extensions) lets you go round the
 model opening things with a click — also pieces inside other groups, and
 dynamic components with a click action (onClick) — and in the walkthrough F
-does it to what the engineer has in front.
+does it to what the engineer has in front. The same command is a button of the
+Components toolbar, pressed in while it is on.
 """
 from __future__ import annotations
 
@@ -736,6 +737,7 @@ class Hinges:
         self.t = texts()
         self.swing = None
         self.session = None
+        self.click_action = None    # «Interact with a click», menu and button
 
     # ---- opening ---------------------------------------------------------
     def _run(self, command) -> None:
@@ -880,6 +882,30 @@ class Hinges:
             return
         self.session = self.app.start_session(ClickToOpen(self))
         self._say(self.t["click_on"])
+        self._show_click_mode()
+
+    def clicking(self) -> bool:
+        """Whether «Interact with a click» is on."""
+        s = self.session
+        return s is not None and s.active and isinstance(s.handler,
+                                                         ClickToOpen)
+
+    def switch_click_mode(self) -> None:
+        """The menu entry and the button: on, and off when it was on."""
+        if self.clicking():
+            self.session.end()
+        else:
+            self.click_mode()
+        # Qt has flipped the check by itself, also with nothing to open.
+        self._show_click_mode()
+
+    def _show_click_mode(self) -> None:
+        if self.click_action is None:
+            return
+        try:
+            self.click_action.setChecked(self.clicking())
+        except RuntimeError:            # the window is going away
+            pass
 
     def _say(self, text) -> None:
         bar = getattr(self.app.window, "statusBar", None)
@@ -955,6 +981,9 @@ class ClickToOpen:
             self.h.act(path)
         return True
 
+    def on_end(self, _reason) -> None:
+        self.h._show_click_mode()
+
 
 class AxisClicks:
     """The session that takes an axis from two clicks, with the snaps."""
@@ -998,7 +1027,14 @@ def setup(app) -> None:
     if menu is not None:
         act = menu.addAction(t["click_mode"])
         act.setStatusTip(t["click_tip"])
-        act.triggered.connect(lambda _c=False: ext.click_mode())
+        act.setCheckable(True)
+        act.triggered.connect(lambda _c=False: ext.switch_click_mode())
+        ext.click_action = act
+        # The same action, so the menu and the button never disagree. An
+        # older IngeTrazo has no place for it and keeps the menu entry.
+        bar = getattr(getattr(app, "window", None), "components_toolbar", None)
+        if hasattr(bar, "add_interact"):
+            bar.add_interact(act)
         menu.addAction(t["open_all"]).triggered.connect(
             lambda _c=False: ext.set_all(True))
         menu.addAction(t["close_all"]).triggered.connect(

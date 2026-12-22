@@ -6,6 +6,8 @@ at hand.
 - making them: Make Component, Make Group, Explode;
 - seeing them: the Components tab (the library) and the options of the
   selected component (its dynamic attributes);
+- working them: Interact with a click, which the included Hinges extension
+  puts here (``add_interact``) and is absent when that is turned off;
 - what a window or a door does to the wall: Cut Opening on or off, the
   direction of the cut turned, and a menu with the axis, the depth and the
   outline of the hole.
@@ -85,7 +87,7 @@ class ComponentsToolbar:
                "attributes."),
             lambda _c=False: window.show_tray_section(
                 window.tray.component_options))
-        toolbar.addSeparator()
+        self._after_options = toolbar.addSeparator()
         self.cut = action(
             "cut_opening", tr("Cut Opening"),
             tr("Opens the hole in the face it sits on, through the wall "
@@ -111,6 +113,15 @@ class ComponentsToolbar:
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.refresh)
         self.refresh()
+
+    def add_interact(self, act: QAction) -> None:
+        """Stand «Interact with a click» beside the component's options: the
+        extension's own menu action, so both show whether it is on."""
+        from views.shortcuts import set_tooltip
+        act.setIcon(tool_icon("component_interact"))
+        set_tooltip(act, act.text())
+        self.tb.insertAction(self._after_options, act)
+        self.window._icon_actions.append((act, "component_interact"))
 
     # ---- state --------------------------------------------------------------
     def _selection(self):

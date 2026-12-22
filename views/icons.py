@@ -3670,6 +3670,23 @@ def _panel_component_options(p, ink):
         _dot(p, knob, y, 3.2)
 
 
+def _component_interact(p, ink):
+    # A component and the pointer that clicks it to make it work.
+    p.save()
+    p.scale(0.78, 0.78)
+    p.translate(-3, -2)
+    _component_cube(p, ink, dot=False)
+    p.restore()
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(_accent())
+    p.drawPolygon(QPolygonF([
+        QPointF(24, 20), QPointF(24, 42), QPointF(29.5, 37),
+        QPointF(33, 44.5), QPointF(37, 42.6), QPointF(33.6, 35.4),
+        QPointF(41, 35)]))
+    p.restore()
+
+
 def _cut_opening(p, ink):
     # A wall with the hole a window makes in it.
     p.setBrush(Qt.NoBrush)
@@ -3711,6 +3728,7 @@ _DRAW = {
     "make_group": _make_group, "make_component": _make_component,
     "explode_group": _explode_group, "panel_components": _panel_components,
     "panel_component_options": _panel_component_options,
+    "component_interact": _component_interact,
     "cut_opening": _cut_opening, "cut_flip": _cut_flip,
     "cut_options": _cut_options,
     "live_edit_piece": _live_edit_piece, "live_take_out": _live_take_out,
