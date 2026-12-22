@@ -5562,5 +5562,10 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "Perbaikan untuk peta lokasi, pegangan rotasi Pindahkan, nilai yang diketik, alat Garis, snapping, persegi panjang yang panjang dan tipis, thumbnail .skp, dan unduhan pengelola ekstensi di Windows, serta konversi DWG dengan tombol Batal. Ekspor DXF dalam satuan dokumen.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "Entitas polyface dan mesh DXF diimpor sebagai bidang, lalu digabung per bagian. Permintaan yang memulai mesin game untuk ekstensi.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "Perbaikan pada dimensi yang dibuka kembali, material proyek baru, pengelola ekstensi, luas bidang, tekstur pada grup yang diputar, grup tanpa nama, dan skala .skp. Tampilan model juga lebih cepat. Layer Potong Bukaan, dan Kamera dari Foto tidak lagi tercermin.",
- "Ukrainian translation of the interface. The request for hinges.": "Terjemahan antarmuka ke bahasa Ukraina. Permintaan engsel."
+ "Ukrainian translation of the interface. The request for hinges.": "Terjemahan antarmuka ke bahasa Ukraina. Permintaan engsel.",
+ "IngeTrazo catalog": "Katalog IngeTrazo",
+ "v{version} is available from {source}.": "v{version} tersedia dari {source}.",
+ "Installed v{installed}, newer than v{available} from this source": "Terpasang v{installed}, lebih baru daripada v{available} dari sumber ini",
+ "Install v{version}": "Pasang v{version}",
+ "Other sources also list this extension. This copy comes from {source}.": "Sumber lain juga memuat ekstensi ini. Salinan ini berasal dari {source}."
 }

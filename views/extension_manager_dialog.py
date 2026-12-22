@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QInputDialog,
     QProgressBar,
@@ -49,6 +50,7 @@ from core.extension_manager import (
     ExtensionManagerError,
     MAX_DOWNLOAD_BYTES,
     bundled_extensions,
+    choose_entries,
     compatible_with_current,
     display_name,
     display_summary,
@@ -58,6 +60,7 @@ from core.extension_manager import (
     install_extension,
     installed_info,
     is_current,
+    is_downgrade,
     is_extension_enabled,
     is_reviewed,
     installation_conflict,
@@ -153,6 +156,13 @@ _CARD_RULES = {
     " QPushButton#extRepository:hover":
         "color: palette(link); background: palette(alternate-base); "
         "border-color: palette(mid);",
+    " QPushButton#extSourceButton":
+        "color: palette(text); background: palette(base); "
+        "border: 1px solid palette(midlight); border-radius: 4px; "
+        "padding: 3px 7px; font-size: 11px;",
+    " QPushButton#extSourceButton:hover":
+        "color: palette(text); background: palette(alternate-base); "
+        "border-color: palette(mid);",
     " QLabel#extChip": "color: palette(link); "
                        "background: palette(alternate-base); "
                        "border-radius: 8px; padding: 2px 6px; "
@@ -202,6 +212,18 @@ def _tag_label(tag: str) -> str:
     return tr(_TAG_LABELS.get(tag, tag.replace("-", " ").title()))
 
 
+def _source_title(extension: Extension) -> str:
+    """The source of an entry as a card names it: the project for a catalog
+    kept on GitHub, where every address starts with the same host."""
+    if extension.source is None:
+        return tr("IngeTrazo catalog")
+    prefix = "https://raw.githubusercontent.com/"
+    parts = extension.source.removeprefix(prefix).split("/")
+    if extension.source.startswith(prefix) and len(parts) > 2:
+        return "/".join(parts[:2])
+    return extension.source_name or extension.source
+
+
 class _CatalogWorker(QObject):
     completed = Signal(object, object)
 
@@ -244,6 +266,8 @@ class ExtensionManagerDialog(QDialog):
         self._extensions: list[Extension] = []
         self._reviewed: dict[str, dict] = {}
         self._custom_sources = load_extension_sources()
+        #: Source picked on a card, until that extension is installed.
+        self._chosen_sources: dict[str, str | None] = {}
         self._catalog_snapshot = None
         self._catalog_worker = None
         startup_state = getattr(parent, "_extension_startup_state", None)
@@ -593,13 +617,15 @@ class ExtensionManagerDialog(QDialog):
         self._catalog_snapshot = snapshot
         if (previous is not None
                 and snapshot.extensions == previous.extensions
-                and snapshot.reviewed == previous.reviewed):
+                and snapshot.reviewed == previous.reviewed
+                and snapshot.alternatives == previous.alternatives):
             self._show_count(self._active_page_key())
             return
 
         previous_extensions = self._extensions
         previous_reviewed = self._reviewed
-        extensions = self._with_bundled(snapshot.extensions)
+        extensions = self._with_bundled(
+            choose_entries(snapshot, self._chosen_sources))
         previous_by_id = {extension.id: extension
                           for extension in previous_extensions}
         current_by_id = {extension.id: extension for extension in extensions}
@@ -611,6 +637,11 @@ class ExtensionManagerDialog(QDialog):
             if (is_reviewed(previous_by_id[ident], previous_reviewed)
                     != is_reviewed(current_by_id[ident], snapshot.reviewed)):
                 changed_ids.add(ident)
+        # A card also names the other sources that list its extension.
+        if previous is not None:
+            before, after = previous.alternatives, snapshot.alternatives
+            changed_ids |= {e.id for e in before if e not in after}
+            changed_ids |= {e.id for e in after if e not in before}
         old_tags = {tag for extension in previous_extensions
                     for tag in extension.tags}
         new_tags = {tag for extension in extensions for tag in extension.tags}
@@ -838,7 +869,33 @@ class ExtensionManagerDialog(QDialog):
     @staticmethod
     def _update_available(extension: Extension) -> bool:
         info = installed_info(extension.id)
-        return info is not None and not is_current(extension, info)
+        return (info is not None and not is_current(extension, info)
+                and not is_downgrade(extension, info))
+
+    def _entries_of(self, ident: str) -> list[Extension]:
+        """Every entry of ``ident``, the default one first."""
+        snapshot = self._catalog_snapshot
+        if snapshot is None:
+            return []
+        return [e for e in (*snapshot.extensions, *snapshot.alternatives)
+                if e.id == ident]
+
+    def _choose_source(self, extension: Extension) -> None:
+        if self._pending_install is not None:
+            return
+        self._chosen_sources[extension.id] = extension.source
+        self._reselect(extension.id)
+
+    def _reselect(self, ident: str) -> None:
+        """Show again the entry that now stands for ``ident``: another
+        source was picked, or its copy was installed or removed."""
+        if self._catalog_snapshot is not None and any(
+                e.id == ident for e in self._catalog_snapshot.alternatives):
+            self._extensions = self._with_bundled(choose_entries(
+                self._catalog_snapshot, self._chosen_sources))
+            for key in self._pages:
+                self._populate_tags(key)
+        self._invalidate_pages(ident)
 
     def _render_page(self, key: str, *_args) -> None:
         page = self._pages[key]
@@ -1103,7 +1160,8 @@ class ExtensionManagerDialog(QDialog):
         conflict = installation_conflict(extension.id)
         load_error = getattr(self.parent(), "_extension_load_errors", {}).get(
             extension.id)
-        update_available = managed and not current
+        downgrade = managed and not current and is_downgrade(extension, info)
+        update_available = managed and not current and not downgrade
         # Shipped inside IngeTrazo and loaded from there (Render Studio):
         # nothing to install unless the catalog has a newer version, which
         # then runs instead of the included one (core.extensions).
@@ -1207,7 +1265,24 @@ class ExtensionManagerDialog(QDialog):
             badge.setObjectName("extBadge")
             version_row.addWidget(badge, 0, Qt.AlignTop)
         details.addLayout(version_row)
-        if extension.source_name:
+        entries = self._entries_of(extension.id)
+        if len(entries) > 1:
+            details.addWidget(self._source_button(extension, entries), 0,
+                              Qt.AlignLeft)
+            newer = [e for e in entries
+                     if is_newer_version(e.version, extension.version)]
+            if newer:
+                best = newer[0]
+                for entry in newer[1:]:
+                    if is_newer_version(entry.version, best.version):
+                        best = entry
+                hint = QLabel(tr("v{version} is available from {source}.",
+                                 version=best.version,
+                                 source=_source_title(best)))
+                hint.setWordWrap(True)
+                hint.setObjectName("extSource")
+                details.addWidget(hint)
+        elif extension.source_name:
             source_label = QLabel(
                 tr("Source: {name}", name=extension.source_name))
             source_label.setObjectName("extSource")
@@ -1267,6 +1342,11 @@ class ExtensionManagerDialog(QDialog):
                 state = tr("Update available: v{installed} → v{available}",
                            installed=info.get("version", tr("unknown")),
                            available=extension.version)
+            elif downgrade:
+                state = tr("Installed v{installed}, newer than v{available} "
+                           "from this source",
+                           installed=info.get("version", tr("unknown")),
+                           available=extension.version)
             else:
                 state = tr("Up to date · v{version}",
                            version=extension.version)
@@ -1312,6 +1392,8 @@ class ExtensionManagerDialog(QDialog):
         elif compatible:
             install = QPushButton(
                 tr("Update") if update_available
+                else tr("Install v{version}", version=extension.version)
+                if downgrade
                 else tr("Up to date") if managed
                 else tr("Install") if (extension.bundled
                                        or extension.local_path)
@@ -1358,6 +1440,29 @@ class ExtensionManagerDialog(QDialog):
         for label in row.findChildren(QLabel):
             label.setTextFormat(Qt.PlainText)
         return row
+
+    def _source_button(self, extension: Extension,
+                       entries: list[Extension]) -> QPushButton:
+        """Which source the card's version comes from, when several list the
+        extension; its menu picks another. Picking installs nothing."""
+        button = QPushButton(
+            tr("Source: {name}", name=_source_title(extension))
+            .replace("&", "&&"))
+        button.setObjectName("extSourceButton")
+        menu = QMenu(button)
+        for entry in entries:
+            text = f"{_source_title(entry)} · v{entry.version}"
+            if is_reviewed(entry, self._reviewed):
+                text += " · " + tr("REVIEWED")
+            action = menu.addAction(text.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(entry.source == extension.source)
+            # Queued: the choice replaces the card this menu belongs to.
+            action.triggered.connect(
+                lambda _checked=False, e=entry: QTimer.singleShot(
+                    0, self, lambda: self._choose_source(e)))
+        button.setMenu(menu)
+        return button
 
     def _catalog_status_suffix(self) -> str:
         snapshot = self._catalog_snapshot
@@ -1684,6 +1789,13 @@ class ExtensionManagerDialog(QDialog):
         with No as the default. Reviewed and bundled ones go straight on."""
         if extension.bundled or is_reviewed(extension, self._reviewed):
             return True
+        origin = ""
+        if extension.source and len(self._entries_of(extension.id)) > 1:
+            # Name and author are what the source says they are; where the
+            # copy comes from is what tells it from the other entry.
+            origin = "\n\n" + tr(
+                "Other sources also list this extension. This copy comes "
+                "from {source}.", source=extension.source)
         answer = QMessageBox.warning(
             self, tr("Install an unreviewed extension?"),
             tr("«{name}» has not been reviewed by an IngeTrazo maintainer.\n\n"
@@ -1691,7 +1803,7 @@ class ExtensionManagerDialog(QDialog):
                "permissions and can read or change your files. Install it "
                "only if you trust its author ({author}).",
                name=display_name(extension, current_language()),
-               author=extension.author),
+               author=extension.author) + origin,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         return answer == QMessageBox.Yes
 
@@ -1865,7 +1977,9 @@ class ExtensionManagerDialog(QDialog):
         self._install_progress.setRange(0, 100)
         self._install_progress.setValue(100)
         self._sync_restart_button(extension.id)
-        self._invalidate_pages(extension.id)
+        # From now on the installed copy says which source it follows.
+        self._chosen_sources.pop(extension.id, None)
+        self._reselect(extension.id)
 
     def _fail_install(self, message: str, *, retry: bool) -> None:
         self._pending_install = None
@@ -1918,7 +2032,8 @@ class ExtensionManagerDialog(QDialog):
             tr("«{name}» is uninstalled. Restart IngeTrazo to apply the "
                "change.", name=display_name(extension, current_language())))
         self._sync_restart_button(extension.id)
-        self._invalidate_pages(extension.id)
+        self._chosen_sources.pop(extension.id, None)
+        self._reselect(extension.id)
 
     # ---- Extensions that left the catalog ------------------------------
     # The manager installed them, so it can disable and uninstall them: the

@@ -5558,5 +5558,10 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "Arreglos del mapa de ubicación, los asideros de rotación de Mover, los valores escritos, la herramienta Línea, la inferencia, los rectángulos largos y delgados, las miniaturas de .skp y las descargas del gestor de extensiones en Windows, y la conversión DWG con botón Cancelar. Exportar DXF en las unidades del documento.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "Entidades polyface y de malla de DXF importadas como caras, fusionadas pieza por pieza. El pedido que dio origen al motor de juegos para extensiones.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "Arreglos de cotas reabiertas, los materiales de Nuevo, el gestor de extensiones, las áreas de caras, las texturas en grupos rotados, los grupos sin nombre y la escala de .skp, y un visor más rápido. Las capas de Cortar hueco, y Cámara desde foto ya sin espejo.",
- "Ukrainian translation of the interface. The request for hinges.": "Traducción al ucraniano de la interfaz. El pedido de las bisagras."
+ "Ukrainian translation of the interface. The request for hinges.": "Traducción al ucraniano de la interfaz. El pedido de las bisagras.",
+ "IngeTrazo catalog": "Catálogo de IngeTrazo",
+ "v{version} is available from {source}.": "La v{version} está disponible en {source}.",
+ "Installed v{installed}, newer than v{available} from this source": "Instalada la v{installed}, más nueva que la v{available} de esta fuente",
+ "Install v{version}": "Instalar la v{version}",
+ "Other sources also list this extension. This copy comes from {source}.": "Otras fuentes también ofrecen esta extensión. Esta copia viene de {source}."
 }

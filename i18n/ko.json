@@ -5559,5 +5559,10 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "위치 지도, 이동의 회전 그립, 입력 값, 선 도구, 스냅, 길고 가는 사각형, .skp 썸네일, Windows의 확장 기능 관리자 다운로드 수정, 그리고 취소 버튼이 있는 DWG 변환. 문서 단위로 DXF 내보내기.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "DXF 폴리페이스와 메시 엔티티를 면으로 가져와 부분별로 병합. 확장 기능용 게임 엔진을 시작하게 한 요청.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "다시 연 치수, 새로 만들기의 재질, 확장 기능 관리자, 면 면적, 회전된 그룹의 텍스처, 이름 없는 그룹, .skp 축척 수정 및 더 빠른 뷰어. 개구부 자르기의 레이어, 그리고 더 이상 좌우 반전되지 않는 사진에서 카메라.",
- "Ukrainian translation of the interface. The request for hinges.": "인터페이스 우크라이나어 번역. 경첩 요청."
+ "Ukrainian translation of the interface. The request for hinges.": "인터페이스 우크라이나어 번역. 경첩 요청.",
+ "IngeTrazo catalog": "IngeTrazo 카탈로그",
+ "v{version} is available from {source}.": "{source}에서 v{version}을 받을 수 있습니다.",
+ "Installed v{installed}, newer than v{available} from this source": "설치된 v{installed}이 이 소스의 v{available}보다 최신입니다",
+ "Install v{version}": "v{version} 설치",
+ "Other sources also list this extension. This copy comes from {source}.": "다른 소스에도 이 확장 기능이 있습니다. 이 사본의 출처: {source}."
 }

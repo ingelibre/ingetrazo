@@ -306,6 +306,14 @@ URL to a format-1 `catalog.json` file. It uses the same fields as the community
 catalog, and package downloads must also use HTTPS. Custom catalogs are not
 treated as reviewed by IngeTrazo, even if they publish their own review list.
 
+When several sources list the same extension ID, the card shows the IngeTrazo
+catalog's entry and says if another source has a newer version. The card's
+**Source** button picks another entry; a higher version number never replaces
+the catalog's entry on its own. The installed copy remembers its source (the
+`source` key of its `extension.json`) and takes its updates from there. A
+version older than the installed one is offered as «Install v…», not as an
+update.
+
 A local folder can contain a format-1 `catalog.json` whose `download` values
 are relative paths to package files or folders inside that source directory.
 Alternatively, without a `catalog.json`, the manager discovers `.py` and
