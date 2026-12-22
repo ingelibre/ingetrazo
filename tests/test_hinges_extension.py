@@ -109,6 +109,30 @@ def test_an_axis_of_two_clicks_and_opening_with_a_click(win, ext):  # noqa: F811
     ext.session.end()
 
 
+def test_the_components_toolbar_has_the_same_command(win, ext):  # noqa: F811
+    """One action for the menu and the button, in while the clicks are on."""
+    bar = win.components_toolbar
+    act = ext.click_action
+    acts = bar.tb.actions()
+    assert acts.index(act) == acts.index(bar.options) + 1
+    assert acts[acts.index(act) + 1].isSeparator()
+    assert not act.icon().isNull() and act.text() == ext.t["click_mode"]
+    act.trigger()                               # nothing opens in this model
+    assert not act.isChecked() and not ext.clicking()
+    ext.give([win.viewport.scene.groups[-1]], "door_left")
+    act.trigger()
+    assert act.isChecked() and ext.clicking()
+    act.trigger()                               # pressed again: off
+    assert not act.isChecked() and not ext.clicking()
+    act.trigger()
+    ext.session.end("escape")                   # Esc in the view
+    assert not act.isChecked()
+    act.trigger()
+    ext.two_clicks(win.viewport.scene.groups[-1])   # another session instead
+    assert not act.isChecked() and not ext.clicking()
+    ext.session.end()
+
+
 # ---- dynamic components and pieces inside other groups ------------------------
 def _house(win, action='ANIMATEFAST("Leaf!RotZ",0,90)'):     # noqa: F811
     """A dynamic door two groups down, alone in the model."""
