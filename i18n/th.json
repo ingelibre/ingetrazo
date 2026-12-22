@@ -5562,5 +5562,10 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "การแก้ไขแผนที่ตำแหน่ง, จุดจับหมุนของย้าย, ค่าที่พิมพ์, เครื่องมือเส้น, การสแนป, สี่เหลี่ยมผืนผ้ายาวและบาง, ภาพย่อ .skp และการดาวน์โหลดของตัวจัดการส่วนขยายบน Windows รวมถึงการแปลง DWG ที่มีปุ่มยกเลิกส่งออก DXF ในหน่วยของเอกสาร",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "เอนทิตี polyface และเมชของ DXF นำเข้าเป็นพื้นผิว และรวมทีละชิ้นส่วนคำขอที่เป็นจุดเริ่มต้นของเอนจินเกมสำหรับส่วนขยาย",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "การแก้ไขเส้นบอกขนาดที่เปิดใหม่, วัสดุของสร้างใหม่, ตัวจัดการส่วนขยาย, พื้นที่ของพื้นผิว, เท็กซ์เจอร์บนกลุ่มที่หมุน, กลุ่มที่ไม่มีชื่อ และสเกลของ .skp รวมถึงตัวแสดงผลที่เร็วขึ้นเลเยอร์ของการตัดช่องเปิด และกล้องจากภาพถ่ายที่ไม่กลับด้านอีกต่อไป",
- "Ukrainian translation of the interface. The request for hinges.": "คำแปลภาษายูเครนของส่วนติดต่อผู้ใช้คำขอบานพับ"
+ "Ukrainian translation of the interface. The request for hinges.": "คำแปลภาษายูเครนของส่วนติดต่อผู้ใช้คำขอบานพับ",
+ "IngeTrazo catalog": "แคตตาล็อก IngeTrazo",
+ "v{version} is available from {source}.": "v{version} มีให้จาก {source}",
+ "Installed v{installed}, newer than v{available} from this source": "ติดตั้ง v{installed} อยู่ ซึ่งใหม่กว่า v{available} จากแหล่งที่มานี้",
+ "Install v{version}": "ติดตั้ง v{version}",
+ "Other sources also list this extension. This copy comes from {source}.": "แหล่งที่มาอื่นก็มีส่วนขยายนี้เช่นกัน สำเนานี้มาจาก {source}"
 }

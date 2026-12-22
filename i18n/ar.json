@@ -5595,5 +5595,10 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "إصلاحات لخريطة الموقع، ومقابض الدوران في تحريك، والقيم المكتوبة، وأداة خط، والالتقاط، والمستطيلات الطويلة الرفيعة، والصور المصغرة لملفات .skp، وتنزيلات مدير الإضافات على Windows، وتحويل DWG مع زر إلغاء. تصدير DXF بوحدات المستند.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "كيانات polyface والشبكات في DXF مستوردة كأوجه، ومدمجة جزءًا بجزء. الطلب الذي أطلق محرك الألعاب للإضافات.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "إصلاحات للأبعاد المعاد فتحها، ومواد جديد، ومدير الإضافات، ومساحات الأوجه، والخامات على المجموعات المدوَّرة، والمجموعات بلا اسم، ومقياس .skp، وعارض أسرع. طبقات أداة قص الفتحة، وكاميرا من صورة دون انعكاس.",
- "Ukrainian translation of the interface. The request for hinges.": "الترجمة الأوكرانية للواجهة. طلب المفصلات."
+ "Ukrainian translation of the interface. The request for hinges.": "الترجمة الأوكرانية للواجهة. طلب المفصلات.",
+ "IngeTrazo catalog": "كتالوج IngeTrazo",
+ "v{version} is available from {source}.": "الإصدار v{version} متاح من {source}.",
+ "Installed v{installed}, newer than v{available} from this source": "المثبّت v{installed}، وهو أحدث من v{available} في هذا المصدر",
+ "Install v{version}": "تثبيت v{version}",
+ "Other sources also list this extension. This copy comes from {source}.": "تعرض مصادر أخرى هذه الإضافة أيضًا. هذه النسخة من {source}."
 }

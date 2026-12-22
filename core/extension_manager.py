@@ -18,11 +18,11 @@ import uuid
 import zipfile
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-from core.extensions import user_plugins_dir
+from core.extensions import is_newer_version, user_plugins_dir
 from core.version import USER_AGENT, __version__
 
 CATALOG_URL = (
@@ -76,6 +76,9 @@ class Extension:
     local_path: str | None = None
     #: Name of a user-added catalog or folder source, when applicable.
     source_name: str | None = None
+    #: Address or folder of that source, which tells apart two sources of
+    #: the same name; None for the IngeTrazo catalog.
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,10 @@ class CatalogSnapshot:
     fetched_at: str
     from_cache: bool
     source_errors: tuple[str, ...] = ()
+    #: Entries of user-added sources whose id an earlier source already
+    #: lists. They never replace that entry on their own: the user picks one
+    #: on its card (:func:`choose_entries`).
+    alternatives: tuple[Extension, ...] = ()
 
 
 def _get(url: str, limit: int) -> bytes:
@@ -585,6 +592,8 @@ def refresh_catalog(
 
     extensions = list(snapshot.extensions)
     known = {extension.id for extension in extensions}
+    packages = {(extension.id, extension.sha256) for extension in extensions}
+    alternatives = []
     errors = ([f"IngeTrazo catalog: {official_error}"]
               if official_error else [])
     if sources:
@@ -607,14 +616,50 @@ def refresh_catalog(
                 source["name"], error)
             continue
         for extension in source_extensions:
+            # The very same package adds nothing to choose from.
+            if (extension.id, extension.sha256) in packages:
+                continue
+            packages.add((extension.id, extension.sha256))
+            extension = replace(extension, source=source["location"])
             if extension.id in known:
+                alternatives.append(extension)
                 continue
             known.add(extension.id)
             extensions.append(extension)
     return CatalogSnapshot(extensions, snapshot.reviewed,
                            snapshot.fetched_at,
                            snapshot.from_cache and official_error is None,
-                           tuple(errors))
+                           tuple(errors), tuple(alternatives))
+
+
+def choose_entries(snapshot: CatalogSnapshot,
+                   chosen: dict[str, str | None] | None = None,
+                   ) -> list[Extension]:
+    """The entry each extension's card shows, one per id: the source picked
+    in ``chosen`` (id -> source), else the one the installed copy came from,
+    else the first that lists it — the IngeTrazo catalog before any other.
+    A newer version elsewhere never wins by itself: anyone can publish a
+    high version number under the id of a reviewed extension."""
+    chosen = chosen or {}
+    others: dict[str, list[Extension]] = {}
+    for extension in snapshot.alternatives:
+        others.setdefault(extension.id, []).append(extension)
+    entries = []
+    for first in snapshot.extensions:
+        candidates = [first, *others.get(first.id, ())]
+        if len(candidates) > 1:
+            if first.id in chosen:
+                wanted = chosen[first.id]
+            else:
+                info = installed_info(first.id) or {}
+                # A copy installed before sources were written down is told
+                # by its hash.
+                wanted = info.get("source") or next(
+                    (c.source for c in candidates
+                     if c.sha256 == info.get("sha256")), first.source)
+            first = next((c for c in candidates if c.source == wanted), first)
+        entries.append(first)
+    return entries
 
 
 def load_catalog() -> tuple[list[Extension], dict[str, dict]]:
@@ -694,6 +739,13 @@ def is_current(extension: Extension, info: dict | None = None) -> bool:
         return False
     shipped = {e.id: e.sha256 for e in bundled_extensions()}
     return shipped.get(extension.id) == sha
+
+
+def is_downgrade(extension: Extension, info: dict | None) -> bool:
+    """Whether the installed copy is newer than ``extension``, so that
+    installing the entry goes back a version instead of updating."""
+    return info is not None and is_newer_version(
+        info.get("version"), extension.version)
 
 
 def extension_startup_state() -> dict[str, dict]:
@@ -1122,6 +1174,8 @@ def install_extension(extension: Extension,
             "sha256": extension.sha256,
             "download": extension.download,
         }
+        if extension.source is not None:
+            metadata["source"] = extension.source
         (stage / "extension.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         if keep_disabled:
