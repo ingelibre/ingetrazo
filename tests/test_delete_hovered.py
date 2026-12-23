@@ -157,3 +157,26 @@ def test_delete_erases_a_selected_image_and_undo_redo_restore_it():
     assert scene.image_planes == [first, image, last]     # same stacking
     vp.history.redo()
     assert scene.image_planes == [first, last]
+
+
+def test_delete_takes_an_image_and_geometry_in_one_undo_step():
+    scene, vp = _square()
+    image = _image(scene)
+    face = scene.mesh.faces[0]
+    scene.selection.update([face, image])
+    assert delete_selection_or_hover(vp) is True
+    assert scene.image_planes == [] and scene.mesh.faces == []
+    vp.history.undo()                                # one step
+    assert scene.image_planes == [image]
+    assert len(scene.mesh.faces) == 1
+
+
+def test_delete_erases_a_selected_locked_image():
+    # A click skips a locked picture, but a right-click selects it and its
+    # menu offers Delete: the key does the same.
+    scene, vp = _square()
+    image = _image(scene)
+    image.locked = True
+    scene.selection.add(image)
+    assert SelectTool().on_key(vp, Qt.Key_Backspace, Qt.NoModifier) is True
+    assert scene.image_planes == []
