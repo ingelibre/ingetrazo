@@ -3371,13 +3371,22 @@ class PushPullTool(Tool):
         # tagged solid). Capture before the mutation — the base is consumed.
         base_tag = None
         base_paint = None
+        base_layer = None
         if self.base_face is not None:
             t = self.base_face.attrs.get("ifc")
             if t:
                 base_tag = dict(t)
             base_paint = _paint_of(self.base_face)
+            base_layer = self.base_face.attrs.get("layer")
+            if base_layer:
+                # Every loop: a frame's inner walls stand on its hole.
+                layer_rim = _position_keys(
+                    v.position for loop in (self.base_face.loop,
+                                            *self.base_face.hole_loops)
+                    for v in loop)
         before_verts = ({id(v) for v in mesh.vertices}
-                        if base_tag is not None or base_paint else None)
+                        if base_tag is not None or base_paint or base_layer
+                        else None)
         curve_runs = (self._curve_runs(mesh, self.base_face)
                       if self.base_face is not None else [])
         # A polygon's prism keeps hard sides (#1547): the positions of the
@@ -3436,7 +3445,7 @@ class PushPullTool(Tool):
                 return
         self._soften_curve_facets(mesh, before_edges, poly_keys)
         self._tag_moved_curves(mesh, curve_runs)
-        if base_tag is not None or base_paint:
+        if base_tag is not None or base_paint or base_layer:
             # Only faces carrying at least one vertex this push created — the
             # extrusion's own walls/cap. Rebuilt neighbours (an untagged floor
             # plane re-emitted over its OLD vertices) are never touched, and a
@@ -3456,6 +3465,29 @@ class PushPullTool(Tool):
                     f.attrs["ifc"] = dict(base_tag)
                 if base_paint and not any(k in f.attrs for k in PAINT_KEYS):
                     f.attrs.update(base_paint)
+                if base_layer:
+                    self._inherit_layer(mesh, f, base_layer, before_verts,
+                                        layer_rim)
+
+    @staticmethod
+    def _inherit_layer(mesh, face, layer, before_verts, rim) -> None:
+        """Put a wall the push raised, and its new edges, on the base's
+        layer (#1971). A wall stands on the base's rim; a neighbour the push
+        only stretched also has old corners off it, and keeps its layer, as
+        does anything that already carries one."""
+        loops = (face.loop, *face.hole_loops)
+        old = [v.position for loop in loops for v in loop
+               if id(v) in before_verts]
+        if face.attrs.get("layer") or not _position_keys(old) <= rim:
+            return
+        face.attrs["layer"] = layer
+        for loop in loops:
+            for a, b in zip(loop, loop[1:] + loop[:1]):
+                if id(a) in before_verts and id(b) in before_verts:
+                    continue
+                e = mesh.find_edge(a, b)
+                if e is not None and e.layer is None:
+                    e.layer = layer
 
     @staticmethod
     def _curve_runs(mesh, face) -> list:
