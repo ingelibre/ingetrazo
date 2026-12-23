@@ -144,3 +144,16 @@ def test_hovering_an_image_does_not_arm_delete():
     assert vp._hover_entity is None
     assert SelectTool().on_key(vp, Qt.Key_Delete, Qt.NoModifier) is True
     assert scene.image_planes == [image]
+
+
+def test_delete_erases_a_selected_image_and_undo_redo_restore_it():
+    scene, vp = _square()
+    first, image, last = _image(scene), _image(scene), _image(scene)
+    scene.selection.add(image)
+    assert SelectTool().on_key(vp, Qt.Key_Delete, Qt.NoModifier) is True
+    assert scene.image_planes == [first, last]
+    assert image not in scene.selection
+    vp.history.undo()
+    assert scene.image_planes == [first, image, last]     # same stacking
+    vp.history.redo()
+    assert scene.image_planes == [first, last]

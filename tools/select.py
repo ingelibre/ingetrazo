@@ -41,6 +41,7 @@ from core.history import (
     DeleteGeoPathsCommand,
     DeleteGroupCommand,
     DeleteGuidesCommand,
+    DeleteImagePlanesCommand,
     DeleteSectionPlanesCommand,
     DeleteTextLabelsCommand,
     SetActiveSectionCommand,
@@ -1809,6 +1810,7 @@ def erase_entities(viewport, entities) -> bool:
     splanes = [p for p in entities if isinstance(p, SectionPlane)]
     boxes = [b for b in entities if isinstance(b, SectionBox)]
     clouds = [c for c in entities if isinstance(c, CloudBase)]
+    images = [i for i in entities if isinstance(i, ImagePlane)]
     commands = []
     if edges or faces:
         # Erasing an edge between two coplanar faces merges them back
@@ -1817,6 +1819,8 @@ def erase_entities(viewport, entities) -> bool:
     commands.extend(DeleteGroupCommand(g) for g in groups)
     if guides:
         commands.append(DeleteGuidesCommand(guides))
+    if images:
+        commands.append(DeleteImagePlanesCommand(images))
     if splanes:
         commands.append(DeleteSectionPlanesCommand(splanes))
     if boxes:
