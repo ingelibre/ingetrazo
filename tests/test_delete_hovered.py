@@ -6,9 +6,13 @@ the hover grows like a click would (a whole drawn curve, a whole smooth
 surface), and it is one undoable step."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QVector3D
 
 from core.history import History
+from core.image_plane import ImagePlane
 from core.scene import Scene
 from tests.test_fuzz_engine import V, _draw_rect
 from tools.select import SelectTool, delete_selection_or_hover
@@ -108,3 +112,35 @@ def test_other_tools_wait_while_an_operation_holds_geometry():
     assert Viewport._tool_busy_for_delete(_Idle()) is False
     assert Viewport._tool_busy_for_delete(_Pushing()) is True
     assert Viewport._tool_busy_for_delete(_Offsetting()) is True
+
+
+def _image(scene):
+    image = ImagePlane("scan.png", V(10, 0), V(4, 0), V(0, 3))
+    scene.image_planes.append(image)
+    return image
+
+
+class _HoverViewport(_StubViewport):
+    """Bare picture under the cursor: every other pick misses."""
+
+    def __init__(self, scene, image):
+        super().__init__(scene)
+        self.pick_group = self.pick_edge = self.pick_face = self._miss
+        self.pick_dimension = self.pick_geopath = self._miss
+        self.pick_image_plane = lambda x, y: image
+
+    def _miss(self, *args):
+        return None
+
+
+def test_hovering_an_image_does_not_arm_delete():
+    # A picture is not marked under the cursor, so nothing says Delete
+    # would take it: only a selected image goes.
+    scene, _ = _square()
+    image = _image(scene)
+    vp = _HoverViewport(scene, image)
+    SelectTool().on_hover(SimpleNamespace(viewport=vp, world=None,
+                                          screen=QVector3D()))
+    assert vp._hover_entity is None
+    assert SelectTool().on_key(vp, Qt.Key_Delete, Qt.NoModifier) is True
+    assert scene.image_planes == [image]

@@ -28,6 +28,7 @@ from PySide6.QtGui import QMatrix4x4
 from core.dimension import Dimension
 from core.textlabel import TextLabel
 from core.group import Group, effective_material
+from core.image_plane import ImagePlane
 from core.layers import object_layer
 from core.materials import material_sig
 from core.scene import Scene
@@ -1265,8 +1266,9 @@ class SelectTool(Tool):
         # A face under the cursor is not marked (#832:
         # «very visually distracting»); edges still light up, thin lines
         # being hard to hit. Unmarked, a face is also never what Delete
-        # erases with nothing selected.
-        viewport.set_hover(None if isinstance(entity, Face) else entity)
+        # erases with nothing selected. A picture is not marked either.
+        viewport.set_hover(None if isinstance(entity, (Face, ImagePlane))
+                           else entity)
 
     def on_box_select(self, viewport, rect, crossing: bool,
                       additive: bool = False, mode: str | None = None) -> None:
