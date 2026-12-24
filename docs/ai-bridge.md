@@ -224,7 +224,9 @@ calculation.** Nothing in it bends, cracks or is held by a screw.
 it whole would hold the window and every other call. So `export_video` only
 starts a job and answers at once. IngeTrazo renders one frame per turn of its
 event loop, between the other calls and the user's own work, and puts the
-user's view back before each frame is written. The agent:
+user's view back before each frame is written. Between two scenes that cast
+shadows at different hours or dates, the sun goes from one to the other with
+the camera. The agent:
 
 1. checks the framing first, if it likes, with `export_view` on each scene
    (a still of the scene is where the video arrives);

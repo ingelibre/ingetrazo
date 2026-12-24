@@ -291,7 +291,9 @@ def export_video(window, path, width: int, height: int, fps: int,
     removed). Returns the frames written, or 0 when cancelled. Raises
     :class:`VideoError` when it cannot be written."""
     from core.saved_views import SavedView, shown_state
-    from core.scene_animation import Pose, video_at, video_frame_count
+    from core.scene_animation import (Pose, video_at, video_frame_count,
+                                      video_leg)
+    from core.sun import glide_shadows
     viewport = window.viewport
     scene = viewport.scene
     views = list(getattr(scene, "saved_views", []) or [])
@@ -328,6 +330,9 @@ def export_video(window, path, width: int, height: int, fps: int,
                 views[reached].apply_state(scene)
                 if shown_state(scene) != state:
                     scene.version += 1
+            a, b, u = video_leg(len(views), anim.transition, anim.pause,
+                                i / fps)
+            glide_shadows(scene, views[a].shadows, views[b].shadows, u)
             pose.put_on(camera)
             camera.aspect = width / height
             image = viewport.render_image(width, height, overlays=same_shape,
