@@ -648,6 +648,7 @@ class MoveTool(Tool):
         self.chain_first_point: QVector3D | None = None  # silence close-snap
         self._positions: list[QVector3D] = []  # unique positions to translate
         self._verts: list = []                 # resolved vertex objects (identity)
+        self._homes: list | None = None        # …and where the drag found them
         self._groups: list[Group] = []         # whole groups being moved
         self._splanes: list = []               # section planes being moved
         self._images: list = []                # reference images being moved
@@ -1484,21 +1485,14 @@ class MoveTool(Tool):
         return build
 
     def _shift(self, viewport, step: QVector3D) -> None:
-        """Translate the live geometry by ``step`` — every grabbed group's
-        mesh AND the grabbed loose vertex objects (identity-exact: apply and
-        revert stay symmetric even when the drag crosses another vertex's
-        position)."""
+        """Translate what rides the drag by ``step``: the instances, labels,
+        guides, dimensions, section planes and images."""
         for group in self._groups:
             if getattr(group, "xform", None) is not None:
                 from PySide6.QtGui import QMatrix4x4
                 t = QMatrix4x4()
                 t.translate(step)
                 group.xform = t * group.xform   # instance: O(1)
-            else:
-                for v in list(group.mesh.vertices):
-                    group.mesh.move_vertex(v, step)
-        for v in self._verts:
-            viewport.scene.mesh.move_vertex(v, step)
         for lab in self._labels:
             lab.offset = lab.offset + step
         for g in self._moved_guides:
@@ -1509,7 +1503,8 @@ class MoveTool(Tool):
             sp.point = sp.point + step
         for im in self._images:
             im.origin = im.origin + step
-        # (The point clouds are placed by _place_clouds, from the grab.)
+        # (The point clouds and the vertices are placed from the grab, by
+        # _place_clouds and _place_verts.)
         model = (self._groups or self._verts or self._labels
                  or self._moved_guides or self._dims or self._images)
         if self._splanes and not model:
@@ -1531,6 +1526,22 @@ class MoveTool(Tool):
         from core.history import TransformPointCloudsCommand
         place_clouds(self._cloud_orig, None if delta is None
                      else TransformPointCloudsCommand.translation(delta))
+
+    def _place_verts(self, viewport, delta) -> None:
+        """The grabbed vertices, loose and of plain groups, at ``delta``
+        from the grab (``None``: back exactly where they were). Moving them
+        step by step drifted in single precision, and the commit, which
+        finds the vertices by position, left some behind (#1777)."""
+        if self._homes is None:
+            mesh = viewport.scene.mesh
+            self._homes = [(mesh, v, QVector3D(v.position))
+                           for v in self._verts]
+            self._homes += [(g.mesh, v, QVector3D(v.position))
+                            for g in self._groups
+                            if getattr(g, "xform", None) is None
+                            for v in g.mesh.vertices]
+        for mesh, v, home in self._homes:
+            mesh.place_vertex(v, home if delta is None else home + delta)
 
     def _apply_preview(self, viewport, target_delta: QVector3D) -> None:
         """Live-deform the scene so the current offset is ``target_delta`` from
@@ -1557,6 +1568,7 @@ class MoveTool(Tool):
             viewport.set_groups_preview_offset(target_delta)
             return
         self._place_clouds(target_delta)
+        self._place_verts(viewport, target_delta)
         self._shift(viewport, step)
         self._preview_delta = target_delta
 
@@ -1583,6 +1595,7 @@ class MoveTool(Tool):
         if self._preview_delta.length() < 1e-12:
             return
         self._place_clouds(None)
+        self._place_verts(viewport, None)
         self._shift(viewport, -self._preview_delta)
         self._preview_delta = QVector3D(0.0, 0.0, 0.0)
 
@@ -1674,6 +1687,7 @@ class MoveTool(Tool):
         self.hover_point = None
         self._positions = []
         self._verts = []
+        self._homes = None
         self._groups = []
         self._labels = []
         self._moved_guides = []
