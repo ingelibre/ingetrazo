@@ -19,8 +19,8 @@ editable where politics disagree with the sun.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
 #: Fallback site when the model has no geographic datum yet: Arequipa.
@@ -231,6 +231,11 @@ class ShadowSettings:
     # outline. Off: the classic rule (under 70 % opacity no shadow, from
     # it a full one). Saved only when on, so older files keep their bytes.
     translucent: bool = False
+    # Where the sun is on its way from one scene's hour to the next one's
+    # while a video glides between them (:func:`glide_shadows`): (day of the
+    # year, minute of the day, hours from UTC), with fractions. Never saved,
+    # and gone as soon as a scene's own shadows are put back.
+    passing: tuple | None = field(default=None, compare=False, repr=False)
 
     def when_utc(self, lon: float, year: int = 2026) -> datetime:
         off = (self.utc_offset if self.utc_offset is not None
@@ -291,11 +296,80 @@ def scene_sun_direction(scene):
     lon = getattr(datum, "lon", None)
     if lat is None or lon is None:
         lat, lon = DEFAULT_LAT, DEFAULT_LON
+    year = _dt.date.today().year
+    if getattr(sh, "passing", None) is not None:
+        return turn_sun_to_model(
+            scene, _direction_at(lat, lon, sh.passing, year))
     try:
-        when = sh.when_utc(lon, year=_dt.date.today().year)
+        when = sh.when_utc(lon, year=year)
     except ValueError:
         return None
     # The sun comes in grid axes (east, north); the model's frame may be
     # turned by the north angle — the datum's, or Tools ▸ North's when
     # there is no location yet.
     return turn_sun_to_model(scene, sun_direction(lat, lon, when))
+
+
+# ---- From one scene's hour to the next one's ---------------------------------
+
+def _moment(sh: ShadowSettings, lon: float, year: int) -> tuple:
+    """``(day of the year, minute of the day, hours from UTC)``; raises
+    ValueError for a date that does not exist that year."""
+    day = date(year, sh.month, sh.day).timetuple().tm_yday
+    off = (sh.utc_offset if sh.utc_offset is not None
+           else default_utc_offset(lon))
+    return (day, sh.hour * 60 + sh.minute, off)
+
+
+def _direction_at(lat: float, lon: float, moment: tuple, year: int):
+    """:func:`sun_direction` for a moment with fractions: between two days
+    the sun is between where it stands at that clock time on each."""
+    day, minute, off = moment
+    whole = math.floor(day)
+    start = datetime(year, 1, 1) + timedelta(minutes=minute - 60.0 * off)
+    ends = []
+    for d in (whole, whole + 1):
+        el, az = (math.radians(v) for v in solar_position(
+            lat, lon, start + timedelta(days=d - 1)))
+        ends.append((math.cos(el) * math.sin(az),
+                     math.cos(el) * math.cos(az), math.sin(el)))
+    f = day - whole
+    v = [a + (b - a) * f for a, b in zip(*ends)]
+    n = math.sqrt(sum(c * c for c in v)) or 1.0
+    if v[2] <= 0.0:
+        return None
+    return (v[0] / n, v[1] / n, v[2] / n)
+
+
+def glide_shadows(scene, a: dict | None, b: dict | None, u: float) -> bool:
+    """Put the sun of ``scene`` a fraction ``u`` of the way from the shadows
+    one scene keeps (``a``) to another's (``b``), and the shadows' darkness
+    with it. Returns whether there was a way to go: both cast shadows, and
+    their date, hour or darkness differ. Otherwise nothing is touched.
+
+    The clock goes straight from one hour to the other (backwards when the
+    second is earlier) and the date by the short way round the year, each
+    on its own: from March at 9:00 to June at 17:00 is one sweep of the sun,
+    not three months of days and nights. Neither touches ``scene.version``:
+    the model's caches do not depend on the sun."""
+    sh = getattr(scene, "shadows", None)
+    if sh is None or not a or not b or not 0.0 < u < 1.0:
+        return False
+    sa, sb = ShadowSettings.from_dict(a), ShadowSettings.from_dict(b)
+    if not (sa.enabled and sb.enabled):
+        return False
+    lon = getattr(getattr(scene, "georef", None), "lon", None)
+    lon = DEFAULT_LON if lon is None else lon
+    year = date.today().year
+    try:
+        ma, mb = _moment(sa, lon, year), _moment(sb, lon, year)
+    except ValueError:
+        return False
+    if ma == mb and sa.darkness == sb.darkness:
+        return False
+    days = (mb[0] - ma[0] + 182) % 365 - 182
+    sh.passing = (ma[0] + days * u,
+                  ma[1] + (mb[1] - ma[1]) * u,
+                  ma[2] + (mb[2] - ma[2]) * u)
+    sh.darkness = sa.darkness + (sb.darkness - sa.darkness) * u
+    return True

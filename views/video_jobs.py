@@ -106,7 +106,8 @@ class VideoJob:
         """Render and write the next frame; finish the file after the last.
         The user's view is back before the frame goes to the encoder."""
         from core.saved_views import SavedView, shown_state
-        from core.scene_animation import video_at
+        from core.scene_animation import video_at, video_leg
+        from core.sun import glide_shadows
         vp = self.viewport
         scene = vp.scene
         if scene is not self.scene:
@@ -128,6 +129,10 @@ class VideoJob:
             videos = shown_state(scene)
             if videos != users:
                 scene.version += 1
+            a, b, u = video_leg(len(self.views), anim.transition, anim.pause,
+                                self.frames / self.fps)
+            glide_shadows(scene, self.views[a].shadows,
+                          self.views[b].shadows, u)
             pose.put_on(cam)
             cam.aspect = self.width / self.height
             # Annotations are drawn for the widget's shape: only a video of

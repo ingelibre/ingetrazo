@@ -11,7 +11,9 @@ can ask it for the pose of every frame the same way.
 Only the camera moves. The rest of what a scene recalls — layers, style,
 section, shadows, hidden objects — changes once, when the camera arrives:
 it is the destination's, and changing it on every frame would rebuild the
-model's caches sixty times a second.
+model's caches sixty times a second. A video is the exception for the sun:
+there the shadows go from one scene's hour to the next one's with the camera
+(``video_leg`` and ``core.sun.glide_shadows``).
 
 The glide, per term of the orbit camera:
 
@@ -270,3 +272,25 @@ def video_at(poses: list, transition: float, pause: float, t: float) -> tuple:
     run = Run(poses[0], poses[1:], transition, pause, loop=False)
     pose, reached = run.at(t - pause)
     return pose, reached + 1
+
+
+def video_leg(count: int, transition: float, pause: float, t: float) -> tuple:
+    """``(from, to, u)`` at ``t`` seconds into the video: the scenes the
+    camera is between, by index, and how far along it is (0…1, eased). On a
+    scene, both are that scene and ``u`` is 0."""
+    if count <= 0:
+        raise ValueError("a video needs at least one scene")
+    transition, pause = max(0.0, transition), max(0.0, pause)
+    t, last = t - pause, count - 1
+    leg = transition + pause
+    if t < 0.0 or last == 0:
+        return 0, 0, 0.0
+    if leg <= 0.0:
+        return last, last, 0.0
+    k = int(t // leg)
+    if k >= last:
+        return last, last, 0.0
+    into = t - k * leg
+    if into >= transition:
+        return k + 1, k + 1, 0.0
+    return k, k + 1, ease(into / transition)
