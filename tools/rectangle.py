@@ -322,7 +322,7 @@ class RectangleTool(PlaneLock, Tool):
         du, dv = self._dimensions(anchor, far)
         text = fmt_pair(abs(du), abs(dv))
         if is_square:
-            text += "  (Cuadrado)"
+            text += "  " + tr("(Square)")
         mid = (anchor + far) * 0.5
         return (text, mid)
 

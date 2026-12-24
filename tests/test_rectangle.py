@@ -14,6 +14,7 @@ import pytest
 from PySide6.QtGui import QVector3D
 
 from core.history import History
+from core.i18n import set_language
 from core.scene import Scene
 from tools.rectangle import RectangleTool
 
@@ -229,8 +230,20 @@ def test_square_from_the_centre_is_a_true_square():
     assert abs(abs(du) - 4.0) < 1e-9               # grown to the longer side
     assert ((anchor + far) * 0.5).length() < 1e-9  # still centred on the click
     text, mid = t.value_label()
-    assert text.endswith("(Cuadrado)")
+    assert text.endswith("(Square)")
     assert mid.length() < 1e-9
+
+
+def test_the_square_label_follows_the_ui_language():
+    t = RectangleTool()
+    t.on_activate(_Stub())
+    t.start_point = V(0, 0)
+    t.hover_point = V(2.0, 2.0)
+    set_language("es")
+    try:
+        assert t.value_label()[0].endswith("(Cuadrado)")
+    finally:
+        set_language("en")
 
 
 def test_from_the_centre_shows_no_square_cue_when_it_is_not_square():
@@ -241,7 +254,7 @@ def test_from_the_centre_shows_no_square_cue_when_it_is_not_square():
     t.hover_point = V(2.0, 1.5)
     text, _ = t.value_label()
     assert text == "4.00 × 3.00 m"
-    assert "Cuadrado" not in text
+    assert "Square" not in text
 
 
 @pytest.mark.parametrize("kind", [
@@ -265,7 +278,7 @@ def test_point_snap_takes_priority_over_square_suggestion(kind, from_center):
     t.snap_kind = kind  # The viewport supplies the snap kind before each event.
     t.on_hover(ctx)
     assert len(t.rubber_band_lines()) == 4
-    assert "Cuadrado" not in t.value_label()[0]
+    assert "Square" not in t.value_label()[0]
     t.on_click(ctx)
     x0, y0 = (-0.6, -0.61) if from_center else (0, 0)
     assert _corner_keys(vp.scene.faces[0]) == {
@@ -300,7 +313,7 @@ def test_square_lock_takes_priority_over_point_snap(lock, from_center):
     assert t._square_locked()
     ctx = hover(V(0.4, 0.61), "endpoint")
     assert len(t.rubber_band_lines()) == 5
-    assert "Cuadrado" in t.value_label()[0]
+    assert "Square" in t.value_label()[0]
     t.on_click(ctx)
     x0 = -0.61 if from_center else 0
     assert _corner_keys(vp.scene.faces[0]) == {
@@ -319,7 +332,7 @@ def test_square_magnet_remains_active_on_a_face_and_exact_point_snap():
     t.snap_kind = "endpoint"
     t.hover_point = V(0.61, 0.61)
     assert len(t.rubber_band_lines()) == 5
-    assert "Cuadrado" in t.value_label()[0]
+    assert "Square" in t.value_label()[0]
 
 
 def test_committing_a_square_from_the_centre_builds_real_square_corners():

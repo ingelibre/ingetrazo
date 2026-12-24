@@ -325,6 +325,7 @@
  "Model units: {unit}, {n} decimals": "Единици на моделот: {unit}, {n} децимали",
  "Rectangle from the centre": "Правоаголник од центарот",
  "Rectangle from a corner": "Правоаголник од агол",
+ "(Square)": "(Квадрат)",
  "Opening {name}…": "Се отвора {name}…",
  "Reading the document…": "Се чита документот…",
  "Unpacking textures…": "Се распакуваат текстурите…",

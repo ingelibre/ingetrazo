@@ -456,6 +456,7 @@
  "Model units: {unit}, {n} decimals": "モデルの単位: {unit}、小数 {n} 桁",
  "Rectangle from the centre": "中心から長方形を描く",
  "Rectangle from a corner": "角から長方形を描く",
+ "(Square)": "(正方形)",
  "Opening {name}…": "{name} を開いています…",
  "Reading the document…": "ドキュメントを読み込み中…",
  "Unpacking textures…": "テクスチャを展開中…",

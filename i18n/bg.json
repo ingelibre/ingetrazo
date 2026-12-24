@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "Мерни единици на модела: {unit}, {n} десетични знака",
  "Rectangle from the centre": "Правоъгълник от центъра",
  "Rectangle from a corner": "Правоъгълник от ъгъл",
+ "(Square)": "(Квадрат)",
  "Opening {name}…": "Отваряне на {name}…",
  "Reading the document…": "Четене на документа…",
  "Unpacking textures…": "Разархивиране на текстурите…",

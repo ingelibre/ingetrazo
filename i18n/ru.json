@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "Единицы модели: {unit}, {n} дес. знаков",
  "Rectangle from the centre": "Прямоугольник из центра",
  "Rectangle from a corner": "Прямоугольник от угла",
+ "(Square)": "(Квадрат)",
  "Opening {name}…": "Открытие {name}…",
  "Reading the document…": "Чтение документа…",
  "Unpacking textures…": "Распаковка текстур…",

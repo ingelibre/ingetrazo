@@ -325,6 +325,7 @@
  "Model units: {unit}, {n} decimals": "Model birimleri: {unit}, {n} ondalık basamak",
  "Rectangle from the centre": "Merkezden dikdörtgen",
  "Rectangle from a corner": "Köşeden dikdörtgen",
+ "(Square)": "(Kare)",
  "Opening {name}…": "{name} açılıyor…",
  "Reading the document…": "Belge okunuyor…",
  "Unpacking textures…": "Dokular açılıyor…",

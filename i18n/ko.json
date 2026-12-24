@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "모델 단위: {unit}, 소수 {n}자리",
  "Rectangle from the centre": "중심에서 사각형",
  "Rectangle from a corner": "모서리에서 사각형",
+ "(Square)": "(정사각형)",
  "Opening {name}…": "{name} 여는 중…",
  "Reading the document…": "문서 읽는 중…",
  "Unpacking textures…": "텍스처 압축 해제 중…",

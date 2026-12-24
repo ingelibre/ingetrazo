@@ -572,6 +572,7 @@
  "Model units: {unit}, {n} decimals": "وحدات النموذج: {unit}، {n} الكسور العشرية",
  "Rectangle from the centre": "مستطيل من المركز",
  "Rectangle from a corner": "مستطيل من الزاوية",
+ "(Square)": "(مربع)",
  "Opening {name}…": "فتح {name}...",
  "Reading the document…": "قراءة المستند…",
  "Unpacking textures…": "تفريغ القوام…",

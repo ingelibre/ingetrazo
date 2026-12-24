@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "Đơn vị mô hình: {unit}, {n} chữ số thập phân",
  "Rectangle from the centre": "Hình chữ nhật tính từ tâm",
  "Rectangle from a corner": "Hình chữ nhật từ một góc",
+ "(Square)": "(Hình vuông)",
  "Opening {name}…": "Đang mở {name}…",
  "Reading the document…": "Đọc tài liệu…",
  "Unpacking textures…": "Đang giải nén các tệp họa tiết…",
