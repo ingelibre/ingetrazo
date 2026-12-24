@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "ຫົວໜ່ວຍໂມເດວ: {unit}, ທົດສະນິຍົມ {n} ຕຳແໜ່ງ",
  "Rectangle from the centre": "ສີ່ແຈສາກຈາກຈຸດໃຈກາງ",
  "Rectangle from a corner": "ສີ່ແຈສາກຈາກມຸມ",
+ "(Square)": "(ສີ່ຫຼ່ຽມຈັດຕຸລັດ)",
  "Opening {name}…": "ກຳລັງເປີດ {name}…",
  "Reading the document…": "ກຳລັງອ່ານເອກະສານ…",
  "Unpacking textures…": "ກຳລັງແຕກໄຟລ໌ລວດລາຍ…",

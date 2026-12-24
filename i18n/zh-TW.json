@@ -453,6 +453,7 @@
  "Model units: {unit}, {n} decimals": "模型單位：{unit}，小數 {n} 位",
  "Rectangle from the centre": "從中心繪製矩形",
  "Rectangle from a corner": "從角落繪製矩形",
+ "(Square)": "(正方形)",
  "Opening {name}…": "正在開啟 {name}…",
  "Reading the document…": "正在讀取文件…",
  "Unpacking textures…": "正在解壓縮紋理…",

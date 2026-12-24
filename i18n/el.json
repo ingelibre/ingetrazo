@@ -325,6 +325,7 @@
  "Model units: {unit}, {n} decimals": "Μονάδες μοντέλου: {unit}, {n} δεκαδικά",
  "Rectangle from the centre": "Ορθογώνιο από το κέντρο",
  "Rectangle from a corner": "Ορθογώνιο από γωνία",
+ "(Square)": "(Τετράγωνο)",
  "Opening {name}…": "Άνοιγμα {name}…",
  "Reading the document…": "Ανάγνωση του εγγράφου…",
  "Unpacking textures…": "Αποσυμπίεση υφών…",

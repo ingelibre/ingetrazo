@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "หน่วยโมเดล: {unit}, {n} ตำแหน่งทศนิยม",
  "Rectangle from the centre": "สี่เหลี่ยมผืนผ้าจากจุดศูนย์กลาง",
  "Rectangle from a corner": "สี่เหลี่ยมผืนผ้าจากมุม",
+ "(Square)": "(สี่เหลี่ยมจัตุรัส)",
  "Opening {name}…": "กำลังเปิด {name}…",
  "Reading the document…": "กำลังอ่านเอกสาร…",
  "Unpacking textures…": "กำลังแตกไฟล์พื้นผิว…",

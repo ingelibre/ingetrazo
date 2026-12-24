@@ -456,6 +456,7 @@
  "Model units: {unit}, {n} decimals": "Unidades do modelo: {unit}, {n} decimais",
  "Rectangle from the centre": "Retângulo a partir do centro",
  "Rectangle from a corner": "Retângulo a partir de um canto",
+ "(Square)": "(Quadrado)",
  "Opening {name}…": "Abrindo {name}…",
  "Reading the document…": "Lendo o documento…",
  "Unpacking textures…": "Descompactando texturas…",

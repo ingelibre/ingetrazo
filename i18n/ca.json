@@ -620,6 +620,7 @@
  "Model units: {unit}, {n} decimals": "Unitats del model: {unit}, {n} decimals",
  "Rectangle from the centre": "Rectangle des del centre",
  "Rectangle from a corner": "Rectangle des d'una cantonada",
+ "(Square)": "(Quadrat)",
  "Opening {name}…": "Obrint {name}…",
  "Reading the document…": "Llegint el document…",
  "Unpacking textures…": "Desempaquetant les textures…",

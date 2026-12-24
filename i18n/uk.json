@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "Одиниці моделі: {unit}, десяткових знаків: {n}",
  "Rectangle from the centre": "Прямокутник від центру",
  "Rectangle from a corner": "Прямокутник від кута",
+ "(Square)": "(Квадрат)",
  "Opening {name}…": "Відкриття {name}…",
  "Reading the document…": "Читання документа…",
  "Unpacking textures…": "Розпакування текстур…",

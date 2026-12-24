@@ -457,6 +457,7 @@
  "Model units: {unit}, {n} decimals": "Satuan model: {unit}, {n} desimal",
  "Rectangle from the centre": "Persegi panjang dari pusat",
  "Rectangle from a corner": "Persegi panjang dari sudut",
+ "(Square)": "(Persegi)",
  "Opening {name}…": "Membuka {name}…",
  "Reading the document…": "Membaca dokumen…",
  "Unpacking textures…": "Mengekstrak tekstur…",
