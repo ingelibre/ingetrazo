@@ -197,6 +197,8 @@ Common rules:
 | `list_materials` | The document's materials: name, colour, texture, opacity. | `{}` |
 | `apply_material` | Paints the named objects (`names`/`ids`) as a whole with one of the document's materials, or else the selection. One undo step. | `{"material": "Brick", "names": ["North wall"]}` |
 | `simulate_physics` | Would it stand? The named top-level objects (or the selection) fall under their own weight onto the rest of the visible model and each other. Changes nothing unless `apply` is given, which leaves them where they came to rest, in one undo step. See below. | `{"names": ["Shelf"], "seconds": 5}` or `{"names": ["Chair"], "apply": true}` |
+| `list_extension_actions` | What the installed extensions offer the agent: each one's guide and its actions, with their arguments. `get_scene_info` gives just the names, under `extension_actions`. Read-only. | `{}` or `{"extension": "my_extension"}` |
+| `run_extension_action` | Runs one. An action that changes the document is one undo step. One that would lose something answers `needs_confirmation` with the question to put to the user, and runs when called again with `confirm`. | `{"extension": "my_extension", "action": "add_stair", "arguments": {"steps": 16}}` |
 | `undo` / `redo` | The usual history. | `{}` |
 | `shutdown` | Ends a window-less IngeTrazo started with `--allow-shutdown`. Refused with unsaved changes unless `discard_changes` is given. | `{}` |
 

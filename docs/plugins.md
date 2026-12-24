@@ -239,6 +239,49 @@ is logged once and removed, never breaking the frame or the cursor
 painter state is saved and restored around every overlay; document data
 that is not JSON-safe is dropped on save rather than failing it.
 
+### Letting an AI agent use your extension
+
+This only adds to API 2: test `hasattr(app, "add_ai_action")`.
+
+An agent connected through the [AI bridge](ai-bridge.md) does not know your
+extension exists. Tell it what the extension is for, and offer what it can
+do as actions with a name and a schema; it finds them with
+`list_extension_actions` and runs them with `run_extension_action`, also
+where `run_python` is not allowed.
+
+```python
+def setup(app):
+    if hasattr(app, "add_ai_action"):
+        app.set_ai_guide("Stairs between two levels. Call list_levels "
+                         "first; heights are in metres.", title="Stairs")
+        app.add_ai_action(
+            "add_stair", add_stair, "Add a straight stair.",
+            params={"type": "object", "required": ["steps"], "properties": {
+                "steps": {"type": "integer", "minimum": 2},
+                "width": {"type": "number", "description": "metres"}}})
+        app.add_ai_action("list_levels", list_levels, "The levels.",
+                          changes="nothing")
+        app.add_ai_action("export_report", export, "Write the report.",
+                          changes="outside", confirm=lambda path: (
+                              "The file exists." if exists(path) else None))
+```
+
+- `fn(**arguments)` runs on the GUI thread and returns a JSON-safe value.
+  Raise with a message the agent can act on.
+- `changes="document"` (the default) makes ONE undo step of every command
+  the function executes on `app.viewport.history` (`set_document_data` is
+  one), and undoes them all if it raises. What it changes without a command
+  is not tracked, here as anywhere. `"nothing"` only reads; `"outside"` writes files or
+  starts a job.
+- A call holds the window, and the agent stops waiting after 180 s. Start
+  long work, return, and offer an action that says how it goes and another
+  that cancels it.
+- `confirm` is what the user should be asked before something is lost. A
+  dialog will not do: the bridge cancels every dialog.
+- The schema takes `type`, `properties`, `required`, `items`, `enum`,
+  `minimum`, `maximum`, `minItems`, `maxItems`, `default` and
+  `description`; an argument it does not name is refused.
+
 ### Several projects in tabs
 
 Tabs only add to API 2, so `API_VERSION` stays 2: an extension that
