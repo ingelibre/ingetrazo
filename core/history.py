@@ -543,6 +543,55 @@ class History:
             self.undo_stack.append(cmd)
         return ok
 
+    def as_one_step(self, fn):
+        """Run ``fn()``, which executes commands of its own on this history,
+        and leave them as ONE undo step; if it raises, what it did is undone
+        and the exception goes on. Returns ``(what fn returned, whether it
+        made a step)``.
+
+        For code that already works through the history (an extension's
+        action, asked for by an agent). ``SnapshotImport`` is for a script
+        that changes the scene directly: around commands it would add a step
+        over theirs. The later commands ride on the first as followers, as
+        in :meth:`amend_last`."""
+        before, redo = list(self.undo_stack), list(self.redo_stack)
+        own_cap = self.__dict__.get("max_steps")
+        cap = int(self.max_steps or 0)
+        self.max_steps = 0              # nothing falls off while it runs
+        try:
+            try:
+                result = fn()
+            except BaseException:
+                while (len(self.undo_stack) > len(before)
+                       and self.undo_stack[len(before) - 1:len(before)]
+                       == before[-1:]):
+                    self.undo()
+                if self.undo_stack == before:
+                    self.redo_stack[:] = redo
+                raise
+        finally:
+            if own_cap is None:
+                del self.max_steps
+            else:
+                self.max_steps = own_cap
+        made = self.undo_stack[len(before):]
+        if not made or self.undo_stack[:len(before)] != before:
+            return result, bool(made)
+        first = made[0]
+        # Steps made inside different groups stay apart: undo enters the
+        # mesh of one.
+        if all(getattr(c, "_history_mesh", None)
+               is getattr(first, "_history_mesh", None) for c in made):
+            followers = list(getattr(first, "_followers", None) or ())
+            for cmd in made[1:]:
+                followers += [cmd, *(getattr(cmd, "_followers", None) or ())]
+            if followers:
+                first._followers = followers
+            del self.undo_stack[len(before) + 1:]
+        if cap > 0 and len(self.undo_stack) > cap:
+            del self.undo_stack[:len(self.undo_stack) - cap]
+        return result, True
+
     def undo(self) -> bool:
         if not self.undo_stack:
             return False

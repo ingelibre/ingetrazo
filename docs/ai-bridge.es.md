@@ -193,6 +193,8 @@ Reglas comunes:
 | `list_materials` | Los materiales del documento: nombre, color, textura, opacidad. | `{}` |
 | `apply_material` | Pinta con un material del documento los objetos nombrados (`names`/`ids`) como un todo, o si no, la selección. Un paso de deshacer. | `{"material": "Ladrillo", "names": ["Muro norte"]}` |
 | `simulate_physics` | ¿Se sostiene? Los objetos de primer nivel nombrados (o la selección) caen por su peso sobre el resto del modelo visible y unos sobre otros. No cambia nada salvo con `apply`, que los deja donde quedaron en reposo, en un paso de deshacer. Ver abajo. | `{"names": ["Estante"], "seconds": 5}` o `{"names": ["Silla"], "apply": true}` |
+| `list_extension_actions` | Lo que las extensiones instaladas ofrecen al agente: la guía de cada una y sus acciones, con sus argumentos. `get_scene_info` da solo los nombres, en `extension_actions`. Solo lectura. | `{}` o `{"extension": "mi_extension"}` |
+| `run_extension_action` | Ejecuta una. La acción que cambia el documento es un paso de deshacer. La que haría perder algo responde `needs_confirmation` con la pregunta para el usuario, y se ejecuta al llamarla otra vez con `confirm`. | `{"extension": "mi_extension", "action": "add_stair", "arguments": {"steps": 16}}` |
 | `undo` / `redo` | La historia de siempre. | `{}` |
 | `shutdown` | Cierra un IngeTrazo sin ventana arrancado con `--allow-shutdown`. Con cambios sin guardar se niega, salvo con `discard_changes`. | `{}` |
 

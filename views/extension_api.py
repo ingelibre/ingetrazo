@@ -179,6 +179,50 @@ class ExtensionApp:
         win = self._window
         win.__dict__.setdefault("_doc_close_hooks", []).append(fn)
 
+    # ---- An AI agent (the MCP bridge) ---------------------------------------
+    def set_ai_guide(self, text: str, title: str | None = None) -> None:
+        """What an AI agent connected through the bridge should know to use
+        this extension: what it is for, its words, the order to work in.
+        ``title``: the name people know the extension by. In English, as
+        the bridge's other texts; at most 6000 characters."""
+        self._ai_actions().set_guide(self.key, text,
+                                     title or self.display_name)
+
+    def add_ai_action(self, name: str, fn, description: str, *,
+                      params: dict | None = None, changes: str = "document",
+                      confirm=None) -> None:
+        """Offer the agent ``fn(**arguments)`` as the action ``name``.
+
+        ``params`` is the JSON Schema (type object) of the arguments; a call
+        that does not fit never reaches ``fn``. ``fn`` runs on the GUI
+        thread and returns a JSON-safe value; an exception is reported to
+        the agent with its message.
+
+        ``changes`` says what it touches: ``"document"`` makes ONE undo step
+        of the commands ``fn`` executes on ``app.viewport.history`` (as
+        :meth:`set_document_data` does), all undone if it raises; ``"nothing"`` (it only reads)
+        and ``"outside"`` (files, a render) run it as it is. A call holds
+        the window: start long work, return, and offer another action that
+        says how it goes.
+
+        ``confirm``: a text saying what would be lost, or ``fn(**arguments)``
+        returning it (``None``: nothing to ask). The agent then gets that
+        text instead of the action, and must call again with ``confirm``
+        after asking the user. Dialogs are no use for this: the bridge
+        cancels them."""
+        from core.ai_actions import Action
+        self._ai_actions().add(self.key, Action(
+            name=name, fn=fn, description=description, changes=changes,
+            params=params or {"type": "object", "properties": {}},
+            confirm=confirm))
+
+    def _ai_actions(self):
+        from core.ai_actions import AIActions
+        registry = getattr(self._window, "ai_actions", None)
+        if registry is None:
+            registry = self._window.ai_actions = AIActions()
+        return registry
+
     # ---- Extension resources ------------------------------------------------
     def register_resource_type(self, name: str, provider, *,
                                label: str | None = None):

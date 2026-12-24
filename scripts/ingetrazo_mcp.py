@@ -20,7 +20,7 @@ set_layer_visibility, list_scenes, show_scene, set_camera, select,
 render_sheet, export_view, export_video (in the background:
 video_status, video_keyframe, video_download, cancel_video),
 list_materials, apply_material, simulate_physics, import_file,
-export_file; and for automation document_info, open_document, save_document, export_pdf and
+export_file, list_extension_actions, run_extension_action; and for automation document_info, open_document, save_document, export_pdf and
 shutdown. Every mutation goes through IngeTrazo's command engine — the
 hermeticity guard validates the agent's recipes, and Ctrl+Z always works.
 
@@ -119,6 +119,9 @@ _STANCE = (
     "with list_documents and choose a document_id explicitly for every "
     "call. If the document changes or closes, call list_documents again; "
     "a window is never chosen by default.\n")
+_EXTENSIONS = (
+    "Installed extensions may offer more (renders, 360 tours, libraries): "
+    "list_extension_actions says what and how. ")
 _AUTOMATION = (
     "Automation: document_info says what is open and what is allowed "
     "(and the new document_id after open_document); save_document saves "
@@ -132,7 +135,7 @@ INSTRUCTIONS = (
     _STANCE + REFERENCE + "\nThen get_scene_info to see what is there, "
     "build with run_python (or with the named tools if your client does "
     "not allow code) and LOOK at the result with screenshot, export_view "
-    "or render_sheet. " + _AUTOMATION)
+    "or render_sheet. " + _EXTENSIONS + _AUTOMATION)
 
 #: The same without ``run_python`` (``--no_mcp_python``): no recipe book —
 #: nothing here could run it.
@@ -141,7 +144,7 @@ INSTRUCTIONS_NO_PYTHON = (
     "work with the named tools. Units are METRES, Z up. Start with "
     "get_scene_info to see what is there, change the document with the "
     "named tools and LOOK at the result with screenshot, export_view or "
-    "render_sheet. " + _AUTOMATION)
+    "render_sheet. " + _EXTENSIONS + _AUTOMATION)
 
 TOOLS = [
     {
@@ -878,6 +881,36 @@ TOOLS += [
                                          "(default false)"}},
         },
     },
+    {
+        "name": "list_extension_actions",
+        "description": (
+            "What the extensions installed in this window can do for you: "
+            "each one's guide (read it first) and its actions with their "
+            "arguments. Look here when the user asks for something the "
+            "other tools do not do, or names an extension. extension: only "
+            "that one, by its key."),
+        "inputSchema": {"type": "object", "properties": {"extension": _STR}},
+    },
+    {
+        "name": "run_extension_action",
+        "description": (
+            "Run an action of an extension, as list_extension_actions "
+            "describes it. One that changes the document is one undo step, "
+            "rolled back if it fails. If the reply is needs_confirmation, "
+            "nothing was done: put that question to the user, and call "
+            "again with confirm true only if they agree. If the user already "
+            "asked for exactly what the question says, that is their answer."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "extension": _STR, "action": _STR,
+                "arguments": {"type": "object",
+                              "description": "as the action describes them"},
+                "confirm": {"type": "boolean",
+                            "description": "the user agreed to what needs_confirmation asked"}},
+            "required": ["extension", "action"],
+        },
+    },
 ]
 
 #: The tools whose reply is a picture the client is shown.
@@ -907,11 +940,12 @@ _READ_ONLY = ("list_documents", "query_model", "screenshot", "get_scene_info",
               "export_view", "export_video", "video_status",
               "video_keyframe", "video_download", "list_sheets", "get_sheet",
               "list_sheet_folders", "list_sheet_sets",
-              "get_sheet_set")
+              "get_sheet_set", "list_extension_actions")
 # Opening another document, overwriting a file or ending the program can
 # lose work a client did not mean to lose (names as merged with #1494).
 _DESTRUCTIVE = ("run_python", "open_document", "save_document", "shutdown",
-                "delete_sheet", "delete_scene", "delete_sheet_set")
+                "delete_sheet", "delete_scene", "delete_sheet_set",
+                "run_extension_action")
 for _tool in TOOLS:
     _name = _tool["name"]
     _tool["annotations"] = (

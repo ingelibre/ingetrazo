@@ -266,8 +266,54 @@ class BridgeTools:
             "layers": self._tool_list_layers()["layers"],
             "georef": georef.to_dict() if georef is not None else None,
             "can_render": self._has_gl(),
+            "extension_actions": self._extension_actions().names(),
         })
         return info
+
+    # ---- What the extensions offer --------------------------------------------
+    def _extension_actions(self):
+        from core.ai_actions import AIActions
+        found = getattr(self._window(), "ai_actions", None)
+        return found if found is not None else AIActions()
+
+    def _tool_list_extension_actions(self, extension: str | None = None) -> dict:
+        """The guide and the actions of the installed extensions that offer
+        any (``ExtensionApp.add_ai_action``), or of one of them."""
+        return {"extensions": self._extension_actions().describe(extension)}
+
+    def _tool_run_extension_action(self, extension: str = "",
+                                   action: str = "", arguments=None,
+                                   confirm: bool = False) -> dict:
+        """Run one. Its arguments are checked first; one that would lose
+        something answers ``needs_confirmation`` until ``confirm``; one
+        that changes the document is ONE undo step, undone if it fails."""
+        import json
+        from core.ai_actions import check_value
+        found = self._extension_actions().find(extension, action)
+        arguments = {} if arguments is None else arguments
+        check_value(arguments, found.params)
+        if confirm is not True:
+            question = found.question(arguments)
+            if question:
+                return {"done": False, "needs_confirmation": question}
+
+        def run():
+            result = found.fn(**arguments)
+            json.dumps(result)          # refused here, while it can be undone
+            return result
+
+        if found.changes != "document":
+            return {"done": True, "result": run()}
+        try:
+            result, changed = self._viewport.history.as_one_step(run)
+        except Exception as exc:
+            said = (str(exc) if isinstance(exc, (ValueError, RuntimeError))
+                    else f"{type(exc).__name__}: {exc}")
+            raise RuntimeError(f"{said} (the document is unchanged)") \
+                from exc
+        finally:
+            self._viewport.notify_scene_changed()
+        return {"done": True, "changed": changed, "result": result}
 
     def _tool_get_object_info(self, name: str | None = None,
                               id: str | None = None) -> dict:  # noqa: A002
