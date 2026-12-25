@@ -1001,6 +1001,37 @@ def test_a_plane_takes_its_own_pattern_colour_and_spacing():
     _close(win)
 
 
+def test_the_model_menu_of_a_plane_has_the_fill_of_this_cut(monkeypatch):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QMenu
+    import views.main_window as mw
+    from core.i18n import tr
+
+    class _Menu(QMenu):
+        opened: list = []
+
+        def exec(self, *a, **k):
+            _Menu.opened.append(self)
+            return None
+
+    monkeypatch.setattr(mw, "QMenu", _Menu)
+    building, tree = _building()
+    win, scene, panel = _window_with(building, tree)
+    a, b = _two_planes(scene)
+    panel.refresh()
+    scene.select([a])
+    win.show_viewport_context_menu(QPoint(0, 0))
+    menu = {x.text(): x for x in _Menu.opened[0].actions()}
+    fill = menu[tr("Fill of this cut")].menu()
+    assert fill is not None
+    {x.text(): x for x in fill.actions()}[tr("Layers' hatches")].trigger()
+    assert a.fill == {"pattern": "layers"}
+    assert b.fill is None
+    win.viewport.history.undo()
+    assert a.fill is None
+    _close(win)
+
+
 def test_the_hatch_spacing_is_typed_as_a_length(monkeypatch):
     from views import prompts
     building, tree = _building()

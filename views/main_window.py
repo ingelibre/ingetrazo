@@ -7335,6 +7335,13 @@ class MainWindow(QMainWindow):
         if panel is not None:
             panel.section_box_menu(menu, box)
 
+    def _section_plane_fill_menu(self, menu, plane) -> None:
+        """The plane's "Fill of this cut" submenu, the Browser's own."""
+        browser = getattr(self, "project_browser", None)
+        panel = getattr(browser, "outliner", None)
+        if panel is not None:
+            panel._plane_fill_menu(menu, plane)
+
     def _set_section_box(self, box, **changes) -> None:
         """Change ``box``'s ``active`` / ``hidden`` — one undo step (a box
         set to cut takes the cut off the others)."""
@@ -8335,6 +8342,7 @@ class MainWindow(QMainWindow):
             # prompt only ever appeared the moment a plane was placed.
             menu.addAction(tr("Name and symbol…"),
                            lambda p=sec_planes[0]: self.prompt_section_name(p))
+            self._section_plane_fill_menu(menu, sec_planes[0])
             menu.addSeparator()
 
         from core.image_plane import ImagePlane
