@@ -272,7 +272,7 @@ class Group:
         (``materialize``), or keeps its tree, privately, with them."""
         from PySide6.QtGui import QMatrix4x4
         if self.is_component():
-            self.mesh = transformed_mesh(self.mesh, QMatrix4x4())
+            self.mesh = transformed_mesh(self.mesh, QMatrix4x4(), preserve_uids=False)
             self.images = [image.copy() for image in self.images]
             self.children = [_independent_copy(c)
                              for c in (self.children or ())]
@@ -281,13 +281,15 @@ class Group:
             # A copied photo group stops sharing its definition, but keeps
             # the placement matrix: all transform commands can continue to
             # move the non-topological image in O(1).
-            self.mesh = transformed_mesh(self.mesh, QMatrix4x4())
+            self.mesh = transformed_mesh(self.mesh, QMatrix4x4(), preserve_uids=False)
             self.images = [image.copy() for image in self.images]
             return
         if not self.children:
             self.materialize()
+            for face in self.mesh.faces:
+                face.uid = None
             return
-        self.mesh = transformed_mesh(self.mesh, QMatrix4x4())
+        self.mesh = transformed_mesh(self.mesh, QMatrix4x4(), preserve_uids=False)
         self.images = [image.copy() for image in self.images]
         self.children = [_independent_copy(c) for c in self.children]
         # Nothing shared any more: what is left is a group of groups.
@@ -696,7 +698,7 @@ def _ring(points, mirror: bool):
     return points[::-1] if mirror else points
 
 
-def transformed_mesh(src: Mesh, m) -> Mesh:
+def transformed_mesh(src: Mesh, m, *, preserve_uids: bool = True) -> Mesh:
     """A DEEP copy of ``src`` with every position mapped through ``m``,
     carrying face attrs, soft/curve flags and re-fitted texture UV maps.
 
@@ -710,7 +712,7 @@ def transformed_mesh(src: Mesh, m) -> Mesh:
     ran TWICE, once at copy and once per paste stamp. Small meshes keep the
     plain walk (the bulk pass's fixed cost loses there)."""
     if len(src.edges) * 2 + len(src.faces) * 4 < 1024:
-        return _transformed_mesh_walk(src, m)
+        return _transformed_mesh_walk(src, m, preserve_uids=preserve_uids)
     import numpy as np
     from core.topology import _maximal_holes
     new = Mesh()
@@ -748,12 +750,15 @@ def transformed_mesh(src: Mesh, m) -> Mesh:
     if ring_counts:
         new.add_faces_welded(vobjs, inverse[n_edge_pts:], ring_sizes,
                              ring_counts, attrs_list, edge_map=emap)
+    if preserve_uids:
+        for face, source in zip(new.faces, src.faces):
+            face.uid = source.uid
     new.resplit_curves()
     _remap_uvws(new, m)
     return new
 
 
-def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
+def _transformed_mesh_walk(src: Mesh, m, *, preserve_uids=True) -> Mesh:
     """Sequential per-entity copy — exact semantics for small meshes."""
     from PySide6.QtGui import QVector3D
     new = Mesh()
@@ -769,6 +774,8 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
                                for h in f.holes] or None)
         except Exception:  # noqa: BLE001 — degenerate under the transform
             continue
+        if preserve_uids:
+            nf.uid = f.uid
         if f.attrs:
             nf.attrs.update(dict(f.attrs))
     for e in src.edges:
@@ -861,7 +868,7 @@ def copy_group(group, delta=None, _in_definition=False):
         if getattr(group, "axes", None) is not None:
             g.axes = QMatrix4x4(group.axes)
     else:
-        g = Group(transformed_mesh(group.mesh, t), name=group.name)
+        g = Group(transformed_mesh(group.mesh, t, preserve_uids=False), name=group.name)
         if getattr(group, "axes", None) is not None:
             g.axes = t * group.axes
     g.layer = group.layer
@@ -905,7 +912,7 @@ def _independent_copy(group):
     from PySide6.QtGui import QMatrix4x4
     g = copy_group(group)
     if group.xform is not None:
-        g.mesh = transformed_mesh(group.mesh, QMatrix4x4())
+        g.mesh = transformed_mesh(group.mesh, QMatrix4x4(), preserve_uids=False)
     g.uid = group.uid
     g.images = [im.copy() for im in (getattr(group, "images", None) or ())]
     g.children = [_independent_copy(c) for c in (group.children or ())]

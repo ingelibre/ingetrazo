@@ -182,11 +182,12 @@ def plan_edge_commands(
                 commands.append(DeleteFaceCommand(f))
                 commands.append(
                     AddFaceCommand(new_verts, auto=False,
-                                   holes=f.holes or None, attrs=keep)
+                                   holes=f.holes or None, attrs=keep,
+                                   uid=getattr(f, "uid", None))
                 )
                 faces_snapshot[faces_snapshot.index(f)] = Face(
                     list(new_verts), [list(h) for h in f.holes],
-                    attrs=keep
+                    attrs=keep, uid=getattr(f, "uid", None)
                 )
 
         # Add the new segment's pieces (welding duplicates), auto-facing.
@@ -740,12 +741,18 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         chord_plane = (mother.normal(), mother.vertices[0])
         commands.append(DeleteFaceCommand(mother))
         faces_snapshot.remove(mother)
+        uid = getattr(mother, "uid", None)
+        largest = max((loop_a, loop_b), key=lambda lp: Face(lp).area()) if uid else None
         for loop in (loop_a, loop_b):
             if is_planar(loop) and not face_exists(
                     _around(near, faces_snapshot, loop), loop):
                 commands.append(AddFaceCommand(loop, attrs=keep,
-                                               auto=close_cycles))
-                faces_snapshot.append(Face(list(loop), attrs=keep))
+                                               auto=close_cycles,
+                                               uid=(getattr(mother, "uid", None)
+                                                    if loop is largest else None)))
+                faces_snapshot.append(Face(
+                    list(loop), attrs=keep,
+                    uid=getattr(mother, "uid", None) if loop is largest else None))
 
     if not close_cycles:
         return

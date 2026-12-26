@@ -338,7 +338,10 @@ class Face:
     rendering, bounds and ``.igz`` save consume a ``mesh.Face`` unchanged (M1).
     """
 
-    __slots__ = ("loop", "hole_loops", "interior", "attrs")
+    __slots__ = ("loop", "hole_loops", "interior", "attrs", "uid")
+
+    # No UUID or per-face dictionary until a client requests an identity.
+    uid: str | None
 
     def __init__(
         self, loop: list[Vertex], hole_loops: Optional[list[list[Vertex]]] = None
@@ -357,6 +360,7 @@ class Face:
         # replace face objects, so each inheritance point carries this dict to
         # the surviving/covering face — see tests/test_face_attrs.py.
         self.attrs: dict = {}
+        self.uid = None
 
     # ---- Legacy-compatible read interface (positions) -----------------------
     @property
@@ -1247,6 +1251,7 @@ class Mesh:
             "floop": {f: list(f.loop) for f in self.faces},
             "fholes": {f: [list(h) for h in f.hole_loops] for f in self.faces},
             "fattrs": {f: dict(f.attrs) for f in self.faces},
+            "fuids": {f: f.uid for f in self.faces if f.uid},
             # orient_outward re-marks interior partitions inside a push, so a
             # restore that skipped the flag could leave it changed after Esc.
             "finterior": {f: f.interior for f in self.faces},
@@ -1300,6 +1305,8 @@ class Mesh:
             f.hole_loops = [list(h) for h in holes]
         for f, attrs in snap.get("fattrs", {}).items():
             f.attrs = dict(attrs)
+        for f in self.faces:
+            f.uid = snap.get("fuids", {}).get(f)
         for f, interior in snap.get("finterior", {}).items():
             f.interior = interior
 
@@ -1321,6 +1328,7 @@ class Mesh:
                 and all(f.loop == lp for f, lp in snap["floop"].items())
                 and all(f.hole_loops == h for f, h in snap["fholes"].items())
                 and all(f.attrs == a for f, a in snap["fattrs"].items())
+                and all(f.uid == snap.get("fuids", {}).get(f) for f in self.faces)
                 and all(f.interior == x
                         for f, x in snap["finterior"].items()))
 
@@ -1658,6 +1666,8 @@ class Mesh:
                           else (f, other))
             if drop.attrs and not keep.attrs:
                 keep.attrs = dict(drop.attrs)
+            if keep.uid is None:
+                keep.uid = drop.uid
             self.remove_face(drop)
             seen[sig] = keep
             removed += 1
@@ -1828,6 +1838,7 @@ class Mesh:
         self.remove_edge(edge)
         new_face = self.add_face(loop_positions, hole_positions or None)
         new_face.attrs = dict(_dominant_attrs((face_a, face_b)))
+        new_face.uid = _dominant_uid((face_a, face_b))
         return {"kind": "merge", "edge": edge, "face_a": face_a,
                 "face_b": face_b, "merged": new_face}
 
@@ -1883,6 +1894,7 @@ class Mesh:
         merged = self.add_face([v.position for v in outer],
                                [[v.position for v in h] for h in holes] or None)
         merged.attrs = dict(_dominant_attrs((face_a, face_b)))
+        merged.uid = _dominant_uid((face_a, face_b))
         return {"kind": "merge_pair", "face_a": face_a, "face_b": face_b,
                 "edges": [e for e in shared_edges if e is not None], "merged": merged}
 
@@ -1932,6 +1944,7 @@ class Mesh:
             # already built). Keep one face, drop the duplicates.
             if not faces[0].attrs:
                 faces[0].attrs = dict(_dominant_attrs(faces[1:]))
+            faces[0].uid = _dominant_uid(faces)
             for f in faces[1:]:
                 self.remove_face(f)
             return faces[0]
@@ -1949,6 +1962,7 @@ class Mesh:
         merged = self.add_face([v.position for v in outer],
                                [[v.position for v in h] for h in holes] or None)
         merged.attrs = dict(_dominant_attrs(faces))
+        merged.uid = _dominant_uid(faces)
         return merged
 
     def revert_stitch(self, rec: dict) -> None:
@@ -2043,6 +2057,7 @@ class Mesh:
         self.remove_edge(edge)
         merged_face = self.add_face(loop_positions, hole_positions or None)
         merged_face.attrs = dict(_dominant_attrs((face_a, face_b)))
+        merged_face.uid = _dominant_uid((face_a, face_b))
         return merged_face
 
 
@@ -2227,6 +2242,22 @@ def turn_face_over(face) -> None:
     face.loop.reverse()
     for h in face.hole_loops:
         h.reverse()
+
+
+def _dominant_uid(faces) -> str | None:
+    """Identity of the largest contributor (ties follow input order)."""
+    faces = list(faces)
+    if not any(f.uid for f in faces):
+        return None
+    return max(faces, key=lambda f: f.net_area()).uid
+
+
+def inherit_face_uid(source, pieces) -> None:
+    """One continuation keeps the source identity; new pieces stay anonymous."""
+    if source.uid:
+        pieces = list(pieces)
+        if pieces:
+            max(pieces, key=lambda f: f.net_area()).uid = source.uid
 
 
 def _dominant_attrs(faces) -> dict:
