@@ -59,9 +59,11 @@ def test_snapshot_and_identity_assignment_are_undoable():
     scene = Scene()
     face = rectangle(scene.mesh)
     before = scene.mesh.capture_state()
+    assert "fuids" not in before
     uid = scene.ensure_uid(face)
     assert not scene.mesh.matches_state(before)
     after = scene.mesh.capture_state()
+    assert after["fuids"] == {face: uid}
     scene.mesh.restore_state(before)
     assert face.uid is None
     assert scene.find_by_uid(uid) is None

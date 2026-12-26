@@ -1235,7 +1235,7 @@ class Mesh:
                 gc.enable()
 
     def _capture_state(self) -> dict:
-        return {
+        snap = {
             "vertices": list(self.vertices),
             "edges": list(self.edges),
             "faces": list(self.faces),
@@ -1251,11 +1251,16 @@ class Mesh:
             "floop": {f: list(f.loop) for f in self.faces},
             "fholes": {f: [list(h) for h in f.hole_loops] for f in self.faces},
             "fattrs": {f: dict(f.attrs) for f in self.faces},
-            "fuids": {f: f.uid for f in self.faces if f.uid},
             # orient_outward re-marks interior partitions inside a push, so a
             # restore that skipped the flag could leave it changed after Esc.
             "finterior": {f: f.interior for f in self.faces},
         }
+        # Anonymous meshes keep the snapshot schema extensions already use.
+        # Identity metadata is sparse and present only when requested.
+        uids = {f: f.uid for f in self.faces if f.uid}
+        if uids:
+            snap["fuids"] = uids
+        return snap
 
     def restore_state(self, snap: dict) -> None:
         """Restore a :meth:`capture_state` snapshot. Objects created since are

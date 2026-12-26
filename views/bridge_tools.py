@@ -497,7 +497,8 @@ class BridgeTools:
                 groups = list(dict.fromkeys(groups + entities))
             scene.select(groups, mode=mode)
         self._viewport.notify_scene_changed()
-        picked = [e for e in scene.selection if hasattr(e, "uid")]
+        from core.group import Group
+        picked = [e for e in scene.selection if isinstance(e, Group)]
         reply = {"selected": len(scene.selection),
                  "objects": [{"name": g.name, "id": g.uid}
                              for g in picked][:200]}
