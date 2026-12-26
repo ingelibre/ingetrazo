@@ -313,6 +313,21 @@ def test_select_by_global_id(model):
     assert not win._is_dirty() and not vp.history.undo_stack
 
 
+@pytest.mark.parametrize("identified", [False, True])
+def test_face_uid_does_not_make_bridge_report_a_group(model, identified):
+    _win, vp, bridge = model
+    scene = vp.scene
+    loose = next(o for o in collect_objects(scene) if o["name"] == "Loose")
+    if identified:
+        for face in loose["faces"]:
+            scene.ensure_uid(face)
+    gid = next(e["global_id"] for e in _ok(bridge, "get_takeoff")["elements"]
+               if e["name"] == "Loose")
+    out = _ok(bridge, "select", {"global_ids": [gid]})
+    assert out["selected"] == 6 and out["objects"] == []
+    assert scene.selection == set(loose["faces"])
+
+
 def test_select_by_global_id_with_a_group_open(model):
     win, vp, bridge = model
     scene = vp.scene

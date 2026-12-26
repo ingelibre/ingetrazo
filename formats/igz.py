@@ -509,6 +509,19 @@ def _restore_edge_materials(mesh, meta) -> None:
 
 
 def _mesh_json(mesh, geom_sink=None) -> dict:
+    """Geometry and optional sparse face identities, independent of paint."""
+    src = mesh.__dict__.get("_deferred_source")
+    if src is not None:
+        identities = [list(pair) for pair in src["meta"].get("face_uids", ())]
+    else:
+        identities = [[i, f.uid] for i, f in enumerate(mesh.faces) if f.uid]
+    block = _mesh_geometry_json(mesh, geom_sink)
+    if identities:
+        block["face_uids"] = identities
+    return block
+
+
+def _mesh_geometry_json(mesh, geom_sink=None) -> dict:
     """The mesh block. With a ``geom_sink`` (a large document) a big mesh
     goes to a binary block in the sink and the JSON keeps only its
     reference and face-attribute table (format 3)."""
@@ -2676,7 +2689,49 @@ def _load_mesh_small(mesh, payload) -> None:
             face.attrs.update(attrs)
 
 
+def _restore_face_uids(mesh, identities) -> None:
+    """Restore valid sparse identities; ignore unknown/damaged entries."""
+    seen = set()
+    faces = mesh.faces
+    assigned = set()
+    for pair in identities:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            continue
+        index, uid = pair
+        if (type(index) is int and 0 <= index < len(faces)
+                and isinstance(uid, str) and uid and uid not in seen
+                and index not in assigned):
+            faces[index].uid = uid
+            seen.add(uid)
+            assigned.add(index)
+
+
 def _load_mesh(mesh, payload, geom=None) -> None:
+    """Read geometry and its optional identity table, including lazy meshes."""
+    import copy
+    raw = payload.get("face_uids")
+    identities = [copy.deepcopy(pair) for pair in raw
+                  if isinstance(pair, (list, tuple)) and len(pair) == 2
+                  and type(pair[0]) is int and pair[0] >= 0
+                  and isinstance(pair[1], str) and pair[1]] if isinstance(raw, list) else []
+    _load_mesh_geometry(mesh, payload, geom)
+    if not identities:
+        return
+    if "_deferred" in mesh.__dict__:
+        # The document JSON is released in place after loading: own this list.
+        mesh.__dict__["_deferred_source"]["meta"]["face_uids"] = identities
+        build = mesh.__dict__["_deferred"]
+
+        def identified(m):
+            build(m)
+            _restore_face_uids(m, identities)
+
+        mesh.__dict__["_deferred"] = identified
+    else:
+        _restore_face_uids(mesh, identities)
+
+
+def _load_mesh_geometry(mesh, payload, geom=None) -> None:
     """Rebuild a mesh from its JSON block in ONE bulk pass: every edge
     endpoint and face corner welds through :meth:`Mesh.bulk_weld` at once,
     then the edges and faces are created vectorized — the per-entity
