@@ -517,6 +517,53 @@ class Scene:
         Objects shows it as a ghost: then it takes the click as before."""
         return self.entity_visible(group) or self.entity_selectable(group)
 
+    def _identity_meshes(self):
+        """Distinct document meshes, including contexts temporarily open for editing."""
+        seen = set()
+        pending = list(self.groups)
+        meshes = [self.mesh]
+        for level in self._edit_stack:
+            meshes.append(level["mesh"])
+        while pending:
+            group = pending.pop()
+            meshes.append(group.mesh)
+            pending.extend(group.children or ())
+        for mesh in meshes:
+            if id(mesh) not in seen:
+                seen.add(id(mesh))
+                yield mesh
+
+    def ensure_uid(self, face: Face) -> str:
+        """Give a live face a persistent identity, allocating it only on request.
+
+        Component instances share their definition's face identity. Store the
+        placement's uid alongside this value to identify a particular instance.
+        Faces outside this document (including deleted faces) raise ValueError.
+        """
+        if not isinstance(face, Face):
+            raise TypeError("persistent geometry identity currently supports faces")
+        if not any(face in mesh.faces for mesh in self._identity_meshes()):
+            raise ValueError("face is not in this document")
+        if face.uid is None:
+            face.uid = uuid4().hex
+            self.version += 1
+        return face.uid
+
+    def find_by_uid(self, uid: str) -> Face | None:
+        """Find a live face by persistent identity, or None after deletion."""
+        if not isinstance(uid, str) or not uid:
+            return None
+        for mesh in self._identity_meshes():
+            src = mesh.__dict__.get("_deferred_source")
+            if src is not None and not any(
+                    value == uid for _index, value in
+                    src["meta"].get("face_uids", ())):
+                continue
+            for face in mesh.faces:
+                if face.uid == uid:
+                    return face
+        return None
+
     def edit_definition(self):
         """The shared prototype mesh of the component instance open at the
         innermost level, or ``None`` (at the root, or inside a classic

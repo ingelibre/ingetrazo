@@ -3786,6 +3786,9 @@ class PushPullTool(Tool):
                 and self._cap_cmd.face in scene.mesh.faces):
             # The moved cap continues the (consumed) base: same attrs.
             self._cap_cmd.face.attrs = dict(base_attrs)
+        if (face not in scene.mesh.faces and self._cap_cmd is not None
+                and self._cap_cmd.face in scene.mesh.faces):
+            self._cap_cmd.face.uid = face.uid
         far = getattr(self, "_far_cmd", None)
         self._far_cmd = None
         if far is not None and far[1] and far[0].face in scene.mesh.faces:

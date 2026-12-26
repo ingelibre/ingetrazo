@@ -1953,7 +1953,9 @@ def orient_coplanar_faces(mesh, footprint=None) -> list:
                 outer = [QVector3D(v) for v in f.vertices][::-1]
                 holes = [[QVector3D(v) for v in h] for h in f.holes]
                 mesh.remove_face(f)
-                mesh.add_face(outer, holes or None).attrs = dict(f.attrs)
+                replacement = mesh.add_face(outer, holes or None)
+                replacement.attrs = dict(f.attrs)
+                replacement.uid = f.uid
                 flipped.append(f)
     return flipped
 
@@ -2409,6 +2411,9 @@ def fold_nonplanar_faces(mesh, tolerance: float = _PLANAR_TOLERANCE,
                             break
                 if merged:
                     break
+        from core.mesh import inherit_face_uid
+        if face.uid:
+            inherit_face_uid(face, [p for p in mesh.faces if p in pieces])
         for apex, rim in soft:
             e = mesh.find_edge(mesh.vertex_at(apex), mesh.vertex_at(rim))
             if e is not None and len(e.faces) == 2:
@@ -2708,9 +2713,10 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
         if len(keep) != len(face.holes):
             outer = [QVector3D(v) for v in face.vertices]
             mesh.remove_face(face)
-            mesh.add_face(
-                outer, [[QVector3D(v) for v in h] for h in keep] or None
-            ).attrs = dict(face.attrs)
+            replacement = mesh.add_face(
+                outer, [[QVector3D(v) for v in h] for h in keep] or None)
+            replacement.attrs = dict(face.attrs)
+            replacement.uid = face.uid
 
     # 2. Remove a redundant mother covered by faces that aren't in its holes.
     removed: list = []
@@ -2804,12 +2810,15 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
             holes += [[QVector3D(v) for v in s.vertices] for s in smalls]
             mesh.remove_face(g)
             try:
-                mesh.add_face(outer, holes).attrs = dict(g.attrs)
+                replacement = mesh.add_face(outer, holes)
+                replacement.attrs = dict(g.attrs)
+                replacement.uid = g.uid
             except Exception:
                 # Degenerate hole arrangement — fall back to the face as it was.
-                mesh.add_face(outer, [[QVector3D(v) for v in h]
-                                      for h in g.holes] or None
-                              ).attrs = dict(g.attrs)
+                replacement = mesh.add_face(
+                    outer, [[QVector3D(v) for v in h] for h in g.holes] or None)
+                replacement.attrs = dict(g.attrs)
+                replacement.uid = g.uid
 
     # 4. (3D) Volumetric winding: a freshly drawn sub-face lands with whatever
     #    winding the user traced; on a closed solid, orient per face (and

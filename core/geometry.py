@@ -48,6 +48,7 @@ class Face:
     #: Optional display attrs ("color", "texture") — tool PREVIEWS carry them
     #: so a paste drags the real look; the topology mesh has its own Face.
     attrs: dict | None = None
+    uid: str | None = None
 
     def _newell(self) -> QVector3D:
         """Raw (un-normalized) Newell vector of the outer loop. Its length is

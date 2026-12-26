@@ -1075,7 +1075,9 @@ class AddFaceCommand(Command):
         attrs: Optional[dict] = None,
         *,
         interior: bool = False,
+        uid: str | None = None,
     ) -> None:
+        self.uid = uid
         self.vertices = [QVector3D(v) for v in vertices]
         self.preset_holes = (
             [[QVector3D(v) for v in loop] for loop in holes] if holes else None
@@ -1116,6 +1118,7 @@ class AddFaceCommand(Command):
                     had_e.add(id(e))
             self.face = m.add_face(self.vertices, holes)
             self.face.interior = self.interior
+            self.face.uid = self.uid
             # Edges are remembered by the corners they join, not as
             # objects: redo's relink_face builds fresh Edge objects.
             self._made_pairs = set()
@@ -1258,6 +1261,8 @@ class AddFaceCommand(Command):
                     rem_face = m.add_face(piece, holes or None)
                     rem_face.attrs = dict(other.attrs)  # carved mother continues
                     self._subdiv_remainder.append(rem_face)
+                from core.mesh import inherit_face_uid
+                inherit_face_uid(other, self._subdiv_remainder + [self.face])
                 _inherit_paint(self.face, other)    # ...and so does the cut-out
                 self._subdiv_mother = other
                 break
@@ -6140,6 +6145,7 @@ class MakeGroupCommand(Command):
         faces = list(faces)
         # Attrs (colour, texture, layer, IFC tag) must travel into the group's
         # fresh mesh with each face — grouping a painted set used to strip it.
+        self._face_uids = [f.uid for f in faces]
         self._face_loops = [
             ([QVector3D(v) for v in f.vertices],
              [[QVector3D(v) for v in h] for h in f.holes],
@@ -6236,6 +6242,8 @@ class MakeGroupCommand(Command):
                                 [[L(p) for p in h] for h in holes] or None)
             if attrs:
                 gf.attrs.update(attrs)
+        for gf, uid in zip(gmesh.faces, self._face_uids):
+            gf.uid = uid
         for a, b in self._edge_ends:
             la, lb = L(a), L(b)
             if _key(la) == _key(lb):
@@ -7361,10 +7369,27 @@ class ExplodeGroupCommand(Command):
             return P.map(p) if P is not None else QVector3D(p)
 
         before = (list(m.faces) if m.faces else []) if faces is None else None
+        used_uids = set()
+        if any(f.uid for f in g.mesh.faces):
+            for mesh in scene._identity_meshes():
+                if mesh is g.mesh:
+                    continue
+                src = mesh.__dict__.get("_deferred_source")
+                if src is not None:
+                    used_uids.update(uid for _i, uid in src["meta"].get("face_uids", ()))
+                else:
+                    used_uids.update(f.uid for f in mesh.faces if f.uid)
+            from core.group import iter_placements
+            if any(other is not g and other.mesh is g.mesh
+                   for root in scene.groups for other, _matrix in iter_placements(root)):
+                used_uids.update(f.uid for f in g.mesh.faces if f.uid)
         added: list = []
         for f in g.mesh.faces:
             nf = m.add_face([W(v) for v in f.vertices],
                             [[W(v) for v in h] for h in f.holes] or None)
+            if f.uid and f.uid not in used_uids:
+                nf.uid = f.uid
+                used_uids.add(f.uid)
             added.append(nf)
             # What the face showed inside is what it keeps outside: its own
             # paint, or — a default face — the group's on BOTH sides
@@ -8433,6 +8458,7 @@ class RebuildPlanarFacesCommand(Command):
         # output faces inherit attrs from the old face containing their interior.
         flagged = [(QVector3D(e.a), QVector3D(e.b), edge_flags(e))
                    for e in mesh.edges if not edge_is_plain(e)]
+        identified = [(f, f.triangulate()) for f in mesh.faces if f.uid]
         old_attrs = [([tuple(t) for t in f.triangulate()], dict(f.attrs))
                      for f in mesh.faces if f.attrs]
         edges, faces = planar_rebuild(segments, origin, normal)
@@ -8471,6 +8497,20 @@ class RebuildPlanarFacesCommand(Command):
                        for t0, t1, t2 in old_tris):
                     f.attrs.update(attrs)
                     break
+        if identified:
+            from core.mesh import inherit_face_uid
+            continuations = {}
+            for f in mesh.faces:
+                tris = f.triangulate()
+                if not tris:
+                    continue
+                probe = (tris[0][0] + tris[0][1] + tris[0][2]) / 3.0
+                for source, old_tris in identified:
+                    if any(_point_in_tri(probe, a, b, c) for a, b, c in old_tris):
+                        continuations.setdefault(source, []).append(f)
+                        break
+            for source, pieces in continuations.items():
+                inherit_face_uid(source, pieces)
         # Every region comes out facing ``normal`` (the first face's); each
         # takes back the way the face it lies in was facing — a lone arc
         # drawn on the plane turned every reversed face back otherwise.
@@ -8568,7 +8608,7 @@ class RebuildPlaneFacesCommand(Command):
                 and all(self._on_plane(v.position)
                         for h in f.hole_loops for v in h)
             ]
-        old = [([tuple(t) for t in f.triangulate()], f.normal(), dict(f.attrs))
+        old = [([tuple(t) for t in f.triangulate()], f.normal(), dict(f.attrs), f)
                for f in plane_faces]
         # Box of each old face, so covering() only runs the triangle test on
         # the faces whose box can hold the probe. Testing every region
@@ -8579,7 +8619,7 @@ class RebuildPlaneFacesCommand(Command):
         import numpy as np
         old_lo = np.full((len(old), 3), np.inf)
         old_hi = np.full((len(old), 3), -np.inf)
-        for i, (old_tris, _n, _a) in enumerate(old):
+        for i, (old_tris, _n, _a, _f) in enumerate(old):
             if old_tris:
                 pts = np.array([(p.x(), p.y(), p.z()) for t in old_tris
                                 for p in t], dtype=np.float64)
@@ -8663,10 +8703,10 @@ class RebuildPlaneFacesCommand(Command):
             q = np.array((probe.x(), probe.y(), probe.z()))
             hits = np.flatnonzero(((old_lo <= q) & (q <= old_hi)).all(axis=1))
             for i in hits.tolist():
-                old_tris, nrm, attrs = old[i]
+                old_tris, nrm, attrs, source = old[i]
                 if any(_point_in_tri(probe, t0, t1, t2)
                        for t0, t1, t2 in old_tris):
-                    return nrm, attrs
+                    return nrm, attrs, source
             return None
 
         keep = []
@@ -8676,18 +8716,20 @@ class RebuildPlaneFacesCommand(Command):
             cov = covering(outer, holes or [])
             if cov is None:
                 continue                      # uncovered region: stays empty
-            nrm, attrs = cov
+            nrm, attrs, source = cov
             # Arrangement emits CCW around self.normal; match the old face.
             from core.triangulate import _newell
             if QVector3D.dotProduct(_newell(outer), nrm) < 0:
                 outer = list(reversed(outer))
                 holes = [list(reversed(h)) for h in (holes or [])]
-            keep.append((outer, holes or None, attrs))
+            keep.append((outer, holes or None, attrs, source))
         for f in plane_faces:
             mesh.remove_face(f)
         restored = set()
-        for outer, holes, attrs in keep:
+        continuations = {}
+        for outer, holes, attrs, source in keep:
             f = mesh.add_face(outer, holes)
+            continuations.setdefault(source, []).append(f)
             if attrs:
                 f.attrs.update(attrs)
             if flagged:
@@ -8703,6 +8745,9 @@ class RebuildPlaneFacesCommand(Command):
                                     and _point_on_seg_incl(edge.b, fa, fb)):
                                 stamp_edge_flags(edge, flags)
                                 break
+        from core.mesh import inherit_face_uid
+        for source, pieces in continuations.items():
+            inherit_face_uid(source, pieces)
         # AddFaceCommand re-creates a polygon's full-length side even when the
         # planner already split it at a crossing — a border-0 collinear
         # duplicate that fragments the curve contours at resplit (degree-3

@@ -1090,9 +1090,11 @@ def apply_rebuild(mesh, origin: QVector3D, normal: QVector3D,
          for outer, holes, _i in rebuilt], donors) if donors else None
     for f in old:
         mesh.remove_face(f)
+    added = []
     for fi, (outer, holes, interior) in enumerate(rebuilt):
         nf = mesh.add_face(outer, holes or None)
         nf.interior = interior
+        added.append(nf)
         if donor_idx is not None:
             if donor_idx[fi] >= 0:
                 nf.attrs = dict(donors[donor_idx[fi]][2])
@@ -1104,6 +1106,25 @@ def apply_rebuild(mesh, origin: QVector3D, normal: QVector3D,
                         _point_in_polygon(ip, h) for h in hs_xy):
                     nf.attrs = dict(attrs)
                     break
+    # Identity follows geometry, independently of whether a donor has paint.
+    identified = sorted((f for f in old if f.uid),
+                        key=lambda f: f.net_area(), reverse=True)
+    if identified:
+        shapes = [([to2d(p) for p in f.vertices],
+                   [[to2d(p) for p in h] for h in f.holes], {})
+                  for f in identified]
+        continuations = {}
+        for nf in added:
+            ip = _region_test_point([to2d(p) for p in nf.vertices],
+                                    [[to2d(p) for p in h] for h in nf.holes])
+            for di, (outer, holes, _attrs) in enumerate(shapes):
+                if _point_in_polygon(ip, outer) and not any(
+                        _point_in_polygon(ip, h) for h in holes):
+                    continuations.setdefault(di, []).append(nf)
+                    break
+        from core.mesh import inherit_face_uid
+        for di, pieces in continuations.items():
+            inherit_face_uid(identified[di], pieces)
     if prune:
         prune_plane_debris(mesh, origin, normal)
     return True
