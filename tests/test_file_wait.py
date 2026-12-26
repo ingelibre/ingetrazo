@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 
 import pytest
@@ -29,27 +30,57 @@ def test_a_file_at_hand_passes_and_so_does_one_that_is_missing(window, tmp_path)
     assert not window.findChildren(QProgressDialog)
 
 
-@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a named pipe")
-def test_a_drive_that_never_answers_can_be_left(window, tmp_path):
-    # Opening a pipe nobody writes to waits for ever, as a stuck cloud does.
+@pytest.mark.parametrize("reader", ["blocked", "fifo"])
+@pytest.mark.parametrize("interval", [10, 120])
+def test_a_drive_that_never_answers_can_be_left(
+        window, tmp_path, monkeypatch, reader, interval):
+    if reader == "fifo" and not hasattr(os, "mkfifo"):
+        pytest.skip("needs a named pipe")
     f = tmp_path / "cloud.igz"
-    os.mkfifo(f)
+    released = threading.Event()
+    if reader == "fifo":
+        # Opening a pipe nobody writes to waits forever, as a stuck cloud does.
+        os.mkfifo(f)
+    else:
+        # Exercise the same wait/cancel path on platforms without named pipes.
+        def blocked(_path, arrived, _stop, _problem):
+            released.wait()
+            arrived.set()
+        monkeypatch.setattr(file_wait, "_read_through", blocked)
     beats = []
     clock = QTimer()
-    clock.timeout.connect(lambda: beats.append(1))
-    clock.start(10)
 
     def leave():
         for d in window.findChildren(QProgressDialog):
             assert "cloud.igz" in d.labelText()
             d.cancel()
-    QTimer.singleShot(500, leave)
+
+    def beat():
+        beats.append(1)
+        # Cancel after observing a responsive event loop. A fixed 500 ms
+        # deadline raced these callbacks on a busy CI runner (only 4 beats).
+        if len(beats) > 10:
+            leave()
+
+    clock.timeout.connect(beat)
+    clock.start(interval)  # 120 ms also exercises delayed timer delivery.
+    watchdog = QTimer()
+    watchdog.setSingleShot(True)
+    watchdog.timeout.connect(leave)
+    watchdog.start(4000)
     start = time.monotonic()
-    assert not file_wait.file_arrived(window, f, patience=0.1)
-    assert time.monotonic() - start < 5
-    assert len(beats) > 10                      # the window stayed alive
-    with open(f, "wb"):                         # let the reader go
-        pass
+    try:
+        assert not file_wait.file_arrived(window, f, patience=0.1)
+        assert time.monotonic() - start < 5
+        assert len(beats) > 10                  # the window stayed alive
+    finally:
+        clock.stop()
+        watchdog.stop()
+        if reader == "fifo":
+            with open(f, "wb"):                 # let the reader go, even on failure
+                pass
+        else:
+            released.set()
 
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a named pipe")
