@@ -257,6 +257,66 @@ def face_set_volume(faces):
     return abs(total)
 
 
+def _canonical_loop(loop, reverse: bool = False) -> tuple[int, ...]:
+    """Lexicographically smallest cyclic rotation of ``loop``'s vertex ids."""
+    ids = [id(v) for v in (reversed(loop) if reverse else loop)]
+    if not ids:
+        return ()
+    lo = min(ids)
+    if ids.count(lo) == 1:
+        k = ids.index(lo)
+        return tuple(ids[k:] + ids[:k])
+    return min(tuple(ids[i:] + ids[:i]) for i, x in enumerate(ids) if x == lo)
+
+
+def _face_loop_keys(face) -> tuple[tuple, tuple]:
+    """``(forward_key, opposite_key)`` identifying a face's oriented boundary.
+
+    The outer loop distinguishes face orientation; hole loops are matched
+    independent of starting vertex, list order, and storage winding so two
+    touching faces with the same opening pair cleanly via
+    ``forward_key(b) == opposite_key(a)``.
+    """
+    outer_fwd = _canonical_loop(face.loop, reverse=False)
+    outer_rev = _canonical_loop(face.loop, reverse=True)
+    holes = tuple(sorted(
+        min(_canonical_loop(h, reverse=False), _canonical_loop(h, reverse=True))
+        for h in face.hole_loops if len(h) >= 3
+    ))
+    return (outer_fwd, holes), (outer_rev, holes)
+
+
+def _drop_shared_faces(faces) -> list:
+    """Drop matched pairs of identical faces with opposite winding.
+
+    Touching layers in a multi-layer wall or slab meet at pairs of coincident
+    faces looking in opposite directions. Removing those internal interfaces
+    leaves the outer shell for quantity measurement without relaxing
+    :func:`face_set_volume`'s strict 2-manifold contract used by IFC export,
+    Solid Inspector, and delivery checks.
+    """
+    faces = list(faces)
+    if len(faces) < 2:
+        return faces
+    pending: dict[tuple, list[int]] = {}
+    dropped: set[int] = set()
+    for idx, f in enumerate(faces):
+        if len(f.loop) < 3:
+            continue
+        fwd, rev = _face_loop_keys(f)
+        if fwd == rev:
+            continue
+        matches = pending.get(rev)
+        if matches:
+            dropped.add(matches.pop())
+            dropped.add(idx)
+        else:
+            pending.setdefault(fwd, []).append(idx)
+    if not dropped:
+        return faces
+    return [f for idx, f in enumerate(faces) if idx not in dropped]
+
+
 def _group_signature(g, base=None) -> tuple:
     """What a tagged group's quantities depend on: its tag, the matrix its
     ancestors compose and, for every placement down its tree, the mesh,
@@ -364,7 +424,7 @@ def collect_objects(scene, memo: dict | None = None) -> list[dict]:
             "class": tag.get("class", ""),
             "name": tag.get("name", ""),
             "area": face_set_area(faces),
-            "volume": face_set_volume(faces),
+            "volume": face_set_volume(_drop_shared_faces(faces)),
             "faces": faces,
         })
     seen = set()
@@ -386,7 +446,7 @@ def collect_objects(scene, memo: dict | None = None) -> list[dict]:
                     "class": ftag.get("class", ""),
                     "name": ftag.get("name", ""),
                     "area": face_set_area(faces),
-                    "volume": face_set_volume(faces),
+                    "volume": face_set_volume(_drop_shared_faces(faces)),
                     "faces": faces,
                     "owner": g,
                     "tag_id": obj_id,
@@ -408,7 +468,7 @@ def collect_objects(scene, memo: dict | None = None) -> list[dict]:
             "class": tag.get("class", ""),
             "name": tag.get("name", ""),
             "area": face_set_area(faces),
-            "volume": face_set_volume(faces),
+            "volume": face_set_volume(_drop_shared_faces(faces)),
             # Consumers must use the same placed geometry as the quantities;
             # g.mesh alone loses instance transforms and nested placements.
             "faces": faces,
@@ -514,7 +574,7 @@ def class_quantities(ifc_class: str, faces):
     does not say (:mod:`core.bim_shape`) has neither that quantity nor a
     metrado: none is better than a wrong one."""
     from core.bim_shape import axis_length, slab_side, wall_side
-    faces = list(faces)
+    faces = _drop_shared_faces(faces)
     unit = METRADO_UNIT.get(ifc_class, "m2")
     if not faces:
         return QSET_NAMES.get(ifc_class, "BaseQuantities"), [], (None, unit)

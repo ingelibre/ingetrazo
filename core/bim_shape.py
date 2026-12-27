@@ -139,6 +139,10 @@ def wall_side(faces, volume):
     main = groups[best]
     if not sizes[best] > 0.0:
         return None
+    if (volume is None and len(main) > 1
+            and _SlabShape([faces[i] for i in main], n[main], p[main],
+                           False).doubled(np.arange(len(main)))):
+        return None
     if _is_straight(faces, main, _outward(n, p, gross, volume), p, net,
                     volume):
         own = [faces[i] for i in main]
