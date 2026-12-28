@@ -6466,6 +6466,9 @@ class MakeUniqueCommand(Command):
     «Silla #2» (#620). Opening a copied group, which makes it unique on the
     way in, leaves the name alone."""
 
+    _MADE = ("mesh", "xform", "children", "images", "axes", "component",
+             "name", "definition")
+
     def __init__(self, group, rename: bool = False) -> None:
         self.group = group
         self._rename = rename
@@ -6477,6 +6480,7 @@ class MakeUniqueCommand(Command):
         self._axes = None
         self._component = True
         self._definition = None
+        self._made: Optional[dict] = None
 
     def do(self, scene) -> None:
         self._proto = self.group.mesh
@@ -6487,6 +6491,14 @@ class MakeUniqueCommand(Command):
         self._component = self.group.component
         self._name = self.group.name
         self._definition = getattr(self.group, "definition", None)
+        if self._made is not None:
+            # Redo: the mesh and parts made the first time, the ones the next
+            # commands hold. Another copy left them editing a mesh no longer
+            # in the model, and their redo was lost (#2039).
+            for k, v in self._made.items():
+                setattr(self.group, k, v)
+            scene.version += 1
+            return
         if self._rename and self.group.name:
             from core.group import has_own_name
             from core.kept_components import names_in_use, numbered_name
@@ -6503,6 +6515,7 @@ class MakeUniqueCommand(Command):
             if (own or not self._definition) and self.group.name in taken:
                 self.group.name = numbered_name(self.group.name, taken)
         self.group.make_unique()
+        self._made = {k: getattr(self.group, k) for k in self._MADE}
         scene.version += 1
 
     def undo(self, scene) -> None:

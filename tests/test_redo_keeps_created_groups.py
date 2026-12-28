@@ -11,13 +11,15 @@ group. Each case: do → next command → undo ×2 → redo ×2 must end where t
 first pass did, with nothing left to redo."""
 from __future__ import annotations
 
-from PySide6.QtGui import QVector3D as V
+from PySide6.QtGui import QMatrix4x4, QVector3D as V
 
-from core.group import Group
-from core.history import (ExplodeGroupCommand, GroupInContextCommand,
-                          History, MakeComponentOfCommand, MakeGroupCommand,
-                          MakeNestedGroupCommand, MoveGroupCommand,
-                          ReplaceComponentCommand)
+from core.group import Group, copy_group
+from core.history import (AddEdgeCommand, ExplodeGroupCommand,
+                          GroupInContextCommand, History,
+                          MakeComponentOfCommand, MakeGroupCommand,
+                          MakeNestedGroupCommand, MakeUniqueCommand,
+                          MoveGroupCommand, ReplaceComponentCommand,
+                          SetFaceColorCommand)
 from core.mesh import Mesh
 from core.scene import Scene
 
@@ -251,3 +253,57 @@ def test_replace_component_then_explode_redoes_both():
     _replay(scene, hist, ReplaceComponentCommand([target], source),
             lambda s: ExplodeGroupCommand(target))
     assert sorted(g.name for g in scene.groups) == ["A", "B", "Banca"]
+
+
+def _copied_group(scene):
+    """A group and its copy: one mesh for both until the copy is opened,
+    which makes it unique. Returns the copy."""
+    g = _box_group(0, "A")
+    g.xform, g.component = QMatrix4x4(), False
+    scene.groups.extend([g, copy_group(g, V(5, 0, 0))])
+    return scene.groups[-1]
+
+
+def test_opened_copy_then_painted_redoes_both():
+    """Make Unique made another mesh on each redo, and the paint went to
+    the faces of the first one (#2039)."""
+    scene = Scene()
+    hist = History(scene)
+    twin = _copied_group(scene)
+    _replay(scene, hist, MakeUniqueCommand(twin),
+            lambda s: SetFaceColorCommand(list(twin.mesh.faces), (200, 0, 0)))
+    assert twin.mesh is not scene.groups[0].mesh
+    assert [f.attrs.get("color") for f in twin.mesh.faces] == [[200, 0, 0]]
+
+
+def test_opened_copy_then_drawn_in_redoes_both():
+    """Redo runs a command on the mesh it was executed in, so a line drawn
+    inside the copy was lost the same way."""
+    scene = Scene()
+    hist = History(scene)
+    twin = _copied_group(scene)
+    hist.execute(MakeUniqueCommand(twin))
+    scene.begin_group_edit(twin)
+    hist.execute(AddEdgeCommand(V(6, 1, 0), V(7, 2, 0)))
+    scene.end_group_edit()
+    assert len(twin.mesh.edges) == 5
+    assert hist.undo() and hist.undo()
+    assert hist.redo() and hist.redo()
+    assert len(twin.mesh.edges) == 5
+    assert len(scene.groups[0].mesh.edges) == 4     # the original is untouched
+
+
+def test_make_unique_then_moved_part_redoes_both():
+    """The parts inside are private copies too: redo brings back the same
+    ones, and the name it gave."""
+    scene = Scene()
+    hist = History(scene)
+    scene.groups.extend([_box_group(0, "A"), _box_group(3, "B")])
+    hist.execute(MakeComponentOfCommand([], [], list(scene.groups),
+                                        name="Banca"))
+    bench = scene.groups[-1]
+    scene.groups.append(copy_group(bench, V(0, 9, 0)))
+    _replay(scene, hist, MakeUniqueCommand(bench, rename=True),
+            lambda s: MoveGroupCommand(bench.children[0], V(0, 0, 2)))
+    assert bench.name == "Banca #2"
+    assert bench.children[0].xform.map(V(0, 0, 0)).z() == 2.0
