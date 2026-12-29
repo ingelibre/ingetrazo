@@ -439,6 +439,7 @@ provider is detected from the prefix alone, following the IngePresupuestos conve
 | `sk-ant-` | Anthropic | claude-sonnet-5 |
 | `gsk_` | Groq (free) | llama-3.3-70b-versatile |
 | `sk-or-` | OpenRouter | anthropic/claude-sonnet-5 |
+| `sk-tr-` | TrustedRouter | anthropic/claude-sonnet-5 |
 | `AIza` | Gemini | gemini-2.5-flash |
 | `sk-` | OpenAI | gpt-4o |
 | *(empty)* | Local Ollama | qwen2.5-coder:7b |
@@ -458,4 +459,4 @@ Give it the real measurements in the message ("the basin is 4 m in diameter, the
 total height 2.30") — a photo carries no dimensions, and whatever the assistant
 estimates by eye it states as an assumption so you can correct it. The photo is
 rescaled to 1280 px and travels as a JPEG in that message only. It needs a
-vision-capable provider (Anthropic, OpenAI, Gemini, OpenRouter).
+vision-capable provider (Anthropic, OpenAI, Gemini, OpenRouter, TrustedRouter).

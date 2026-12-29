@@ -12,8 +12,8 @@ live viewport screenshot, so it SEES what it built and iterates.
 
 Providers follow the IngePresupuestos convention the user already knows:
 paste ONE API key and the provider is detected by its prefix (gsk_ → Groq,
-sk-ant- → Anthropic, AIza → Gemini, sk-or- → OpenRouter, oc_sk_ → OpenCode
-Go, sk- → OpenAI), or
+sk-ant- → Anthropic, AIza → Gemini, sk-or- → OpenRouter, sk-tr- →
+TrustedRouter, oc_sk_ → OpenCode Go, sk- → OpenAI), or
 leave it empty for a local Ollama. A provider picked by name with the field
 empty uses its usual variable (``ANTHROPIC_API_KEY``…, ``core.ai.ENV_KEYS``)
 without saving it (#998). Model name and Ollama URL are editable;
@@ -703,8 +703,8 @@ class AsistentePanel(QWidget):
             return None
         label, url = ai.PROVIDER_INFO.get(provider, ("", ""))
         prefixes = {"groq": "gsk_", "anthropic": "sk-ant-", "gemini": "AIza",
-                    "openrouter": "sk-or-", "opencode": "oc_sk_",
-                    "openai": "sk-"}
+                    "openrouter": "sk-or-", "trustedrouter": "sk-tr-",
+                    "opencode": "oc_sk_", "openai": "sk-"}
         pre = prefixes.get(provider)
         tail = (tr(" A {name} key starts with «{prefix}».", name=label,
                    prefix=pre) if pre else "")

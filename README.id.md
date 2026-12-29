@@ -194,7 +194,7 @@ Panduan penggunaan: [Layer](docs/layers.id.md) serta
   dalam menu **Ekstensi**. Contoh bawaan meliputi **Info Model**, **Konsol
   Python** untuk menjalankan skrip pada dokumen aktif dengan dukungan
   Urungkan, **Pemeriksa Solid**, **Asisten AI** di dalam aplikasi
-  (Groq/Claude/GPT/Gemini/OpenRouter/DeepSeek/Ollama lokal), dan **Jembatan AI**
+  (Groq/Claude/GPT/Gemini/OpenRouter/TrustedRouter/DeepSeek/Ollama lokal), dan **Jembatan AI**
   untuk mengendalikan dokumen melalui MCP dari Claude Code/Desktop.
   Setiap tindakan AI menjadi satu langkah yang dapat diurungkan secara utuh.
   Plugin yang gagal tidak menghalangi IngeTrazo untuk dijalankan.

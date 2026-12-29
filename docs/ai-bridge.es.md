@@ -372,6 +372,7 @@ proveedor se detecta solo por el prefijo, la convención de IngePresupuestos:
 | `sk-ant-` | Anthropic | claude-sonnet-5 |
 | `gsk_` | Groq (gratis) | llama-3.3-70b-versatile |
 | `sk-or-` | OpenRouter | anthropic/claude-sonnet-5 |
+| `sk-tr-` | TrustedRouter | anthropic/claude-sonnet-5 |
 | `AIza` | Gemini | gemini-2.5-flash |
 | `sk-` | OpenAI | gpt-4o |
 | *(vacía)* | Ollama local | qwen2.5-coder:7b |
@@ -391,4 +392,4 @@ Dale las medidas reales en el mensaje ("la taza mide 4 m de diámetro, el
 alto total 2,30") — una foto no trae dimensiones, y lo que el asistente
 estime del ojo lo declara como supuesto para que lo corrijas. La foto se
 reescala a 1280 px y viaja como JPEG solo en ese mensaje. Necesita un
-proveedor con visión (Anthropic, OpenAI, Gemini, OpenRouter).
+proveedor con visión (Anthropic, OpenAI, Gemini, OpenRouter, TrustedRouter).

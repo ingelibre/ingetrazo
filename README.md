@@ -183,7 +183,8 @@ the document), **import STL (with principal-plane or advanced all-surface
   with the app: **Model Info** (model statistics), a **Python Console**
   (live scripting over the open document, undo-integrated), **Solid
   Inspector**, and two AI plugins — an in-app **AI Assistant** (chat that
-  models for you; Groq/Claude/GPT/Gemini/OpenRouter/DeepSeek/local Ollama)
+  models for you; Groq/Claude/GPT/Gemini/OpenRouter/TrustedRouter/DeepSeek/local
+  Ollama)
   and an **AI Bridge** (drive the live document from Claude Code/Desktop
   or any MCP client: Python recipes, or named tools for clients that allow
   no code — scene info, layers, scenes, camera, selection, materials,

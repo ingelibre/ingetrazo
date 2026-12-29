@@ -101,3 +101,48 @@ def test_opencode_go_vision_families():
     assert ai.supports_vision("opencode", "gemini-3-pro")
     assert not ai.supports_vision("opencode", "kimi-k2.6")
     assert not ai.supports_vision("groq", "qwen3-32b")
+
+
+def test_trustedrouter_is_a_named_provider():
+    """An ``sk-tr-`` key picks the provider on its own (it used to be taken
+    for an OpenAI one); the app's name goes to TrustedRouter only."""
+    import json
+    assert ai.detect_provider("sk-tr-k") == "trustedrouter"
+    msgs = [{"role": "user", "text": "hi", "image_b64": "QUJD"}]
+    url, headers, payload = ai.build_request(
+        "trustedrouter", ai.DEFAULT_MODELS["trustedrouter"], "sk-tr-k", "s",
+        msgs)
+    assert url == "https://api.trustedrouter.com/v1/chat/completions"
+    assert headers["Authorization"] == "Bearer sk-tr-k"
+    assert headers["X-Title"] == "IngeTrazo"
+    body = json.loads(payload)
+    assert set(body) == {"model", "max_tokens", "messages"}
+    assert ai.supports_vision("trustedrouter", body["model"])
+
+    for provider in ai.PROVIDERS:
+        if provider != "trustedrouter":
+            _u, headers, _p = ai.build_request(provider, "m", "k", "s", msgs)
+            assert "X-Title" not in headers, provider
+
+
+def test_trustedrouter_models_are_listed_without_the_key(monkeypatch):
+    import json
+    calls = []
+
+    def fake_urlopen(url, headers, payload=None, timeout=180.0):
+        calls.append((url, headers))
+        return json.dumps({"data": [
+            {"id": "openai/gpt-6-luna"}, {"id": "anthropic/claude-sonnet-5"},
+            {"id": "vendor/text-embedding"}, {"name": "no id"}]}).encode()
+
+    monkeypatch.setattr(ai, "_urlopen", fake_urlopen)
+    assert ai.list_models("trustedrouter", "sk-tr-k") == [
+        "anthropic/claude-sonnet-5", "openai/gpt-6-luna"]
+    url, headers = calls[0]
+    assert url == ("https://api.trustedrouter.com/v1/models"
+                   "?output_modalities=text&view=compact")
+    assert "Authorization" not in headers and "sk-tr-k" not in str(calls)
+
+    ai.list_models("openrouter", "sk-or-k")
+    assert calls[1][0] == "https://openrouter.ai/api/v1/models"
+    assert calls[1][1]["Authorization"] == "Bearer sk-or-k"
