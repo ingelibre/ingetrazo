@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMatrix4x4, QVector3D as V
 from PySide6.QtWidgets import QApplication
@@ -296,6 +297,50 @@ def test_the_root_loose_mesh_occludes_from_inside_a_component():
         vp.camera.distance = 40.0
         sc.version += 1
         assert vp._is_occluded(V(0.0, 0.0, 0.0))
+    finally:
+        win._saved_version = vp.scene.version
+        win.close()
+
+
+@pytest.mark.parametrize("where", ["loose", "component"])
+def test_push_pull_takes_its_distance_from_a_face_outside(where):
+    """Pushing a face inside the open component reads its distance off a
+    face of the rest of the model, as it already does off an edge."""
+    from PySide6.QtCore import QPointF
+    from tools.base import ToolContext
+    from tools.pushpull import PushPullTool
+
+    win, vp, a, _b = _window()
+    try:
+        sc = vp.scene
+        # One reference face at z = 2, clear of both boxes.
+        if where == "loose":
+            sc.loose_mesh.add_face([V(1.5, 0, 2), V(2.5, 0, 2),
+                                    V(2.5, 1, 2), V(1.5, 1, 2)])
+        else:
+            proto = Mesh()
+            proto.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+            c = Group(proto, name="C")
+            c.xform = QMatrix4x4()
+            c.xform.translate(1.5, 0.0, 2.0)
+            c.component = True
+            sc.groups.append(c)
+        sc.version += 1
+        vp.begin_group_edit(a)
+        tool = PushPullTool()
+        vp.set_active_tool(tool)
+        top = next(f for f in a.mesh.faces
+                   if abs(f.centroid().z() - 1.0) < 1e-6)
+        tool.hovered_face = top
+        at = top.centroid()
+        tool.on_click(ToolContext(
+            vp, at, QPointF(*vp._world_to_pixel(at)), Qt.NoModifier, None))
+        assert tool.dragging
+        px = vp._world_to_pixel(V(2.0, 0.5, 2.0))
+        vp._process_hover(QPointF(*px), Qt.NoModifier)
+        assert tool._inference_kind == "face"
+        assert abs(tool.extrusion - 1.0) < 1e-6
+        tool.on_cancel(vp)
     finally:
         win._saved_version = vp.scene.version
         win.close()
