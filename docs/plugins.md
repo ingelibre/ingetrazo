@@ -3,6 +3,14 @@
 The plugin API is **not stable yet** — expect breaking changes during the
 0.x series.
 
+**«since 0.x.y»** on this page is the first release that has a call. Use the
+newest one your extension needs as its minimum IngeTrazo version, or, for an
+`app` call newer than that minimum, ask first and do without it:
+`if hasattr(app, "add_mesh_overlay"):`. `hasattr` finds a method or a
+property, not a keyword argument added to an older one (`icon=` of
+`add_panel`, say): for those, go by the version. A call added to this page
+gets its «since» note.
+
 A plugin is a Python file (or a package directory) that defines one or more
 tools. Drop it in either of the two places IngeTrazo scans at startup:
 
@@ -17,6 +25,9 @@ Every `Tool` subclass **defined in the file** gets an entry in the
 importing `LineTool` to reuse it does not duplicate the built-in.)
 
 ## Minimal example
+
+Plugin folders and tools: since 0.3.2, so no plugin needs an older minimum
+(`description`: since 0.5.7).
 
 ```python
 # ~/.local/share/ingetrazo/plugins/hello_tool.py
@@ -53,7 +64,7 @@ Rules of the road:
 Read anything you like. To **modify** the model, go through the command
 layer so your changes are undoable and mark the document dirty — the
 Python Console (below) does this for you; a dialog-based plugin does it
-explicitly:
+explicitly (`SnapshotImport`: since 0.2.0):
 
 ```python
 from core.history import SnapshotImport
@@ -75,32 +86,33 @@ removed: replacing your own container group is one clean step.
 Useful, honest data points (what the app itself uses — see the bundled
 `plugins/model_info.py` for a worked example):
 
-- geometry: `scene.loose_mesh` (NOT `scene.mesh`, which is swapped while a
-  group is open for editing), `scene.groups`;
+- geometry (since 0.1.0): `scene.loose_mesh` (NOT `scene.mesh`, which is
+  swapped while a group is open for editing), `scene.groups`;
 - materials: per-face `attrs["color"]` (floats 0–1) and `attrs["texture"]`
-  are the render truth; named identity lives in the registry
-  (`scene.materials`, `attrs["mat"]` on faces — see `core/materials.py`);
-- BIM: `core.bim` (`tag_faces`, `tag_group`, `collect_objects`) — the same
-  calls behind the BIM tray and the IFC export;
-- lengths for display: `scene.dimension_style` + the viewport's
+  (since 0.1.0) are the render truth; named identity lives in the registry
+  (`scene.materials`, `attrs["mat"]` on faces, since 0.3.3 — see
+  `core/materials.py`);
+- BIM: `core.bim` (`tag_faces`, `tag_group`, `collect_objects`, since 0.1.0)
+  — the same calls behind the BIM tray and the IFC export;
+- lengths for display: `scene.dimension_style` (since 0.1.0) + the viewport's
   `_format_dim_value`;
-- location: `scene.georef` is `None` until the user sets one in the
-  Terrain tab; then a `georef.datum.SceneDatum` (`lat`, `lon`, `alt`,
+- location (since 0.1.0): `scene.georef` is `None` until the user sets one
+  in the Terrain tab; then a `georef.datum.SceneDatum` (`lat`, `lon`, `alt`,
   `north`). `geodetic_to_local(lat, lon)` gives the model's local metres
   (X east, Y north, Z up, already turned by the north angle; without `alt`,
   Z = 0 on the reference plane), `local_to_geodetic(point)` goes back.
   Read it when you need it rather than keeping it: moving the location or
   "Straighten model on the map" replaces it;
-- terrain: `scene.terrain` is `None` until the user builds the 3D terrain,
-  and is rebuilt in the background as tiles arrive. Its
+- terrain (since 0.1.0): `scene.terrain` is `None` until the user builds
+  the 3D terrain, and is rebuilt in the background as tiles arrive. Its
   `height_at(x, y)` gives the ground Z at a local point, in the same
   frame as the model, or `None` outside the captured area. It is display
   only (never part of the mesh) and may be hidden (`visible`).
 
 ## Developing interactively
 
-**Extensions → Python Console** (`Ctrl+Shift+P`) is a live REPL over the
-open document — the fastest way to prototype a plugin. Everything a run
+**Extensions → Python Console** (`Ctrl+Shift+P`, since 0.3.2) is a live REPL
+over the open document — the fastest way to prototype a plugin. Everything a run
 creates is one undo step; a run that raises is rolled back whole. "Run
 script file…" executes a `.py` against the model the same way
 (`scripts/create_architectural_showcase.py` is a worked example that
@@ -108,7 +120,8 @@ builds a small BIM-tagged pavilion).
 
 ## Building on the AI layer (`core/ai.py`)
 
-The two AI plugins share a reusable layer that any plugin can import:
+The two AI plugins share a reusable layer that any plugin can import (all of
+it since 0.3.5):
 
 - `ai.run_transactional(viewport, code, scope)` — execute Python against
   the live document with the Python Console's guarantees: ONE undo step,
@@ -137,23 +150,23 @@ plugins; the details are in the AI plugins' comments).
 ## Beyond tools: `setup(app)`
 
 A plugin that needs more than a menu entry defines a module-level
-`setup(app)`. It is called once, when the main window is built, with an
-`ExtensionApp` (`views/extension_api.py`, `API_VERSION` 2). A plugin may
-have tools, a `setup`, or both; if `setup` raises, the plugin shows as a
+`setup(app)` (since 0.5.3). It is called once, when the main window is built,
+with an `ExtensionApp` (`views/extension_api.py`, `API_VERSION` 2, since
+0.5.6). A plugin may have tools, a `setup`, or both; if `setup` raises, the plugin shows as a
 load error and the application opens regardless.
 
 ```python
 def setup(app):
-    app.key                       # this plugin's name (its file stem)
-    app.window, app.viewport, app.scene
+    app.key                       # this plugin's name (its file stem); since 0.5.3
+    app.window, app.viewport, app.scene   # since 0.5.3
 
     # Data IN THE DOCUMENT: one JSON-safe value per plugin, saved in the
-    # .igz, reset by New/Open. Each set is one undo step.
+    # .igz, reset by New/Open. Each set is one undo step. Since 0.5.3.
     data = app.document_data(default={})
     app.set_document_data({"levels": [...]})
     app.on_document_changed(refresh)      # edits, undo, New, Open, tab switch
-    app.on_document_closed(forget)        # forget(scene): a project tab closed
-    app.on_style_changed(refresh)         # the display style was set or edited
+    app.on_document_closed(forget)        # forget(scene): a project tab closed; since 0.6.0
+    app.on_style_changed(refresh)         # the display style was set or edited; since 0.6.5
 
     # A tab in the side tray, beside Properties / BIM / Terrain. It goes
     # back where the user left it and is listed in Window ▸ Panels (the
@@ -162,51 +175,55 @@ def setup(app):
     # only an icon (the name is their tooltip and heads the panel): `icon=`
     # takes a QIcon or one of IngeTrazo's drawn icons by key, which follows
     # the theme; without it, the tab shows the name's initial.
+    # add_panel: since 0.5.3; name=, panel=, stretch=: since 0.5.6;
+    # start_hidden=: since 0.5.8; icon=: since 0.6.2.
     dock = app.add_panel("Levels", my_widget, icon="panel_levels")
     # A panel few users need open all the time: closed the first time,
     # opened from Window ▸ Panels (and remembered from then on).
     app.add_panel("Levels — help", help_widget, name="help",
                   start_hidden=True)
     app.add_panel("AI", chat, panel="ai", stretch=1)
-    app.show_panel(dock)                  # to the front, shown again if hidden
+    app.show_panel(dock)                  # to the front, shown again if hidden; since 0.5.6
 
     # Several commands? A submenu of your own: Extensions ▸ Windowizer ▸ …
-    sub = app.add_menu("Windowizer")
+    sub = app.add_menu("Windowizer")      # since 0.5.7
     sub.addAction("Edit window…", edit)
 
     # Entries in the viewport's right-click menu, after the selection's own
-    # (open dialogs from them with QTimer.singleShot(0, …)):
+    # (open dialogs from them with QTimer.singleShot(0, …)). Since 0.5.7:
     app.add_context_menu(lambda menu, selection: ...)
 
     # What YOUR container groups are, in the Browser: the type in
     # the Type column (the filter finds it), the properties in its tooltip.
     # Asked for every row: keep it cheap; None for groups that are not yours.
+    # Since 0.5.8.
     app.add_outliner_kind(lambda group: {
         "type": "Window", "props": [("Panes", "3 × 2"), ("Width", "1.20 m")]}
         if app.key in (group.ext or {}) else None)
 
     # Parameters of YOUR container groups (a parametric window, a stair):
     # group.ext[app.key] — kept with copies, saved in the .igz, and apart
-    # from group.ifc, which the BIM panel replaces when it retags.
+    # from group.ifc, which the BIM panel replaces when it retags. Since 0.5.7.
     group.ext = {app.key: {"rows": 2, "cols": 3}}
 
     # An entry in the Extensions menu (a shortcut already taken is left off;
     # `tip` says what it does, in the status bar and in F3).
+    # add_menu_action: since 0.5.6; tip=: since 0.5.7.
     app.add_menu_action("Levels…", lambda: app.show_panel(dock), "Ctrl+Shift+L",
                         tip="Show the levels of the building.")
 
     # Another .igz as ONE component, with no file dialog: it follows the
     # mouse and a click drops it, or `at=` puts its origin at a point now
-    # (one undo step). Returns the component; None = no geometry.
+    # (one undo step). Returns the component; None = no geometry. Since 0.5.7.
     app.import_igz("/path/to/bench.igz")
     comp = app.import_igz("/path/to/bench.igz", at=(4.0, 2.0, 0.0))
 
     # Drawn with a QPainter over every frame, whatever the active tool;
     # world points (metres) to pixels, thousands at a time:
-    app.add_overlay(lambda viewport, painter: ...)
-    px, py, in_front = app.world_to_pixels(points_n_by_3)
+    app.add_overlay(lambda viewport, painter: ...)          # since 0.5.3
+    px, py, in_front = app.world_to_pixels(points_n_by_3)   # since 0.5.6
 
-    # The same marks on the SHEETS (0.6.2): lines and texts in world
+    # The same marks on the SHEETS (since 0.6.2): lines and texts in world
     # points; each model-view frame projects and prints them as vectors,
     # texts at a height in paper mm, never upside down, and those with a
     # `priority` giving way (lower kept first) where they would overlap.
@@ -222,12 +239,12 @@ def setup(app):
     # Supr (moving them comes later): `pick` says which item is under a
     # pixel (asked before the model's geometry), `on_select(id)` hears the
     # pick and `on_select(None)` its release, `delete(id)` removes it —
-    # through set_document_data, so it is one undo step.
+    # through set_document_data, so it is one undo step. Since 0.5.7.
     app.add_pickable(pick=lambda viewport, px, py: None,
                      on_select=lambda item: ..., delete=lambda item: ...)
 
     # Offered the snap engine's answer on every hover and click; return a
-    # core.snap.SnapResult (its `label` is the ScreenTip) or None.
+    # core.snap.SnapResult (its `label` is the ScreenTip) or None. Since 0.5.3.
     app.add_snap_provider(lambda viewport, snap, px, py: None)
 ```
 
@@ -243,7 +260,7 @@ that is not JSON-safe is dropped on save rather than failing it.
 
 Tabs only add to API 2, so `API_VERSION` stays 2: an extension that
 checks `app.api_version in (1, 2)` keeps loading. To know whether the
-window has tabs, test `hasattr(app, "on_document_closed")`.
+window has tabs (since 0.6.0), test `hasattr(app, "on_document_closed")`.
 
 The window holds several projects, one per tab above the viewport, and
 each project has a viewport of its own (scene, undo history, camera).
@@ -261,8 +278,8 @@ shown, the tabs do not switch.
 
 A worker can publish its toolbars after `setup(app)` and the window's initial
 layout restoration have finished. Give every toolbar a stable `objectName`.
-Then call `app.restore_toolbar_layout()` from the worker's queued GUI-thread
-ready handler, after adding all its toolbars:
+Then call `app.restore_toolbar_layout()` (since 0.5.10) from the worker's
+queued GUI-thread ready handler, after adding all its toolbars:
 
 ```python
 def on_worker_ready(self):             # a slot on the GUI-thread host QObject
@@ -333,7 +350,8 @@ IngeTrazo's log folder for the full traceback.
 
 ### Reusable resources and libraries
 
-This only adds to API 2: to know whether the running build has it, test
+This only adds to API 2 (since 0.6.3, all four calls below): to know whether
+the running build has it, test
 `hasattr(app, "register_resource_type")`.
 
 Extensions may register their own reusable resource types without teaching
@@ -387,7 +405,8 @@ and opens the image in a window).
 **Provisional while IngeTrazo is 0.x:** this protocol (`add_file_opener`,
 `enter_workspace`/`leave_workspace`, the `workspace` object's shape) may
 still change in a later 0.x release without a major-version bump. Pin to
-a specific IngeTrazo version if you rely on it.
+a specific IngeTrazo version if you rely on it. `add_file_opener`,
+`enter_workspace`, `leave_workspace` and the workspace object: since 0.5.6.
 
 A bigger extension may have documents of its own — a CAM job, say, with
 its drawing on the stock and its operations:
