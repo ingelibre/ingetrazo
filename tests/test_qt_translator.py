@@ -23,6 +23,7 @@ _app = QApplication.instance() or QApplication([])
     # No qtbase_<lang>.qm ships for these: the window said «Cancel».
     ("el", "&Ναι", "Ακύρωση"),
     ("eu", "&Bai", "Utzi"),
+    ("hi", "हाँ", "रद्द करें"),
     ("id", "&Ya", "Batal"),
     ("lo", "ແມ່ນ", "ຍົກເລີກ"),
     ("mk", "&Да", "Откажи"),
