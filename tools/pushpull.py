@@ -2771,7 +2771,11 @@ class PushPullTool(Tool):
             self._inference_point = None
             self._inference_kind = None
             return None
-        pick = getattr(vp, "pick_face_placement", None) or vp.pick_face_any
+        # The inference pick also sees the rest of the model of an open
+        # group or component; the selection picks do not.
+        pick = (getattr(vp, "pick_face_inference", None)
+                or getattr(vp, "pick_face_placement", None)
+                or vp.pick_face_any)
         from views.array_bake import reading_only
         with reading_only():                # its plane is all it is asked
             face, _grp = pick(sx, sy)
