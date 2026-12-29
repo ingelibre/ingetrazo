@@ -23,6 +23,7 @@ _app = QApplication.instance() or QApplication([])
     # No qtbase_<lang>.qm ships for these: the window said «Cancel».
     ("el", "&Ναι", "Ακύρωση"),
     ("eu", "&Bai", "Utzi"),
+    ("gu", "હા", "રદ કરો"),
     ("id", "&Ya", "Batal"),
     ("lo", "ແມ່ນ", "ຍົກເລີກ"),
     ("mk", "&Да", "Откажи"),
@@ -69,7 +70,7 @@ def test_colour_picker_labels_are_translated(monkeypatch):
         QApplication.removeTranslator(main._qt_translator)
 
 
-@pytest.mark.parametrize("lang", ["es", "ja", "tr"])
+@pytest.mark.parametrize("lang", ["es", "gu", "ja", "tr"])
 def test_shortcuts_keep_their_english_key_names(monkeypatch, lang):
     import main
     monkeypatch.setattr(main, "_qt_translator", None)

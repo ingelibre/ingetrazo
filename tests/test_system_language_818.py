@@ -34,6 +34,7 @@ from views.preferences_dialog import PreferencesDialog  # noqa: E402
     (["pt-BR"], "pt-BR"),
     (["pt-PT"], "pt-BR"),            # same base language
     (["de_AT"], "de"),               # Qt's underscore spelling too
+    (["gu-IN"], "gu"),
     (["zh-Hans-CN"], "zh-CN"),
     (["zh-CN"], "zh-CN"),
     (["zh"], "zh-CN"),
@@ -116,6 +117,13 @@ def test_preferences_offers_the_system_language_first_and_by_default(prefs):
     dlg = PreferencesDialog(_Win())
     assert dlg._lang.itemData(0) == i18n.SYSTEM
     assert dlg._lang.currentData() == i18n.SYSTEM     # nothing saved yet
+
+
+def test_preferences_offers_gujarati_under_its_own_name(prefs):
+    dlg = PreferencesDialog(_Win())
+    index = dlg._lang.findData("gu")
+    assert index >= 0
+    assert dlg._lang.itemText(index) == "ગુજરાતી"
 
 
 def test_going_back_to_the_system_language_is_saved(prefs):

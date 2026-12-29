@@ -113,8 +113,7 @@ class _ButtonsOnlyTranslator(QTranslator):
     }
 
     # Languages Qt ships no qtbase_<lang>.qm for: their Cancel, Yes, No…
-    # read in English beside the rest of the window (Greek, Basque,
-    # Indonesian, Lao, Macedonian, Romanian, Serbian and Thai, 0.6.5).
+    # read in English beside the rest of the window.
     _ORDER = ("OK", "Cancel", "Yes", "No", "Save", "Discard", "Close",
               "Apply", "Open", "Help", "Don't Save", "Reset",
               "Restore Defaults")
@@ -125,6 +124,9 @@ class _ButtonsOnlyTranslator(QTranslator):
         "eu": ("Ados", "Utzi", "Bai", "Ez", "Gorde", "Baztertu", "Itxi",
                "Aplikatu", "Ireki", "Laguntza", "Ez gorde", "Berrezarri",
                "Berrezarri lehenetsiak"),
+        "gu": ("ઠીક છે", "રદ કરો", "હા", "ના", "સાચવો", "ફેરફારો કાઢી નાખો",
+               "બંધ કરો", "લાગુ કરો", "ખોલો", "મદદ", "સાચવશો નહીં", "ફરી સેટ કરો",
+               "મૂળભૂત સેટિંગ્સ પાછાં લાવો"),
         "id": ("OK", "Batal", "Ya", "Tidak", "Simpan", "Buang", "Tutup",
                "Terapkan", "Buka", "Bantuan", "Jangan simpan", "Atur ulang",
                "Kembalikan bawaan"),
