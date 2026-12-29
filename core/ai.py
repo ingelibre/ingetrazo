@@ -11,7 +11,8 @@ Two halves:
   AI Bridge (MCP) and the in-app Asistente IA.
 - A provider layer mirroring IngePresupuestos' ``ai_specs``: ONE API key,
   provider auto-detected by its prefix (gsk_ → Groq, sk-ant- → Anthropic,
-  AIza → Gemini, sk-or- → OpenRouter, oc_sk_ → OpenCode Go, sk- → OpenAI)
+  AIza → Gemini, sk-or- → OpenRouter, sk-tr- → TrustedRouter, oc_sk_ →
+  OpenCode Go, sk- → OpenAI)
   plus local Ollama.
   Anthropic speaks its native Messages API; everyone else goes through
   their OpenAI-compatible endpoint — two wire formats cover them all,
@@ -523,7 +524,7 @@ def run_transactional(viewport, code: str, scope: dict) -> dict:
 # ---- Provider layer (mirrors IngePresupuestos ai_specs) ---------------------
 
 PROVIDERS = ("groq", "anthropic", "openai", "gemini", "openrouter",
-             "deepseek", "opencode", "ollama")
+             "trustedrouter", "deepseek", "opencode", "ollama")
 
 #: OpenAI-compatible chat endpoints; Anthropic goes through its native API.
 _OPENAI_BASES = {
@@ -531,6 +532,7 @@ _OPENAI_BASES = {
     "openai": "https://api.openai.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "openrouter": "https://openrouter.ai/api/v1",
+    "trustedrouter": "https://api.trustedrouter.com/v1",
     "deepseek": "https://api.deepseek.com/v1",
     # OpenCode GO — the flat-rate subscription catalog — is NOT Zen
     # (pay-per-use): same host, different path. Go also asks each client
@@ -547,6 +549,7 @@ DEFAULT_MODELS = {
     "openai": "gpt-4o",
     "gemini": "gemini-2.5-flash",
     "openrouter": "anthropic/claude-sonnet-5",
+    "trustedrouter": "anthropic/claude-sonnet-5",
     "deepseek": "deepseek-chat",
     # Go mixes wire formats per model: GPT ids only answer on
     # /v1/responses, Claude ids on /messages (wire_style routes them,
@@ -572,7 +575,7 @@ def small_local_model(provider: str, model: str) -> bool:
 
 
 #: Providers whose default models take viewport screenshots.
-VISION = {"anthropic", "openai", "gemini", "openrouter"}
+VISION = {"anthropic", "openai", "gemini", "openrouter", "trustedrouter"}
 
 #: Model-name tags that mark a vision-capable model on providers whose
 #: DEFAULT model is text-only: Groq serves Llama 4 Scout/Maverick
@@ -644,6 +647,8 @@ def detect_provider(api_key: str) -> str:
         return "gemini"
     if api_key.startswith("sk-or-"):
         return "openrouter"
+    if api_key.startswith("sk-tr-"):
+        return "trustedrouter"
     if api_key.startswith("oc_sk_"):
         return "opencode"
     if api_key.startswith("sk-"):
@@ -803,11 +808,13 @@ def build_request(provider: str, model: str, api_key: str,
         headers["Authorization"] = f"Bearer {api_key}"
     if provider == "opencode":
         headers["x-opencode-session"] = session_id or _session_id()
+    if provider == "trustedrouter":
+        headers["X-Title"] = "IngeTrazo"
     # OpenAI's own API deprecated max_tokens and its newer models reject
     # it with HTTP 400 («Use 'max_completion_tokens' instead», #517); the
     # new name works for every OpenAI model. The other OpenAI-compatible
-    # services (Groq, Gemini, OpenRouter, DeepSeek, Ollama) keep the name
-    # they have always accepted.
+    # services (Groq, Gemini, OpenRouter, TrustedRouter, DeepSeek, Ollama)
+    # keep the name they have always accepted.
     limit = "max_completion_tokens" if provider == "openai" else "max_tokens"
     payload = {"model": model, limit: max_tokens,
                "messages": oai_msgs}
@@ -966,7 +973,11 @@ def list_models(provider: str, api_key: str,
                 else _OPENAI_BASES[provider])
         url = f"{base}/models"
         headers = {"User-Agent": USER_AGENT}
-        if api_key:
+        if provider == "trustedrouter":
+            # A public list, so the key stays home; text models only, and
+            # the compact view leaves out fields this function never reads.
+            url += "?output_modalities=text&view=compact"
+        elif api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         if provider == "opencode":
             headers["x-opencode-session"] = _session_id()
@@ -992,6 +1003,8 @@ PROVIDER_INFO = {
     "gemini": ("Google Gemini (gratis, con clave)",
                "https://aistudio.google.com/app/apikey"),
     "openrouter": ("OpenRouter", "https://openrouter.ai/keys"),
+    "trustedrouter": ("TrustedRouter",
+                      "https://trustedrouter.com/console/api-keys"),
     "deepseek": ("DeepSeek", "https://platform.deepseek.com/api_keys"),
     "opencode": ("OpenCode Go", "https://opencode.ai/console"),
     "ollama": ("Local / OpenAI-compatible (Ollama, LM Studio…)",
@@ -1009,6 +1022,7 @@ ENV_KEYS = {
     "openai": ("OPENAI_API_KEY",),
     "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     "openrouter": ("OPENROUTER_API_KEY",),
+    "trustedrouter": ("TRUSTEDROUTER_API_KEY",),
     "deepseek": ("DEEPSEEK_API_KEY",),
     # The variable OpenCode's own client reads for its hosted models.
     "opencode": ("OPENCODE_API_KEY",),

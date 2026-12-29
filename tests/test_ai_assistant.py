@@ -25,6 +25,7 @@ def test_detect_provider_by_key_prefix():
     assert ai.detect_provider("sk-ant-xxx") == "anthropic"
     assert ai.detect_provider("AIzaXXX") == "gemini"
     assert ai.detect_provider("sk-or-xxx") == "openrouter"
+    assert ai.detect_provider("sk-tr-xxx") == "trustedrouter"
     assert ai.detect_provider("oc_sk_xxx") == "opencode"
     assert ai.detect_provider("sk-xxx") == "openai"
     assert ai.detect_provider("") == "ollama"
@@ -1053,8 +1054,8 @@ def test_openai_asks_for_max_completion_tokens():
     body = json.loads(payload)
     assert body["max_completion_tokens"] == 8192
     assert "max_tokens" not in body
-    for provider in ("groq", "gemini", "openrouter", "deepseek", "opencode",
-                     "ollama"):
+    for provider in ("groq", "gemini", "openrouter", "trustedrouter",
+                     "deepseek", "opencode", "ollama"):
         _u, _h, payload = ai.build_request(provider, "m", "k", "SYS", msgs,
                                            max_tokens=8192)
         body = json.loads(payload)
