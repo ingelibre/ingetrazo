@@ -1261,5 +1261,16 @@
 "Discard": "Vazgeç",
 "Navigation on: dragging, the wheel and the keys move the view. Click to lock it.": "Gezinme açık: sürükleme, tekerlek ve tuşlar görünümü hareket ettirir. Kilitlemek için tıklayın.",
 "Navigation locked: the view stays where it is. Click to move the view.": "Gezinme kilitli: görünüm olduğu yerde kalır. Görünümü hareket ettirmek için tıklayın.",
-"Without: {what}. Blender could not make it (details in the log).": "Şunlar olmadan: {what}. Blender bunu yapamadı (ayrıntılar günlükte)."
+"Without: {what}. Blender could not make it (details in the log).": "Şunlar olmadan: {what}. Blender bunu yapamadı (ayrıntılar günlükte).",
+"Download Blender (about {mb} MB)": "Blender’ı indir (yaklaşık {mb} MB)",
+"Downloads the official Blender from blender.org into IngeTrazo's own folder. Nothing is installed on your system.": "Blender’ı resmî blender.org adresinden IngeTrazo’nun kendi klasörüne indirir. Sisteme kurulum yapılmaz.",
+"Connecting to blender.org…": "blender.org adresine bağlanılıyor…",
+"Unpacking Blender…": "Blender arşivi açılıyor…",
+"Downloading Blender…": "Blender indiriliyor…",
+"Blender is ready.": "Blender hazır.",
+"Download cancelled.": "İndirme iptal edildi.",
+"Blender (free) makes the images. Press Download and IngeTrazo gets it for you, or, if you already have Blender 4.2 or newer, choose its program.": "Görseller ücretsiz Blender yazılımıyla oluşturulur. IngeTrazo’nun Blender’ı indirmesi için İndir’e basın. Blender 4.2 veya daha yeni bir sürüm zaten yüklüyse uygulama dosyasını seçin.",
+"Download Blender from blender.org": "Blender’ı blender.org adresinden indir",
+"No Blender found": "Blender bulunamadı",
+"The Blender program that makes the images. IngeTrazo's Render tab uses the same one. Type a path and press Enter, or use the folder button.": "Görselleri oluşturan Blender uygulaması burada seçilir. IngeTrazo’nun İşle sekmesi de aynı uygulamayı kullanır. Dosya yolunu yazıp Enter’a basın veya klasör düğmesini kullanın."
 }
