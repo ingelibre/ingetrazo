@@ -265,6 +265,10 @@ def _read_ldr(path: str, max_width: int) -> np.ndarray:
 #: Decoded light values (HDR) or pixels (LDR) per file, the few most recent.
 _DECODED: "OrderedDict[tuple, np.ndarray]" = OrderedDict()
 _DECODED_KEEP = 2
+#: The last HDR brought to the screen: turning the panorama asks for the
+#: same pixels at every step, and the curve over a 4K picture takes longer
+#: than a frame.
+_TONED: "tuple[tuple, np.ndarray] | None" = None
 
 
 def _file_key(path: str) -> tuple:
@@ -276,7 +280,9 @@ def _file_key(path: str) -> tuple:
 def load_pixels(path: str, exposure: float = 0.0,
                 max_width: int = MAX_WIDTH) -> np.ndarray:
     """The panorama ready for the GPU: uint8 RGB (H, W, 3), top row up.
-    Raises ``OSError`` / ``ValueError`` for a file that cannot be read."""
+    Shared, not to be written to. Raises ``OSError`` / ``ValueError`` for a
+    file that cannot be read."""
+    global _TONED
     key = _file_key(path) + (max_width,)
     decoded = _DECODED.get(key)
     hdr = is_hdr_file(path)
@@ -290,9 +296,13 @@ def load_pixels(path: str, exposure: float = 0.0,
             _DECODED.popitem(last=False)
     else:
         _DECODED.move_to_end(key)
-    if hdr:
-        return tone_map(decoded, exposure)
-    return decoded
+    if not hdr:
+        return decoded
+    toned_key = key + (float(exposure),)
+    toned = _TONED
+    if toned is None or toned[0] != toned_key:
+        toned = _TONED = (toned_key, tone_map(decoded, exposure))
+    return toned[1]
 
 
 # --- Directions ------------------------------------------------------------

@@ -110,13 +110,31 @@ def test_two_objects_and_csv_takeoff():
     assert {o["class"] for o in objs} == {"IfcWall", "IfcSlab"}
     csv = quantities_csv(scene)
     lines = csv.strip().splitlines()
-    assert lines[0] == "class,name,metrado,unit,area_m2,volume_m3"
+    assert lines[0] == "class,name,metrado,unit,area_m2,volume_m3,net_area_m2"
     assert len(lines) == 3
     # wall metrado = net side area (4.0 × 2.6), volume = 2.6 m³
     wall = next(ln for ln in lines if "IfcWall" in ln)
-    assert ",10.4000,m2," in wall and wall.endswith(",2.6000")
+    assert ",10.4000,m2," in wall and ",2.6000," in wall
     slab = next(ln for ln in lines if "IfcSlab" in ln)
     assert ",4.0000,m2," in slab                    # 2×2 sheet, net area
+
+
+def test_csv_gives_the_gross_and_the_net_area_like_the_report():
+    """#1736: ``area_m2`` is the gross shell, openings included; the
+    last column, ``net_area_m2``, leaves them out — the model report's
+    area, so the two exports agree on the same object."""
+    from core import model_report
+    scene = Scene()
+    wall = scene.mesh.add_face(
+        [V(0, 0), V(4, 0), V(4, 3), V(0, 3)],
+        [[V(1, 1), V(2, 1), V(2, 2), V(1, 2)]])     # a 1 × 1 opening
+    tag_faces([wall], "IfcWall", "Muro", next_object_id(scene))
+    head, row = quantities_csv(scene).strip().splitlines()
+    cells = dict(zip(head.split(","), row.split(",")))
+    assert float(cells["area_m2"]) == 12.0          # gross: 4 × 3
+    assert float(cells["net_area_m2"]) == 11.0      # the opening left out
+    report = model_report.collect_report(scene)[model_report.LAYER]
+    assert sum(r["area"] for r in report) == float(cells["net_area_m2"])
 
 
 def test_group_tag_and_igz_round_trip(tmp_path):

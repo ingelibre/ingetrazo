@@ -50,17 +50,18 @@ class PlaceGroupTool(Tool):
         self._align = align_to_face
         self._face_normal: QVector3D | None = None
         # A component that cuts an opening (core/openings.py) glues by its
-        # own axes instead: its blue axis comes out of the face, its green
-        # one stays up, and its origin — where its author drew it from —
-        # follows the cursor, so its base plane lies on the wall.
-        from core.openings import wants_opening
+        # cut plane instead: the plane's normal comes out of the face, its
+        # up stays up, and its origin follows the cursor, so the side that
+        # cuts lies on the wall. The base plane is the component's own axes
+        # (blue out of the face); a window that cuts from another side —
+        # its green axis, say — stands on the wall too instead of lying
+        # across it (Marco, 13-12).
+        from core.openings import cut_frame, wants_opening
         self._glue = wants_opening(group)
         if self._glue:
             self._align = True
-            from core.group import group_frame
             from PySide6.QtGui import QMatrix4x4
-            frame = group_frame(group)
-            self._frame = QMatrix4x4(frame) if frame is not None else QMatrix4x4()
+            self._frame = QMatrix4x4(cut_frame(group))
             self._anchor = self._frame.map(QVector3D(0.0, 0.0, 0.0))
         # Local preview segments, relative to the anchor (computed once).
         # A container's own mesh is usually empty and its children can be

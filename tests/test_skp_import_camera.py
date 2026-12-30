@@ -58,8 +58,10 @@ def test_skp_import_frames_geometry_far_from_the_old_view(
     monkeypatch.setattr(window, "_parse_skp_threaded", lambda path, cb: (payload, None))
     cam = window.viewport.camera
     cam.set_projection(projection)
+    path = tmp_path / "house.skp"
+    path.write_bytes(b"skp")    # the reader is ours; the file must be there
 
-    assert getattr(window, opener)(tmp_path / "house.skp") is True
+    assert getattr(window, opener)(path) is True
 
     scene = window.viewport.scene
     assert len(scene.groups) == 1 and len(scene.groups[0].mesh.faces) == 2

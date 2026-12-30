@@ -1220,10 +1220,11 @@ def is_expression(text: str) -> bool:
     return isinstance(text, str) and text.lstrip().startswith("=")
 
 
-def parse_length_field(field: str):
+def parse_length_field(field: str, unit: str | None = None):
     """One typed length in metres, or None — the value box's reading of a
-    field (see :func:`parse`)."""
-    r = parse(field, "length")
+    field (see :func:`parse`). A bare number is in ``unit``, or the
+    document's when it is None."""
+    r = parse(field, "length", unit)
     return r.value if r.ok else None
 
 

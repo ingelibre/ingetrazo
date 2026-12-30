@@ -7,9 +7,8 @@ A YouTube review of 0.6.1 (#1308): «the texture map placement anchors don't
 snap to vertices or corners». The pins followed the cursor on the face's
 plane and nothing else, so lining a tile up with the face's corner was done
 by eye. Now a pin dragged — or lifted and set down — within a few pixels
-of a corner or an edge middle holds to it, the green one without its 15°
-rounding (it goes where it is held); Ctrl lets go, as it frees the
-rotation; and away from them the pins move as before."""
+of a corner or an edge middle holds to it, the green one included; Ctrl
+lets go; and away from them the pins move as before."""
 from __future__ import annotations
 
 import math
@@ -95,7 +94,7 @@ def test_the_red_pin_dragged_near_a_corner_lands_on_it(viewport):
 
 def test_the_green_pin_lands_on_a_corner_unrounded(viewport):
     tool = _square(viewport)
-    # Red at (0.5, 0): the corner (0, 2) is at 104° — no 15° step.
+    # Red at (0.5, 0): the corner (0, 2) is at 104° — no 5° step.
     corner = QVector3D(0, 2, 0)
     near = corner + QVector3D(_metres(viewport, -3), _metres(viewport, 4), 0)
     held = _drag_pin(viewport, tool, PIN_SCALE_ROTATE, near)

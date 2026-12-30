@@ -49,6 +49,13 @@ class Material:
     #: How the surface answers light in a render (core.finish): one of
     #: ``core.finish.FINISHES``, or ``None`` = guessed from the name.
     finish: Optional[str] = None
+    #: «Material for the render» (#194): the channels of the finish this
+    #: material changes — ``{"roughness": 0.23, "emission": 8.0, …}``
+    #: (core.finish.CHANNELS) — or ``None`` = the finish as it is.
+    render: Optional[dict] = None
+    #: The material's other pictures — relief, roughness, metallic
+    #: and the cut-out — as core.material_maps describes, or ``None``.
+    maps: Optional[dict] = None
 
     def face_attrs(self) -> dict:
         """The attrs this material stamps on a face (its own name included)."""
@@ -72,10 +79,17 @@ class Material:
             entry["opacity"] = float(self.opacity)
         if self.finish is not None:
             entry["finish"] = self.finish
+        if self.render:
+            entry["render"] = dict(self.render)
+        if self.maps:
+            from copy import deepcopy
+            entry["maps"] = deepcopy(self.maps)
         return entry
 
     @classmethod
     def from_dict(cls, raw: dict) -> "Material":
+        from core.finish import clean
+        from core.material_maps import clean as clean_maps
         color = raw.get("color")
         return cls(
             name=raw.get("name", ""),
@@ -83,7 +97,16 @@ class Material:
             texture=dict(raw["texture"]) if raw.get("texture") else None,
             opacity=raw.get("opacity"),
             finish=raw.get("finish") or None,
+            render=clean(raw.get("render")),
+            maps=clean_maps(raw.get("maps")),
         )
+
+    def same_recipe(self, other) -> bool:
+        """Whether *other* paints and renders the same (the name aside)."""
+        return (other.color == self.color and other.texture == self.texture
+                and other.opacity == self.opacity
+                and (other.render or None) == (self.render or None)
+                and (other.maps or None) == (self.maps or None))
 
 
 def is_translucent(attrs) -> bool:
@@ -129,8 +152,7 @@ def register(materials: dict, mat: Material) -> str:
     n = 2
     while name in materials:
         other = materials[name]
-        if (other.color == mat.color and other.texture == mat.texture
-                and other.opacity == mat.opacity):
+        if other.same_recipe(mat):
             return name
         name = f"{base} ({n})"
         n += 1

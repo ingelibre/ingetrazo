@@ -199,9 +199,14 @@ def test_a_new_paint_reuses_the_shades_and_a_softened_edge_does_not(
     m = M.Mesh()
     _cylinder(m, n=24)
     calls = []
+    # Whichever works the shades out: the array pass (#1878) or, should
+    # it fail, the per-face walk.
     real = array_bake._corner_shades
     monkeypatch.setattr(array_bake, "_corner_shades",
                         lambda *a: calls.append(1) or real(*a))
+    real_np = array_bake._curved_shades_np
+    monkeypatch.setattr(array_bake, "_curved_shades_np",
+                        lambda *a: calls.append(1) or real_np(*a))
     _both(vp, monkeypatch, m, None)
     made = len(calls)
     assert made > 0

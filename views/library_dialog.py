@@ -26,6 +26,12 @@ from core import library
 from core.i18n import tr
 
 ICON = 96
+#: Every item takes the whole grid cell. Left to size itself, an item is as
+#: tall as its name wraps (116, 133 or 142 px), and after the list is
+#: refilled (category, search) the view's index of item rectangles went out
+#: of step with what it paints: rows drawn half and clicks landing on the
+#: wrong model or on none (Marco's video, 29-11).
+CELL = QSize(ICON + 34, ICON + 46)
 
 
 class LibraryDialog(QDialog):
@@ -51,7 +57,7 @@ class LibraryDialog(QDialog):
         self._list = QListWidget()
         self._list.setViewMode(QListWidget.IconMode)
         self._list.setIconSize(QSize(ICON, ICON))
-        self._list.setGridSize(QSize(ICON + 34, ICON + 46))
+        self._list.setGridSize(CELL)
         self._list.setResizeMode(QListWidget.Adjust)
         self._list.setMovement(QListWidget.Static)
         self._list.setWordWrap(True)
@@ -116,6 +122,16 @@ class LibraryDialog(QDialog):
         # cache that is all the waiting there is (138 → 52 ms, 18-10).
         QTimer.singleShot(0, self, self._fill_visible_thumbs)
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._timer.start(120)
+
+    def hideEvent(self, event) -> None:
+        # Hidden, there is nothing to fill: the tick walks every item, and
+        # a dialog left behind kept doing it 8 times a second for good.
+        self._timer.stop()
+        super().hideEvent(event)
+
     # ---- listing -------------------------------------------------------
     #: The catalogue's categories, which arrive in Spanish, said in the
     #: language the program is running in. They are translated HERE and not
@@ -165,6 +181,7 @@ class LibraryDialog(QDialog):
                     and text not in e.get("nombre_en", "").lower():
                 continue
             it = QListWidgetItem(self._name_of(e))
+            it.setSizeHint(CELL)
             it.setData(Qt.UserRole, e)
             it.setToolTip(self._cat_label(e.get("categoria", "")))
             self._list.addItem(it)

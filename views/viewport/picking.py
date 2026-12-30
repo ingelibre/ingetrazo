@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import math
 import time as _time_mod
+from core.group import Group
 from PySide6.QtGui import QFont, QFontMetrics, QVector3D, QVector4D
 from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
-                                     _plog, _active_cut, _snap_context_of,
+                                     _plog, _active_cut, _open_group_cut,
+                                     _snap_context_of,
                                      _inst_proto_of, _PickWarm,
                                      _pick_warm_take, _entity_owner,
                                      _split_chunk_spans, _ray_aabb,
@@ -31,37 +33,82 @@ from views.viewport._support import (_PERF, _NO_SPAN_GRID, _SPAN_GRID_MIN,
 Viewport = None
 
 
+def _open_grid_shown(scene) -> bool:
+    """Whether the group open for editing draws its grid (a terrain,
+    :func:`core.terrain_mesh.grid_shown`): then its soft edges are on
+    screen, and a click takes them — a row of them is what Deform Terrain
+    raises."""
+    group = getattr(scene, "edit_group", None)
+    if group is None:
+        return False
+    from core.terrain_mesh import grid_shown
+    return grid_shown(group)
+
+
 class PickingMixin:
     """Picking: the pick index, ray hits and the pick_* queries."""
+
+    @property
+    def locked_group_selection(self):
+        scene, group = getattr(self, "_locked_group_selection", (None, None))
+        if (scene is self.scene and group is not None and group.locked
+                and scene.entity_visible(group)):
+            return group
+        return None
+
+    def select_locked_group(self, group) -> None:
+        if group is not None:
+            self.scene.clear_selection()
+            self.set_hover(None)
+        self._locked_group_selection = (self.scene, group)
+        self.update()
 
     def pick_locked_group(self, screen_x: float, screen_y: float):
         """The right-click's door back to a LOCKED group or component: the
         one whose face is the front-most thing under the cursor (drawn,
-        its layer visible and unlocked), or ``None``. A locked group
-        refuses every click by design, so the context menu is the only
-        place left to offer Unlock (#782)."""
+        its layer visible and unlocked), or ``None``. Used for read-only
+        selection and Unlock without exposing it to editing tools."""
         origin, direction = self._pixel_to_ray(screen_x, screen_y)
         if origin is None or direction is None:
             return None
-        import numpy as np
         idx = self._pick_index(near=Viewport._ray_near(self, screen_x, screen_y))
         if idx is None:
             return None
         hits = Viewport._face_hits(self, idx, origin, direction, "vis")
         Viewport._drop_past_cut(self, hits, origin, direction)
-        if hits is None or not len(hits.t):
-            return None
-        front = Viewport._smallest_at_front(self, hits, origin, direction)
-        if not len(front):
-            return None
-        owner = hits.owner(int(front[0]))
-        for g in (owner, getattr(owner, "owner", None)):
-            if (g is not None and getattr(g, "locked", False)
-                    and hasattr(g, "children")):
-                visible, layer_locked = self.scene._layer_state(g)
-                if (visible and not layer_locked
-                        and self.scene.entity_visible(g)):
-                    return g
+        best = None
+        if hits is not None and len(hits.t):
+            front = Viewport._smallest_at_front(self, hits, origin, direction)
+            if len(front):
+                best = (float(hits.t[front].min()), hits.owner(int(front[0])))
+        for group in self._context_placements():
+            if not group.billboard or not self.scene.entity_visible(group):
+                continue
+            quad = self._billboard_quad(group)
+            if quad is None:
+                continue
+            a, b, c, d = quad[0]
+            for triangle in ((a, b, c), (a, c, d)):
+                depth = _ray_triangle(origin, direction, *triangle)
+                if depth is not None and (best is None or depth < best[0]):
+                    best = (depth, self._owner_of(group))
+        if best is not None:
+            return self._locked_pick_owner(best[1])
+        # A line-only group or a click just outside its silhouette has no
+        # face hit. Use the same screen tolerance as regular group picking.
+        for edge in self._nearby_group_edges(
+                screen_x, screen_y, radius_px=self.pick_threshold_px):
+            point = self.edge_point_under_cursor(edge, screen_x, screen_y)
+            if point is not None and not self._is_occluded(point):
+                return self._locked_pick_owner(edge.group)
+        return None
+
+    def _locked_pick_owner(self, owner):
+        for group in (owner, getattr(owner, "owner", None)):
+            if isinstance(group, Group) and group.locked:
+                visible, layer_locked = self.scene._layer_state(group)
+                if visible and not layer_locked and self.scene.entity_visible(group):
+                    return group
                 return None
         return None
 
@@ -920,6 +967,7 @@ class PickingMixin:
         b_gsel: list = []     # per edge: may pick_group land on it
         b_ggroups: list = []
         b_gilayer: list = []  # per group: the nearest container's layer
+        b_gplace: list = []   # per group: the placement its edges are of
         b_gctx: list = []     # per group: the tip's context word
         # Lazy placements (#158) keep their triangles in their own
         # arrays — spans the ray walks as they are — and go after
@@ -1001,6 +1049,7 @@ class PickingMixin:
                 # the top-level object's — is what its hard edges are inked
                 # with on a sheet (#1503).
                 b_gilayer.append(inherited_layer(g))
+                b_gplace.append(g)
                 # "outside" while a group/component is open and this
                 # placement is not part of it (see _snap_context_of).
                 b_gctx.append(_snap_context_of(self, g))
@@ -1012,7 +1061,7 @@ class PickingMixin:
                 "spans": b_spans, "gea": b_gea, "geb": b_geb, "ggi": b_ggi,
                 "gel": b_gel,
                 "gsel": b_gsel, "ggroups": b_ggroups, "gctx": b_gctx,
-                "gilayer": b_gilayer,
+                "gilayer": b_gilayer, "gplace": b_gplace,
                 "gbase": b_gbase,
                 "n_ent": n_ent + count, "n_plist": n_plist + len(b_plist),
                 "n_tri": b_tri_off,
@@ -1069,6 +1118,7 @@ class PickingMixin:
             "gedge_sel": cat("gsel", None) if gea else None,
             "gedge_groups": fixed["ggroups"] + lazy["ggroups"],
             "gedge_ilayer": fixed.get("gilayer", []) + lazy.get("gilayer", []),
+            "gedge_places": fixed.get("gplace", []) + lazy.get("gplace", []),
             "gedge_ctx": fixed.get("gctx", []) + lazy.get("gctx", []),
             # The fixed part's edges lead, and that part outlives many lazy
             # rebuilds: their screen projection is kept across them.
@@ -1470,6 +1520,7 @@ class PickingMixin:
         gedge_layer = None
         gedge_groups: list = []
         gedge_ilayer: list = []
+        gedge_places: list = []
         gedge_ctx: list = []
         if candidatos:
             block = self._pick_block[1] if getattr(self, "_pick_block", None) \
@@ -1481,6 +1532,7 @@ class PickingMixin:
             gedge_sel = block.get("gedge_sel")
             gedge_groups = block.get("gedge_groups", [])
             gedge_ilayer = block.get("gedge_ilayer", [])
+            gedge_places = block.get("gedge_places", [])
             gedge_ctx = block.get("gedge_ctx", [])
             gedge_fixed = block.get("gedge_fixed")
 
@@ -1589,6 +1641,7 @@ class PickingMixin:
             gedge_sel=gedge_sel,
             gedge_groups=gedge_groups,
             gedge_ilayer=gedge_ilayer,
+            gedge_places=gedge_places,
             gedge_ctx=gedge_ctx,
             gedge_fixed=gedge_fixed,
             tri_spans=None,
@@ -1706,6 +1759,40 @@ class PickingMixin:
                                                and t > reach):
             return None
         return float(t)
+
+    def ray_distance_past(self, origin: QVector3D, direction: QVector3D,
+                          reach: float | None, passable):
+        """:meth:`ray_distance` that goes on through the faces
+        ``passable(face, placement)`` says are not solid (water, for a
+        walk): the nearest VISIBLE face that is, or ``None``. Asks the
+        faces the ray meets only when the plain query met one, so a ray
+        that meets nothing costs what it did."""
+        t = Viewport.ray_distance(self, origin, direction, reach)
+        if t is None:
+            return None
+        import numpy as np
+        near = (("ray", origin, direction) if reach is None
+                else ("ray", origin, direction, float(reach)))
+        nat = (self._lazy_native() if hasattr(self, "_lazy_native")
+               else None)
+        idx = self._pick_index(near="skip" if nat is not None else near)
+        if idx is None:
+            return t
+        hits = Viewport._face_hits(self, idx, origin, direction, "vis")
+        if hits is None or not len(hits.t):
+            return t
+        for i in np.argsort(hits.t):
+            ti = float(hits.t[i])
+            if reach is not None and ti > reach:
+                return None
+            face, _owner = hits.ent(int(i))
+            try:
+                through = passable(face, hits.place(int(i)))
+            except Exception:  # noqa: BLE001 — an odd face is solid
+                through = False
+            if not through:
+                return ti
+        return None
 
     def _ray_hits(self, idx, origin, direction, ent_mask,
                   reduce_global: bool = False, reach: float | None = None,
@@ -2189,6 +2276,33 @@ class PickingMixin:
                 pts = o + d * hits.t[:, None]
                 hidden = sp.hidden(pts)
             hits.t = np.where(hidden, np.inf, hits.t)
+        Viewport._drop_past_group_cut(self, hits, origin, direction)
+
+    def _drop_past_group_cut(self, hits, origin, direction) -> None:
+        """Inside a group its own faces are picked as loose geometry, not
+        from its (clipped) chunk: the hits on them past the group's own
+        cut (#1776) are dropped here, in place. Closed groups need nothing
+        — their chunks are cut already."""
+        oc = _open_group_cut(self.scene)
+        if oc is None or hits is None or not len(hits.t):
+            return
+        import numpy as np
+        loose = getattr(hits, "loose", None)
+        live = np.isfinite(hits.t)
+        if loose is not None and len(loose) == len(hits.t):
+            live &= np.asarray(loose, dtype=bool)
+        rows = np.nonzero(live)[0]
+        if not len(rows):
+            return
+        o = np.array([origin.x(), origin.y(), origin.z()])
+        d = np.array([direction.x(), direction.y(), direction.z()])
+        pts = o + d * hits.t[rows][:, None]
+        t = np.array(hits.t, dtype=np.float64, copy=True)
+        for k in rows[oc.hidden(pts)].tolist():
+            _face, owner = hits.ent(int(k))
+            if owner is None:                  # the open group's own face
+                t[k] = np.inf
+        hits.t = t
 
     def edge_point_under_cursor(self, edge, screen_x: float, screen_y: float):
         """The world point of ``edge`` nearest the cursor (closest point of
@@ -2253,11 +2367,20 @@ class PickingMixin:
         ok = ok & allowed
         soft = getattr(idx, "edge_soft", None)
         if (visible_only and not with_soft and soft is not None
-                and not getattr(self.scene, "show_hidden_geometry", False)):
+                and not getattr(self.scene, "show_hidden_geometry", False)
+                and not _open_grid_shown(self.scene)):
             ok &= ~soft
         sp = _active_cut(self.scene)
         if sp is not None:
             ok &= ~(sp.hidden(idx.edge_a) & sp.hidden(idx.edge_b))
+        oc = _open_group_cut(self.scene)
+        if oc is not None:
+            # The open group's own edges come first (#1776); the rest of
+            # the model's loose edges after them are not its geometry.
+            n = min(len(getattr(self.scene, "edges", ()) or ()), len(ok))
+            if n:
+                ok[:n] &= ~(oc.hidden(idx.edge_a[:n])
+                            & oc.hidden(idx.edge_b[:n]))
         if not ok.any():
             return None
         # core.edge_grid's pass is this one's arithmetic (native past
@@ -2305,12 +2428,11 @@ class PickingMixin:
         for dim in reversed(dims):          # the one drawn last is on top
             if not self.scene.entity_selectable(dim):   # hidden / locked
                 continue
-            mid_world = dim.midpoint()
+            mid_world = dim.label_point()
             mid = self._world_to_pixel(mid_world)
             if mid is None or (occluded is not None and occluded(mid_world)):
                 continue
-            text = dim.display_text(
-                self._format_dim_value(dim.value(), style))
+            text = dim.display_text(dim.formatted_value(style))
             # The ink at (+4, -5) and its white halo at (+5, -4), 3 px slack.
             x0, base = mid[0] + 4, mid[1] - 5
             if (x0 - 3 <= screen_x <= x0 + fm.horizontalAdvance(text) + 4
@@ -2335,8 +2457,7 @@ class PickingMixin:
         for dim in dims:
             if not self.scene.entity_selectable(dim):   # hidden / locked
                 continue
-            ap, bp = dim.line_points()
-            for s, e in ((dim.a, ap), (dim.b, bp), (ap, bp)):
+            for s, e in dim.segments():
                 ps = self._world_to_pixel(s)
                 pe = self._world_to_pixel(e)
                 if ps is None or pe is None:

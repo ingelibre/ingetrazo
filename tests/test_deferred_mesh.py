@@ -275,7 +275,7 @@ def test_json_meshes_defer_and_build_the_same(json_doc, monkeypatch,
     path = tmp_path / "doc.igz"
     scene = _painted_scene(seed, tmp_path)
     for i, e in enumerate(scene.groups[-1].mesh.edges[:3]):
-        e.layer = ""                     # kept by the bulk pass only
+        e.layer = ""                     # names no layer, on any path
     igz.save_scene(scene, path)
     eager = _open(monkeypatch, path, False)
     lazy = _open(monkeypatch, path, True)

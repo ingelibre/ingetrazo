@@ -107,8 +107,21 @@ def test_edit_categories_expose_the_existing_controls(editor):
     assert window.viewport.scene.display_style.to_dict() == before
 
 
+def test_opens_on_the_builtin_styles(editor):
+    _window, panel = editor
+    assert panel._tabs.currentIndex() == 0
+    assert panel._collection.currentData() == "builtin"
+    assert panel._collection.currentText() == tr("Built-in styles")
+    assert [item.data(Qt.UserRole)[1] for item in _items(panel, "style")] == [
+        style.name for style in BUILTIN_STYLES]
+    assert _items(panel, "folder") == []
+    assert panel._home.isEnabled()
+    assert panel._library_hint.text() == tr("Choose a style to apply it to the model.")
+
+
 def test_folders_open_builtin_thumbnails_and_apply_independent_presets(editor):
     window, panel = editor
+    panel._go_home()
     assert {item.data(Qt.UserRole)[1] for item in _items(panel, "folder")} == {
         "builtin", "user"}
     panel._open_library_item(_find_item(panel, "folder", "builtin"))

@@ -275,7 +275,13 @@ def test_the_static_list_across_a_group_opened_and_closed_reads_as_made_afresh(
     sc = vp.scene
     glass = _box(-3.0, 4.0)
     for f in glass.faces:
-        f.attrs["opacity"] = 0.4          # translucent: drawn static
+        f.attrs["opacity"] = 0.4
+    # Glass draws instanced since 06-12; a prototype the instanced pass
+    # cannot take still exists (a section of its own, an old setting), and
+    # is what this asks about: its placements drawn static.
+    real_ok = type(vp)._proto_instanceable
+    monkeypatch.setattr(type(vp), "_proto_instanceable",
+                        lambda self, m, p: m is not glass and real_ok(self, m, p))
     sc.groups.append(_placed(glass, "G0", 0.0, 0.0))
     sc.groups.append(_placed(glass, "G1", 1.5, 0.0))
     sc.version += 1
@@ -307,8 +313,8 @@ def test_the_static_list_across_a_group_opened_and_closed_reads_as_made_afresh(
         sc.end_group_edit()
         k, f = both()
         assert k == f, name
-    # A component made translucent inside: on the way out its copies leave
-    # the instanced passes for the static ones.
+    # A component made translucent inside: on the way out its copies stay
+    # instanced (06-12) and their glass joins the translucent passes.
     from core.history import SetFaceOpacityCommand
     lamps = {id(g) for g in sc.groups if g.name.startswith("L")}
     assert not lamps & set(k)
@@ -318,7 +324,9 @@ def test_the_static_list_across_a_group_opened_and_closed_reads_as_made_afresh(
     vp.end_group_edit()
     k, f = both()
     assert k == f
-    assert lamps <= set(k)
+    assert not lamps & set(k)
+    glass = {id(g) for g in vp._overlay_placements(vp._placements())}
+    assert lamps <= glass
 
 
 def test_the_browser_reads_only_the_rows_a_group_opened_or_closed_changes():

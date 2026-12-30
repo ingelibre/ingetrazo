@@ -9,6 +9,8 @@ Flow:
   (Y), Down = back to parallel-to-face inference.
 - Click to place. The new plane becomes the ACTIVE cut immediately (one
   active cut per context), and a prompt asks for a name and a symbol.
+  Placed inside a group, the plane is that group's: it cuts the group and
+  what it holds, and nothing else (#1776).
 - Afterwards: Move/Rotate reposition it, right-click offers Reverse /
   Active Cut / Align View, double-click toggles the active cut, Supr
   deletes. View ▸ Section Planes / Section Cuts toggle visibility.
@@ -104,6 +106,11 @@ class SectionPlaneTool(Tool):
         count = len(planes) + 1
         plane = SectionPlane(ctx.world, n, name=tr("Section {n}", n=count),
                              symbol=next_symbol(planes))
+        # Placed inside a group, the plane is the group's (#1776): it cuts
+        # that group and what it holds, and nothing around it.
+        group = getattr(viewport.scene, "edit_group", None)
+        if group is not None:
+            plane.owner = group.uid
         window = viewport.window() if hasattr(viewport, "window") else None
         # A new plane is placed to be SEEN: cuts and planes switched off
         # come back on (@pacaeiro, #62: «user sees immediately the result»).
@@ -121,9 +128,14 @@ class SectionPlaneTool(Tool):
         prompt = getattr(window, "prompt_section_name", None)
         if prompt is not None:
             prompt(plane)
-        viewport.flash_status(tr(
-            "Section plane placed — double-click toggles the cut; "
-            "Move/Rotate reposition it"), 4000)
+        if group is not None:
+            viewport.flash_status(tr(
+                "Section plane placed in «{group}» — it cuts only this "
+                "group", group=group.name), 4000)
+        else:
+            viewport.flash_status(tr(
+                "Section plane placed — double-click toggles the cut; "
+                "Move/Rotate reposition it"), 4000)
         viewport.update()
         # One plane per pick-up, then back to Select — the tool ends
         # after placing (issue #62, @pacaeiro: «There's no need to create

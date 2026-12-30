@@ -342,7 +342,7 @@ QMenuBar::item:selected {{ background: rgba({accent_rgb}, 46);
     color: {bright}; }}
 QMenu {{ background: {raised}; border: 1px solid {edge}; }}
 QMenu::separator {{ height: 1px; background: {border}; margin: 4px 8px; }}
-QMenu::item:selected {{ background: rgba({accent_rgb}, 70); color: {bright}; }}
+QMenu::item:selected {{ background: rgba({accent_rgb}, {menu_alpha}); color: {bright}; }}
 QToolBar {{ background: {raised}; border: none; padding: 4px;
     spacing: 0; }}
 QToolBar::separator {{ background: {border}; width: 1px; height: 1px;
@@ -395,7 +395,27 @@ def sheet_for(mode: str) -> str:
     accent = accent_color()
     return SLATE_SHEET.format(
         accent_rgb=f"{accent.red()}, {accent.green()}, {accent.blue()}",
-        **SHEET_THEMES[mode])
+        menu_alpha=MENU_SELECTED_ALPHA, **SHEET_THEMES[mode])
+
+
+#: How strongly a menu's entry under the pointer wears the accent on the
+#: themes with a sheet (``QMenu::item:selected``).
+MENU_SELECTED_ALPHA = 70
+
+
+def menu_selected_colours() -> tuple[QColor, QColor]:
+    """The background and the text of a menu's entry under the pointer, as
+    the theme in force paints them: the accent over the menu on the themes
+    with a sheet, the palette's highlight on the others (Fusion's). For the
+    rows of widgets a menu holds (views/menu_rows.py), lit as its entries."""
+    app = QGuiApplication.instance()
+    pal = app.palette() if app is not None else QPalette()
+    if _applied in SHEET_THEMES:
+        accent = QColor(accent_color())
+        accent.setAlpha(MENU_SELECTED_ALPHA)
+        return accent, QColor(SHEET_THEMES[_applied]["bright"])
+    return (pal.color(QPalette.ColorRole.Highlight),
+            pal.color(QPalette.ColorRole.HighlightedText))
 
 
 def slate_sheet() -> str:
@@ -503,6 +523,18 @@ class ChromeStyle(QProxyStyle):
     GRIP_EXTENT = 7
     #: Gap between the line's ends and the bar's edges.
     GRIP_INSET = 6
+
+    #: The property a menu sets to scroll when taller than the room it has
+    #: (views/menu_rows.py: a menu kept inside the views). Fusion would
+    #: never let it scroll inside a screen; the others keep Fusion's way.
+    SCROLLS = "scrollsInViews"
+
+    def styleHint(self, hint, option=None, widget=None,  # noqa: N802
+                  data=None):
+        if (hint == QStyle.SH_Menu_Scrollable and widget is not None
+                and widget.property(self.SCROLLS)):
+            return 1
+        return super().styleHint(hint, option, widget, data)
 
     def pixelMetric(self, metric, option=None, widget=None):
         if metric == QStyle.PM_ToolBarHandleExtent:

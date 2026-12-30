@@ -4,13 +4,15 @@
 
 Flow:
 - Picking the tool: with a box SELECTED, edits that box (it cuts now). With
-  anything else, a NEW box, cutting and selected: around the selection, or
-  around the whole model when nothing is selected. So the button always
-  means what it looks like; an existing box is taken up by selecting it (a
-  click on an edge, its row in the Browser), and the switch beside the tool
-  turns one on without editing it. A model keeps as many boxes as it
-  needs, one cutting at a time: «Show all section boxes» draws the others
-  in grey, to see them and click one (#1552).
+  geometry selected, a NEW box, cutting and selected, around it. With
+  nothing selected, the box the model already has is taken up to be
+  edited — the one cutting, else the last one made — so a second press
+  never throws away the cut you set (#1734); only a model with no box gets
+  a new one, around the whole model. Another box for the whole model comes
+  from the Browser (New Section Box), and the switch beside the tool turns
+  one on without editing it. A model keeps as many boxes as it needs, one
+  cutting at a time: «Show all section boxes» draws the others in grey, to
+  see them and click one (#1552).
 - Each face carries a GRIP at its centre: a round dot with a short double
   arrow along the face's normal. Press and drag the grip — or the face
   itself — (or click, move, click) to slide the face
@@ -243,10 +245,17 @@ class SectionBoxTool(Tool):
         self.hover_face = None
         self._end_drag(viewport, keep=False)
         scene = viewport.scene
-        # Which box: the one selected (it cuts now); else a NEW one, around
-        # what is selected or the whole model.
+        # Which box: the one selected (it cuts now); geometry selected, a NEW
+        # one around it; nothing selected, the box there is — the one
+        # cutting, else the last made — and a new one only with none
+        # (#1734: a second press replaced the box and its cut).
         picked = [e for e in scene.selection if isinstance(e, SectionBox)]
         box = picked[-1] if picked else None
+        if box is None and not _fit_targets(scene):
+            boxes = list(getattr(scene, "section_boxes", None) or ())
+            box = _live(viewport) or (boxes[-1] if boxes else None)
+            if box is not None:
+                scene.select([box])                 # its grips out
         if box is None or _fit_targets(scene):
             if not place_box(viewport):
                 viewport.flash_status(tr("Nothing to put a section box "

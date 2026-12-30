@@ -102,3 +102,18 @@ def test_a_row_asks_no_window_for_its_isolate_mark(monkeypatch):
     for _ in range(100):
         layers_toolbar.isolate_icon(False)
     assert asked == []
+
+
+def test_a_window_already_torn_down_does_not_stop_the_marks(monkeypatch):
+    """Qt can still list a top-level window whose C++ side is gone; asking
+    it anything raised, and building the main window failed with it."""
+    import shiboken6
+    from PySide6.QtGui import QGuiApplication, QWindow
+    from views.icons import screen_dpr
+    gone = QWindow()
+    shiboken6.delete(gone)
+    monkeypatch.setattr(QGuiApplication, "focusWindow",
+                        staticmethod(lambda: None))
+    monkeypatch.setattr(QGuiApplication, "topLevelWindows",
+                        staticmethod(lambda: [gone]))
+    assert screen_dpr() >= 1.0

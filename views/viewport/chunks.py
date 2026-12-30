@@ -404,11 +404,17 @@ class ChunkCacheMixin:
         selected_color = tuple(getattr(self._view_style(), "modeling_colors",
                                        {}).get("selected", ()))
         layer_look = _layer_look_sig(self.scene, _paint_style(self))
+        # Whether instanced placements' glass draws instanced (not under
+        # «Nicer»): it decides what of theirs is placed in these buffers.
+        glass_now = getattr(self, "_glass_instanced_now", None)
+        glass = bool(glass_now()) if glass_now is not None else False
         if _cache_ver(self) == self._edges_version \
                 and tint == getattr(self, "_edges_front_tint", None) \
                 and selected_color == getattr(self, "_selection_style_color", ()) \
-                and layer_look == getattr(self, "_edges_layer_look", None):
+                and layer_look == getattr(self, "_edges_layer_look", None) \
+                and glass == getattr(self, "_glass_inst_sync", False):
             return
+        self._glass_inst_sync = glass
         self._selection_style_color = selected_color
         self._edges_layer_look = layer_look
         self._edges_front_tint = tint
@@ -674,6 +680,16 @@ class ChunkCacheMixin:
         from core.materials import back_is_default
         group_texture: dict = {}     # chunk byte-parts per image path
         face_parts: list = []        # interleaved vcol byte chunks
+        face_flags = []
+        tcol_flags = {}
+        ttex_flags = {}
+        edit_group = self.scene.edit_group
+        edit_flags = edit_group.shadow_flags if edit_group is not None else 0
+        if edit_group is not None:
+            for placement in draw_groups:
+                if placement.mesh is edit_group.mesh and not self._draws_in_edit_context(placement):
+                    edit_flags = placement.shadow_flags
+                    break
 
         tcol_runs: dict = {}         # opacity -> [byte parts] (translucent colour)
         ttex_runs: dict = {}         # (path, opacity) -> [byte parts]
@@ -820,10 +836,11 @@ class ChunkCacheMixin:
                     dback_start += sz["d"] // 12
                 # (one part per object, empty or not: as many as before)
                 face_parts.append(_zeros(sz.get("f", 0)))
+                face_flags.append((sz.get("f", 0) // 24, 0))
                 gface_start += sz.get("f", 0) // 24
                 for path, n in (sz.get("t") or {}).items():
                     group_texture.setdefault(path, []).append(
-                        (_zeros(n), None, False))
+                        (_zeros(n), None, False, 0))
                 # Its share of the translucent and back-side runs too: the
                 # runs keep their sizes, and their joins their parts.
                 runs = sz.get("runs") or {}
@@ -865,10 +882,11 @@ class ChunkCacheMixin:
                     dback_parts.append(_pv_hole(chunk["dback"]))
                     dback_start += len(chunk["dback"]) // 12
                 face_parts.append(_pv_hole(chunk["vcol"]))
+                face_flags.append((len(chunk["vcol"]) // 24, 0))
                 gface_start += len(chunk["vcol"]) // 24
                 for path, raw in chunk["by_texture"].items():
                     group_texture.setdefault(path, []).append(
-                        (_pv_hole(raw), None, False))
+                        (_pv_hole(raw), None, False, 0))
                 sl.sizes.update(
                     f=len(chunk["vcol"]), d=len(chunk.get("dback") or b""),
                     t={p: len(r) for p, r in chunk["by_texture"].items()})
@@ -916,6 +934,7 @@ class ChunkCacheMixin:
                                     len(chunk["dback"]) // 12))
                 dback_start += len(chunk["dback"]) // 12
             face_parts.append(chunk["vcol"])
+            face_flags.append((len(chunk["vcol"]) // 24, g.shadow_flags))
             group_face_spans.append((chunk.get("bbox"), gface_start,
                                      len(chunk["vcol"]) // 24))
             gface_start += len(chunk["vcol"]) // 24
@@ -929,11 +948,17 @@ class ChunkCacheMixin:
             subj = not self._draws_in_edit_context(g)
             for path, raw in chunk["by_texture"].items():
                 group_texture.setdefault(path, []).append(
-                    (raw, chunk.get("bbox"), subj))
+                    (raw, chunk.get("bbox"), subj, g.shadow_flags))
             for a, raw in chunk.get("tcol", {}).items():
-                tcol_runs.setdefault(a, []).append(raw)
+                parts = tcol_runs.setdefault(a, [])
+                if g.shadow_flags:
+                    tcol_flags.setdefault(a, {})[len(parts)] = g.shadow_flags
+                parts.append(raw)
             for key, raw in chunk.get("ttex", {}).items():
-                ttex_runs.setdefault(key, []).append(raw)
+                parts = ttex_runs.setdefault(key, [])
+                if g.shadow_flags:
+                    ttex_flags.setdefault(key, {})[len(parts)] = g.shadow_flags
+                parts.append(raw)
             if chunk.get("back_vcol"):
                 back_vcol_parts.append(chunk["back_vcol"])
             for key, raw in chunk.get("back_tex", {}).items():
@@ -945,6 +970,28 @@ class ChunkCacheMixin:
             if chunk.get("fvcol"):
                 fcull_vcol_parts.append(chunk["fvcol"])
 
+        # The instanced placements' glass and back sides: the opaque rest
+        # of each draws instanced, this part needs the global order of the
+        # translucent passes (see InstancingMixin._overlay_chunk). After
+        # every static object, so none of their offsets moves.
+        overlay_of = getattr(self, "_overlay_placements", None)  # stub VPs
+        for g in (overlay_of(draw_groups) if overlay_of is not None else ()):
+            chunk = self._overlay_chunk(g)
+            for a, raw in chunk["tcol"].items():
+                tcol_runs.setdefault(a, []).append(raw)
+            for key, raw in chunk["ttex"].items():
+                ttex_runs.setdefault(key, []).append(raw)
+            if chunk["back_vcol"]:
+                back_vcol_parts.append(chunk["back_vcol"])
+            for key, raw in chunk["back_tex"].items():
+                back_tex_runs.setdefault(key, []).append(raw)
+            for key, raw in chunk["back_tcol"].items():
+                back_tcol_runs.setdefault(key, []).append(raw)
+            for key, raw in chunk["back_ttex"].items():
+                back_ttex_runs.setdefault(key, []).append(raw)
+            if chunk["fvcol"]:
+                fcull_vcol_parts.append(chunk["fvcol"])
+
         # Kept as a part LIST (not one concatenated blob) so the upload can
         # tell which pieces changed; the trailing runs below append to it.
         subj_raw = subj_vcol.tobytes()
@@ -953,6 +1000,7 @@ class ChunkCacheMixin:
         # Loose faces sit at the front of the VBO and always draw; group spans
         # follow them, and a bucketed subject block closes the buffer.
         loose_n = len(vcol) // 6
+        face_flags = [(loose_n, edit_flags)] + face_flags + [(len(subj_raw) // 24, edit_flags)]
         self._face_spans = ([(None, 0, loose_n)]
                             + [(bb, loose_n + s, n)
                                for bb, s, n in group_face_spans])
@@ -978,6 +1026,7 @@ class ChunkCacheMixin:
             self._face_room_at = at
             if at > main:
                 all_face_parts.append(_zeros(at - main))
+                face_flags.append(((at - main) // 24, 0))
         else:
             self._face_room_at = None
         # Translucent colour runs live in the SAME VBO, after the opaque
@@ -991,12 +1040,16 @@ class ChunkCacheMixin:
         for key in sorted(tcol_runs):
             a, fc = key
             run = pieces(tcol_runs[key])
+            flags = tcol_flags.get(key, {})
+            face_flags.extend((len(raw) // 24, flags.get(i, 0))
+                              for i, raw in enumerate(tcol_runs[key]))
             all_face_parts += run
             count = sum(map(len, run)) // 24
             self._tcol_runs.append((a, fc, start, count))
             self._face_transparency_runs.append(transparency_run(
                 run, start, 6, a, side="front" if fc else "both"))
             start += count
+        opaque_and_translucent_end = start
         run = pieces(back_vcol_parts)
         self._back_vcol_run = (start, sum(map(len, run)) // 24)
         all_face_parts += run
@@ -1014,6 +1067,11 @@ class ChunkCacheMixin:
             self._face_transparency_runs.append(transparency_run(run, start, 6, a, side="back"))
             start += count
         self._upload_vbo(self._faces_vbo, "faces", all_face_parts, empty=48)
+        face_flags.append((start - opaque_and_translucent_end, 0))
+        # The auxiliary buffer exists once OpenGL setup has completed.
+        shadow_flags = getattr(self, "_face_shadow_flags", None)
+        if shadow_flags is not None:
+            self._upload_shadow_flags(self._faces_vao, shadow_flags, face_flags)
 
         # Default-back tint buffer: loose head, group chunks, bucketed
         # subject tail — the same shape as the faces buffer, so the fade
@@ -1038,6 +1096,7 @@ class ChunkCacheMixin:
 
         # Textured faces: one interleaved (pos+uv) VBO, a run per image path.
         tex_parts = []
+        tex_flags = []
         self._tex_runs = []
         # per run: [(bbox, start, count, is_subject)] — the flag lets the fade
         # pass tell the edited group's textured faces from its surroundings,
@@ -1048,17 +1107,18 @@ class ChunkCacheMixin:
                                  + list(subj_by_texture)):
             run_start = start
             run_parts: list = []
-            parts = ([(by_texture[key].tobytes(), None, False)]
+            parts = ([(by_texture[key].tobytes(), None, False, edit_flags)]
                      if key in by_texture else [])
             parts += group_texture.get(key, [])
             # A bucketed subject's textured faces are the subject too, so the
             # fade pass must not wash them out with the surroundings.
             if key in subj_by_texture:
-                parts.append((subj_by_texture[key].tobytes(), None, True))
-            for raw, bb, subj in parts:
+                parts.append((subj_by_texture[key].tobytes(), None, True, edit_flags))
+            for raw, bb, subj, flags in parts:
                 tex_parts.append(raw)
                 n = len(raw) // 20
                 run_parts.append((bb, start, n, subj))
+                tex_flags.append((n, flags))
                 start += n
             self._tex_runs.append((key, run_start, start - run_start))
             self._tex_run_parts.append(run_parts)
@@ -1070,12 +1130,16 @@ class ChunkCacheMixin:
         for full in sorted(ttex_runs):
             key, a, fc = full
             run = pieces(ttex_runs[full])
+            flags = ttex_flags.get(full, {})
+            tex_flags.extend((len(raw) // 20, flags.get(i, 0))
+                             for i, raw in enumerate(ttex_runs[full]))
             tex_parts += run
             count = sum(map(len, run)) // 20
             self._ttex_runs.append((key, a, fc, start, count))
             self._face_transparency_runs.append(transparency_run(
                 run, start, 5, a, path=key[0], shade=key[1], side="front" if fc else "both"))
             start += count
+        opaque_and_translucent_end = start
         self._back_tex_runs = []
         for key in sorted(back_tex_runs):
             run = pieces(back_tex_runs[key])
@@ -1093,6 +1157,10 @@ class ChunkCacheMixin:
             self._face_transparency_runs.append(transparency_run(
                 run, start, 5, a, path=key[0], shade=key[1], side="back"))
             start += count
+        tex_flags.append((start - opaque_and_translucent_end, 0))
+        tex_shadow_flags = getattr(self, "_tex_shadow_flags", None)
+        if tex_shadow_flags is not None:
+            self._upload_shadow_flags(self._tex_faces_vao, tex_shadow_flags, tex_flags)
         self._tex_faces_count = self._upload_vbo(
             self._tex_faces_vbo, "tex", tex_parts, empty=40) // 20
 
@@ -1133,7 +1201,8 @@ class ChunkCacheMixin:
                 frozenset(map(id, sup)) if sup else None,
                 bool(getattr(sc, "show_hidden_objects", False)),
                 bool(getattr(sc, "show_hidden_geometry", False)),
-                getattr(self, "_edges_front_tint", None))
+                getattr(self, "_edges_front_tint", None),
+                getattr(self, "_glass_inst_sync", False))
 
     def _sync_selection_buffers(self) -> None:
         """The selection's highlight buffers (``_sync_edges``)."""
@@ -1718,101 +1787,10 @@ class ChunkCacheMixin:
                 cur["ikey"] = key
                 cur["rev"] += 1
                 return cur
-        L, tv, tp = _placed_maps(xf)
-
-        det = float(np.linalg.det(L))
-        mirrored = det < 0.0
-
-        def tp32(raw, stride, cols=3, tris=True):
-            a = np.frombuffer(raw, np.float32).reshape(-1, stride).copy()
-            a[:, :cols] = tp(a[:, :cols].astype(np.float64)).astype(np.float32)
-            if mirrored and tris and len(a) % 3 == 0:
-                # A mirror turns every triangle inside out: what wound
-                # counter-clockwise now winds clockwise, and GL would call
-                # the painted side the BACK — the flipped lamp post came
-                # out in the style's back colour, its yellow base and blue
-                # panels gone («hice mirror a un componente y sus texturas
-                # desaparecen», Marco, 2026-09-11). Swapping two corners of
-                # each triangle keeps the front the front.
-                a = a.reshape(-1, 3, stride)[:, [0, 2, 1], :].reshape(-1, stride)
-            return a.tobytes()
-        try:
-            n_mat = np.linalg.inv(L).T
-        except np.linalg.LinAlgError:
-            n_mat = np.eye(3)
-
-        def tn(a):                       # unit normals
-            if not len(a):
-                return a
-            out = a @ n_mat.T
-            ln = np.linalg.norm(out, axis=1, keepdims=True)
-            return out / np.where(ln > 1e-12, ln, 1.0)
-
-        # The prototype's tones were baked from ITS normals against the fixed
-        # world light: a rotated copy re-shades them for the faces as placed
-        # (#482), with the bake's own law (``_shade_factor``) per triangle.
-        light = np.array([self._LIGHT.x(), self._LIGHT.y(), self._LIGHT.z()])
-
-        # Only a turn (or a mirror, or an uneven scale) changes the light; a
-        # copy that is just moved or evenly scaled keeps the bake as it is.
-        diag = np.diag(L)
-        turned = not (np.allclose(L, np.diag(diag), atol=1e-9)
-                      and diag[0] > 0.0 and np.allclose(diag, diag[0]))
-
-        def matte(tri, quantise=False):  # (n, 3, 3) corners → shade (n,)
-            n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-            ln = np.linalg.norm(n, axis=1)
-            d = np.abs(n @ light) / np.where(ln > 1e-9, ln, 1.0)
-            f = 0.62 + 0.38 * d
-            if quantise:                 # a texture run's key, as baked
-                f = np.round(f * 32.0) / 32.0
-            return np.where(ln > 1e-9, f, 0.84375)
-
-        def tri_pos(raw, stride):
-            a = np.frombuffer(raw, np.float32).reshape(-1, 3, stride)
-            return a[:, :, :3].astype(np.float64)
-
-        def reshade6(raw, placed):      # pos(3)+rgb(3), local → placed
-            if (not turned or not raw or len(raw) % 72
-                    or len(placed) != len(raw)):
-                return placed
-            k = (matte(tri_pos(placed, 6), quantise=True)
-                 / matte(tri_pos(raw, 6), quantise=True))
-            a = np.frombuffer(placed, np.float32).reshape(-1, 3, 6).copy()
-            rgb = a[:, :, 3:6].astype(np.float64) * k[:, None, None]
-            a[:, :, 3:6] = np.round(np.minimum(rgb, 1.0) * 64.0) / 64.0
-            return a.tobytes()
-
-        def with_shade(key, s):
-            # The shade sits in the (path, shade) pair, at the front of
-            # the key or as its first element.
-            if isinstance(key[0], str):
-                return (key[0], s) + tuple(key[2:])
-            return ((key[0][0], s),) + tuple(key[1:])
-
-        def rekey5(placed):             # {key: pos(3)+uv(2)} by new shade
-            if not turned:
-                return placed
-            out: dict = {}
-            for key, raw in placed.items():
-                if not raw or len(raw) % 60:
-                    out[key] = out.get(key, b"") + raw
-                    continue
-                f = matte(tri_pos(raw, 5), quantise=True)
-                a = np.frombuffer(raw, np.float32).reshape(-1, 15)
-                for s in np.unique(f):
-                    nk = with_shade(key, float(s))
-                    out[nk] = out.get(nk, b"") + a[f == s].tobytes()
-            return out
-
-        def soft_pts():
-            sp = base["soft_pts"]
-            if sp is not None:
-                s6 = sp.reshape(-1, 6).astype(np.float64)
-                s6[:, 0:3] = tp(s6[:, 0:3])
-                s6[:, 3:6] = tp(s6[:, 3:6])
-                sp = s6.astype(np.float32)
-            return sp
+        m = placement_makers(self, base, xf)
+        tp, tv, det, tp32 = m["tp"], m["tv"], m["det"], m["tp32"]
+        reshade6, rekey5, tn, soft_pts = (m["reshade6"], m["rekey5"],
+                                          m["tn"], m["soft_pts"])
 
         # What the pick index reads is made now; what only drawing reads
         # waits until something draws it (see _LazyChunk).
@@ -1923,7 +1901,58 @@ class ChunkCacheMixin:
             if len(entry[kk]):
                 entry[kk] = entry[kk] + dx
 
+    def _group_cuts_for(self, group) -> tuple:
+        """The groups' own planes that cut ``group`` (#1776): its own active
+        one and those of the groups around it — ``()`` for nearly every
+        group. ``group`` may be a placement proxy: its real group decides."""
+        sc = self.scene
+        planes = getattr(sc, "section_planes", None) or ()
+        if not any(getattr(sp, "owner", None) is not None for sp in planes):
+            return ()
+        key = (sc.version, getattr(self, "_frozen_cache_version", None))
+        memo = getattr(self, "_group_cuts_memo", None)
+        if memo is None or memo[0] != key:
+            from core.section import cuts_by_group
+            memo = self._group_cuts_memo = (key, cuts_by_group(sc))
+        real = (getattr(self, "_proxy_real", None) or {}).get(id(group),
+                                                              group)
+        return memo[1].get(id(real), ())
+
     def _group_chunk(self, group):
+        """The chunk of ``group`` as it is drawn and picked: its cached
+        chunk (:meth:`_group_chunk_raw`), cut by the group's own section
+        planes when some cut it (#1776) — a clipped copy, kept while the
+        chunk and the planes stay as they are."""
+        # Stub viewports in tests bind ``_group_chunk`` alone: the two
+        # helpers come from the class then.
+        raw_of = getattr(self, "_group_chunk_raw", None)
+        if raw_of is None:
+            raw_of = ChunkCacheMixin._group_chunk_raw.__get__(self)
+        raw = raw_of(group)
+        cuts_of = getattr(self, "_group_cuts_for", None)
+        if cuts_of is None:
+            cuts_of = ChunkCacheMixin._group_cuts_for.__get__(self)
+        cuts = cuts_of(group)
+        if not cuts:
+            return raw
+        sig = tuple((sp.uid, sp.point.x(), sp.point.y(), sp.point.z(),
+                     sp.normal.x(), sp.normal.y(), sp.normal.z())
+                    for sp in cuts)
+        key = (id(raw), raw.get("uid"), raw.get("rev"), sig)
+        cache = getattr(self, "_cut_chunks", None)
+        if cache is None:
+            cache = self._cut_chunks = {}
+        hit = cache.get(id(group))
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        from core.section_clip import clip_chunk
+        cut = clip_chunk(raw, cuts)
+        cut["uid"] = next(_chunk_uid)
+        cut["raw"] = raw
+        cache[id(group)] = (key, cut)
+        return cut
+
+    def _group_chunk_raw(self, group):
         """Cached render + pick payload of one group, keyed by its content
         fingerprint. A big imported reference model (17k faces) made EVERY
         stroke beside it pay a full VBO + pick-index rebuild (~1.5 s); with
@@ -2643,3 +2672,112 @@ class ChunkCacheMixin:
         ctx = self._visible_spans(hit[2], planes)[0]
         subj = self._visible_spans(hit[3], planes)[0]
         return ctx, subj
+
+
+def placement_makers(vp, base, xf) -> dict:
+    """How a prototype's local chunk ``base`` turns into placement
+    ``xf``'s, field by field: the maps (``tp`` points, ``tv`` vectors,
+    ``tp32`` packed rows), the light's re-shade of a turned copy
+    (``reshade6``, ``rekey5``) and the soft-edge helpers. Shared by the
+    whole bake of a placement (:meth:`_instance_chunk`) and the part of
+    it the consolidated passes still draw (:meth:`_overlay_chunk`)."""
+    import numpy as np
+    L, tv, tp = _placed_maps(xf)
+
+    det = float(np.linalg.det(L))
+    mirrored = det < 0.0
+
+    def tp32(raw, stride, cols=3, tris=True):
+        a = np.frombuffer(raw, np.float32).reshape(-1, stride).copy()
+        a[:, :cols] = tp(a[:, :cols].astype(np.float64)).astype(np.float32)
+        if mirrored and tris and len(a) % 3 == 0:
+            # A mirror turns every triangle inside out: what wound
+            # counter-clockwise now winds clockwise, and GL would call
+            # the painted side the BACK — the flipped lamp post came
+            # out in the style's back colour, its yellow base and blue
+            # panels gone («hice mirror a un componente y sus texturas
+            # desaparecen», Marco, 2026-09-11). Swapping two corners of
+            # each triangle keeps the front the front.
+            a = a.reshape(-1, 3, stride)[:, [0, 2, 1], :].reshape(-1, stride)
+        return a.tobytes()
+    try:
+        n_mat = np.linalg.inv(L).T
+    except np.linalg.LinAlgError:
+        n_mat = np.eye(3)
+
+    def tn(a):                       # unit normals
+        if not len(a):
+            return a
+        out = a @ n_mat.T
+        ln = np.linalg.norm(out, axis=1, keepdims=True)
+        return out / np.where(ln > 1e-12, ln, 1.0)
+
+    # The prototype's tones were baked from ITS normals against the fixed
+    # world light: a rotated copy re-shades them for the faces as placed
+    # (#482), with the bake's own law (``_shade_factor``) per triangle.
+    light = np.array([vp._LIGHT.x(), vp._LIGHT.y(), vp._LIGHT.z()])
+
+    # Only a turn (or a mirror, or an uneven scale) changes the light; a
+    # copy that is just moved or evenly scaled keeps the bake as it is.
+    diag = np.diag(L)
+    turned = not (np.allclose(L, np.diag(diag), atol=1e-9)
+                  and diag[0] > 0.0 and np.allclose(diag, diag[0]))
+
+    def matte(tri, quantise=False):  # (n, 3, 3) corners → shade (n,)
+        n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        ln = np.linalg.norm(n, axis=1)
+        d = np.abs(n @ light) / np.where(ln > 1e-9, ln, 1.0)
+        f = 0.62 + 0.38 * d
+        if quantise:                 # a texture run's key, as baked
+            f = np.round(f * 32.0) / 32.0
+        return np.where(ln > 1e-9, f, 0.84375)
+
+    def tri_pos(raw, stride):
+        a = np.frombuffer(raw, np.float32).reshape(-1, 3, stride)
+        return a[:, :, :3].astype(np.float64)
+
+    def reshade6(raw, placed):      # pos(3)+rgb(3), local → placed
+        if (not turned or not raw or len(raw) % 72
+                or len(placed) != len(raw)):
+            return placed
+        k = (matte(tri_pos(placed, 6), quantise=True)
+             / matte(tri_pos(raw, 6), quantise=True))
+        a = np.frombuffer(placed, np.float32).reshape(-1, 3, 6).copy()
+        rgb = a[:, :, 3:6].astype(np.float64) * k[:, None, None]
+        a[:, :, 3:6] = np.round(np.minimum(rgb, 1.0) * 64.0) / 64.0
+        return a.tobytes()
+
+    def with_shade(key, s):
+        # The shade sits in the (path, shade) pair, at the front of
+        # the key or as its first element.
+        if isinstance(key[0], str):
+            return (key[0], s) + tuple(key[2:])
+        return ((key[0][0], s),) + tuple(key[1:])
+
+    def rekey5(placed):             # {key: pos(3)+uv(2)} by new shade
+        if not turned:
+            return placed
+        out: dict = {}
+        for key, raw in placed.items():
+            if not raw or len(raw) % 60:
+                out[key] = out.get(key, b"") + raw
+                continue
+            f = matte(tri_pos(raw, 5), quantise=True)
+            a = np.frombuffer(raw, np.float32).reshape(-1, 15)
+            for s in np.unique(f):
+                nk = with_shade(key, float(s))
+                out[nk] = out.get(nk, b"") + a[f == s].tobytes()
+        return out
+
+    def soft_pts():
+        sp = base["soft_pts"]
+        if sp is not None:
+            s6 = sp.reshape(-1, 6).astype(np.float64)
+            s6[:, 0:3] = tp(s6[:, 0:3])
+            s6[:, 3:6] = tp(s6[:, 3:6])
+            sp = s6.astype(np.float32)
+        return sp
+
+    return {"tp": tp, "tv": tv, "det": det, "tp32": tp32,
+            "reshade6": reshade6, "rekey5": rekey5, "tn": tn,
+            "soft_pts": soft_pts}

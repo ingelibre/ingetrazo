@@ -31,15 +31,28 @@ def iter_groups(groups):
     so is a face-me billboard's (``Scene.placements`` drops both, on purpose,
     because it answers "what do I draw"). Instances share prototype meshes by
     identity, so ``seen`` keeps one from being counted twice.
+
+    The same order as ``iter_placements`` (depth first, a parent before its
+    children) without its matrices, which no caller here reads: composing
+    one per nested placement was ~0.1 s a walk, and an edit in a model of
+    40 105 groups walked them five times (layer counts, live cuts, the
+    components tray; 06-12). A group met again is not descended again: its
+    children are the same objects, met already.
     """
-    from core.group import iter_placements
     seen: set[int] = set()
-    for g in groups or ():
-        for pg, _m in iter_placements(g):
-            if id(pg) in seen:
-                continue
-            seen.add(id(pg))
-            yield pg
+    stack = list(groups or ())
+    stack.reverse()
+    pop, push = stack.pop, stack.extend
+    while stack:
+        g = pop()
+        k = id(g)
+        if k in seen:
+            continue
+        seen.add(k)
+        yield g
+        children = getattr(g, "children", None)
+        if children:
+            push(reversed(children))
 
 
 def _document_groups(scene) -> list:

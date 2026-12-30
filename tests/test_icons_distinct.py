@@ -45,7 +45,7 @@ def test_the_solid_tools_are_all_different(app):
     from views import icons
 
     keys = list(icons._SOLID_ICONS)
-    assert len(keys) == 6
+    assert len(keys) == 10              # + Split with Plane (#888), 3 live (#1773)
     drawn = {key: _pixels(icons.tool_icon(key)) for key in keys}
     assert len(set(drawn.values())) == len(keys)
 

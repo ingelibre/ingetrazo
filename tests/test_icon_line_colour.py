@@ -238,24 +238,20 @@ def test_the_big_drawing_is_the_small_one_scaled(monkeypatch):
 
 # ---- Apply ---------------------------------------------------------------------
 
-def test_apply_saves_and_keeps_preferences_open(settings_file, keep_ink):
-    """Apply: the change takes effect at once and the dialog stays open,
-    so several colours can be tried one after another."""
-    from PySide6.QtWidgets import QDialogButtonBox
+def test_each_colour_applies_as_it_is_picked(settings_file, keep_ink):
+    """No Apply button any more: picking a colour applies it at once and
+    Preferences stays open, so several can be tried one after another."""
     theme.save_icon_ink(theme.AUTO_ICON_INK)
     win = _Win()
     dlg = prefs_mod.PreferencesDialog(win)
     dlg.show()
-    apply_btn = dlg._buttons.button(QDialogButtonBox.Apply)
-    assert apply_btn is not None and apply_btn is dlg._apply_btn
-    assert not apply_btn.autoDefault()        # Enter stays OK
     for colour in ("blue", "red"):
+        before = win.refreshed
         dlg._icon_ink.setCurrentIndex(dlg._icon_ink.findData(colour))
-        apply_btn.click()
         assert theme.saved_icon_ink() == colour
+        assert win.refreshed > before          # the bars drawn again
         assert dlg.isVisible()                 # still open
         assert dlg.result() == 0
     refreshed = win.refreshed
-    apply_btn.click()                          # nothing new: nothing redrawn
+    dlg.accept()                               # nothing new: nothing redrawn
     assert win.refreshed == refreshed
-    dlg.close()

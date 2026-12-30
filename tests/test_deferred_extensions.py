@@ -82,7 +82,7 @@ def test_deferred_plugin_entries_sit_above_the_menus_own_entries(deferred):
     deferred.load_extensions()
     texts = _menu_texts(deferred)
     fixed = texts.index("Manage extensions…")
-    for entry in ("AI Assistant", "AI Bridge (MCP)", "Render with Blender…"):
+    for entry in ("AI Assistant", "AI Bridge (MCP)", "Render…"):
         if entry in texts:
             assert texts.index(entry) < fixed, texts
     assert texts[-1] == "Develop an extension…", texts

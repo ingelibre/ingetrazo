@@ -46,8 +46,10 @@ from core.history import (
     section_boxes_removed,
     EditTextLabelCommand,
     EraseSelectionCommand,
+    RemovePointCloudsCommand,
 )
 from georef.geopath import GeoPath
+from georef.pointcloud import CloudBase
 from tools.base import Tool, ToolContext
 
 
@@ -766,16 +768,187 @@ class SelectTool(Tool):
     uses_snap = False  # selecting picks geometry; no snap markers
     box_select = True   # supports the rubber-band window / crossing box
 
+    #: A live platform's handle being dragged (tools/terrain_platform.py).
+    _platform_drag = None
+    #: The platform handle under the cursor, ``(kind, index)``.
+    _platform_hover = None
+    #: A terrain outline's corner being dragged (tools/terrain_outline.py),
+    #: and the outline handle under the cursor.
+    _outline_drag = None
+    _outline_hover = None
+
     def on_activate(self, viewport) -> None:
-        pass
+        self._platform_drag = None
+        self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
 
     def on_deactivate(self, viewport) -> None:
+        if getattr(viewport, "locked_group_selection", None) is not None:
+            viewport.select_locked_group(None)
         viewport.set_hover(None)
+        self._platform_drag = None
+        self._platform_hover = None
+        self._outline_drag = None
+        self._outline_hover = None
+
+    # ---- A live platform's handles (core/terrain_platform.py) ---------------
+    def _platform_press(self, ctx: ToolContext) -> bool:
+        """A press on a handle of the selected platform starts dragging it."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        if got is None:
+            return False
+        platform, terrain = got
+        from core.terrain_platform import describe
+        desc = describe(platform)
+        if desc is None:
+            return False
+        hit = handles.pick(ctx.viewport, terrain, handles.State(*desc),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._platform_drag = handles.Drag(
+            ctx.viewport, platform, terrain, hit[0], hit[1],
+            ctx.screen.x(), ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _outline_press(self, ctx: ToolContext) -> bool:
+        """A press on a corner (or a side's middle) of the selected
+        terrain's outline starts dragging it."""
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        if terrain is None:
+            return False
+        from core.terrain_outline import outline as outline_of
+        hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                           ctx.screen.x(), ctx.screen.y())
+        if hit is None:
+            return False
+        self._outline_drag = outline.Drag(ctx.viewport, terrain, hit[0],
+                                          hit[1], ctx.screen.x(),
+                                          ctx.screen.y())
+        ctx.viewport.update()
+        return True
+
+    def _outline_finish(self, viewport) -> None:
+        drag, self._outline_drag = self._outline_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.terrain])
+        viewport.update()
+
+    def _outline_hover_at(self, ctx: ToolContext) -> bool:
+        from tools import terrain_outline as outline
+        terrain = outline.selected_terrain(ctx.viewport)
+        hit = None
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            hit = outline.pick(ctx.viewport, terrain, outline_of(terrain),
+                               ctx.screen.x(), ctx.screen.y())
+        if hit != self._outline_hover:
+            self._outline_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(outline.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
+
+    def _platform_finish(self, viewport) -> None:
+        drag, self._platform_drag = self._platform_drag, None
+        if drag is None:
+            return
+        cmd = drag.command()
+        if cmd is not None:
+            viewport.history.execute(cmd)
+            viewport.scene.select([drag.platform])
+        viewport.update()
+
+    def on_release(self, viewport) -> None:
+        if self._platform_drag is not None:
+            self._platform_finish(viewport)
+        if self._outline_drag is not None:
+            self._outline_finish(viewport)
+
+    def on_cancel(self, viewport) -> None:
+        if (self._platform_drag is not None
+                or self._outline_drag is not None):
+            self._platform_drag = None
+            self._outline_drag = None
+            viewport.update()
+
+    def on_value(self, viewport, value) -> bool:
+        drag = self._platform_drag
+        if drag is None or isinstance(value, tuple):
+            return False
+        if not drag.type_value(float(value)):
+            return False
+        self._platform_finish(viewport)
+        return True
+
+    def draw_overlay(self, viewport, painter) -> None:
+        from tools import terrain_platform as handles
+        from tools import terrain_outline as outline
+        odrag = self._outline_drag
+        if odrag is not None:
+            outline.draw(viewport, painter, odrag.terrain, odrag.poly,
+                         drag=odrag)
+            return
+        terrain = outline.selected_terrain(viewport)
+        if terrain is not None:
+            from core.terrain_outline import outline as outline_of
+            outline.draw(viewport, painter, terrain, outline_of(terrain),
+                         hover=self._outline_hover)
+            return
+        drag = self._platform_drag
+        if drag is not None:
+            handles.draw(viewport, painter, drag.terrain, drag.state, drag)
+            return
+        got = handles.selected_platform(viewport)
+        if got is None:
+            return
+        from core.terrain_platform import describe
+        desc = describe(got[0])
+        if desc is not None:
+            handles.draw(viewport, painter, got[1], handles.State(*desc),
+                         hover=self._platform_hover)
+
+    def _platform_hover_at(self, ctx: ToolContext) -> bool:
+        """Track the handle under the cursor; True while one is (the status
+        bar names what it does, and the pick below is skipped)."""
+        from tools import terrain_platform as handles
+        got = handles.selected_platform(ctx.viewport)
+        hit = None
+        if got is not None:
+            from core.terrain_platform import describe
+            desc = describe(got[0])
+            if desc is not None:
+                hit = handles.pick(ctx.viewport, got[1],
+                                   handles.State(*desc),
+                                   ctx.screen.x(), ctx.screen.y())
+        if hit != self._platform_hover:
+            self._platform_hover = hit
+            ctx.viewport.update()
+        if hit is None:
+            return False
+        flash = getattr(ctx.viewport, "flash_status", None)
+        if callable(flash):
+            flash(handles.hint(hit[0]), 1500)
+        ctx.viewport.set_hover(None)
+        return True
 
     def _pick(self, viewport, screen_x: float, screen_y: float):
         """A group (picked as a unit) takes priority; then the edge under the
         cursor (screen-space priority), then a dimension annotation, then the
-        front face."""
+        front face. Never a point cloud: only a click adds that last
+        candidate (:meth:`_pick_cloud`), the hover never does."""
         pick_label = getattr(viewport, "pick_text_label", None)
         if pick_label is not None:
             # The text block overdraws all geometry, so a click on the glyphs
@@ -843,18 +1016,36 @@ class SelectTool(Tool):
             in_front = getattr(viewport, "image_in_front_of", None)
             image = in_front(face, screen_x, screen_y) if in_front else None
             return image if image is not None else face
-        # A reference image is the last candidate: it is an underlay, so
-        # anything drawn on top of it must win the click. Only bare picture
-        # selects the picture — which is how you then move or resize it.
+        # A reference image is the last candidate but one: it is an
+        # underlay, so anything drawn on top of it must win the click. Only
+        # bare picture selects the picture — which is how you then move or
+        # resize it.
         pick_image = getattr(viewport, "pick_image_plane", None)
         return pick_image(screen_x, screen_y) if pick_image else None
+
+    @staticmethod
+    def _pick_cloud(viewport, screen_x: float, screen_y: float):
+        """A point cloud under a click, on an UNLOCKED layer, or ``None`` —
+        the click's very last candidate, after everything :meth:`_pick`
+        finds (#1920): a scan fills the view, so everything else on screen
+        wins the click, and one on a locked layer (as every scan comes in,
+        on the point-cloud layer) is never picked at all. Kept out of
+        :meth:`_pick` itself: the hover is what Delete erases with nothing
+        selected, and a scan under every empty pixel would go with one key
+        — nor is it worth searching millions of points on every mouse move
+        to mark nothing."""
+        pick_cloud = getattr(viewport, "pick_point_cloud", None)
+        return pick_cloud(screen_x, screen_y) if pick_cloud else None
 
     def on_press_grab(self, ctx: ToolContext) -> bool:
         """The viewport asks before a press turns into a rubber band: a
         press on an arrow of the SELECTED section box picks up the Section
         Box tool and starts sliding that face — the arrows are there to be
-        pulled. True if it took the press."""
+        pulled. A press on a handle of the selected live platform starts
+        dragging that handle. True if it took the press."""
         viewport = ctx.viewport
+        if self._platform_press(ctx) or self._outline_press(ctx):
+            return True
         shown = getattr(viewport, "_section_boxes_shown", None)
         if shown is None:
             return False
@@ -895,7 +1086,17 @@ class SelectTool(Tool):
             return
         if getattr(viewport, "extension_pick", None) is not None:
             viewport.clear_extension_pick()
+        pick_locked = getattr(viewport, "pick_locked_group", None)
+        group = pick_locked(ctx.screen.x(), ctx.screen.y()) if pick_locked else None
+        if group is not None:
+            viewport.select_locked_group(group)
+            return
+        if getattr(viewport, "locked_group_selection", None) is not None:
+            viewport.select_locked_group(None)
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
+        if entity is None:
+            entity = self._pick_cloud(viewport, ctx.screen.x(),
+                                      ctx.screen.y())
         if entity is None:
             if viewport.scene.edit_group is not None and mode == "replace" \
                     and not viewport.scene.selection:
@@ -942,6 +1143,15 @@ class SelectTool(Tool):
         viewport = ctx.viewport
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         if isinstance(entity, Group):
+            # A live boolean's result: a double click on what one of its
+            # pieces made (a hole's side, what a union added) opens THAT
+            # piece, a box or a cylinder alike, and the result follows each
+            # change (core/live_cut.py). Its own surface opens it as before.
+            from core.live_cut import piece_at
+            piece = piece_at(viewport.scene, entity,
+                             getattr(ctx, "world", None))
+            if piece is not None:
+                entity = piece
             # A 3D text too: double-click ENTERS it, as users expect (its
             # letters are groups); re-editing the text is the right-click's
             # «Edit 3D Text…» (Marco, 2026-09-18).
@@ -962,7 +1172,8 @@ class SelectTool(Tool):
         if isinstance(entity, SectionPlane):
             # Double-clicking a section plane toggles the active cut.
             viewport.history.execute(SetActiveSectionCommand(
-                None if entity.active else entity))
+                None if entity.active else entity,
+                owner=getattr(entity, "owner", None)))
             viewport.scene.select([entity])
             viewport.update()
             return
@@ -985,10 +1196,8 @@ class SelectTool(Tool):
             from PySide6.QtWidgets import QInputDialog
             from core.i18n import tr
             from core.history import EditDimensionTextCommand
-            fmt = getattr(viewport, "_format_dim_value", None)
             style = getattr(viewport.scene, "dimension_style", {}) or {}
-            measured = (fmt(entity.value(), style) if fmt is not None
-                        else entity.label())
+            measured = entity.formatted_value(style)
             current = entity.text if entity.text else measured
             text, ok = _prompts.get_text(
                 viewport.window(), tr("Dimension"),
@@ -1039,6 +1248,19 @@ class SelectTool(Tool):
 
     def on_hover(self, ctx: ToolContext) -> None:
         viewport = ctx.viewport
+        drag = self._platform_drag
+        if drag is not None:
+            drag.hover(viewport, ctx.screen.x(), ctx.screen.y(), ctx.world)
+            viewport.update()
+            return
+        odrag = self._outline_drag
+        if odrag is not None:
+            odrag.hover(viewport, ctx.screen.x(), ctx.screen.y())
+            viewport.update()
+            return
+        if self._platform_hover_at(ctx) or self._outline_hover_at(ctx):
+            return
+        # Never a point cloud (see _pick_cloud, #1920).
         entity = self._pick(viewport, ctx.screen.x(), ctx.screen.y())
         # A face under the cursor is not marked (#832:
         # «very visually distracting»); edges still light up, thin lines
@@ -1048,6 +1270,8 @@ class SelectTool(Tool):
 
     def on_box_select(self, viewport, rect, crossing: bool,
                       additive: bool = False, mode: str | None = None) -> None:
+        if getattr(viewport, "locked_group_selection", None) is not None:
+            viewport.select_locked_group(None)
         region = as_region(rect)
         w2p = _frame_projector(viewport)
         picked = []
@@ -1199,14 +1423,13 @@ class SelectTool(Tool):
         for dim in getattr(viewport.scene, "dimensions", []):
             if not selectable(dim):
                 continue
-            ap, bp = dim.line_points()
-            pa, pb = w2p(ap), w2p(bp)
-            if pa is None or pb is None:
+            segs = [(w2p(p), w2p(q)) for p, q in dim.box_segments()]
+            if not segs or any(pa is None or pb is None for pa, pb in segs):
                 continue
             if crossing:
-                if region.touches(pa, pb):
+                if any(region.touches(pa, pb) for pa, pb in segs):
                     picked.append(dim)
-            elif region.encloses(pa, pb):
+            elif all(region.encloses(pa, pb) for pa, pb in segs):
                 picked.append(dim)
         for lab in getattr(viewport.scene, "text_labels", []):
             if not selectable(lab):
@@ -1227,7 +1450,90 @@ class SelectTool(Tool):
         viewport.scene.select(picked, additive=additive, mode=mode)
         viewport.update()
 
+    def claims_key(self, key: int, modifiers) -> bool:
+        """Delete or Backspace over a corner of the selected platform or
+        terrain outline: that corner goes, not the selection."""
+        from tools.terrain_platform import CORNER
+        if key not in (Qt.Key_Delete, Qt.Key_Backspace):
+            return False
+        for hover in (self._platform_hover, self._outline_hover):
+            if hover is not None and hover[0] == CORNER:
+                return True
+        return False
+
+    def _corner_hovered(self) -> bool:
+        from tools.terrain_platform import CORNER
+        return any(h is not None and h[0] == CORNER
+                   for h in (self._platform_hover, self._outline_hover))
+
+    def context_menu(self, viewport, global_pos) -> bool:
+        """Right-click on a corner of the selected platform or terrain
+        outline: its own menu, «Delete Corner». Anywhere else, the usual
+        menu."""
+        if not self._corner_hovered():
+            return False
+        menu = self._corner_menu(viewport)
+        menu.exec(global_pos)
+        return True
+
+    def _corner_menu(self, viewport):
+        from PySide6.QtWidgets import QMenu, QWidget
+        from core.i18n import tr
+        menu = QMenu(viewport) if isinstance(viewport, QWidget) else QMenu()
+        act = menu.addAction(tr("Delete Corner"))
+        act.triggered.connect(lambda: self._remove_hovered_corner(viewport))
+        return menu
+
+    def _remove_hovered_corner(self, viewport) -> bool:
+        """Take away the corner of the selected platform or terrain outline
+        under the cursor; at least three stay."""
+        from core.i18n import tr
+        from tools.terrain_platform import CORNER
+        if self._platform_hover and self._platform_hover[0] == CORNER:
+            from tools import terrain_platform as handles
+            from core.terrain_platform import EditPlatformCommand, describe
+            got = handles.selected_platform(viewport)
+            desc = describe(got[0]) if got is not None else None
+            if desc is None:
+                return False
+            pts, h, sl = desc
+            k = self._platform_hover[1]
+            if len(pts) <= 3:
+                viewport.flash_status(tr("A platform keeps at least three corners"))
+                return True
+            # The two sides either side of the corner become one, with the
+            # slope of the first.
+            pts = pts[:k] + pts[k + 1:]
+            sl = sl[:k] + sl[k + 1:]
+            viewport.history.execute(EditPlatformCommand(got[0], pts, h, sl))
+            self._platform_hover = None
+            viewport.scene.select([got[0]])
+            viewport.update()
+            return True
+        if self._outline_hover and self._outline_hover[0] == CORNER:
+            from tools import terrain_outline as outline
+            from core.terrain_outline import ReshapeTerrainCommand
+            from core.terrain_outline import outline as outline_of
+            terrain = outline.selected_terrain(viewport)
+            if terrain is None:
+                return False
+            poly = outline_of(terrain)
+            k = self._outline_hover[1]
+            if len(poly) <= 3:
+                viewport.flash_status(tr("A terrain keeps at least three corners"))
+                return True
+            viewport.history.execute(ReshapeTerrainCommand(
+                terrain, poly[:k] + poly[k + 1:]))
+            self._outline_hover = None
+            viewport.scene.select([terrain])
+            viewport.update()
+            return True
+        return False
+
     def on_key(self, viewport, key: int, modifiers: Qt.KeyboardModifiers) -> bool:
+        if (key in (Qt.Key_Delete, Qt.Key_Backspace)
+                and self._remove_hovered_corner(viewport)):
+            return True
         if key == Qt.Key_Delete:
             delete_selection_or_hover(viewport)
             return True
@@ -1251,6 +1557,18 @@ class SelectTool(Tool):
                 activate = getattr(window, "_activate_tool", None)
                 if callable(activate):
                     activate("section_box")
+                    return True
+            # A cut plane selected (#888): Enter splits along it.
+            from core.cut_plane import is_cut_plane
+            from core.group import Group
+            if any(isinstance(g, Group) and is_cut_plane(g)
+                   for g in viewport.scene.selection):
+                from tools.solid_tools import selected_cut_plane
+                plane = selected_cut_plane(viewport.scene)
+                window = viewport.window() if hasattr(viewport, "window")                     else None
+                split = getattr(window, "split_with_plane", None)
+                if plane is not None and callable(split):
+                    split(plane)
                     return True
         return False
 
@@ -1488,6 +1806,7 @@ def erase_entities(viewport, entities) -> bool:
     guides = [g for g in entities if is_guide(g)]
     splanes = [p for p in entities if isinstance(p, SectionPlane)]
     boxes = [b for b in entities if isinstance(b, SectionBox)]
+    clouds = [c for c in entities if isinstance(c, CloudBase)]
     commands = []
     if edges or faces:
         # Erasing an edge between two coplanar faces merges them back
@@ -1506,6 +1825,10 @@ def erase_entities(viewport, entities) -> bool:
         commands.append(DeleteTextLabelsCommand(labels))
     if paths:
         commands.append(DeleteGeoPathsCommand(paths))
+    if clouds:
+        # A selected point cloud goes in the same undo step (#1920); only a
+        # selected one — the hover never is a cloud (SelectTool.on_hover).
+        commands.append(RemovePointCloudsCommand(clouds))
     if not commands:
         return False
     cmd = commands[0] if len(commands) == 1 else CompoundCommand(commands)
@@ -1522,6 +1845,8 @@ def delete_selection_or_hover(viewport) -> bool:
     would have erased. True if anything was erased."""
     if getattr(viewport, "extension_pick", None) is not None:
         return viewport.delete_extension_pick()      # a render light, say
+    if getattr(viewport, "locked_group_selection", None) is not None:
+        return False
     selection = list(viewport.scene.selection)
     if selection:
         return erase_entities(viewport, selection)

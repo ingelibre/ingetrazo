@@ -89,6 +89,18 @@ def _can_create(fmt) -> bool:
         return False
 
 
+def _with_viewport_version(fmt):
+    """*fmt* as the viewport will ask for it: at least OpenGL 3.3. The
+    application default leaves the version out on Windows (#1830), and a
+    probe of that alone would pass on a driver the viewport then fails on."""
+    from PySide6.QtGui import QSurfaceFormat
+    if (fmt.majorVersion(), fmt.minorVersion()) >= (3, 3):
+        return fmt
+    probe = QSurfaceFormat(fmt)
+    probe.setVersion(3, 3)
+    return probe
+
+
 def leaner(fmt):
     """*fmt* minus the two pieces most likely to have no matching config,
     or None when it has neither and there is nothing left to give up."""
@@ -150,11 +162,11 @@ def ensure_gl_context(app) -> str:
     from PySide6.QtGui import QSurfaceFormat
 
     wanted = QSurfaceFormat.defaultFormat()
-    if _can_create(wanted):
+    if _can_create(_with_viewport_version(wanted)):
         return "xcb" if os.environ.get(GUARD_ENV) else "ok"
 
     lean = leaner(wanted)
-    if lean is not None and _can_create(lean):
+    if lean is not None and _can_create(_with_viewport_version(lean)):
         QSurfaceFormat.setDefaultFormat(lean)
         print("IngeTrazo: this driver refused the full OpenGL format; "
               "continuing without stencil buffer and multisampling.",

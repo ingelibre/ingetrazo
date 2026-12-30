@@ -225,6 +225,12 @@ class ShadowSettings:
     minute: int = 0
     darkness: float = 0.55            # shadowed-area brightness multiplier
     utc_offset: int | None = None
+    # Translucent materials let the sun through as much as they are
+    # see-through (#1387): glass, a semi-transparent image and a
+    # transparent layer cast a lighter shadow, a cut-out image its
+    # outline. Off: the classic rule (under 70 % opacity no shadow, from
+    # it a full one). Saved only when on, so older files keep their bytes.
+    translucent: bool = False
 
     def when_utc(self, lon: float, year: int = 2026) -> datetime:
         off = (self.utc_offset if self.utc_offset is not None
@@ -239,6 +245,8 @@ class ShadowSettings:
              "darkness": self.darkness}
         if self.utc_offset is not None:
             d["utc_offset"] = self.utc_offset
+        if self.translucent:
+            d["translucent"] = True
         return d
 
     @classmethod
@@ -265,6 +273,7 @@ class ShadowSettings:
             minute=_int("minute", 0, 59, d.minute),
             darkness=max(0.0, min(1.0, dark)),
             utc_offset=int(off) if off is not None else None,
+            translucent=raw.get("translucent") is True,
         )
 
 

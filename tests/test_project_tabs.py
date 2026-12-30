@@ -373,6 +373,21 @@ def test_a_closed_project_lets_its_memory_go(win, tmp_path, monkeypatch):
     assert scene() is None, "the closed scene is still alive"
 
 
+def test_the_view_read_for_previous_view_does_not_keep_a_closed_project(
+        win, tmp_path):
+    win.open_path(_igz(tmp_path, "read.igz"))
+    win._note_view_at_rest()
+    vp = weakref.ref(win.viewport)
+    assert win._view_rest[0] is vp()
+    win._view_rest_timer.stop()         # no later reading takes its place
+    win.close_document(ask=False)
+    _settle()
+    gc.collect()
+    _settle()
+    gc.collect()
+    assert vp() is None
+
+
 def test_closing_the_first_tab_lets_it_go_too(win, tmp_path):
     """The bundled panels were built with the first tab's viewport: they
     must not keep it (and its whole project) alive once it is closed."""
@@ -414,6 +429,39 @@ def test_closing_a_tab_hands_its_memory_back(win, tmp_path, monkeypatch):
         _settle(win.RECLAIM_DELAY_MS + 300)
         assert scene() is None, "the closed project is still in memory"
         assert trims, "the freed heap was not handed back"
+    finally:
+        gc.enable()
+
+
+def test_closing_a_tab_lets_its_meshes_go_too(win):
+    """The window's own collection freed the closed project's scene but
+    not its meshes: one pass of the collector left every face alive for
+    a second one, whenever Python got to it — plaza.igz kept ~140 MB on
+    the Python engine after its tab was closed (memory check of 0.6.5),
+    and the trim right after had nothing to give back."""
+    from pathlib import Path
+    doc = (Path(__file__).resolve().parents[1] / "examples"
+           / "banca-pergola-yanque.igz")
+
+    def faces():
+        return sum(type(o).__name__ == "Face" for o in gc.get_objects())
+
+    def wake(groups):                   # lazy meshes build their faces
+        for g in groups:
+            len(list(g.mesh.faces))
+            wake(g.children)
+
+    while gc.collect():                 # what earlier tests left
+        pass
+    before = faces()
+    win.open_path(doc)
+    wake(win.viewport.scene.groups)
+    assert faces() > before
+    gc.disable()                        # only the window may collect
+    try:
+        win.close_document(ask=False)
+        _settle(win.RECLAIM_DELAY_MS + 300)
+        assert faces() <= before, "the closed project's faces are alive"
     finally:
         gc.enable()
 
@@ -496,6 +544,9 @@ def test_extension_hooks_follow_the_tabs(win, tmp_path, monkeypatch):
     assert app.scene is b_scene and app.viewport is win.viewport
     # Registered once, the overlay is in the new tab's viewport too.
     assert win.viewport._ext_overlays is win.documents()[0].viewport._ext_overlays
+    app.add_mesh_overlay(lambda vp: None)
+    assert (win.viewport._ext_mesh_overlays
+            is win.documents()[0].viewport._ext_mesh_overlays)
     n = len(changed)
     _edit(win)                                    # an edit in the new tab
     assert len(changed) > n

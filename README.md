@@ -41,9 +41,12 @@ minor versions, and rough edges exist — please
 Grab the [latest release](https://github.com/ingelibre/ingetrazo/releases/latest):
 
 - **Windows**: the `-setup-` installer (or the portable `.zip`).
-- **Linux (x86_64)**: the **Flatpak, from our repository** — this is the one
-  that keeps itself current, because `flatpak update` has somewhere to look.
-  It lands in your applications menu with `.igz`/`.skp` associated.
+- **Linux (x86_64 and ARM64/aarch64)** (#127): the **Flatpak, from our
+  repository** — this is the one that keeps itself current, because
+  `flatpak update` has somewhere to look. It lands in your applications
+  menu with `.igz`/`.skp` associated. The AppImage, tarball and single-file
+  bundle below ship for both architectures (`-x86_64` / `-aarch64` in the
+  file name); running from source works on ARM64 too.
 
 ```bash
 flatpak remote-add --user --if-not-exists ingetrazo https://ingetrazo.com/ingetrazo.flatpakrepo
@@ -58,6 +61,7 @@ flatpak run com.ingetrazo.IngeTrazo
 
 ```bash
 chmod +x IngeTrazo-*-x86_64.AppImage && ./IngeTrazo-*-x86_64.AppImage
+# ARM64: same commands with -aarch64 in place of -x86_64.
 # or
 tar -xzf IngeTrazo-*-linux-x86_64.tar.gz && IngeTrazo-*/ingetrazo
 ```
@@ -80,7 +84,10 @@ Something to open right away: [`examples/`](examples/) holds four real
 documents from the Yanque plaza project — the fountain, the bench with its
 pergola and the solar lamp post with their A3 sheets and PDFs, and the
 welcome arch with all its rebar (also attached to every release as
-`IngeTrazo-ejemplos.zip`).
+`IngeTrazo-ejemplos.zip`). To see how model tree, layers, BIM data,
+scenes and sheets work together, start with the small
+[workflow demo](examples/workflow-demo/) – it also comes with
+[instructions for AI assistants](examples/workflow-demo/AI-INSTRUCTIONS.md).
 
 ## What works today
 
@@ -145,8 +152,9 @@ welcome arch with all its rebar (also attached to every release as
   per-side face materials, translucency, layers, scenes, dimensions and
   leader texts. Pure Python and offline — powered by
   [OpenSKP](https://github.com/iamahsanmehmood/openskp) (see
-  [Acknowledgements](#acknowledgements)). There is no `.skp` export: to take
-  a model to another program, export COLLADA `.dae`, OBJ or glTF.
+  [Acknowledgements](#acknowledgements)). Export ▸ SKP 2017 writes a `.skp`
+  in the classic 2017 format, which the 2017 version and every later one
+  opens; OpenSKP 1.8 builds that file entirely in code, with no template.
 - **Files** — native `.igz` save/open (self-contained: textures travel inside
 the document), **import STL (with principal-plane or advanced all-surface
   coplanar merging), OBJ
@@ -281,6 +289,11 @@ Help ▸ About; those who have given the most are marked with a ★ there.
   UV mapping, image entities, style colors, back-side materials, edge display
   flags, and a full reader for the classic pre-2021 MFC container format. If
   you need to read `.skp` files from Python, use OpenSKP — and give it a star.
+  Its Rust port is compiled into IngeTrazo's engine (`ingetrazo_core`) as a
+  faster reader; its MIT notice is in `rust/ingetrazo_core/LICENSE-openskp`.
+- **[Rapier](https://github.com/dimforge/rapier)** (Apache-2.0) by Dimforge —
+  the physics engine behind the rigid bodies extensions can use; its notice
+  is in `rust/ingetrazo_core/LICENSE-rapier`.
 - **[dafrobozao](https://github.com/dafrobozao)** — the Brazilian Portuguese
   translation of the interface (#54), IngeTrazo's third language.
 - **[liuandy](https://github.com/liujvnes)** — the Simplified Chinese

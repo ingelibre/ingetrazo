@@ -418,3 +418,46 @@ def test_the_picture_is_drawn_once_and_kept(library):
     broken = library / "Roto.igz"
     broken.write_bytes(b"no es un zip")
     assert UserLibraryWidget.picture(broken) is None
+
+
+def test_a_tag_number_never_becomes_a_layer(tmp_path):
+    """#1953: documents imported by old versions hold tag numbers on faces
+    and edges. Saving a component must not turn one into a layer, and a file
+    already saved that way must open with text names only."""
+    import json
+    from core.layers import Layer
+    from core.scene import Scene
+    from formats import igz
+    src = Scene()
+    src.layers.append(Layer("Muebles"))
+    comp = _box_component("Mesa", layer=405467)
+    comp.mesh.faces[0].attrs["layer"] = "Muebles"
+    comp.mesh.edges[0].layer = 365086
+    src.groups.append(comp)
+    path = lib.save_component(comp, src, tmp_path / "mesa.igz")
+    back = Scene()
+    igz.load_into(back, path)
+    assert [ly.name for ly in back.layers] == ["Layer 0", "Muebles"]
+    mesh = back.groups[0].mesh
+    assert {(f.attrs or {}).get("layer") for f in mesh.faces} == {None, "Muebles"}
+    assert all(not e.layer or isinstance(e.layer, str) for e in mesh.edges)
+    # A file written by 0.6.5.1, with the number in its layer list, read by
+    # the small and the bulk road.
+    for n in (1, 400):
+        square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        faces = [{"vertices": [[x + 2.0 * i, y, 0.0] for x, y in square],
+                  "layer": 405467} for i in range(n)]
+        edges = [{"a": f["vertices"][k], "b": f["vertices"][(k + 1) % 4],
+                  "layer": 405467} for f in faces for k in range(4)]
+        old = tmp_path / f"vieja{n}.igz"
+        old.write_text(json.dumps({
+            "igz_format": 1, "scene": {
+                "faces": faces, "edges": edges,
+                "layers": [{"name": "Layer 0"}, {"name": 405467}]}}),
+            encoding="utf-8")
+        back = Scene()
+        igz.load_into(back, old)
+        assert [ly.name for ly in back.layers] == ["Layer 0"]
+        assert len(back.mesh.faces) == n
+        assert not any((f.attrs or {}).get("layer") for f in back.mesh.faces)
+        assert not any(e.layer for e in back.mesh.edges)

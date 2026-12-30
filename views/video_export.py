@@ -448,7 +448,8 @@ def run_export(window) -> None:
     video = multimedia_available()
     filters = [mkv_filter, png_filter] if video else [png_filter]
     path_cur = getattr(window, "_current_path", None)
-    base = path_cur.stem if path_cur is not None else "untitled"
+    base = (path_cur.stem if path_cur is not None
+            else getattr(window, "_untitled_base", lambda: "untitled")())
     path_str, chosen = file_dialogs.getSaveFileName(
         window, tr("Export Video"), f"{base}.{'mkv' if video else 'png'}",
         ";;".join(filters))

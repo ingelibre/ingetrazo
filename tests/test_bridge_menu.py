@@ -3,6 +3,7 @@
 """Bridge (issue #614) in the window: Tools menu, right-click menu, one
 undo step."""
 from __future__ import annotations
+from tests.menu_flat import deep, flat, submenu
 
 import os
 
@@ -54,7 +55,7 @@ def _context_entries(win, monkeypatch, selection):
     win.viewport.scene.select(list(selection))
     win.show_viewport_context_menu(QPoint(0, 0))
     assert _NoExecMenu.opened
-    return [a.text() for a in _NoExecMenu.opened[0].actions()]
+    return [a.text() for a in flat(_NoExecMenu.opened[0])]
 
 
 def _two_squares(scene):
@@ -70,10 +71,10 @@ def _tools_menu(win):
 
 
 def test_tools_menu_has_bridge(win):
-    texts = [a.text() for a in _tools_menu(win).actions()]
+    texts = [a.text() for a in submenu(_tools_menu(win), "Modify").actions()]
     assert "Bridge" in texts
-    # Next to Follow Me, with the tools that build faces out of others.
-    assert texts.index("Bridge") == texts.index("Follow Me") + 3
+    # Tools ▸ Modify, after Fillet 3D, with the tools that build faces.
+    assert texts.index("Bridge") == texts.index("Fillet 3D") + 1
 
 
 def test_modify_toolbar_has_a_bridge_button_after_fillet(win):
@@ -84,7 +85,7 @@ def test_modify_toolbar_has_a_bridge_button_after_fillet(win):
         win._tool_actions["fillet"]) + 1
     assert not bridge.icon().isNull()
     # One action for the button and the menu entry, and no key of its own.
-    assert bridge in _tools_menu(win).actions()
+    assert bridge in deep(_tools_menu(win))
     assert bridge.shortcuts() == []
 
 

@@ -239,11 +239,15 @@ layer's section cut is filled with on the sheets, so the materials read apart
 on a technical section. A click opens a grid of the patterns, each drawn
 with its name:
 
-In the model the cut faces stay plain, unless the section plane asks for
-them: right-click the plane in the Browser ▸ **Fill of this cut** ▸
-**Layers' hatches** fills each layer's cut with its hatch, as a sheet at
-1:50 draws it (bricks, blocks and joints at their real size). A layer
-without a hatch keeps the plane's fill colour.
+In the model the cut faces stay plain until asked otherwise: Styles ▸
+**Edit** ▸ **Modeling settings** ▸ **Fill** ▸ **Layers' hatches** fills each
+layer's cut with its hatch in every section, as a sheet at 1:50 draws it
+(bricks, blocks and joints at their real size). For one section plane only,
+right-click it in the Browser ▸ **Fill of this cut** ▸ **Layers' hatches**.
+The hatch picker has the same choice on a band over its buttons, **Show the
+hatches in the model's cuts**, framed while the hatches are not seen in the
+model; it is greyed out, and says why, when the cut has a fill of its own.
+A layer without a hatch keeps the cut's fill colour.
 
 The patterns follow the usual conventions of architectural and technical
 sections: 78 of them in 8 groups — general, masonry, concrete and ground,

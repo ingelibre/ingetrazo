@@ -44,7 +44,8 @@ from core.history import (CompoundCommand, ScaleGroupCommand,
                           ScaleVerticesCommand, scale_matrix)
 from core.i18n import tr
 from tools.base import Tool, ToolContext
-from tools.move import gather_images, gather_targets
+from tools.move import (gather_images, gather_targets, place_clouds,
+                        selected_clouds)
 
 _MIN_FACTOR = 1e-4
 # A typed 0 on some axes flattens loose geometry onto the anchor's plane
@@ -104,6 +105,7 @@ class ScaleTool(Tool):
         self._positions: list[QVector3D] = []
         self._verts: list = []
         self._images: list = []
+        self._clouds: list = []            # point clouds (#1920)
         # The operation in flight.
         self._grip: _Grip | None = None
         self._hover_grip: _Grip | None = None
@@ -134,10 +136,16 @@ class ScaleTool(Tool):
     # ---- Box + grips --------------------------------------------------------
     def _selection_bounds(self, viewport, selection=None):
         """World AABB of the selection: loose vertices, whole groups (their
-        nested placements included) and reference images."""
+        nested placements included), reference images and point clouds —
+        a cloud by the eight corners of its own box as it is placed, so a
+        turned scan gets the box around what it covers, not around its
+        five million points read one by one. A cloud the tool would not
+        scale (on a locked layer, :func:`tools.move.selected_clouds`) adds
+        no box: the grips frame only what they act on."""
         from core.group import iter_placements
         from core.image_plane import ImagePlane
         from core.mesh import Edge, Face
+        from georef.pointcloud import CloudBase
 
         if selection is None:
             selection = viewport.scene.selection
@@ -166,6 +174,12 @@ class ScaleTool(Tool):
             elif isinstance(ent, ImagePlane):
                 for c in ent.corners():
                     absorb(c)
+            elif isinstance(ent, CloudBase):
+                if not viewport.scene.entity_selectable(ent):
+                    continue
+                corners = ent.world_corners()
+                for c in (() if corners is None else corners):
+                    absorb(QVector3D(float(c[0]), float(c[1]), float(c[2])))
             elif hasattr(ent, "mesh"):     # Group / component instance
                 for pg, m in iter_placements(ent):
                     for v in pg.mesh.vertices:
@@ -200,6 +214,9 @@ class ScaleTool(Tool):
             if not mask:
                 continue                    # the centre is not a grip
             self._grips.append(_Grip(params, mask))
+        # A dynamic component hides the handles its ScaleTool names.
+        from core.dynamic.scale import allowed_grips
+        self._grips = allowed_grips(viewport.scene.selection, self._grips)
 
     def _extents(self) -> tuple:
         return (self._hi.x() - self._lo.x(),
@@ -333,6 +350,13 @@ class ScaleTool(Tool):
             return set()
         from tools.move import faces_on_verts
         return faces_on_verts(self)
+
+    def moving_cloud_ids(self) -> set:
+        """The point clouds being scaled, kept out of the snap (#1920): a
+        grip landing on the scan it resizes would chase it."""
+        if self._grip is None:
+            return set()
+        return {id(c) for c in self._clouds}
 
     def _snapped_point(self, ctx):
         snap = getattr(ctx, "snap", None) if ctx is not None else None
@@ -481,6 +505,7 @@ class ScaleTool(Tool):
         self._groups = [g for g in sel if hasattr(g, "mesh")
                         and not isinstance(g, (Edge, Face))]
         self._images = [im for im in sel if isinstance(im, ImagePlane)]
+        self._clouds = selected_clouds(viewport.scene)
         positions: list[QVector3D] = []
         for ent in sel:
             if isinstance(ent, Edge):
@@ -665,7 +690,9 @@ class ScaleTool(Tool):
             mask = grip.mask
             ext = self._extents()
             active = tuple(i for i in range(3) if ext[i] > _FLAT)
-            loose = not self._groups and not self._images
+            # A point cloud is no loose geometry either: a 0 would leave
+            # its placement singular, with no way back (#1920).
+            loose = not self._groups and not self._images and not self._clouds
         else:
             uniform, mask, ext, active, loose = spec
         values = value if isinstance(value, tuple) else (value,)
@@ -743,6 +770,7 @@ class ScaleTool(Tool):
         self._orig_x = orig_x
         self._orig_im = [(im, QVector3D(im.origin), QVector3D(im.u),
                           QVector3D(im.v)) for im in self._images]
+        self._orig_pc = [(c, c.xform.copy()) for c in self._clouds]
 
     def _set_preview(self, viewport, factors: tuple) -> None:
         """Put everything at *factors* about the anchor, from the originals.
@@ -765,6 +793,10 @@ class ScaleTool(Tool):
             else:
                 im.origin, im.u, im.v = (m.map(o0), m.mapVector(u0),
                                          m.mapVector(v0))
+        orig_pc = getattr(self, "_orig_pc", None) or []
+        if orig_pc:
+            from core.history import numpy_matrix
+            place_clouds(orig_pc, None if m is None else numpy_matrix(m))
         if getattr(self, "_vp_preview", False):
             # The vertex-drag preview: the viewport draws what rides
             # through the matrix; no geometry moved, no version churn.
@@ -772,6 +804,11 @@ class ScaleTool(Tool):
                 m if m is not None else QMatrix4x4())
             if not (self._orig_v or self._orig_x):
                 return
+        if orig_pc and not (self._orig_v or self._orig_x or self._orig_im):
+            # Point clouds alone: a view bump repaints every view and keeps
+            # the model's caches (the commit is the clouds' own bump).
+            viewport.scene.bump_view()
+            return
         viewport.scene.version += 1
 
     def _apply_preview(self, viewport, target: tuple) -> None:
@@ -835,12 +872,14 @@ class ScaleTool(Tool):
         ext = self._extents() if self._lo is not None else (1.0, 1.0, 1.0)
         active = tuple(i for i in range(3) if ext[i] > _FLAT)
         spec = (uniform, mask, ext, active,
-                not self._groups and not self._images)
+                not self._groups and not self._images and not self._clouds)
         anchor = QVector3D(self._anchor)
         box_axes = self._axes
         groups = list(self._groups)
         positions = list(self._positions)
         images = list(self._images)
+        scene = viewport.scene
+        clouds = list(self._clouds)
 
         def build(fs: tuple):
             packed = (fs[0] if fs[0] == fs[1] == fs[2] else fs)
@@ -853,8 +892,21 @@ class ScaleTool(Tool):
                 from core.history import ScaleImagePlanesCommand
                 cmds.append(ScaleImagePlanesCommand(images, anchor, packed,
                                                     box_axes))
+            if clouds and all(float(f) != 0.0 for f in fs):
+                # Per axis and negative (a mirror) are fine; a 0 is refused
+                # before it gets here — this only keeps it so.
+                from core.history import TransformPointCloudsCommand
+                cmds.append(TransformPointCloudsCommand(
+                    clouds, TransformPointCloudsCommand.scaling(
+                        anchor, packed, box_axes)))
             if not cmds:
                 return None
+            # A dynamic component is redrawn at its new size, in this step.
+            from core.dynamic.scale import redraw_command
+            for g in groups:
+                redraw = redraw_command(scene, g)
+                if redraw is not None:
+                    cmds.append(redraw)
             return cmds[0] if len(cmds) == 1 else CompoundCommand(cmds)
 
         changed = any(abs(f - 1.0) > 1e-9 for f in factors)
@@ -869,6 +921,7 @@ class ScaleTool(Tool):
         self._anchor = None
         self._factors = (1.0, 1.0, 1.0)
         self._orig_v = None                 # the operation is over
+        self._orig_pc = []
         self._box_version = -1              # geometry moved: rebuild the box
         self._refresh_box(viewport)
         viewport.update()
@@ -884,7 +937,9 @@ class ScaleTool(Tool):
         self._positions = []
         self._verts = []
         self._images = []
+        self._clouds = []
         self._orig_v = None
+        self._orig_pc = []
         self._box_version = -1
         self._grabbed_px = None
         self._moved = False

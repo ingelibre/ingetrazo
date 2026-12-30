@@ -68,6 +68,10 @@ class _FakeLocale:
 
 @pytest.fixture
 def system_is_french(monkeypatch):
+    # Modules that take QLocale by name are imported first: imported
+    # while it is patched, they would keep the fake for good (the start
+    # window's recent files then failed in later tests).
+    import views.templates_dialog  # noqa: F401
     monkeypatch.setattr(QtCore, "QLocale", _FakeLocale)
 
 
@@ -81,7 +85,7 @@ def test_unset_or_system_follows_the_os_and_a_pinned_one_stays(system_is_french)
 @pytest.fixture
 def prefs(tmp_path, monkeypatch, system_is_french):
     """A throwaway settings file, the app running in French as the
-    system's, and the restart notes counted instead of shown."""
+    system's, and any message box counted instead of shown."""
     path = tmp_path / "prefs.ini"
     monkeypatch.setattr(prefs_mod, "QSettings",
                         lambda: QSettings(str(path), QSettings.IniFormat))
@@ -126,6 +130,7 @@ def test_going_back_to_the_system_language_is_saved(prefs):
     assert QSettings(str(path), QSettings.IniFormat).value("language") == "system"
     # The system's language is the one running: nothing to restart for.
     assert notes == []
+    assert dlg._lang_note.isHidden()
     assert i18n.current_language() == "fr"
 
 
@@ -133,9 +138,12 @@ def test_pinning_another_language_over_the_system_one_asks_a_restart(prefs):
     path, notes = prefs
     dlg = PreferencesDialog(_Win())
     dlg._lang.setCurrentIndex(dlg._lang.findData("de"))
-    dlg.accept()
+    # Saved at once; the restart is asked by a note beside the box, not
+    # by a message box on every pick.
     assert QSettings(str(path), QSettings.IniFormat).value("language") == "de"
-    assert len(notes) == 1
+    assert not dlg._lang_note.isHidden()
+    assert notes == []
+    dlg.accept()
     assert i18n.current_language() == "de"
 
 

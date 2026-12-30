@@ -4,6 +4,7 @@
 become one curve, picked whole like a circle, every point kept where it
 is. Undo gives each edge back the curve it had."""
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import math
 import os
@@ -176,7 +177,7 @@ def test_right_click_offers_it_on_loose_segments_not_on_one_curve(
             menu.opened.clear()
             sc.select(sel)
             win.show_viewport_context_menu(QPoint(0, 0))
-            return [a.text() for a in menu.opened[0].actions()]
+            return [a.text() for a in flat(menu.opened[0])]
         assert "Weld Edges" in entries(run)
         assert "Weld Edges" not in entries(arc)     # already one curve
         assert "Weld Edges" not in entries(run[:1])

@@ -37,6 +37,7 @@ def _composer(paths):
     frame.view_key = "std:top"
     frame.x_mm, frame.y_mm, frame.w_mm, frame.h_mm = 10.0, 10.0, 200.0, 100.0
     frame.scale_n = 1000.0                 # 1 mm of paper per metre
+    frame.annotations = False              # paths need no opt-in
     return composer, frame, host
 
 

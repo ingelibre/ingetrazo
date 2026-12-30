@@ -10,6 +10,8 @@ layout(location=7) in vec4 a_model0;
 layout(location=8) in vec4 a_model1;
 layout(location=9) in vec4 a_model2;
 layout(location=10) in vec4 a_model3;
+layout(location=11) in vec3 a_layer_color;
+layout(location=12) in vec3 a_line_color;
 uniform mat4 u_mvp;
 out EdgeVertex {
     vec3 world;
@@ -19,6 +21,8 @@ out EdgeVertex {
     vec3 info;
     vec4 dash0;
     vec4 dash1;
+    vec3 layer_color;
+    vec3 linetype_color;
 } edge;
 void main() {
     mat4 model = mat4(a_model0, a_model1, a_model2, a_model3);
@@ -33,5 +37,7 @@ void main() {
     edge.info = a_info;
     edge.dash0 = a_dash0;
     edge.dash1 = a_dash1;
+    edge.layer_color = a_layer_color;
+    edge.linetype_color = a_line_color;
     gl_Position = u_mvp * world;
 }

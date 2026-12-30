@@ -41,7 +41,15 @@ Without a section-cut color override, cut lines follow the style's edge color.
 
 **Section cut width** ranges from 1 to 20 screen pixels (default 2.5). Width stays
 constant in perspective and parallel views and scales with exported line pens.
-The existing **Section Fill** switch and color remain below these controls.
+The **Section Fill** switch and color are below these controls.
+
+**Fill**, under the switch, is what the section cuts are filled with: **Solid**,
+**Hatched 45°**, **Cross-hatched** or **Layers' hatches** (each layer's cut with the
+hatch the Layers panel gives it). It applies to every cut set to **As the style**,
+the new ones included. A cut can have a fill of its own (Browser ▸ right-click the
+plane ▸ **Fill of this cut**); when some do, the panel says how many, and **Use this
+one on all** puts them back to the style's fill in one undo step, keeping a color of
+their own. Section Fill off leaves every cut unfilled.
 
 The visibility checkboxes control hidden geometry, section planes, section cuts,
 guides and model axes. They share their live state with the View/Camera menus.

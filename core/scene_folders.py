@@ -27,8 +27,9 @@ def folders_of(scene) -> list[str]:
            if isinstance(f, str) and f]
     out = list(dict.fromkeys(out))
     for v in getattr(scene, "saved_views", None) or ():
-        if v.folder and v.folder not in out:
-            out.append(v.folder)
+        folder = getattr(v, "folder", None)
+        if folder and folder not in out:
+            out.append(folder)
     return out
 
 
@@ -52,7 +53,8 @@ def folder_parent(scene, name: str) -> str | None:
 
 def folder_of(scene, view) -> str | None:
     """The folder ``view`` is shown in (``None``: at the top)."""
-    return view.folder if view.folder in folders_of(scene) else None
+    folder = getattr(view, "folder", None)
+    return folder if folder in folders_of(scene) else None
 
 
 def subfolders(scene, name: str | None, deep: bool = False) -> list[str]:

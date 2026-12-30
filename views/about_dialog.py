@@ -40,15 +40,19 @@ STARRED = frozenset({
 CONTRIBUTORS = [
     ("Pedro Caeiro",
      "Draftsman. Pull requests and dozens of issue reports from daily "
-     "drafting work: much of how IngeTrazo draws today.",
+     "drafting work: much of how IngeTrazo draws today. Real arcs and "
+     "circles in the DXF that extensions write.",
      "https://github.com/pacaeiro"),
     ("Gabriel Rodríguez Arregin",
      "Architect. The units system, the Browser, Layers 2.0, the Solid "
-     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ Axes, "
-     "soft ambient occlusion, round curved surfaces, view layouts, scenes "
-     "as tabs, cleaner exports and many everyday editing tools. And for "
-     "0.6.2: the North tool, camera settings, scene transitions with video "
-     "and the view as layered SVG.",
+     "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ "
+     "Axes, soft ambient occlusion, round curved surfaces, view "
+     "layouts, scenes as tabs, cleaner exports and many everyday "
+     "editing tools. And for 0.6.2: the North tool, camera settings, "
+     "scene transitions with video and the view as layered SVG. In "
+     "0.6.5, materials for the render with a gallery of finishes, "
+     "Blender passes, the look of shadows, the angular dimension, "
+     "live booleans and Split with Plane.",
      "https://github.com/canalsecuario-blip"),
     ("Félix Riestra",
      "The macOS package: IngeTrazo for Mac. Components that come apart "
@@ -110,7 +114,7 @@ CONTRIBUTORS = [
     ("FG-RVT",
      "Push/Pull usability: a preselected face arms the tool, the real "
      "result previewed on split faces, the distance kept ready to "
-     "retype.",
+     "retype. Point clouds moved and snapped like any object.",
      "https://github.com/FG-RVT"),
     ("Guy Wydouw",
      "Fixes for macOS (text layout, frame colours) and faces kept the "
@@ -127,7 +131,8 @@ CONTRIBUTORS = [
      "German translation of the interface.",
      "https://github.com/PESI3D"),
     ("Yann Steffan",
-     "French translation of the interface.",
+     "French translation of the interface. In 0.6.5, the report of "
+     "the AI bridge losing a busy document.",
      "https://github.com/YannFR81"),
     ("Piotr Szmitkowski",
      "Polish translation of the interface.",
@@ -146,7 +151,9 @@ CONTRIBUTORS = [
      "https://github.com/PRIDA-TAKON"),
     ("ChangWoo Lee",
      "Korean translation of the interface, and the AI key from an "
-     "environment variable. In 0.6.2, soft shadows and fixes for macOS.",
+     "environment variable. In 0.6.2, soft shadows and fixes for "
+     "macOS. In 0.6.5, Korean completed, also in the Windows "
+     "installer. In 0.6.6, two tests made to pass on macOS (#1876).",
      "https://github.com/ultracat"),
     ("nonasige-ui",
      "Japanese translation of the interface.",
@@ -160,7 +167,7 @@ CONTRIBUTORS = [
      "Fixes for the location map, Move's rotation grips, typed values, "
      "the Line tool, snapping, long thin rectangles, .skp thumbnails and "
      "the extension manager's downloads on Windows, and DWG conversion "
-     "with a Cancel button.",
+     "with a Cancel button. DXF export in the document's units.",
      "https://github.com/pkoska"),
     ("Kone Venkatesh",
      "Fixes deep in the modelling core: windows cut at a box's corner, "
@@ -171,18 +178,21 @@ CONTRIBUTORS = [
      "https://github.com/clinta"),
     ("nicolasmarc",
      "DXF polyface and mesh entities imported as faces, merged part by "
-     "part.",
+     "part. The request that started the game engine for "
+     "extensions.",
      "https://github.com/nicolasmarc"),
     ("BastelBaus",
-     "DAE and .skp imports that keep the file's groups, nested and named, "
-     "BIM tags inside groups and Help ▸ Documentation.",
+     "DAE and .skp imports that keep the file's groups, nested and "
+     "named, BIM tags inside groups and Help ▸ Documentation. In "
+     "0.6.5, 39 more IFC classes and Expand all / Collapse all. In 0.6.6, the BIM table, plan sets, linked PDF indexes and sheets over the AI bridge.",
      "https://github.com/BastelBaus"),
     ("David",
      "The choice of tool cursor: the tool's icon, a crosshair or an "
      "arrow.",
      "https://github.com/Booshdag-io"),
     ("Matt Van Horn",
-     "A fix for the AI Assistant crash in the Flatpak.",
+     "A fix for the AI Assistant crash in the Flatpak. In 0.6.5, cuts "
+     "into an inner corner and subtracted cylinders that stay solid.",
      "https://github.com/mvanhorn"),
     ("Luis Romo",
      "Offset with its distance live in the measurements box, ready to "
@@ -191,7 +201,8 @@ CONTRIBUTORS = [
     ("Victor Crespo",
      "A confirmation before installing an extension nobody has reviewed, "
      "safer archives from outside, COLLADA export with groups and tags, "
-     "and fixes for copies and undone imports.",
+     "and fixes for copies and undone imports. And the design of the "
+     "radial menu: fixed sectors and a held key for the tools.",
      "https://github.com/vicc3d"),
     ("APBureauEtude",
      "OBJ and MTL files read and written as UTF-8 on every system, the "
@@ -233,7 +244,8 @@ CONTRIBUTORS = [
     ("tony1233200",
      "Fixes for reopened dimensions, New's materials, the extension "
      "manager, face areas, textures on rotated groups, unnamed groups "
-     "and .skp scale, and a faster viewer.",
+     "and .skp scale, and a faster viewer. Cut Opening's layers, and "
+     "Camera from Photo no longer mirrored.",
      "https://github.com/tony1233200"),
     ("Bogdan Demchenko",
      "Extension toolbars back in place at start-up, the Rectangle's "
@@ -250,7 +262,8 @@ CONTRIBUTORS = [
      "Reports on snapping, the Rectangle and pasting.",
      "https://github.com/xcd-droid"),
     ("Oleksandr Bolotov",
-     "Ukrainian translation of the interface.",
+     "Ukrainian translation of the interface. The request for "
+     "hinges.",
      "https://github.com/bolotov"),
     ("Amer Alhlhli",
      "Arabic translation of the interface: the first right-to-left one.",
@@ -281,7 +294,8 @@ CONTRIBUTORS = [
      "Levels: heights in the document's units.",
      "https://github.com/consumr"),
     ("David Mavrov",
-     "The Bulgarian translation.",
+     "The Bulgarian translation. In 0.6.4, five more translations, "
+     "and in 0.6.5, radius and diameter dimensions. In 0.6.6, seven translations polished (#1884).",
      "https://github.com/davidsmavrov-debug"),
     ("KuoYaMu",
      "The Traditional Chinese translation.",
@@ -314,15 +328,19 @@ CONTRIBUTORS = [
      "copies (#1148).",
      "https://github.com/mle-gall"),
     ("moominot",
-     "The Catalan translation (#1497) and the Location tab of Model "
-     "Info (#1502).",
+     "Render Studio, IngeTrazo's main render since 0.6.5: looks, "
+     "one-click lights, a live preview, materials and sections for "
+     "Blender. The Catalan translation (#1497) and the Location tab "
+     "of Model Info (#1502). In 0.6.5, also Enscape lights from .skp "
+     "files, per-scene data for extensions and Cut Opening flush with "
+     "the wall. In 0.6.6, Cut Opening through layered walls, a faster Render Studio live view and dynamic components kept in .skp export.",
      "https://github.com/moominot"),
     ("renancadastros01-gif",
      "Push/Pull bases kept with Ctrl stay sound and cracked results "
-     "are refused (#1155).",
+     "are refused (#1155). In 0.6.6, section planes and scenes written to IFC as drawings (#1907).",
      "https://github.com/renancadastros01-gif"),
     ("Henry Salinas Flores",
-     "Camera roll with a 3D mouse (#1406).",
+     "Camera roll with a 3D mouse (#1406). In 0.6.6, navigation with a gamepad (#1913).",
      "https://github.com/salinashf"),
     ("sneffetsd",
      "A preference to swap orbit and pan on the middle button "
@@ -366,6 +384,52 @@ CONTRIBUTORS = [
     ("Spirou4D",
      "The report of groups and components that could not be rotated.",
      "https://github.com/Spirou4D"),
+    ("Ronaldo Alves",
+     "Sheets: a shape's size typed while drawing it, and pictures that "
+     "resize in proportion. In 0.6.6, title-block fields in every language and restoring a picture's proportions.",
+     "https://github.com/ronaldogalves"),
+    ("Debarghya Saha",
+     "Sheets: lines drawn and stretched by their two ends.",
+     "https://github.com/debarghyaRONIN"),
+    ("Felipe Breia",
+     "The idea of the interface contest and its most voted proposal: the "
+     "radial menu.",
+     "https://github.com/Felipe-Breia"),
+    ("BOBOROSE28",
+     "The reports of a texture tint that froze the window and of "
+     "softened edges that did not show.",
+     "https://github.com/BOBOROSE28"),
+    ("lutrigame-code",
+     "The report of the Rectangle's square suggestion pulling it off a "
+     "snap.",
+     "https://github.com/lutrigame-code"),
+    ("FirstLine 3D",
+     "The report of a subtracted cylinder that left an open result.",
+     "https://github.com/firstline3d"),
+    ("이유노 (Leeyuno0419)",
+     "A standard sheet view shows the whole model through a live section box (#1886).",
+     "https://github.com/Leeyuno0419"),
+    ("ToS (SteBuTOS)",
+     "STL export of the selected objects only (#1873).",
+     "https://github.com/SteBuTOS"),
+    ("Dmitry Wolf",
+     "The report of the Mac trackpad zooming out much faster than in (#1887).",
+     "https://github.com/diimdeep"),
+    ("jftabellano-hub",
+     "The report of rings inside a raised frame that would not push up (#1853).",
+     "https://github.com/jftabellano-hub"),
+    ("Flávio Martil",
+     "The Linux ARM64 packages (#1918).",
+     "https://github.com/flaviomartil"),
+    ("sebaapg1",
+     "Two fingers on the Mac trackpad pan the view (#1938).",
+     "https://github.com/sebaapg1"),
+    ("Jaceguay Zukoski",
+     "The report of Push/Pull flattening finely segmented outlines (#1942).",
+     "https://github.com/jaceguay"),
+    ("j-or-ge",
+     "The report of Push/Pull leaving some faces without volume (#1946).",
+     "https://github.com/j-or-ge"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.

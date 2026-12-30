@@ -298,7 +298,7 @@ def scene_usage(scene) -> dict:
 def sheets_shape(scene) -> tuple:
     """A fingerprint of everything the Sheets tab lists."""
     return (tuple(v.name for v in getattr(scene, "saved_views", None) or ()),
-            tuple((c.name, c.paper,
+            tuple((c.name, c.paper, c.page_size_mm(),
                    tuple((f.view_key, f.scale_n, id(f)) for f in c.frames))
                   for c in getattr(scene, "compositions", None) or ()))
 
@@ -398,20 +398,6 @@ def in_component(groups, group) -> bool:
             return True
         g = up.get(id(g))
     return False
-
-
-def editing_inside_component(scene) -> bool:
-    """Whether the open group is a component, or sits inside one: what is
-    made there would change a shared definition, so Make Group and Make
-    Component refuse there, as the Browser's drag and drop does. An open
-    component instance has lost its matrix for the session (it edits a
-    world copy), so the edit stack says it, not ``is_component``."""
-    stack = getattr(scene, "_edit_stack", None) or ()
-    if any(lvl.get("share") is not None or lvl.get("definition") is not None
-           for lvl in stack):
-        return True
-    ctx = getattr(scene, "edit_group", None)
-    return ctx is not None and in_component(scene.groups, ctx)
 
 
 def reparent_problem(groups, chosen, target) -> str | None:

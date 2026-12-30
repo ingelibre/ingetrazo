@@ -8,6 +8,7 @@ menú contextual ofrecía agrupar, ocultar aristas, cortar, copiar y borrar,
 pero no invertir.
 """
 from __future__ import annotations
+from tests.menu_flat import flat
 
 import os
 
@@ -58,7 +59,7 @@ def _entradas(win, monkeypatch, seleccion):
     win.viewport.scene.select(list(seleccion))
     win.show_viewport_context_menu(QPoint(0, 0))
     assert _MenuSinModal.abiertos, "no se llegó a abrir ningún menú"
-    return [a.text() for a in _MenuSinModal.abiertos[0].actions()]
+    return [a.text() for a in flat(_MenuSinModal.abiertos[0])]
 
 
 def _cara(scene):
@@ -68,6 +69,19 @@ def _cara(scene):
 def test_con_una_cara_seleccionada_el_menu_ofrece_invertir(ventana, monkeypatch):
     cara = _cara(ventana.viewport.scene)
     assert "Reverse Faces" in _entradas(ventana, monkeypatch, [cara])
+
+
+def test_el_menu_de_una_cara_es_corto_y_no_se_agrupa(ventana, monkeypatch):
+    """Como Blender y el otro programa (Marco, 17-12): lo de una cara queda a
+    la vista; solo un menú largo, el de un componente, se agrupa."""
+    from views.main_window import CONTEXT_LONG
+    _entradas(ventana, monkeypatch, [_cara(ventana.viewport.scene)])
+    arriba = [a for a in _MenuSinModal.abiertos[0].actions()
+              if not a.isSeparator()]
+    textos = [a.text() for a in arriba]
+    assert len(arriba) <= CONTEXT_LONG
+    assert "Reverse Faces" in textos and "Orient Faces" in textos
+    assert "Faces" not in textos
 
 
 def test_solo_con_aristas_no_aparece(ventana, monkeypatch):
@@ -114,7 +128,7 @@ def test_align_view_from_face_menu(ventana, monkeypatch, vertices):
     camera.set_projection("parallel")
     distance = camera.distance
     assert "Align View" in _entradas(ventana, monkeypatch, [face])
-    next(a for a in _MenuSinModal.abiertos[-1].actions()
+    next(a for a in flat(_MenuSinModal.abiertos[-1])
          if a.text() == "Align View").trigger()
     assert (camera.target - face.centroid()).length() < 1e-5
     assert QVector3D.dotProduct(camera.forward(), face.normal()) < -0.99999
@@ -167,9 +181,9 @@ def test_align_view_in_nested_transformed_component(ventana, monkeypatch):
     _MenuSinModal.abiertos.clear()
     monkeypatch.setattr(mw, "QMenu", _MenuSinModal)
     ventana.viewport.contextMenuEvent(
-        QContextMenuEvent(QContextMenuEvent.Mouse, pos, pos))
+        QContextMenuEvent(QContextMenuEvent.Keyboard, pos, pos))
     assert face in scene.selection
-    next(a for a in _MenuSinModal.abiertos[-1].actions()
+    next(a for a in flat(_MenuSinModal.abiertos[-1])
          if a.text() == "Align View").trigger()
     assert (camera.target - expected_center).length() < 1e-5
     assert QVector3D.dotProduct(camera.forward(), expected_normal) < -0.99999

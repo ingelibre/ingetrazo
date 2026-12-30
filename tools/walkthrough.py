@@ -158,6 +158,69 @@ def _handoff(viewport, key: str) -> None:
         activate(key)
 
 
+#: A game pad while walking (Walk, First Person): the look stick at full
+#: tilt turns the head this many degrees a second.
+PAD_TURN_DEG_PER_S = 140.0
+PAD_TILT_DEG_PER_S = 90.0
+
+
+class _PadWalk:
+    """Walking with a game pad, as games do: the left stick walks (pushed
+    part way, slower) and strafes, the right stick turns the head, L3 runs
+    until the stick rests, X held goes through walls; with ``fly``, RB and
+    LB go up and down. The window hands the pad over while the tool is
+    active (``MainWindow._gamepad_to_walk``), dead zone and curve applied."""
+    fly = False
+
+    def _pad_state(self):
+        st = self.__dict__.get("_pad")
+        if st is None:
+            st = self._pad = {"run": False, "through": False, "up": 0}
+        return st
+
+    def on_gamepad(self, viewport, sample, dt) -> bool:
+        st = self._pad_state()
+        cam = viewport.camera
+        rx, ry = float(sample.right_x), float(sample.right_y)
+        if rx or ry:
+            cam.turn(rx * PAD_TURN_DEG_PER_S * dt, ry * PAD_TILT_DEG_PER_S * dt)
+        f, r = float(sample.left_y), float(sample.left_x)
+        up = st["up"] if self.fly else 0
+        if not (f or r):
+            st["run"] = False
+        if not (f or r or up):
+            return True
+        amount = max(0.35, min(1.0, math.hypot(f, r))) if (f or r) else 1.0
+        speed = self.WALK_SPEED * (self.RUN_FACTOR if st["run"] else 1.0) * amount
+        forward = _level_heading(cam)
+        side = QVector3D.crossProduct(forward, _UP).normalized()
+        direction = forward * f + side * r + _UP * up
+        if direction.lengthSquared() < 1e-12:
+            return True
+        delta = direction.normalized() * (speed * dt)
+        h = eye_height()
+        through = st["through"]
+        if not through and _blocked(viewport, cam.eye(), delta, h,
+                                    self.CLEARANCE, self.KNEE):
+            return True
+        cam.move_eye(delta)
+        if not through and not up:
+            _follow_floor(viewport, h, self.STEP_UP)
+        return True
+
+    def on_gamepad_button(self, viewport, name, down) -> bool:
+        st = self._pad_state()
+        if name == "x":
+            st["through"] = bool(down)
+        elif name == "left_stick" and down:
+            st["run"] = not st["run"]
+        elif self.fly and name in ("rb", "lb"):
+            st["up"] = (1 if name == "rb" else -1) if down else 0
+        else:
+            return False                 # the window's own button actions
+        return True
+
+
 class _EyeTool(Tool):
     """What the three share: no snap markers on the model, the eye height
     in the Measurements box, and «Eye height» typed there moves the eye."""
@@ -332,7 +395,7 @@ class LookAroundTool(_EyeTool):
         self._last_px = None
 
 
-class WalkTool(_EyeTool):
+class WalkTool(_PadWalk, _EyeTool):
     name = "Walk"
     #: Pixels of drag from the crosshair for full walking speed, the speed
     #: itself (m/s), and how much faster Ctrl runs.
@@ -485,7 +548,7 @@ class WalkTool(_EyeTool):
         painter.drawEllipse(QPointF(x, y), 4.0, 4.0)
 
 
-class FirstPersonTool(_EyeTool):
+class FirstPersonTool(_PadWalk, _EyeTool):
     """Walking as a game plays it — a mode of its own next to Walk, which
     stays classic. W/A/S/D walk and strafe, Q/E go down and up, Shift
     runs, Alt goes through walls; a drag of either mouse button turns the
@@ -503,6 +566,7 @@ class FirstPersonTool(_EyeTool):
     ``_follow_floor``). Q/E fly and leave the floor alone; the next step
     on the ground brings the eye back to its height above it."""
     name = "First Person"
+    fly = True
     description = (
         "Walk as in a game: W, A, S and D move, the mouse turns the "
         "head.")

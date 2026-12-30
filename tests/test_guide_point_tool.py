@@ -7,6 +7,7 @@ The point is the same :class:`core.guide.Guide` the Tape leaves in its
 to by the drawing tools, undone, saved, swept by Edit ▸ Delete Guides.
 """
 from __future__ import annotations
+from tests.menu_flat import deep
 
 import json
 import math
@@ -75,7 +76,7 @@ def test_the_tool_is_on_the_annotate_bar_and_in_the_tools_menu(win):
     assert action in win.toolbars["annotate"].actions()
     tools_menu = next(a.menu() for a in win.menuBar().actions()
                       if a.menu() is not None
-                      and action in a.menu().actions())
+                      and action in deep(a.menu()))
     assert tools_menu is not None
 
 

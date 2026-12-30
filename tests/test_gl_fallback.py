@@ -177,3 +177,29 @@ def test_the_probe_drops_warnings_but_lets_a_fatal_through(capsys):
     err = capsys.readouterr().err
     assert "noise" not in err
     assert "Could not initialize GLX" in err
+
+
+def test_windows_leaves_the_version_out_of_the_default_format(monkeypatch):
+    """#1830: on Windows/NVIDIA a default format asking for 3.3 warped the
+    whole window into a black triangle. Windows leaves it out; elsewhere it
+    stays; the probe still checks 3.3, the viewport's own request."""
+    from PySide6.QtGui import QSurfaceFormat
+    import main
+    from core import gl_fallback
+    before = QSurfaceFormat.defaultFormat()
+    try:
+        monkeypatch.setattr(main.sys, "platform", "win32")
+        main._configure_surface_format()
+        fmt = QSurfaceFormat.defaultFormat()
+        assert (fmt.majorVersion(), fmt.minorVersion()) < (3, 3)
+        assert fmt.profile() == QSurfaceFormat.CoreProfile
+        assert fmt.depthBufferSize() == 24
+        probe = gl_fallback._with_viewport_version(fmt)
+        assert (probe.majorVersion(), probe.minorVersion()) == (3, 3)
+        assert probe.depthBufferSize() == 24
+        monkeypatch.setattr(main.sys, "platform", "linux")
+        main._configure_surface_format()
+        fmt = QSurfaceFormat.defaultFormat()
+        assert (fmt.majorVersion(), fmt.minorVersion()) == (3, 3)
+    finally:
+        QSurfaceFormat.setDefaultFormat(before)

@@ -18,6 +18,27 @@ from views import viewport as viewport_module
 from views.viewport import interaction as interaction_module
 
 
+@pytest.fixture(autouse=True)
+def _only_this_test_s_viewports():
+    """The Alt watcher tells every live viewport, and the first one in
+    Paint takes the tap. A MainWindow an earlier file left alive in Paint
+    took these taps and armed ITS eyedropper button instead: the shared
+    PaintTool.sample_armed then made the next file's clicks sample instead
+    of paint (test_material_opacity_slider failed in CI shard 2/3, 12-26).
+    Each test here hears only the viewports it builds; the others come
+    back after it. Same repair as tests/test_paint_alt_pointer.py."""
+    import weakref
+
+    from views.viewport import Viewport, _AltWatch
+    Viewport(None)                      # the watcher exists from here on
+    watch = _AltWatch._instance
+    kept = watch._viewports
+    watch._viewports = weakref.WeakSet()
+    yield
+    for viewport in kept:
+        watch._viewports.add(viewport)
+
+
 @pytest.fixture
 def vp(monkeypatch):
     monkeypatch.setattr(interaction_module, "sys", SimpleNamespace(platform="darwin"))

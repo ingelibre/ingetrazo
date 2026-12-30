@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from core.layers import DEFAULT_LAYER, linetype_pattern
+from core.layers import DEFAULT_LAYER, layer_color, linetype_color, linetype_pattern
 from core.profile_edges import edge_normal_sign, plan_normal_signs
 
 # Per vertex: position, material RGB, normals of two adjacent faces,
-# soft flag, boundary flag, dash count, and up to eight dash lengths.
-EDGE_FLOATS = 23
+# soft flag, boundary flag, dash count, up to eight dash lengths, the
+# layer's RGB and its line type's own RGB (-1: none, the style's colour).
+EDGE_FLOATS = 29
 AXIS_COLORS = ((0.85, 0.20, 0.20), (0.20, 0.65, 0.25), (0.20, 0.35, 0.90))
 
 
@@ -39,13 +40,23 @@ def edge_dashes(linetype, scene) -> tuple:
                  for i, v in enumerate(pattern))
 
 
+def shadow_dashes_px(style, scene, scale: float = 1.0) -> tuple:
+    """The style's shadow line type (hatching and outline) as dash, gap…
+    lengths in pixels — four per paper millimetre, as the edges draw a
+    layer's line type — times ``scale``; empty for a continuous line."""
+    pattern = edge_dashes(getattr(style, "shadow_linetype", "continuous"), scene)
+    return tuple(v * 4.0 * scale for v in pattern)
+
+
 def needs_edge_renderer(style, scene) -> bool:
     """Keep the original fast path for an unchanged, solid-color style."""
     return (style.edge_color_mode != "same" or style.depth_cue
             or style.extensions or style.endpoints
+            or getattr(style, "hand_drawn", False)
             or (style.profiles and (style.profile_width != 1
                                     or style.profile_cap != "butt" or not style.edges))
             or (style.dashes and any(layer.linetype != "continuous"
+                                     or linetype_color(layer.linetype, scene) is not None
                                      for layer in scene.layers)))
 
 
@@ -192,6 +203,7 @@ def edge_vertices(mesh, scene, paint=None, inherited_layer=None, average=None) -
     data = np.zeros((count, 2, EDGE_FLOATS), dtype=np.float32)
     data[:, :, :3] = points
     data[:, :, 3:6] = -1.0
+    data[:, :, 23:29] = -1.0
     data[:, :, 12] = np.asarray(soft)[:, None]
     lengths = starts[1:] - starts[:-1]
     data[:, :, 13] = (lengths != 2)[:, None]
@@ -220,6 +232,15 @@ def edge_vertices(mesh, scene, paint=None, inherited_layer=None, average=None) -
             # The layer stores millimeters on paper. Four screen pixels per
             # millimeter keeps its pattern legible at every model zoom.
             data[i, :, 15:15 + len(pattern)] = np.asarray(pattern) * 4.0
+            # Colour by layer: the default layer with no colour picked keeps
+            # the style's (its automatic white would vanish on paper).
+            if layer.color is not None or layer.name != DEFAULT_LAYER:
+                data[i, :, 23:26] = layer_color(layer)
+            # A line type with a colour of its own inks its lines with it,
+            # whatever their layer: a membrane red, a gas line yellow.
+            own = linetype_color(layer.linetype, scene)
+            if own is not None:
+                data[i, :, 26:29] = own
     keep &= np.isfinite(points).all(axis=(1, 2))
     keep &= np.linalg.norm(points[:, 1] - points[:, 0], axis=1) > 1e-12
     return np.ascontiguousarray(data[keep].reshape((-1, EDGE_FLOATS)))

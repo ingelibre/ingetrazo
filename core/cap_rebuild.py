@@ -540,6 +540,50 @@ def _union_outline_py(solid_regions_xy, keep_segs=None) -> list:
     return result
 
 
+def _first_hit(packed, origin: QVector3D, direction: QVector3D):
+    """Distance along ``direction`` from ``origin`` to the nearest triangle
+    of ``packed`` it crosses, or ``None`` (batched Möller–Trumbore)."""
+    import numpy as np
+    if packed is None or not packed.a.shape[0]:
+        return None
+    o = np.array([origin.x(), origin.y(), origin.z()])
+    d = np.array([direction.x(), direction.y(), direction.z()])
+    e1, e2 = packed.e1, packed.e2
+    h = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    sv = o - packed.a
+    uu = np.einsum("ij,ij->i", sv, h) * inv
+    q = np.cross(sv, e1)
+    vv = (q @ d) * inv
+    t = np.einsum("ij,ij->i", e2, q) * inv
+    hit = ok & (uu >= 0.0) & (vv >= 0.0) & (uu + vv <= 1.0) & (t > 1e-9)
+    if not hit.any():
+        return None
+    return float(t[hit].min())
+
+
+def _open_well(packed, ip: QVector3D, into: QVector3D, rng) -> bool:
+    """Whether the material parity reads under ``ip`` (along ``into``, away
+    from the plane) is a loose sheet's doing rather than a solid's: the
+    crossing it counted is a flat face lying at the bottom of an open well
+    — a panel left flat inside a ring pushed up around it (#1853). A point
+    really inside a solid reads material sideways too; one in a well sees
+    the well's walls in pairs and reads empty. Asked halfway down to the
+    first face along ``into``, sideways in four directions."""
+    t = _first_hit(packed, ip + into * _SAMPLE_OFF, into)
+    if t is None:
+        return False
+    mid = ip + into * (_SAMPLE_OFF + t / 2.0)
+    u, v = plane_basis(into)
+    empty = 0
+    for d in (u, -u, v, -v):
+        if ray_parity_outside(mid, d, None, rng, packed=packed) is True:
+            empty += 1
+    return empty >= 3
+
+
 def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
                   fresh=(), keep_mode: bool = False,
                   removing: bool = True, op=None,
@@ -760,6 +804,7 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
                   for outer, holes in regions_3d]
     # Every region's sample point in one native call; None = ask one by one.
     test_points = _region_test_points(regions_xy)
+    well_rng = random.Random(98765)       # apart: the main draws stay as they were
     for ri, (outer_xy, holes_xy) in enumerate(regions_xy):
         ip_xy = (test_points[ri] if test_points is not None
                  else _region_test_point(outer_xy, holes_xy))
@@ -771,6 +816,19 @@ def rebuild_plane(mesh, origin: QVector3D, normal: QVector3D,
             ip - normal * _SAMPLE_OFF, -normal, None, rng,
             packed=packed) is False
         if mat_plus != mat_minus:
+            # A region no face covers, old or this push's, gets a face only
+            # where a solid really closes on it. Parity alone saw «material»
+            # over the open well a ring leaves around a flat panel — the
+            # panel at its bottom is one crossing — and capped the well: the
+            # panel vanished under a lid at the ring's height (#1853).
+            if (not any(_poly_covers(poly, ip_xy)
+                        for poly, _ in old_polys)
+                    and not any(_poly_covers(poly, ip_xy)
+                                for poly, _ in fresh_cover_polys)
+                    and _open_well(packed, ip,
+                                   normal if mat_plus else -normal,
+                                   well_rng)):
+                continue
             solid_by_side[mat_plus].append((outer_xy, holes_xy))
             continue
         decl = {p for poly, p in fresh_polys if _poly_covers(poly, ip_xy)}

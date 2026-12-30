@@ -84,6 +84,7 @@ from core.topology import (
     classify_push_edge,
     heal_overlapping_faces,
     loop_inside_face,
+    _SPLIT_TOLERANCE,
     _segment_on_face_boundary,
     refine_loop_with_points,
     LoopPoints,
@@ -162,6 +163,45 @@ def _boundary_cracks(mesh) -> int:
     push must not add an edge that breaks that."""
     return sum(1 for e in mesh.edges
                if sum(1 for f in e.faces if not f.interior) % 2)
+
+
+def _position_keys(points) -> frozenset:
+    """The positions of ``points`` as rounded tuples, to match loops made of
+    different vertex objects."""
+    return frozenset((round(p.x(), 4), round(p.y(), 4), round(p.z(), 4))
+                     for p in points)
+
+
+def _close_uncovered_hole(mesh, rim: frozenset) -> bool:
+    """Fill the hole a pulled base leaves uncovered.
+
+    A pit pushed down to the solid's bottom plane is left as a flat floor
+    lying over a hole of the same shape in the bottom face: the floor faces
+    up, the bottom around it faces down, and the outside is on both sides
+    of the floor. Pulling the floor back up takes it away, and the hole in
+    the bottom face is left open on every edge, so the push was refused,
+    at any distance. The material now stands on that plane, so the hole is
+    filled: the bottom face loses it. Only a hole with exactly the pulled
+    base's rim and nothing else on its edges is filled. Returns whether one
+    was."""
+    filled = False
+    for f in list(mesh.faces):
+        for loop in list(f.hole_loops):
+            if _position_keys(v.position for v in loop) != rim:
+                continue
+            n = len(loop)
+            edges = [mesh.find_edge(loop[i], loop[(i + 1) % n])
+                     for i in range(n)]
+            if not all(e is not None and e.faces == [f] for e in edges):
+                continue
+            mesh.remove_hole(f, loop)
+            for e in edges:
+                if not e.faces:
+                    mesh.remove_edge(e)
+            filled = True
+    if filled:
+        mesh.prune_orphan_vertices()
+    return filled
 
 
 def _drop_stranded_partitions(mesh) -> bool:
@@ -587,6 +627,39 @@ def _within_segment(seg, outer, tol: float = 1e-5) -> bool:
     return True
 
 
+def _sees_through(viewport) -> bool:
+    """True when the view draws faces see-through (X-ray, wireframe)."""
+    style = getattr(viewport, "_effective_style", None)
+    if style is None:
+        return False
+    from core.style import sees_through_faces
+    try:
+        return bool(sees_through_faces(style()))
+    except Exception:  # noqa: BLE001 — a bare stand-in viewport (tests)
+        return False
+
+
+def _pick_pushable(viewport, x: float, y: float):
+    """The face under the cursor as ``(face, group_or_None)``, as
+    ``pick_face_any`` gives it — but when the view sees through faces
+    (X-ray, wireframe) a closed group's face does not hide a face that CAN
+    be pushed behind it. A box drawn on a plan inside a bigger box (a
+    group, for a subtraction later) could not be pulled up without hiding
+    the bigger one first, X-ray or not: the cursor always landed on the
+    outer box, which a push refuses anyway (an architect's request, 07-12).
+    Without X-ray the front face still wins: what the eye cannot see is
+    not grabbed."""
+    face, grp = viewport.pick_face_any(x, y)
+    if grp is None or face is None:
+        return face, grp
+    if not _sees_through(viewport):
+        return face, grp
+    behind = viewport.pick_face(x, y)
+    if behind is None:
+        return face, grp
+    return behind, None
+
+
 class PushPullTool(Tool):
     name = "Push / Pull"
     #: P is the usual key for this tool (Marco, 2026-09-10). U, the one
@@ -857,8 +930,8 @@ class PushPullTool(Tool):
             # the real one.
             from views.array_bake import LightFace, reading_only
             with reading_only():
-                self.hovered_face, self._hover_group = viewport.pick_face_any(
-                    ctx.screen.x(), ctx.screen.y())
+                self.hovered_face, self._hover_group = _pick_pushable(
+                    viewport, ctx.screen.x(), ctx.screen.y())
             if self._hover_group is None and isinstance(self.hovered_face,
                                                         LightFace):
                 self.hovered_face = self.hovered_face.real()
@@ -1082,7 +1155,8 @@ class PushPullTool(Tool):
             return
         self._sync_keep_base(ctx.modifiers, latch_ctrl=True)
         if not self.dragging:
-            face, grp = viewport.pick_face_any(ctx.screen.x(), ctx.screen.y())
+            face, grp = _pick_pushable(viewport, ctx.screen.x(),
+                                       ctx.screen.y())
             if face is None:
                 return
             if grp is not None:
@@ -2249,6 +2323,17 @@ class PushPullTool(Tool):
         origin3, u, w, su0, su1, sw0, sw1 = window
         direction = -n
         lateral = None
+        # A ray along -n keeps its place on the base plane: it can meet a
+        # triangle only where the triangle's shadow (grown by the rounding
+        # and the hit test's tolerance) covers it. Each triangle is asked
+        # about the samples under it, not about all of them: the same
+        # answer, without every wall of a ring of 96 sides tried against
+        # every sample on pressing (Marco, 18-12).
+        import numpy as np
+        su_s = np.array([QVector3D.dotProduct(q - origin3, u) for q in samples])
+        sw_s = np.array([QVector3D.dotProduct(q - origin3, w) for q in samples])
+        reach = float(max(np.abs(su_s).max(initial=0.0),
+                          np.abs(sw_s).max(initial=0.0)))
         for g in faces:
             if g is self.base_face or g.interior:
                 continue
@@ -2261,7 +2346,17 @@ class PushPullTool(Tool):
             if abs(QVector3D.dotProduct(g.normal().normalized(), n)) > 0.999:
                 continue  # parallel: blocker/through logic owns it
             for tri in g.triangulate():
-                for q in samples:
+                tu = [QVector3D.dotProduct(p - origin3, u) for p in tri]
+                tw = [QVector3D.dotProduct(p - origin3, w) for p in tri]
+                size = max(max(tu) - min(tu), max(tw) - min(tw))
+                pad = (1e-5 + 1e-6 * size
+                       + 1e-6 * max(reach, max(abs(c) for c in tu + tw)))
+                under = np.nonzero((su_s >= min(tu) - pad)
+                                   & (su_s <= max(tu) + pad)
+                                   & (sw_s >= min(tw) - pad)
+                                   & (sw_s <= max(tw) + pad))[0]
+                for k in under:
+                    q = samples[k]
                     t = _ray_triangle(q, direction, tri)
                     if t is not None and t > 1e-4 and (
                             lateral is None or t < lateral):
@@ -2668,6 +2763,14 @@ class PushPullTool(Tool):
         # anything coplanar with it) reads ~0 distance — guarded out so the
         # push doesn't pin to its own plane; a face the staged preview
         # created (its moving cap, a riser) would pin it to itself.
+        # Not through X-ray: the faces are seen through, so the one under
+        # the cursor is not what the hand aims at — a box pulled up inside
+        # a bigger one read the height off the bigger one's front wall
+        # (1.5 m with the cursor at 0.5). Corners and edges still engage.
+        if _sees_through(vp):
+            self._inference_point = None
+            self._inference_kind = None
+            return None
         pick = getattr(vp, "pick_face_placement", None) or vp.pick_face_any
         from views.array_bake import reading_only
         with reading_only():                # its plane is all it is asked
@@ -3280,12 +3383,16 @@ class PushPullTool(Tool):
         # A polygon's prism keeps hard sides (#1547): the positions of the
         # base's polygon runs, and where the push takes them.
         poly_keys = self._polygon_keys(curve_runs)
+        base_rim = (_position_keys(self.base_face.vertices)
+                    if self.base_face is not None else None)
         loan = self._take_guard_loan(mesh)
         guard = ((loan if loan is not None else mesh.capture_state())
                  if is_closed(mesh) and not _mesh_is_flat(mesh) else None)
         fp_before = self._mesh_fingerprint(mesh) if guard is not None else None
         self._cracks_before = None
         self._mutate_inner(scene, preview)
+        if guard is not None and not is_closed(mesh) and base_rim:
+            _close_uncovered_hole(mesh, base_rim)
         if guard is not None and not is_closed(mesh):
             _drop_stranded_partitions(mesh)
         if guard is not None and not (is_closed(mesh) or _mesh_is_flat(mesh)):
@@ -3293,13 +3400,18 @@ class PushPullTool(Tool):
             self._refused = True
             return
         if (guard is not None and not preview
-                and self._cracks_before is not None
-                and _boundary_cracks(mesh) > self._cracks_before):
+                and self._cracks_before == 0
+                and _boundary_cracks(mesh) > 0):
             # Closed, but not sound: a partition left standing where the
             # boundary needed a face (or a boundary face doubled up), so
             # some edge has an odd number of boundary faces. Every
             # edge has two faces or more, so is_closed can't see it, and
             # committing it skewed the volume and broke the pushes after.
+            # Only a solid that was sound is held to it: a raised frame
+            # whose opening is closed by the flat faces still lying on its
+            # base plane already has an odd edge all round the opening, and
+            # how many there are says nothing about the push — a ring
+            # pushed up there moves them (6 → 8) and was refused (#1853).
             mesh.restore_state(guard)
             self._refused = True
             return
@@ -3636,6 +3748,7 @@ class PushPullTool(Tool):
 
         before = set(scene.mesh.faces)
         self._cap_cmd = None
+        landed: list = []
         base_attrs = dict(face.attrs)
         if through is None and not attached_any and self._sweeps_a_free_sheet(
                 face, base, base_holes, faces):
@@ -3652,15 +3765,23 @@ class PushPullTool(Tool):
                 top.reverse()
                 for lp in (*base_holes, *top_holes):
                     lp.reverse()
+        landed = ([] if (through is not None or attached_any
+                         or self._keep_base)
+                  else self._landing_hole_walls(scene.mesh, face, base_holes,
+                                                normal * d))
         if through is not None:
             commands = self._through_commands(face, base, through,
                                               base_holes, faces)
         else:
             commands = self._extrude_commands(
-                face, base, top, base_holes, top_holes, count, attached
+                face, base, top, base_holes, top_holes, count, attached,
+                landed=landed
             )
         for cmd in commands:
             cmd.do(scene)
+        if landed and QVector3D.dotProduct(face.normal(), normal * d) > 0:
+            # The base stays as the floor of what was raised, facing away.
+            turn_face_over(face)
         if (base_attrs and self._cap_cmd is not None
                 and self._cap_cmd.face in scene.mesh.faces):
             # The moved cap continues the (consumed) base: same attrs.
@@ -3693,8 +3814,11 @@ class PushPullTool(Tool):
         # collapse's sweep quad lands identical to the face it annihilates
         # with, and only the volumetric classification can tell "keep one"
         # (shared wall) from "drop both" (emptied region).
+        # A cap landed on a plateau's rim stays a face of its own: merging
+        # it with the plateau's top dropped every hole of the union.
         run_stitch(scene.mesh, seedkeys, new_faces,
-                   coplanar_merge=not solid and not self._keep_base,
+                   coplanar_merge=(not solid and not self._keep_base
+                                   and not landed),
                    dedupe=not solid)
         if solid:
             self._rebuild_planes_fixpoint(scene.mesh, set(new_faces), seedkeys,
@@ -3792,11 +3916,35 @@ class PushPullTool(Tool):
         normal = face.normal()
         off_plane = [g for g in faces if g is not face
                      and not _faces_coplanar(normal, g.normal())]
+        if not off_plane:
+            return True
+        # A rim segment lies on an edge of ``g`` only inside ``g``'s box
+        # (grown by the on-segment tolerance): the faces whose box misses
+        # both of its ends are not asked. Same answer; a ring of 96 sides
+        # among its neighbours' walls asked every wall about every side,
+        # 0,4 s on letting go (Marco, 18-12).
+        import numpy as np
+        boxes = np.empty((len(off_plane), 6))
+        for k, g in enumerate(off_plane):
+            xs = [(p.x(), p.y(), p.z()) for lp in (g.vertices, *g.holes)
+                  for p in lp]
+            arr = np.asarray(xs, dtype=float)
+            boxes[k, :3] = arr.min(axis=0)
+            boxes[k, 3:] = arr.max(axis=0)
+        span = float(np.abs(boxes).max())
+        pad = 4.0 * _SPLIT_TOLERANCE + 1e-6 * span
+        lo = boxes[:, :3] - pad
+        hi = boxes[:, 3:] + pad
         for lp in (base, *base_holes):
             m = len(lp)
             for i in range(m):
                 a, b = lp[i], lp[(i + 1) % m]
-                if any(_segment_on_face_boundary(a, b, g) for g in off_plane):
+                pa = np.array((a.x(), a.y(), a.z()))
+                pb = np.array((b.x(), b.y(), b.z()))
+                near = np.nonzero(((lo <= pa) & (pa <= hi)
+                                   & (lo <= pb) & (pb <= hi)).all(axis=1))[0]
+                if any(_segment_on_face_boundary(a, b, off_plane[k])
+                       for k in near):
                     return False
         return True
 
@@ -3965,8 +4113,46 @@ class PushPullTool(Tool):
         # connectivity pass collapses them. No merge — rebuild already did.
         run_stitch(mesh, seedkeys, None, coplanar_merge=False)
 
+    @staticmethod
+    def _landing_hole_walls(mesh, face, base_holes, shift) -> list:
+        """For each hole of a free ``face``, the walls standing on its rim
+        that rise exactly ``shift`` (as ``(hole index, walls)``), when every
+        edge of the rim has one.
+
+        A ground ring around a raised plateau, pulled up to the plateau's
+        height: its hole's rim already carries the plateau's walls, and they
+        end where the ring's cap lands. The sweep would raise a second wall
+        on each, coincident with the first, and the stitch then tore the
+        cap into three holes and left both walls standing. Those walls are
+        what the pull takes away instead: the cap meets the plateau's rim."""
+        out = []
+        for hi, (loop, hole) in enumerate(zip(face.hole_loops, base_holes)):
+            n = len(loop)
+            if n != len(hole) or n < 3:
+                continue          # refined with extra points: not this case
+            walls = []
+            for i in range(n):
+                va, vb = loop[i], loop[(i + 1) % n]
+                e = mesh.find_edge(va, vb)
+                want = {_key(va.position), _key(vb.position),
+                        _key(va.position + shift), _key(vb.position + shift)}
+                found = None
+                for f in (e.faces if e is not None else ()):
+                    if (f is not face and not f.hole_loops
+                            and len(f.loop) == 4
+                            and {_key(v.position) for v in f.loop} == want):
+                        found = f
+                        break
+                if found is None:
+                    walls = None
+                    break
+                walls.append(found)
+            if walls:
+                out.append((hi, walls))
+        return out
+
     def _extrude_commands(self, face, base, top, base_holes, top_holes,
-                          count, attached) -> list:
+                          count, attached, landed=()) -> list:
         """Build the naive extrusion of ``face`` to ``top``: a consumed/kept
         base, the moved cap (carrying any holes), one wall quad per boundary
         edge, and an inner wall per hole edge — no special cases. Where a quad
@@ -3980,14 +4166,19 @@ class PushPullTool(Tool):
         winding (+n faces out of an added box and out of a carved pocket
         alike). That is what lets the rebuild trust fresh faces' normals."""
         commands: list = []
+        landed_holes = {hi for hi, _ in landed}
+        for _, walls in landed:
+            commands.extend(DeleteFaceCommand(w) for w in walls)
         if attached:
             commands.append(DeleteFaceCommand(face))  # base consumed into the solid
         for i in range(count):
             commands.append(AddEdgeCommand(top[i], top[(i + 1) % count]))
         for i in range(count):
             commands.append(AddEdgeCommand(base[i], top[i]))
+        # A cap on a plateau's rim keeps exactly its own holes: looking for
+        # more took the plateau's inner rims as holes too.
         cap_cmd = AddFaceCommand(
-            list(top), auto=not attached,
+            list(top), auto=not attached and not landed,
             holes=[list(th) for th in top_holes] or None)
         commands.append(cap_cmd)
         # The moved cap is the base's continuation: it inherits its attrs
@@ -3996,8 +4187,12 @@ class PushPullTool(Tool):
         self._cap_cmd = cap_cmd
 
         # Inner walls: each hole edge raises a wall to the moved cap's opening.
-        for hb, ht in zip(base_holes, top_holes):
+        for k, (hb, ht) in enumerate(zip(base_holes, top_holes)):
             hn = len(hb)
+            if k in landed_holes:
+                # Its walls are gone; their upright edges go with them.
+                commands.append(PruneOrphanEdgesCommand(list(hb) + list(ht)))
+                continue
             for i in range(hn):
                 commands.append(AddEdgeCommand(ht[i], ht[(i + 1) % hn]))
             for i in range(hn):
@@ -4016,6 +4211,27 @@ class PushPullTool(Tool):
         return commands
 
     # ---- Through-hole -------------------------------------------------------
+    @staticmethod
+    def _meets_a_hole_of(face, g, shift) -> bool:
+        """Whether a point of ``face``'s own material, carried by ``shift``,
+        lands in one of ``g``'s holes (seen along ``g``'s normal)."""
+        if not g.holes:
+            return False
+        from core.arrangement import _point_in_polygon
+        from core.orient import _interior_probe
+        from core.triangulate import plane_axes
+        gn = g.normal().normalized()
+        u, w = plane_axes(gn)
+        origin = g.centroid()
+
+        def proj(p):
+            rel = p - origin
+            return (QVector3D.dotProduct(rel, u), QVector3D.dotProduct(rel, w))
+
+        probe = proj(_interior_probe(face) + shift)
+        return any(_point_in_polygon(probe, [proj(p) for p in h])
+                   for h in g.holes)
+
     def _find_through_face(self, face, d: float, faces):
         """If pushing ``face`` by ``d`` along its normal reaches a face parallel
         to it on the far side of the solid (the opposite wall), return
@@ -4069,6 +4285,14 @@ class PushPullTool(Tool):
                 lo = hi = dist
             if dist <= 1e-4 or lo > abs(d) + 1e-4:
                 continue  # coplanar / behind / farther than the push reaches
+            if self._meets_a_hole_of(face, g, push * dist):
+                # The push rises through the far face's HOLE, not its
+                # material: a ring pushed up level with the frame around it
+                # (#1853) reached the frame's top, whose opening its outline
+                # sits in — the «inside» test reads the outer rim only — and
+                # was punched through it: the ring lost its top and the walls
+                # of its well, and the push stopped 3 mm short.
+                continue
             # Laid ON the far face's plane, not just carried ``dist`` along:
             # a hand-drawn door 0.2 mm out of true (one corner off its
             # plane) arrives that far off the opposite wall, outside every

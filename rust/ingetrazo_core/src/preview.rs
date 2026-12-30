@@ -74,8 +74,9 @@ fn face_normal(pos: &[V3], outer: &[u32], h: Hypot) -> V3 {
     normalized(n, h)
 }
 
-/// `Viewport._shade_factor`; `None` where Python's `round()` raises (a NaN
-/// or infinite normal).
+/// `Viewport._shade_factor`; `None` for a NaN or infinite normal (a face so
+/// large its Newell terms overflow float32, #1635), which Python shades as
+/// a degenerate one (0.84375).
 fn shade_factor(n: V3, light: V3, h: Hypot) -> Option<f64> {
     if (length(n, h) as f64) < 1e-9 {
         return Some(0.84375);
@@ -155,9 +156,13 @@ pub fn bake(faces: &[PFace], mats: &[Mat], light: V3, h: Hypot) -> Option<Baked>
             let rings: Vec<&[u32]> = f.rings.iter().map(|r| r.as_slice()).collect();
             triangles(&f.pos, &rings, nrm, h)
         };
-        let shade = shade_factor(nrm, light, h)?;
+        let shade = shade_factor(nrm, light, h);
         match mats[f.mat] {
             Mat::Color => {
+                // A plain colour needs only the shade, which Python gives a
+                // non-finite normal too; a texture's UVs come from that
+                // normal, so such a frame is still Python's (below).
+                let shade = shade.unwrap_or(0.84375);
                 let start = (out.color.len() / 3) as u32;
                 for t in &tris {
                     for &i in t {
@@ -169,6 +174,7 @@ pub fn bake(faces: &[PFace], mats: &[Mat], light: V3, h: Hypot) -> Option<Baked>
                 out.runs.push((f.mat as u32, start, count, shade));
             }
             Mat::Tex { group, ref uvw, rot, sw, sh } => {
+                let shade = shade?;
                 let k = match out.tex.iter().position(|r| r.0 == group && r.1 == shade) {
                     Some(k) => k,
                     None => {

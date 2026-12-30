@@ -14,19 +14,24 @@ dotted tile grid and four pins on the corners of the tile under the cursor:
   Marco brought captures and a recording): a small disc of
   fixed screen size with the start arm across it, the wedge swept, a
   square on each arm, the current arm dashed through the green pin, and
-  the angle in the Measurements box. The rotation snaps to 15° steps
-  from where the drag began (0, 15, 30, 45… 90 — Rafael's 0/45/90 are
-  among them); Ctrl while dragging turns the snap off («Ctrl
-  = Sin ajuste»);
+  the angle in the Measurements box. The rotation is free; Ctrl while
+  dragging steps it by 5° from where the drag began, and a typed angle is
+  exact (the 0, 45 and 90 Rafael could not hit by eye) — during the drag,
+  after it, or with no drag at all. To turn WITHOUT scaling, hold Shift, or
+  keep the cursor by the dashed arc the pin starts on: near it the pin holds
+  to the arc and the tile keeps its size, away from it the texture scales;
 * **blue** — drag to SCALE vertically and SHEAR (red and green stay);
 * a pin dragged or set down near a corner of the face or the middle of
   one of its edges holds there — with a mark on the
   point, as the drawing tools show it (a YouTube review of 0.6.1, #1308:
   «the texture map placement anchors don't snap to vertices or
-  corners»). Ctrl lets go, as it frees the rotation;
-* **yellow** — perspective distort. The engine maps textures
-  with an affine map per face (what every exporter writes), so this pin is
-  shown but not draggable yet.
+  corners»). Ctrl lets go;
+* the fourth corner (perspective distort) has no pin: the engine maps
+  textures with an affine map per face (what every exporter writes), and a
+  handle that does nothing only confuses.
+
+Each pin is a disc with a white symbol of what it does — four arrows, a
+turning arrow, a slanted tile — and says its name under the cursor.
 
 A single click on a pin LIFTS it: it floats with the cursor, without
 changing the texture, and the next click sets it down — the way to put the
@@ -56,7 +61,10 @@ PIN_MOVE, PIN_SCALE_ROTATE, PIN_SCALE_SHEAR, PIN_DISTORT = range(4)
 #: RGB of each pin, in the usual order: red, green, blue, yellow.
 PIN_COLORS = ((0.86, 0.22, 0.27), (0.16, 0.62, 0.36),
               (0.20, 0.40, 0.78), (0.95, 0.78, 0.20))
-PIN_NAMES = ("Move", "Scale / Rotate", "Scale / Shear", "Distort")
+#: What each pin says under the cursor (the fourth corner has no pin).
+PIN_NAMES = ("Move", "Rotate and scale", "Stretch and slant")
+#: The second line of the green one.
+TURN_HINT = "Shift: rotate only · Ctrl: every 5° · or type the angle"
 
 
 def _plane_basis(gu: QVector3D, gv: QVector3D, normal: QVector3D):
@@ -163,6 +171,7 @@ class TexturePositionTool(Tool):
     name = "Position Texture"
     icon = "texture_position"
     uses_snap = False
+    vcb_label = "Angle"
     #: The viewport shows this Qt cursor while the tool is active (a
     #: hand) — the tool has no drawn icon cursor.
     qt_cursor = Qt.OpenHandCursor
@@ -170,23 +179,23 @@ class TexturePositionTool(Tool):
     #: with the dotted tile grid over it).
     preview_opacity = 0.75
     #: Pixel radius that grabs a pin.
-    GRAB_PX = 12.0
+    GRAB_PX = 14.0
     #: Press/release closer than this is a click (lifts a pin), not a drag.
     CLICK_PX = 4.0
-    #: Pin half-size, px.
-    PIN_PX = 7.0
+    #: Pin radius, px, and the reach of the white symbol inside it.
+    PIN_PX = 12.0
+    SYMBOL_PX = 6.5
+    #: How near the arc the green pin starts on, on screen, the pin holds to
+    #: it and the texture turns without scaling.
+    ARC_PX = 10.0
     #: A small protractor on the red pin while the green one
-    #: drags: a disc of fixed SCREEN radius. The rotation snaps to 15°
-    #: steps from the drag's start WHEREVER the cursor is — Marco's
-    #: recording (2026-09-18) shows the texture jumping in steps with the
-    #: cursor three radii out, and the tool's own status line says «Ctrl
-    #: = Sin ajuste», the escape hatch that only makes sense if the snap
-    #: is the default everywhere. (Rotate's near/far rule does not apply.)
+    #: drags: a disc of fixed SCREEN radius. The rotation is free, as the
+    #: hand turns it; with Ctrl it steps by STEP_DEG from the drag's start.
     DISC_PX = 30.0
-    TICK_DEG = 15.0
+    STEP_DEG = 5.0
     #: How near on screen a pin's spot must come to a corner or an edge
     #: middle of the face to hold to it. Not to the edges themselves: the
-    #: green pin's protractor steps would lose to them along every side.
+    #: green pin's turn would stick to them along every side.
     SNAP_PX = 10.0
 
     def __init__(self) -> None:
@@ -206,12 +215,18 @@ class TexturePositionTool(Tool):
         self._hover_pin: int | None = None
         #: While the green pin drags: the rotation swept since the drag
         #: began (deg, as the Measurements box shows it), None otherwise;
-        #: whether that value sits on a protractor tick; and the cursor's
-        #: distance from the pivot in pixels (the snap-or-free rule).
+        #: whether that value sits on a 5° step; and the cursor's distance
+        #: from the pivot in pixels.
         self._sweep_deg: float | None = None
         self._on_tick = False
         self._pivot_px_dist = 0.0
-        self._snap_free = False          # Ctrl held: no snapping
+        self._ctrl = False               # Ctrl held: 5° steps, no corners
+        self._turn_only = False          # Shift held: rotate, never scale
+        self._on_arc = False             # the green drag keeps the size
+        self._scale = 1.0                # what it scales by
+        #: The last turn, for a typed angle to redo: the placement it began
+        #: from, its scale and its sweep. Any other edit forgets it.
+        self._last_turn: tuple[TextureMap, float, float] | None = None
         #: The point a pin holds to and what it is ("corner", "middle"),
         #: or None — drawn as the drawing tools draw it.
         self._held: tuple[QVector3D, str] | None = None
@@ -262,6 +277,7 @@ class TexturePositionTool(Tool):
         self._lifted = None
         self._drag = None
         self._esc_armed = False
+        self._last_turn = None
         n = face.normal()
         self._plane = (QVector3D(face.vertices[0]), n.normalized()
                        if n.lengthSquared() > 1e-18 else QVector3D(0, 0, 1))
@@ -360,7 +376,7 @@ class TexturePositionTool(Tool):
         Ctrl). Notes what it held to for the overlay."""
         self._held = None
         to_px = getattr(viewport, "_world_to_pixel", None)
-        if want is None or to_px is None or self._snap_free \
+        if want is None or to_px is None or self._ctrl \
                 or self.face is None:
             return want
         w = to_px(want)
@@ -397,6 +413,9 @@ class TexturePositionTool(Tool):
             spot = start + (p - self._drag_start)
             held = self._hold(viewport, spot)
             return p + (held - spot)
+        if pin == PIN_SCALE_ROTATE and self._turn_only:
+            self._held = None            # a corner would ask for a scale
+            return p
         return self._hold(viewport, p)
 
     def _pin_at(self, viewport, screen) -> int | None:
@@ -404,7 +423,7 @@ class TexturePositionTool(Tool):
         if to_px is None or screen is None:
             return None
         best = None
-        for i, p in enumerate(self.pins()):
+        for i, p in enumerate(self.pins()[:PIN_DISTORT]):
             q = to_px(p)
             if q is None:
                 continue
@@ -430,10 +449,11 @@ class TexturePositionTool(Tool):
         self._esc_armed = False
         if self._lifted is not None:
             # Set the floating pin down: it now holds the UV under it.
-            self._snap_free = bool(ctx.modifiers & Qt.ControlModifier)
+            self._ctrl = bool(ctx.modifiers & Qt.ControlModifier)
             p = self._hold(vp, self._on_plane(vp, ctx.screen))
             if p is not None:
                 self.pin_uv[self._lifted] = self.map.uv_of(p)
+                self._last_turn = None
             self._held = None
             self._lifted = None
             self._lifted_pos = None
@@ -442,11 +462,6 @@ class TexturePositionTool(Tool):
             return
         pin = self._pin_at(vp, ctx.screen)
         if pin is not None:
-            if pin == PIN_DISTORT:
-                vp.flash_status(tr("Distort (perspective) is not available yet — "
-                                   "use the red, green and blue pins."), 4000)
-                self._drag = None
-                return
             self._drag = ("pin", pin, self.map.copy(), list(self.pin_uv))
             self._drag_start = self._on_plane(vp, ctx.screen)
             return
@@ -469,7 +484,7 @@ class TexturePositionTool(Tool):
                            ctx.screen.y() - self._press_px.y()) > self.CLICK_PX):
                 self._moved = True
         if self._lifted is not None:
-            self._snap_free = bool(ctx.modifiers & Qt.ControlModifier)
+            self._ctrl = bool(ctx.modifiers & Qt.ControlModifier)
             p = self._hold(vp, p)
             if p is not None:
                 self._lifted_pos = p
@@ -477,7 +492,8 @@ class TexturePositionTool(Tool):
             return
         if self._drag is not None and self._moved and p is not None \
                 and self._drag_start is not None:
-            self._snap_free = bool(ctx.modifiers & Qt.ControlModifier)
+            self._ctrl = bool(ctx.modifiers & Qt.ControlModifier)
+            self._turn_only = bool(ctx.modifiers & Qt.ShiftModifier)
             self._pivot_px_dist = self._px_from_pivot(vp, ctx.screen)
             if self._drag[0] == "pin":
                 p = self._held_drag_point(vp, p)
@@ -494,7 +510,9 @@ class TexturePositionTool(Tool):
         drag = self._drag
         self._drag = None
         self._press_px = None
+        sweep = self._sweep_deg          # only the green pin sweeps
         self._sweep_deg = None
+        self._on_arc = False
         self._held = None
         if not self._moved:
             if drag[0] == "pin":
@@ -509,6 +527,8 @@ class TexturePositionTool(Tool):
         before = drag[2] if drag[0] == "pin" else drag[1]
         before_uv = drag[3] if drag[0] == "pin" else drag[2]
         self._undo.append((before, before_uv))
+        self._last_turn = ((before.copy(), self._scale, sweep)
+                           if sweep is not None else None)
         viewport.update()
 
     def _apply_drag(self, p: QVector3D) -> None:
@@ -531,7 +551,8 @@ class TexturePositionTool(Tool):
 
     def _scale_rotate(self, m0: TextureMap, p: QVector3D) -> TextureMap:
         """The similarity about the red pin that takes the green pin to
-        ``p``: rotation in the face plane plus uniform scale."""
+        ``p``: rotation in the face plane plus uniform scale — or rotation
+        alone with Shift or by the arc (:meth:`_keeps_scale`)."""
         R = m0.world(*self.pin_uv[PIN_MOVE])
         G = m0.world(*self.pin_uv[PIN_SCALE_ROTATE])
         a, b = G - R, p - R
@@ -539,7 +560,8 @@ class TexturePositionTool(Tool):
         if la < 1e-9 or lb < 1e-9:
             return m0.copy()
         n = self._plane[1]
-        s = lb / la
+        self._on_arc = self._keeps_scale(R, b, la, lb)
+        s = 1.0 if self._on_arc else lb / la
         cos_t = max(-1.0, min(1.0, QVector3D.dotProduct(a, b) / (la * lb)))
         sin_t = QVector3D.dotProduct(n, QVector3D.crossProduct(a, b)) / (la * lb)
         theta = math.atan2(sin_t, cos_t)
@@ -549,10 +571,69 @@ class TexturePositionTool(Tool):
             # Held to a point of the face: the pin goes exactly there.
             self._sweep_deg = round(math.degrees(theta), 1)
             self._on_tick = False
-        e_u = _rotated(m0.e_u, n, theta) * s
-        e_v = _rotated(m0.e_v, n, theta) * s
-        m = TextureMap(R, self.pin_uv[PIN_MOVE], e_u, e_v)
-        return m
+        self._scale = s
+        return self._turned(m0, math.degrees(theta), s)
+
+    def _turned(self, m0: TextureMap, degrees: float, scale: float) -> TextureMap:
+        """``m0`` turned and scaled about the red pin."""
+        n, a = self._plane[1], math.radians(degrees)
+        return TextureMap(m0.world(*self.pin_uv[PIN_MOVE]), self.pin_uv[PIN_MOVE],
+                          _rotated(m0.e_u, n, a) * scale,
+                          _rotated(m0.e_v, n, a) * scale)
+
+    def value_is_unitless(self) -> bool:
+        return True                      # the box takes degrees
+
+    def on_value(self, viewport, value) -> bool:
+        """A typed angle turns the texture about the red pin by exactly that,
+        keeping the size it shows. While the green pin drags it ends the drag
+        there, the way the hand was turning; right after a turn it redoes it,
+        as the Rotate tool does; otherwise it turns from where it is. A minus
+        sign turns the other way."""
+        if not self.active or isinstance(value, tuple) or self._lifted is not None:
+            return False
+        drag = self._drag
+        if drag is not None and not (self._moved and drag[0] == "pin"
+                                     and drag[1] == PIN_SCALE_ROTATE):
+            return False
+        if drag is not None:
+            m0, scale, sweep = drag[2], self._scale, self._sweep_deg or 0.0
+            self._undo.append((m0.copy(), list(drag[3])))
+            self._drag = None
+            self._held = None
+            self._on_arc = False
+            self._sweep_deg = None
+        elif self._last_turn is not None:
+            m0, scale, sweep = self._last_turn
+        else:
+            m0, scale, sweep = self.map.copy(), 1.0, 0.0
+            self._push_undo()
+        degrees = float(value) * (-1.0 if sweep < 0.0 else 1.0)
+        self.map = self._turned(m0, degrees, scale)
+        self._last_turn = (m0.copy(), scale, sweep if sweep else degrees)
+        self._esc_armed = False
+        viewport.update()
+        return True
+
+    def _keeps_scale(self, pivot, arm, la: float, lb: float) -> bool:
+        """Whether the green drag only turns: always with Shift; else while
+        the cursor (``arm`` from the pivot, ``lb`` long) is within ARC_PX on
+        screen of the arc of radius ``la`` the pin started on. A corner of
+        the face the pin holds to wins."""
+        if self._turn_only:
+            return True
+        if self._held is not None:
+            return False
+        to_px = getattr(self._viewport, "_world_to_pixel", None)
+        if to_px is None:
+            return False
+        o, on_arc, at = (to_px(pivot), to_px(pivot + arm * (la / lb)),
+                         to_px(pivot + arm))
+        if o is None or on_arc is None or at is None:
+            return False
+        # A tile small on screen keeps room to scale on both sides.
+        reach = min(self.ARC_PX, 0.25 * math.hypot(on_arc[0] - o[0], on_arc[1] - o[1]))
+        return math.hypot(at[0] - on_arc[0], at[1] - on_arc[1]) <= reach
 
     def _px_from_pivot(self, viewport, screen) -> float:
         """How far the cursor is from the red pin, on screen."""
@@ -565,17 +646,16 @@ class TexturePositionTool(Tool):
         return math.hypot(screen.x() - pr[0], screen.y() - pr[1])
 
     def _snap_rotation(self, theta: float) -> float:
-        """The green-pin rule: the sweep snaps to 15° steps measured
-        from where the drag began, wherever the cursor is; Ctrl keeps it
-        free at 0.1°. ``_sweep_deg`` is what the Measurements box and the
-        overlay show."""
+        """The green-pin rule: the sweep goes where the hand takes it, at
+        0.1°; Ctrl steps it by 5° measured from where the drag began,
+        wherever the cursor is. ``_sweep_deg`` is what the Measurements box
+        and the overlay show."""
         deg = math.degrees(theta)
-        if not self._snap_free:
-            deg = round(deg / self.TICK_DEG) * self.TICK_DEG
-            self._on_tick = True
+        self._on_tick = self._ctrl
+        if self._ctrl:
+            deg = round(deg / self.STEP_DEG) * self.STEP_DEG
         else:
             deg = round(deg, 1)
-            self._on_tick = False
         while deg <= -180.0:
             deg += 360.0
         while deg > 180.0:
@@ -636,6 +716,9 @@ class TexturePositionTool(Tool):
         cur = u * math.cos(sweep) + v * math.sin(sweep)
         G = self.map.world(*self.pin_uv[PIN_SCALE_ROTATE])
         reach = max((G - R).length() * 1.3, r * 1.7)
+        # The arc the pin started on: along it the texture only turns.
+        k = base.length() / r
+        arc = [rim(sweep + math.radians(a), k) for a in range(-60, 61, 5)]
         return {
             "ring": ring,
             "diameter": (R - u * r, R + u * r),
@@ -643,6 +726,7 @@ class TexturePositionTool(Tool):
             "base_stub": (R, R + u * r * 1.7),
             "squares": (R + u * r * 1.7, R + cur * r * 1.7),
             "current_arm": (R, R + cur * reach),
+            "arc": arc,
             "frame": (R, u, v, r),
         }
 
@@ -669,6 +753,7 @@ class TexturePositionTool(Tool):
 
     # ---- Menu commands (the right-click inside the tool) -------------------
     def _push_undo(self) -> None:
+        self._last_turn = None
         self._undo.append((self.map.copy(), list(self.pin_uv)))
 
     def rotate(self, degrees: float) -> None:
@@ -699,6 +784,7 @@ class TexturePositionTool(Tool):
     def undo_step(self) -> bool:
         if not self._undo:
             return False
+        self._last_turn = None
         m, uv = self._undo.pop()
         self.map = m.copy()
         self.pin_uv = list(uv)
@@ -874,6 +960,11 @@ class TexturePositionTool(Tool):
                 dashed = QPen(blue, 1.3, Qt.DashLine)
                 line(*disc["current_arm"], dashed)
                 line(*disc["base_stub"], dashed)
+                # Whole while the pin holds to it, dashed while it scales.
+                arc = [to_px(w) for w in disc["arc"]]
+                if all(q is not None for q in arc):
+                    painter.setPen(QPen(blue, 2.0) if self._on_arc else dashed)
+                    painter.drawPolyline([QPointF(*q) for q in arc])
                 poly = [to_px(w) for w in disc["wedge"]]
                 if all(q is not None for q in poly):
                     painter.setPen(QPen(blue, 1.0))
@@ -909,21 +1000,93 @@ class TexturePositionTool(Tool):
                         QPointF(q[0] - r, q[1] + r * 0.8)]))
                 else:
                     painter.drawRect(q[0] - 6.0, q[1] - 6.0, 12.0, 12.0)
-        half = self.PIN_PX
-        for i, p in enumerate(self.pins()):
+        from PySide6.QtGui import QPainter
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        radius = self.PIN_PX
+        label = None
+        for i, p in enumerate(self.pins()[:PIN_DISTORT]):
             q = to_px(p)
             if q is None:
                 continue
-            r, g, b = PIN_COLORS[i]
-            alpha = 120 if i == PIN_DISTORT else 255
-            fill = QColor.fromRgbF(r, g, b, alpha / 255.0)
-            outline = QColor(255, 255, 255, 240)
-            if i == self._hover_pin or i == self._lifted:
-                outline = QColor(30, 30, 30, 255)
-            painter.setPen(QPen(outline, 2.0))
+            centre = QPointF(*q)
+            fill = QColor.fromRgbF(*PIN_COLORS[i])
+            hot = i == self._hover_pin or i == self._lifted
+            painter.setPen(QPen(QColor(30, 30, 30) if hot
+                                else QColor(255, 255, 255, 240), 2.0))
             painter.setBrush(fill)
-            painter.drawRect(q[0] - half, q[1] - half, 2 * half, 2 * half)
+            painter.drawEllipse(centre, radius, radius)
+            self._draw_symbol(painter, i, centre, self.SYMBOL_PX)
             if i == self._lifted:
                 painter.setBrush(Qt.NoBrush)
                 painter.setPen(QPen(fill, 1.5))
-                painter.drawEllipse(QPointF(*q), half * 2.0, half * 2.0)
+                painter.drawEllipse(centre, radius * 1.6, radius * 1.6)
+            if i == self._hover_pin and self._drag is None and self._lifted is None:
+                label = (centre, tr(PIN_NAMES[i]) + (
+                    "\n" + tr(TURN_HINT) if i == PIN_SCALE_ROTATE else ""))
+        if label is not None:
+            self._draw_label(viewport, painter, *label)
+        painter.restore()
+
+    @staticmethod
+    def _draw_symbol(painter, pin: int, c, k: float) -> None:
+        """What the pin does, in white strokes reaching ``k`` px from ``c``."""
+        from PySide6.QtCore import QPointF, QRectF
+        from PySide6.QtGui import QColor, QPen, QPolygonF
+
+        def at(x, y):
+            return QPointF(c.x() + x * k, c.y() + y * k)
+
+        def arrow(tip, angle, size):
+            """The head at ``tip`` of an arrow pointing to ``angle``."""
+            for turn in (2.5, -2.5):
+                painter.drawLine(tip, QPointF(
+                    tip.x() + math.cos(angle + turn) * size * k,
+                    tip.y() + math.sin(angle + turn) * size * k))
+
+        painter.setPen(QPen(QColor(255, 255, 255), 1.7, Qt.SolidLine,
+                            Qt.RoundCap, Qt.RoundJoin))
+        painter.setBrush(Qt.NoBrush)
+        if pin == PIN_MOVE:
+            for a in range(4):
+                t = a * math.pi / 2.0
+                tip = at(math.cos(t), math.sin(t))
+                painter.drawLine(c, tip)
+                arrow(tip, t, 0.5)
+        elif pin == PIN_SCALE_ROTATE:
+            # Turning: most of a circle, from the left round the bottom to
+            # the top, ending in a solid head (a touch low, to centre it).
+            r, end = 0.88, math.radians(62.0)
+            c = at(0.0, 0.14)
+            painter.setPen(QPen(QColor(255, 255, 255), 2.0, Qt.SolidLine,
+                                Qt.RoundCap, Qt.RoundJoin))
+            painter.drawArc(QRectF(at(-r, -r), at(r, r)), 180 * 16, 242 * 16)
+            out = (math.cos(end), -math.sin(end))
+            on = (-math.sin(end), -math.cos(end))
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255))
+            painter.drawPolygon(QPolygonF([
+                at(out[0] * (r + 0.6), out[1] * (r + 0.6)),
+                at(out[0] * (r - 0.6), out[1] * (r - 0.6)),
+                at(out[0] * r + on[0] * 1.05, out[1] * r + on[1] * 1.05)]))
+        elif pin == PIN_SCALE_SHEAR:
+            painter.drawPolygon(QPolygonF([at(-1.0, 0.8), at(0.4, 0.8),
+                                           at(1.0, -0.8), at(-0.4, -0.8)]))
+
+    def _draw_label(self, viewport, painter, c, text: str) -> None:
+        """The pin's name in a dark box below it, kept inside the view."""
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor
+        metrics, lines = painter.fontMetrics(), text.split("\n")
+        w = max(metrics.horizontalAdvance(t) for t in lines) + 16.0
+        h = metrics.lineSpacing() * len(lines) + 8.0
+        x = max(4.0, min(c.x() - w / 2.0, viewport.width() - w - 4.0))
+        y = c.y() + self.PIN_PX + 6.0
+        if y + h > viewport.height() - 4.0:
+            y = c.y() - self.PIN_PX - 6.0 - h
+        rect = QRectF(x, y, w, h)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(30, 30, 30, 225))
+        painter.drawRoundedRect(rect, 4.0, 4.0)
+        painter.setPen(QColor(255, 255, 255))
+        painter.drawText(rect, Qt.AlignCenter, text)

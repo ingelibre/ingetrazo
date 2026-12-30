@@ -116,3 +116,69 @@ def test_autosave_dir_follows_process_appdata_on_windows(tmp_path,
     assert d == (tmp_path / "Roaming" / "IngeTrazo" / "IngeTrazo"
                  / "autosave")
     assert d.is_dir()
+
+
+def _face_count(scene):
+    return (len(scene.loose_mesh.faces),
+            sum(len(g.mesh.faces) for g in scene.groups))
+
+
+@pytest.mark.parametrize("deep", [False, True])
+def test_autosave_with_a_group_open_does_not_duplicate_it(deep):
+    """While a group is open ``scene.mesh`` is the group's mesh: the slot
+    must still hold the loose geometry as loose and the group once, or the
+    recovered model has every face of the open group twice."""
+    from core.group import Group
+    from formats import igz
+    scene = _scene_with_square()
+    g = Group(scene.mesh, name="caja")
+    scene.mesh = type(scene.mesh)()
+    scene.groups.append(g)
+    target = g
+    if deep:
+        inner = _scene_with_square().mesh
+        target = Group(inner, name="dentro")
+        g.children.append(target)
+        scene.begin_group_edit(g)
+    before = (0, 1)
+    scene.begin_group_edit(target)
+    slot = autosave.write(scene, None)
+    back = Scene()
+    igz.load_into(back, slot)
+    assert len(back.mesh.faces) == before[0]
+    assert len(back.groups) == 1
+    assert len(back.groups[0].mesh.faces) == before[1]
+    assert len(getattr(back.groups[0], "children", []) or []) == int(deep)
+    # Leaving the edit afterwards changes nothing either.
+    while scene.edit_group is not None:
+        scene.end_group_edit()
+    assert len(scene.mesh.faces) == 0
+
+
+def test_autosave_with_a_component_copy_open_keeps_one_of_each():
+    """A component copy open for editing: the slot holds both copies and no
+    loose faces (the edited copy is written as it stands, world-space)."""
+    from PySide6.QtGui import QMatrix4x4
+    from core.group import Group
+    from formats import igz
+    scene = _scene_with_square()
+    proto = scene.mesh
+    scene.mesh = type(proto)()
+    for x in (10.0, 20.0):
+        g = Group(proto, name=f"c{x:g}")
+        m = QMatrix4x4()
+        m.translate(x, 0, 0)
+        g.xform = m
+        scene.groups.append(g)
+    scene.begin_group_edit(scene.groups[0])
+    slot = autosave.write(scene, None)
+    back = Scene()
+    igz.load_into(back, slot)
+    assert len(back.mesh.faces) == 0
+    assert len(back.groups) == 2
+    world = []
+    for g, m in back.placements():
+        p = g.mesh.vertices[0].position
+        world.append(round((m.map(p) if m is not None else p).x()))
+    assert sorted(world) == [10, 20]
+    scene.end_group_edit()

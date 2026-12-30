@@ -81,7 +81,11 @@ class Group:
                  "children", "owner", "context", "text3d", "hidden", "uid",
                  "material", "axes", "component", "exploded",
                  "explode_offset", "ext", "locked", "images", "source",
-                 "definition", "array")
+                 "definition", "array", "casts_shadows", "receives_shadows")
+
+    @property
+    def shadow_flags(self) -> int:
+        return int(not self.casts_shadows) | (int(not self.receives_shadows) << 1)
 
     def __init__(self, mesh: Mesh | None = None, name: str | None = None) -> None:
         self.mesh = mesh if mesh is not None else Mesh()
@@ -118,9 +122,13 @@ class Group:
         # Structure plugin of #87 kept it outside the document: «the
         # padlock function is not saved in the .igz file»).
         self.locked = False
-        #: The external file this component was loaded from — its file
-        #: name, from Insert (a document), the component library or the
-        #: kept components of another document — or ``None`` for one
+        self.casts_shadows = True
+        self.receives_shadows = True
+        #: The external file this component was loaded from — its whole
+        #: path, from Insert (a document), My Library or the kept
+        #: components of another document (Reload reads it again, see
+        #: core/insert.py); its file name alone from the component library
+        #: and in documents written before — or ``None`` for one
         #: modelled here. A Tape Measure resize of the whole model leaves
         #: such a component at its real size and only moves it
         #: (core/resize.py): a chair placed in a plan stays a chair when
@@ -773,6 +781,7 @@ def _transformed_mesh_walk(src: Mesh, m) -> Mesh:
             except Exception:  # noqa: BLE001
                 continue
         ne.soft = e.soft
+        ne.hidden = e.hidden
         ne.curve = e.curve
         ne.polygon = e.polygon
         ne.layer = e.layer
@@ -866,6 +875,8 @@ def copy_group(group, delta=None, _in_definition=False):
     g.ext = copy.deepcopy(group.ext) if getattr(group, "ext", None) else None
     g.hidden = group.hidden
     g.locked = getattr(group, "locked", False)
+    g.casts_shadows = group.casts_shadows
+    g.receives_shadows = group.receives_shadows
     g.source = getattr(group, "source", None)
     g.definition = getattr(group, "definition", None)
     g.material = dict(group.material) if getattr(group, "material", None) else None

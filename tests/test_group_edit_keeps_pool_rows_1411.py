@@ -230,12 +230,16 @@ def test_the_pool_kept_row_by_row_reads_as_made_afresh(vp):
         _named(sc, "s40").xform = m
     poke(mirror, "a copy mirrored: another batch")
     # A lamp made translucent in the same step as a paint elsewhere: the
-    # opacity bumps no mesh serial, yet the lamp leaves the instanced pool.
+    # opacity bumps no mesh serial, yet the lamp's glass is seen — it stays
+    # in the instanced pool (06-12: glass draws instanced) and its glass
+    # joins the placements the translucent passes add.
     run(CompoundCommand([
         SetFaceOpacityCommand(list(lamp2.mesh.faces), 0.4),
         SetGroupMaterialCommand(_named(sc, "s50"), {"color": [1, 1, 0]})]),
         "a lamp turned to glass")
-    assert "lamp2" not in {g.name for g in vp._inst_pool[1]}
+    assert "lamp2" in {g.name for g in vp._inst_pool[1]}
+    glass = {g.name for g in vp._overlay_placements(vp._placements())}
+    assert "lamp2" in glass
     # A new top-level object, and a top-level one painted.
     top = Group(None, name="new")
     top.xform = QMatrix4x4()

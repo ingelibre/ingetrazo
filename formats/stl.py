@@ -24,32 +24,93 @@ _MAX_FLOAT32 = 3.4028234663852886e38
 _BATCH_SIZE = 4096
 
 
-def _faces(scene):
+def _context_matrix(scene):
+    """World matrix of the group open for editing: the selection lives in
+    its mesh, in that placement's own coordinates (a component's prototype
+    is local). None at the top level, or when nothing open is placed by a
+    matrix."""
+    from PySide6.QtGui import QMatrix4x4
+    m = None
+    for level in getattr(scene, "_edit_stack", None) or ():
+        xf = getattr(level.get("group"), "xform", None)
+        if xf is not None:
+            m = QMatrix4x4(xf) if m is None else m * xf
+    return m
+
+
+def _visible_faces(scene, group):
+    """The world-space faces of a visible ``group``, without the groups
+    inside it that are hidden or on a hidden tag: they were printed along
+    with the rest, though the view does not show them."""
+    from core.group import visible_placements, world_mesh
+    if not getattr(group, "children", None) or not hasattr(scene, "layer"):
+        return world_mesh(group).faces
+    shown = list(visible_placements(scene, group))
+    return world_mesh(group, shown).faces if shown else ()
+
+
+def _selected_faces(scene):
+    """``(face, matrix or None)`` of what is selected: loose faces and every
+    face of a selected group or component, each once, with the matrix
+    that puts it in the world when it is not there already (inside an open
+    group). Hidden things and face-me cut-outs are left out, as from the
+    whole-model export."""
+    from core.group import Group
+    from core.mesh import Face
+    visible = getattr(scene, "entity_visible", lambda _e: True)
+    ctx = _context_matrix(scene)
+    seen = set()
+    for item in getattr(scene, "selection", ()):
+        if isinstance(item, Face):
+            if visible(item) and id(item) not in seen:
+                seen.add(id(item))
+                yield item, ctx
+        elif isinstance(item, Group):
+            if not visible(item) or getattr(item, "billboard", False):
+                continue
+            for f in _visible_faces(scene, item):
+                yield f, ctx
+
+
+def has_selection(scene) -> bool:
+    """Whether «Export selected objects only» has anything to write."""
+    return next(_selected_faces(scene), None) is not None
+
+
+def _faces(scene, selection_only: bool = False):
     """Every renderable face in WORLD space: loose mesh + groups. Component
     instances share a prototype mesh in local coordinates, so their faces
     come from a transformed copy."""
+    if selection_only:
+        yield from (f for f, _m in _selected_faces(scene))
+        return
+
     if hasattr(scene, "render_faces"):
         groups = getattr(scene, "groups", [])
         if not any(getattr(g, "xform", None) is not None for g in groups):
             yield from scene.render_faces()
             return
-        from core.group import world_mesh
         for f in scene.loose_mesh.faces:
             if scene.entity_visible(f):
                 yield f
         for g in groups:
             if not scene.entity_visible(g) or getattr(g, "billboard", False):
                 continue
-            yield from world_mesh(g).faces
+            yield from _visible_faces(scene, g)
     elif hasattr(scene, "mesh"):
         yield from scene.mesh.faces
     else:
         yield from scene.faces
 
 
-def iter_triangles(scene):
-    """Yield ``(a, b, c)`` world-space triangles for the whole scene."""
+def iter_triangles(scene, selection_only: bool = False):
+    """Yield ``(a, b, c)`` world-space triangles for the scene or selection."""
     from .meshexport import export_triangles
+    if selection_only:
+        for face, m in _selected_faces(scene):
+            for tri in export_triangles(face):
+                yield tri if m is None else tuple(m.map(p) for p in tri)
+        return
     for face in _faces(scene):
         yield from export_triangles(face)
 
@@ -312,12 +373,13 @@ def add_stl_mesh(scene, path, target) -> None:
     scene.version += 1
 
 
-def save_stl(scene, path, unit: str = "m") -> None:
-    """Write the scene as a binary STL to ``path``, its coordinates in
-    ``unit`` (a key of ``STL_UNITS``). The model is in metres; a slicer reads
-    an STL as millimetres, so a metre file came in 1000x too small (#513)."""
+def save_stl(scene, path, unit: str = "m", selection_only: bool = False) -> None:
+    """Write the scene (or current selection) as a binary STL to ``path``, its
+    coordinates in ``unit`` (a key of ``STL_UNITS``). The model is in metres; a
+    slicer reads an STL as millimetres, so a metre file came in 1000x too small
+    (#513)."""
     scale = 1.0 / STL_UNITS[unit]
-    tris = list(iter_triangles(scene))
+    tris = list(iter_triangles(scene, selection_only=selection_only))
     with open(Path(path), "wb") as f:
         f.write(b"IngeTrazo STL export".ljust(80, b"\x00"))  # 80-byte header
         f.write(struct.pack("<I", len(tris)))

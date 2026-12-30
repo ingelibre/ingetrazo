@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from core import mesh as _mesh
+from core.layers import edge_layer_names
 
 
 @dataclass
@@ -218,11 +219,12 @@ def plan(pos, edges, flags, curves, layers, layer_names, rings, sizes,
         if layers is not None:
             for e, l in zip(einv.tolist(), layers[idx].tolist()):
                 if l >= 0:
-                    layer[e] = layer_names[l]
+                    layer[e] = layer_names[l] or None   # "" names none
     # add_faces_welded: every ring segment, the boundary edges it lacks
     # appended in first-occurrence order and orientation.
     corners = inverse[rings] if len(rings) else np.empty(0, np.int64)
     sizes = np.asarray(sizes, dtype=np.int64)
+    corners, sizes = _mesh.rings_without_repeats(corners, sizes)
     counts = np.asarray(counts, dtype=np.int64)
     ef_start = np.zeros(ne1 + 1, dtype=np.int64)
     ef_face = np.empty(0, dtype=np.int64)
@@ -289,7 +291,7 @@ def plan_of(mesh) -> Plan | None:
         s = d["_deferred_source"]
         hit = d["_deferred_plan"] = plan(
             s["pos"], s["edges"], s["flags"], s["curves"], s["layers"],
-            s["meta"].get("edge_layers") or [], s["rings"], s["sizes"],
+            edge_layer_names(s["meta"]), s["rings"], s["sizes"],
             s["counts"], s.get("sequential", False))
     return hit
 

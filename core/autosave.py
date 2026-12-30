@@ -67,10 +67,17 @@ def slot_for(path: Path | None, untitled: int = 1) -> Path:
 
 
 def write(scene, path: Path | None, untitled: int = 1) -> Path:
-    """Save ``scene`` into the document's slot; returns the slot path."""
+    """Save ``scene`` into the document's slot; returns the slot path.
+
+    A linked point cloud's relative path is written against the folder of
+    the DOCUMENT (``path``), not the slot's: the copy is recovered in its
+    place, and the scans beside it must still be found from there. A
+    document never saved has no folder: its links keep their absolute
+    path alone."""
     from formats import igz
     slot = slot_for(path, untitled)
-    igz.save_scene(scene, slot)
+    folder = None if path is None else Path(path).absolute().parent
+    igz.save_scene(scene, slot, link_dir=folder)
     return slot
 
 

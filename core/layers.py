@@ -26,6 +26,14 @@ DEFAULT_LAYER = "Layer 0"
 # and must not change with the interface language.
 SURVEY_LAYER = "Survey"
 
+# Where an imported point cloud lands (#1920), for the survey's reason and one
+# more: ``AddPointCloudCommand`` makes this layer LOCKED when it has to create
+# it, so a scan comes in where its survey put it and stays there — a click on
+# it reaches the model drawn over it, and no tool moves it until the user
+# unlocks the layer. Snapping to its points still works: a lock protects from
+# editing, not from snapping. A plain stored name, like SURVEY_LAYER.
+POINT_CLOUD_LAYER = "Point clouds"
+
 
 #: Colours a layer shows until one is picked for it (the Layers panel swatch
 #: and View ▸ Colour by layer). Mid-tone and told apart from one another, so
@@ -1331,9 +1339,10 @@ def isolate(scene, names) -> bool:
 
 def taggable(entities) -> list:
     """The entities a layer is assigned to — faces, edges, groups and
-    components, dimensions, leader texts, section planes, guides and
-    reference images. The one list Entity Info, the right-click, the
-    Layers panel and its toolbar all ask."""
+    components, dimensions, leader texts, section planes, guides,
+    reference images and point clouds (which keep their layer as a group
+    does, ``georef.pointcloud.CloudBase.layer``). The one list Entity
+    Info, the right-click, the Layers panel and its toolbar all ask."""
     from core.dimension import Dimension
     from core.group import Group
     from core.guide import Guide, GuideCircle
@@ -1341,8 +1350,9 @@ def taggable(entities) -> list:
     from core.mesh import Edge, Face
     from core.section import SectionPlane
     from core.textlabel import TextLabel
+    from georef.pointcloud import CloudBase
     kinds = (Face, Edge, Group, Dimension, TextLabel, SectionPlane, Guide,
-             GuideCircle, ImagePlane)
+             GuideCircle, ImagePlane, CloudBase)
     return [e for e in entities or () if isinstance(e, kinds)]
 
 
@@ -1904,6 +1914,19 @@ def tag_new_objects(scene, before: set) -> int:
             assign_layer(obj, name)
             n += 1
     return n + _tag_loose(scene, before, name)
+
+
+def layer_name(value) -> str | None:
+    """A layer as a document names it, or ``None``. Documents imported by
+    old versions hold tag *numbers* on faces and edges (#1953): they name no
+    layer, and one taken for a name crashed the Layers panel."""
+    return value if isinstance(value, str) and value else None
+
+
+def edge_layer_names(meta) -> list:
+    """The edge layer table of a bulk mesh; what is not a name reads as
+    «no layer» (see :func:`layer_name`), keeping every index in place."""
+    return [layer_name(n) or "" for n in meta.get("edge_layers") or ()]
 
 
 def layer_of(entity) -> str:

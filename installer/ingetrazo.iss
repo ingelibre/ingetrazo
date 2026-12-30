@@ -52,7 +52,8 @@ WizardStyle=modern
 ; (Saved as UTF-8 WITH a BOM: that is how Inno Setup knows the texts
 ; below are UTF-8 — without it «Associações» would come out garbled.)
 ; The wizard speaks the language of Windows (English, Spanish, Brazilian
-; Portuguese or Polish) and asks only when none of them matches (issue #135).
+; Portuguese, Polish or Korean) and asks only when none of them matches
+; (issue #135).
 ShowLanguageDialog=auto
 ; Follow Windows on every install, upgrades included. Inno Setup reuses the
 ; language of the previous install by default, and every install up to
@@ -75,6 +76,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
+; Korean.isl ships with Inno Setup since 6.3.
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [CustomMessages]
 english.SkpDefault=Open .skp files with IngeTrazo (double-click)
@@ -97,6 +100,11 @@ polish.FileAssociations=Skojarzenia plików:
 polish.IgzDocument=Dokument IngeTrazo
 polish.DaeModel=Model COLLADA (IngeTrazo)
 polish.SkpModel=Model SKP (IngeTrazo)
+korean.SkpDefault=.skp 파일을 IngeTrazo로 열기 (더블 클릭)
+korean.FileAssociations=파일 연결:
+korean.IgzDocument=IngeTrazo 문서
+korean.DaeModel=COLLADA 모델 (IngeTrazo)
+korean.SkpModel=SKP 모델 (IngeTrazo)
 
 [Tasks]
 Name: "skpdefault"; Description: "{cm:SkpDefault}"; \

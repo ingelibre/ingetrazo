@@ -37,9 +37,9 @@ def _panorama_crop(style):
     h, w = pixels.shape[:2]
     shift = round(getattr(style, "panorama_rotation", 0.0) / 360.0 * w)
     import numpy as np
-    rolled = np.roll(pixels, -shift, axis=1)   # see direction_uv
-    part = np.ascontiguousarray(rolled[h // 4:h * 3 // 4,
-                                       w * 3 // 8:w * 5 // 8])
+    # Only the columns shown, around the seam if need be (see direction_uv).
+    columns = (np.arange(w * 3 // 8, w * 5 // 8) + shift) % w
+    part = np.ascontiguousarray(pixels[h // 4:h * 3 // 4][:, columns])
     ph, pw = part.shape[:2]
     return QImage(part.data, pw, ph, pw * 3, QImage.Format_RGB888).copy()
 
@@ -148,6 +148,9 @@ def style_preview(style: Style, size: QSize) -> QPixmap:
                     color = _color(AXIS_COLORS[axis])
                 elif style.edge_color_mode == "material" and index in (1, 6, 7, 8):
                     color = _color((0.68, 0.55, 0.39))
+                elif style.edge_color_mode == "layer":
+                    color = _color(((0.80, 0.33, 0.25), (0.27, 0.55, 0.75),
+                                    (0.45, 0.62, 0.30))[index % 3])
                 width = style.profile_width if style.profiles and index in outline else 1.0
                 if style.depth_cue:
                     width = max(width, 1 + (style.depth_cue_width - 1)

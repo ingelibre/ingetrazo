@@ -102,3 +102,52 @@ def test_an_opening_still_filled_by_its_own_face_keeps_it():
     _draw(LineTool, vp, V(0, 1.3, 0), V(W, 1.35, 0))
     assert len(scene.mesh.faces) == 3
     assert len(_filling(scene.mesh, V(0.6, 0.6, 0))) == 1
+
+
+def test_second_corner_cut_preserves_inset_face_regions():
+    """Two outer-to-inner corner cuts isolating a four-sided strip on an inset
+    200 mm square keep every region filled in either cut order (#1723)."""
+    cuts = [(V(0.2, 0, 0), V(0.19, 0.19, 0)), (V(0, 0.2, 0), V(0.19, 0.19, 0))]
+    strip_pts = (V(0.198, 0.10, 0), V(0.10, 0.198, 0))
+    rest_pts = (V(0.192, 0.10, 0), V(0.10, 0.192, 0))
+    centre = V(0.10, 0.10, 0)
+    probes = (*strip_pts, *rest_pts, centre)
+    subdivisions = []
+
+    for order in (cuts, list(reversed(cuts))):
+        scene = Scene()
+        vp = _VP(scene)
+        _draw(RectangleTool, vp, V(0, 0, 0), V(0.2, 0.2, 0))
+        _draw(RectangleTool, vp, V(0.01, 0.01, 0), V(0.19, 0.19, 0))
+        pre_cov = [len(_filling(scene.mesh, p)) for p in probes]
+        assert pre_cov == [1] * len(probes)
+
+        _draw(LineTool, vp, *order[0])
+        assert [len(_filling(scene.mesh, p)) for p in probes] == pre_cov
+        after_first = sorted(round(f.net_area(), 6) for f in scene.mesh.faces)
+        assert len(after_first) == 2
+
+        _draw(LineTool, vp, *order[1])
+        assert [len(_filling(scene.mesh, p)) for p in probes] == pre_cov
+        strip_a, = _filling(scene.mesh, strip_pts[0])
+        strip_b, = _filling(scene.mesh, strip_pts[1])
+        rest_a, = _filling(scene.mesh, rest_pts[0])
+        rest_b, = _filling(scene.mesh, rest_pts[1])
+        inner, = _filling(scene.mesh, centre)
+        assert strip_a is strip_b and len(strip_a.vertices) == 4
+        assert rest_a is rest_b
+        assert len({id(strip_a), id(rest_a), id(inner)}) == 3
+        after_second = sorted(round(f.net_area(), 6) for f in scene.mesh.faces)
+        subdivisions.append(after_second)
+
+        assert vp.history.undo()
+        assert [len(_filling(scene.mesh, p)) for p in probes] == pre_cov
+        assert sorted(round(f.net_area(), 6) for f in scene.mesh.faces) == after_first
+        assert _filling(scene.mesh, strip_pts[0])[0] is _filling(scene.mesh, rest_pts[0])[0]
+
+        assert vp.history.redo()
+        assert [len(_filling(scene.mesh, p)) for p in probes] == pre_cov
+        assert sorted(round(f.net_area(), 6) for f in scene.mesh.faces) == after_second
+        assert _filling(scene.mesh, strip_pts[0])[0] is not _filling(scene.mesh, rest_pts[0])[0]
+
+    assert subdivisions[0] == subdivisions[1] == [0.002, 0.0056, 0.0324]

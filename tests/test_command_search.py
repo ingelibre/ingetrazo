@@ -228,7 +228,7 @@ def test_one_line_per_command_path_first(ventana):
     _type(box, "orient faces")
     index = box._model.index(0, 0)
     assert box._model.data(index, Qt.DisplayRole) == "Orient Faces"
-    assert box._model.data(index, cs._PATH_ROLE) == "Edit"
+    assert box._model.data(index, cs._PATH_ROLE) == "Edit ▸ Faces"
     row_h = box._list.sizeHintForRow(0)
     assert box._list.height() >= row_h * cs.VISIBLE_ROWS
     box.close()

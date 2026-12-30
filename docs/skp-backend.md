@@ -7,6 +7,10 @@
 > that IngeTrazo no longer distributes. `.skp` files are read with OpenSKP
 > only. Where the sections below say "the oracle", they mean the reference
 > output the reader was validated against at the time.
+>
+> **2026-12 (0.6.5).** With OpenSKP 1.8.0 the writer builds the blank
+> classic (v17) document in code and the package carries no template file,
+> so Export ▸ SKP 2017 is back (`formats/skp_out.py`).
 
 IngeTrazo aims to open **any** `.skp` (old → recent). This document describes
 the single seam that decouples the app from *how* a `.skp` is read.

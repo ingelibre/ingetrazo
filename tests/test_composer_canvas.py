@@ -855,6 +855,109 @@ class TestGroundLine:
                        for y in range(0, 56) for x in range(0, 240))
 
 
+class TestLineEndpointEditing:
+    """Line, arrow, ground line, and phase-1 dimension preview as a line
+    segment, and line/ground-line grips edit endpoints without forcing a box."""
+
+    @staticmethod
+    def _drag_grip(item, press_local, move_local, mods=Qt.NoModifier):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtWidgets import QGraphicsSceneMouseEvent
+
+        def ev(kind, local):
+            e = QGraphicsSceneMouseEvent(kind)
+            e.setPos(local)
+            e.setButton(Qt.LeftButton)
+            e.setModifiers(mods)
+            e.setButtonDownScreenPos(Qt.LeftButton, QPoint(0, 0))
+            e.setScreenPos(
+                QPoint(0, 0)
+                if kind == QEvent.GraphicsSceneMousePress
+                else QPoint(50, 0)
+            )
+            return e
+
+        item.mousePressEvent(ev(QEvent.GraphicsSceneMousePress, press_local))
+        assert item._resizing
+        item.mouseMoveEvent(ev(QEvent.GraphicsSceneMouseMove, move_local))
+        item.mouseReleaseEvent(ev(QEvent.GraphicsSceneMouseRelease, move_local))
+
+    @pytest.mark.parametrize("mode", ["linea", "flecha", "terreno", "cota"])
+    def test_placement_previews_a_line_segment_not_a_box(self, mode):
+        from PySide6.QtWidgets import QGraphicsLineItem
+        view, _comp = _view(mode)
+        _click(view, 40, 50)
+        _mouse(view, QEvent.MouseMove, 140, 50)
+        assert isinstance(view._preview, QGraphicsLineItem)
+        line = view._preview.line()
+        assert (line.x1(), line.y1()) == pytest.approx(_scene_xy(view, 40, 50))
+        assert (line.x2(), line.y2()) == pytest.approx(_scene_xy(view, 140, 50))
+
+    def test_horizontal_ground_line_stays_horizontal_when_stretched_by_grip(self):
+        from PySide6.QtWidgets import QWidget
+        host = QWidget()
+        host.viewport = _FakeViewport()
+        composer = ComposerWindow(host)
+        composer.tool_mode = "terreno"
+        composer.place_tool(30.0, 100.0, 90.0, 100.0)
+        f = composer.comp.shapes[0]
+        composer._rebuild_canvas()
+        item = next(
+            i for i in composer.canvas.items() if getattr(i, "model", None) is f
+        )
+        # Stretch right grip with slight vertical drift (< 2 mm): stays 0 deg
+        self._drag_grip(item, QPointF(60.0, 0.0), QPointF(100.0, 1.0))
+        assert (f.x_mm, f.y_mm, f.w_mm, f.h_mm) == pytest.approx(
+            (30.0, 100.0, 100.0, 0.0)
+        )
+        # Stretch left grip with Shift while cursor moves vertically: stays flat
+        self._drag_grip(
+            item, QPointF(0.0, 0.0), QPointF(-10.0, 25.0), mods=Qt.ShiftModifier
+        )
+        assert (f.x_mm, f.y_mm, f.w_mm, f.h_mm) == pytest.approx(
+            (20.0, 100.0, 110.0, 0.0)
+        )
+        # Undo restores previous geometry cleanly
+        assert composer.history.undo()
+        assert (f.x_mm, f.y_mm, f.w_mm, f.h_mm) == pytest.approx(
+            (30.0, 100.0, 100.0, 0.0)
+        )
+        self._host = host
+
+    def test_vertical_line_stays_vertical_and_crossing_updates_invert(self):
+        from PySide6.QtWidgets import QWidget
+        host = QWidget()
+        host.viewport = _FakeViewport()
+        composer = ComposerWindow(host)
+        f = FormaItem(kind="linea", x_mm=50.0, y_mm=20.0, w_mm=0.0, h_mm=40.0)
+        composer.comp.shapes.append(f)
+        composer._rebuild_canvas()
+        item = next(
+            i for i in composer.canvas.items() if getattr(i, "model", None) is f
+        )
+        self._drag_grip(item, QPointF(0.0, 40.0), QPointF(0.8, 70.0))
+        assert (f.x_mm, f.y_mm, f.w_mm, f.h_mm) == pytest.approx(
+            (50.0, 20.0, 0.0, 70.0)
+        )
+        # Drag bottom grip diagonally up-left past the start point: flips invert
+        self._drag_grip(item, QPointF(0.0, 70.0), QPointF(20.0, -10.0))
+        assert (f.x_mm, f.y_mm, f.w_mm, f.h_mm) == pytest.approx(
+            (50.0, 10.0, 20.0, 10.0)
+        )
+        assert f.invert is True
+        assert composer.history.undo()
+        assert f.invert is False
+        self._host = host
+
+    def test_near_axis_placement_snaps_horizontal_without_shift(self):
+        view, comp = _view("terreno")
+        _click(view, 40, 100)
+        _mouse(view, QEvent.MouseMove, 140, 101)
+        _mouse(view, QEvent.MouseButtonPress, 140, 101)
+        _x0, y0, _x1, y1, _sep = comp.placed[0]
+        assert y1 == pytest.approx(y0)
+
+
 class TestShiftOrtho:
     """Shift restricts a measurement orthogonally (Marco, 2026-09-08:
     «cuando acote para sacar una distancia me gustaría que apretando Shift
@@ -974,14 +1077,13 @@ class TestShiftOrtho:
         view, comp = _view("linea")
         _click(view, 50, 50)
         _mouse(view, QEvent.MouseMove, 150, 62)
-        free = view._preview.rect()
-        assert free.height() > 5
+        assert abs(view._preview.line().dy()) > 5
         view.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Shift,
                                      Qt.ShiftModifier))
-        assert view._preview.rect().height() < 1e-6          # locked flat
+        assert abs(view._preview.line().dy()) < 1e-6         # locked flat
         view.keyReleaseEvent(QKeyEvent(QEvent.KeyRelease, Qt.Key_Shift,
                                        Qt.NoModifier))
-        assert view._preview.rect().height() > 5             # free again
+        assert abs(view._preview.line().dy()) > 5            # free again
 
 
 class TestStickyTools:

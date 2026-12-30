@@ -201,7 +201,9 @@ def test_an_eviction_keeps_the_bakes_the_static_buffers_draw(placed,
     vp = placed
     vp._PICK_LIVE_MAX_FACES = 12                   # two cubes
     by = {g.name: g for g in vp.scene.groups}
-    assert not vp._instanced_eligible(by["C00"])               # glass
+    # Glass draws instanced too since 06-12: only its pane rides the
+    # consolidated runs (_overlay_chunk), with no whole bake of its own.
+    assert vp._instanced_eligible(by["C00"])                   # glass
     assert vp._instanced_eligible(by["C01"])
     vp._input_serial = 0
     for name in ("C00", "C01", "C10", "C11", "C20", "C21", "C30"):

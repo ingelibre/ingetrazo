@@ -532,8 +532,8 @@ def test_the_grid_has_its_own_submenu_and_f7_f9_still_work():
                       if a.text() == tr("Camera"))
         top = camera.actions()
         assert win._act_grid_show not in top
-        sub = next(a.menu() for a in top if a.menu()
-                   and a.text() == tr("Drawing Grid"))
+        from tests.menu_flat import submenu
+        sub = submenu(submenu(camera, tr("Display")), tr("Drawing Grid"))
         assert sub.actions() == [win._act_grid_show, win._act_grid_snap,
                                  win._act_grid_settings]
         win.show()

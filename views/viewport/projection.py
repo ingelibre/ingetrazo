@@ -209,6 +209,16 @@ class ProjectionMixin:
             return None        # the face it started on: nothing to re-plan
         return face_plane
 
+    def _sight_line(self) -> QVector3D:
+        """The way the view projects, away from the eye: eye → target in
+        every view but an oblique one (#1257), which slants — a cavalier
+        looking square at a facade still shows the ground from above, so
+        the ground, not that facade's plane, is where its points fall."""
+        sight = getattr(self.camera, "sight", None)
+        if sight is not None:
+            return sight()
+        return self.camera.target - self.camera.eye()
+
     def _ray_plane(self, origin: QVector3D, direction: QVector3D,
                    plane_point: QVector3D, plane_normal: QVector3D,
                    *, allow_grazing: bool = False,
@@ -432,7 +442,7 @@ class ProjectionMixin:
             # frontal plane instead of dropping to the ground. Oblique
             # orbit views keep the ground fallback (freehand unchanged).
             from core.snap import first_point_work_plane
-            forward = self.camera.target - self.camera.eye()
+            forward = self._sight_line()
             lo, hi = self.scene.bounds()
             center = ((lo + hi) * 0.5 if lo is not None
                       else QVector3D(0.0, 0.0, 0.0))
@@ -589,7 +599,7 @@ class ProjectionMixin:
 
     def _start_point_plane(self, tool, start):
         """The camera-aware plane through the active start point."""
-        forward = (self.camera.target - self.camera.eye())
+        forward = self._sight_line()
         if forward.length() < 1e-9:
             return start, QVector3D(0.0, 0.0, 1.0)
         forward = forward.normalized()
@@ -618,7 +628,7 @@ class ProjectionMixin:
         """The vertical work plane through ``start`` when the camera sits near
         the horizon — the only orientation where cursor→ground is ambiguous
         and dragging up must move in Z. ``None`` at steeper tilts."""
-        forward = (self.camera.target - self.camera.eye())
+        forward = self._sight_line()
         if forward.length() < 1e-9:
             return None
         forward = forward.normalized()

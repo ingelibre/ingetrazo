@@ -1667,11 +1667,15 @@ def test_the_dxf_declares_the_own_line_type(tmp_path):
                     layers=True)
     d.styles = L.line_styles(scene, colored=True)
     path = tmp_path / "own.dxf"
-    save_dxf_layers(path, dxf_groups_by_layer(d, "PLANTA", False))
-    text = path.read_text(encoding="ascii")
-    assert "0\nLTYPE\n2\nBORDE\n" in text
-    assert "49\n0.6\n49\n-0.15\n49\n0\n49\n-0.15\n" in text
-    assert "6\nBORDE\n" in text                  # the layer uses it
+    save_dxf_layers(path, dxf_groups_by_layer(d, "PLANTA", False),
+                    units="m")
+    import ezdxf
+    doc = ezdxf.readfile(str(path))
+    lt = doc.linetypes.get("BORDE")
+    assert lt is not None
+    assert [round(t.value, 6) for t in lt.pattern_tags.tags if t.code == 49] == [
+        0.6, -0.15, 0.0, -0.15]
+    assert any(lay.dxf.linetype == "BORDE" for lay in doc.layers)
 
 
 def test_the_line_type_list_ends_with_custom_and_its_tools(win):
@@ -2398,10 +2402,13 @@ def test_the_dxf_writes_solids_under_the_lines(tmp_path):
     save_dxf_layers(path, [("LINEAS", [(0, 0, 1, 1)])],
                     [("RELLENO", [((0, 0), (1, 0), (0, 1), (1, 1))],
                       (0.9, 0.9, 0.9))])
-    text = path.read_text(encoding="ascii")
-    assert "0\nSOLID\n8\nRELLENO\n" in text
-    assert text.index("SOLID\n8") < text.index("LINE\n8")   # under them
-    assert "2\nRELLENO\n70\n0\n62\n" in text             # declared
+    import ezdxf
+    doc = ezdxf.readfile(str(path))
+    kinds = [(e.dxftype(), e.dxf.layer) for e in doc.modelspace()]
+    assert ("SOLID", "RELLENO") in kinds
+    assert kinds.index(("SOLID", "RELLENO")) < kinds.index(
+        ("LINE", "LINEAS"))                                 # under them
+    assert "RELLENO" in doc.layers                          # declared
 
 
 def test_a_view_dxf_carries_grounds_and_solid_fills():
@@ -2497,8 +2504,11 @@ def test_the_dxf_writes_the_words_as_text(tmp_path):
                          for t in texts)
     path = tmp_path / "gas.dxf"
     save_dxf_layers(path, groups, (), texts)
-    text = path.read_text(encoding="ascii")
-    assert "0\nTEXT\n8\nMUROS\n" in text and "\n1\nGAS\n" in text
+    import ezdxf
+    doc = ezdxf.readfile(str(path))
+    words = [(e.dxf.layer, e.dxf.text) for e in doc.modelspace()
+             if e.dxftype() == "TEXT"]
+    assert ("MUROS", "GAS") in words
 
 
 def test_the_sheet_writes_the_words_along_the_line():

@@ -23,6 +23,7 @@ upstream as LibreDWG#1356).
 """
 from __future__ import annotations
 
+import platform
 import shutil
 import subprocess
 import sys
@@ -67,21 +68,58 @@ _NATIVE_MAGIC = {
     "win32": (b"MZ",),
 }
 
+#: ELF ``e_machine`` values (the uint16 at offset 18) per ``platform.machine()``
+#: spelling. The vendored Linux ``dwg2dxf`` is an x86_64 ELF (#127): the ELF
+#: magic alone says "Linux" on an ARM64 machine too, and reporting that binary
+#: as a converter only moved the failure to exec time ("Exec format error").
+#: A binary for the wrong CPU is no converter at all — matching the Mach-O
+#: guard above, one arch down. Mach-O needs no such check (universal binaries
+#: carry every arch, and the macOS builds compile for their own).
+_ELF_MACHINES = {
+    "x86_64": 62, "amd64": 62,        # EM_X86_64
+    "aarch64": 183, "arm64": 183,     # EM_AARCH64
+    "i386": 3, "i686": 3,             # EM_386
+    "armv7l": 40, "armv6l": 40, "arm": 40,   # EM_ARM
+}
+
+
+def _elf_matches_host(head: bytes) -> bool:
+    """True when a Linux ELF header ``head`` names this CPU.
+
+    An unknown host arch (or a header too short to carry ``e_machine``)
+    falls back to the magic alone, best effort as before; a header whose
+    ``e_machine`` names another CPU is rejected outright. The byte order
+    comes from EI_DATA (offset 5: 1 little, 2 big), not from this machine.
+    """
+    expected = _ELF_MACHINES.get(platform.machine().lower())
+    if expected is None:
+        return True
+    if len(head) < 20:
+        return False
+    byteorder = "big" if head[5] == 2 else "little"
+    return int.from_bytes(head[18:20], byteorder) == expected
+
 
 def _is_native_executable(path: Path) -> bool:
     """True when *path* starts with the magic of the running platform.
 
     An unknown platform accepts anything (best effort); an unreadable file
-    is rejected.
+    is rejected. On Linux the ELF must also name this CPU (see
+    ``_ELF_MACHINES``): the x86_64 binary vendored for x86_64 builds must
+    not pass for a converter on an ARM64 install (#127).
     """
     magic = _NATIVE_MAGIC.get(sys.platform)
     if not magic:
         return True
     try:
-        head = path.open("rb").read(4)
+        head = path.open("rb").read(20)
     except OSError:
         return False
-    return any(head.startswith(m) for m in magic)
+    if not any(head.startswith(m) for m in magic):
+        return False
+    if sys.platform.startswith("linux"):
+        return _elf_matches_host(head)
+    return True
 
 
 def _find_tool(name: str) -> Optional[Path]:

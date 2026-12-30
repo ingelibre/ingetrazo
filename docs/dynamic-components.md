@@ -1,9 +1,9 @@
 # Dynamic components
 
-Import a SketchUp dynamic component, edit its exposed parameters, and run
-supported click actions in IngeTrazo. The component's attributes and formulas
-are saved in IGZ documents. This is an initial compatibility implementation;
-it does not implement every SketchUp dynamic-component function.
+Edit a dynamic component's parameters and formulas in a shared authoring
+sheet. This extends the dynamic-component support already in IngeTrazo 0.6.6:
+import, export, persistence, click actions and animation use the current
+upstream implementations. It does not implement every SketchUp function.
 
 ## Using a component
 
@@ -12,8 +12,8 @@ file normally. The **Dynamic components** toolbar provides three tools:
 
 - **Interact** runs the closest nested part's OnClick action when clicked in
   the viewport. Escape cancels an animation. A complete interaction is one
-  undoable edit. Saving or starting another command finishes an active
-  animation before reading the document.
+  undoable edit. It uses the same interaction engine as the Hinges extension,
+  including nested hinges; animation previews do not mutate document geometry.
 - **Component options** shows the parameters exposed to users. Edit the
   text fields or lists and choose **Apply**. **Revert** restores the options
   from when the component was selected. Options are also in Properties.
@@ -82,20 +82,16 @@ source remains separate from display-unit suffixes.
   the evaluator. Unsupported formulas keep their existing values and report
   evaluation problems; preserving metadata does not imply executing it.
 - Supported top-level OnClick calls are `SET`, `REDRAW`, `ANIMATE`,
-  `ANIMATEFAST`, `ANIMATESLOW` and `ANIMATECUSTOM`. Multiple calls can be
-  separated by semicolons. Parsing and evaluation are bounded; no Python
-  `eval` or imported code is executed. Unsupported actions reject the whole
-  click, and animation durations are limited to 60 seconds.
-- Conditional action scripts, `ALERT`, `GOTOSCENE`, additional spreadsheet
+  `ANIMATEFAST`, `ANIMATESLOW`, `ANIMATECUSTOM` and `GOTOSCENE`. Multiple calls
+  can be separated by semicolons. The existing engine handles parsing,
+  evaluation, previews and reporting unsupported actions.
+- Conditional action scripts, `ALERT`, additional spreadsheet
   and geometry-query functions, and exact `ANIMATECUSTOM` easing parity need
   further work. The catalogue is not a promise of full function coverage.
-- Dynamic SKP export is outside this implementation. No SKP export menu item
-  is introduced. Save to IGZ to preserve the program. The existing geometry
-  writer remains available internally for separate future work; it does not
-  provide dynamic round-trip compatibility.
+- The current SKP export command and its dynamic-component round-trip
+  support are retained unchanged, alongside IGZ persistence. This editor
+  does not add a competing importer, writer or animation engine.
 
-Any future dynamic SKP writer must preserve the project's free-software
-licensing and validate definition and instance dictionaries in both directions.
 This implementation uses no proprietary SketchUp SDK or runtime.
 
 ## Validation and provenance
@@ -103,13 +99,14 @@ This implementation uses no proprietary SketchUp SDK or runtime.
 Run the focused regression tests with:
 
 ```bash
-python -m pytest -q tests/test_dynamic_components.py tests/test_dynamic_interaction.py tests/test_dynamic_authoring_ui.py
+python -m pytest -q tests/test_dynamic_components.py tests/test_dynamic_authoring_ui.py tests/test_dynamic_panel_header_and_handles.py
+python -m pytest -q tests/test_dynamic_interaction.py tests/test_interact.py tests/test_dynamic_scale.py tests/test_skp_dynamic_components.py tests/test_skp_export_dynamic.py
 ```
 
 The tests cover imported dictionaries and independent instances, formula
 evaluation, inline references, category additions, display units, selection
 tracking, block layout, function insertion, nested picking, animation
-transactions, cancellation, Undo/Redo and saving during animation. SKP import,
+transactions, cancellation and Undo/Redo. SKP import,
 history, model-style and outliner regressions provide additional coverage.
 Run the repository-wide fast suite using the batching runner documented in
 `CONTRIBUTING.md`.

@@ -304,7 +304,7 @@ class PythonConsoleDialog(QDialog):
             finally:
                 sys.stdout, sys.stderr = old_out, old_err
 
-        cmd = SnapshotImport(mutate)
+        cmd = SnapshotImport(mutate, history)
         saved_redo = list(history.redo_stack)
         history.execute(cmd)
         # last_rejected only counts when cmd itself missed the undo stack:

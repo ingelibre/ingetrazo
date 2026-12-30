@@ -20,6 +20,15 @@ _app = QApplication.instance() or QApplication([])
     ("vi", "&Có", "Hủy"),
     ("ja", "はい(&Y)", "キャンセル"),
     ("tr", "&Evet", "İptal"),
+    # No qtbase_<lang>.qm ships for these: the window said «Cancel».
+    ("el", "&Ναι", "Ακύρωση"),
+    ("eu", "&Bai", "Utzi"),
+    ("id", "&Ya", "Batal"),
+    ("lo", "ແມ່ນ", "ຍົກເລີກ"),
+    ("mk", "&Да", "Откажи"),
+    ("ro", "&Da", "Anulează"),
+    ("sr", "&Да", "Откажи"),
+    ("th", "ใช่", "ยกเลิก"),
 ])
 def test_standard_buttons_are_translated(monkeypatch, lang, yes, cancel):
     import main

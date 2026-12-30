@@ -104,6 +104,13 @@ def _app(win):
     return ExtensionApp(win, "niveles")
 
 
+def _levels_dock(win):
+    # By name: the examples folder holds other extensions too, and their
+    # panels may come first.
+    return next(d for d in win._extension_docks
+                if d.objectName() == "extension_niveles")
+
+
 def test_levels_adds_its_tab_and_keeps_levels_in_the_document(levels):
     win = levels
     assert any(d.objectName() == "extension_niveles"
@@ -112,7 +119,7 @@ def test_levels_adds_its_tab_and_keeps_levels_in_the_document(levels):
     app.set_document_data({"levels": [{"name": "PB", "z": 0.0},
                                       {"name": "PA", "z": 2.6}],
                            "guides": True})
-    panel = win._extension_docks[0].widget()
+    panel = _levels_dock(win).widget()
     assert panel.list.count() == 2
     assert panel.list.item(0).text().startswith("PA")     # highest on top
     win._on_undo()                                        # one undo step
@@ -198,7 +205,7 @@ def test_levels_panel_has_a_one_click_way_to_where_the_guides_show(levels):
     win = levels
     vp = win.viewport
     vp.camera.perspective = True
-    panel = win._extension_docks[0].widget()
+    panel = _levels_dock(win).widget()
     panel._show_elevation()
     assert not vp.camera.perspective
     assert abs(vp.camera.pitch) < 1e-6

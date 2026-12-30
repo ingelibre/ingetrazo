@@ -342,7 +342,11 @@ class _RadialTool(AxisMagnet, PlaneLock, Tool):
                                     polygon=self._polygon)]
             detect = False
         cmd = build_add_edges(
-            viewport.scene, segments, detect_faces=detect, extra=extra)
+            viewport.scene, segments, detect_faces=detect, extra=extra,
+            # Its own sides and what they close with: past 32 corners no
+            # loop was looked for, and the second circle round another had
+            # no face (16-12).
+            max_cycle=n + 32)
         viewport.history.execute(cmd)
         # What «Ns» or a new radius typed next needs to rebuild this shape
         # in place.

@@ -1,117 +1,110 @@
 # IngeTrazo roadmap
 
-*Last updated: 12 October 2026, after 0.5.8. This is a direction, not a promise: priorities change with what users report, and a release waits when it needs more testing. It is reviewed after every release. Questions and proposals are welcome in [discussion #553](https://github.com/ingelibre/ingetrazo/discussions/553).*
+*Last updated: 20 December 2026, after 0.6.6. This is a direction, not a promise: priorities change with what users report, and a release waits when it needs more testing. It is reviewed after every release. Questions and proposals are welcome in [discussion #553](https://github.com/ingelibre/ingetrazo/discussions/553).*
 
 *Thanks to Félix for proposing this roadmap ([#364](https://github.com/ingelibre/ingetrazo/issues/364)).*
 
-**In one line:** IngeTrazo wants to be the free, offline 3D modeller where you **draw like by hand, tag what you drew, and get quantities out** — model → BIM tags → IFC → quantity take-off → budget.
+**In one line:** IngeTrazo wants to be the free, offline 3D modeller where you **draw like by hand, tag what you drew, and get quantities out** — model → BIM tags → IFC → quantity take-off → budget. IngeTrazo is and will stay free and libre software.
+
+## How IngeTrazo is developed
+
+- **A release every two weeks or so**, each with new features and fixes. Small patch releases only for critical problems.
+- **Each release starts from what people ask for:** pull requests, issues, Discussions, emails and comments on videos and social media. Similar requests are grouped, and a plan is written for that version. You can see the result in each release's notes and in the [CHANGELOG](CHANGELOG.md).
+- **Written with AI help, checked by tests and by hand:** features are split into small tasks that can be tested on their own. Nothing is merged without the test suite passing (thousands of tests, with both the Rust and the Python engine) and a manual check in the real app, on Linux and on Windows, before each release.
+- **Community pull requests** are reviewed and tested the same way; many features of the last releases came from them (see the credits in the CHANGELOG and in Help ▸ About).
 
 ## How to help
 
 - **Pick an issue:** issues labelled `good first issue` are small and well described; `help wanted` ones are bigger. Leave a comment before you start, so two people don't do the same work.
 - **Pull requests** go to this repository. Every PR needs the test suite green, and changes to the geometry engine or to the `.igz` file format are reviewed by Marco before merging.
-- **Niche tools become extensions, not core features.** If something would be used by few people, it belongs in the [extension catalog](https://ingetrazo.com/extensiones) — and it can still be listed and installed from inside the app with the Extension Manager.
-- **Good extension projects people have asked for:** CNC toolpaths ([#107](https://github.com/ingelibre/ingetrazo/issues/107)), cut lists for furniture ([#309](https://github.com/ingelibre/ingetrazo/issues/309)), acoustics export ([#102](https://github.com/ingelibre/ingetrazo/issues/102)), daylight and bioclimatic analysis ([#117](https://github.com/ingelibre/ingetrazo/issues/117)), stairs ([#506](https://github.com/ingelibre/ingetrazo/issues/506)), national coordinate systems ([#192](https://github.com/ingelibre/ingetrazo/issues/192)), VR ([#514](https://github.com/ingelibre/ingetrazo/issues/514)). Extensions can soon ship their own translations ([#507](https://github.com/ingelibre/ingetrazo/issues/507)), and a crashing extension will be skipped on the next start ([#306](https://github.com/ingelibre/ingetrazo/issues/306)).
+- **Niche tools become extensions, not core features.** If something would be used by few people, it belongs in the [extension catalog](https://ingetrazo.com/extensiones), and it can still be installed from inside the app with the Extension Manager. Anyone is free to write their own extensions, free or paid.
 - **Bugs:** a short `.igz` file that reproduces the problem is worth more than a long description.
+- **Slow models:** share a real model that is slow for you in [ingetrazo-benchmark-models](https://github.com/ingelibre/ingetrazo-benchmark-models) (a link and a checksum, not the file), and say what is slow in it.
 - **Support the project:** [ingetrazo.com/apoyar](https://ingetrazo.com/apoyar).
 
 ---
 
-## Now — 0.5.8 (released on 12 October)
+## Now — 0.6.6 (released on 18 December)
 
-Out now: [release notes and downloads](https://github.com/ingelibre/ingetrazo/releases/tag/v0.5.8). The main changes:
+[Release notes and downloads](https://github.com/ingelibre/ingetrazo/releases/tag/v0.6.6). The main changes:
 
-- **Extension Manager** inside the app: browse the catalog, install, update, disable and uninstall.
-- **Units** for the whole document (metric and imperial), chosen at startup and in a units panel.
-- **Model Browser** (outliner): nest groups by dragging, lock and isolate them, manage section planes ([#490](https://github.com/ingelibre/ingetrazo/issues/490), [#549](https://github.com/ingelibre/ingetrazo/issues/549)). *Views and sheets* in the sheet composer; Solid Inspector that repairs problems one by one.
-- **Performance:** drawing inside big groups, push/pull and terrain work several times faster.
-- **Push/Pull** shows the real result while you drag, also when pushing inwards.
-- Many inference and tool fixes, French, German, Chinese, Polish, Indonesian and more translations.
-- **Large models** are saved in a new format that opens 3× faster and is a third of the size; older versions can't open it, so share big models with people who have updated.
+- **A game engine built in, with physics**, open to extensions: textured moving objects, collisions, sounds, hinges and joints. Two examples in the catalog (tag *Gaming*).
+- **Hinges and Interact:** doors, lids and drawers that open with a click, also dynamic components from `.skp` files.
+- **Walkthrough with the 3D engineer**, with keyboard or gamepad.
+- **Live:** share the model on your local network with one link, with a chat.
+- **New Preferences**, by category, with search and changes applied at once.
+- **Sheets:** hybrid views, a BIM table, sheet sets and PDFs with links.
+- **Openings from `.skp` files** are cut when importing.
 
-## Next — frequent releases, and the performance work
+What came before, from 0.5.9 to 0.6.5.1: the Rust engine (much faster editing and opening of large models), sheets and dimensions, groups and components, `.skp` export, Render Studio, the AI bridge (MCP) and many community extensions. The [CHANGELOG](CHANGELOG.md) has every detail.
 
-**Frequent, small releases** with fixes that are already tested (0.5.9, 0.5.10, …). The issues below are what they will work through; the next one is tracked in the [0.5.9 milestone](https://github.com/ingelibre/ingetrazo/milestone/1). Every open issue is labelled by area (`area: tools`, `area: inference`, `area: files`…), so you can filter the ones you care about.
+## Next — 0.6.7
 
-**Performance, in its own branch.** Looking at a model is already fast — orbiting a 1 000-group town square model takes about 8 ms per frame. What is still slow is **editing**, and **very large models**:
+Planned for the next release. Everything is measured so it doesn't make the program slower.
 
-| What you do | Today (0.5.8) | Target |
-|---|---|---|
-| Draw or edit inside a large group | ~0.7 s per edit | under 0.15 s |
-| A normal push/pull | 0.6–1.3 s | under 0.3 s |
-| Push/pull on terrain | 16–24 s | 1–3 s |
-| Push/pull of one very large face (hundreds of m²) | minutes | seconds |
-| Open a model with millions of faces | tens of seconds and several GB of memory | a fraction of that |
+**Photos**
+- **Camera from photo that measures:** one known length and you can read every other length in the photo.
+- **Project the photo onto the faces** of the model, with the perspective corrected.
+- **Model from two photos:** mark the same corner in both and get its position in 3D; join points into lines and faces. A magnifier for exact clicks.
 
-Why, and what will change:
+**Walkthrough and characters**
+- More characters, starting with an **architect**, with realistic proportions.
+- **First-person view** in the walkthrough.
+- **Walkthrough in a group:** several people walk the same model on a network, each with their own character, and can point at things.
+- An optional **game-style gamepad scheme** (left stick walks, right stick looks; [#1975](https://github.com/ingelibre/ingetrazo/discussions/1975)). Today's scheme stays the default.
 
-- **Every edit still looks at too much.** After a change, parts of the engine re-check geometry far from what you touched. The fix is a **persistent spatial index**, so an edit only looks at its neighbourhood.
-- **Redrawing after an edit rebuilds too much.** The fix is **truly incremental drawing**: only the faces that changed are sent to the graphics card again.
-- **Deciding which side of a face is "outside"** is done for the whole solid. The fix is **local orientation**: only around the edit.
-- **Each face is a Python object** (about 3 KB). Fine for buildings, too heavy for imported plants with millions of faces. The fix is **light components**: geometry kept as compact arrays until you enter a component to edit it.
+**The basics first**
+- **Performance with large models**: selecting, editing groups and components, several views ([#1800](https://github.com/ingelibre/ingetrazo/discussions/1800)).
+- **Snapping on lines inside groups** ([#1960](https://github.com/ingelibre/ingetrazo/discussions/1960)) and the bugs reported since 0.6.6.
 
-It lands when it is measured against the previous version on real models — not before, because the geometry engine is where a rushed change hurts the most.
+**Tools**
+- **Trim, extend and fillet lines** in the core.
+- **Mirror** with a preview, **Arc** that repeats the last fillet with a double click ([#1793](https://github.com/ingelibre/ingetrazo/discussions/1793)).
+- **Axes tool** for the whole model, **Paste** that remembers the grab point, **Make unique** on several components at once, `Parent!Parent!` in dynamic components.
+- A **transform gizmo** and a **navigation cube**, both optional.
 
-**How to help with performance:** share a real model that is slow for you in [ingetrazo-benchmark-models](https://github.com/ingelibre/ingetrazo-benchmark-models) (a link and a checksum, not the file), and say what is slow in it. Performance PRs are welcome when they come with numbers before and after on those models.
+**Interface**
+- Thinner cursors, adjustable axis thickness, fewer handles when scaling, shorter guide dashes, no face-centre points on curved surfaces, menus with Alt + letter, the name of the selected object on screen.
+- Extension Manager: **Update all**, and the list no longer jumps to the end.
 
-**Geometry engine (coplanar faces):** faces on the same plane that should merge sometimes end up stacked or rebuilt wrongly — [#356](https://github.com/ingelibre/ingetrazo/issues/356), [#519](https://github.com/ingelibre/ingetrazo/issues/519), [#537](https://github.com/ingelibre/ingetrazo/issues/537), [#538](https://github.com/ingelibre/ingetrazo/issues/538).
+**Sheet composer**
+- Font for labels, rotate and mirror images, filled polylines, clipping masks, image brightness and contrast, and the Dimension tool remembering its style.
 
-**Drawing and inference fixes:**
-[#539](https://github.com/ingelibre/ingetrazo/issues/539) (snaps to geometry removed by Undo/New) · [#540](https://github.com/ingelibre/ingetrazo/issues/540) (arrow lock after a typed length) · [#543](https://github.com/ingelibre/ingetrazo/issues/543) and [#545](https://github.com/ingelibre/ingetrazo/issues/545) (rectangle plane) · [#544](https://github.com/ingelibre/ingetrazo/issues/544) (a rule beats *On edge*) · [#546](https://github.com/ingelibre/ingetrazo/issues/546) (*On axis* inference) · [#389](https://github.com/ingelibre/ingetrazo/issues/389) (long thin rectangles) · [#407](https://github.com/ingelibre/ingetrazo/issues/407) (push/pull and the origin) · [#384](https://github.com/ingelibre/ingetrazo/issues/384) (section marker snaps)
+**Other**
+- A real **portable mode**, `.igz` thumbnails in Linux file managers, a path and minimap for walkthrough videos.
 
-**Tools:** [#541](https://github.com/ingelibre/ingetrazo/issues/541) (Intersect Faces with everything selected) · [#542](https://github.com/ingelibre/ingetrazo/issues/542) (`x5` multiplier) · [#305](https://github.com/ingelibre/ingetrazo/issues/305) (`Ns` rebuilds the last circle) · [#254](https://github.com/ingelibre/ingetrazo/issues/254) (dimension consistency) · [#408](https://github.com/ingelibre/ingetrazo/issues/408) (paint bucket / materials tab) · [#426](https://github.com/ingelibre/ingetrazo/issues/426) / [#429](https://github.com/ingelibre/ingetrazo/issues/429) (imported images on faces) · [#420](https://github.com/ingelibre/ingetrazo/issues/420) (very small pieces) · merge coplanar faces ([#488](https://github.com/ingelibre/ingetrazo/issues/488)) · move a single vertex ([#311](https://github.com/ingelibre/ingetrazo/issues/311), [#531](https://github.com/ingelibre/ingetrazo/issues/531)) · join line segments ([#372](https://github.com/ingelibre/ingetrazo/issues/372)) · smooth shading across soft edges ([#131](https://github.com/ingelibre/ingetrazo/issues/131), [#347](https://github.com/ingelibre/ingetrazo/issues/347)) · totals for a multiple selection in Entity Info ([#274](https://github.com/ingelibre/ingetrazo/issues/274), PR [#524](https://github.com/ingelibre/ingetrazo/issues/524)) · texture position and size on faces ([#318](https://github.com/ingelibre/ingetrazo/issues/318), [#460](https://github.com/ingelibre/ingetrazo/issues/460), [#447](https://github.com/ingelibre/ingetrazo/issues/447))
+## Then — 0.6.8 and 0.6.9
 
-**Navigation:** choose which mouse button orbits and which pans ([#231](https://github.com/ingelibre/ingetrazo/issues/231), [#373](https://github.com/ingelibre/ingetrazo/issues/373), [#422](https://github.com/ingelibre/ingetrazo/issues/422); PRs [#467](https://github.com/ingelibre/ingetrazo/issues/467), [#525](https://github.com/ingelibre/ingetrazo/issues/525)), field of view ([#526](https://github.com/ingelibre/ingetrazo/issues/526)), orbit around the selection ([#381](https://github.com/ingelibre/ingetrazo/issues/381)), previous / next view ([#282](https://github.com/ingelibre/ingetrazo/issues/282)), trackpad pinch-to-zoom on macOS ([#248](https://github.com/ingelibre/ingetrazo/issues/248), [#453](https://github.com/ingelibre/ingetrazo/issues/453)).
+- **Extensions:** tidier extension toolbars (own toolbars, icon only, close with an X) and a clear message when an extension fails to load.
+- **Sheet composer:** keyboard shortcuts and 3D mouse.
+- **Chamfer** on several edges at once.
+- **Twinmotion / Unreal** (Datasmith) exchange.
+- **Interface colours:** selection and highlight colours, font size (0.6.9).
+- Probably also: dimensions in the 3D view that can be moved and formatted like in the composer, and custom text fields in the composer.
 
-**File exchange:** STL exported at the wrong scale ([#513](https://github.com/ingelibre/ingetrazo/issues/513)), DWG import that freezes ([#401](https://github.com/ingelibre/ingetrazo/issues/401), [#491](https://github.com/ingelibre/ingetrazo/issues/491)), DXF export ([#428](https://github.com/ingelibre/ingetrazo/issues/428)), sheets and elevations to DWG/DXF ([#88](https://github.com/ingelibre/ingetrazo/issues/88), [#118](https://github.com/ingelibre/ingetrazo/issues/118)).
+## 0.7 — the stable version
 
-**Sheets:** [#260](https://github.com/ingelibre/ingetrazo/issues/260) (lines and ground line) · units of sheet dimensions ([#403](https://github.com/ingelibre/ingetrazo/issues/403), PR [#405](https://github.com/ingelibre/ingetrazo/issues/405)) · section line weights ([#195](https://github.com/ingelibre/ingetrazo/issues/195)) · sections with a limited depth, in the viewport and on sheets ([#451](https://github.com/ingelibre/ingetrazo/issues/451)) · composer navigation like the model view ([#83](https://github.com/ingelibre/ingetrazo/issues/83)).
+0.7 will be the **stable, long-term version**, meant for offices that need a version that doesn't change every two weeks.
 
-**Layers:** colour by layer ([#120](https://github.com/ingelibre/ingetrazo/issues/120), PR [#442](https://github.com/ingelibre/ingetrazo/issues/442)), multi-select and sorting in the Layers panel ([#281](https://github.com/ingelibre/ingetrazo/issues/281)), an optional active layer ([#302](https://github.com/ingelibre/ingetrazo/issues/302)) — reviewed together with the interface contest.
+- **Core and meshes in Rust**, for speed close to the big commercial modellers on very large models. Extensions stay in Python and keep working.
+- **Update from inside the app**, without reinstalling.
+- **Signed installers** on Windows and macOS, so antivirus software and Smart App Control stop blocking them.
+- **Published minimum requirements** (integrated graphics, older processors).
 
-**AI assistant:** provider fixes ([#517](https://github.com/ingelibre/ingetrazo/issues/517)), more settings ([#339](https://github.com/ingelibre/ingetrazo/issues/339)) and a way to turn it off completely for people who don't use it ([#456](https://github.com/ingelibre/ingetrazo/issues/456)).
+## After 0.7
 
-## After that — BIM by discipline (the next big block)
+- A first step towards **tablets** (Android / iPad with a pen).
+- A **site to share models, textures and styles**.
+- **Walkthroughs in VR**.
+- A **symbol library** for the sheet composer.
 
-The core stays a free-form modeller for everyone; BIM is an **optional layer of tags** on top of what you draw, and it feeds IFC and quantity take-off. The order matters:
+## Good extension projects
 
-1. **One common BIM API for extensions** — how a wall, a slab or a window is tagged, which properties it carries and how its quantities are computed. Any extension that tags this way gets correct IFC and take-off for free, so tools from different authors fit together instead of each inventing its own. The resource-library work in PR [#412](https://github.com/ingelibre/ingetrazo/issues/412) is a starting point.
-2. **A small project from end to end** — a real little house (walls, a slab, a door, a window) going all the way from IngeTrazo to IFC to a correct budget in IngePresupuestos. It proves the idea and shows what the API is missing.
-3. **Structures** ([#204](https://github.com/ingelibre/ingetrazo/issues/204)): grids, columns, beams, slabs, concrete and steel quantities, and reinforcement as IfcReinforcingBar ([#495](https://github.com/ingelibre/ingetrazo/issues/495)).
-4. **Architecture** (walls, openings, slabs, roofs, stairs) and **doors and windows** as discipline tools built on that API — community extensions are very welcome here, and some are already exploring it (PR [#430](https://github.com/ingelibre/ingetrazo/issues/430), to be published in the catalog). MEP systems ([#307](https://github.com/ingelibre/ingetrazo/issues/307)) and levels / floor plans ([#310](https://github.com/ingelibre/ingetrazo/issues/310)) fit best as extensions on the same API.
-5. **Common building blocks** extensions keep asking for: section hatches by material or layer, plan views tied to levels, an API for curves and soft edges.
+These fit best as extensions, and help with the extension API is always available: **MEP** (electrical, plumbing, HVAC), **roads** fitted to the terrain with crossings, **solar analysis**, **macros**, a **2D plan mode** for BIM, FBX / 3DS import with mesh reduction, CNC toolpaths ([#107](https://github.com/ingelibre/ingetrazo/issues/107)), cut lists ([#309](https://github.com/ingelibre/ingetrazo/issues/309)), stairs ([#506](https://github.com/ingelibre/ingetrazo/issues/506)), national coordinate systems ([#192](https://github.com/ingelibre/ingetrazo/issues/192)).
 
-## Rendering
+## Not planned
 
-IngeTrazo does not build its own photorealistic engine: **Blender is the engine**, and IngeTrazo prepares the scene for it. What already works: the **Render tab** renders the current view with your own Blender (Cycles for quality, EEVEE for speed), by day with the sun of the Shadows panel, overcast, or at night with point lights and spots placed on the model; finishes per material (glass, water, metal, gloss…); and a live draft that follows the camera. In the viewport, real **sun shadows** for any place, date and hour.
-
-Next, in this order:
-
-- **Render materials** ([#194](https://github.com/ingelibre/ingetrazo/issues/194)): reflection, metalness, transparency, relief and own light (emission) per material, starting from today's finishes.
-- **Render lights as model objects** ([#205](https://github.com/ingelibre/ingetrazo/issues/205)): selecting and deleting them already works; moving them with Move (M) is next.
-- **Where images go** ([#244](https://github.com/ingelibre/ingetrazo/issues/244)): choose the output folder before rendering and open it from the app.
-- **Image export with a transparent background**, keeping the shadows ([#100](https://github.com/ingelibre/ingetrazo/issues/100)) — for presentation boards.
-
-Good candidates for **extensions** ([#225](https://github.com/ingelibre/ingetrazo/issues/225), [#331](https://github.com/ingelibre/ingetrazo/issues/331)): batch renders from the scenes, walkthrough videos, 360° panoramas, other render engines.
-
-## Interface
-
-The **interface contest** ([#299](https://github.com/ingelibre/ingetrazo/issues/299)) takes proposals until **15 November**; voting runs **16–30 November**, and the winning ideas are implemented after that. Until then the known interface is kept stable — changes to menus, toolbars and panels go through discussion first.
-
-## Platforms
-
-- **Windows:** code signing in progress, so the installer and the installed program stop being flagged by antivirus software ([#162](https://github.com/ingelibre/ingetrazo/issues/162)).
-- **macOS:** builds for Apple Silicon and Intel; signing needs an Apple developer account, until then a guide for the first launch (Gatekeeper) on the website ([#317](https://github.com/ingelibre/ingetrazo/issues/317)).
-- **Linux:** Flatpak (updates itself), AppImage, tarball and Snap.
-- **Updates:** a notice inside the app when a new version is out, for Windows, macOS and AppImage ([#250](https://github.com/ingelibre/ingetrazo/issues/250)).
-- **Known problems we are working on:** Flatpak not starting on some systems because of fonts ([#279](https://github.com/ingelibre/ingetrazo/issues/279), [#499](https://github.com/ingelibre/ingetrazo/issues/499)) · a broken display on some NVIDIA laptop GPUs ([#406](https://github.com/ingelibre/ingetrazo/issues/406)) · tooltips on HiDPI screens ([#444](https://github.com/ingelibre/ingetrazo/issues/444)) · Linux ARM64 builds ([#127](https://github.com/ingelibre/ingetrazo/issues/127)).
-
-## Ideas without a date
-
-Point clouds ([#421](https://github.com/ingelibre/ingetrazo/issues/421)) · SubD tools — a community extension is on its way ([#388](https://github.com/ingelibre/ingetrazo/issues/388)) · steel profiles and steel framing ([#397](https://github.com/ingelibre/ingetrazo/issues/397)) · contour lines · easier blue-axis inference in every camera position · composer: grid bubbles, numbered tags with a legend table, room labels, vertical title block · booleans · STEP export, as an extension ([#532](https://github.com/ingelibre/ingetrazo/issues/532)) · IFC import ([#129](https://github.com/ingelibre/ingetrazo/issues/129)) · a headless command-line mode to convert and export ([#303](https://github.com/ingelibre/ingetrazo/issues/303)) · Windows Explorer thumbnails for .igz ([#522](https://github.com/ingelibre/ingetrazo/issues/522)) · a start window with recent files · a 3D/AR viewer from GLB ([#396](https://github.com/ingelibre/ingetrazo/issues/396)).
-
-## Not planned for now
-
-- **Mobile / iPad app:** IngeTrazo needs desktop OpenGL and mouse-and-keyboard. A community web version ([#390](https://github.com/ingelibre/ingetrazo/issues/390)) is being explored independently.
-- **Rewriting the core in another language:** the speed work above comes first, measured on real models.
-- **Running plugins written for other modellers:** not planned. The most-requested tools from those plugin lists (bounding box, bend, unfold, components from groups) become built-in tools or extensions instead.
+- **Changing the name:** IngeTrazo belongs to a family of programs (IngeTrazo, IngeCAD, IngePresupuestos).
+- **Running Ruby plugins written for other modellers:** it would mean shipping and maintaining a second language and another API. Extensions are written in Python; the most-requested tools become built-in tools or extensions.
+- **A B-rep core** (OpenCascade or similar) instead of meshes: the work goes into making the current engine faster and more robust, in Rust.
+- **The sheet composer inside the main window:** it stays a separate window.

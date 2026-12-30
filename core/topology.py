@@ -1208,6 +1208,16 @@ def split_face_by_chord(
     """
     if face.holes or len(face.vertices) < 3:
         return None
+    # A face whose outline runs through any vertex twice (a ring cut open by
+    # one line from its hole to its rim: the cut is walked both ways) cannot
+    # be sliced unambiguously by index — even when the chord lands on the
+    # interior of the slit edge rather than its repeated corners, inserting
+    # it on only one pass produces a self-intersecting loop and drops a
+    # region (#1723). Leave it to the plane rebuild, which traces the true
+    # minimal pieces.
+    face_keys = [_key(v) for v in face.vertices]
+    if len(set(face_keys)) < len(face_keys):
+        return None
     la = _locate_on_loop(face.vertices, a)
     lb = _locate_on_loop(face.vertices, b)
     if la is None or lb is None:
@@ -1229,11 +1239,6 @@ def split_face_by_chord(
                 aug.append(p)
 
     keys = [_key(v) for v in aug]
-    # A face whose outline runs through a vertex twice (a ring cut open by
-    # one line from its hole to its rim: the cut is walked both ways) has
-    # two places the chord could start from, and the first one is not
-    # always the right one: the 10 × 10 corner of an offset ring cut twice
-    # was dropped (#1723). The plane rebuild traces the true pieces.
     if keys.count(_key(a)) > 1 or keys.count(_key(b)) > 1:
         return None
     ia = keys.index(_key(a))
@@ -1282,21 +1287,23 @@ def find_chord_split(
 def _loop_with_point(
     loop: list[QVector3D], ka: tuple, kb: tuple, point: QVector3D
 ) -> Optional[list[QVector3D]]:
-    """Copy of ``loop`` with ``point`` inserted between the first consecutive
+    """Copy of ``loop`` with ``point`` inserted between every consecutive
     vertex pair whose keys are ``ka``/``kb`` (either order). ``None`` if no such
     boundary edge exists or ``point`` already is one of those vertices."""
     kp = _key(point)
+    if kp in (ka, kb):
+        return None
     n = len(loop)
+    out: list[QVector3D] = []
+    inserted = False
     for i in range(n):
         j = (i + 1) % n
         ki, kj = _key(loop[i]), _key(loop[j])
+        out.append(loop[i])
         if {ki, kj} == {ka, kb}:
-            if kp in (ki, kj):
-                return None
-            new = list(loop)
-            new.insert(i + 1, QVector3D(point))
-            return new
-    return None
+            out.append(QVector3D(point))
+            inserted = True
+    return out if inserted else None
 
 
 def split_edge_in_faces(
@@ -1428,6 +1435,13 @@ def split_face_by_chain(
     """Split ``face`` along ``chain`` (``[P, ...interior..., Q]``, ends on the
     boundary) into its two sub-loops. On-edge ends are inserted into the
     boundary. Returns ``None`` if the ends can't be located."""
+    # A slit face (outline visiting a vertex more than once, such as a ring
+    # cut open from rim to hole) cannot be sliced by first-index lookup: the
+    # wrong occurrence turns the remainder inside out and loses a region
+    # during the plane rebuild (#1723). Leave it intact for the rebuild.
+    face_keys = [_key(v) for v in face.vertices]
+    if len(set(face_keys)) < len(face_keys):
+        return None
     p, q = chain[0], chain[-1]
     middles = list(chain[1:-1])
     on_edge: dict[int, list[QVector3D]] = {}
@@ -1545,7 +1559,7 @@ def _same_cycle(c1: list[QVector3D], c2: list[QVector3D]) -> bool:
 
 def find_cycles_through(
     edges: Iterable[Edge], a: QVector3D, b: QVector3D, max_results: int = 2,
-    key=None, graph: Optional["CycleGraph"] = None,
+    key=None, graph: Optional["CycleGraph"] = None, max_len: int = 32,
 ) -> list[list[QVector3D]]:
     """Up to ``max_results`` distinct minimal cycles through segment ``a``–``b``.
 
@@ -1554,6 +1568,8 @@ def find_cycles_through(
     cycle is the smallest; the second is the smallest found after removing the
     first's interior nodes, which routes the search to the other side. This is
     what stops auto-facing from creating only one of the two triangles.
+
+    A cycle of more than ``max_len`` corners is not an answer.
     """
     # One adjacency for both searches: the second one (the other side)
     # skips the first cycle's interior nodes instead of rebuilding the graph
@@ -1568,14 +1584,14 @@ def find_cycles_through(
     # one segment after another over the same list.
     direct = graph is not None
     adj = graph.adj if direct else _cycle_adjacency(edges, ka, kb, key)
-    first = _smallest_cycle(adj, a, b, ka, kb, direct=direct)
+    first = _smallest_cycle(adj, a, b, ka, kb, max_len, direct=direct)
     if first is None:
         return []
     cycles = [first]
     if max_results >= 2:
         interior = {_key(v) for v in first} - {ka, kb}
         if interior:
-            second = _smallest_cycle(adj, a, b, ka, kb, skip=interior,
+            second = _smallest_cycle(adj, a, b, ka, kb, max_len, skip=interior,
                                      direct=direct)
             if second is not None and not _same_cycle(second, first):
                 cycles.append(second)
@@ -1835,13 +1851,12 @@ def _point_in_face_solid(face: Face, point: QVector3D) -> bool:
 
 
 def winding_footprint(mesh):
-    """How the faces of a flat drawing face BEFORE an edit, for
-    :func:`orient_coplanar_faces` to respect afterwards: ``(face, normal,
-    outer, holes)`` per face, positions copied (a face the edit removes may
-    not keep its loop), plus its bounding box for a cheap first test.
-    ``None`` where the orientation pass never runs — a 3D model, or one
-    past the heal cap."""
-    if len(mesh.faces) > _HEAL_FACE_CAP or not _mesh_is_flat(mesh):
+    """How the faces face BEFORE an edit, for :func:`heal_overlapping_faces`
+    to respect afterwards: ``(face, normal, outer, holes)`` per face,
+    positions copied (a face the edit removes may not keep its loop), plus
+    its bounding box for a cheap first test. ``None`` past the heal cap,
+    where the heal never runs."""
+    if len(mesh.faces) > _HEAL_FACE_CAP:
         return None
     out = []
     for f in mesh.faces:
@@ -2800,8 +2815,30 @@ def heal_overlapping_faces(mesh, coverage: float = 0.5, partial=None,
     #    winding the user traced; on a closed solid, orient per face (and
     #    re-mark interior partitions). No-op on open meshes.
     if not flat:
+        from core.mesh import turn_face_over
         from core.orient import orient_outward
         orient_outward(mesh)
+        # ...but a piece the edit cut from a face that was there looks the
+        # way she did. Parity read the overlap of two crossing boxes as a
+        # void and turned Intersect Faces' pieces inside it inwards (#1867).
+        if footprint is not None:
+            owned = {id(f) for f, *_ in footprint}
+            misread = False
+            for f in mesh.faces:
+                if id(f) in owned:
+                    continue
+                old_n = _footprint_normal(footprint, f)
+                if old_n is not None and QVector3D.dotProduct(f.normal(), old_n) < 0:
+                    turn_face_over(f)
+                    misread = True
+            if misread:
+                # The same reading turned the whole faces inside the overlap
+                # that no edge cut (a box's end sunk in the other): back too.
+                alive = {id(f) for f in mesh.faces}
+                for f, old_n, *_ in footprint:
+                    if (id(f) in alive
+                            and QVector3D.dotProduct(f.normal(), old_n) < 0):
+                        turn_face_over(f)
     return removed
 
 

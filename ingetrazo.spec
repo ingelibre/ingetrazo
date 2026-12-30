@@ -27,12 +27,16 @@ ROOT = Path(SPECPATH).resolve()
 
 # ── Bundled assets — destinations MIRROR the repo layout ─────────────────────
 datas = [
+    # The notices of what the Rust engine links in.
+    ('rust/ingetrazo_core/LICENSE-*', 'licenses'),
     ('resources/shaders/*.vert',   'resources/shaders'),
     ('resources/shaders/*.frag',   'resources/shaders'),
     # edges.geom: missing from 0.6.3, the view went blank with line types (#1541).
     ('resources/shaders/*.geom',   'resources/shaders'),
     # Render with Blender (#181): the script Blender runs on the job.
     ('resources/blender/*.py',     'resources/blender'),
+    # The cloth «Material for the render» previews a material on.
+    ('resources/preview/*.npz',    'resources/preview'),
     ('resources/icons/*.png',      'resources/icons'),
     ('resources/icons/*.ico',      'resources/icons'),
     ('resources/icons/mimetypes/*.ico', 'resources/icons/mimetypes'),
@@ -70,6 +74,14 @@ datas = [
     ('scripts/ingetrazo_mcp.py',   'scripts'),
 ]
 
+# Bundled extension PACKAGES (plugins/<name>/__init__.py — Render Studio):
+# the whole folder, as the loader reads it by path at run time. Their
+# Blender scripts, translations and pictures are data files too; the glob
+# above only takes the loose plugins/*.py.
+for _pkg in sorted((ROOT / 'plugins').iterdir()):
+    if (_pkg / '__init__.py').is_file():
+        datas.append((f'plugins/{_pkg.name}', f'plugins/{_pkg.name}'))
+
 # Optional trees (present today, tolerated if pruned later).
 for opt_src, opt_dst in [
     ('resources/styles', 'resources/styles'),
@@ -103,6 +115,34 @@ def _is_macho(path):
                     b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
 
 
+# ELF e_machine (uint16 at offset 18) per platform.machine() spelling, the
+# same table as formats/dwg_bridge.py. The vendored Linux dwg2dxf is an
+# x86_64 ELF: on an aarch64 build (#127) bundling it would ship a dead
+# 15 MB binary that formats.dwg_bridge rightly ignores at run time.
+_ELF_EXPECTED = {
+    "x86_64": 62, "amd64": 62,
+    "aarch64": 183, "arm64": 183,
+    "i386": 3, "i686": 3,
+    "armv7l": 40, "armv6l": 40, "arm": 40,
+}
+
+
+def _elf_matches_host(path):
+    """True when *path* is an ELF naming this build machine's CPU."""
+    try:
+        head = path.read_bytes()[:20]
+    except OSError:
+        return False
+    if len(head) < 20 or not head.startswith(b"\x7fELF"):
+        return False
+    import platform as _platform
+    expected = _ELF_EXPECTED.get(_platform.machine().lower())
+    if expected is None:
+        return True
+    byteorder = "big" if head[5] == 2 else "little"
+    return int.from_bytes(head[18:20], byteorder) == expected
+
+
 _DWG_FILES = {
     "linux": ["dwg2dxf"],
     "win32": ["dwg2dxf.exe", "libredwg-0.dll", "libiconv-2.dll"],
@@ -117,6 +157,12 @@ for _plat, _names in _DWG_FILES.items():
             if _plat == "darwin" and not _is_macho(_src):
                 print('spec: dwg2dxf is not a Mach-O — not bundled (macOS '
                       'DWG needs the LibreDWG build from release-macos.yml)')
+                continue
+            if _plat == "linux" and not _elf_matches_host(_src):
+                print('spec: dwg2dxf is not an ELF for this machine — not '
+                      'bundled (the vendored binary is x86_64; an aarch64 '
+                      'build needs LibreDWG built from source, see '
+                      'vendor/libredwg/SOURCES.md)')
                 continue
             datas.append((f"vendor/libredwg/bin/{_n}", "vendor/libredwg/bin"))
         datas.append(("vendor/libredwg/SOURCES.md", "vendor/libredwg"))
@@ -227,9 +273,38 @@ def _app_imports(paths):
 
 
 hiddenimports += _app_imports(
-    [*Path('plugins').glob('*.py'),
+    [*Path('plugins').rglob('*.py'),
      *Path('examples/extensions').rglob('*.py'),
      Path('scripts/ingetrazo_mcp.py')])
+
+
+# ...and the standard library modules a bundled extension package imports
+# that IngeTrazo itself may not: the frozen build only carries what the
+# app's own imports reach, and a package read by path is invisible to that.
+def _stdlib_imports(paths):
+    import ast
+    found = set()
+    stdlib = getattr(sys, 'stdlib_module_names', frozenset())
+    for path in paths:
+        try:
+            tree = ast.parse(Path(path).read_text(encoding='utf-8'))
+        except (OSError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                names = [node.module]
+            else:
+                continue
+            found.update(n for n in names if n.split('.')[0] in stdlib)
+    return sorted(found)
+
+
+hiddenimports += _stdlib_imports(
+    [p for p in Path('plugins').rglob('*.py')
+     # Blender's own scripts (bpy…) run inside Blender, not in IngeTrazo.
+     if 'blender' not in p.parent.parts])
 # The rest of openskp (export/*, _face_groups, instanced_scene, codegen…)
 # plus its PACKAGE DATA: create.py loads ``_scaffold/blank_v17.skp`` via
 # importlib.resources and PyInstaller never bundles non-Python files on its
@@ -240,8 +315,9 @@ hiddenimports += _app_imports(
 from PyInstaller.utils.hooks import collect_data_files
 hiddenimports += collect_submodules('openskp')
 # ...except _scaffold/blank_v17.skp, the blank document openskp's writer
-# builds its files on top of. IngeTrazo does not distribute it and has no
-# .skp export; main.py --check fails a frozen bundle that still carries it.
+# built its files on top of before 1.8. IngeTrazo never distributes it;
+# 1.8 builds the document in code and ships no template, so the filter is
+# only a guard. main.py --check fails a frozen bundle that carries it.
 datas += [(src, dst) for src, dst in collect_data_files('openskp')
           if '_scaffold' not in src.replace('\\', '/')]
 # openskp 1.3.0 triangulates with mapbox_earcut instead of Shapely, so the

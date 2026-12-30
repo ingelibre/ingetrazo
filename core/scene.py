@@ -108,6 +108,11 @@ class Scene:
     ifc_namespace: str = field(default_factory=new_identity, kw_only=True)
     ifc_project: dict = field(default_factory=dict, kw_only=True)
     selection: set = field(default_factory=set)
+    #: The entity the user put in the selection LAST (a plain click, the
+    #: last of a box, the newest of Ctrl-click). The gamepad navigation
+    #: turns about it; it is view state, never saved or part of undo.
+    last_selected: object | None = field(default=None, repr=False,
+                                         compare=False)
     version: int = 0
     #: How many of ``version``'s bumps changed only what is SHOWN -- the
     #: selection -- and not the document. The GL caches key on ``version``
@@ -121,6 +126,12 @@ class Scene:
     #: arrow rebuilt the pick index of the whole model, ~2 s a move on a
     #: furnished house.
     section_version: int = 0
+    #: How many of ``version``'s bumps only placed point clouds — moved,
+    #: turned or scaled one (#1920). Document edits like the section
+    #: planes' (the placement is saved), and like them they change no
+    #: face, edge or object: ``geometry_version`` leaves them out, or each
+    #: nudge of a scan rebuilt the pick index of the model under it.
+    cloud_version: int = 0
     #: How many of ``version``'s bumps showed or hid objects for a moment
     #: and put them back -- a sheet frame or a scene's picture applying the
     #: scene's hidden objects. Not a document edit, but what the model draws
@@ -196,6 +207,13 @@ class Scene:
     # The folders the sheet explorer orders them in
     # (core.sheet_folders.SheetFolder); each sheet names its own.
     sheet_folders: list = field(default_factory=list)
+    # Which branches of the side trees are folded (or, for the Browser,
+    # opened), by tree — view state saved with the document
+    # (core.tree_folds, #1694).
+    tree_folds: dict = field(default_factory=dict)
+    # Named, ordered selections of the sheets to print or export on their
+    # own (core.sheet_sets.SheetSet, #1519).
+    sheet_sets: list = field(default_factory=list)
     # Scales (1:N) typed by the user in the composer beyond the common
     # presets — kept with the document so every frame of the file offers
     # them again (Marco, 2026-09-02).
@@ -358,13 +376,19 @@ class Scene:
                 return ly
         return None
 
-    def _layer_state(self, entity) -> tuple[bool, bool]:
-        """(visible, locked) of the layer ``entity`` carries; unknown layer
-        names read as the default (visible, unlocked)."""
+    def entity_layer(self, entity) -> str:
+        """The name of the layer that decides whether ``entity`` shows: its
+        own, or, for a face or edge on the default layer inside the open
+        group, the group's (:meth:`_open_group_layer`)."""
         name = _layers.layer_of(entity)
         if name == _layers.DEFAULT_LAYER and self._edit_stack:
             name = self._open_group_layer(entity) or name
-        ly = self.layer(name)
+        return name
+
+    def _layer_state(self, entity) -> tuple[bool, bool]:
+        """(visible, locked) of the layer ``entity`` carries; unknown layer
+        names read as the default (visible, unlocked)."""
+        ly = self.layer(self.entity_layer(entity))
         if ly is None:
             return True, False
         return ly.visible, ly.locked
@@ -431,15 +455,23 @@ class Scene:
         # render, pick, snap, bounds, export — whatever its layer says.
         # The hidden-things view does NOT change that: it draws them as a
         # ghost in its own pass and only makes them selectable.
+        return (self.entity_visible_but_for_layer(entity)
+                and self._layer_state(entity)[0])
+
+    def entity_visible_but_for_layer(self, entity) -> bool:
+        """:meth:`entity_visible` without the layer's switch: whether
+        ``entity`` would show with its layer on. A file that carries the
+        layers (the GLB export with ``layers=True``) keeps what only a
+        layer hides, so its viewer can switch the layer back on; Hide,
+        Hide similar, the section box and the guides switch still leave
+        things out."""
         if not getattr(self.display_style, "show_guides", True):
             from core.guide import Guide
             if isinstance(entity, Guide):
                 return False
         if self.entity_hidden(entity) or self.similar_hidden(entity):
             return False
-        if self.outside_section_box(entity):
-            return False
-        return self._layer_state(entity)[0]
+        return not self.outside_section_box(entity)
 
     def outside_section_box(self, entity) -> bool:
         """Whether the section box cutting now leaves this annotation out —
@@ -543,10 +575,12 @@ class Scene:
         return {g.uid: g for g in iter_groups(self.groups)}
 
     # ---- Sections (section planes) -------------------------------------------
-    def active_section(self):
-        """The section plane currently cutting the model, or ``None``."""
+    def active_section(self, owner=None):
+        """The section plane currently cutting the model, or ``None``.
+        ``owner``: a group's uid — that group's own active cut instead
+        (#1776); each group has one, apart from the model's."""
         for sp in self.section_planes:
-            if sp.active:
+            if sp.active and getattr(sp, "owner", None) == owner:
                 # A plane on a hidden layer cuts nothing (#316).
                 return sp if self._layer_state(sp)[0] else None
         return None
@@ -563,11 +597,16 @@ class Scene:
         for b in self.section_boxes:
             b.active = b is box
 
-    def set_active_section(self, plane) -> None:
-        """Make ``plane`` the ONE active cut (None deactivates all) —
-        one active cut per context."""
+    def set_active_section(self, plane, owner=None) -> None:
+        """Make ``plane`` the ONE active cut of its context — the model's,
+        or its group's (``plane.owner``, #1776) — and leave the other
+        contexts' cuts alone. ``None`` deactivates the cut of ``owner``'s
+        context: the model's unless a group's uid is given."""
+        if plane is not None:
+            owner = getattr(plane, "owner", None)
         for sp in self.section_planes:
-            sp.active = sp is plane
+            if getattr(sp, "owner", None) == owner:
+                sp.active = sp is plane
 
     # ---- Group-edit context (Groups v2) --------------------------------------
     def _ancestor_chain(self, group) -> list:
@@ -628,6 +667,8 @@ class Scene:
                         and group in (getattr(self.edit_group, "children", None)
                                       or ()))
         self._refresh_dimension_holds()
+        from core.live_cut import open_base
+        open_base(group)
         anterior = self.mesh
         self._edit_share = None
         # The context's own axes (issue #44), read BEFORE anything below
@@ -687,14 +728,28 @@ class Scene:
             open_instance_images(self._edit_share)
         if not self._edit_stack:
             self._loose_mesh = anterior
+        # A component that always faces the camera (#1648) stands still while
+        # it is open: its geometry is edited where it really stands, with its
+        # edges, not turned toward the eye away from the edit box and axes.
+        # It turns again on leaving; nothing is saved meanwhile (saving and
+        # exporting close every edit first — see end_group_edit).
+        turning = getattr(group, "billboard", False) == "mesh"
+        if turning:
+            group.billboard = False
         self._edit_stack.append(
             {"group": group, "mesh": anterior, "share": self._edit_share,
-             "frame": frame, "definition": definition})
+             "frame": frame, "definition": definition, "turning": turning})
         self.mesh = group.mesh
         self.edit_group = group
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+
+    def stands_open(self, group) -> bool:
+        """True when ``group`` always faces the camera (#1648) but stands
+        still now because it is open for editing: what a save must write."""
+        return any(lvl["group"] is group and lvl.get("turning")
+                   for lvl in self._edit_stack)
 
     def _refresh_dimension_holds(self) -> None:
         """Read every dimension's endpoints once, either side of an edit
@@ -742,6 +797,9 @@ class Scene:
             from core.group import transformed_mesh
             group.mesh = transformed_mesh(group.mesh, xform)
         group.xform = QMatrix4x4()
+        # A terrain with live platforms keeps its base in its own frame.
+        from core.terrain_platform import rebase_frame as _rebase_terrain
+        _rebase_terrain(group, xform)
 
     def end_one_group_edit(self) -> None:
         """Leave the INNERMOST group only — Esc, which steps out
@@ -760,6 +818,8 @@ class Scene:
             return
         self._refresh_dimension_holds()
         nivel = self._edit_stack.pop()
+        if nivel.get("turning"):
+            nivel["group"].billboard = "mesh"
         share = nivel["share"]
         nivel["share"] = None
         self._edit_share = None
@@ -786,6 +846,13 @@ class Scene:
         self._refresh_dimension_holds()
         self.selection.clear()
         self.version += 1
+        from core import live_cut
+        live_cut.close_edit(nivel["group"])
+        if share is not None:
+            # Shared back above, so the group is whole again and its cut can
+            # be worked out. The viewport takes the share first and comes
+            # here with none: it syncs once it has shared back itself.
+            live_cut.sync(self)
 
     def take_edit_share(self):
         """The pending instance share-back ``(group, proto, xform, state0)``
@@ -898,24 +965,32 @@ class Scene:
         out comes in) and ``"remove"`` (Shift+Ctrl). ``additive=True`` is
         the old spelling of ``"add"`` and still works; an explicit *mode*
         wins over it."""
+        picked = list(edges)
         mode = mode or ("add" if additive else "replace")
         if mode == "replace":
             self.selection.clear()
         if mode == "toggle":
-            for ent in edges:
+            for ent in picked:
                 if ent in self.selection:
                     self.selection.discard(ent)
                 else:
                     self.selection.add(ent)
         elif mode == "remove":
-            self.selection.difference_update(edges)
+            self.selection.difference_update(picked)
         else:
-            self.selection.update(edges)
+            self.selection.update(picked)
+        # What the gamepad turns about: the last thing this click ADDED,
+        # or, when it only took things out, whatever is still in first.
+        self.last_selected = next(
+            (ent for ent in reversed(picked) if ent in self.selection), None)
+        if self.last_selected is None and self.selection:
+            self.last_selected = next(iter(self.selection))
         self.bump_view()
 
     def clear_selection(self) -> None:
         if self.selection:
             self.selection.clear()
+            self.last_selected = None
             self.bump_view()
 
     def bump_view(self) -> None:
@@ -937,12 +1012,44 @@ class Scene:
         self.version += 1
         self.section_version += 1
 
+    def bump_clouds(self) -> None:
+        """A point cloud was placed and nothing else changed (see
+        ``cloud_version``): the document is edited, the model is not. The
+        clouds are drawn from their own buffers every frame and need no
+        cache of the model thrown away."""
+        self.version += 1
+        self.cloud_version += 1
+
     @property
     def geometry_version(self) -> int:
-        """``content_version`` without the section planes' own bumps, and
-        with the objects a frame showed or hid (``shown_version``): what the
-        faces, edges and objects drawn are."""
-        return self.version - self.view_version - self.section_version
+        """``content_version`` without the section planes' own bumps nor
+        the point clouds' (``cloud_version``), and with the objects a frame
+        showed or hid (``shown_version``): what the faces, edges and
+        objects drawn are.
+
+        A GROUP's cut is part of that (#1776): its faces are drawn cut, so a
+        plane of a group moved, turned, switched on or off changes what the
+        faces are, and the caches that ride this version follow it."""
+        return (self.version - self.view_version - self.section_version
+                - self.cloud_version + self._group_cut_generation())
+
+    def _group_cut_generation(self) -> int:
+        """A counter that moves each time the group cuts change (see
+        :func:`core.section.group_cut_signature`) — read once per scene
+        version; nothing to look at while no plane belongs to a group."""
+        memo = getattr(self, "_group_cut_memo", None)
+        if memo is not None and memo[0] == self.version:
+            return memo[1]
+        last_sig, count = getattr(self, "_group_cut_state", ((), 0))
+        if any(getattr(sp, "owner", None) is not None
+               for sp in self.section_planes) or last_sig:
+            from core.section import group_cut_signature
+            sig = group_cut_signature(self)
+            if sig != last_sig:
+                count += 1
+                self._group_cut_state = (sig, count)
+        self._group_cut_memo = (self.version, count)
+        return count
 
     @property
     def content_version(self) -> int:
@@ -990,6 +1097,7 @@ class Scene:
 
     def clear(self) -> None:
         self.document_id = uuid4().hex
+        self.tree_folds = {}
         self.end_group_edit()
         if (self.mesh.edges or self.mesh.faces or self.selection
                 or self.groups or self.dimensions or self.georef
@@ -997,6 +1105,7 @@ class Scene:
                 or self.guides or self.geo_points or self.text_labels
                 or self.saved_views or self.compositions
                 or self.scene_folders or self.sheet_folders
+                or self.sheet_sets
                 or self.image_planes or self.plugin_data or self.variables
                 or self.point_clouds
                 or self.kept_components or self.section_planes
@@ -1025,6 +1134,7 @@ class Scene:
             self.scene_folder_parents = {}
             self.compositions.clear()
             self.sheet_folders.clear()
+            self.sheet_sets.clear()
             self.custom_scales.clear()
             self.kept_components.clear()
             self.materials.clear()
@@ -1080,18 +1190,15 @@ class Scene:
             for f in g.mesh.faces:
                 yield f, m
 
-    def selection_bounds(self) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
-        """Axis-aligned bounding box of the SELECTION — what Zoom Selection
-        frames, as ``bounds()`` is what Zoom Extents frames. ``(None, None)``
-        when nothing selected has a place in space.
+    @staticmethod
+    def _entity_points(ent) -> list:
+        """The points that place ONE entity in space, for a bounding box.
 
         Loose edges and faces, whole groups (nested placements included,
-        vectorized per mesh like ``bounds()``), dimensions, reference
-        images and construction guides — by their point only: a guide line
-        is infinite, and its ±10 km segment made Ctrl+A then Zoom Selection
-        frame a dot (#627). Not cached: it runs once per command, over the
-        selection only."""
-        import numpy as np
+        vectorized per mesh like bounds()), dimensions, reference images,
+        point clouds (where they are placed) and construction guides -- by their point only: a guide line is
+        infinite, and its +-10 km segment made Ctrl+A then Zoom Selection
+        frame a dot (#627)."""
         from core.group import placement_points
         from core.guide import is_guide
         pts: list = []
@@ -1099,27 +1206,55 @@ class Scene:
         def add(p: QVector3D) -> None:
             pts.append((p.x(), p.y(), p.z()))
 
+        if is_guide(ent):                # before Edge: it has .a / .b
+            if getattr(ent, "is_circle", False):
+                for p in ent.sample_points(32):
+                    add(p)
+            else:
+                add(ent.point)
+        elif hasattr(ent, "world_bounds"):    # PointCloud
+            lo, hi = ent.world_bounds()
+            if lo is not None:
+                pts.append(tuple(lo))
+                pts.append(tuple(hi))
+        elif hasattr(ent, "mesh"):        # Group / component instance
+            arr = placement_points(ent)
+            if len(arr):
+                pts.append(tuple(arr.min(axis=0)))
+                pts.append(tuple(arr.max(axis=0)))
+        elif hasattr(ent, "vertices"):    # Face
+            for v in ent.vertices:
+                add(v)
+        elif hasattr(ent, "corners"):     # ImagePlane
+            for c in ent.corners():
+                add(c)
+        elif hasattr(ent, "a") and hasattr(ent, "b"):    # Edge, Dimension
+            add(ent.a)
+            add(ent.b)
+        return pts
+
+    def entity_bounds(self, ent) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
+        """Axis-aligned bounding box of ONE entity, or (None, None) when it
+        has no place in space. Used for the navigation pivot of the object
+        selected last; selection_bounds() is the same over the selection."""
+        import numpy as np
+        pts = self._entity_points(ent)
+        if not pts:
+            return None, None
+        arr = np.array(pts, dtype=float)
+        lo, hi = arr.min(axis=0), arr.max(axis=0)
+        return QVector3D(*lo), QVector3D(*hi)
+
+    def selection_bounds(self) -> tuple[QVector3D, QVector3D] | tuple[None, None]:
+        """Axis-aligned bounding box of the SELECTION -- what Zoom Selection
+        frames, as bounds() is what Zoom Extents frames. (None, None) when
+        nothing selected has a place in space.
+
+        Not cached: it runs once per command, over the selection only."""
+        import numpy as np
+        pts: list = []
         for ent in self.selection:
-            if is_guide(ent):                # before Edge: it has .a / .b
-                if getattr(ent, "is_circle", False):
-                    for p in ent.sample_points(32):
-                        add(p)
-                else:
-                    add(ent.point)
-            elif hasattr(ent, "mesh"):        # Group / component instance
-                arr = placement_points(ent)
-                if len(arr):
-                    pts.append(tuple(arr.min(axis=0)))
-                    pts.append(tuple(arr.max(axis=0)))
-            elif hasattr(ent, "vertices"):    # Face
-                for v in ent.vertices:
-                    add(v)
-            elif hasattr(ent, "corners"):     # ImagePlane
-                for c in ent.corners():
-                    add(c)
-            elif hasattr(ent, "a") and hasattr(ent, "b"):    # Edge, Dimension
-                add(ent.a)
-                add(ent.b)
+            pts.extend(self._entity_points(ent))
         if not pts:
             return None, None
         arr = np.array(pts, dtype=float)
@@ -1134,8 +1269,11 @@ class Scene:
         — is told apart from them. A section plane or box moved bumps
         ``version`` too, and the box of the geometry stays: dragging a
         plane over the plaza walked the whole model on every frame
-        (150 of its 190 ms, 22-11), for the plane's drawn frame."""
-        return (self.content_version - self.section_version,
+        (150 of its 190 ms, 22-11), for the plane's drawn frame. A point
+        cloud placed is the same: the box is of the model's geometry, which
+        leaves the clouds out (Zoom Extents adds them itself)."""
+        return (self.content_version - self.section_version
+                - self.cloud_version,
                 tuple(id(level["group"]) for level in self._edit_stack),
                 id(self.mesh), bool(self.hide_similar_components),
                 tuple((ly.name, bool(ly.visible)) for ly in self.layers))

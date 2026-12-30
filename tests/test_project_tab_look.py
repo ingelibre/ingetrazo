@@ -129,10 +129,12 @@ def test_the_views_button_comes_first(win):
 
 def test_as_tall_as_the_side_panels_tabs(win):
     """The same height as the tabs of the panels on the side."""
-    from PySide6.QtWidgets import QTabBar
-    panel_bars = [b for b in win.findChildren(QTabBar)
-                  if b.isVisible() and b is not _tabs(win)
-                  and b.objectName() != "scene_tab_bar" and b.count()]
+    from PySide6.QtCore import QPoint
+    # The side panels' own bars, not the sheets' tabs; and the ones on
+    # screen: Qt keeps spare ones outside the window.
+    panel_bars = [b for b in win._dock_tab_bars()
+                  if b.isVisible() and b.count()
+                  and win.rect().contains(b.mapTo(win, QPoint(0, 0)))]
     assert panel_bars, "no panel tabs to compare with"
     want = panel_bars[0].tabRect(0).height()
     assert _tabs(win).tabRect(0).height() == want

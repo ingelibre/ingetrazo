@@ -118,7 +118,8 @@ def test_texture_survives_igz_round_trip(tmp_path):
     hist.execute(SetFaceTextureCommand([face], tex))
     path = tmp_path / "tex.igz"
     stats = igz.save_scene(scene, path)
-    assert stats == {"embedded": 0, "missing": 1}
+    assert stats == {"embedded": 0, "missing": 1, "missing_files": [
+        {"path": "/x/brick.png", "reason": "not_found", "material": ""}]}
 
     loaded = Scene()
     igz.load_into(loaded, path)

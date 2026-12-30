@@ -20,14 +20,16 @@ data: a layout rework can later move them anywhere
 from __future__ import annotations
 
 from PySide6.QtCore import QItemSelectionModel, QMimeData, QSize, Qt, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QStyledItemDelegate, QTreeWidget,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QSplitter, QToolButton,
+    QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from core import sheet_folders as sf
+from core import sheet_sets as ss
 from core.i18n import tr
 from views.sheet_pages import holds, index_of
 
@@ -566,7 +568,47 @@ class SheetExplorer(QWidget):
             btn.setIcon(_icon(icon))
             setattr(self, attr, btn)
             bar.addWidget(btn)
+        # Expand all / Collapse all the folders (List only), as in the
+        # Browser and Layers (#1694).
+        from views.side_tree import fold_button
+        self.expand_btn = fold_button(self._expand_or_collapse)
+        bar.addWidget(self.expand_btn)
         lay.addLayout(bar)
+        # The sheet set Print all and Export all take (#1519): shown only
+        # once the document has sets — a document without stays as it was.
+        # A set prints in this tree's order; the sheets outside it grey.
+        self._set_id = None
+        self._set_inside = None       # ids of the chosen set's sheets
+        self.set_row = QWidget()
+        set_lay = QHBoxLayout(self.set_row)
+        set_lay.setContentsMargins(0, 0, 0, 0)
+        set_lay.setSpacing(6)
+        set_label = QLabel(tr("Set:"))
+        set_lay.addWidget(set_label)
+        self.set_combo = QComboBox()
+        self.set_combo.setToolTip(tr(
+            "Which sheets Print all and Export all take: all the sheets "
+            "marked for printing, or one plan set — its marked sheets, in "
+            "this order, their pages numbered within the set. Plan sets "
+            "are made in a sheet's properties."))
+        set_label.setBuddy(self.set_combo)
+        self.set_combo.currentIndexChanged.connect(self._on_set_picked)
+        set_lay.addWidget(self.set_combo, 1)
+        self.new_set_btn = QToolButton()
+        self.new_set_btn.setAutoRaise(True)
+        self.new_set_btn.setText("+")
+        tip = tr("New plan set with the selected sheets")
+        self.new_set_btn.setToolTip(tip)
+        self.new_set_btn.setAccessibleName(tip)
+        self.new_set_btn.clicked.connect(
+            lambda _c=False: self.new_set(self.selected_sheets()))
+        set_lay.addWidget(self.new_set_btn)
+        # The explorer sits in the composer's scrolling side panel: the
+        # wheel scrolls the panel unless the box has the focus (#1163).
+        from views.wheel_guard import guard_wheel
+        guard_wheel(self.set_row)
+        self.set_row.setVisible(False)
+        lay.addWidget(self.set_row)
 
         from PySide6.QtWidgets import QStackedWidget
         self.stack = QStackedWidget()
@@ -655,6 +697,7 @@ class SheetExplorer(QWidget):
         self.list_action = menu.addAction(tool_icon("scenes_list"), tr("List"))
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))
@@ -689,6 +732,7 @@ class SheetExplorer(QWidget):
         self.search.setVisible(not pages)
         self._bar_stretch.setVisible(pages)
         self.add_folder_btn.setVisible(not pages)
+        self.expand_btn.setVisible(not pages)
         self.add_sheet_btn.setToolTip(
             tr("New sheet, after the selected one") if pages
             else tr("New sheet, in the selected folder"))
@@ -775,7 +819,10 @@ class SheetExplorer(QWidget):
                    tuple((id(f), f.view_key) for f in c.frames))
                   for c in scene.compositions),
             tuple(v.name for v in getattr(scene, "saved_views", None) or ()),
-            id(current))
+            tuple((st.id, st.name, tuple(st.sheet_uids), st.ordered,
+                   st.cover_uid) for st in ss.sets_of(scene)),
+            tuple(c.uid for c in scene.compositions),
+            self._set_id, id(current))
 
     def on_scene_changed(self) -> None:
         if self.isVisible():
@@ -912,6 +959,7 @@ class SheetExplorer(QWidget):
                 self.items[id(c)] = item
 
         add(self.tree.invisibleRootItem(), None, frozenset())
+        self._show_set(scene)
         for key, item in self.items.items():
             if key in picked:
                 item.setSelected(True)
@@ -958,9 +1006,73 @@ class SheetExplorer(QWidget):
                     item.setToolTip(self._sheet_tip(scene, c))
         finally:
             self._updating = False
+        self._apply_set_to_pages()
         self.pages.viewport().update()
         if self.pictures is not None and self.thumbnails:
             self.pictures.wanted(comps)
+
+    # ---- The sheet set Print all and Export all take (#1519) -----------------
+    def current_set_id(self):
+        """The id of the set the Set box shows; ``None``: All sheets."""
+        return self._set_id
+
+    def _on_set_picked(self, _index: int) -> None:
+        if self._updating:
+            return
+        self._set_id = self.set_combo.currentData()
+        self.refresh(force=True)
+
+    def _show_set(self, scene) -> None:
+        """The Set box follows the document's sets; the sheets outside the
+        chosen set grey, and the print and export buttons say what they
+        take."""
+        from views.sheet_sets_ui import fill_set_combo
+        if self._set_id is not None and ss.set_by_id(scene, self._set_id) \
+                is None:
+            self._set_id = None                   # the set was deleted
+        fill_set_combo(self.set_combo, scene, self._set_id)
+        self.set_row.setVisible(bool(ss.sets_of(scene)))
+        # The open sheet's «Plan sets» box follows too (an undo, the AI).
+        box = getattr(self._composer_win, "plan_sets", None)
+        if box is not None:
+            box.refresh()
+        st = ss.set_by_id(scene, self._set_id) \
+            if self._set_id is not None else None
+        # Choosing a set shows only its sheets (Marco, 13-12): the others
+        # hide, in the list and in the pages, until «All sheets» again.
+        self._set_inside = (None if st is None
+                            else {id(c) for c in ss.members(scene, st)})
+        self._apply_set_to_pages()
+        if st is None:
+            self.print_btn.setToolTip(tr(
+                "Print all: the sheets marked for printing, each on its "
+                "own paper"))
+            self.export_btn.setToolTip(tr(
+                "Export all: the sheets marked for printing — one PDF, or "
+                "PNG / SVG files"))
+            return
+        inside = {id(c) for c in ss.members(scene, st)}
+        n = len(ss.export_list(scene, st))
+        self.print_btn.setToolTip(tr(
+            "Print the plan set «{name}»: {n} sheets", name=st.name, n=n))
+        self.export_btn.setToolTip(tr(
+            "Export the plan set «{name}»: {n} sheets", name=st.name, n=n))
+        from PySide6.QtGui import QBrush
+        grey = QBrush(self.palette().color(QPalette.Disabled,
+                                           QPalette.Text))
+        for c in scene.compositions:
+            item = self.items.get(id(c))
+            if item is not None and id(c) not in inside:
+                item.setForeground(COL_NAME, grey)
+                item.setToolTip(COL_NAME, tr(
+                    "{name} — not in the plan set «{set}»", name=c.name,
+                    set=st.name))
+
+    def _apply_set_to_pages(self) -> None:
+        """The pages view hides the sheets outside the chosen set."""
+        inside = getattr(self, "_set_inside", None)
+        for key, item in getattr(self, "page_items", {}).items():
+            item.setHidden(inside is not None and key not in inside)
 
     @staticmethod
     def _key(item):
@@ -978,6 +1090,7 @@ class SheetExplorer(QWidget):
         it), or when a folder around it does (all of it shows)."""
         query = self._query
         root = self.tree.invisibleRootItem()
+        inside = getattr(self, "_set_inside", None)
 
         def walk(item, inside_hit) -> bool:
             hit = bool(query) and query in item.text(COL_NAME).casefold()
@@ -986,6 +1099,12 @@ class SheetExplorer(QWidget):
                 if walk(item.child(i), inside_hit or hit):
                     shown_child = True
             keep = not query or hit or inside_hit or shown_child
+            if inside is not None:
+                kind, obj = item.data(COL_NAME, Qt.UserRole) or (None, None)
+                if kind == _SHEET:
+                    keep = keep and id(obj) in inside
+                else:                 # a folder: only around the set's sheets
+                    keep = shown_child
             item.setHidden(not keep)
             if query and shown_child and not hit:
                 item.setExpanded(True)
@@ -995,6 +1114,25 @@ class SheetExplorer(QWidget):
         for i in range(root.childCount()):
             walk(root.child(i), False)
         self._updating = False
+        self._update_expand_button()
+
+    # ---- ⊞ expand / ⊟ collapse ------------------------------------------------
+    def _folder_rows(self) -> list:
+        from views.side_tree import foldable_rows
+        return [it for it in foldable_rows(self.tree)
+                if (it.data(COL_NAME, Qt.UserRole) or (None,))[0] == _FOLDER]
+
+    def _update_expand_button(self) -> None:
+        from views.side_tree import show_folds
+        show_folds(getattr(self, "expand_btn", None), self._folder_rows())
+
+    def _expand_or_collapse(self) -> None:
+        """Every folder open, or every folder shut — each one kept with
+        the document as a click on its arrow is."""
+        from views.side_tree import all_open, fold_all
+        rows = self._folder_rows()
+        fold_all(rows, not all_open(rows))
+        self._update_expand_button()
 
     # ---- A scene and the sheets that show it ------------------------------------
     def mark_scene(self, name) -> list:
@@ -1374,6 +1512,7 @@ class SheetExplorer(QWidget):
         if d and d[0] == _FOLDER:
             d[1].expanded = on
             self._shape = self._fingerprint(self._scene())
+        self._update_expand_button()
 
     # ---- Moving: drag & drop, Alt+↑/↓ ----------------------------------------
     def move(self, sheets, folders, target_id, before=None) -> None:
@@ -1587,6 +1726,63 @@ class SheetExplorer(QWidget):
                                     if item is not None else None)
         menu.exec(self.pages.viewport().mapToGlobal(pos))
 
+    # ---- plan sets from the explorer --------------------------------------
+    def _add_set_menu(self, menu, sheets) -> None:
+        """«Plan set ▸»: tick a set to put the picked sheets in it (or
+        take them out), or make a new set with them — what the Design
+        tab's Plan sets box does, where the sheets are (Marco, 13-12)."""
+        scene = self._scene()
+        sub = menu.addMenu(tr("Plan set"))
+        for st in ss.sets_of(scene):
+            inside = {id(c) for c in ss.members(scene, st)}
+            act = sub.addAction(st.name)
+            act.setCheckable(True)
+            act.setChecked(all(id(c) in inside for c in sheets))
+            act.triggered.connect(
+                lambda on, st=st: self.put_in_set(sheets, st, on))
+        if ss.sets_of(scene):
+            sub.addSeparator()
+        sub.addAction(tr("New plan set with these sheets…"),
+                      lambda: self.new_set(sheets))
+
+    def put_in_set(self, sheets, st, on: bool) -> None:
+        """``sheets`` into the set ``st`` (``on``) or out of it — one undo
+        step; they keep the document either way."""
+        from core.history import EditSheetSetCommand
+        scene = self._scene()
+        now = ss.members(scene, st)
+        ids = {id(c) for c in now}
+        picked = {id(c) for c in sheets}
+        if on:
+            new = now + [c for c in sheets if id(c) not in ids]
+        else:
+            new = [c for c in now if id(c) not in picked]
+        if [id(c) for c in new] == [id(c) for c in now]:
+            return
+        cover = False if not on and st.cover_uid and any(
+            getattr(c, "uid", "") == st.cover_uid for c in sheets) else None
+        self._history().execute(EditSheetSetCommand(
+            st, new, cover=cover, ordered=st.ordered))
+        self._after_tree_change()
+
+    def new_set(self, sheets, name=None):
+        """A new plan set holding ``sheets``, asked its name (``name``
+        given: no question), then picked in «Set:» so Print all and
+        Export all take it. Returns the set, or None when cancelled."""
+        from core.history import AddSheetSetCommand
+        if name is None:
+            from PySide6.QtWidgets import QInputDialog
+            name, ok = QInputDialog.getText(
+                self, tr("New plan set"), tr("Name of the plan set:"),
+                text=ss.unique_name(self._scene(), tr("Plan set")))
+            if not ok or not name.strip():
+                return None
+        st = ss.SheetSet(name.strip())
+        self._history().execute(AddSheetSetCommand(st, list(sheets)))
+        self._set_id = st.id
+        self._after_tree_change()
+        return st
+
     def build_page_menu(self, sheet):
         """The right-click menu of a page (``None``: the space below the
         pages): what its keys do, and printing."""
@@ -1623,6 +1819,7 @@ class SheetExplorer(QWidget):
                            lambda: self.print_sheets(sheets))
             menu.addAction(_icon("pdf"), tr("Export PDF…"),
                            lambda: self.export_sheets(sheets))
+            self._add_set_menu(menu, sheets)
             menu.addSeparator()
             menu.addAction(tr("Move up (Alt+↑)"),
                            lambda: (self.select_sheets(sheets),
@@ -1689,6 +1886,7 @@ class SheetExplorer(QWidget):
                            lambda: self.print_sheets(sheets))
             menu.addAction(_icon("pdf"), tr("Export PDF…"),
                            lambda: self.export_sheets(sheets))
+            self._add_set_menu(menu, sheets)
             menu.addSeparator()
             menu.addAction(tr("Move up (Alt+↑)"),
                            lambda: (self.tree.setCurrentItem(
@@ -1768,29 +1966,41 @@ class SheetExplorer(QWidget):
                name=path, sheets=", ".join(troubled)), 6000)
 
     def print_all(self) -> None:
-        """Print the sheets marked for printing, in the order shown."""
-        sheets = sf.printed_sheets(self._scene())
+        """Print the sheets marked for printing — or those of the set the
+        Set box shows, numbered within it — in the order shown."""
+        sheets = ss.export_list(self._scene(), self._set_id)
         if not sheets:
             self._window.viewport.flash_status(
                 tr("No sheet is marked for printing"), 4000)
+            return
+        if self._set_id is not None:
+            self._window._ensure_composer().print_sheets(
+                sheets, self, sheet_set=self._set_id)
             return
         self.print_sheets(sheets)
 
     def export_all(self, path=None) -> None:
-        """The sheets marked for printing into one PDF, in the order
-        shown."""
-        sheets = sf.printed_sheets(self._scene())
-        if not sheets:
-            self._window.viewport.flash_status(
-                tr("No sheet is marked for printing"), 4000)
-            return
+        """The sheets marked for printing — or the set the Set box shows —
+        in the order shown: one PDF, or PNG / SVG files (the file type
+        picked)."""
+        composer = self._window._ensure_composer()
+        status = self._window.viewport.flash_status
         if path is None:
-            from views.filedialogs import file_dialogs
-            path, _ = file_dialogs.getSaveFileName(
-                self, tr("Export all (PDF)…"),
-                self._window._ensure_composer().default_pdf_path(),
-                "PDF (*.pdf)")
-        self.export_sheets(sheets, path)
+            from views.sheet_sets_ui import export_sheets_interactive
+            export_sheets_interactive(composer, self, self._set_id,
+                                      status=status)
+            return
+        sheets = ss.export_list(self._scene(), self._set_id)
+        if not sheets:
+            status(tr("No sheet is marked for printing"), 4000)
+            return
+        if self._set_id is None:
+            self.export_sheets(sheets, path)
+            return
+        from pathlib import Path
+        fmt = Path(path).suffix.lower().lstrip(".") or "pdf"
+        composer.export_sheets(str(path), None, fmt,
+                               sheet_set=self._set_id)
 
 
 def mark_row(item, on: bool, column: int = 0) -> None:
@@ -1857,7 +2067,6 @@ class SceneList(QWidget):
         self._icon_for = icon_for
         self._icon_queue: list = []
         self._shape = None
-        self._collapsed: set = set()
         #: Each scene with its picture (only with ``icon_for``), or a list.
         self.thumbnails = icon_for is not None and self._saved_thumbnails()
         lay = QVBoxLayout(self)
@@ -1866,6 +2075,10 @@ class SceneList(QWidget):
         #: out here: the page puts it in the heading above the list, where
         #: it takes no line of its own.
         self.view_btn = self._view_button() if icon_for is not None else None
+        #: Expand all / Collapse all (#1694) — laid out by the page too, in
+        #: the heading beside the list-or-thumbnails button.
+        from views.side_tree import fold_button
+        self.expand_btn = fold_button(self._expand_or_collapse)
         self.tree = _SceneTree()
         self.tree.setHeaderHidden(True)
         self.tree.setColumnCount(1)
@@ -1884,6 +2097,29 @@ class SceneList(QWidget):
 
     def _scene(self):
         return self._window.viewport.scene
+
+    @property
+    def _collapsed(self) -> set:
+        """Folders folded shut here, by name — the document's own set
+        (apart from the Scenes tab's), saved with it (#1694)."""
+        from core.tree_folds import COMPOSER_SCENES, folds
+        return folds(self._scene(), COMPOSER_SCENES)
+
+    # ---- ⊞ expand / ⊟ collapse ------------------------------------------------
+    def _folder_rows(self) -> list:
+        from views.side_tree import foldable_rows
+        return [it for it in foldable_rows(self.tree)
+                if it.data(0, Qt.UserRole)[0] == "folder"]
+
+    def _update_expand_button(self) -> None:
+        from views.side_tree import show_folds
+        show_folds(getattr(self, "expand_btn", None), self._folder_rows())
+
+    def _expand_or_collapse(self) -> None:
+        from views.side_tree import all_open, fold_all
+        rows = self._folder_rows()
+        fold_all(rows, not all_open(rows))
+        self._update_expand_button()
 
     # ---- The list or the thumbnails --------------------------------------------------
     #: Where the choice is kept — the composer's own, apart from the
@@ -1916,6 +2152,7 @@ class SceneList(QWidget):
                                             tr("Thumbnails"))
         for act in (self.list_action, self.thumbs_action):
             act.setCheckable(True)
+            act.setStatusTip(btn.toolTip())
             group.addAction(act)
         self.list_action.triggered.connect(
             lambda: self.set_thumbnails(False))
@@ -1990,6 +2227,7 @@ class SceneList(QWidget):
             self._collapsed.discard(name)
         else:
             self._collapsed.add(name)
+        self._update_expand_button()
 
     # ---- Model → view ------------------------------------------------------------
     def refresh(self) -> None:
@@ -2000,7 +2238,8 @@ class SceneList(QWidget):
         folders = SF.folders_of(scene)
         # Rebuilt only when the scenes or their folders changed: every edit
         # of the model calls here, and a rebuild throws the pictures away.
-        shape = (tuple((id(v), v.name, SF.folder_of(scene, v))
+        shape = (id(scene),
+                 tuple((id(v), v.name, SF.folder_of(scene, v))
                        for v in views),
                  tuple((f, SF.folder_parent(scene, f)) for f in folders))
         if shape == self._shape:
@@ -2039,6 +2278,7 @@ class SceneList(QWidget):
                     self.tree.setCurrentItem(row)
         finally:
             self.tree.blockSignals(False)
+        self._update_expand_button()
         self._queue_icons()
 
     # ---- Pictures (icon_for) -------------------------------------------------------
@@ -2102,6 +2342,7 @@ class SceneList(QWidget):
             parent = parent.parent()
         self.tree.setCurrentItem(item)
         self.tree.scrollToItem(item)
+        self._update_expand_button()
         return True
 
     # ---- View → model ------------------------------------------------------------
@@ -2146,7 +2387,8 @@ class SheetsTab(QWidget):
         #: The Scenes page: the composer puts it in its side panel as a tab
         #: of its own («scenes»), next to this one.
         self.scenes_page = _titled(tr("Scenes"), self.scenes,
-                                   tail=self.scenes.view_btn)
+                                   tail=(self.scenes.expand_btn,
+                                         self.scenes.view_btn))
         lay.addWidget(_titled(tr("Sheets"), self.sheets,
                               tail=self.sheets.view_btn))
         # A scene and the views that show it mark each other (a folder
@@ -2206,14 +2448,14 @@ def sync_composer(window) -> None:
     if reload is not None:
         reload()
     if comp_win.isVisible():
-        # A view placed or taken away from here, on the open sheet.
-        comp_win._rebuild_canvas()
+        # A view placement or an in-place scale change can refresh the sheet.
+        comp_win._rebuild_preserving_view_edit()
         QTimer.singleShot(0, comp_win._auto_render_stale)
 
 
 def _titled(title: str, panel, tail=None) -> QWidget:
-    """A panel under a small bold heading; ``tail`` (a small button) at
-    the heading's right end, on the same line."""
+    """A panel under a small bold heading; ``tail`` (a small button, or a
+    tuple of them) at the heading's right end, on the same line."""
     box = QWidget()
     lay = QVBoxLayout(box)
     lay.setContentsMargins(0, 4, 0, 0)
@@ -2232,9 +2474,12 @@ def _titled(title: str, panel, tail=None) -> QWidget:
         row.addWidget(head)
         row.addStretch(1)
         side = head.sizeHint().height() + 4
-        tail.setIconSize(QSize(side - 6, side - 6))
-        tail.setFixedSize(side, side)
-        row.addWidget(tail)
+        for btn in (tail if isinstance(tail, tuple) else (tail,)):
+            if btn is None:
+                continue
+            btn.setIconSize(QSize(side - 6, side - 6))
+            btn.setFixedSize(side, side)
+            row.addWidget(btn)
         lay.addLayout(row)
     lay.addWidget(panel, 1)
     return box

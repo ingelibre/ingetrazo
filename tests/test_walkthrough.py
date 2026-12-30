@@ -271,7 +271,8 @@ def test_the_three_tools_are_in_the_camera_menu_and_the_walkthrough_toolbar():
         assert keys == ["Position Camera", "Walk", "Look Around", "First Person"]
         camera_menu = [m for m in win.menuBar().findChildren(type(win.menuBar().actions()[0].menu()))
                        if m.title() == "Camera"][0]
-        texts = [a.text() for a in camera_menu.actions()]
+        from tests.menu_flat import deep
+        texts = [a.text() for a in deep(camera_menu)]
         assert "Position Camera" in texts and "Walk" in texts and "Look Around" in texts
     finally:
         win._saved_version = win.viewport.scene.version

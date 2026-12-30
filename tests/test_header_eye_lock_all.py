@@ -187,6 +187,61 @@ def test_undoing_the_isolation_ends_it():
         _close(win)
 
 
+def test_isolating_a_row_the_isolation_hid_moves_the_isolation_to_it():
+    """#1735: the target of a row the isolation hid shows that row alone,
+    in one undo step, instead of hiding everything."""
+    win, scene, panel, (edificio, inner, casa, muro) = _setup()
+    try:
+        panel.toggle_isolated([casa])
+        assert edificio.hidden and muro.hidden and not casa.hidden
+        steps = len(win.viewport.history.undo_stack)
+        panel.toggle_isolated([muro])
+        assert not muro.hidden
+        assert casa.hidden and edificio.hidden
+        assert panel._alone_now() == [muro]
+        assert len(win.viewport.history.undo_stack) == steps + 1
+        win.viewport.history.undo()                   # back to «Casa» alone
+        assert not casa.hidden and muro.hidden and edificio.hidden
+        win.viewport.history.redo()
+        panel.exit_isolation()                        # everything back
+        assert not any(g.hidden for g in (edificio, inner, casa, muro))
+        assert not panel._isolated_now()
+    finally:
+        _close(win)
+
+
+def test_isolating_a_group_inside_a_hidden_one_shows_the_way_down():
+    win, scene, panel, (edificio, inner, casa, muro) = _setup()
+    try:
+        panel.toggle_isolated([casa])
+        assert edificio.hidden
+        panel.toggle_isolated([inner])                # inside «Edificio»
+        assert not edificio.hidden and not inner.hidden
+        assert casa.hidden and muro.hidden
+        panel.exit_isolation()
+        assert not any(g.hidden for g in (edificio, inner, casa, muro))
+    finally:
+        _close(win)
+
+
+def test_a_row_hidden_by_hand_is_not_shown_by_another_isolation():
+    """Only what Isolate hid comes back; a row hidden on purpose keeps
+    its own state."""
+    win, scene, panel, (edificio, inner, casa, muro) = _setup()
+    try:
+        muro.hidden = True                            # hidden on purpose
+        scene.version += 1
+        panel.refresh()
+        panel.toggle_isolated([casa])
+        panel.toggle_isolated([edificio])             # hidden by Isolate
+        assert not edificio.hidden and casa.hidden
+        assert muro.hidden
+        panel.exit_isolation()
+        assert not edificio.hidden and not casa.hidden and muro.hidden
+    finally:
+        _close(win)
+
+
 def test_the_menu_offers_exit_and_the_way_out_of_everything():
     from PySide6.QtCore import QTimer
     from core.i18n import tr

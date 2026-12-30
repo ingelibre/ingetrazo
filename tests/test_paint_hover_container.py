@@ -76,6 +76,7 @@ def boxed():
 
 @pytest.fixture(autouse=True)
 def _reset_paint_state():
+    PaintTool.sample_armed = False       # another file may have left it armed
     yield
     PaintTool.sample_armed = False
     PaintTool.current_material = None

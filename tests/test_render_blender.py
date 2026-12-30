@@ -187,6 +187,32 @@ def test_a_face_painted_on_both_sides_shows_the_side_it_faces(tmp_path):
     assert all(c.red() > c.blue() for c in colors)
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(shutil.which("blender") is None,
+                    reason="no Blender on this machine")
+@pytest.mark.parametrize("engine, back, edges", [
+    ("eevee", False, 12), ("eevee", True, 24), ("cycles", True, 24)])
+def test_the_edges_are_beveled(tmp_path, engine, back, edges):
+    """«Edge rounding» where the Bevel node does not serve: all the box's
+    edges, and inside too when it is painted on both sides."""
+    from core.materials import Material
+    scene = _box_scene()
+    mat = Material("Laca", color=(0.9, 0.05, 0.05),
+                   render={"edge_radius": 0.05})
+    scene.materials["Laca"] = mat
+    for f in scene.mesh.faces:
+        f.attrs.update(mat.face_attrs())
+        if back:
+            f.attrs["back"] = {"color": (0.05, 0.05, 0.9)}
+    job = rb.write_job(scene, _camera(scene), tmp_path, engine=engine,
+                       quality=0, width=160, height=90)
+    run = subprocess.run(rb.command(rb.find_blender(), job),
+                         capture_output=True, text=True, env=rb.clean_env(),
+                         timeout=600)
+    assert run.returncode == 0, run.stdout[-2000:]
+    assert f"INGETRAZO rounded {edges} edges" in run.stdout
+
+
 def test_the_panel_knows_where_blender_is(monkeypatch, tmp_path):
     from core import extensions
     monkeypatch.setattr(extensions, "plugin_dirs", lambda: [tmp_path])

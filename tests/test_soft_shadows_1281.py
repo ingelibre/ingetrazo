@@ -82,17 +82,20 @@ def test_off_by_default_with_its_level_greyed(settings_file):
     assert dlg._soft_level.isEnabled()
 
 
-def test_ok_saves_the_level_and_every_view_redraws_at_once(settings_file):
+def test_the_level_is_saved_and_every_view_redraws_at_once(settings_file):
     win = _Win()
     dlg = PreferencesDialog(win)
     dlg._soft_shadows.setChecked(True)
     dlg._soft_level.setCurrentIndex(dlg._soft_level.findData(3))
-    dlg.accept()
+    # Applied as picked (each change redraws), before any button.
     st = _fresh(settings_file)
     assert int(st.value("display/soft_shadows")) == 3
     for vp in (win.viewport, win.back):
         assert vp._soft_shadows == 3
-        assert vp.updates == 1
+        assert vp.updates == 2
+    dlg.accept()                       # Close redraws nothing more
+    for vp in (win.viewport, win.back):
+        assert vp.updates == 2
 
 
 def test_turned_off_the_level_is_kept_for_next_time(settings_file):

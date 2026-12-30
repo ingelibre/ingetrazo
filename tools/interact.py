@@ -1,40 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Pick a dynamic part and run its closest ancestor's OnClick action."""
+"""Toolbar access to the shared hinge and dynamic-component interaction path."""
 from PySide6.QtCore import Qt
 
 from core.i18n import tr
-from core.dynamic.apply import _merged
-from core.dynamic.actions import ActionError
-from core.dynamic.document import context_members
-from core.dynamic.interaction import Interaction
 from tools.base import Tool
-
-
-def target_path(viewport, placement):
-    # The viewport's nested placements are render proxies; recover the
-    # actual object by its cache key, never by mesh identity (shared parts).
-    wanted = next((key for key, proxy in
-                   (getattr(viewport, '_placement_proxies', None) or {}).items()
-                   if proxy is placement), id(placement))
-
-    def walk(group, path):
-        path = path + [group]
-        if id(group) == wanted:
-            return path
-        for child in group.children:
-            found = walk(child, path)
-            if found:
-                return found
-        return None
-
-    for root in context_members(viewport.scene):
-        path = walk(root, [])
-        if path and not any(getattr(g, 'locked', False) or getattr(g, 'hidden', False)
-                            for g in path):
-            actor = next((g for g in reversed(path) if _merged(g).get('onclick')), None)
-            if actor is not None:
-                return root, actor
-    return None
+from views.interact import path_at, start
 
 
 class InteractTool(Tool):
@@ -54,29 +24,53 @@ class InteractTool(Tool):
         viewport.unsetCursor()
         viewport.set_hover(None)
 
-    def _pick(self, viewport, screen):
-        face, placement = viewport.pick_face_placement(screen.x(), screen.y())
-        return face, placement, target_path(viewport, placement) if placement else None
-
     def on_hover(self, ctx):
-        face, placement, target = self._pick(ctx.viewport, ctx.screen)
+        target = path_at(ctx.viewport, ctx.screen.x(), ctx.screen.y())
         ctx.viewport.setCursor(Qt.PointingHandCursor if target else Qt.ArrowCursor)
-        ctx.viewport.set_hover(face if target else None, placement if target else None)
 
     def on_click(self, ctx):
         if self.interaction:
             self.interaction.finish()
-        face, placement, target = self._pick(ctx.viewport, ctx.screen)
+        viewport = ctx.viewport
+        target = path_at(viewport, ctx.screen.x(), ctx.screen.y())
         if target is None:
             ctx.viewport.flash_status(tr("This part has no click action"))
             return
+        def commit(command):
+            if not viewport.history.execute(command):
+                raise ValueError(viewport.history.last_error or
+                                 viewport.history.last_rejected or "?")
+            viewport.notify_scene_changed()
+            viewport.update()
+
         try:
-            self.interaction = Interaction(ctx.viewport, *target)
-            self.interaction.start()
-        except (ActionError, ValueError) as exc:
+            self.interaction, click = start(viewport, target, commit)
+            if click is not None:
+                if click.problems:
+                    viewport.flash_status(tr("Component action failed: {error}",
+                                             error="; ".join(click.problems)), 6000)
+                for which in click.scenes:
+                    self._show_scene(viewport, which)
+        except (ValueError, RuntimeError) as exc:
             ctx.viewport.flash_status(tr("Component action failed: {error}", error=str(exc)), 6000)
+
+    @staticmethod
+    def _show_scene(viewport, which):
+        views = list(viewport.scene.saved_views or ())
+        text = str(which).strip()
+        index = next((i for i, view in enumerate(views)
+                      if view.name.lower() == text.lower()), None)
+        if index is None:
+            try:
+                index = int(float(text)) - 1
+            except (ValueError, OverflowError):
+                return
+        if 0 <= index < len(views):
+            tray = getattr(viewport.window(), "tray", None)
+            if tray is not None:
+                tray.scenes.show_view(views[index])
 
     def on_cancel(self, viewport):
         if self.interaction:
-            self.interaction.cancel()
+            self.interaction.finish(False)
         viewport.set_hover(None)

@@ -335,3 +335,22 @@ def test_select_by_global_id_with_a_group_open(model):
     loose = next(g for g, e in before.items() if e["name"] == "Loose")
     assert _ok(bridge, "select", {"global_ids": [loose]})["selected"] == 6
     assert scene.edit_group is None
+
+
+def test_the_takeoff_says_when_the_model_has_unsaved_changes(model, tmp_path):
+    """The takeoff reads the model live: ``dirty`` lets a budget warn that an
+    IFC exported from the file on disk may not match it (29-11)."""
+    win, vp, bridge = model
+    data = _ok(bridge, "get_takeoff")
+    assert data["dirty"] is False
+    _ok(bridge, "run_python", {"code": (
+        "g = extrude([(0,90),(1,90),(1,91),(0,91)], 0, 1, name='New')\n"
+        "g = next(x for x in scene.groups if x.name == 'New')\n"
+        "bim.tag_group(g, 'IfcColumn', 'New')\n")})
+    assert win._is_dirty()
+    assert _ok(bridge, "get_takeoff")["dirty"] is True
+    assert _ok(bridge, "get_takeoff",
+               {"selection_only": True})["dirty"] is True
+    win._do_save(tmp_path / "saved.igz")
+    assert not win._is_dirty()
+    assert _ok(bridge, "get_takeoff")["dirty"] is False

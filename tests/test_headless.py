@@ -271,3 +271,21 @@ def test_stdin_closing_ends_it_with_5(tmp_path):
     proc.stdin.close()
     code, _err = _finish(proc)
     assert code == 5
+
+
+def test_a_run_of_its_own_leaves_the_users_settings_alone(tmp_path):
+    """INGETRAZO_SETTINGS_DIR (main._settings_elsewhere), as the suite's
+    own runs have it."""
+    folder = tmp_path / "settings"
+    folder.mkdir()
+    code = ("import os, sys; sys.path.insert(0, os.getcwd()); import main; "
+            "main._settings_elsewhere(); "
+            "from PySide6.QtCore import QSettings; "
+            "from PySide6.QtCore import QCoreApplication as A; "
+            "A.setOrganizationName('IngeTrazo'); "
+            "A.setApplicationName('IngeTrazo'); print(QSettings().fileName())")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen",
+               INGETRAZO_SETTINGS_DIR=str(folder))
+    done = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT),
+                          env=env, timeout=120, capture_output=True, text=True)
+    assert Path(done.stdout.strip()).is_relative_to(folder), done.stderr

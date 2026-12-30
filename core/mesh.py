@@ -58,6 +58,37 @@ def _key(p: QVector3D) -> tuple[int, int, int]:
             round(z * _KEY_SCALE))
 
 
+def _without_repeats(loop: list) -> list:
+    """``loop`` without a corner that welds to the one before it: the two
+    were closer than the weld tolerance, the side between them has no length,
+    and Push/Pull could not sweep it (#1946). The same list when there is
+    none, or when fewer than three corners would be left."""
+    if all(v is not loop[i - 1] for i, v in enumerate(loop)):
+        return loop
+    kept = [v for i, v in enumerate(loop) if v is not loop[i - 1]]
+    return kept if len(kept) >= 3 else loop
+
+
+def rings_without_repeats(corners, sizes):
+    """:func:`_without_repeats` over many rings at once: ``corners`` are the
+    vertex indices of every ring, concatenated, ``sizes`` each ring's count.
+    Returns both, the same arrays when no ring repeats a corner."""
+    import numpy as np
+    total = len(corners)
+    if not total or sizes.min() <= 0:
+        return corners, sizes
+    ends = np.cumsum(sizes)
+    prev = np.arange(-1, total - 1, dtype=np.int64)
+    prev[ends - sizes] = ends - 1
+    same = corners == corners[prev]
+    if not same.any():
+        return corners, sizes
+    ring_of = np.repeat(np.arange(len(sizes)), sizes)
+    left = sizes - np.bincount(ring_of[same], minlength=len(sizes))
+    keep = ~(same & (left >= 3)[ring_of])
+    return corners[keep], np.bincount(ring_of[keep], minlength=len(sizes))
+
+
 def _cells_beside_held(keys, reg, offsets) -> list:
     """Indices (sorted) of the ``keys`` with a cell held in ``reg`` among
     their ``offsets`` — the only vertices the cross-cell weld may move."""
@@ -973,6 +1004,7 @@ class Mesh:
                                                 dtype=np.int64)
         if not len(face_ring_counts):
             return []
+        inverse, ring_sizes = rings_without_repeats(inverse, ring_sizes)
         ring_ends = np.cumsum(ring_sizes)
         ring_starts = ring_ends - ring_sizes
         total = int(ring_ends[-1]) if len(ring_ends) else 0
@@ -1082,6 +1114,8 @@ class Mesh:
 
             raw_holes = _maximal_holes(raw_holes)
         holes = [[self.vertex(p) for p in h] for h in raw_holes]
+        loop = _without_repeats(loop)
+        holes = [_without_repeats(h) for h in holes]
         face = Face(loop, holes)  # Face stores them as hole_loops (vertices)
         for lp in (loop, *holes):
             n = len(lp)
@@ -1236,6 +1270,7 @@ class Mesh:
         # The faces' attrs come back too, and a repaint moves no vertex: a
         # bake that took this for a move kept the old material on screen.
         self._attrs_dirty = True
+        self._attrs_serial = getattr(self, "_attrs_serial", 0) + 1
         self._mut_serial += 1
         self.vertices[:] = snap["vertices"]
         self.edges[:] = snap["edges"]
@@ -1268,6 +1303,27 @@ class Mesh:
         for f, interior in snap.get("finterior", {}).items():
             f.interior = interior
 
+    def matches_state(self, snap: dict) -> bool:
+        """Whether the mesh still is what :meth:`capture_state` kept —
+        walked in place, without building a second copy to compare."""
+        return (self.vertices == snap["vertices"]
+                and self.edges == snap["edges"]
+                and self.faces == snap["faces"]
+                and self._registry == snap["registry"]
+                and all(v.position == p for v, p in snap["vpos"].items())
+                and all(v.edges == es for v, es in snap["vedges"].items())
+                and all(e.faces == fs for e, fs in snap["efaces"].items())
+                and all(e.soft == x for e, x in snap["esoft"].items())
+                and all(e.hidden == x for e, x in snap["ehidden"].items())
+                and all(e.layer == x for e, x in snap["elayer"].items())
+                and all(e.curve == x for e, x in snap["ecurve"].items())
+                and all(e.polygon == x for e, x in snap["epoly"].items())
+                and all(f.loop == lp for f, lp in snap["floop"].items())
+                and all(f.hole_loops == h for f, h in snap["fholes"].items())
+                and all(f.attrs == a for f, a in snap["fattrs"].items())
+                and all(f.interior == x
+                        for f, x in snap["finterior"].items()))
+
     def note_rewound(self) -> None:
         """Say that faces may have changed winding (#197): no count,
         coordinate or paint shows it, so the drawing's chunk has to be told.
@@ -1276,6 +1332,7 @@ class Mesh:
         self._winding_rev = getattr(self, "_winding_rev", 0) + 1
         self._chunk_dirty = True
         self._attrs_dirty = True
+        self._attrs_serial = getattr(self, "_attrs_serial", 0) + 1
 
     # ---- Reset --------------------------------------------------------------
     def clear(self) -> None:
@@ -2038,13 +2095,66 @@ class DeferredMesh(Mesh):
         del self.__dict__["_deferred_nfaces"]
         del self.__dict__["_deferred_source"]
         self.__dict__.pop("_deferred_plan", None)
+        touched = self.__dict__.pop("_on_touch", None)
         self.__class__ = Mesh
         build(self)
+        if touched is not None:      # see watch_mesh: built, not yet edited
+            touched(self)
 
     def __reduce_ex__(self, protocol):
         # deepcopy / pickle copy the built mesh, never the pending build.
         self._materialize()
         return self.__reduce_ex__(protocol)
+
+
+#: What a watched mesh answers without counting as touched: the flags the
+#: render caches read and set on every mesh of the model.
+_WATCH_QUIET = frozenset((
+    "__class__", "__dict__", "_mut_serial", "_chunk_dirty", "_attrs_dirty",
+    "_flags_gen", "_winding_rev"))
+
+
+class WatchedMesh(Mesh):
+    """A mesh that reports the first touch, BEFORE it happens, and turns
+    back into a plain :class:`Mesh` — how a script's run gets the «before» of
+    the group meshes it edits without copying those it never looks at.
+
+    Any attribute counts, methods included, not only the element lists:
+    ``move_vertex`` on a vertex held from an earlier run writes the position
+    before it reads the registry."""
+
+    def _touch(self) -> None:
+        touched = self.__dict__.pop("_on_touch")
+        self.__class__ = Mesh
+        touched(self)
+
+    def __getattribute__(self, name):
+        if name not in _WATCH_QUIET:
+            WatchedMesh._touch(self)
+        return object.__getattribute__(self, name)
+
+    def __setattr__(self, name, value):
+        if name not in _WATCH_QUIET:
+            WatchedMesh._touch(self)
+        object.__setattr__(self, name, value)
+
+
+def watch_mesh(mesh, touched) -> None:
+    """Call ``touched(mesh)`` once, right before the first use of ``mesh``
+    (for a deferred mesh, right after it is built: still unedited)."""
+    if type(mesh) in (Mesh, DeferredMesh):
+        mesh.__dict__["_on_touch"] = touched
+        if type(mesh) is Mesh:
+            mesh.__class__ = WatchedMesh
+    else:
+        touched(mesh)
+
+
+def unwatch_mesh(mesh) -> None:
+    """Stop watching a mesh nothing touched."""
+    mesh.__dict__.pop("_on_touch", None)
+    if type(mesh) is WatchedMesh:
+        mesh.__class__ = Mesh
 
 
 def face_count(mesh) -> int:

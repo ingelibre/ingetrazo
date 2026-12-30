@@ -12,11 +12,15 @@ The golden triangle and the golden spiral are not symmetric: their TURN
 flips them left↔right or top↔bottom and, the spiral, turns it 90°, so
 their strong point falls where the picture wants it (:data:`TURNABLE`,
 ``OrbitCamera.composition_turn``).
+
+Their COLOUR is the program's, not the document's: one for every view, kept
+in the settings (Camera Settings ▸ Guides).
 """
 from __future__ import annotations
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import (QColor, QPainter, QPainterPath, QPen, QTransform,
+                           qGray)
 
 #: Every guide, ``"none"`` first (no lines), and how a file's value is read
 #: — the camera keeps the guide it shows (``OrbitCamera.composition_guide``).
@@ -26,6 +30,7 @@ from core.camera import FLIP_H, FLIP_V, TURN_90  # noqa: F401
 from core.camera import TURNABLE_GUIDES as TURNABLE  # noqa: F401
 from core.camera import read_composition_guide as read_guide  # noqa: F401
 from core.camera import read_composition_turn as read_turn  # noqa: F401
+from core import general_settings
 from core.i18n import tr
 
 #: The guides the SVG preview begins with, and the one the view's switch
@@ -39,6 +44,48 @@ PHI = 1.0 + GOLDEN                         # 1.618…
 #: How many squares the spiral is cut into before they are too small to
 #: see (the tenth is under 1 % of the first).
 SPIRAL_STEPS = 10
+
+
+#: The colours offered for the lines, by name; any other can be picked.
+GUIDE_COLOURS = (("White", "#ffffff"), ("Orange", "#ff7a1a"),
+                 ("Yellow", "#ffd60a"), ("Cyan", "#00c8ff"),
+                 ("Magenta", "#ff2fb3"), ("Black", "#111111"))
+#: Cyan stands out on brick, wood, grass and a grey background alike.
+DEFAULT_COLOUR = "#00c8ff"
+_COLOUR_KEY = "composition_guides_colour"
+#: How wide the line is, and the soft edge that sets it off (px).
+LINE_WIDTH, EDGE_WIDTH = 1.6, 3.2
+
+# The colour in use, read from the settings once: every repaint asks.
+_colour: QColor | None = None
+
+
+def guide_colour() -> QColor:
+    """The colour of the guides, in every view."""
+    global _colour
+    if _colour is None:
+        saved = QColor(str(general_settings.value(_COLOUR_KEY,
+                                                  DEFAULT_COLOUR)))
+        _colour = saved if saved.isValid() else QColor(DEFAULT_COLOUR)
+    return QColor(_colour)
+
+
+def set_guide_colour(colour) -> None:
+    """Draw the guides in ``colour`` from now on, and remember it."""
+    global _colour
+    colour = QColor(colour)
+    if colour.isValid():
+        _colour = QColor(colour.name())         # opaque
+        general_settings.set_value(_COLOUR_KEY, _colour.name())
+
+
+def edge_colour(colour: QColor) -> QColor:
+    """The soft edge that sets a line of ``colour`` off from what is under
+    it: dark round a light colour, light round a dark one."""
+    grey = qGray(colour.rgb())
+    if grey < 90:
+        return QColor(255, 255, 255, 110)
+    return QColor(0, 0, 0, 130 if grey > 190 else 70)
 
 
 def guide_names() -> dict:
@@ -160,16 +207,25 @@ def spiral_path(page: QRectF, turned: bool = False) -> QPainterPath:
 
 def draw_guides(p: QPainter, page: QRectF, key: str, turn: int = 0) -> None:
     """The composition guides ``key`` over the rectangle ``page``, flipped
-    by ``turn`` when they have a side (:data:`TURNABLE`): a light line
-    over a dark one, so they read on paper and on a picture alike."""
+    by ``turn`` when they have a side (:data:`TURNABLE`): a line of
+    :func:`guide_colour` with a soft edge, so they read on paper and on a
+    picture alike."""
     x0, y0, w, h = page.x(), page.y(), page.width(), page.height()
     lines = []
     path = None
 
+    # On whole pixels of the screen: between two, some of the lines came
+    # out paler than the others.
+    dpr = p.device().devicePixelRatioF() if p.device() is not None else 1.0
+
+    def whole(v):
+        return round(v * dpr) / dpr
+
     def across(fracs):
         for f in fracs:
-            lines.append(QLineF(x0 + f * w, y0, x0 + f * w, y0 + h))
-            lines.append(QLineF(x0, y0 + f * h, x0 + w, y0 + f * h))
+            x, y = whole(x0 + f * w), whole(y0 + f * h)
+            lines.append(QLineF(x, y0, x, y0 + h))
+            lines.append(QLineF(x0, y, x0 + w, y))
 
     if key == "thirds":
         across((1.0 / 3.0, 2.0 / 3.0))
@@ -196,8 +252,9 @@ def draw_guides(p: QPainter, page: QRectF, key: str, turn: int = 0) -> None:
     p.save()
     p.setClipRect(page)
     p.setBrush(Qt.NoBrush)
-    for pen in (QPen(QColor(0, 0, 0, 90), 2.2),
-                QPen(QColor(255, 255, 255, 200), 1.0)):
+    colour = guide_colour()
+    for pen in (QPen(edge_colour(colour), EDGE_WIDTH),
+                QPen(colour, LINE_WIDTH)):
         p.setPen(pen)
         if lines:
             p.drawLines(lines)

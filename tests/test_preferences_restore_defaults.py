@@ -64,6 +64,7 @@ def _customised(path):
     st.setValue("new_document/scale_figure", "0")
     st.setValue("nav/invert_wheel", "1")
     st.setValue("nav/invert_orbit_y", "1")
+    st.setValue("nav/free_orbit", "1")
     st.setValue("walk/look_sensitivity", 80)
     st.setValue("display/msaa", 0)
     st.setValue("import/obj_unit", "ft")
@@ -98,9 +99,10 @@ def test_the_dialog_has_a_restore_defaults_button(settings_file):
     assert _restore_button(dlg) is dlg._defaults_btn
 
 
-def test_ok_stays_the_highlighted_button_after_restoring(settings_file, monkeypatch):
+def test_close_stays_the_highlighted_button_after_restoring(settings_file, monkeypatch):
     """With the focus on Restore defaults (after its click, or by Tab) it
-    took the default-button highlight from OK, and Enter restored again."""
+    took the default-button highlight from OK (now Close), and Enter
+    restored again."""
     dlg = PreferencesDialog(_Win())
     dlg.show()
     monkeypatch.setattr(prefs_mod.QMessageBox, "question",
@@ -108,9 +110,8 @@ def test_ok_stays_the_highlighted_button_after_restoring(settings_file, monkeypa
     dlg._defaults_btn.setFocus()
     dlg._defaults_btn.click()
     QApplication.processEvents()
-    box = dlg.findChild(QDialogButtonBox)
     assert not dlg._defaults_btn.isDefault()
-    assert box.button(QDialogButtonBox.Ok).isDefault()
+    assert dlg._close_btn.isDefault()
     dlg.reject()
 
 
@@ -133,6 +134,7 @@ def test_restore_puts_every_control_back_to_its_default(settings_file):
     assert dlg._scale_figure.isChecked()
     assert not dlg._invert.isChecked()
     assert not dlg._invert_orbit.isChecked()
+    assert not dlg._free_orbit.isChecked()
     assert dlg._look_sens.value() == 25
     assert dlg._cursor_style.currentData() == "tool"
     assert dlg._msaa.currentData() == 4
@@ -152,13 +154,12 @@ def test_restore_puts_every_control_back_to_its_default(settings_file):
     assert dlg._rest_fade.value() == 75
 
 
-def test_ok_saves_the_defaults_and_keeps_language_and_ai(settings_file):
+def test_restore_saves_the_defaults_and_keeps_language_and_ai(settings_file):
     _customised(settings_file)
     win = _Win()
     dlg = PreferencesDialog(win)
     dlg.restore_defaults()
-    dlg.accept()
-    st = _fresh(settings_file)
+    st = _fresh(settings_file)               # applied at once: no button
     assert st.value("General/autosave") == "1"
     assert int(st.value("General/autosave_min")) == 5
     assert int(st.value("General/undo_steps")) == 200
@@ -172,16 +173,18 @@ def test_ok_saves_the_defaults_and_keeps_language_and_ai(settings_file):
     assert st.value("ia/modelo") == "my-model"
 
 
-def test_cancel_after_restore_touches_nothing(settings_file):
+def test_closing_after_restore_keeps_the_defaults(settings_file):
+    """Restore defaults applies like any change: Esc after it does not
+    bring the tuned profile back (there is no Cancel any more)."""
     _customised(settings_file)
     win = _Win()
     dlg = PreferencesDialog(win)
     dlg.restore_defaults()
     dlg.reject()
     st = _fresh(settings_file)
-    assert st.value("import/obj_unit") == "ft"
-    assert st.value("General/autosave") == "0"
-    assert win.viewport.edit_rest_mode == "hide"
+    assert st.value("import/obj_unit") == "m"
+    assert st.value("General/autosave") == "1"
+    assert win.viewport.edit_rest_mode == "fade"
 
 
 def test_restore_does_not_copy_the_document_units_to_new_documents(settings_file):

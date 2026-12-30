@@ -116,7 +116,7 @@ def test_the_extensions_entry_brings_back_the_render_tab(window):
     dock = next(d for d in window._extension_docks if d.widget() is panel)
     window.set_tray_shown(dock, False)
     entry = next(a for a in window._ext_menu.actions()
-                 if "Blender" in a.text())
+                 if a.text() == "Render…")
     entry.trigger()
     assert not dock.isHidden()
 
@@ -276,7 +276,7 @@ def test_the_sun_strength_reaches_the_job(tmp_path):
     scene = _box()
     job = json.loads(rb.write_job(scene, _cam(scene), tmp_path,
                                   sun_scale=0.5).read_text())
-    assert job["sun_strength"] == pytest.approx(1.5)
+    assert job["sun_strength"] == pytest.approx(0.5 * rb.SUN_STRENGTH["day"])
 
 
 # ---- The tray layout (Marco's third round) --------------------------------------
@@ -335,3 +335,62 @@ def test_change_date_and_time_drops_the_shadows_panel(window, monkeypatch):
     assert len(opened) == 1
     assert window.shadows_panel in [a.defaultWidget() for a in opened[0].actions()
                                     if hasattr(a, "defaultWidget")]
+
+
+def test_object_lights_deep_inside_placements_sit_where_the_matrices_put_them():
+    """The walk composes the matrices only down to a group that holds a light
+    (06-12: multiplying every placement was ~0.8 s after each edit of a big
+    model). A light three levels down, under moved, turned and scaled
+    placements with their own axes, lands where composing all of them does."""
+    from PySide6.QtGui import QMatrix4x4
+    from core.group import Group
+    from plugins.render_studio import lights as L
+
+    def placed(name, move, turn=0.0, scale=1.0, axes=None):
+        g = Group(name=name)
+        m = QMatrix4x4()
+        m.translate(*move)
+        m.rotate(turn, 0.0, 0.0, 1.0)
+        m.scale(scale)
+        g.xform = m
+        if axes is not None:
+            a = QMatrix4x4()
+            a.translate(*axes)
+            g.axes = a
+        return g
+
+    def light(lid):
+        return {"ext": {L.KEY: {"lights": [
+            {"id": lid, "type": "point", "pos": [1.0, 0.0, 0.0],
+             "dir": [0.0, 0.0, -1.0]}]}}}
+
+    top = placed("top", (10.0, 0.0, 0.0), 90.0)
+    mid = placed("mid", (0.0, 5.0, 0.0), 0.0, 2.0, axes=(1.0, 1.0, 0.0))
+    leaf = placed("leaf", (2.0, 0.0, 1.0), 45.0)
+    plain = placed("plain", (3.0, 3.0, 0.0))
+    top.children = [plain, mid]
+    mid.children = [leaf]
+    leaf.ext = light("deep")["ext"]
+    top.ext = light("top")["ext"]
+    scene = Scene()
+    scene.groups.append(top)
+
+    def world_of(chain, own_axes):
+        m = QMatrix4x4()
+        for g in chain:
+            m = m * g.xform
+        if own_axes is not None:
+            m = m * own_axes
+        return m
+
+    got = {lt["id"]: (path, frame) for _g, path, frame, lt
+           in L.iter_object_lights(scene)}
+    assert set(got) == {"top", "deep"}
+    assert got["deep"][0] == (top.uid, mid.uid, leaf.uid)
+    for lid, chain in (("top", [top]), ("deep", [top, mid, leaf])):
+        want = world_of(chain, getattr(chain[-1], "axes", None)).map(
+            V(1.0, 0.0, 0.0))
+        p = L.map_point(got[lid][1], [1.0, 0.0, 0.0])
+        assert abs(p[0] - want.x()) < 1e-6, lid
+        assert abs(p[1] - want.y()) < 1e-6, lid
+        assert abs(p[2] - want.z()) < 1e-6, lid
