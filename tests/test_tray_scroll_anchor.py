@@ -4,6 +4,7 @@ selecting something)."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtTest import QTest
 
 from views.tray import _scrolled
 
@@ -13,6 +14,9 @@ _app = QApplication.instance() or QApplication([])
 def _settle():
     for _ in range(5):
         _app.processEvents()
+    # A final Resize can post the anchor's zero timer during processEvents.
+    # Let the event loop deliver it before checking the on-screen position.
+    QTest.qWait(10)
 
 
 def test_growing_a_section_above_keeps_the_view_still():
