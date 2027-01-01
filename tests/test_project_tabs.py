@@ -466,6 +466,79 @@ def test_closing_a_tab_lets_its_meshes_go_too(win):
         gc.enable()
 
 
+def _closed_by_the_window_alone(win):
+    """Close the project in front; True when the window's own collection
+    let its scene go (nothing else may collect meanwhile)."""
+    scene = weakref.ref(win.viewport.scene)
+    gc.disable()
+    try:
+        win.close_document(ask=False)
+        _settle(win.RECLAIM_DELAY_MS + 300)
+        return scene() is None
+    finally:
+        gc.enable()
+
+
+def test_a_project_seen_in_the_composer_is_let_go(win, tmp_path):
+    """The sheet fields' context ({project}, {scale}…) is a global of
+    core.composition: it kept the last project drawn on a sheet in memory
+    after its tab was closed."""
+    from core import composition
+    win.open_path(_igz(tmp_path, "sheets.igz"))
+    comp = win._ensure_composer()
+    comp._set_field_context(comp.comp)
+    assert composition._FIELD_CTX["scene"] is win.viewport.scene
+    del comp
+    assert _closed_by_the_window_alone(win)
+
+
+def test_closing_a_project_keeps_the_sheet_fields_of_another():
+    from core import composition
+    from core.scene import Scene
+    mine, other = Scene(), Scene()
+    composition.set_field_context(scene=mine, index=1, total=2)
+    try:
+        composition.release_field_context(other)
+        assert composition._FIELD_CTX["scene"] is mine
+        composition.release_field_context(mine)
+        assert composition._FIELD_CTX.get("scene") is None
+    finally:
+        composition.set_field_context()
+
+
+def test_a_project_listed_in_the_solid_inspector_is_let_go(win, tmp_path):
+    """Its rows hold every mesh, and the empty area hides the panel before
+    anything could refresh it."""
+    from core.group import Group
+    from core.mesh import Mesh
+    win.open_path(_igz(tmp_path, "solids.igz"))
+    m = Mesh()
+    m.add_face([V(0, 0, 0), V(1, 0, 0), V(1, 1, 0), V(0, 1, 0)])
+    win.viewport.scene.groups.append(Group(m, name="Slab"))
+    panel = win._solid_inspector
+    panel.refresh()
+    assert any(r["mesh"] is m for r in panel._rows)
+    held = weakref.ref(m)
+    del m
+    assert _closed_by_the_window_alone(win)
+    assert held() is None, "the inspector still holds the closed meshes"
+    panel.refresh()                     # and it works on what is there now
+    assert panel._rows[0]["mesh"] is win.viewport.scene.mesh
+
+
+def test_a_project_an_agent_worked_on_is_let_go(win, tmp_path):
+    """What run_python leaves in its scope names the scene; it was dropped
+    only by the next call on another document."""
+    from plugins.ai_bridge import _bridge_of
+    win.open_path(_igz(tmp_path, "agent.igz"))
+    bridge = _bridge_of(win.viewport)
+    bridge._document_id()
+    assert bridge._tool_run_python("kept = scene")
+    assert bridge._scope["kept"] is win.viewport.scene
+    assert _closed_by_the_window_alone(win)
+    assert "kept" not in bridge._scope
+
+
 # ---- auto-save and recovery ---------------------------------------------
 def test_each_untitled_project_autosaves_to_its_own_slot(win):
     from core import autosave

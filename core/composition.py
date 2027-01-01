@@ -2322,6 +2322,15 @@ def set_field_context(comp=None, scene=None, path=None, index=None,
                       total=total, set_name=set_name or "")
 
 
+def release_field_context(scene) -> None:
+    """Let go of ``scene``, whose project is closing. The context lives as
+    long as the app and is only replaced when another sheet is drawn: left
+    alone it kept the last project seen in the composer in memory, whole,
+    after its tab was closed. Another project's context stays."""
+    if scene is not None and _FIELD_CTX.get("scene") is scene:
+        _FIELD_CTX.clear()
+
+
 def field_values(frame_uid: str = "") -> dict:
     """The values behind every ``{campo}`` a text or title block may use.
     ``frame_uid`` makes {escala}/{escena} read that frame instead of the

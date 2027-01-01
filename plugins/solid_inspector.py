@@ -730,6 +730,24 @@ class SolidInspectorPanel(QWidget):
         self._let_go()
         super().closeEvent(event)
 
+    def forget(self, scene) -> None:
+        """The project holding ``scene`` is closing: let its objects go if
+        they are the ones listed. Behind another tab, or with every project
+        closed, nothing refreshes the list, and its rows kept every mesh of
+        the closed project in memory. Empty, it inspects again when shown."""
+        key = getattr(self, "_last_key", None)
+        if key is None or key[0] != id(scene):
+            return
+        self._last_key = None
+        self._rows = []
+        self._current = None
+        self._painted = []
+        self._filling = True
+        self._table.setRowCount(0)
+        self._filling = False
+        self._show_label()
+        self._show_detail()
+
     def resizeEvent(self, event) -> None:  # noqa: N802 — Qt override
         super().resizeEvent(event)
         self._fit_columns()
@@ -1420,6 +1438,7 @@ def setup(app) -> None:
     app.window._solid_inspector_dock = dock
     panel._document = _document_key(app.window, panel)
     app.on_document_changed(lambda: _follow_document(app.window, panel))
+    app.on_document_closed(panel.forget)
     dock.visibilityChanged.connect(lambda on: _tab_to_front(panel, on))
     # Once the window has restored the saved layout (after every setup).
     QTimer.singleShot(0, lambda: _join_tray(app.window, dock))
