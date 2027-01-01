@@ -146,7 +146,8 @@ def main(argv) -> int:
                 dropped += 1
                 continue
             keep.append(it)
-            _written.add(Path(it["file"]).name)
+            if "file" in it:            # a plain colour has no image
+                _written.add(Path(it["file"]).name)
         cats[c["id"]] = keep
     if dropped:
         print("  (reemplazando %d texturas de una importación anterior)"

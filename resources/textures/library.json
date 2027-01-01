@@ -3450,6 +3450,107 @@
      "src": "sh3t"
     }
    ]
+  },
+  {
+   "id": "building",
+   "items": [
+    {
+     "file": "building/mineral_wool.png",
+     "name": "Mineral wool",
+     "sw": 0.5,
+     "sh": 0.5
+    },
+    {
+     "file": "building/wood_fibre.png",
+     "name": "Wood fibre",
+     "sw": 0.3,
+     "sh": 0.3
+    },
+    {
+     "file": "building/xps.png",
+     "name": "XPS",
+     "sw": 0.3,
+     "sh": 0.3
+    },
+    {
+     "file": "building/eps.png",
+     "name": "EPS",
+     "sw": 0.2,
+     "sh": 0.2
+    },
+    {
+     "file": "building/phenolic_foam.png",
+     "name": "Phenolic foam",
+     "sw": 0.1,
+     "sh": 0.1
+    },
+    {
+     "file": "building/interior_plaster.png",
+     "name": "Interior plaster",
+     "sw": 0.3,
+     "sh": 0.3
+    },
+    {
+     "name": "Gypsum board",
+     "color": [
+      0.9098,
+      0.902,
+      0.8784
+     ]
+    },
+    {
+     "file": "building/screed.png",
+     "name": "Screed",
+     "sw": 0.5,
+     "sh": 0.5
+    },
+    {
+     "file": "building/fibre_cement.png",
+     "name": "Fibre cement",
+     "sw": 0.5,
+     "sh": 0.5
+    },
+    {
+     "file": "building/vitrified_clay.png",
+     "name": "Vitrified clay",
+     "sw": 0.3,
+     "sh": 0.3
+    },
+    {
+     "file": "building/zinc.png",
+     "name": "Zinc",
+     "sw": 0.6,
+     "sh": 0.6
+    },
+    {
+     "file": "building/structural_steel.png",
+     "name": "Structural steel",
+     "sw": 0.6,
+     "sh": 0.6
+    },
+    {
+     "file": "building/galvanised_steel.png",
+     "name": "Galvanised steel",
+     "sw": 0.4,
+     "sh": 0.4
+    },
+    {
+     "name": "Sanitary ceramic",
+     "color": [
+      0.9647,
+      0.9686,
+      0.9686
+     ]
+    },
+    {
+     "name": "White lacquer",
+     "color": [
+      0.9804,
+      0.9765,
+      0.9608
+     ]
+    }
+   ]
   }
  ]
 }

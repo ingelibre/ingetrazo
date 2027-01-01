@@ -5562,5 +5562,21 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "ການແກ້ໄຂແຜນທີ່ສະຖານທີ່, ຈຸດຈັບໝູນຂອງ ຍ້າຍ, ຄ່າທີ່ພິມ, ເຄື່ອງມືເສັ້ນ, ການດູດຈຸດ, ຮູບສີ່ແຈສາກຍາວ ແລະ ບາງ, ຮູບຫຍໍ້ .skp ແລະ ການດາວໂຫຼດຂອງຕົວຈັດການສ່ວນຂະຫຍາຍໃນ Windows, ພ້ອມການແປງ DWG ທີ່ມີປຸ່ມຍົກເລີກ.ສົ່ງອອກ DXF ໃນຫົວໜ່ວຍຂອງເອກະສານ.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "ເອັນທິຕີ polyface ແລະ ເມັສຂອງ DXF ນຳເຂົ້າເປັນໜ້າ, ລວມເຂົ້າກັນເທື່ອລະຊິ້ນສ່ວນ.ຄຳຮ້ອງທີ່ເລີ່ມຕົ້ນເຄື່ອງຈັກເກມສຳລັບສ່ວນຂະຫຍາຍ.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "ການແກ້ໄຂເສັ້ນບອກຂະໜາດທີ່ເປີດຄືນ, ວັດສະດຸຂອງ ໃໝ່, ຕົວຈັດການສ່ວນຂະຫຍາຍ, ເນື້ອທີ່ຂອງໜ້າ, ລາຍພື້ນຜິວເທິງກຸ່ມທີ່ໝູນ, ກຸ່ມທີ່ບໍ່ມີຊື່ ແລະ ມາດຕາສ່ວນຂອງ .skp, ພ້ອມຕົວເບິ່ງທີ່ໄວຂຶ້ນ.ຊັ້ນຂອງການຕັດຊ່ອງເປີດ ແລະ ກ້ອງຈາກຮູບທີ່ບໍ່ກັບດ້ານອີກ.",
- "Ukrainian translation of the interface. The request for hinges.": "ການແປສ່ວນຕິດຕໍ່ເປັນພາສາຢູແກຣນ.ຄຳຮ້ອງເລື່ອງບານພັບ."
+ "Ukrainian translation of the interface. The request for hinges.": "ການແປສ່ວນຕິດຕໍ່ເປັນພາສາຢູແກຣນ.ຄຳຮ້ອງເລື່ອງບານພັບ.",
+ "Building materials": "ວັດສະດຸກໍ່ສ້າງ",
+ "Mineral wool": "ໃຍແຮ່",
+ "Wood fibre": "ເສັ້ນໃຍໄມ້",
+ "XPS": "XPS",
+ "EPS": "EPS",
+ "Phenolic foam": "ໂຟມຟີໂນລິກ",
+ "Interior plaster": "ປູນສາບພາຍໃນ",
+ "Gypsum board": "ແຜ່ນຢິບຊຳ",
+ "Screed": "ປູນປັບລະດັບພື້ນ",
+ "Fibre cement": "ໄຟເບີຊີເມັນ",
+ "Vitrified clay": "ດິນເຜົາເຄືອບ",
+ "Zinc": "ສັງກະສີ",
+ "Structural steel": "ເຫຼັກໂຄງສ້າງ",
+ "Galvanised steel": "ເຫຼັກຊຸບສັງກະສີ",
+ "Sanitary ceramic": "ເຊຣາມິກສຸຂະພັນ",
+ "White lacquer": "ແລັກເກີສີຂາວ"
 }

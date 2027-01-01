@@ -48,6 +48,8 @@ def test_library_files_exist_and_declare_real_sizes():
     names = set()
     for cat in lib["categories"]:
         for it in cat["items"]:
+            if "file" not in it:                 # a plain colour
+                continue
             assert (root / "library" / it["file"]).exists(), it["file"]
             assert it["sw"] > 0 and it["sh"] > 0, it["name"]
             names.add(it["name"])
@@ -66,7 +68,8 @@ def test_the_imported_textures_carry_the_real_size_the_catalogue_declared():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / "resources" / "textures"
     lib = json.loads((root / "library.json").read_text())
-    items = [it for c in lib["categories"] for it in c["items"]]
+    items = [it for c in lib["categories"] for it in c["items"]
+             if "file" in it]
     assert len(items) > 300, "the imported libraries are missing"
     for it in items:
         assert 0.005 <= it["sw"] <= 10.0, (it["name"], it["sw"])
@@ -80,7 +83,8 @@ def test_no_two_library_textures_claim_the_same_file():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / "resources" / "textures"
     lib = json.loads((root / "library.json").read_text())
-    files = [it["file"] for c in lib["categories"] for it in c["items"]]
+    files = [it["file"] for c in lib["categories"] for it in c["items"]
+             if "file" in it]
     dupes = {f for f in files if files.count(f) > 1}
     assert not dupes, sorted(dupes)[:8]
 
@@ -97,6 +101,8 @@ def test_every_library_image_is_actually_readable():
     bad = []
     for cat in lib["categories"]:
         for it in cat["items"]:
+            if "file" not in it:                 # a plain colour
+                continue
             img = QImage(str(root / "library" / it["file"]))
             if img.isNull() or img.width() == 0:
                 bad.append(it["file"])

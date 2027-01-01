@@ -5559,5 +5559,21 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "Corrections de la carte de localisation, des poignées de rotation de Déplacer, des valeurs saisies, de l'outil Ligne, de l'inférence, des rectangles longs et fins, des miniatures .skp et des téléchargements du gestionnaire d'extensions sous Windows, et conversion DWG avec un bouton Annuler. Export DXF dans les unités du document.",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "Entités polyface et maillage DXF importées en faces, fusionnées pièce par pièce. La demande à l'origine du moteur de jeu pour les extensions.",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "Corrections des cotes rouvertes, des matériaux de Nouveau, du gestionnaire d'extensions, des aires de faces, des textures sur groupes pivotés, des groupes sans nom et de l'échelle .skp, et une visionneuse plus rapide. Les calques de Découper une ouverture, et Caméra depuis une photo sans effet miroir.",
- "Ukrainian translation of the interface. The request for hinges.": "Traduction ukrainienne de l'interface. La demande des charnières."
+ "Ukrainian translation of the interface. The request for hinges.": "Traduction ukrainienne de l'interface. La demande des charnières.",
+ "Building materials": "Matériaux de construction",
+ "Mineral wool": "Laine minérale",
+ "Wood fibre": "Fibre de bois",
+ "XPS": "XPS",
+ "EPS": "PSE",
+ "Phenolic foam": "Mousse phénolique",
+ "Interior plaster": "Enduit intérieur",
+ "Gypsum board": "Plaque de plâtre",
+ "Screed": "Chape",
+ "Fibre cement": "Fibrociment",
+ "Vitrified clay": "Grès vitrifié",
+ "Zinc": "Zinc",
+ "Structural steel": "Acier de construction",
+ "Galvanised steel": "Acier galvanisé",
+ "Sanitary ceramic": "Céramique sanitaire",
+ "White lacquer": "Laque blanche"
 }
