@@ -5559,5 +5559,21 @@
  "Fixes for the location map, Move's rotation grips, typed values, the Line tool, snapping, long thin rectangles, .skp thumbnails and the extension manager's downloads on Windows, and DWG conversion with a Cancel button. DXF export in the document's units.": "位置マップ、移動の回転グリップ、入力値、線ツール、スナップ、細長い長方形、.skp のサムネイル、Windows での拡張機能マネージャーのダウンロードの修正、およびキャンセルボタン付きの DWG 変換。ドキュメントの単位での DXF 書き出し。",
  "DXF polyface and mesh entities imported as faces, merged part by part. The request that started the game engine for extensions.": "DXF のポリフェースとメッシュのエンティティを面としてインポートし、パーツごとに結合。拡張機能向けゲームエンジンのきっかけとなった要望。",
  "Fixes for reopened dimensions, New's materials, the extension manager, face areas, textures on rotated groups, unnamed groups and .skp scale, and a faster viewer. Cut Opening's layers, and Camera from Photo no longer mirrored.": "再度開いた寸法、新規のマテリアル、拡張機能マネージャー、面の面積、回転したグループのテクスチャ、名前のないグループ、.skp のスケールの修正、およびより高速なビューア。開口部カットのレイヤーと、鏡像にならなくなった写真からカメラ。",
- "Ukrainian translation of the interface. The request for hinges.": "インターフェースのウクライナ語翻訳。ヒンジの要望。"
+ "Ukrainian translation of the interface. The request for hinges.": "インターフェースのウクライナ語翻訳。ヒンジの要望。",
+ "Building materials": "建築材料",
+ "Mineral wool": "ミネラルウール",
+ "Wood fibre": "木質繊維",
+ "XPS": "XPS",
+ "EPS": "EPS",
+ "Phenolic foam": "フェノールフォーム",
+ "Interior plaster": "内装プラスター",
+ "Gypsum board": "石膏ボード",
+ "Screed": "床モルタル",
+ "Fibre cement": "繊維セメント",
+ "Vitrified clay": "陶管",
+ "Zinc": "亜鉛",
+ "Structural steel": "構造用鋼",
+ "Galvanised steel": "亜鉛めっき鋼",
+ "Sanitary ceramic": "衛生陶器",
+ "White lacquer": "白色ラッカー"
 }

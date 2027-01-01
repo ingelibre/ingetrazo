@@ -3168,6 +3168,8 @@ class MaterialsPanel(QWidget):
         # wall is finished with, and what goes inside the room.
         "wall": "Wall", "wallpaper": "Wallpaper", "fabric": "Fabric",
         "rug": "Rug", "sky": "Sky", "misc": "Miscellaneous",
+        # What a building is made of (scripts/gen_building_materials.py).
+        "building": "Building materials",
     }
 
     def _fill_library_categories(self, root) -> None:
@@ -3248,6 +3250,15 @@ class MaterialsPanel(QWidget):
         def fill_items(grid, items):
             row = 0
             for item in items:
+                if "file" not in item:      # a plain colour with a name
+                    b = _swatch_button(_color_pixmap(item["color"]),
+                                       tr(item["name"]))
+                    b.clicked.connect(
+                        lambda _=False, it=item:
+                        self._apply_color(it["color"], tr(it["name"])))
+                    grid.addWidget(b, row // self.COLS, row % self.COLS)
+                    row += 1
+                    continue
                 path = _TEX_DIR / "library" / item["file"]
                 pm = _texture_pixmap(path, opacity=item.get("opacity"))
                 if pm is None:

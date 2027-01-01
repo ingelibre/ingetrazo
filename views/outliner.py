@@ -509,8 +509,13 @@ def library_catalog() -> list:
         for cat in data.get("categories", []):
             entries = []
             for item in cat.get("items", []):
-                path = _tray._TEX_DIR / "library" / item["file"]
                 label = tr(item["name"])
+                if "file" not in item:      # a plain colour with a name
+                    entries.append((
+                        label, {"color": list(item["color"]), "mat": label},
+                        lambda rgb=item["color"]: _tray._color_pixmap(rgb)))
+                    continue
+                path = _tray._TEX_DIR / "library" / item["file"]
                 paint = {"texture": {"path": str(path),
                                      "sw": float(item.get("sw") or 1.0),
                                      "sh": float(item.get("sh") or 1.0),
