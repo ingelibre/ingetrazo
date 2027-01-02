@@ -471,6 +471,15 @@ class _Bridge(BridgeTools, QObject):
             self._scope_document_id = document_id
         return document_id
 
+    def forget_document(self, scene) -> None:
+        """The project holding ``scene`` is closing: drop the names its
+        ``run_python`` runs left behind. They hold the scene itself, and
+        stayed until the next call, which may never come. A new dict, not
+        a cleared one: a run may be what closes the project."""
+        if self._scope_document_id == f"{self.instance_id}:{scene.document_id}":
+            self._scope = {"__name__": "__ai__"}
+            self._scope_document_id = None
+
     def _tool_list_documents(self) -> dict:
         window = self._viewport.window()
         workspace = getattr(window, "_workspace", None)
@@ -1225,6 +1234,12 @@ def setup(app) -> None:
     section = BridgeSection(app.viewport)
     dock = app.add_panel(tr("AI"), section, panel="ai", icon="panel_ai")
     app.window._ai_bridge_section = section
+
+    def on_closed(scene) -> None:
+        bridge = getattr(app.window, "_ai_bridge", None)
+        if bridge is not None:
+            bridge.forget_document(scene)
+    app.on_document_closed(on_closed)
 
     def summon() -> None:
         app.show_panel(dock)

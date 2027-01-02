@@ -11922,6 +11922,9 @@ class MainWindow(QMainWindow):
         if comp is not None:
             comp.hide()
             comp.deleteLater()
+        # What its sheets said about themselves names its scene too.
+        from core.composition import release_field_context
+        release_field_context(doc.viewport.scene)
         vp, doc.viewport = doc.viewport, None
         if vp is not None:
             try:
