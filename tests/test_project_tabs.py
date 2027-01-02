@@ -468,13 +468,18 @@ def test_closing_a_tab_lets_its_meshes_go_too(win):
 
 def _closed_by_the_window_alone(win):
     """Close the project in front; True when the window's own collection
-    let its scene go (nothing else may collect meanwhile)."""
+    let its scene go (nothing else may collect meanwhile). It starts a
+    while after the viewport is really gone, and late in a long test run
+    taking a composer down first is not instant: waited for, not timed."""
     scene = weakref.ref(win.viewport.scene)
     gc.disable()
     try:
         win.close_document(ask=False)
-        _settle(win.RECLAIM_DELAY_MS + 300)
-        return scene() is None
+        for _ in range(20):
+            _settle(win.RECLAIM_DELAY_MS // 2)
+            if scene() is None:
+                return True
+        return False
     finally:
         gc.enable()
 
