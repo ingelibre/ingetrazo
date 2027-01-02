@@ -10662,6 +10662,35 @@ class BimPanel(QWidget):
             self._set_outlines()
         self._build_tree()
 
+    def holds_a_closed_document(self) -> bool:
+        """Whether the model has none of the groups the last takeoff holds:
+        New or Open (both load into the same scene). After a delete the
+        rest is still there, and what was measured of it is worth keeping."""
+        held = {id(g) for o in self._objects
+                for g in (o.get("group"), o.get("owner")) if g is not None}
+        if not held:
+            return False
+        from core import outliner
+        return held.isdisjoint(
+            id(g) for g, _p, _d in outliner.walk(self._scene().groups))
+
+    def forget_takeoff(self) -> None:
+        """Drop the last takeoff: its objects hold their groups and world
+        faces, and a hidden panel waiting to be shown would keep a closed
+        document in memory. The next refresh measures the model anew."""
+        self._building = True
+        try:
+            self.tree.clear()
+        finally:
+            self._building = False
+        self._objects = []
+        self._containers = []
+        self._head_rows = []
+        self._up = {}
+        self._untagged_scene = None
+        self._takeoff_key = None
+        self._takeoff_memo = {}
+
     def _set_outlines(self) -> None:
         """Each object's place in the model's outline, «Group 1/Group 2»:
         the groups around a tagged group, or the group whose mesh holds the
@@ -11092,11 +11121,53 @@ class BimTray(QDockWidget):
         self.setFeatures(QDockWidget.DockWidgetMovable
                          | QDockWidget.DockWidgetFloatable
                          | QDockWidget.DockWidgetClosable)
+        self._window = window
+        self._stale = False
         self.bim = BimPanel(window)
         self.setWidget(_scrolled([(tr("BIM tagging"), self.bim)]))
+        # A dock behind another tab stays isVisible() and gets no showEvent
+        # when its tab is picked; this signal covers both.
+        self.visibilityChanged.connect(self._on_shown)
+
+    def _on_screen(self) -> bool:
+        return self.isVisible() and not self.visibleRegion().isEmpty()
 
     def on_scene_changed(self) -> None:
-        self.bim.refresh()
+        """The dock's per-change call: refreshed when on screen, on showing
+        otherwise — like the Browser. A Push/Pull preview changes the scene
+        on every mouse move, and each one rebuilt the takeoff's rows, the
+        dock closed or behind another tab: ~100 ms a move instead of ~28 on
+        a house of 125 tagged groups. On screen, one refresh 300 ms after
+        the last edit. A window not shown yet (scripts, tests) refreshes at
+        once, as before."""
+        if not self._window.isVisible():
+            self.bim.refresh()
+            return
+        if not self._on_screen():
+            if not self._stale and self.bim.holds_a_closed_document():
+                self.bim.forget_takeoff()   # New / Open: let the old one go
+            self._stale = True
+            return
+        timer = getattr(self, "_refresh_timer", None)
+        if timer is None:
+            from PySide6.QtCore import QTimer
+            timer = self._refresh_timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._refresh_when_still)
+        timer.start(300)
+
+    def _refresh_when_still(self) -> None:
+        from views.viewport import wait_for_still_view
+        if not self._on_screen():           # hidden while it waited
+            self._stale = True
+            return
+        if wait_for_still_view(self._window.viewport, self._refresh_timer):
+            self.bim.refresh()
+
+    def _on_shown(self, shown: bool) -> None:
+        if shown and self._stale:
+            self._stale = False
+            self.bim.refresh()
 
 
 class SurveyPointsPanel(QWidget):
